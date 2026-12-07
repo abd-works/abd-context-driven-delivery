@@ -9,7 +9,9 @@
       "enabled": false,
       "fidelities": {
         "story_map": {
-          "formats": []
+          "formats": [
+            "markdown"
+          ]
         },
         "scenarios": {
           "formats": []
@@ -21,7 +23,7 @@
     },
     "ux": {
       "enabled": false,
-      "root": "cdd_guidance/practices/ux/model/claude_design",
+      "root": "harness/.context/ux",
       "fidelities": {
         "ia": {
           "roots": [
@@ -128,10 +130,13 @@
     }
   },
   "guidance": {
-    "version": 49,
+    "version": 56,
     "stages": [
       "specification"
     ]
   },
-  "chat": "0443b336-2eba-4ae8-a94d-42548d4b3a24"
+  "chat": "0443b336-2eba-4ae8-a94d-42548d4b3a24",
+  "overlays": [
+    "cdd_architecture"
+  ]
 }

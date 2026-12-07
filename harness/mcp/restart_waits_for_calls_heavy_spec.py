@@ -38,13 +38,14 @@ with description("a cdd server restarted while a chat's call runs on it") as sel
         self.user_home = UserHome()
         self.user_home.enter()
         self.server = SpecServer((_CALL_OUTCOMES,))
-        self.first_pid = self.server.start().pid
+        self.server.start()
+        self.first_server = self.server.daemon.front_door.status().back
         self.outcome = {}
         connection = self.server.held_connection({PROJECT_HEADER: tempfile.mkdtemp(prefix="cdd-restart-project-")})
         calling = _call_in_flight(connection, self.outcome)
         time.sleep(_RESTART_AFTER_SECONDS)
         started = time.monotonic()
-        self.restarted = self.server.daemon.restart()
+        self.server.daemon.restart()
         self.restart_seconds = time.monotonic() - started
         calling.join(_JOIN_SECONDS)
 
@@ -59,5 +60,5 @@ with description("a cdd server restarted while a chat's call runs on it") as sel
         with it("should restart only once the call has ended"):
             expect(self.restart_seconds).to(be_above(_CALL_SECONDS - _RESTART_AFTER_SECONDS))
 
-        with it("should restart the server in a new process"):
-            expect(self.restarted.pid).not_to(equal(self.first_pid))
+        with it("should swap a server in a new process in behind the lane's front door"):
+            expect(self.server.daemon.front_door.status().back.pid).not_to(equal(self.first_server.pid))

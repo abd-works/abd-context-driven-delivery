@@ -1,7 +1,7 @@
 // (S) Claude Code --> Ask The Chat To Reconnect To CDD
 // When the chat bar's board read keeps failing after a chat opens, the bar sends the chat a prompt of its own with the
-// steps to reconnect to cdd, so nobody has to notice the red line and press Fix. It sends one prompt at most every ten
-// minutes: the reads that follow the prompt's own turn fail too, and must not send another, even when a read in between
+// steps to reconnect to cdd, so nobody has to notice the red line and press Fix. It sends one prompt at most once in the
+// chat: the reads that follow the prompt's own turn fail too, and must not send another, even when a read in between
 // answers.
 import { expect, test } from 'claude-code/testing'
 

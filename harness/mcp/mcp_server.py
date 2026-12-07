@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import asyncio
 import functools
-import importlib
+import hashlib
 import json
 import logging
 import os
@@ -14,7 +14,6 @@ import sys
 import threading
 from collections.abc import Callable, Iterable, Mapping
 from pathlib import Path
-from types import ModuleType
 from typing import Any
 
 from typing import TYPE_CHECKING
@@ -40,14 +39,16 @@ from harness.installation.context_config import MalformedContextConfigError
 from harness.installation.project_guidelines import PROJECT_GUIDELINES, guideline_name
 from harness.installation.repository_toolsets import RUNNING_CHECKOUT, RepositoryToolsets
 from harness.mcp.cdd_home import CddHome
-from harness.mcp.mcp_annotations import LongCall, Mcp, WaitsForNews  # noqa: F401 - importing the server defines Mcp, the channel install reads
+from harness.mcp.mcp_annotations import Idempotent, LongCall, Mcp, WaitsForNews  # noqa: F401 - importing the server defines Mcp, the channel install reads
 from harness.mcp.claude_plugins import ClaudePlugins
-from harness.mcp.mcp_address import BUILTIN_LIST_TOOLS, CHAT_HEADER, CHAT_PROCESS_HEADER, LANE_CALL_PATH, LONG_CALL_SECONDS, MCP_PATH, PING_PATH, PROJECT_HEADER, STOP_WHEN_IDLE_PATH, LaneReply
+from harness.mcp.front_door import CALLER_PORT_HEADER, CHAT_SESSION_HEADER, LANE_CALL_PATH, MCP_PATH, PING_PATH, STOP_WHEN_IDLE_PATH
+from harness.mcp.lane_front_door import LaneFrontDoor
+from harness.mcp.mcp_address import BUILTIN_LIST_TOOLS, CHAT_HEADER, CHAT_PROCESS_HEADER, LONG_CALL_SECONDS, PROJECT_HEADER, LaneReply
 from harness.mcp.mcp_daemon import McpDaemon, ServedCheckout
-from harness.mcp.server_lanes import ServerLane, ServerLanes
+from harness.mcp.server_lanes import LaneRestarted, ServerLane, ServerLanes
 from harness.mcp.server_hooks import CddServerHooks
-from harness.mcp.restart_gate import _RestartGate
-from harness.mcp.tool_calls import ThrottledReporter, _StillRunning, _ToolCalls
+from harness.mcp.stop_gate import _StopGate
+from harness.mcp.tool_calls import ThrottledReporter, ToolCallStopped, _StillRunning, _ToolCalls
 
 logger = logging.getLogger(__name__)
 BUILTIN_PING_TOOL = "cdd.ping"
@@ -391,7 +392,6 @@ class ProjectToolsets:  # id:cl-8qpuah
     ) -> None:
         self.repo = Path(repo).resolve() if repo is not None else RUNNING_CHECKOUT
         self.project = Path(project).resolve() if project is not None else self.repo
-        self.venv = self.repo / ".venv"
         self._tools: dict[str, AgentTool] = {}
         self._prompts: dict[str, AgentTool] = {}
         self.skipped = SkippedTools("MCP", "tools")
@@ -406,6 +406,16 @@ class ProjectToolsets:  # id:cl-8qpuah
     @property
     def prompts(self) -> dict[str, AgentTool]:
         return dict(self._prompts)
+
+    @property
+    def tool_count(self) -> int:
+        """How many tools and prompts are listed."""
+        return len(self._tools) + len(self._prompts)
+
+    @property
+    def tools_version(self) -> str:
+        """A short hash of the names of every tool and prompt listed, which changes whenever the list does."""
+        return hashlib.sha256(",".join(sorted([*self.tools, *self.prompts])).encode("utf-8")).hexdigest()[:16]
 
     def enroll(self, tool: AgentTool) -> None:
         """Publish tool under its MCP name: an operation as a tool, instructions as a prompt whose call answers with
@@ -494,44 +504,6 @@ class ProjectToolsets:  # id:cl-8qpuah
             return False
         return True
 
-    def restarted(self) -> ProjectToolsets:
-        """A new server with the same toolsets, on the code as it is now. Every module from this checkout is imported
-        again, this one included, because a toolset enrolled by the old loader would keep the old classes; so is every
-        project's own guidelines folder, whose modules live outside the checkout.
-
-        A call made before the restart, such as one a chat sent while it ran and the host held until it was done, is a
-        ``ToolCall`` of the code imported before it and opens its session through that code's ``SESSION_OPENING``. That
-        opening now finds its sessions through the one imported again, so the call works on a session the new code made,
-        whose practices are of the classes the restarted tools know, and no session of the old classes is kept."""
-        PROJECT_GUIDELINES.forget_imports()
-        self._forget_checkout_modules()
-        fresh = importlib.import_module(__name__)
-        server = fresh.ProjectToolsets(repo=self.repo, project=self.project)
-        server.start([fresh.ToolsetReference.parsed(str(reference)) for reference in self._toolsets])
-        # A server whose repo is not the checkout holding the framework imports nothing of it again: the opening is the same.
-        if fresh.SESSION_OPENING is not SESSION_OPENING:
-            SESSION_OPENING.open_with(fresh.SESSION_OPENING)
-        return server
-
-    def _forget_checkout_modules(self) -> None:
-        # Every module is judged before any is forgotten: a namespace package reads its folders through its parent.
-        forgotten = [name for name, module in list(sys.modules.items()) if self._is_checkout_module(module)]
-        for name in forgotten:
-            del sys.modules[name]
-        importlib.invalidate_caches()
-
-    def _is_checkout_module(self, module: ModuleType) -> bool:
-        """Whether module was imported from this checkout. A package folder with no ``__init__.py`` has no file, only
-        its folders, and kept while the packages around it are forgotten it looks for a parent that is gone."""
-        folders = list(getattr(module, "__path__", None) or [])
-        return any(self._is_checkout_file(file) for file in (getattr(module, "__file__", None), *folders))
-
-    def _is_checkout_file(self, file: str | None) -> bool:
-        if not file:
-            return False
-        path = Path(file).resolve()
-        return self.repo in path.parents and self.venv not in path.parents
-
     def _enroll_toolset(self, toolset: AgentToolSet) -> None:
         if not toolset.is_served_on_mcp:
             return
@@ -572,6 +544,12 @@ class ProjectToolsets:  # id:cl-8qpuah
         tool = self.enrolled(name)
         return tool is not None and WaitsForNews.annotates(tool.callable)
 
+    def is_idempotent(self, name: str) -> bool:
+        """Whether a call of the tool published as name can be made again with the same outcome (``@idempotent``), so
+        one a restart cuts off is answered once more by the new server."""
+        tool = self.enrolled(name)
+        return tool is not None and Idempotent.annotates(tool.callable)
+
     def invoke(self, mcp_name: str, arguments: dict[str, object] | None = None) -> object:
         """Call the tool or the instructions published as mcp_name on this server's project."""
         return self.answer(mcp_name, ToolCall(arguments, self.project, ToolRequest(tool=mcp_name)))
@@ -610,6 +588,14 @@ class ProjectToolsets:  # id:cl-8qpuah
         return server
 
 
+class NoLaneToRestart(RuntimeError):
+    """``cdd.restart`` asked of a host made in process, for a probe or a spec: no lane's front door serves it, so there
+    is no server to swap in behind one."""
+
+    def __init__(self) -> None:
+        super().__init__("cdd.restart restarts a lane's cdd server behind its front door; this host serves no lane")
+
+
 class ProjectNotNamed(Exception):
     """A tool call arrived from a chat whose folder the server cannot find, so it cannot tell which project it is for."""
 
@@ -638,39 +624,53 @@ class ProjectIsClaudeSettings(Exception):
 
 
 class ChatProjects:
-    """The project held for each chat, in memory, by the chat's id and by the MCP connection the chat calls over. It is
-    set when the chat's session opens: the chat bar names the folder the chat works in (``chat_folder``) on its check-in
-    and on every call after, and that folder is held for the chat until a later call names another. The chat's agent
-    calls over the same connection and names no chat, so its calls find the folder by the connection. Every call from the chat reads its project here first, so an answer
-    for the chat, such as its overlay choices or its session commands, never depends on guessing the folder again from
-    the chat's process, its transcript or a header. The host keeps it across a restart of its tools; a new server process
-    starts empty, and the chat bar's next call holds the folder again."""
+    """The project held for each chat, by the chat's id and by the MCP session the chat calls over. It is set when the
+    chat's session opens: the chat bar names the folder the chat works in (``chat_folder``) on its check-in and on
+    every call after, and that folder is held for the chat until a later call names another. The chat's agent calls
+    over the same session and names no chat, so its calls find the folder by the session. Every call from the chat reads
+    its project here first, so an answer for the chat, such as its overlay choices or its session commands, never
+    depends on guessing the folder again from the chat's process, its transcript or a header. A server behind its
+    lane's front door holds each project with the front door too, which outlives the server, so the next server reads
+    it back there; a host made in process holds it in memory alone."""
 
-    def __init__(self) -> None:
+    def __init__(self, front_door: LaneFrontDoor | None = None) -> None:
+        self._front_door = front_door
         self._projects: dict[str, Path] = {}
         self._lock = threading.Lock()
 
     def hold(self, chat_id: str, connection: str, project: Path) -> None:
-        """Hold project for the chat chat_id and for the connection it called over; an empty id holds nothing."""
-        with self._lock:
-            for key in (_held_key(_CHAT_HELD, chat_id), _held_key(_CONNECTION_HELD, connection)):
-                if key:
+        """Hold project for the chat chat_id and for the session it called over; an empty id holds nothing."""
+        for key in (_held_key(_CHAT_HELD, chat_id), _held_key(_CONNECTION_HELD, connection)):
+            if key and self._projects.get(key) != project:
+                with self._lock:
                     self._projects[key] = project
+                if self._front_door is not None:
+                    self._front_door.hold(key, str(project))
 
     def project_of(self, chat_id: str, connection: str) -> Path | None:
-        """The project held for the chat chat_id, else for the connection; none when neither has named a folder since
-        the server started."""
+        """The project held for the chat chat_id, else for the session; none when neither has named a folder."""
+        for key in (_held_key(_CHAT_HELD, chat_id), _held_key(_CONNECTION_HELD, connection)):
+            if key:
+                held = self._held(key)
+                if held is not None:
+                    return held
+        return None
+
+    def _held(self, key: str) -> Path | None:
+        """The project held under key here, else with the front door, which a server before this one told."""
         with self._lock:
-            for key in (_held_key(_CHAT_HELD, chat_id), _held_key(_CONNECTION_HELD, connection)):
-                if key and key in self._projects:
-                    return self._projects[key]
+            if key in self._projects:
+                return self._projects[key]
+        named = self._front_door.held(key) if self._front_door is not None else None
+        if named is None:
             return None
+        with self._lock:
+            self._projects[key] = Path(named)
+        return Path(named)
 
 
 _CHAT_HELD = "chat:"
 _CONNECTION_HELD = "connection:"
-# The header the MCP SDK's streamable HTTP transport sends on each request of one connection, naming that connection.
-MCP_CONNECTION_HEADER = "mcp-session-id"
 
 
 def _held_key(kind: str, held_id: str) -> str:
@@ -681,8 +681,7 @@ class ChatRequest:  # id:cl-cplaga
     """One request a chat sent the cdd server, made by *McpHost* for each request: its headers and the port the caller's
     end of its connection uses. It answers which Claude Code process sent it (`process`), the chat it comes from
     (`chat`), the project a tool it calls works on (`project_for`), and the *ToolRequest* a call it makes answers
-    (`tool_request`). A restart imports the checkout again but keeps the host, so the host makes each request from this
-    module as it is now, and the request names chats and calls with the classes the restarted tools know."""
+    (`tool_request`)."""
 
     def __init__(self, headers: Mapping[str, str], client_port: int | None, claude_settings: Path, held: ChatProjects) -> None:
         self._headers = headers
@@ -733,7 +732,7 @@ class ChatRequest:  # id:cl-cplaga
         """The folder the call's arguments name, now held for its chat, else the project held for its chat, else the
         folder the chat is found in, which is not held: a guess made while the server cannot see the chat is never kept."""
         chat_id = self._chat_id_of(arguments)
-        connection = str(self._headers.get(MCP_CONNECTION_HEADER) or "")
+        connection = str(self._headers.get(CHAT_SESSION_HEADER) or "")
         sent_folder = str(arguments.get(CHAT_FOLDER_ARGUMENT) or "").strip()
         if sent_folder and not is_desktop_spare(Path(sent_folder)):
             self._held.hold(chat_id, connection, Path(sent_folder))
@@ -794,10 +793,10 @@ class McpHost:  # id:cl-6o12tu
         self._checkout_toolsets = checkout_toolsets
         self._servers: dict[Path, ProjectToolsets] = {checkout_toolsets.project: checkout_toolsets}
         self._servers_lock = threading.Lock()
-        self._restart_gate = _RestartGate()
+        self._stop_gate = _StopGate()
         self._home = home
         self._lanes = lanes
-        self._chat_projects = ChatProjects()
+        self._chat_projects = ChatProjects(lanes.lane_of(home).front_door if lanes is not None and home is not None else None)
 
     @property
     def chat_projects(self) -> ChatProjects:
@@ -842,7 +841,7 @@ class McpHost:  # id:cl-6o12tu
             self._listed(BUILTIN_PING_TOOL, "Health check for the CDD MCP host process.", no_arguments),
             self._listed(
                 BUILTIN_RESTART_TOOL,
-                "Restart the CDD MCP host on the code as it is now: reload its Python and start its toolsets again, on the same connection.",
+                "Restart the CDD MCP host on the code as it is now: a new server starts behind the lane's front door, and every chat keeps its connection.",
                 no_arguments,
             ),
         ]
@@ -859,21 +858,17 @@ class McpHost:  # id:cl-6o12tu
         return listed
 
     def call_sent(self, arguments: dict[str, object] | None, project: Path | None, request: ToolRequest) -> ToolCall:
-        """A call this host answers, made from ``tool_call`` as it is now. A restart imports the checkout again but keeps
-        this host, so the ``ToolCall`` this module was first imported with would open the call's session from practices of
-        classes the restarted tools no longer know."""
-        return importlib.import_module("harness.agent_tools.tool_call").ToolCall.sent(arguments, project, request)
+        """A call this host answers."""
+        return ToolCall.sent(arguments, project, request)
 
     def tool_request(self, tool: str) -> ToolRequest:
-        """The request a call this host answers outside a chat's request answers, made from ``tool_call`` as it is now,
-        for the same reason as ``call_sent``."""
-        return importlib.import_module("harness.agent_tools.tool_call").ToolRequest(None, tool, self)
+        """The request a call this host answers outside a chat's request answers."""
+        return ToolRequest(None, tool, self)
 
     def answer_for_chat(self, call: ToolCall, reporter: Callable[[str], None] | None) -> object:
         """Answer a chat's call on its worker thread, as data: reporter listens to its progress. The call says it answers
         a chat (``call.request.answers_a_chat``), so work it starts that would hold the interpreter runs in a worker
         process."""
-        # Read from its module as it is now: a restart imports it again, and tools read the new one.
         from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED
 
         call.reporter = reporter
@@ -895,14 +890,33 @@ class McpHost:  # id:cl-6o12tu
             return PONG
         other_lane = self._other_lane_answering(call)
         if other_lane is not None:
-            return other_lane.answer(call)
+            return self._answered_by(other_lane, call)
         if call.request.tool == BUILTIN_RESTART_TOOL:
-            return self.restart()
+            # A running call, so this server, retired once its calls end, answers the restart before it stops.
+            with self._stop_gate.running_call():
+                return self.restart()
         if call.request.tool == BUILTIN_LIST_TOOLS:
             return self.tools_listed_for(None)
-        entered = self._restart_gate.waiting_for_news if self._checkout_toolsets.waits_for_news(call.request.tool) else self._restart_gate.running_call
+        entered = self._stop_gate.waiting_for_news if self._checkout_toolsets.waits_for_news(call.request.tool) else self._stop_gate.running_call
         with entered():
             return self._answer_between_restarts(call)
+
+    def answer_again(self, call: ToolCall) -> object:
+        """Answer call once more on this server's own lane, as the server its front door forwards to now answers it: a
+        restart cut the call off here, and the call is idempotent, so its chat hears the new server's answer instead.
+        A host with no lanes, made in process, has no other server to ask, so the call stays cut off."""
+        if self._lanes is None or self._home is None:
+            raise ToolCallStopped(call.request.tool)
+        return self._lanes.lane_of(self._home).answer(call)
+
+    def _answered_by(self, lane: ServerLane, call: ToolCall) -> object:
+        """lane's answer to call; an idempotent call the lane's server cut off by restarting is sent once more."""
+        try:
+            return lane.answer(call)
+        except LaneRestarted:
+            if not self._checkout_toolsets.is_idempotent(call.request.tool):
+                raise
+            return lane.answer(call)
 
     def _other_lane_answering(self, call: ToolCall) -> ServerLane | None:
         if self._lanes is None or self._home is None:
@@ -936,23 +950,28 @@ class McpHost:  # id:cl-6o12tu
             session.log_failure(call, failure)
 
     def restart(self) -> dict[str, Any]:
-        """Swap in a server on the code as it is now, for every chat. Connections, and this host object holding them,
-        stay. Each project's toolsets start again on the new code the next time a call names it."""
-        # A call running on the old classes would find their modules gone, so the restart waits for it to end.
-        with self._restart_gate.restarting():
-            self._checkout_toolsets = self._checkout_toolsets.restarted()
-            with self._servers_lock:
-                self._servers = {self._checkout_toolsets.project: self._checkout_toolsets}
+        """Serve the code the lane's home names as it is now, for every chat: a new server starts behind the lane's
+        front door, the door swaps to it once it answers, and this server answers this call, finishes its other calls
+        and ends (*ServersBehind.swap_in_for_this_server*). Every chat keeps its connection, which the front door holds.
+        Answers how many tools the new server lists and the toolsets it skipped. A host made in process for a probe or
+        a spec has no lane, and raises *NoLaneToRestart*."""
+        if self._home is None or self._lanes is None:
+            raise NoLaneToRestart()
+        # A checkout served from disk is checked before the server takes it: one with a toolset that does not import is
+        # refused, and this server keeps serving the code it loaded.
+        if self._home.is_installed and self._home.mode == self._home.CHECKOUT:
+            self._home.check_served()
+        started = self._lanes.lane_of(self._home).daemon.servers.swap_in_for_this_server()
         self._publish_mods()
-        tools = self._checkout_toolsets.tools
-        return {"is_restarted": True, "tools": len(tools) + len(self._checkout_toolsets.prompts), "exceptions": self._checkout_toolsets.skipped.as_data}
+        answer = started.ping() or {}
+        return {"is_restarted": True, "tools": answer.get("tools", 0), "exceptions": answer.get("exceptions", [])}
 
     def close_for_stop(self, wait_seconds: float) -> int:
         """Take no new calls, and wait up to wait_seconds for the running ones to end, before this server's process is
         stopped, as a repin or an install restarts it; answers how many still run. Should the stop not come, the held
         calls run after a while."""
-        still_running = self._restart_gate.close_for_stop(wait_seconds)
-        reopening = threading.Timer(_STOP_HOLD_SECONDS, self._restart_gate.reopen)
+        still_running = self._stop_gate.close_for_stop(wait_seconds)
+        reopening = threading.Timer(_STOP_HOLD_SECONDS, self._stop_gate.reopen)
         reopening.daemon = True
         reopening.start()
         return still_running
@@ -1004,6 +1023,8 @@ class ChatProtocol:  # id:cl-2r4f81
         self._host = host
         self._protocol_server: Any = None
         self._tool_calls = _ToolCalls(host.answer_for_chat)
+        # Calls a restart cut off that are being answered once more by the new server.
+        self.answering_again = 0
         # A user-level cdd entry names Claude Code's own settings folder as its project; calls naming it are refused.
         self._claude_settings = IdeLayout("Claude").user_settings_folder.resolve()
 
@@ -1113,8 +1134,6 @@ class ChatProtocol:  # id:cl-2r4f81
         try:
             call = self._call_from_chat(name, arguments)
             value = await self._answer_off_loop(call)
-            if call.request.tool == BUILTIN_RESTART_TOOL:
-                await self._announce_tool_list_changed()
             if isinstance(value, _StillRunning):
                 return types.CallToolResult(content=self.content_blocks(value.message), structuredContent=value.structured)
             return types.CallToolResult(content=self.content_blocks(value))
@@ -1130,13 +1149,13 @@ class ChatProtocol:  # id:cl-2r4f81
         return self._host.call_sent(arguments, request.project_for(resolved, arguments), request.tool_request(resolved, self._host))
 
     def _chat_request(self) -> ChatRequest:
-        """The request being answered, made from this module as it is now, so a restarted server names chats and calls
-        with the classes its tools know; one with no headers outside a request."""
+        """The request being answered; one with no headers outside a request."""
         context = self._request_context()
         request = context.request if context is not None else None
-        client = getattr(request, "client", None)
         headers = request.headers if request is not None else {}
-        return importlib.import_module(__name__).ChatRequest(headers, client[1] if client else None, self._claude_settings, self._host.chat_projects)
+        # The connection the server sees comes from the lane's front door, which names the port of the chat's own.
+        caller_port = headers.get(CALLER_PORT_HEADER)
+        return ChatRequest(headers, int(caller_port) if caller_port else None, self._claude_settings, self._host.chat_projects)
 
     async def _answer_off_loop(self, call: ToolCall) -> SentValue | _StillRunning:
         """Run the call on a worker thread, because a synchronous call on the event loop holds every other chat's
@@ -1146,13 +1165,23 @@ class ChatProtocol:  # id:cl-2r4f81
         if call.request.tool == BUILTIN_PING_TOOL:
             return PONG
         seconds = self._host.checkout_toolsets.call_seconds(call.request.tool)
-        return await self._tool_calls.run(call, seconds, self._progress_reporter())
+        try:
+            return await self._tool_calls.run(call, seconds, self._progress_reporter())
+        except ToolCallStopped:
+            if not self._host.checkout_toolsets.is_idempotent(call.request.tool):
+                raise
+            return await self._answered_again(call)
 
-    async def _announce_tool_list_changed(self) -> None:
-        """A restart can add or drop tools, so the client is told to list them again."""
-        context = self._request_context()
-        if context is not None:
-            await context.session.send_tool_list_changed()
+    async def _answered_again(self, call: ToolCall) -> SentValue:
+        """call's answer from the server the lane's front door forwards to now, counted while it runs, so this server
+        is not stopped before the chat has it."""
+        import anyio.to_thread
+
+        self.answering_again += 1
+        try:
+            return await anyio.to_thread.run_sync(self._host.answer_again, call)
+        finally:
+            self.answering_again -= 1
 
     def _progress_reporter(self) -> Callable[[str], None] | None:
         """Sends a tool's progress reports as notifications for its call, when the caller asked for them with a progress
@@ -1205,13 +1234,15 @@ class HttpEndpoints:  # id:cl-7erdt5
     def app(self, port: int) -> Any:
         """The web app answering on port."""
         from mcp.server.fastmcp.server import StreamableHTTPASGIApp
-        from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
         from mcp.server.transport_security import TransportSecuritySettings
         from starlette.applications import Starlette
         from starlette.routing import Route
 
         security = TransportSecuritySettings(allowed_hosts=[f"127.0.0.1:{port}", f"localhost:{port}"], allowed_origins=[])
-        # A chat can sit idle for hours, so its session lives until the chat closes it.
+        from mcp.server.streamable_http_manager import StreamableHTTPSessionManager
+
+        # A chat can sit idle for hours, so its session lives until the chat closes it. A restart starts a new server,
+        # and the lane's front door opens every chat's session on it again before it forwards anything.
         manager = StreamableHTTPSessionManager(app=self._chat_protocol.protocol, security_settings=security, session_idle_timeout=None)
 
         return Starlette(
@@ -1233,8 +1264,7 @@ class HttpEndpoints:  # id:cl-7erdt5
         if request.headers.get("origin"):
             refused = LaneReply(failure={"kind": "LaneCallRefused", "message": "a browser page may not hand over tool calls"})
             return JSONResponse(refused.as_data, status_code=403)
-        # Made from ``tool_call`` as it is now, for the same reason as ``McpHost.call_sent``.
-        call = importlib.import_module("harness.agent_tools.tool_call").ToolCall.from_sent(await request.json(), self._host)
+        call = ToolCall.from_sent(await request.json(), self._host)
         try:
             return JSONResponse(LaneReply(await self._answer_off_loop(call)).as_data)
         except _LaneCallFailed as failed:
@@ -1253,11 +1283,24 @@ class HttpEndpoints:  # id:cl-7erdt5
         wait_seconds = min(float(asked.get("wait_seconds", LONG_CALL_SECONDS)), LONG_CALL_SECONDS)
         still_running = await anyio.to_thread.run_sync(self._host.close_for_stop, wait_seconds)
         self._chat_protocol.cut_off_running_calls()
-        await asyncio.sleep(_ANSWERS_SENT_SECONDS)
-        # After the cut-off calls' answers are sent, so the chat hears it was cut off, not that its build failed. Read
-        # from its module as it is now: the graph code a restart imported again starts its workers through that one.
-        importlib.import_module("harness.agent_tools.worker_process").WORKER_PROCESSES.stop_every()
+        await self._answers_sent()
+        # After the cut-off calls' answers are sent, so the chat hears it was cut off, not that its build failed.
+        from harness.agent_tools.worker_process import WORKER_PROCESSES
+
+        WORKER_PROCESSES.stop_every()
         return JSONResponse({"running_calls": still_running})
+
+    async def _answers_sent(self) -> None:
+        """Wait until the chats whose calls were cut off have their answers: the idempotent ones answered once more by
+        the new server, each within its own time limit at most, and every answer written out. The process is stopped
+        next, and a chat whose answer it cut off would wait on a request that never ends."""
+        loop = asyncio.get_running_loop()
+        deadline = loop.time() + LONG_CALL_SECONDS
+        # The chats' handlers hear of the cut-off on the loop's next turns, and only then start answering again.
+        await asyncio.sleep(_ANSWERS_SENT_SECONDS / 10)
+        while self._chat_protocol.answering_again and loop.time() < deadline:
+            await asyncio.sleep(_ANSWERS_SENT_SECONDS / 10)
+        await asyncio.sleep(_ANSWERS_SENT_SECONDS)
 
     async def _answer_off_loop(self, call: ToolCall) -> object:
         """The call's answer, run on a worker thread; a failure is raised as *_LaneCallFailed*, which carries it back."""
@@ -1269,11 +1312,21 @@ class HttpEndpoints:  # id:cl-7erdt5
             raise _LaneCallFailed(failure) from failure
 
     async def _answer_ping(self, _request: Request) -> JSONResponse:
-        """The ``/ping`` answer: which process and checkout serve, and the projects its chats work on."""
+        """The ``/ping`` answer: which process and checkout serve, the projects its chats work on, how many tools it
+        lists and the toolsets it skipped, and a version of those tools, by which the lane's front door tells whether a
+        swap changed them."""
         from starlette.responses import JSONResponse
 
         host = self._host
-        return JSONResponse({"ok": True, "pid": os.getpid(), "source": str(host.checkout_toolsets.repo), "projects": [str(project) for project in host.projects]})
+        return JSONResponse({
+            "ok": True,
+            "pid": os.getpid(),
+            "source": str(host.checkout_toolsets.repo),
+            "projects": [str(project) for project in host.projects],
+            "tools": host.checkout_toolsets.tool_count,
+            "exceptions": host.checkout_toolsets.skipped.as_data,
+            "tools_version": host.checkout_toolsets.tools_version,
+        })
 
 
 SERVER_CHANNELS.register(McpInstallation)

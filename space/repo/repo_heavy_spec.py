@@ -24,7 +24,7 @@ from harness.agent_tools.agent_tools import AgentToolSet, ToolsetReference
 from harness.mcp.mcp_server import ChatProtocol, McpHost
 from harness.git.git import Git, RepoConnectError
 from space.repo.built_once import BuiltOnce
-from space.repo.folder_deletion import FolderDeletion
+from harness.git.folder_deletion import FolderDeletion
 from space.repo.latest_release import LatestRelease
 from space.repo.repo import NothingToCommitError, Repo
 from space.repo.origin import MergeRefusedError
@@ -250,10 +250,10 @@ with description("a Repo's worktrees"):
                 calls.append(tuple(args))
                 return subprocess.CompletedProcess(args, 0)
 
-            with patch("space.repo.folder_deletion.os.name", "nt"):
+            with patch("harness.git.folder_deletion.os.name", "nt"):
                 with patch.dict(os.environ, {"USERNAME": "tester"}):
-                    with patch("space.repo.folder_deletion.shutil.rmtree"):
-                        with patch("space.repo.folder_deletion.subprocess.run", side_effect=fake_run):
+                    with patch("harness.git.folder_deletion.shutil.rmtree"):
+                        with patch("harness.git.folder_deletion.subprocess.run", side_effect=fake_run):
                             FolderDeletion(target).delete()
             taken_over = [call[0] for call in calls if call[0] in ("takeown", "icacls")]
             expect([taken_over, any("Remove-Item" in " ".join(call) for call in calls)]).to(equal([["takeown", "icacls"], True]))

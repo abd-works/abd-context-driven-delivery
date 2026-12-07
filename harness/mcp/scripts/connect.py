@@ -33,8 +33,6 @@ UNNAMED_CHAT = "unnamed"
 # long rather than exit, because a header helper that prints nothing leaves its chat cut off from cdd until a reload.
 RUNTIME_SWAP_SECONDS = 30
 RUNTIME_RETRY_SECONDS = 0.5
-# How long a running server has to answer the ping before the script starts one.
-PING_SECONDS = 2
 
 
 # While a chat starts every file a Python import reads is slow, so the script imports only what names the server and the
@@ -61,13 +59,17 @@ def lane_address(home: Path) -> McpAddress:
 
 
 def ensure_server(address: McpAddress) -> None:
-    """Start the cdd server when it does not answer a ping at address."""
-    if address.ping_answer(PING_SECONDS) is not None:
+    """Start the lane's front door, or a server behind it, when the front door at address says it has no live server:
+    a server whose heartbeat is fresh is busy at worst, and is left alone however slowly it answers."""
+    from harness.mcp.lane_front_door import LaneFrontDoor
+
+    status = LaneFrontDoor(address).status()
+    if status is not None and status.has_live_server:
         return
     from harness.mcp.cdd_home import CddHome
     from harness.mcp.mcp_daemon import McpDaemon
 
-    McpDaemon(CddHome(HOME)).ensure()
+    McpDaemon(CddHome(HOME), address).ensure()
 
 
 def import_runtime() -> None:
@@ -91,6 +93,7 @@ def _import_pinned_runtime() -> None:
     runtime = json.loads((HOME / "runtime.json").read_text(encoding="utf-8"))
     if runtime["source"] not in sys.path:
         sys.path.insert(0, runtime["source"])
+    import harness.mcp.lane_front_door  # noqa: F401
     import harness.mcp.mcp_address  # noqa: F401
     import harness.process.claude_chat_process  # noqa: F401
 

@@ -8,7 +8,9 @@ from harness.agent_tools.agent_tools import agent_tool, noSessionLog, tool_subje
 from harness.apps.app import APPS, App
 from harness.release.test_runs import TestCadence, TestRun, TestRunRecord, default_record_folder, main_checkout
 from harness.e2e_review.e2e_review import E2eReview, E2eRunReview, ScheduledReview
+from harness.git.checkout import Checkout
 from harness.installation.data_class import data_field, language_adapter
+from harness.installation.repository_toolsets import RUNNING_CHECKOUT
 from harness.mcp.mcp_annotations import mcp
 
 
@@ -59,3 +61,10 @@ class ServerHealth:  # id:cl-r5z57v
         """The latest scheduled e2e run's screen review: its changed, unjudged and missed steps, and its report; none
         before a scheduled e2e run has captured its screens."""
         return self._e2e_review.latest()
+
+    @property
+    @data_field
+    def served_commit(self) -> str:
+        """The commit of the code this server runs, its build's or its checkout's, which the chat bar compares with the
+        commit its own code was published from; empty for code outside git."""
+        return Checkout(RUNNING_CHECKOUT).commit

@@ -11,7 +11,7 @@ from harness.graph.graph import Graph
 from harness.guidance.practice_formats import FormatAdapter, TextOrData
 
 from .collections import ContentTypes, NavComponents, Transitions
-from .nodes import ContentType, Control, Interaction, NavComponent, Region, Screen, StoryDemoControl, Transition, UxContext
+from .nodes import ContentType, Control, Interaction, NavComponent, Region, Screen, ServesStories, StoryDemoControl, Transition, UxContext
 from .reference_paths import ReferencePaths
 from .same_identities import SameIdentities
 from .ux_node import UxNode
@@ -221,6 +221,12 @@ class UxMap(UxNode, MintedIdentities, FormatAdapter):  # id:cl-3gqjpb
         copy.identity = transition.identity
         copy.trigger, copy.nav_type = transition.trigger, transition.nav_type
         return copy.joining(screens.get(id(transition.from_screen)), screens.get(id(transition.to_screen)))
+
+    @property
+    def unwritten_links(self) -> List[str]:
+        """Each link a screen or control of the map was asked to serve that no format can write, why, as a warning:
+        left out of the map when it was copied (``ServesStories.show_what``)."""
+        return [warning for part in self.written_parts if isinstance(part, ServesStories) for warning in part.unwritten_links]
 
     @property
     def written_parts(self) -> list:

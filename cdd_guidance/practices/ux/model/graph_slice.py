@@ -99,11 +99,11 @@ class UxGraphSlice:
             return []
         dropped = self.links_of(file).dropped
         files = sorted({address.file for address in map(StepId.parse, dropped) if address is not None})
-        said = f"Writing {file} keeps {after} of the {before} links it holds: "
-        said += (f"1 dropped, its story's file deleted: {files[0]}" if len(dropped) == 1 and files else
-                 f"{len(dropped)} dropped, their story files deleted: {', '.join(files)}")
         unnamed = before - after - len(dropped)
-        return [said + (f"; {unnamed} more lost that no read of the map named." if unnamed > 0 else ".")]
+        parts = [f"1 dropped, its story's file deleted: {files[0]}" if len(dropped) == 1 and files else
+                 f"{len(dropped)} dropped, their story files deleted: {', '.join(files)}"] if dropped else []
+        parts += [f"{unnamed} lost that no read of the map named"] if unnamed > 0 else []
+        return [f"Writing {file} keeps {after} of the {before} links it holds: {'; '.join(parts)}."]
 
     @staticmethod
     def _addressed(edge) -> dict:

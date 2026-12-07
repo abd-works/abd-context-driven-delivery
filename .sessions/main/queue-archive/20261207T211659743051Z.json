@@ -1,0 +1,33 @@
+{
+  "chat": "f29ceb88-8ef8-4727-935f-0f040bbb6cac",
+  "taken_off": "2026-12-07T21:16:59.743051+00:00",
+  "prompts": [
+    {
+      "id": "13cab2a2b374",
+      "text": "Fix the Stories thin slice drawio renderer on main (cdd_guidance/practices/stories/model/drawio/nodes.py, _ThinSliceDrawing, ThinSliceLayout, _ThinSlicePlaces). Found 2026-12-07 rendering C:\\dev\\abd-cdd-graph-fixes\\.context\\thin-slice.md (graph-fixes chat):\n\n1. Nested sub-epics are never drawn. The thin slice draws one header row, subepic:0 at DiagramEpic.nested_row_y, one column per ## (E) sub-epic; a ### (E) sub-epic under it gets no header, and its stories are packed into the parent's column with the parent's direct stories, so nobody can tell which nested sub-epic a story belongs to. The story map drawio already stacks nested sub-epics by depth (drawio_story_map_spec \"stacks nested sub-epics by depth\"). The thin slice should do the same: one header row per depth below the sub-epic row, and within a sub-epic's column one block per nested sub-epic (its width the most cards it has in any lane), so each nested header sits over its own stories in every lane; lane_top moves down one row per depth.\n2. The kept layout breaks a re-render. Rendering over an existing thin-slice.drawio kept old positions: headers overlapped, an epic 41,850 px wide, a sub-epic 19,648 px wide, and 18 new stories placed at x~60,000 under no header. Rendering into no file laid out cleanly. Kept places should not override the column layout of epics and sub-epics.\n3. Empty epics with no sub-epics (such as Customize Board Flow and Custom) were left at their old x, over the next epic.\n\nThe graph-fixes chat fixed its drawing by hand with a script that does item 1 after a clean render: C:\\dev\\abd-cdd-graph-fixes\\.sessions\\graph-fixes\\debug\\thin-slice-nest-rows.py (the drawing before: thin-slice.kept-layout-before.drawio beside it). TDD: drawio_story_map_spec cases for a nested sub-epic row in the thin slice and for a re-render over a drawing with kept places, failing first; then the unit tier; push to main and repin stable.",
+      "steps": [
+        {
+          "text": "Spec a nested sub-epic row in the thin slice",
+          "state": "pending"
+        },
+        {
+          "text": "Spec a re-render over kept places",
+          "state": "pending"
+        },
+        {
+          "text": "Draw nested rows and blocks per nested sub-epic",
+          "state": "pending"
+        },
+        {
+          "text": "Keep header layout out of kept places",
+          "state": "pending"
+        },
+        {
+          "text": "Unit tier, push to main, repin stable",
+          "state": "pending"
+        }
+      ],
+      "robot": "Gizmo"
+    }
+  ]
+}

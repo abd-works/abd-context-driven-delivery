@@ -24,7 +24,7 @@ from harness.agent_tools.tool_call import SESSION_OPENING, ToolCall
 from harness.e2e_review.e2e_story_tree import E2eStoryTree
 from harness.installation.data_class import data_field
 from harness.mcp.mcp_annotations import long_call, mcp
-from harness.process.process import BackgroundStart
+from harness.process.launcher import LaunchedProcess
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph
@@ -448,8 +448,8 @@ class ScheduledReview:
 
 
 def _start_in_background(command: list[str], cwd: Path, env: dict[str, str], log_path: Path) -> int:
-    with log_path.open("w", encoding="utf-8") as log:
-        return BackgroundStart(log).run(command, cwd, env).pid
+    log_path.write_text("", encoding="utf-8")
+    return LaunchedProcess("e2e review agent", log_path.with_suffix(".pid")).start(command, cwd, env, log_path).pid
 
 
 def _start_review_agent(prompt: str, checkout: Path) -> None:

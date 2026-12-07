@@ -1,6 +1,6 @@
 """A restart of the cdd server runs a project's own pattern on its code as it is now, as it does CDD's: a tool added to
-the pattern's module after the project was first served is listed once the server restarts. Heavy: a restart imports
-the whole checkout again."""
+the pattern's module after the project was first served answers once a chat restarts the server. Heavy: this starts a
+real front door and cdd servers from a throwaway cdd home, and the restart starts a new server behind the door."""
 
 import shutil
 import tempfile
@@ -9,8 +9,7 @@ from pathlib import Path
 from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
-import harness.hooks  # noqa: F401 - registers the hook channel with the installer, as the server does
-from harness.mcp.mcp_server import McpHost, ProjectToolsets
+from harness.mcp.spec_support import SpecChat, SpecServer, UserHome
 
 # A project that keeps acme_domain_driven in its guidelines folder and lists it.
 _ACME = Path(__file__).resolve().parents[1] / "graph" / "_examples" / "project_guidelines"
@@ -27,34 +26,32 @@ _TOOLSET_IMPORT = "from harness.agent_tools.agent_tools import agent_toolset"
 _TOOL_IMPORTS = _TOOLSET_IMPORT + ", agent_tool\nfrom harness.mcp.mcp_annotations import mcp"
 
 
-def _listed(host: McpHost, project: Path) -> list[str]:
-    return [tool["name"] for tool in host.tools_listed_for(project)]
-
-
 with description("a cdd server restarted after a project's own pattern changed"):
     with before.all:
+        self.user_home = UserHome()
+        self.user_home.enter()
         self.folder = Path(tempfile.mkdtemp(prefix="cdd-pattern-restart-"))
         self.project = self.folder / "acme"
         shutil.copytree(_ACME, self.project)
-        self.host = McpHost(ProjectToolsets.of_refs((_LERN,)))
-        self.before = _listed(self.host, self.project)
+        self.server = SpecServer((_LERN,))
+        self.server.start()
+        self.chat = SpecChat(self.server, self.project)
+        _, self.before = self.chat.call("acme-domain-driven.acme_version")
         module = self.project / "guidelines" / "acme_domain_driven" / "acme_domain_driven.py"
         module.write_text(module.read_text(encoding="utf-8").replace(_TOOLSET_IMPORT, _TOOL_IMPORTS) + _ADDED_TOOL, encoding="utf-8")
-        self.restarted = self.host.restart()
-        self.after = _listed(self.host, self.project)
+        self.restarted = self.chat.answer("cdd.restart")
 
     with after.all:
+        self.server.stop()
+        self.user_home.leave()
         shutil.rmtree(self.folder, ignore_errors=True)
 
     with context("with the tool added to the pattern's module"):
-        with it("should not have listed it before the restart"):
-            expect("acme-domain-driven.acme_version" in self.before).to(equal(False))
+        with it("should not have answered it before the restart"):
+            expect(self.before).to(contain("acme-domain-driven.acme_version"))
 
         with it("should say it restarted"):
             expect(self.restarted["is_restarted"]).to(equal(True))
 
-        with it("should list it after the restart"):
-            expect(self.after).to(contain("acme-domain-driven.acme_version"))
-
         with it("should answer it from the module as it is now"):
-            expect(self.host.dispatch("acme-domain-driven.acme_version", {}, self.project)).to(equal("second"))
+            expect(self.chat.answer("acme-domain-driven.acme_version")).to(equal("second"))

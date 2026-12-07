@@ -8,16 +8,21 @@ from pathlib import Path
 
 from harness.installation.json_file import JsonFile, JsonFileUnreadable
 from harness.installation.repository_toolsets import RepositoryToolsets
+from harness.installation.toolset_import_check import ToolsetImportCheck
 from harness.git.checkout import Checkout
+from harness.git.folder_deletion import FolderDeletion
 from harness.git.git import Git, RepoConnectError
 from harness.mcp.claude_marketplace import ClaudeMarketplace
 from harness.mcp.mcp_address import DEV_LANE_FOLDER
+from harness.mcp.runtime_build import BUILD_PREFIX, PinFailed, RuntimeBuild
 from harness.process.process import PythonInterpreter
 
 CDD_HOME_ENV = "CDD_HOME"
-# A commit without the server cannot serve chats, so pinning one would leave every chat without cdd.
-SERVER_MODULE = "harness/mcp/mcp_daemon.py"
+# The builds a lane keeps: the one it serves and the ones before it, which a server still stopping may run from.
+BUILDS_KEPT = 3
 
+# The front door each lane's home runs (harness/mcp/front_door.py), which an install copies into the home.
+_FRONT_DOOR_SOURCE = Path(__file__).resolve().with_name("front_door.py")
 
 class RuntimeNotInstalled(Exception):
     """``~/.cdd/runtime.json`` names no checkout, so there is no code to serve."""
@@ -25,14 +30,6 @@ class RuntimeNotInstalled(Exception):
     def __init__(self, home: Path) -> None:
         super().__init__(f"cdd is not installed in {home}: run python scripts/install.py from a CDD checkout")
         self.home = home
-
-
-class PinFailed(Exception):
-    """git could not copy the checkout's commit into the pinned runtime."""
-
-    def __init__(self, checkout: Path, detail: str) -> None:
-        super().__init__(f"could not pin the cdd runtime to {checkout}: {detail}")
-        self.checkout = checkout
 
 
 class RuntimeRecordUnreadable(JsonFileUnreadable):
@@ -54,8 +51,9 @@ class CddHome:  # id:cl-wdpdld
     """The user's cdd folder: which checkout the one server runs, the Python it runs on, and the server's address and
     files. The Claude Code marketplace it publishes is its own object (`marketplace`).
 
-    The server runs from a pinned copy of a commit, so installing from a worktree never changes the code every chat
-    talks to. ``serve_from`` points it at a live checkout instead, for working on CDD itself."""
+    The server runs from a checked build of one commit (*RuntimeBuild*, `runtime-<commit>`), so installing from a worktree
+    never changes the code every chat talks to. ``serve_from`` points it at a live checkout instead, for working on CDD
+    itself."""
 
     PINNED = "pinned"
     CHECKOUT = "checkout"
@@ -63,7 +61,6 @@ class CddHome:  # id:cl-wdpdld
     def __init__(self, folder: Path | str | None = None) -> None:
         named = folder or os.environ.get(CDD_HOME_ENV) or Path.home() / ".cdd"
         self.folder = Path(named).resolve()
-        self._pinned = Git(self.pinned_checkout)
         # Which checkout the server runs, in which mode, on which Python.
         self._runtime_file = JsonFile(self.folder / "runtime.json", RuntimeRecordUnreadable)
         # Where the running server publishes its address and pid, for tools that look for it without calling it.
@@ -96,13 +93,20 @@ class CddHome:  # id:cl-wdpdld
         return self.folder / "connect.py"
 
     @property
+    def front_door_script(self) -> Path:
+        """The front door the lane's port is owned by, copied here so it runs on, unchanged, while a repin replaces the
+        code behind it."""
+        return self.folder / _FRONT_DOOR_SOURCE.name
+
+    @property
+    def served_commit(self) -> str:
+        """The commit the pinned runtime serves; empty for a checkout served as it is on disk."""
+        return self._runtime().get("commit", "") if self.mode == self.PINNED else ""
+
+    @property
     def runtime_record(self) -> Path:
         """Which checkout the server runs, in which mode, on which Python."""
         return self._runtime_file.path
-
-    @property
-    def pinned_checkout(self) -> Path:
-        return self.folder / "runtime"
 
     @property
     def is_installed(self) -> bool:
@@ -169,36 +173,50 @@ class CddHome:  # id:cl-wdpdld
     def install(self, checkout: Path | str, connect_script: Path | str) -> None:
         """First install: pin the runtime to ``checkout``'s commit. Later installs leave the serving code alone."""
         self.folder.mkdir(parents=True, exist_ok=True)
-        script = Path(connect_script).read_text(encoding="utf-8")
-        if not self.connect_script.is_file() or self.connect_script.read_text(encoding="utf-8") != script:
-            self.connect_script.write_text(script, encoding="utf-8")
+        self._place(Path(connect_script), self.connect_script)
+        self._place(_FRONT_DOOR_SOURCE, self.front_door_script)
         if not self.is_installed:
             self.pin(checkout)
 
-    def pin(self, checkout: Path | str) -> str:
-        """Copy ``checkout``'s current commit into ``runtime/`` and serve it. Returns the commit."""
-        source = Path(checkout).resolve()
-        source_git = Git(source)
-        target = self.pinned_checkout
-        if not (target / ".git").exists():
-            self._git(source, source_git, "init", "--quiet", str(target))
-        self._git(source, self._pinned, "fetch", "--quiet", "--no-tags", str(source), "HEAD")
-        self._git(source, self._pinned, "checkout", "--quiet", "--force", "--detach", "FETCH_HEAD")
-        commit = self._git(source, self._pinned, "rev-parse", "HEAD")
-        if not (target / SERVER_MODULE).is_file():
-            raise PinFailed(source, f"commit {commit[:8]} has no {SERVER_MODULE}; commit the one-server code before pinning")
-        self._mirror_origin(source, source_git)
-        self._save_runtime(source, self.PINNED, commit=commit)
-        self.marketplace.publish_mods(self.source)
-        return commit
+    def _place(self, script: Path, placed: Path) -> None:
+        """Copy script to placed, unless placed already holds the same text."""
+        text = script.read_text(encoding="utf-8")
+        if not placed.is_file() or placed.read_text(encoding="utf-8") != text:
+            placed.write_text(text, encoding="utf-8")
 
-    def _mirror_origin(self, source: Path, source_git: Git) -> None:
-        """Give the pinned copy the checkout's ``origin``: tools that cite the repository, such as the catalog, read it."""
-        if not source_git.succeeds("remote", "get-url", "origin"):
-            return
-        url = self._git(source, source_git, "remote", "get-url", "origin")
-        has_origin = self._pinned.succeeds("remote", "get-url", "origin")
-        self._git(source, self._pinned, "remote", "set-url" if has_origin else "add", "origin", url)
+    def pin(self, checkout: Path | str) -> str:
+        """Serve ``checkout``'s current commit from a checked build of its own (``build``, ``switch_to``); a commit with a
+        toolset that does not import is refused with *ToolsetsDoNotImport*, and the lane keeps serving what it served.
+        Answers the commit, and the uncommitted changes to the checkout's code the pin left out."""
+        build = self.build(checkout)
+        build.check()
+        self.switch_to(build)
+        return str(build)
+
+    def build(self, checkout: Path | str) -> RuntimeBuild:
+        """The build of ``checkout``'s current commit in this lane, ``runtime-<commit>``, checked or not yet."""
+        return RuntimeBuild(self.folder, Path(checkout), self.interpreter)
+
+    def switch_to(self, build: RuntimeBuild) -> None:
+        """Serve a checked build: the runtime record names it, the mods are published from it, and the builds older than
+        the last few are removed. An unchecked build is refused with *BuildNotChecked*."""
+        build.require_checked()
+        self._save_runtime(build.checkout, self.PINNED, build.folder, commit=build.commit)
+        self.marketplace.publish_mods(self.source)
+        self._remove_old_builds()
+
+    def check_served(self) -> None:
+        """Refuse the code this lane serves with *ToolsetsDoNotImport* unless every toolset the server enrols imports
+        there, in a separate Python, as a server restarting onto a checkout served from disk asks first."""
+        ToolsetImportCheck(self.interpreter, self.source).require()
+
+    def _remove_old_builds(self) -> None:
+        """Remove the builds older than the last few, newest kept by when they were built, never the one served."""
+        builds = sorted(self.folder.glob(f"{BUILD_PREFIX}*"), key=lambda folder: folder.stat().st_mtime, reverse=True)
+        served = self.source.resolve()
+        for build in builds[BUILDS_KEPT:]:
+            if build.is_dir() and build.resolve() != served:
+                FolderDeletion(build).delete()
 
     def serve_current(self, checkout: Path | str) -> None:
         """Serve ``checkout``'s current code the way the server already serves it: as it is on disk for a person working
@@ -210,7 +228,8 @@ class CddHome:  # id:cl-wdpdld
 
     def serve_from(self, checkout: Path | str) -> None:
         """Run the server on ``checkout`` as it is on disk, so a ``cdd.restart`` picks up its edits."""
-        self._save_runtime(Path(checkout).resolve(), self.CHECKOUT)
+        served = Path(checkout).resolve()
+        self._save_runtime(served, self.CHECKOUT, served)
         self.marketplace.publish_mods(self.source)
 
     def _git(self, checkout: Path, git: Git, *arguments: str) -> str:
@@ -220,10 +239,9 @@ class CddHome:  # id:cl-wdpdld
         except RepoConnectError as failure:
             raise PinFailed(checkout, str(failure)) from failure
 
-    def _save_runtime(self, served_from: Path, mode: str, commit: str = "") -> None:
-        """Record the code the server runs: a pinned commit runs from the copy in ``runtime/``, a checkout from disk runs
-        where it is; either way the record names the worktree it came from and that worktree's branch."""
-        source = self.pinned_checkout if mode == self.PINNED else served_from
+    def _save_runtime(self, served_from: Path, mode: str, source: Path, commit: str = "") -> None:
+        """Record the code the server runs, source: a pinned commit runs from its build, a checkout from disk runs where
+        it is; either way the record names the worktree it came from and that worktree's branch."""
         runtime = {"source": str(source), "mode": mode, "python": str(self.interpreter.executable), "worktree": str(served_from)}
         if commit:
             runtime["commit"] = commit

@@ -9,11 +9,15 @@ import time
 from pathlib import Path
 
 from harness.git.checkout import Checkout
+from harness.installation.toolset_import_check import ToolsetImportCheck
 from harness.mcp.cdd_home import CddHome
-from harness.mcp.mcp_address import RESTART_WAIT_SECONDS, McpAddress
+from harness.mcp.front_door import FrontDoorScript, Heartbeat
+from harness.mcp.lane_front_door import FrontDoorStatus, LaneFrontDoor
+from harness.mcp.mcp_address import RESTART_WAIT_SECONDS, McpAddress, PingReplyUnreadable
 from harness.process.capped_log_file import CappedLogFile
 from harness.process.process import ExclusivePort, RunningProcess
 from harness.process.server_daemon import RunningServer, ServerDaemon
+from harness.mcp.servers_behind import ServersBehind
 
 # The process a throwaway server belongs to, such as the spec run that started it on a port of its own. The server ends
 # when that process does, so a run that is killed or hangs leaves no server behind; the person's own server names none.
@@ -26,16 +30,22 @@ CONNECT_SCRIPT = Path(__file__).resolve().parent / "scripts" / "connect.py"
 
 
 class McpDaemon(ServerDaemon):
-    """The one cdd server, a *ServerDaemon*. Every IDE connects to its URL, so no chat starts a copy of its own.
+    """A lane's cdd server as one *ServerDaemon*: its front door (harness/mcp/front_door.py), the process that owns the
+    lane's port and never restarts, and the servers behind it (*ServersBehind*), which a restart swaps. Every IDE
+    connects to the lane's URL, which the front door answers, so no chat starts a copy of its own and none sees a
+    restart.
 
-    Holding the port exclusively is the claim: two servers cannot both hold it, so a second start exits quietly."""
+    Holding the port exclusively is the front door's claim: two cannot both hold it, so a second start exits quietly."""
 
-    def __init__(self, home: CddHome, address: McpAddress | None = None, port: ExclusivePort | None = None) -> None:
+    def __init__(self, home: CddHome, address: McpAddress | None = None, port: ExclusivePort | None = None,
+                 front_door: LaneFrontDoor | None = None) -> None:
         self.home = home
         self.address = address or McpAddress()
-        # The server's port, asked which process holds it when the server there does not answer.
+        # The lane's port, asked which process holds it when the front door there does not answer.
         super().__init__(port or ExclusivePort(self.address.HOST, self.address.port), CappedLogFile(home.log_path))
-        # This process, when it is the server: the port it claims and the address it publishes.
+        self.front_door = front_door or LaneFrontDoor(self.address)
+        self.servers = ServersBehind(self)
+        # This process, when it is a server behind the front door: the port it claims and the heartbeat it writes.
         self.this_process = ServingProcess(home, self.address)
 
     def __str__(self) -> str:
@@ -45,56 +55,99 @@ class McpDaemon(ServerDaemon):
     def url(self) -> str:
         return self.address.url
 
+    @property
+    def server_environment(self) -> dict[str, str]:
+        """The environment a server behind the front door runs with."""
+        return {**os.environ, **self.home.server_environment}
+
     def running(self) -> RunningServer | None:
-        """Ask the running server about itself over HTTP: its process, the checkout it serves code from, and its chats'
-        projects; none when nothing answers on the port."""
+        """The front door answering on the lane's port, with the checkout its server serves; else a cdd server from
+        before there was a front door, answering on the port itself; none when nothing answers."""
         return self._answering_within(_PING_SECONDS)
+
+    def ensure(self) -> RunningServer:
+        """The front door, started first when none answers, with a live server behind it. A cdd server from before
+        there was a front door is left serving until the next restart."""
+        running = super().ensure()
+        if self.front_door.status() is not None:
+            self.servers.ensure()
+        return running
+
+    def restart(self) -> RunningServer:
+        """Serve the code the home names now, as a repin or an install does, with no moment when the lane's port does
+        not answer: a new server starts behind the front door, the door swaps to it once it answers, and the old one
+        finishes its calls and stops (*ServersBehind.swap_in*). A front door running an older copy of its own code is
+        started again first, which loses nothing, since it keeps its sessions in the lane's folder; a cdd server from
+        before there was a front door is stopped the way it always was, once its calls end, and the front door takes
+        the port."""
+        status = self.front_door.status()
+        if status is None and self.running() is not None:
+            self._let_running_calls_end()
+            super().stop("restarting it behind a front door")
+        elif status is not None and status.version != FrontDoorScript(self.home.front_door_script).version:
+            super().stop("its front door runs older code")
+        running = super().ensure()
+        if self.front_door.status() is None:
+            return running
+        self.servers.swap_in()
+        return self.ensure()
+
+    def stop(self, reason: str = "asked to stop") -> None:
+        """Stop the lane: the server behind the front door, then the front door."""
+        self.servers.stop(reason)
+        super().stop(reason)
+
+    def _projects_behind(self, status: FrontDoorStatus, reply_seconds: float) -> tuple[str, ...]:
+        """The projects the server behind the front door serves, as its ping, which the door forwards, names; none
+        while the door has no live server, or the server is too busy to answer, or the door is between servers."""
+        if not status.has_live_server:
+            return ()
+        try:
+            answer = self.address.ping_answer(reply_seconds)
+        except PingReplyUnreadable:
+            return ()
+        return tuple(str(project) for project in (answer or {}).get("projects") or [])
 
     def _answering_when_waited_for(self) -> RunningServer | None:
         return self._answering_within(self.BUSY_SECONDS)
 
     def _answering_within(self, reply_seconds: float) -> RunningServer | None:
+        status = self.front_door.status()
+        if status is not None:
+            return RunningServer(RunningProcess(status.pid), Path(status.source) if status.source else None, projects=self._projects_behind(status, reply_seconds))
         answer = self.address.ping_answer(reply_seconds)
+        projects = tuple(str(project) for project in (answer or {}).get("projects") or [])
         if answer is None:
             return None
         source = str(answer.get("source") or "")
-        projects = tuple(str(project) for project in answer.get("projects") or [])
         return RunningServer(RunningProcess(int(answer.get("pid") or 0)), Path(source) if source else None, projects=projects)
 
-    def restart(self) -> RunningServer:
-        """Restart the server, as a repin or an install does, once the calls it is answering end: it takes no new ones
-        meanwhile, and the restart waits for them up to ``RESTART_WAIT_SECONDS``, then stops it with any still running,
-        since every chat waits on the closed server meanwhile. A server restarting itself, from one of its own calls,
-        does not wait for that call."""
-        self._let_running_calls_end()
-        return super().restart()
-
     def _let_running_calls_end(self) -> None:
+        """Let a cdd server from before there was a front door finish its calls before it is stopped."""
         running = self.running()
-        if running is None or running.pid == os.getpid():
-            return
         left = self.address.calls_left_after_waiting(RESTART_WAIT_SECONDS)
-        if left:
+        if left and running is not None:
             self.log.write_line(f"restarting {self}, pid {running.pid}, with {left} calls still running after {RESTART_WAIT_SECONDS:g} seconds")
 
     def status(self, running: RunningServer) -> str:
-        """How the server runs, as an install reports it: its process, and the code it serves, pinned or on disk."""
+        """How the server runs, as an install reports it: its front door's process, and the code it serves, pinned or
+        on disk."""
         return f"running (pid {running.pid}, {self.home.mode} {running.serves or ''})"
 
     def _command(self) -> list[str]:
-        return [self.home.interpreter.windowless, "-m", "harness.mcp", "--port", str(self.port)]
+        return [self.home.interpreter.windowless, str(self.home.front_door_script), "--port", str(self.port), "--home", str(self.home.folder)]
 
     def _folder(self) -> Path:
-        return self.home.source
+        return self.home.folder
 
     def _environment(self) -> dict[str, str]:
-        return {**os.environ, **self.home.server_environment}
+        return dict(os.environ)
 
 
 class ServedCheckout:
     """The checkout the one cdd server is installed from and serves, and the ways an install switches the server onto
     its code: ``~/.cdd/`` is installed from it on first use, and the server serves either its current commit, pinned
-    in ``~/.cdd/runtime``, or the checkout as it is on disk."""
+    in its build ``~/.cdd/runtime-<commit>``, or the checkout as it is on disk."""
 
     def __init__(self, daemon: McpDaemon, checkout: Path) -> None:
         self.daemon = daemon
@@ -113,20 +166,32 @@ class ServedCheckout:
         return self.daemon.status(self.daemon.ensure())
 
     def pin(self) -> str:
-        """Serve the checkout's current commit from ``~/.cdd/runtime``, restarting the server onto it."""
-        self._installed_home().pin(self.checkout)
-        return self._restarted_status()
+        """Serve the checkout's current commit from its build, ``~/.cdd/runtime-<commit>``, restarting the server onto it;
+        a commit with a toolset that does not import is refused before the server is touched."""
+        pinned = self._installed_home().pin(self.checkout)
+        return f"pinned {pinned}; {self._restarted_status()}"
 
     def update(self) -> str:
         """Serve the checkout's current code the way the server already serves it, pinned or as it is on disk,
-        restarting the server onto it."""
-        self._installed_home().serve_current(self.checkout)
+        restarting the server onto it; either way the code is refused before the server is touched when a toolset there
+        does not import."""
+        home = self._installed_home()
+        if home.mode == home.CHECKOUT:
+            self._check_on_disk()
+        home.serve_current(self.checkout)
         return self._restarted_status()
 
     def serve_on_disk(self) -> str:
-        """Serve the checkout as it is on disk, for working on CDD itself, restarting the server onto it."""
+        """Serve the checkout as it is on disk, for working on CDD itself, restarting the server onto it, once every toolset
+        there imports in a separate Python; one that does not is refused before the lane or the server is touched."""
+        self._check_on_disk()
         self._installed_home().serve_from(self.checkout)
         return self._restarted_status()
+
+    def _check_on_disk(self) -> None:
+        """Refuse the checkout as it is on disk with *ToolsetsDoNotImport* unless every toolset there imports, in a
+        separate Python on the one the server runs on."""
+        ToolsetImportCheck(self._home.interpreter, self.checkout).require()
 
     def _installed_home(self) -> CddHome:
         """The home, once ``~/.cdd/`` is installed from the checkout, which every way of serving it starts with."""
@@ -143,7 +208,7 @@ class ServedCheckout:
         import the CDD domain through those adapters, which git never copies there. A server started from the runtime
         keeps its folders open on Windows, so they outlive the removal empty and the copy writes into them. Answers
         where they went."""
-        target = self._home.pinned_checkout / ide_folder / "language-adapters"
+        target = self._home.source / ide_folder / "language-adapters"
         # An install run from the runtime itself wrote them there already; removing the target would remove the source.
         if target.resolve() == written.resolve():
             return target
@@ -166,9 +231,10 @@ class ServedCheckout:
 
 
 class ServingProcess:
-    """The cdd server as the process that runs it: it claims the server port, publishes its address for tools that
-    look for the server without calling it, withdraws that address when it ends, and ends with the process it belongs
-    to when one is named."""
+    """The cdd server as the process that runs it, behind its lane's front door: it claims a private port of its own,
+    writes the heartbeat the front door and its daemon read that port and its health from, publishes its address for
+    tools that look for the server without calling it, withdraws that address when it ends, and ends with the process
+    it belongs to when one is named."""
 
     def __init__(self, home: CddHome, address: McpAddress) -> None:
         self.home = home
@@ -176,9 +242,13 @@ class ServingProcess:
         # The server's log, where it says when it answers and when it ends, beside what it writes to its output.
         self.log = CappedLogFile(home.log_path)
 
-    def claim_port(self) -> socket.socket | None:
-        """A listening socket on the server port, or ``None`` when another server already holds it."""
-        return ExclusivePort(self.address.HOST, self.address.port).claim()
+    def claim_port(self) -> socket.socket:
+        """A listening socket on a free private port, which the system chooses."""
+        return ExclusivePort(self.address.HOST, 0).claim()
+
+    def beat(self, heartbeat: Heartbeat, listener: socket.socket, source: Path) -> None:
+        """Write the heartbeat that names listener's port, from now on, every few seconds, from a thread of its own."""
+        heartbeat.beat_in_background(listener.getsockname()[1], source, self.home.served_commit)
 
     def publish(self, source: Path) -> None:
         """Write the address and pid for tools that look for the server without calling it, and log that it answers."""

@@ -230,20 +230,21 @@ class _ThinSliceBoard(ThinSliceSurface):
         self.drawing = drawing
         self.left = WhiteboardEpic.first_x + self.LABEL_WIDTH + self.LANE_GAP
         self.layout = ThinSliceLayout(story_map, WhiteboardStory.pitch, WhiteboardStory.column_pad, self.left)
-        self._top = DiagramEpic.nested_row_y + DiagramEpic.bar_height + self.LANE_GAP
+        self._top = self.layout.headers_bottom + self.LANE_GAP
         self._retired = {story.name for increment in story_map.increments for story in increment.retires}
 
     def board(self) -> Whiteboard:
         self.layout.draw_on(self)
         return self.drawing
 
-    def epic_header(self, epic: Epic, x: float, width: float) -> None:
+    def epic_header(self, epic: Epic, columns: List[ThinSliceColumn]) -> None:
+        x, width = _span(columns)
         self.drawing.add(Shape(epic.element_id("epic"), box=Box(x, DiagramEpic.row_y, width - WhiteboardEpic.bar_gap, DiagramEpic.bar_height),
                                kind="rounded", color="purple", size="body", text=epic.name))
 
-    def sub_epic_header(self, column: ThinSliceColumn) -> None:
-        sub = column.sub
-        self.drawing.add(Shape(sub.element_id("subepic", str(sub.depth)), box=Box(column.x, DiagramEpic.nested_row_y, column.width - WhiteboardEpic.bar_gap, DiagramEpic.bar_height),
+    def sub_epic_header(self, sub: Epic, columns: List[ThinSliceColumn]) -> None:
+        x, width = _span(columns)
+        self.drawing.add(Shape(sub.element_id("subepic", str(sub.depth)), box=Box(x, ThinSliceLayout.header_y(sub.depth), width - WhiteboardEpic.bar_gap, DiagramEpic.bar_height),
                                kind="rounded", color="green", size="body", text=sub.name))
 
     def lane(self, lane: ThinSliceLane, layout: ThinSliceLayout) -> None:
@@ -263,6 +264,11 @@ class _ThinSliceBoard(ThinSliceSurface):
     def _map_story(self, story: Story) -> Story:
         """The map's own whiteboard story of this name, which carries the card's actor and size."""
         return next((held for held in self.story_map.descendants.stories() if held.name == story.name), story)
+
+
+def _span(columns: List[ThinSliceColumn]) -> tuple:
+    """Where the first of columns starts and how wide they are together."""
+    return columns[0].x, sum(column.width for column in columns)
 
 
 class _BoardCell(DiagramStoryCell):

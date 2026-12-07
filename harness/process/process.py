@@ -3,7 +3,6 @@ no console window on Windows or with a Python whose console output a caller read
 its process id still runs, or stop it."""
 from __future__ import annotations
 
-import base64
 import ctypes
 import os
 import re
@@ -14,28 +13,16 @@ import sys
 import time
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
-from typing import IO, Callable
+from typing import Callable
 
 # Windows' CREATE_BREAKAWAY_FROM_JOB: the child leaves the starter's job, so it outlives the chat that started it.
 _CREATE_BREAKAWAY_FROM_JOB = 0x01000000
-# What a start outside the caller's job runs once WMI has created it: the command, its output appended to the log.
-OUTSIDE_JOB_LAUNCHER = Path(__file__).resolve().parent / "outside_job_launcher.py"
-# The environment variables that carry WMI's command line and folder to PowerShell; the process WMI creates gets every
-# other variable PowerShell has, which is the started command's environment.
-_WMI_COMMAND_LINE_ENV = "CDD_WMI_COMMAND_LINE"
-_WMI_FOLDER_ENV = "CDD_WMI_FOLDER"
-# Win32_Process.Create, with no window (ShowWindow 0) and the environment PowerShell runs with; it prints WMI's return
-# value and the id of the process it created.
-_WMI_CREATE = """
-$vars = [string[]]@(Get-ChildItem env: | Where-Object { $_.Name -notlike 'CDD_WMI_*' } | ForEach-Object { "$($_.Name)=$($_.Value)" })
-$startup = New-CimInstance -CimClass (Get-CimClass -ClassName Win32_ProcessStartup) -ClientOnly -Property @{ ShowWindow = [uint16]0; EnvironmentVariables = $vars }
-$created = Invoke-CimMethod -ClassName Win32_Process -MethodName Create -Arguments @{ CommandLine = $env:CDD_WMI_COMMAND_LINE; CurrentDirectory = $env:CDD_WMI_FOLDER; ProcessStartupInformation = $startup }
-Write-Output "$($created.ReturnValue) $($created.ProcessId)"
-"""
-# How long PowerShell may take to ask WMI for the process; it answers in well under a second.
-_WMI_SECONDS = 60
 # The access right that lets Windows open a process only to ask about it.
 _PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+# PROCESS_BASIC_INFORMATION, as NtQueryInformationProcess answers it: six pointer-sized words, the last but one the
+# id of the process that started it.
+_BASIC_INFORMATION_WORDS = 6
+_PARENT_WORD = 5
 # The exit code Windows reports for a process that has not exited.
 _STILL_ACTIVE = 259
 # Windows counts a process's start in 100-nanosecond steps from the first day of 1601.
@@ -88,8 +75,10 @@ class _ListeningPorts:
         return {pid: sorted(ports) for pid, ports in heard.items()}
 
     def holder(self, port: int) -> RunningProcess | None:
-        """The process listening on port; none when no process does, or none this computer reports."""
-        return next((RunningProcess(pid) for pid, heard in self._listeners() if heard == port), None)
+        """The process listening on port; none when no process does, or none this computer reports. Windows' table can
+        name a process for a moment after it ended, so a process no longer running holds nothing."""
+        holder = next((RunningProcess(pid) for pid, heard in self._listeners() if heard == port), None)
+        return holder if holder is not None and holder.alive else None
 
     def _listeners(self) -> list[tuple[int, int]]:
         if sys.platform == "win32":
@@ -190,33 +179,6 @@ class PythonInterpreter:  # id:cl-48r4ox
         return str(self.executable)
 
 
-class OutsideJobStartFailed(Exception):
-    """WMI did not create the process a background start asked it for."""
-
-    def __init__(self, command_line: str, answer: str) -> None:
-        super().__init__(f"WMI did not start {command_line}: {answer.strip() or 'no answer'}")
-        self.command_line = command_line
-
-
-class Wmi:  # id:cl-zccekm
-    """Windows Management Instrumentation, reached through PowerShell. A process ``Win32_Process.Create`` makes is
-    created by the WMI service, so no job of the caller's holds it, and it outlives the chat that asked for it."""
-
-    def create(self, command_line: str, folder: str, env: dict[str, str]) -> int:
-        """Create command_line in folder with env as its environment and no window; answer the new process's id."""
-        script = base64.b64encode(_WMI_CREATE.encode("utf-16-le")).decode("ascii")
-        completed = subprocess.run(
-            ["powershell.exe", "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-EncodedCommand", script],
-            env={**env, _WMI_COMMAND_LINE_ENV: command_line, _WMI_FOLDER_ENV: folder},
-            capture_output=True, text=True, timeout=_WMI_SECONDS, check=False,
-            creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-        )
-        answer = completed.stdout.split()
-        if len(answer) != 2 or answer[0] != "0":
-            raise OutsideJobStartFailed(command_line, completed.stdout + completed.stderr)
-        return int(answer[1])
-
-
 _BACKGROUND_NICENESS = 10
 
 
@@ -238,15 +200,11 @@ class LowPriority:
 
 
 class BackgroundStart:  # id:cl-nbfxsj
-    """How a background server is started so it keeps running without a console window, past the chat that started it.
-    On Windows it gets a process group of its own and no window, and it breaks away from the starter's job; where that
-    job refuses breakaway, as a chat's does, WMI creates it outside every job instead (*Wmi*), through a launcher that
-    appends its output to the log. ``DETACHED_PROCESS`` is never used: Windows then ignores ``CREATE_NO_WINDOW`` and
-    opens a console. The process writes its output and errors to the start's log, or nowhere when it has none."""
-
-    def __init__(self, log: IO[str] | None = None, wmi: Wmi | None = None) -> None:
-        self.log = log
-        self._wmi = wmi or Wmi()
+    """How a background process is started so it opens no console window and keeps running past the process that
+    started it: on Windows a process group of its own, no window, and breakaway from the starter's job. The launcher
+    (harness/process/launcher.py) starts every process CDD keeps with these; a script that starts a service itself
+    asks for them too. ``DETACHED_PROCESS`` is never used: Windows then ignores ``CREATE_NO_WINDOW`` and opens a
+    console."""
 
     @property
     def creationflags(self) -> int:
@@ -263,37 +221,6 @@ class BackgroundStart:  # id:cl-nbfxsj
         startup.dwFlags |= subprocess.STARTF_USESHOWWINDOW
         startup.wShowWindow = subprocess.SW_HIDE
         return startup
-
-    def run(self, command: list[str], cwd: str | Path, env: dict[str, str]) -> RunningProcess:
-        """Start command in the background in cwd, with env as its environment, and answer the process started. A
-        start through WMI answers the launcher, which runs exactly as long as command does."""
-        try:
-            return RunningProcess(self._start_breaking_away(command, cwd, env).pid)
-        except PermissionError:
-            if sys.platform != "win32":
-                raise
-            return self._start_outside_job(command, cwd, env)
-
-    def _start_breaking_away(self, command: list[str], cwd: str | Path, env: dict[str, str]) -> subprocess.Popen:
-        return subprocess.Popen(
-            command,
-            cwd=str(cwd),
-            env=env,
-            stdin=subprocess.DEVNULL,
-            stdout=self.log if self.log is not None else subprocess.DEVNULL,
-            stderr=subprocess.STDOUT,
-            creationflags=self.creationflags,
-            startupinfo=self.startupinfo,
-            close_fds=True,
-        )
-
-    def _start_outside_job(self, command: list[str], cwd: str | Path, env: dict[str, str]) -> RunningProcess:
-        log_path = os.devnull if self.log is None else self.log.name
-        if self.log is not None:
-            self.log.write(f"{time.strftime('%Y-%m-%dT%H:%M:%S')} breakaway refused; starting outside the caller's job through WMI\n")
-            self.log.flush()
-        launcher = [PythonInterpreter().windowless, str(OUTSIDE_JOB_LAUNCHER), log_path, *command]
-        return RunningProcess(self._wmi.create(subprocess.list2cmdline(launcher), str(cwd), env))
 
 
 class RunningProcess:  # id:cl-faz5pq
@@ -333,6 +260,35 @@ class RunningProcess:  # id:cl-faz5pq
         finally:
             kernel.CloseHandle(handle)
         return not answered or code.value == _STILL_ACTIVE
+
+    @property
+    def parent_pid(self) -> int:
+        """The id of the process that started this one, as the system keeps it; 0 when it is not known. A Python of a
+        virtual environment is a small program that starts the base Python as its child, which is the process that
+        does the work, such as holding a server's port."""
+        if self.pid <= 0:
+            return 0
+        if sys.platform == "win32":
+            return self._parent_on_windows()
+        try:
+            answer = subprocess.run(["ps", "-o", "ppid=", "-p", str(self.pid)], capture_output=True, text=True, check=False,
+                                    timeout=_START_QUERY_SECONDS).stdout.strip()
+        except (OSError, subprocess.TimeoutExpired):
+            return 0
+        return int(answer) if answer.isdigit() else 0
+
+    def _parent_on_windows(self) -> int:
+        kernel = ctypes.windll.kernel32
+        kernel.OpenProcess.restype = ctypes.c_void_p
+        handle = kernel.OpenProcess(_PROCESS_QUERY_LIMITED_INFORMATION, False, self.pid)
+        if not handle:
+            return 0
+        basic = (ctypes.c_void_p * _BASIC_INFORMATION_WORDS)()
+        try:
+            asked = ctypes.windll.ntdll.NtQueryInformationProcess(ctypes.c_void_p(handle), 0, ctypes.byref(basic), ctypes.sizeof(basic), None)
+        finally:
+            kernel.CloseHandle(ctypes.c_void_p(handle))
+        return int(basic[_PARENT_WORD] or 0) if asked == 0 else 0
 
     @property
     def started_at(self) -> datetime | None:

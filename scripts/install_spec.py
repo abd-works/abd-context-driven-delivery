@@ -357,3 +357,28 @@ with description("the lines an install prints"):
     with description("of an Installer-only refresh"):
         with it("should name the IDE and the folder it wrote into as well"):
             expect(_installed_output(_self_install())).to(contain(f"installed for Claude into {Path('C:/projects/other-project/.claude')}"))
+
+
+class _ServedThatDoesNotStart(FakeServed):
+    """The code a lane serves, whose server does not start once the lane switches to it."""
+
+    def pin(self) -> str:
+        from harness.process.server_daemon import ServerRestartFailed
+
+        raise ServerRestartFailed("the cdd server", ValueError("Task Scheduler did not run the launcher"), None)
+
+
+# A stable pin stopped the server, the new one did not start, and the install still exited 0 (install-failures.md).
+with description("a pin whose server does not start"):
+    with before.each:
+        self.server = FakeServer()
+        self.server.served = _ServedThatDoesNotStart()
+        self.errors = io.StringIO()
+        with redirect_stdout(io.StringIO()), redirect_stderr(self.errors):
+            self.exit = install._switch_server_only(argparse.Namespace(update=False, serve_from_checkout=False, pin_runtime=True), FakeInstaller(), self.server)
+
+    with it("should fail the install"):
+        expect(self.exit).to(equal(install.SERVER_NOT_STARTED_EXIT))
+
+    with it("should say the server did not start, and why"):
+        expect(self.errors.getvalue()).to(contain("cdd server not started: the cdd server did not restart: Task Scheduler did not run the launcher"))

@@ -2,12 +2,14 @@
 show, so they are shown as none, and a comment added to them is refused by the session's name. And the file comments of
 a file edited or renamed between the comment and its sending."""
 
+import time
+
 from expects import equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 import space.session  # noqa: F401 - registers how a call opens the session it names
 from harness.agent_tools.tool_call import ToolCall
-from harness.chat.chat import KEPT_MESSAGES
+from harness.chat.chat import KEPT_MESSAGES, MOST_REFUSALS, REDELIVER_SECONDS
 from space.kanban.session_board_examples import CHECKOUT_CHAT, CHECKOUT_FLOW_IN_SRC_CHECKOUT, EMPTY_CART_COMMENT, ORDER_FILE, ORDER_TEXT, seed_checkout_flow, seed_connected_chat, seed_file_comments
 from space.kanban.session_board_tiers import DomainTier
 from space.session.files.file_comments import FileCommentNoLongerOnItsLinesError, FileComments
@@ -126,11 +128,18 @@ with description("a file comment the chat refused") as self:
         seed_connected_chat(self.world)
         seed_file_comments(self.world, EMPTY_CART_COMMENT, sent_to=CHECKOUT_CHAT)
         self.world.Chat.kept_messages = 3
+        # A refused message waits again for the chat's turn to end, and fails only once refused MOST_REFUSALS times.
+        self.clock = [time.time()]
+        self.world.Chat.clock = staticmethod(lambda: self.clock[0])
         chat = self.world.Chat.load(CHECKOUT_CHAT)
         refused = self.world.data_of(chat.check_in(is_busy=False))[0]["message"]
-        chat.confirm(message=refused, is_shown=False, reason="a Stop stands")
+        for _ in range(MOST_REFUSALS):
+            chat.confirm(message=refused, is_shown=False, reason="a Stop stands")
+            self.clock[0] += REDELIVER_SECONDS
+            chat.check_in(is_busy=False)
 
     with after.all:
+        self.world.Chat.clock = staticmethod(time.time)
         self.world.Chat.kept_messages = KEPT_MESSAGES
         DomainTier().close(self.world)
 

@@ -1,0 +1,85 @@
+{
+  "chat": "f29ceb88-8ef8-4727-935f-0f040bbb6cac",
+  "taken_off": "2026-12-07T22:07:05.561182+00:00",
+  "prompts": [
+    {
+      "id": "7db098a8c056",
+      "text": "[defect] Anvil: a closed chat keeps holding its ticket. The person closed the chat \"Decouple UIs increment (graph-fixes)\" (473ef284-db14-43d0-a8ba-8c75965fea8e), but it stayed in chats.list, so the board refused to open graph-fixes with \"already open in the chat \u2026\" (chat-folder-client.ts startedChatIn; Ticket.chat in space/kanban/ticket.py). Expected: a chat that is closed leaves chats.list and no longer holds any ticket. Write a heavy spec in kanban_tools_git_heavy_spec.py first and see it fail, then fix it in space/kanban and harness/chat.",
+      "steps": [
+        {
+          "text": "Reproduce with a closed chat's check-in",
+          "state": "pending"
+        },
+        {
+          "text": "Failing heavy spec",
+          "state": "pending"
+        },
+        {
+          "text": "Closed chat leaves chats.list and frees its ticket",
+          "state": "pending"
+        },
+        {
+          "text": "Commit on hardening/board-and-apps",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "a26dba9d82ba",
+      "text": "Connectivity Theme 2: one launcher outside every chat's Windows job owns all starting and stopping. The installer creates it once; it starts every server and background run, records each pid in the lane's pid file, and stops only those. No WMI path, and connect.py never kills a process it did not start. Removes failures 5, 6, 13, 15 (agent B).",
+      "steps": [
+        {
+          "text": "Flow A: start a server from a job that refuses breakaway, for real",
+          "state": "done"
+        },
+        {
+          "text": "Launcher as a per-user scheduled task, pid-file stop (df1b0ee8e)",
+          "state": "done"
+        },
+        {
+          "text": "connect.py and the installer start and stop only through the launcher",
+          "state": "in_progress"
+        },
+        {
+          "text": "Heavy spec: the start takes seconds and needs no WMI",
+          "state": "pending"
+        },
+        {
+          "text": "Unit and heavy for harness/process",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Cog"
+    },
+    {
+      "id": "59ab2779a588",
+      "text": "Connectivity Theme 4: a list of live chats, each with a mailbox. A chat is listed while its check-in heartbeat is fresh and frees its ticket when it stops; every message goes to the chat's mailbox, is delivered when its turn ends, and the sender gets a receipt or a failure naming why. Removes failures 17, 18 (covers Anvil's 7db098a8c056).",
+      "steps": [
+        {
+          "text": "Heavy spec: a closed chat leaves the list and frees its ticket",
+          "state": "pending"
+        },
+        {
+          "text": "Chats listed by a fresh check-in heartbeat",
+          "state": "pending"
+        },
+        {
+          "text": "Mailbox per chat, delivered at turn end, with a receipt",
+          "state": "pending"
+        },
+        {
+          "text": "Unit and heavy for harness/chat and space/kanban",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt",
+      "deleted_attachments": [
+        "C:\\Users\\jeffa\\.claude\\cdd-chats\\f29ceb88-8ef8-4727-935f-0f040bbb6cac\\attachments\\59ab2779a588-1.png"
+      ]
+    }
+  ]
+}

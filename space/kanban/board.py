@@ -16,7 +16,7 @@ from harness.apps.app import App
 from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
 from harness.installation.data_class import data_field, identity, language_adapter
 from harness.installation.json_file import JsonFile
-from harness.mcp.mcp_annotations import mcp
+from harness.mcp.mcp_annotations import idempotent, mcp
 from harness.guidance.action_catalogue import ACTION_CATALOGUE
 from harness.guidance.stages import STAGES, ApproachStage, StageScope
 from space.kanban.backlog_folder import BacklogFolder
@@ -288,6 +288,7 @@ class Board:  # id:cl-3pb444
         self.shared.set_sends_fixes_directly(sends)
         return self
 
+    @idempotent
     @mcp
     @agent_tool
     @noSessionLog

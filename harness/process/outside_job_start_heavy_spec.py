@@ -1,17 +1,20 @@
-"""Heavy: a real background start through WMI's Win32_Process.Create, from a starter inside a Windows job that kills
-every process it holds when it closes, as a chat's does when the chat ends. The starter refuses breakaway the way a
-chat's job does (*StartInsideAJobRefusingBreakaway*), so the start goes through WMI, and the started process outlives
-the job and the starter it killed. It starts a trivial Python that prints a variable of its environment and its folder,
-then ends on its own. Windows only.
+"""Heavy: a real background start from a starter inside a Windows job that kills every process it holds when it closes
+and refuses breakaway, as a chat's job does. The start goes through the CDD launcher, a scheduled task Task Scheduler
+runs outside every job; the started process is outside the job and outlives it, and the launched process that started
+it, which keeps it in its pid file, stops it. Windows only.
 
-A job made here does not make breakaway raise: a breakaway child of a nested job is created, and stays in the job. So
-the refusal is the example's, and everything after it, WMI, the launcher, the log, and the job, is real.
+The starter runs the base Python, not the virtual environment's ``python.exe``: that one is a small program that starts
+the base Python inside a job of its own, which lets its children break away into the job above it, so a starter run
+through it would not meet the refusal a chat's job gives.
+
+Every example uses a launcher with a test-only task name and folder, and the task is deleted at the end.
 
 Story: story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/keep-a-lane-s-server-running-after-its-chat-ends/
 """
 import ctypes
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -19,25 +22,38 @@ import time
 from ctypes import wintypes
 from pathlib import Path
 
-from expects import be_true, contain, equal, expect, raise_error
-from mamba import before, description, it
+from expects import be_below, be_false, be_none, be_true, contain, equal, expect
+from mamba import after, before, description, it
 
-from harness.process.process import OutsideJobStartFailed, RunningProcess, Wmi
+from harness.process.launcher import LAUNCHER_ANSWER_SECONDS, LaunchedProcess, OutsideJobLauncher
+from harness.process.process import RunningProcess
 
+REPO = Path(__file__).resolve().parents[2]
 # A job whose processes all end when its last handle closes, and which lets none of them break away.
 _KILL_ON_JOB_CLOSE = 0x2000
+_BREAKAWAY_OK = 0x800
 _EXTENDED_LIMIT_INFORMATION = 9
-# How long the started process runs, and how long the spec waits on it.
-_RUN_SECONDS = 4
+_CREATE_SUSPENDED = 0x4
+# How long the started process runs, how long the spec waits on it, and how fast a start must be.
+_RUN_SECONDS = 6
 _WAIT_SECONDS = 15
+_START_LIMIT_SECONDS = 5
 _PROBE = "started-outside-the-job"
-# The starter: inside the job, it starts the command in the background, prints the started id, and waits to be killed.
+_TEST_TASK = f"CDD Launcher heavy spec {os.getpid()}"
+# The starter: inside the job, it starts the command in the background and prints how it went, then waits to be killed.
 _STARTER = """
-import json, sys
-from harness.process.examples.outside_job_examples import StartInsideAJobRefusingBreakaway
-log_path, folder, command = json.loads(sys.stdin.readline())
-with open(log_path, "a", encoding="utf-8") as log:
-    print(StartInsideAJobRefusingBreakaway(log).run(command, folder, dict(__import__("os").environ, CDD_PROBE="%s")).pid, flush=True)
+import json, os, sys, time
+from pathlib import Path
+from harness.process.launcher import LaunchedProcess, OutsideJobLauncher, OutsideJobStartFailed
+folder, task, python, log_path, pid_path, cwd, command = json.loads(sys.stdin.readline())
+began = time.monotonic()
+try:
+    probe = LaunchedProcess("probe", Path(pid_path), OutsideJobLauncher(Path(folder), task, python))
+    answer = {"pid": probe.start(command, Path(cwd), dict(os.environ, CDD_PROBE="%s"), Path(log_path)).pid}
+except OutsideJobStartFailed as failed:
+    answer = {"failed": str(failed)}
+answer["seconds"] = time.monotonic() - began
+print(json.dumps(answer), flush=True)
 sys.stdin.readline()
 """ % _PROBE
 
@@ -62,21 +78,43 @@ class _ExtendedLimits(ctypes.Structure):
 
 
 class ChatJob:
-    """A Windows job like a chat's: closing it kills every process it holds."""
+    """A Windows job like a chat's: closing it kills every process it holds, and it refuses breakaway unless made
+    allowing it, as some chats' jobs do."""
 
-    def __init__(self) -> None:
-        kernel = ctypes.windll.kernel32
-        kernel.CreateJobObjectW.restype = wintypes.HANDLE
-        self.handle = kernel.CreateJobObjectW(None, None)
+    def __init__(self, allows_breakaway: bool = False) -> None:
+        self._kernel = ctypes.windll.kernel32
+        self._kernel.CreateJobObjectW.restype = wintypes.HANDLE
+        self.handle = self._kernel.CreateJobObjectW(None, None)
         limits = _ExtendedLimits()
-        limits.basic.flags = _KILL_ON_JOB_CLOSE
-        kernel.SetInformationJobObject(wintypes.HANDLE(self.handle), _EXTENDED_LIMIT_INFORMATION, ctypes.byref(limits), ctypes.sizeof(limits))
+        limits.basic.flags = _KILL_ON_JOB_CLOSE | (_BREAKAWAY_OK if allows_breakaway else 0)
+        self._kernel.SetInformationJobObject(wintypes.HANDLE(self.handle), _EXTENDED_LIMIT_INFORMATION, ctypes.byref(limits), ctypes.sizeof(limits))
 
-    def hold(self, process: subprocess.Popen) -> None:
-        ctypes.windll.kernel32.AssignProcessToJobObject(wintypes.HANDLE(self.handle), wintypes.HANDLE(int(process._handle)))
+    def starter(self) -> subprocess.Popen:
+        """A Python starter running inside this job from its first instruction."""
+        environment = dict(os.environ, PYTHONPATH=os.pathsep.join([str(REPO), str(REPO / ".venv" / "Lib" / "site-packages")]))
+        process = subprocess.Popen([sys._base_executable, "-c", _STARTER], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                   text=True, env=environment, creationflags=_CREATE_SUSPENDED)
+        self._kernel.AssignProcessToJobObject(wintypes.HANDLE(self.handle), wintypes.HANDLE(int(process._handle)))
+        ctypes.windll.ntdll.NtResumeProcess(wintypes.HANDLE(int(process._handle)))
+        return process
+
+    def holds(self, pid: int) -> bool:
+        handle = self._kernel.OpenProcess(0x1000, False, pid)
+        inside = wintypes.BOOL()
+        try:
+            self._kernel.IsProcessInJob(wintypes.HANDLE(handle), wintypes.HANDLE(self.handle), ctypes.byref(inside))
+        finally:
+            self._kernel.CloseHandle(handle)
+        return bool(inside.value)
 
     def close(self) -> None:
-        ctypes.windll.kernel32.CloseHandle(wintypes.HANDLE(self.handle))
+        self._kernel.CloseHandle(wintypes.HANDLE(self.handle))
+
+
+def _launcher_folder() -> Path:
+    """A launcher folder in the home folder, as the user's launcher has: Windows gives a packaged app, such as the
+    Claude desktop app, a private copy of the local application data, which Task Scheduler does not see."""
+    return Path(tempfile.mkdtemp(prefix=".cdd-launcher-spec-", dir=Path.home()))
 
 
 def _wait_for(done, seconds: float) -> bool:
@@ -88,41 +126,160 @@ def _wait_for(done, seconds: float) -> bool:
     return True
 
 
+def _start_from_a_chat_job(launcher_folder: Path, folder: Path, command: list[str], cwd: Path | None = None,
+                           python: str | None = None, allows_breakaway: bool = False) -> tuple[ChatJob, subprocess.Popen, dict]:
+    """Start command from a starter inside a chat's job, in cwd (folder when none), its log and pid file in folder."""
+    job = ChatJob(allows_breakaway)
+    starter = job.starter()
+    request = [str(launcher_folder), _TEST_TASK, python, str(folder / "server.log"), str(folder / "server.pid"), str(cwd or folder), command]
+    starter.stdin.write(json.dumps(request) + "\n")
+    starter.stdin.flush()
+    return job, starter, json.loads(starter.stdout.readline())
+
+
 with description("a background start from a chat's Windows job that refuses breakaway") as self:
     with before.all:
         self.windows = sys.platform == "win32"
         if self.windows:
+            self.launcher_folder = _launcher_folder()
             self.folder = Path(tempfile.mkdtemp(prefix="outside-job-"))
-            self.log_path = self.folder / "server.log"
             command = [sys.executable, "-c", f"import os,time; print(os.environ['CDD_PROBE'], os.getcwd(), flush=True); time.sleep({_RUN_SECONDS})"]
-            self.job = ChatJob()
-            self.starter = subprocess.Popen([sys.executable, "-c", _STARTER], stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True)
-            self.job.hold(self.starter)
-            self.starter.stdin.write(json.dumps([str(self.log_path), str(self.folder), command]) + "\n")
-            self.starter.stdin.flush()
-            self.started = RunningProcess(int(self.starter.stdout.readline()))
+            self.job, self.starter, self.answer = _start_from_a_chat_job(self.launcher_folder, self.folder, command)
+            self.started = RunningProcess(self.answer.get("pid", 0))
+            self.inside_job = self.job.holds(self.started.pid) if self.started.alive else None
             self.job.close()
             self.starter.wait(_WAIT_SECONDS)
+
+    with after.all:
+        if self.windows:
+            OutsideJobLauncher(self.launcher_folder, _TEST_TASK).remove()
+            shutil.rmtree(self.launcher_folder, ignore_errors=True)
+
+    with it("should start the process in under five seconds through the launcher"):
+        if self.windows:
+            expect(self.answer.get("failed")).to(be_none)
+            expect(self.answer["seconds"]).to(be_below(_START_LIMIT_SECONDS))
+
+    with it("should start the process outside the chat's job"):
+        expect(not self.windows or self.inside_job is False).to(be_true)
 
     with it("should keep the started process running after the job killed its starter"):
         expect(not self.windows or (self.starter.returncode is not None and self.started.alive)).to(be_true)
 
     with it("should append its output, from its own environment and folder, to the log"):
         if self.windows:
-            _wait_for(lambda: _PROBE in self.log_path.read_text(encoding="utf-8"), _WAIT_SECONDS)
-            expect(self.log_path.read_text(encoding="utf-8")).to(contain(f"{_PROBE} {self.folder}"))
+            log = self.folder / "server.log"
+            _wait_for(lambda: _PROBE in log.read_text(encoding="utf-8"), _WAIT_SECONDS)
+            expect(log.read_text(encoding="utf-8")).to(contain(f"{_PROBE} {self.folder}"))
 
-    with it("should say in the log that breakaway was refused"):
+    with it("should keep the started process as the launched process's own"):
         if self.windows:
-            expect(self.log_path.read_text(encoding="utf-8")).to(contain("breakaway refused; starting outside the caller's job through WMI"))
+            expect(LaunchedProcess("probe", self.folder / "server.pid").running.pid).to(equal(self.started.pid))
 
-    with it("should end when the command ends, leaving nothing running"):
-        expect(not self.windows or _wait_for(lambda: not self.started.alive, _WAIT_SECONDS)).to(equal(True))
+    with it("should stop the started process when the launched process is stopped"):
+        if self.windows:
+            LaunchedProcess("probe", self.folder / "server.pid").stop(_WAIT_SECONDS)
+            expect(self.started.alive).to(be_false)
 
 
-with description("WMI asked to create a process"):
-    with it("should refuse with OutsideJobStartFailed when the folder it would run in is not there"):
-        if sys.platform == "win32":
-            missing = str(Path(tempfile.mkdtemp(prefix="outside-job-")) / "not-there")
-            command_line = subprocess.list2cmdline([sys.executable, "-c", "pass"])
-            expect(lambda: Wmi().create(command_line, missing, dict(os.environ))).to(raise_error(OutsideJobStartFailed))
+with description("a background start from a chat's job, in a folder that is not there") as self:
+    with before.all:
+        self.windows = sys.platform == "win32"
+        if self.windows:
+            self.launcher_folder = _launcher_folder()
+            folder = Path(tempfile.mkdtemp(prefix="outside-job-"))
+            job, starter, self.answer = _start_from_a_chat_job(self.launcher_folder, folder, [sys.executable, "-c", "pass"], folder / "not-there")
+            job.close()
+
+    with after.all:
+        if self.windows:
+            OutsideJobLauncher(self.launcher_folder, _TEST_TASK).remove()
+            shutil.rmtree(self.launcher_folder, ignore_errors=True)
+
+    with it("should refuse with OutsideJobStartFailed naming the folder, within five seconds"):
+        if self.windows:
+            expect(self.answer.get("failed", "")).to(contain("not-there"))
+            expect(self.answer["seconds"]).to(be_below(_START_LIMIT_SECONDS))
+
+
+with description("a background start from a chat's job, through a launcher whose Python is gone") as self:
+    with before.all:
+        self.windows = sys.platform == "win32"
+        if self.windows:
+            self.launcher_folder = _launcher_folder()
+            folder = Path(tempfile.mkdtemp(prefix="outside-job-"))
+            gone = str(folder / "no-python" / "pythonw.exe")
+            job, starter, self.answer = _start_from_a_chat_job(self.launcher_folder, folder, [sys.executable, "-c", "pass"], python=gone)
+            job.close()
+
+    with after.all:
+        if self.windows:
+            OutsideJobLauncher(self.launcher_folder, _TEST_TASK).remove()
+            shutil.rmtree(self.launcher_folder, ignore_errors=True)
+
+    with it("should refuse with OutsideJobStartFailed within the launcher's wait, saying how to repair the task"):
+        if self.windows:
+            expect(self.answer.get("failed", "")).to(contain("schtasks /delete"))
+
+    with it("should give up within the launcher's wait rather than hang"):
+        if self.windows:
+            expect(self.answer["seconds"]).to(be_below(LAUNCHER_ANSWER_SECONDS + _START_LIMIT_SECONDS))
+
+
+# A test run with its own home folder made the user's task run a launcher in that folder, so every start waited out
+# its whole wait and failed, while the launcher's own copy of the task's definition still matched.
+with description("a background start from a chat's job, through a launcher whose task another launcher changed") as self:
+    with before.all:
+        self.windows = sys.platform == "win32"
+        if self.windows:
+            self.launcher_folder = _launcher_folder()
+            self.other_folder = _launcher_folder()
+            OutsideJobLauncher(self.launcher_folder, _TEST_TASK).ensure()
+            OutsideJobLauncher(self.other_folder, _TEST_TASK).ensure()
+            shutil.rmtree(self.other_folder, ignore_errors=True)
+            folder = Path(tempfile.mkdtemp(prefix="outside-job-"))
+            job, starter, self.answer = _start_from_a_chat_job(self.launcher_folder, folder, [sys.executable, "-c", "pass"])
+            job.close()
+
+    with after.all:
+        if self.windows:
+            OutsideJobLauncher(self.launcher_folder, _TEST_TASK).remove()
+            shutil.rmtree(self.launcher_folder, ignore_errors=True)
+
+    with it("should make the task again and start the process"):
+        if self.windows:
+            expect(self.answer.get("failed")).to(be_none)
+
+    with it("should start it within the launcher's wait"):
+        if self.windows:
+            expect(self.answer["seconds"]).to(be_below(LAUNCHER_ANSWER_SECONDS))
+
+
+# A stable pin waited on Task Scheduler and left the lane with no server, where a start breaking away worked at once.
+with description("a background start from a chat's Windows job that allows breakaway") as self:
+    with before.all:
+        self.windows = sys.platform == "win32"
+        if self.windows:
+            self.launcher_folder = _launcher_folder()
+            self.folder = Path(tempfile.mkdtemp(prefix="outside-job-"))
+            command = [sys.executable, "-c", f"import time; time.sleep({_RUN_SECONDS})"]
+            self.job, self.starter, self.answer = _start_from_a_chat_job(self.launcher_folder, self.folder, command, allows_breakaway=True)
+            self.started = RunningProcess(self.answer.get("pid", 0))
+            self.inside_job = self.job.holds(self.started.pid) if self.started.alive else None
+            self.job.close()
+            self.starter.wait(_WAIT_SECONDS)
+
+    with after.all:
+        if self.windows:
+            LaunchedProcess("probe", self.folder / "server.pid").stop(_WAIT_SECONDS)
+            shutil.rmtree(self.launcher_folder, ignore_errors=True)
+
+    with it("should start the process itself, never asking Task Scheduler"):
+        if self.windows:
+            expect((self.launcher_folder / "task.xml").exists()).to(be_false)
+
+    with it("should start the process outside the chat's job"):
+        expect(not self.windows or self.inside_job is False).to(be_true)
+
+    with it("should keep the started process running after the job killed its starter"):
+        expect(not self.windows or self.started.alive).to(be_true)

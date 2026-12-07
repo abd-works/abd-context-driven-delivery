@@ -7,6 +7,7 @@ import os
 import shutil
 import tempfile
 import threading
+import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
@@ -18,6 +19,10 @@ from harness.guidance.guidance import PracticeGuidance
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.process.answer_reads import HeldForAnswer
 from space.session.graph_placement import GraphPlacement
+
+# How long a session's graph is kept once nothing asks for it: a server holds every session it works in while it
+# runs, and each graph held keeps its nodes in the server and a copy in its worker process.
+IDLE_GRAPH_SECONDS = 30 * 60
 
 if TYPE_CHECKING:
     from harness.agent_tools.tool_call import ToolCall
@@ -87,6 +92,10 @@ class DocumentGraph:
             finally:
                 document.unlink()
 
+    def stop_worker(self) -> None:
+        """End the worker that holds this graph's last read, as when the session makes another document graph."""
+        self._graph.build.stop_worker()
+
     def close(self) -> None:
         """Remove the folder documents' text was read from."""
         with self._lock:
@@ -111,6 +120,8 @@ class SessionGraph:
         self._session = session
         self._practices = practices
         self._graph: Graph | None = None
+        # When the graph was last asked for, so one nobody asks for is let go (``let_go_when_idle``).
+        self._asked_at = time.monotonic()
         # The graph a viewer reads one file into on its own, and the practices it was made with.
         self._alone: tuple[list[str], DocumentGraph] | None = None
         self._alone_lock = threading.Lock()
@@ -122,9 +133,22 @@ class SessionGraph:
         """The graph of every practice the session has (``SessionPractices.every``), opened on its root: made once, so
         switching a practice on or off never makes it again."""
         with self._practices.lock:
+            self._asked_at = time.monotonic()
             if self._graph is None:
                 self._graph = self._graph_made()
             return self._graph
+
+    def let_go_when_idle(self, now: float) -> None:
+        """Let go of the graph when nothing has asked for it in ``IDLE_GRAPH_SECONDS`` by now, a ``time.monotonic``
+        reading, and end its worker: it is saved in the work folder, and the next ask opens it from there again."""
+        with self._practices.lock:
+            graph = self._graph
+            if graph is None or now - self._asked_at < IDLE_GRAPH_SECONDS:
+                return
+            self._graph = None
+            self._placements = {}
+        graph.reads.put_off.stop()
+        graph.build.stop_worker()
 
     def stop_reads_put_off(self) -> None:
         """Stop the graph, once it is made, reading the files calls put off reading (``PutOffReads.stop``), and wait for
@@ -233,8 +257,10 @@ class SessionGraph:
         """The graph was made on the session's old root or in its old work folder, so it is made again when next asked
         for."""
         with self._practices.lock:
-            self._graph = None
+            graph, self._graph = self._graph, None
             self._placements = {}
+        if graph is not None:
+            graph.build.stop_worker()
 
     @property
     def saved_file(self) -> Path:
@@ -248,6 +274,8 @@ class SessionGraph:
         working = sorted(self._practices.working)
         with self._alone_lock:
             if self._alone is None or self._alone[0] != working:
+                if self._alone is not None:
+                    self._alone[1].stop_worker()
                 self._alone = (working, DocumentGraph.of_practices(working))
             return self._alone[1]
 

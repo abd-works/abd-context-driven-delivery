@@ -1,6 +1,7 @@
 """A long-running server started on demand: a start when one already answers starts nothing, a start that never answers
-reports the log's last lines, and a stop ends the process that answers, else the one holding the port. The server is a
-double that starts no process and opens no socket; each daemon's heavy spec runs the real one."""
+reports the log's last lines, and a stop ends the process that answers, else the one its pid file names, never another
+program holding its port. The server is a double that starts no process and opens no socket; each daemon's heavy spec
+runs the real one."""
 import os
 import shutil
 import tempfile
@@ -10,8 +11,9 @@ from expects import be_none, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.process.capped_log_file import CappedLogFile
+from harness.process.launcher import LaunchedProcess
 from harness.process.process import RunningProcess
-from harness.process.server_daemon import RunningServer, ServerDaemon, ServerDidNotStart, ServerFolderMissing
+from harness.process.server_daemon import RunningServer, ServerDaemon, ServerDidNotStart, ServerFolderMissing, ServerPortHeldByAnother
 
 
 # The process ids the doubles name: the server already running, and the one a start spawns.
@@ -41,11 +43,28 @@ class _Port:
         return self._holder
 
 
+class _Started(LaunchedProcess):
+    """The process the server's own start started, or none."""
+
+    def __init__(self, named: RunningProcess | None) -> None:
+        super().__init__("the double server", Path("server.pid"))
+        self.named = named
+
+    @property
+    def running(self) -> RunningProcess | None:
+        return self.named
+
+    def stop(self, wait_seconds: float) -> None:
+        if self.named is not None:
+            self.named.stop(wait_seconds)
+
+
 class _Daemon(ServerDaemon):
     """A server that answers once it was started, when it starts at all; one that never does is waited for not at all."""
 
     def __init__(self, log: CappedLogFile, port: _Port, comes_up: bool) -> None:
         super().__init__(port, log)
+        self.process = _Started(None)
         self.answering: RunningServer | None = None
         self.spawned = 0
         self._comes_up = comes_up
@@ -131,8 +150,9 @@ with description("a long-running server") as self:
     with context("that holds its port without answering"):
         with before.each:
             self.daemon = _Daemon(self.log, _Port(self.holder), comes_up=True)
+            self.daemon.process = _Started(self.holder)
 
-        with it("should stop the process holding the port"):
+        with it("should stop the process it started"):
             self.daemon.stop()
             expect(self.holder.stopped).to(equal(True))
 
@@ -151,6 +171,25 @@ with description("a long-running server") as self:
                 "stopping the double server, pid 4242 on port 47998: it held the port without answering",
                 "started the double server as pid 5151 on port 47998: the process holding its port did not answer",
             ]))
+
+    # connect.py --start stopped whatever held the lane's port, even another program's server (failure 15).
+    with context("whose port another program holds"):
+        with before.each:
+            self.daemon = _Daemon(self.log, _Port(self.holder), comes_up=True)
+
+        with it("should stop nothing when stopped"):
+            self.daemon.stop()
+            expect(self.holder.stopped).to(equal(False))
+
+        with it("should refuse to start, naming the process that holds the port"):
+            expect(lambda: self.daemon.ensure()).to(raise_error(ServerPortHeldByAnother, contain("pid 4242")))
+
+        with it("should leave the other program running when it refuses to start"):
+            try:
+                self.daemon.ensure()
+            except ServerPortHeldByAnother:
+                pass
+            expect(self.holder.stopped).to(equal(False))
 
     with context("that never answers once started"):
         with before.each:

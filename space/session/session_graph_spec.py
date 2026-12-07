@@ -14,7 +14,7 @@ _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
-from expects import be_below, be_none, contain, equal, expect, raise_error
+from expects import be, be_below, be_none, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -22,6 +22,7 @@ from harness.graph.explorer import ExplorerEntry
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session import Sessions
+from space.session.session_graph import IDLE_GRAPH_SECONDS
 from space.session.files.session_file import VIEWER_SHOWS_LINES, FileTooLongToShowError
 from space.session.files.session_files import NamedPathNotFoundError
 from space.session.spec_support.throwaway_project import ExampleHome
@@ -395,3 +396,21 @@ with description("a session's graph"):
 
         with it("should never make the session's whole graph current"):
             expect(self.times_made_current).to(equal(0))
+
+    # Every session a server works in stays held while it runs, so a graph it no longer asks for is let go: the graph is
+    # saved in the session's work folder, and is opened from there again when next asked for.
+    with context("not asked for in longer than a graph is kept idle"):
+        with before.each:
+            self.held = self.session.session_graph.graph
+            self.session.session_graph.let_go_when_idle(time.monotonic() + IDLE_GRAPH_SECONDS + 1)
+
+        with it("should make the graph again when next asked for"):
+            expect(self.session.session_graph.graph).not_to(be(self.held))
+
+    with context("asked for within the time a graph is kept idle"):
+        with before.each:
+            self.held = self.session.session_graph.graph
+            self.session.session_graph.let_go_when_idle(time.monotonic())
+
+        with it("should keep the graph it holds"):
+            expect(self.session.session_graph.graph).to(be(self.held))

@@ -1,0 +1,33 @@
+{
+  "chat": "f29ceb88-8ef8-4727-935f-0f040bbb6cac",
+  "taken_off": "2026-12-07T23:29:29.327952+00:00",
+  "prompts": [
+    {
+      "id": "c968b06cf031",
+      "text": "Fix CDD defect https://github.com/abd-works/abd-context-driven-delivery/issues/149 on main (follow-up to #147): at a server swap, harness/mcp/front_door.py BackServer._opened replays a kept session and the new server answers 400 \"Bad Request: Missing session ID\" (~/.cdd/server.log, swap at 2026-12-07T21:20:03Z, pid 412 to pid 28508). After that, the graph-fixes chat's plugin:cdd:cdd stays connected with 0 tools, even after Clear authentication + Reconnect in /mcp. Its chat bar can't read board.overview. A fresh curl tools/list with a made-up session id on :47800 does answer with every tool. The report is C:\\dev\\abd-cdd-graph-fixes\\.sessions\\graph-fixes\\debug\\debug-20261207T214524.md. Find why record.initialize or record.headers make the replay a non-initialize call. Write a failing heavy spec for a swap with a live session first, then the fix, then the unit tier. Push to main, message the chats on the stable lane, and repin stable. Comment the commit on #149, set Status: resolved, and close it.",
+      "steps": [
+        {
+          "text": "Failing heavy spec: swap with a live session",
+          "state": "pending"
+        },
+        {
+          "text": "Fix the session replay in front_door.py",
+          "state": "pending"
+        },
+        {
+          "text": "Unit tier, then push to main",
+          "state": "pending"
+        },
+        {
+          "text": "Message stable chats, repin stable",
+          "state": "pending"
+        },
+        {
+          "text": "Comment on #149 and close",
+          "state": "pending"
+        }
+      ],
+      "robot": "Widget"
+    }
+  ]
+}

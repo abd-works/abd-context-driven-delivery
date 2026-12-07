@@ -30,16 +30,13 @@ primitives/harness/.deploy-state.json
 # Open branch, worktree, and session for this machine (space/work_state.py)
 .sessions/session.json
 
-# Hook runtime logs under active session folders (archived to .sessions/closed/ on close)
+# Session folders are kept work: the debug files, error logs, chat injections and validation reports stay tracked;
+# only the main session log, the saved graphs, caches, locks and e2e screenshots are left out.
 .context/sessions/*/logs/
-.sessions/**/logs/dispatch.debug
-.sessions/**/chat-injections/
 # The main session runs on every branch, so its log and machine paths stay out of git
 .sessions/main/session.json
 .sessions/main/session.log
 # Error traces name machine paths and grow with every failure, so no session commits them
-.sessions/**/session.err
-.sessions/main/validation-reports/
 .context/prompt-log.txt
 .context/hooks/turn/auto_turn.last_run.json
 tools/.context/hooks/turn/auto_turn.last_run.json
@@ -149,3 +146,5 @@ harness/chat-ui/pane/.claude-plugin/types/
 
 # End-to-end step screenshots and reports: kept per run, never committed (accepted baselines go on their own branch).
 .sessions/**/e2e-test-results/
+# A validation report's saved graph runs to hundreds of megabytes; the report itself, in markdown, is kept.
+.sessions/**/validation-reports/*.json

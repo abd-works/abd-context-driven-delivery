@@ -8,7 +8,8 @@ from pathlib import Path
 
 from harness.process.capped_log_file import CappedLogFile
 from harness.process.lock_file import LockFile
-from harness.process.process import BackgroundStart, ExclusivePort, RunningProcess
+from harness.process.launcher import LaunchedProcess, OutsideJobStartFailed, ProcessStart
+from harness.process.process import ExclusivePort, RunningProcess
 
 # How often a start asks the server again while it waits for it to answer.
 _POLL_SECONDS = 0.2
@@ -44,6 +45,31 @@ class ServerDidNotStart(Exception):  # id:cl-c3o2ga
         self.daemon = daemon
 
 
+class ServerRestartFailed(Exception):
+    """A server was stopped to restart it and the new one did not start. The server it replaced is started again on the
+    code it ran, when it can be, so the lane is not left with no server."""
+
+    def __init__(self, daemon: ServerDaemon, cause: Exception, restored: RunningServer | None) -> None:
+        kept = (f"the server it replaced was started again, as pid {restored.pid}, on the code it ran before" if restored is not None
+                else "no server runs now: fix the cause, then start it with `python scripts/install.py --ide Claude`")
+        super().__init__(f"{daemon} did not restart: {cause}; {kept}")
+        self.daemon = daemon
+        self.restored = restored
+
+
+class ServerPortHeldByAnother(Exception):
+    """A server's port is held by a process other than the one it started, such as another program's server, so it cannot
+    be started; that process is not CDD's to stop."""
+
+    def __init__(self, daemon: ServerDaemon, holder: RunningProcess) -> None:
+        super().__init__(
+            f"{daemon} was not started: port {daemon.port} is held by pid {holder.pid}, which CDD did not start and will "
+            "not stop; end that program, or give this lane another port"
+        )
+        self.daemon = daemon
+        self.holder = holder
+
+
 class ServerFolderMissing(Exception):
     """A server's folder to run in is gone, such as a checkout a cdd home still serves after it was deleted, so it
     cannot be started; Windows would refuse the start with a WinError 267 naming no folder."""
@@ -63,9 +89,10 @@ class ServerDaemon(ABC):  # id:cl-2qtemo
     `ensure()` starts it when none answers, one start at a time (a start lock beside its log lets one caller start it
     while the others wait for that start), stopping first a process that holds the port without answering, and waits
     until it answers or raises *ServerDidNotStart* with the log's last
-    lines; `stop()` stops the process that answers, or, when none does, the one holding the port, since a server that
-    holds its port without answering keeps every new one from claiming it. Each kind says how it is asked, run, and
-    named."""
+    lines; `stop()` stops the process that answers, or, when none does, the one it started (*LaunchedProcess*, its pid
+    file beside its log), since a server that holds its port without answering keeps every new one from claiming it. A process
+    holding the port that it did not start is another program's, and is never stopped: a start then raises
+    *ServerPortHeldByAnother*. Each kind says how it is asked, run, and named."""
 
     # How long a start waits for the server to answer, and a stop for its process to end.
     START_SECONDS: float = 60
@@ -77,6 +104,7 @@ class ServerDaemon(ABC):  # id:cl-2qtemo
     def __init__(self, port: ExclusivePort, log: CappedLogFile) -> None:
         self._port = port
         self.log = log
+        self.process = LaunchedProcess(type(self).__name__, log.path.with_suffix(".pid"))
 
     @property
     def port(self) -> int:
@@ -104,9 +132,29 @@ class ServerDaemon(ABC):  # id:cl-2qtemo
             self._stopped(process, reason)
 
     def restart(self) -> RunningServer:
-        """Stop the running server and start it again."""
+        """Stop the running server and start it again; when the new one does not start, start the one it replaced
+        again, on the code it ran, and raise *ServerRestartFailed* saying so, so the lane is never left with no server.
+        The port holds one server at a time, so the new one cannot be started before the old one stops."""
+        previous = self.process.started_with
         self.stop("restarting it")
-        return self.ensure()
+        try:
+            return self.ensure()
+        except (OutsideJobStartFailed, ServerDidNotStart) as failed:
+            raise ServerRestartFailed(self, failed, self._started_again(previous)) from failed
+
+    def _started_again(self, previous: ProcessStart | None) -> RunningServer | None:
+        """The server started again as it was started before; none when it was not started here, or does not start."""
+        if previous is None:
+            self.log.write_line(f"not starting {self} again: it was not started by this code, so how it ran is not known")
+            return None
+        self.log.write_line(f"starting {self} again on the code it ran before: the restarted server did not start")
+        with LockFile(self.log.path.with_name("start.lock"), self.START_SECONDS).held():
+            try:
+                self.process.start(*previous)
+                return self._wait_until_answering()
+            except (OutsideJobStartFailed, ServerDidNotStart) as failed:
+                self.log.write_line(f"{self} did not start again either: {failed}")
+                return None
 
     def spawn(self) -> RunningProcess:
         """Start the server in the background, past the caller, with its output in its log; a log that reached its size
@@ -118,8 +166,7 @@ class ServerDaemon(ABC):  # id:cl-2qtemo
             raise ServerFolderMissing(self, Path(folder))
         self.log.path.parent.mkdir(parents=True, exist_ok=True)
         self.log.roll_when_full()
-        with open(self.log.path, "a", encoding="utf-8") as output:
-            return BackgroundStart(output).run(self._command(), folder, self._environment())
+        return self.process.start(self._command(), folder, self._environment(), self.log.path)
 
     @abstractmethod
     def _command(self) -> list[str]:
@@ -134,9 +181,9 @@ class ServerDaemon(ABC):  # id:cl-2qtemo
         """The environment the server runs with."""
 
     def _process_to_stop(self) -> RunningProcess | None:
-        """The process answering as the server, else the one holding its port; none when neither is there."""
+        """The process answering as the server, else the one it started; none when neither is there."""
         running = self.running()
-        return running.process if running is not None else self._port.holder()
+        return running.process if running is not None else self.process.running
 
     def _answering_when_waited_for(self) -> RunningServer | None:
         """The server answering on the port when given ``BUSY_SECONDS`` to answer; none when it does not, or when this
@@ -154,17 +201,31 @@ class ServerDaemon(ABC):  # id:cl-2qtemo
             self.log.write_line(f"left {self}, pid {busy.pid} on port {self.port}, running: it answered once given {self.BUSY_SECONDS:g} seconds")
             return busy
         if holder is not None:
-            self._stopped(holder, "it held the port without answering")
+            self._stopped(self._own(holder), "it held the port without answering")
         why = "nothing answered on its port" if holder is None else "the process holding its port did not answer"
         started = self.spawn()
         self.log.write_line(f"started {self} as pid {started.pid} on port {self.port}: {why}")
-        return self._wait_until_answering()
+        try:
+            return self._wait_until_answering()
+        except ServerDidNotStart:
+            self._stopped(started, "it did not answer once started")
+            raise
+
+    def _own(self, holder: RunningProcess) -> RunningProcess:
+        """holder, when it is the process this server started or that one's child; another program's process raises
+        *ServerPortHeldByAnother*."""
+        if not self.process.owns(holder):
+            self.log.write_line(f"not starting {self}: port {self.port} is held by pid {holder.pid}, which it did not start")
+            raise ServerPortHeldByAnother(self, holder)
+        return holder
 
     def _stopped(self, process: RunningProcess, reason: str) -> None:
         """Stop process, first writing to the log which process, on which port, and why, so a server that stopped
-        answering and was started again can be traced in its log."""
+        answering and was started again can be traced in its log; then the process this server started, with every
+        process it started, so the small Python of a virtual environment that started the server does not stay."""
         self.log.write_line(f"stopping {self}, pid {process.pid} on port {self.port}: {reason}")
         process.stop(self.STOP_SECONDS)
+        self.process.stop(self.STOP_SECONDS)
 
     def _wait_until_answering(self) -> RunningServer:
         deadline = time.monotonic() + self.START_SECONDS

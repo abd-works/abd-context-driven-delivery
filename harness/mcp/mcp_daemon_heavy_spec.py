@@ -1,7 +1,8 @@
 """Stopping the cdd server against a real port: the stubbed address in ``mcp_daemon_spec.py`` stands in for these.
 
 A real ping goes to a port nothing listens on, and to one a socket holds without ever answering, as a deadlocked server
-does. Only the question of who holds the port stays stubbed, so the spec never stops a real process."""
+does. Only the questions of who holds the port and which process the server started stay stubbed, so the spec never
+stops a real process."""
 
 import socket
 
@@ -11,7 +12,7 @@ from mamba import after, before, context, description, it
 from harness.mcp.cdd_home import CddHome
 from harness.mcp.mcp_address import McpAddress
 from harness.mcp.mcp_daemon import McpDaemon
-from harness.mcp.mcp_daemon_doubles import PortStub, RecordingProcess
+from harness.mcp.mcp_daemon_doubles import PortStub, RecordingProcess, StartedProcess
 
 
 def free_port() -> int:
@@ -23,7 +24,9 @@ def free_port() -> int:
 with description("the cdd server stopped") as self:
     def daemon_with(self, holder: RecordingProcess | None) -> McpDaemon:
         self.port_stub = PortStub(self.port, holder)
-        return McpDaemon(CddHome(), McpAddress(self.port), self.port_stub)
+        daemon = McpDaemon(CddHome(), McpAddress(self.port), self.port_stub)
+        daemon.process = StartedProcess(holder)
+        return daemon
 
     with context("that holds its port without answering"):
         with before.each:
@@ -35,10 +38,10 @@ with description("the cdd server stopped") as self:
         with after.each:
             self.hung_socket.close()
 
-        with it("should stop the process listening on its port"):
+        with it("should stop the process it started"):
             hung = RecordingProcess()
             self.daemon_with(hung).stop()
-            expect((hung.stopped, self.port_stub.asked)).to(equal((True, [self.port])))
+            expect(hung.stopped).to(equal(True))
 
     with context("that is not running at all"):
         with before.each:
@@ -46,4 +49,4 @@ with description("the cdd server stopped") as self:
 
         with it("should stop nothing"):
             self.daemon_with(None).stop()
-            expect(self.port_stub.asked).to(equal([self.port]))
+            expect(self.port_stub.asked).to(equal([]))

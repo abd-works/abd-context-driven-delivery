@@ -297,7 +297,10 @@ def _ancestor(node: Node, kinds: Sequence[str]) -> Optional[Node]:
 
 
 def _parent(node: Node) -> Optional[Node]:
-    """The node above node: the parent its tree gives it, else the one a direct edge of its graph hangs it under."""
-    if node.parent is not None:
+    """The node above node: the parent its practice's tree gives it, else the one a direct edge of its graph hangs it
+    under. A parent of another practice's tree is passed over: the explorer tree can hang a step chained onto another,
+    which the Stories tree does not place, under the group of steps a screen shows, and the step's scenario is never
+    found up that tree."""
+    if node.parent is not None and node.parent.practice is node.practice:
         return node.parent
     return node.graph.edges.direct_parent(node) if node.practice is not None else None

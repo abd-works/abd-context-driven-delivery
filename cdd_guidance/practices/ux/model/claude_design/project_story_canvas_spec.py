@@ -592,6 +592,45 @@ with description("a project's story canvas whose ux.json links steps reworded, o
                                   f"  - Writing ux.json keeps 12 of the 13 links it holds: 1 dropped, its story's file deleted: {gone_file}."]))
 
 
+# A scenario only a story test in Python writes, carrying no identity: no heading and no identity names its step, so no
+# link to the step can be written.
+_CODE_ONLY_STORY_TEST = '''from story_test import given, scenario, story, when
+
+with story("Order Plan"):  # id:st-ordpln
+    with scenario("Customer orders by voice"):
+        with given("an empty cart"):
+            cart = Cart()
+        with when("the Customer says Ace"):
+            cart.order("Ace")
+'''
+
+
+with description("a project's story canvas whose ux.json links a step no link can be written to") as self:
+    with before.all:
+        from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
+
+        self.root = Path(tempfile.mkdtemp(prefix="cdd-story-unwritten-")).resolve()
+        write(self.root, "tests/.context/story-map.md", STORY_MAP)
+        write(self.root, "tests/story_tests/place-order/order-plan/order_plan_story.test.md", PLACED_SCENARIOS)
+        write(self.root, "tests/story_tests/place-order/order-plan/order_plan_story.test.py", _CODE_ONLY_STORY_TEST)
+        write(self.root, "ux/ux.json", json.dumps(PLACED_UX_MAP, indent=2))
+        nested = graph_of(self.root)
+        spoken = next(node for node in nested.practices.named("stories").reading.in_graph.nodes() if node.name == "when the Customer says Ace")
+        sliced = UxGraphSlice(nested).of_file("ux.json")
+        edges = sliced["practices"]["ux"]["edges"]
+        shown = next(edge for edge in edges if edge["kind"] == "showsSteps")
+        edges.append({"parent": shown["parent"], "child": spoken.node_id, "kind": "showsSteps", "order": shown["order"], "display": shown["display"]})
+        write(self.root, "ux/ux.json", json.dumps(sliced, indent=2) + "\n")
+        canvas = project_canvas(self.root, graph_of(self.root), RecordedFixtures())
+        self.rendered = canvas.render({"order-plan": canvas.story_screens(order_screen())["order-plan"]})
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should render the canvas, naming the link it left out in its warnings"):
+        expect(" ".join(self.rendered.warnings)).to(contain("Left out the step link 'Order Plan › Customer orders by voice › the Customer says Ace' of order-plan"))
+
+
 PROTOTYPE = '<div class="flow">{{ order.plan }}</div>\n<script src="multiline.js"></script>\n'
 # The map names what every screen is drawn with, so the canvas renders through the UX practice's operation with no
 # project script: the theme, the prototype screen ported from another canvas, and the production views a screen mounts.

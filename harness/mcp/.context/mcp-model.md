@@ -24,7 +24,7 @@ The cdd server's MCP side: one *ProjectToolsets* for each project a chat works o
 + call_sent(arguments: dict[str, object] | None, project: Path | None, request: ToolRequest): ToolCall
 + tool_request(tool: str): ToolRequest
 + restart(): dict[str, Any]
-	// publishes the mods of the code it now runs, so a chat watching them reloads with the restart
+	// swaps a new server in behind the lane's front door (ServersBehind.swap_in_for_this_server), publishes the mods of the code the lane's home names, so a chat watching them reloads with the restart, and answers the new server's tool count and skipped toolsets; a host with no lane raises NoLaneToRestart
 + diagnose(): dict[str, Any]
 + from_repo(repo: Path | str, lanes: ServerLanes | None = None, home: CddHome | None = None): McpHost
 + from_refs(toolset_refs: tuple[str, ...], repo: str | None = None, project: str | None = None, lanes: ServerLanes | None = None, home: CddHome | None = None): McpHost
@@ -71,7 +71,7 @@ Where a host answers over HTTP: MCP at `/mcp`, `/ping`, which says which pid and
 
 ## ChatRequest <!-- id:cl-cplaga -->
 
-One request a chat sent the cdd server, from its headers and the port the caller's end of its connection uses. The host makes it from its module as it is now, so a restarted server names chats and calls with the classes its re-imported tools know.
+One request a chat sent the cdd server, from its headers and the port the caller's end of its connection uses.
 
 + ChatRequest(headers: Mapping[str, str], client_port: int | None, claude_settings: Path)
 ------
@@ -106,8 +106,6 @@ The toolsets one project's calls are answered by: every `@mcp` operation of the 
 	// on another project than the checkout, the project's guidelines are chosen among toolsets after the skipped tools are cleared, so a guideline that cannot be imported stays recorded as "guidelines of <project>"
 + for_project(project: Path): ProjectToolsets
 	// a project whose config.json cannot be read is served every toolset that is no guideline, and the unreadable config is recorded among the skipped tools, so its tool list, the built-in ping and restart included, still answers
-+ restarted(): ProjectToolsets
-	// forgets every project's own guidelines modules (PROJECT_GUIDELINES.forget_imports) and every checkout module, then starts the same toolsets on the code as it is now
 + resolve_call_name(name: str): str
 + enrolled(name: str): AgentTool | None
 + call_seconds(name: str): float
@@ -123,7 +121,7 @@ The toolsets one project's calls are answered by: every `@mcp` operation of the 
 ---<<reads the tools published to Mcp of>>--> AgentToolSet
 ---<<reads arguments of>>--> ToolCall
 ---<<waits longer for operations annotated>>--> LongCall
----<<lets a restart go ahead past calls of operations annotated>>--> WaitsForNews
+---<<lets a stop of the server go ahead past calls of operations annotated>>--> WaitsForNews
 ---<<serves the operations annotated>>--> Mcp
 
 ## McpInstallation : RegisteredChannel <!-- id:cl-eo0vxp -->
@@ -318,7 +316,7 @@ Passes a tool's progress on to its chat at most four times a second.
 
 ## WaitsForNews : Annotation <!-- id:cl-ohthe1 -->
 
-`@waits_for_news` on an MCP operation that holds its call open only to wait for news, until something changes or its wait runs out, such as a page's long-poll. A restart does not wait for such a call (`ProjectToolsets.waits_for_news`, `_RestartGate.waiting_for_news`); a call made while a restart runs still waits for it to end. The operation imports nothing as it runs.
+`@waits_for_news` on an MCP operation that holds its call open only to wait for news, until something changes or its wait runs out, such as a page's long-poll. A stop of the server, as a restart retires the server it replaced, does not wait for such a call (`ProjectToolsets.waits_for_news`, `_StopGate.waiting_for_news`). The operation imports nothing as it runs.
 
 ------
 ----

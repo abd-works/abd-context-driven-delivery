@@ -15,7 +15,8 @@ from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.mcp.examples import server_lanes_examples as examples
-from harness.mcp.cdd_home import SERVER_MODULE, CddHome
+from harness.installation.cdd_code_examples import cdd_checkout
+from harness.mcp.cdd_home import CddHome
 
 
 def _git(folder: Path, *arguments: str) -> str:
@@ -32,11 +33,9 @@ def _commit(checkout: Path, file: str, text: str) -> str:
 
 
 def _seed_main_with_ticket_worktree(root: Path) -> tuple[Path, Path]:
-    """A main checkout on main that holds the server module, and checkout-flow's worktree with a commit main does not."""
-    main = root / "abd-context-driven-delivery"
-    main.mkdir()
-    _git(main, "init", "--quiet", "--initial-branch", examples.MAIN_BRANCH)
-    _commit(main, SERVER_MODULE, "# the server\n")
+    """A main checkout on main that holds CDD's harness, whose toolsets a pin imports, and checkout-flow's worktree with
+    a commit main does not."""
+    main = cdd_checkout(root / "abd-context-driven-delivery")
     worktree = root / "worktrees" / examples.CHECKOUT_FLOW
     _git(main, "worktree", "add", "--quiet", "-b", examples.CHECKOUT_FLOW, str(worktree))
     return main, worktree

@@ -1,13 +1,15 @@
 """A toolset whose calls end in each way a chat can meet: an answer, a failure, and a call that may take minutes."""
 from __future__ import annotations
 
+import ctypes
 import os
+import sys
 import time
 
 from harness.agent_tools.agent_tools import agent_tool, agent_toolset
 from harness.agent_tools.tool_call import ToolCall
 from harness.agent_tools.worker_process import KeptWorkerProcess, WorkerProcess
-from harness.mcp.mcp_annotations import long_call, mcp
+from harness.mcp.mcp_annotations import idempotent, long_call, mcp
 
 
 MONTH_END_SECONDS = 2
@@ -44,6 +46,28 @@ class CallOutcomes:
     def clerk(self, call: ToolCall) -> str:
         """Answer the id of the chat the call came from, the clerk posting to the ledger."""
         return call.chat_id
+
+    @idempotent
+    @mcp
+    @long_call
+    @agent_tool
+    def read_ledger_slowly(self, seconds: float) -> str:
+        """Read the ledger, which takes seconds, and answer the process of the server that read it."""
+        time.sleep(seconds)
+        return str(os.getpid())
+
+    @mcp
+    @long_call
+    @agent_tool
+    def hold_interpreter(self, seconds: float) -> str:
+        """Hold the server's interpreter for seconds, as a long graph build in C code can, so no other thread of the
+        server runs meanwhile: its event loop and its heartbeat both wait. Answers the server's process."""
+        system = ctypes.PyDLL("kernel32") if sys.platform == "win32" else ctypes.PyDLL(None)
+        if sys.platform == "win32":
+            system.Sleep(int(seconds * 1000))
+        else:
+            system.sleep(int(seconds))
+        return str(os.getpid())
 
     @mcp
     @agent_tool

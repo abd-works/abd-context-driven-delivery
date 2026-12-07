@@ -1985,6 +1985,28 @@ test('a robot whose sub-agent has not started says so beside its name', async ($
   expect([sparky.includes('not started'), bolt.includes('not started')]).toEqual([false, true])
 })
 
+/** Bolt's one card, 'b', changed as given, and the text of Bolt's line on the robot list. */
+async function boltLineWith($: TestEngine, on: TestOn, card: Record<string, unknown>): Promise<string> {
+  const seeded = groupedQueue(on)
+  const held = seeded.stored.queue!.value as { prompts: Record<string, unknown>[] }
+  seeded.stored.queue = { value: { ...held, prompts: held.prompts.map(prompt => prompt.id === 'b' ? { ...prompt, ...card } : prompt) }, version: 2 }
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const bolt = String((await ui.find({ type: 'Box', key: 'agent-robot-2' }))?.text)
+  await ui.unmount()
+  return bolt.split('-').pop()!.trim()
+}
+
+// Asked 2026-12-07: Bolt read "2/2 not started" with both its cards done, and robots mid-card read "not started"
+// because the queue never saw their sub-agents launched.
+test('a robot whose cards are all done reads done, not "not started"', async ($, on) => {
+  expect(await boltLineWith($, on, { is_done: true })).toEqual('1/1 done')
+})
+
+test('a robot with a step under way reads working, though the queue never saw its sub-agent launched', async ($, on) => {
+  const steps = [{ text: 'Run it', state: 'done' }, { text: 'Fix it', state: 'in_progress' }]
+  expect(await boltLineWith($, on, { steps, step_pointer: 1 })).toEqual('0/1 working')
+})
+
 // Asked 2026-12-01: the handoff's cards came onto the queue for the lead, given to no robot, and play then showed them
 // under Sparky: play grouped them into a robot nobody asked for.
 test('playing in sub-agent mode groups no card into a robot: work given to no robot stays the chat\'s own', async ($, on) => {
@@ -2460,23 +2482,36 @@ function themedQueue(on: TestOn, open: number[]) {
   return seeded
 }
 
-test("a robot whose cards are closed shows its theme beside its name", async ($, on) => {
+test("a robot whose cards are closed shows its theme beside its name, cut to its topic", async ($, on) => {
   themedQueue(on, [])
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const robot = await ui.find({ type: 'Box', key: 'agent-robot-1' })
 
-  expect(robot?.text).toContain(SPARKY_THEME)
+  expect(robot?.text).toContain(SPARKY_THEME.slice(0, 20))
   await ui.unmount()
 })
 
-test("a robot whose cards are open shows its name and count, not its theme", async ($, on) => {
+test("a robot whose cards are open still shows its topic, as name - topic - progress", async ($, on) => {
   themedQueue(on, [0])
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const robot = await ui.find({ type: 'Box', key: 'agent-robot-1' })
 
-  expect(robot?.text.includes(SPARKY_THEME)).toBe(false)
+  expect(robot?.text).toMatch(/Sparky\s*-\s*Writes the story map.*-\s*\d+\/\d+/)
+  await ui.unmount()
+})
+
+test("a robot's long topic is cut short with an ellipsis, so the line stays one line", async ($, on) => {
+  const seeded = themedQueue(on, [])
+  const held = seeded.stored.queue!.value as Record<string, unknown>
+  seeded.stored.queue = { value: { ...held, themes: { Sparky: 'Writes the story map, its scenarios, its acceptance tests and every drawing of them' } }, version: 2 }
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const line = String((await ui.find({ type: 'Box', key: 'agent-robot-1' }))?.text)
+  const topic = line.split('-')[1] ?? ''
+
+  expect([topic.length <= 32, topic.endsWith('…')]).toEqual([true, true])
   await ui.unmount()
 })
 
@@ -2705,6 +2740,20 @@ test("a card this chat sends a robot's sub-agent itself is that card handed out,
   await $.tool.call({ tool: 'SendMessage', to: 's1', message: 'New card [c]: Validate them' })
 
   expect(seeded.stored.sentCards?.value).toEqual({ Sparky: 'c' })
+})
+
+// Asked 2026-12-07: pressing a robot no longer showed its sub-agent's task, because the robots were launched before
+// sub-agent mode and the queue never learned their sub-agents. A message naming a robot's card ties them.
+test("a message to a sub-agent the queue does not know, naming a robot's card, ties that robot to the sub-agent", async ($, on) => {
+  const seeded = seedQueue(on, true, '', ROBOT_CARDS)
+  seeded.stored.isSubAgentMode = { value: true, version: 1 }
+  seeded.stored.tasks = { value: GROUPED, version: 1 }
+  seeded.stored.robotAgents = { value: { Sparky: 's1' }, version: 1 }
+  planToolAnswers(on)
+
+  await $.tool.call({ tool: 'SendMessage', to: 'a520b2ce206a3b020', message: 'Bolt [b]: the launcher failed on the real pin' })
+
+  expect(seeded.stored.robotAgents?.value).toEqual({ Sparky: 's1', Bolt: 'a520b2ce206a3b020' })
 })
 
 

@@ -21,6 +21,7 @@ from expects import contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject
 
+from harness.mcp.front_door import CALLER_PORT_HEADER
 from harness.mcp.mcp_address import CHAT_HEADER, CHAT_PROCESS_HEADER, PROJECT_HEADER
 from harness.mcp.mcp_address import LONG_CALL_SECONDS
 from harness.mcp.mcp_server import CALL_SECONDS, ChatProtocol, McpHost, ToolNotEnrolled
@@ -33,15 +34,16 @@ _CHAT_PROCESS = "40364"
 def _call(chat: ChatProtocol, name: str, project: Path, chat_id: str = "", chat_process: str = "", client: tuple[str, int] | None = None) -> types.CallToolResult:
     """Send one tools/call request to the host's protocol handler, as a chat that started on project sends it; with
     chat_id, as the Claude Code chat of that id; with chat_process, from the Claude Code process of that id; with
-    client, over the connection whose caller's end is that address."""
+    client, over the connection whose caller's end is that address, as the lane's front door names its port."""
     handler = chat.protocol.request_handlers[types.CallToolRequest]
     request = types.CallToolRequest(method="tools/call", params=types.CallToolRequestParams(name=name, arguments={}))
     headers = {
         PROJECT_HEADER: str(project),
         **({CHAT_HEADER: chat_id} if chat_id else {}),
         **({CHAT_PROCESS_HEADER: chat_process} if chat_process else {}),
+        **({CALLER_PORT_HEADER: str(client[1])} if client else {}),
     }
-    chat = SimpleNamespace(headers=headers, client=client)
+    chat = SimpleNamespace(headers=headers)
     token = request_ctx.set(RequestContext(request_id=1, meta=None, session=None, lifespan_context=None, request=chat))
     try:
         return asyncio.run(handler(request)).root

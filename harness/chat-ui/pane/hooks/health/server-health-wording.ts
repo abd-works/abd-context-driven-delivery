@@ -82,8 +82,21 @@ export function appLineOf({ label, state, error }: AppOpeningJson): string {
   return state === 'failed' ? error ?? `The ${label} did not open.` : ''
 }
 
-export function headlineOf({ connection, attempt, toolCount }: ServerHealthJson): { title: string; detail: string } {
-  if (connection === 'connected') return { title: '', detail: '' }
+// How much of a commit the health names: enough to find it in git log.
+const COMMIT_SHOWN = 9
+
+// The chat bar's code and the server's, when they come from different commits: the bar would call tools the server does
+// not have, so it names both and how to load the server's. Empty when they match, or either commit is not known.
+export function outOfStepOf({ report, chatBarCommit }: ServerHealthJson): string {
+  const servedCommit = (report as { served_commit?: string } | null)?.served_commit ?? ''
+  if (!chatBarCommit || !servedCommit || chatBarCommit === servedCommit) return ''
+  return `chat bar from ${chatBarCommit.slice(0, COMMIT_SHOWN)}, server on ${servedCommit.slice(0, COMMIT_SHOWN)}: run /reload-plugins`
+}
+
+export function headlineOf(health: ServerHealthJson): { title: string; detail: string } {
+  const { connection, attempt, toolCount } = health
+  const outOfStep = outOfStepOf(health)
+  if (connection === 'connected') return outOfStep ? { title: 'Out of step', detail: outOfStep } : { title: '', detail: '' }
   if (connection === 'busy') return { title: 'Busy', detail: `${SERVER} is up and still running ${REPORT_TOOL}, as while it restarts. Reading it again shortly.` }
   if (connection === 'disconnected') return { title: 'Disconnected', detail: `${SERVER} stopped.` }
   if (connection === 'tools-missing') return { title: 'Tools missing', detail: `${toolCount} loaded, ${REPORT_TOOL} is not one of them.` }

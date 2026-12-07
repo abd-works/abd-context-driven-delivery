@@ -201,6 +201,8 @@ One folder a clearing looked at, and why it was removed or kept.
 
 ## FolderDeletion <!-- id:cl-krq7n8 -->
 
+Kept in harness/git, so the cdd home removes a refused build through it too.
+
 The deletion of one folder a checkout or git left behind; when Windows refuses, read-only flags are cleared, the folder is taken over by the person's account and granted to it, and a long path is given its long-path prefix.
 
 + FolderDeletion(folder: Path)

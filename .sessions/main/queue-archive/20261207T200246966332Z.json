@@ -1,0 +1,24 @@
+{
+  "chat": "f29ceb88-8ef8-4727-935f-0f040bbb6cac",
+  "taken_off": "2026-12-07T20:02:46.966332+00:00",
+  "prompts": [
+    {
+      "id": "4ab1f362931c",
+      "text": "Connectivity 3: a chat's project is kept per MCP session, never guessed again on each call, so ProjectNotNamed and the wrong project stop after a restart. See .sessions/main/connectivity-root-causes.md, cause 3.",
+      "steps": [
+        {
+          "text": "Heavy spec: after a restart a chat still gets its own project",
+          "state": "pending"
+        },
+        {
+          "text": "Keep the project per session id, kept across restarts",
+          "state": "pending"
+        },
+        {
+          "text": "Unit and heavy for harness/mcp",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

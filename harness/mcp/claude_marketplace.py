@@ -8,6 +8,7 @@ import shutil
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
+from harness.git.checkout import Checkout
 from harness.installation.ide_layout import IdeLayout
 from harness.installation.install_lock import InstallLock
 from harness.installation.json_file import JsonFile, JsonFileUnreadable
@@ -253,11 +254,13 @@ class ClaudeMarketplace:  # id:cl-mdehnu
                 shutil.rmtree(folder, ignore_errors=True)
 
     def _write_install_command(self, plugin: PublishedPlugin, mod: PublishedMod, code: Path) -> None:
-        """Give a mod that runs an install the command it runs, in its published folder, and in its own mod folder too
-        when the checkout it was published from is the one served from disk."""
-        JsonFile(plugin.folder / mod.install_command_file).write({"command": self.install_command})
+        """Give a mod that runs an install the command it runs, and the commit it was published from, which its health
+        compares with the commit the server runs; in its published folder, and in its own mod folder too when the
+        checkout it was published from is the one served from disk."""
+        published = {"command": self.install_command, "commit": Checkout(code).commit}
+        JsonFile(plugin.folder / mod.install_command_file).write(published)
         if self._home.mode == self._home.CHECKOUT and Path(code).resolve() == self._home.source.resolve():
-            JsonFile(mod.folder / mod.install_command_file).write({"command": self.install_command})
+            JsonFile(mod.folder / mod.install_command_file).write(published)
 
     def _write_listing(self) -> Path:
         """List every plugin published here, the cdd plugin first; a marketplace naming a missing folder fails to load."""

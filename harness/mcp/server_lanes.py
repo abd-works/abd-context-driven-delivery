@@ -10,6 +10,7 @@ from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.git.checkout import Checkout
 from harness.mcp.cdd_home import CddHome
+from harness.mcp.lane_front_door import LaneFrontDoor
 from harness.mcp.mcp_address import BUILTIN_LIST_TOOLS, DEV_LANE_FOLDER, DEV_PORT_AFTER_STABLE, LaneConnectionReset, LaneReply, McpAddress
 from harness.mcp.mcp_daemon import McpDaemon, ServedCheckout
 
@@ -57,12 +58,16 @@ class ServerLane:
         """The lane the server running from home serves, by default the home this process runs from: the dev lane when
         home is the dev lane's, else the stable lane."""
         running_from = home or CddHome()
-        lanes = ServerLanes.from_serving(running_from)
-        return lanes.dev if lanes.dev.home.folder == running_from.folder else lanes.stable
+        return ServerLanes.from_serving(running_from).lane_of(running_from)
 
     @property
     def home(self) -> CddHome:
         return self.daemon.home
+
+    @property
+    def front_door(self) -> LaneFrontDoor:
+        """The front door that owns this lane's port."""
+        return self.daemon.front_door
 
     @property
     def port(self) -> int:
@@ -149,6 +154,10 @@ class ServerLanes:
             return cls(home, address)
         stable_address = McpAddress(address.port - DEV_PORT_AFTER_STABLE) if address is not None else None
         return cls(CddHome(home.lanes_folder), stable_address)
+
+    def lane_of(self, home: CddHome) -> ServerLane:
+        """The lane whose server runs from home: the dev lane when home is the dev lane's, else the stable lane."""
+        return self.dev if self.dev.home.folder == home.folder else self.stable
 
     def for_project(self, project: Path) -> ServerLane:
         if Checkout.holding(project).is_main:

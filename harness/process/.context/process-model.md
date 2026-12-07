@@ -1,30 +1,49 @@
 # harness/process
 
-*BackgroundStart* and *PythonInterpreter* start a server without a console window, *RunningProcess* asks about and ends one by its id, *ExclusivePort* is the one port a server may hold, *CappedLogFile* keeps a log a server or the session writes under a size, so it cannot fill the disk, *LockFile* is a file the operating system locks for one holder at a time, and *ServerDaemon* is the one model of a long-running server that the hook daemon and the cdd server both are.
+*LaunchedProcess* is one process CDD keeps under a name, started through the per-user launcher (*OutsideJobLauncher*) outside every chat's Windows job and stopped only as the process it started, *BackgroundStart* and *PythonInterpreter* say how to start one without a console window, *RunningProcess* asks about and ends one by its id, *ExclusivePort* is the one port a server may hold, *CappedLogFile* keeps a log a server or the session writes under a size, so it cannot fill the disk, *LockFile* is a file the operating system locks for one holder at a time, and *ServerDaemon* is the one model of a long-running server that the hook daemon and the cdd server both are.
 
 - **Purpose:** Start, name, and stop the processes the framework keeps, the same way on Windows and elsewhere.
-- **Seam (terms):** BackgroundStart, Wmi, OutsideJobStartFailed, PythonInterpreter, ExclusivePort, RunningProcess, ProcessNotStopped, StarterBoundJob, JobNotMade, CappedLogFile, LockFile, LockFileHeld, ServerDaemon, RunningServer, ServerDidNotStart
+- **Seam (terms):** LaunchedProcess, OutsideJobLauncher, OutsideJobStartFailed, PidFileUnreadable, BackgroundStart, PythonInterpreter, ExclusivePort, RunningProcess, ProcessNotStopped, StarterBoundJob, JobNotMade, CappedLogFile, LockFile, LockFileHeld, ServerDaemon, RunningServer, ServerDidNotStart, ServerPortHeldByAnother
 - **Dependencies (one-way):** *(none)*
+
+## LaunchedProcess <!-- id:cl-p1df1e -->
+
+One process CDD keeps under a name, such as a lane's cdd server, its front door, or a test run (`launcher.py`). It starts through the launcher, and its own pid file names the process it started by its id and start time; a stop ends that process and no other.
+
++ LaunchedProcess(name: str, pid_file: Path, launcher: OutsideJobLauncher | None = None)
+------
++ name: str
++ running: RunningProcess | None
+	// the process it started, while that still runs; raises PidFileUnreadable when its pid file holds something else
+----
++ start(command: list[str], folder: Path, environment: dict[str, str], log_path: Path): RunningProcess
+	// raises OutsideJobStartFailed, saying what failed and how to fix it
++ stop(wait_seconds: float): None
+---<<starts through>>--> OutsideJobLauncher
+
+## OutsideJobLauncher <!-- id:cl-l4unch -->
+
+The per-user CDD launcher (`launcher.py`). A starter no Windows job holds starts the process itself; a starter inside a job, as every chat is, has a scheduled task Task Scheduler runs outside every job start it from a request file in `~/.cdd-launcher`, and waits up to 10 seconds for the answer. The task and its copy of `outside_job_launcher.py` are made by the installer or the first start.
+
++ OutsideJobLauncher(folder: Path, task_name: str, python: str | None = None)
++ for_this_user(): OutsideJobLauncher
+------
++ folder: Path
++ task_name: str
+----
++ ensure(): None
++ start(command: list[str], folder: Path, environment: dict[str, str], log_path: Path): RunningProcess
+	// raises OutsideJobStartFailed, saying what failed and how to fix it
++ remove(): None
+---<<starts with>>--> BackgroundStart
 
 ## BackgroundStart <!-- id:cl-nbfxsj -->
 
-How a background server is started so it keeps running without a console window, past the chat that started it: it breaks away from the starter's job, or, where the job refuses, WMI creates it outside every job.
+The creation flags and window settings that start a background process with no console window, past the process that started it.
 
-+ BackgroundStart(log: IO[str] | None = None, wmi: Wmi | None = None)
 ------
-+ log: IO[str] | None
 + creationflags: int
 + startupinfo: subprocess.STARTUPINFO | None
-----
-+ run(command: list[str], cwd: str | Path, env: dict[str, str]): RunningProcess
-
-## Wmi <!-- id:cl-zccekm -->
-
-Windows Management Instrumentation through PowerShell: Win32_Process.Create makes a process outside every job of the caller's.
-
-+ Wmi()
-----
-+ create(command_line: str, folder: str, env: dict[str, str]): int
 
 ## RunningProcess <!-- id:cl-faz5pq -->
 
@@ -150,18 +169,20 @@ A server that keeps running past the command that started it, on the one port it
 ------
 + port: int
 + << composition >> log: CappedLogFile
++ << composition >> process: LaunchedProcess
 ----
 + running(): RunningServer | None          abstract
 + is_running(): bool
 + ensure(): RunningServer
 	// starts the server when none answers and waits until it answers, else raises ServerDidNotStart with the log's last lines
 + stop(): None
-	// stops the process that answers, else the one holding the port
+	// stops the process that answers, else the one it started; never another program's process holding the port
 + restart(): RunningServer
 + spawn(): RunningProcess
----<<starts with>>--> BackgroundStart
+---<<starts through>>--> LaunchedProcess
 ---<<one start at a time through>>--> LockFile
 ---<<raises>>--> ServerDidNotStart
+---<<raises>>--> ServerPortHeldByAnother
 
 ## RunningServer <!-- id:cl-0g74oz -->
 

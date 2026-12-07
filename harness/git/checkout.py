@@ -70,6 +70,11 @@ class Checkout:  # id:cl-w5okoe
         return self.facts.head_branch()
 
     @property
+    def commit(self) -> str:
+        """The commit checked out here; empty for a folder that is no clone or a clone with no commit yet."""
+        return self.facts.head_commit() if self.is_clone else ""
+
+    @property
     def facts(self) -> GitFacts:
         """What this checkout's git holds: read from its .git files where they can be, else asked of git, and nothing
         for a folder that is no clone. Chosen again until the files can be read, so a plain folder made a repository is

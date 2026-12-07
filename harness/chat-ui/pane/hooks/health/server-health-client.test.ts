@@ -45,8 +45,9 @@ type Engine = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) 
 
 /** A chat whose stored health is stored, and whose cdd server answers its nth server-health.report with reply(n): a
  * reply object, or a promise that never settles for a server that never answers. The waits named in waitsThatPass pass
- * at once; every other wait on the clock never ends. Answers how many reports were asked for and the stored health. */
-function chatWith(on: TestOn, stored: unknown, reply: (n: number) => unknown, waitsThatPass: number[]) {
+ * at once; every other wait on the clock never ends. The bar's install.json holds installJson. Answers how many reports
+ * were asked for and the stored health. */
+function chatWith(on: TestOn, stored: unknown, reply: (n: number) => unknown, waitsThatPass: number[], installJson = '{}') {
   const state: Record<string, { value: unknown; version: number }> = { 'cdd-board:serverHealth': { value: stored, version: 1 } }
   let reports = 0
   const keyOf = (e: unknown) => {
@@ -69,7 +70,7 @@ function chatWith(on: TestOn, stored: unknown, reply: (n: number) => unknown, wa
   on('ui.invalidate', () => ({ value: undefined }))
   on('process.run', () => ({ value: { exitCode: 128, stdout: '', stderr: 'fatal: not a git repository', isStdoutTruncated: false, isStderrTruncated: false } }))
   on('fs.exists', () => ({ value: true }))
-  on('fs.read', () => ({ value: '{}' }))
+  on('fs.read', () => ({ value: installJson }))
   on('clock.after', (_, e) => {
     if (!waitsThatPass.includes((e as { ms: number }).ms)) return new Promise(() => undefined)
     return new Promise(resolve => setTimeout(() => resolve({ value: undefined }), 1))
@@ -83,7 +84,7 @@ function chatWith(on: TestOn, stored: unknown, reply: (n: number) => unknown, wa
     state[key] = { value: (e as { value: unknown }).value, version }
     return { value: { isSet: true, version } }
   })
-  const health = () => state['cdd-board:serverHealth']?.value as { connection: string; attempt: number }
+  const health = () => state['cdd-board:serverHealth']?.value as { connection: string; attempt: number; chatBarCommit?: string }
   return { reports: () => reports, health }
 }
 
@@ -162,4 +163,43 @@ test('the busy headline reads Busy', () => {
   const headline = headlineOf({ connection: 'busy', report: null, toolCount: 2, problem: STILL_RUNNING, attempt: 0 })
 
   expect(headline.title).toBe('Busy')
+})
+
+// Seed: the commits a repin leaves apart: the chat bar's code was published from one, and the server runs the next.
+const CHAT_BAR_COMMIT = '1b684af68c0ffee00000000000000000000000aa'
+const SERVED_COMMIT = '420ec974f262beef0000000000000000000000bb'
+const OUT_OF_STEP_REPORT = { apps: [], test_runs: [], e2e_review: null, served_commit: SERVED_COMMIT }
+
+test('a chat bar from another commit than the server reads Out of step', () => {
+  const headline = headlineOf({ connection: 'connected', report: OUT_OF_STEP_REPORT, toolCount: 2, problem: null, attempt: 0, chatBarCommit: CHAT_BAR_COMMIT })
+
+  expect(headline.title).toBe('Out of step')
+})
+
+test('a chat bar out of step names both commits and how to load the server\'s', () => {
+  const headline = headlineOf({ connection: 'connected', report: OUT_OF_STEP_REPORT, toolCount: 2, problem: null, attempt: 0, chatBarCommit: CHAT_BAR_COMMIT })
+
+  expect(headline.detail).toBe('chat bar from 1b684af68, server on 420ec974f: run /reload-plugins')
+})
+
+test('a chat bar from the commit the server runs reads nothing while connected', () => {
+  const headline = headlineOf({ connection: 'connected', report: OUT_OF_STEP_REPORT, toolCount: 2, problem: null, attempt: 0, chatBarCommit: SERVED_COMMIT })
+
+  expect(headline.title).toBe('')
+})
+
+test('a chat bar published with no commit reads nothing while connected', () => {
+  const headline = headlineOf({ connection: 'connected', report: OUT_OF_STEP_REPORT, toolCount: 2, problem: null, attempt: 0, chatBarCommit: '' })
+
+  expect(headline.title).toBe('')
+})
+
+test('a report naming the commit the server runs keeps the commit the chat bar was published from beside it', async ($, on) => {
+  const reply = { content: [{ type: 'text', text: JSON.stringify(OUT_OF_STEP_REPORT) }], isError: false }
+  const chat = chatWith(on, DISCONNECTED, () => reply, [], JSON.stringify({ command: [], commit: CHAT_BAR_COMMIT }))
+
+  await $.prompt.submit({ text: 'next prompt', asUser: true })
+  await settled(() => chat.health().connection === 'connected')
+
+  expect(chat.health().chatBarCommit).toBe(CHAT_BAR_COMMIT)
 })

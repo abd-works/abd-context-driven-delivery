@@ -1,37 +1,38 @@
-"""The examples the Keep A Lane's Server Running After Its Chat Ends story shares: a background start from inside a chat's
-Windows job, which refuses to let its children break away, and WMI as a stub that creates nothing.
+"""The examples the Keep A Lane's Server Running After Its Chat Ends story shares: the CDD launcher as a stub that starts
+nothing, and the cdd server a lane starts through it.
 
 Scenarios: story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/keep-a-lane-s-server-running-after-its-chat-ends/
 """
 from __future__ import annotations
 
-import subprocess
+import os
 from pathlib import Path
 
-from harness.process.process import BackgroundStart, Wmi
+from harness.process.launcher import OutsideJobLauncher, OutsideJobStartFailed
+from harness.process.process import RunningProcess
 
 # Seed: the cdd server a lane starts, the folder it runs in, and the environment it needs.
+SERVER_NAME = "cdd server"
 SERVER_COMMAND = ["pythonw.exe", "-m", "harness.mcp", "--port", "47801"]
 SERVER_FOLDER = Path("C:/Users/dev/.cdd/dev/runtime")
 SERVER_ENVIRONMENT = {"CDD_HOME": "C:/Users/dev/.cdd/dev", "PYTHONIOENCODING": "utf-8"}
-# Seed: the process id WMI answers for the process it created.
-CREATED_PID = 4242
+# Seed: the process the launcher answers it started: this test's own process, so it runs and has a start time.
+STARTED_PID = os.getpid()
+# Seed: why the launcher could not start a server.
+LAUNCHER_REFUSAL = "Task Scheduler did not run the launcher in 10 seconds; delete the task so the next start makes it again"
 
 
-class WmiStub(Wmi):
-    """A stub of WMI's Win32_Process.Create: it creates nothing, keeps what it was asked, and answers CREATED_PID."""
+class LauncherStub(OutsideJobLauncher):
+    """A stub of the CDD launcher: it starts nothing, keeps what it was asked, and answers STARTED_PID, or refuses with
+    LAUNCHER_REFUSAL when made refusing."""
 
-    def __init__(self) -> None:
-        self.created: list[tuple[str, str, dict[str, str]]] = []
+    def __init__(self, refusing: bool = False) -> None:
+        super().__init__(Path("C:/Users/dev/AppData/Local/cdd/launcher"), "CDD Launcher stub", "pythonw.exe")
+        self.started: list[tuple[list[str], Path, dict[str, str], Path]] = []
+        self._refusing = refusing
 
-    def create(self, command_line: str, folder: str, env: dict[str, str]) -> int:
-        self.created.append((command_line, folder, env))
-        return CREATED_PID
-
-
-class StartInsideAJobRefusingBreakaway(BackgroundStart):
-    """A background start from inside a chat's Windows job, which refuses CREATE_BREAKAWAY_FROM_JOB as Windows does:
-    creating the process breaking away raises *PermissionError*."""
-
-    def _start_breaking_away(self, command: list[str], cwd: str | Path, env: dict[str, str]) -> subprocess.Popen:
-        raise PermissionError(5, "Access is denied")
+    def start(self, command: list[str], folder: Path, environment: dict[str, str], log_path: Path) -> RunningProcess:
+        self.started.append((command, folder, environment, log_path))
+        if self._refusing:
+            raise OutsideJobStartFailed(command, LAUNCHER_REFUSAL)
+        return RunningProcess(STARTED_PID)

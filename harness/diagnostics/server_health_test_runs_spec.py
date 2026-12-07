@@ -8,7 +8,19 @@ from mamba import after, before, context, description, it
 
 from harness.diagnostics.server_health import ServerHealth
 from harness.release.test_run_examples import NOON, Clock, GitStub, RunnerStub
-from harness.release.test_runs import TestCadence, TestRunRecord
+from harness.release.test_runs import TestCadence, TestRunRecord, TestTier
+
+
+class SlowStartRunner(RunnerStub):
+    """A runner whose start waits until the spec lets it go, as a start through the launcher can wait its 10 seconds."""
+
+    def __init__(self, record):
+        super().__init__(record)
+        self.go = threading.Event()
+
+    def start(self, run):
+        self.go.wait(5)
+        return super().start(run)
 
 
 with description("the server health report's test runs") as self:

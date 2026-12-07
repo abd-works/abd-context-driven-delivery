@@ -1,0 +1,2391 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "403c483b1d17",
+      "text": "URGENT, do now before anything else (the person, 2026-12-07: \"tell it to fix it right away\"). Fix issue https://github.com/abd-works/abd-context-driven-delivery/issues/147 on main: every cdd server restart (repin, cdd.restart, the lane watchdog) leaves each chat's cdd plugin connected with 0 tools, so the chat bar, the board and every button fail until a person clicks Clear authentication + Reconnect in /mcp.\n\nRoot cause, confirmed: harness/mcp/mcp_server.py (around line 1207) runs a stateful StreamableHTTPSessionManager. After a restart the chat's next request carries its old mcp-session-id and the server answers HTTP 404 {\"code\":-32600,\"message\":\"Session not found\"}. Claude Code takes the 404 as a sign-in prompt, tries OAuth discovery (/.well-known/oauth-protected-resource, /.well-known/oauth-authorization-server, /register all 404, \"Dynamic Client Registration rejected (HTTP 404)\"), and keeps the plugin connected with no tools; /reload-plugins does not re-dial plugin MCP servers. Repro: POST http://127.0.0.1:47800/mcp with mcp-session-id: deadbeefdeadbeefdeadbeefdeadbeef and {\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/list\"} -> 404. A fresh initialize lists every tool in 0.1 s.\n\nFix: serve a request whose mcp-session-id the server does not know as a new session instead of 404 (run the manager stateless if nothing needs server-held sessions, or create a fresh session for an unknown id and answer with its new mcp-session-id), keeping still_running and progress working. TDD: a failing spec (a request with an unknown session id lists the tools) first, then the fix, then the harness/mcp unit tier. Push to main, repin stable, comment on #147 with the commit, Status: resolved, close it. The chat-bar-side change of this card's earlier version (submit /reload-plugins, then name Clear authentication) is only needed if the server fix cannot cover it. Reports: C:\\dev\\abd-cdd-graph-fixes\\.sessions\\graph-fixes\\debug\\debug-20261207T194100.md and debug-20261207T184633.md.",
+      "steps": [
+        {
+          "text": "Failing spec: unknown mcp-session-id lists the tools",
+          "state": "pending"
+        },
+        {
+          "text": "Serve an unknown session id as a new session",
+          "state": "pending"
+        },
+        {
+          "text": "harness/mcp unit tier green",
+          "state": "pending"
+        },
+        {
+          "text": "Push to main, repin stable",
+          "state": "pending"
+        },
+        {
+          "text": "Comment on and close #147",
+          "state": "pending"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "d0c0ab79ad96",
+      "text": "[charter 1] Ember: board comments reach the right file and chat. Follow theme 1 in .sessions/main/exploratory-testing/charters.md, in your own sandbox and CDD_HOME; report each defect at once, never fix.",
+      "steps": [
+        {
+          "text": "Set up sandbox, CDD_HOME and test data",
+          "state": "done"
+        },
+        {
+          "text": "Explore comments on violations, tickets and explorer rows",
+          "state": "done"
+        },
+        {
+          "text": "Report each defect file and [defect] card as found",
+          "state": "done"
+        },
+        {
+          "text": "Write reports/ember.md",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Ember"
+    },
+    {
+      "id": "5c39ace87301",
+      "text": "[charter 2] Quill: every view agrees with the graph after the first round's fixes. Follow theme 2 in .sessions/main/exploratory-testing/charters.md, in your own sandbox and CDD_HOME; report each defect at once, never fix.",
+      "steps": [
+        {
+          "text": "Set up sandbox, CDD_HOME and test data",
+          "state": "done"
+        },
+        {
+          "text": "Recheck the first round's 37 defects",
+          "state": "in_progress"
+        },
+        {
+          "text": "Edit across formats with views open",
+          "state": "pending"
+        },
+        {
+          "text": "Report each defect file and [defect] card as found",
+          "state": "pending"
+        },
+        {
+          "text": "Write reports/quill.md",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Quill"
+    },
+    {
+      "id": "b04e5593c2a0",
+      "text": "[charter 3] Juno: concept groups survive every format, including models and code with no concepts and members that fit no concept. Follow theme 3 in .sessions/main/exploratory-testing/charters.md, in your own sandbox and CDD_HOME; report each defect at once, never fix.",
+      "steps": [
+        {
+          "text": "Read charter, rule, readers and writers; set up sandbox venv",
+          "state": "done"
+        },
+        {
+          "text": "Build the 8-class model in work/model",
+          "state": "done"
+        },
+        {
+          "text": "Render each to every format and back twice; record where each member ends up",
+          "state": "done"
+        },
+        {
+          "text": "Validate each class with gather-members-by-concept; report defects",
+          "state": "done"
+        },
+        {
+          "text": "Write reports/juno.md and hand back",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Juno"
+    },
+    {
+      "id": "eaddc3d614b9",
+      "text": "[charter 4] Pike: story explorer class boxes dock, open side by side, and filter examples. Follow theme 4 in .sessions/main/exploratory-testing/charters.md, in your own sandbox and CDD_HOME; report each defect at once, never fix.",
+      "steps": [
+        {
+          "text": "Read charter, scenarios and set up sandbox",
+          "state": "done"
+        },
+        {
+          "text": "Build test data (8-association chain, 6-example outline) and render the explorer",
+          "state": "done"
+        },
+        {
+          "text": "Drive dock, side-by-side, resize and width in Playwright",
+          "state": "done"
+        },
+        {
+          "text": "Drive Language/Examples/Model and example filtering",
+          "state": "done"
+        },
+        {
+          "text": "Write report reports/pike.md",
+          "state": "in_progress"
+        }
+      ],
+      "is_done": true,
+      "robot": "Pike"
+    },
+    {
+      "id": "6b3d6c565bd3",
+      "text": "[charter 5] Vale: install and release. Follow theme 5 in .sessions/main/exploratory-testing/charters.md, in your own sandbox and CDD_HOME; never call release with publish true; report each defect at once, never fix.",
+      "steps": [
+        {
+          "text": "Read charter, scenarios and module context",
+          "state": "done"
+        },
+        {
+          "text": "Build sandbox: clone, other-project, temp project, bare origin with v1.2.1",
+          "state": "done"
+        },
+        {
+          "text": "Explore installs: checkout, other project, temp folder, --pin-runtime, saved path",
+          "state": "done"
+        },
+        {
+          "text": "Explore /version and /release preview: red, green, tagged",
+          "state": "in_progress"
+        },
+        {
+          "text": "Write report and hand back",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Vale"
+    },
+    {
+      "id": "ceac1b30e726",
+      "text": "[charter 6] Ryder: performance of opening the board, Files app, file viewer, Graph app and story explorer, and graph loads across the repository. Follow theme 6 in .sessions/main/exploratory-testing/charters.md, in your own sandbox and CDD_HOME; report each defect at once, never fix.",
+      "steps": [
+        {
+          "text": "Set up sandbox clone and own cdd server on 9061-9064",
+          "state": "done"
+        },
+        {
+          "text": "Time graph loads cold and warm, three runs each",
+          "state": "in_progress"
+        },
+        {
+          "text": "Time board, Files app, file viewer, Graph app, story explorer opens through Playwright",
+          "state": "pending"
+        },
+        {
+          "text": "Probe concurrency: slow call blocking others, rebuild vs filter",
+          "state": "pending"
+        },
+        {
+          "text": "Write report ryder.md and hand back",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Ryder"
+    },
+    {
+      "id": "14fa90a9eb6e",
+      "text": "[charter 7] Sable: the design canvas is built from the story tests, fixtures and production views, and follows their changes. Follow theme 7 in .sessions/main/exploratory-testing/charters.md, in your own sandbox and CDD_HOME, on a copy of test-area/pml-web, never the real pml-web; report each defect at once, never fix.",
+      "steps": [
+        {
+          "text": "Set up sandbox, pml-copy and a first render",
+          "state": "done"
+        },
+        {
+          "text": "Change a story step and an example table, re-render",
+          "state": "done"
+        },
+        {
+          "text": "Change a fixture and a production view, re-render, open in Playwright",
+          "state": "done"
+        },
+        {
+          "text": "Walk, publish refusal, versions and SliceLinks",
+          "state": "done"
+        },
+        {
+          "text": "Report",
+          "state": "in_progress"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sable"
+    },
+    {
+      "id": "a78ce0536285",
+      "text": "[charter 8] Wren: the UX map lives in the graph's JSON format and renders a whole canvas with no project script. Follow theme 8 in .sessions/main/exploratory-testing/charters.md, in your own sandbox and CDD_HOME; report each defect at once, never fix.",
+      "steps": [
+        {
+          "text": "Read theme 8 promises and code",
+          "state": "done"
+        },
+        {
+          "text": "Build sandbox: 3 projects, cdd server on 9081",
+          "state": "done"
+        },
+        {
+          "text": "Render each project through ux.render_story_canvas",
+          "state": "done"
+        },
+        {
+          "text": "Edit map in json and draw.io, render again; board comments",
+          "state": "done"
+        },
+        {
+          "text": "Report wren.md and mark done",
+          "state": "in_progress"
+        }
+      ],
+      "is_done": true,
+      "robot": "Wren"
+    },
+    {
+      "id": "951c75c0ed8e",
+      "text": "[defect] juno-01: rendering markdown back from a drawing, whiteboard or JSON crashes (Concept has no 'release') when a member loses its concept, e.g. a single-concept class - .sessions/main/exploratory-testing/defects/juno-01-concept-release-crash.md",
+      "steps": [
+        {
+          "text": "Reproduce",
+          "state": "done"
+        },
+        {
+          "text": "Triage: confirmed, blocks work",
+          "state": "done"
+        },
+        {
+          "text": "Failing test",
+          "state": "done"
+        },
+        {
+          "text": "Fix",
+          "state": "done"
+        },
+        {
+          "text": "Commit bd7e29633",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Forge"
+    },
+    {
+      "id": "8d7fd77aca30",
+      "text": "[defect] juno-02: a second round trip markdown -> Python/TypeScript -> markdown drops the model's first class (it becomes a heading comment) - .sessions/main/exploratory-testing/defects/juno-02-code-trip-drops-first-class.md",
+      "is_done": true,
+      "robot": "Forge"
+    },
+    {
+      "id": "1b51dbffbe1f",
+      "text": "[defect] wren-01: ux.render_story_canvas always fails on MCP with UxOutsideSession, even with the chat's session open - .sessions/main/exploratory-testing/defects/wren-01-render-story-canvas-outside-session-on-mcp.md",
+      "steps": [
+        {
+          "text": "Reproduce",
+          "state": "done"
+        },
+        {
+          "text": "Triage: confirmed, blocks work",
+          "state": "done"
+        },
+        {
+          "text": "Failing heavy test through a real cdd server",
+          "state": "done"
+        },
+        {
+          "text": "Fix",
+          "state": "in_progress"
+        },
+        {
+          "text": "Commit",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Lathe"
+    },
+    {
+      "id": "9f70fc670395",
+      "text": "[defect] pike-01: a class box opened from another box cannot open the next associated class; the chain stops after one hop - pike-01-association-chain-stops-after-one-hop.md",
+      "steps": [
+        {
+          "text": "Reproduce",
+          "state": "done"
+        },
+        {
+          "text": "Triage: confirmed, wrong result",
+          "state": "done"
+        },
+        {
+          "text": "Failing test (class_cards_spec chain)",
+          "state": "done"
+        },
+        {
+          "text": "Fix",
+          "state": "done"
+        },
+        {
+          "text": "Commit 660bd3082",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Rivet"
+    },
+    {
+      "id": "931b2afe9c6c",
+      "text": "[defect] sable-01: a scenario with no fixture walks clean, so a screen stuck on \"Loading the scenario\u2026\" can be published - .sessions/main/exploratory-testing/defects/sable-01-scenario-without-fixture-walks-clean.md",
+      "is_done": true,
+      "robot": "Lathe"
+    },
+    {
+      "id": "f064025f4c3c",
+      "text": "[defect] ember-01: a comment the chat never showed (refused or only taken) reads processed and Clear processed deletes it once the chat has 20 later messages - .sessions/main/exploratory-testing/defects/ember-01-forgotten-message-reads-processed.md",
+      "steps": [
+        {
+          "text": "Reproduce on hardening/board-and-apps",
+          "state": "done"
+        },
+        {
+          "text": "Triage",
+          "state": "in_progress"
+        },
+        {
+          "text": "Failing test",
+          "state": "pending"
+        },
+        {
+          "text": "Fix",
+          "state": "pending"
+        },
+        {
+          "text": "Commit and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Anvil"
+    },
+    {
+      "id": "3ff46bddb08d",
+      "text": "[defect] pike-02: a long class name widens the class box's content and hides its close mark off the right-hand edge - pike-02-long-class-name-pushes-close-out-of-box.md",
+      "steps": [
+        {
+          "text": "Reproduce",
+          "state": "done"
+        },
+        {
+          "text": "Triage: confirmed, cosmetic",
+          "state": "done"
+        },
+        {
+          "text": "Failing e2e (long-named box)",
+          "state": "done"
+        },
+        {
+          "text": "Fix CSS",
+          "state": "done"
+        },
+        {
+          "text": "Commit 99f44281d",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Rivet"
+    },
+    {
+      "id": "6505aac06a4b",
+      "text": "[defect] pike-03: (question) a step's term the markdown links to Line opens Cart's box, because the word links to Cart more often elsewhere - pike-03-term-linked-to-line-opens-cart.md",
+      "steps": [
+        {
+          "text": "Failing class_cards_spec: step linking cart to Line opens Line; unlinked word opens none",
+          "state": "done"
+        },
+        {
+          "text": "ClassCards.links_of(step) from the step's own edges; delete terms_in and _named",
+          "state": "done"
+        },
+        {
+          "text": "Explorer: per-line links (l) replace tp.m; callers in story_canvas, example_tables, docs",
+          "state": "done"
+        },
+        {
+          "text": "Unit 396, story tests, heavy, e2e 19 green; fixed the 7 hidden-Test heavy examples",
+          "state": "done"
+        },
+        {
+          "text": "Commit, push, report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Rivet"
+    },
+    {
+      "id": "03c9ea6be638",
+      "text": "[defect] wren-02: prototype_screen needs and production_views folder naming one ds folder merge silently; screen-sources.json traces the prototype's files to the view entry - .sessions/main/exploratory-testing/defects/wren-02-prototype-needs-and-production-views-share-ds-folder.md",
+      "is_done": true,
+      "robot": "Lathe"
+    },
+    {
+      "id": "f5a8a4bfb0bd",
+      "text": "[defect] pike-04: once the dock is full, a newly opened class box opens out of sight and the dock does not scroll to it - pike-04-new-box-opens-out-of-sight.md",
+      "steps": [
+        {
+          "text": "Reproduce",
+          "state": "done"
+        },
+        {
+          "text": "Triage: confirmed, misleading",
+          "state": "done"
+        },
+        {
+          "text": "Failing e2e (box past the dock's edge)",
+          "state": "done"
+        },
+        {
+          "text": "Fix: dock scrolls to the box opened",
+          "state": "done"
+        },
+        {
+          "text": "Commit bd9bcfcf9",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Rivet"
+    },
+    {
+      "id": "d9b196e2ec2e",
+      "text": "[defect] ember-02: a comment on a violation is keyed by rule and line number, so after the file's lines move it shows on another violation and is sent with stale lines and an old report - .sessions/main/exploratory-testing/defects/ember-02-violation-comment-follows-line-number.md",
+      "steps": [
+        {
+          "text": "Reproduce on hardening/board-and-apps",
+          "state": "in_progress"
+        },
+        {
+          "text": "Triage",
+          "state": "pending"
+        },
+        {
+          "text": "Failing test",
+          "state": "pending"
+        },
+        {
+          "text": "Fix",
+          "state": "pending"
+        },
+        {
+          "text": "Commit and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Anvil"
+    },
+    {
+      "id": "36948da536b9",
+      "text": "[defect] sable-02: scoped production CSS drops `not`/media-type queries as invalid container queries, leaves dvw/vmin window-relative, and kills html:has() body rules - .sessions/main/exploratory-testing/defects/sable-02-scoped-css-drops-or-misses-rules.md",
+      "is_done": true,
+      "robot": "Lathe"
+    },
+    {
+      "id": "39bd590fd654",
+      "text": "[defect] pike-05: a class box drags wider than the whole dock (no ceiling), its edge goes out of reach, and reopening keeps the huge width - pike-05-box-drags-wider-than-dock-and-keeps-it.md",
+      "steps": [
+        {
+          "text": "Reproduce",
+          "state": "done"
+        },
+        {
+          "text": "Triage: confirmed, wrong result",
+          "state": "done"
+        },
+        {
+          "text": "Failing e2e (drag past dock, reopen)",
+          "state": "done"
+        },
+        {
+          "text": "Fix: width ceiling, close forgets width",
+          "state": "done"
+        },
+        {
+          "text": "Commit 80231a8e1",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Rivet"
+    },
+    {
+      "id": "f1ef93853a55",
+      "text": "[defect] wren-03: a screen naming a view on a map with no production_views is silently drawn as the prototype or left off the canvas; nothing names the missing fact - .sessions/main/exploratory-testing/defects/wren-03-screen-view-without-production-views-dropped-silently.md",
+      "is_done": true,
+      "robot": "Lathe"
+    },
+    {
+      "id": "e87a7d1100a5",
+      "text": "[defect] ember-03: a file comment stays on its old path and line numbers when the file is renamed or its lines move, and is sent naming a missing file or the wrong lines - .sessions/main/exploratory-testing/defects/ember-03-file-comment-stays-on-old-path-and-lines.md",
+      "steps": [
+        {
+          "text": "Reproduce on hardening/board-and-apps",
+          "state": "in_progress"
+        },
+        {
+          "text": "Triage",
+          "state": "pending"
+        },
+        {
+          "text": "Failing test",
+          "state": "pending"
+        },
+        {
+          "text": "Fix",
+          "state": "pending"
+        },
+        {
+          "text": "Commit and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Anvil"
+    },
+    {
+      "id": "3903535e40fe",
+      "text": "[defect] sable-03: a render stopped by FixturesNotBuilt after a publish still creates version-N+1, a copy of the published version with its old walk - .sessions/main/exploratory-testing/defects/sable-03-failed-render-leaves-new-version.md",
+      "is_done": true,
+      "robot": "Lathe"
+    },
+    {
+      "id": "97046fd24ff3",
+      "text": "[defect] wren-04: a project with its old mockup.py and no map facts renders a canvas with no screens; neither the render nor the guidance says how to move the script onto the map (question) - .sessions/main/exploratory-testing/defects/wren-04-old-mockup-script-project-renders-empty-canvas-unexplained.md",
+      "steps": [
+        {
+          "text": "Find the mockup.py render path, its callers, tests and docs (code path already gone; only the empty-canvas fallback is left)",
+          "state": "done"
+        },
+        {
+          "text": "Failing tests: render with no screens, or screens with nothing to draw them, stops with UxMapDrawsNoScreen",
+          "state": "done"
+        },
+        {
+          "text": "Fix: render refuses before starting a version; drop the empty-canvas summary line and the 'ux.json holding {}' advice",
+          "state": "done"
+        },
+        {
+          "text": "Update story_canvas.md and docs; fix every failing test met",
+          "state": "done"
+        },
+        {
+          "text": "Commit, push, close card",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Lathe"
+    },
+    {
+      "id": "5869d2ffbdc4",
+      "text": "[defect] pike-06: a class box misses story examples not written beside a linked term, and a Then step naming new phone shows old phone \"in this step\" - pike-06-story-examples-miss-rows-not-beside-a-term.md",
+      "steps": [
+        {
+          "text": "Reproduce",
+          "state": "done"
+        },
+        {
+          "text": "Triage: confirmed, wrong result",
+          "state": "done"
+        },
+        {
+          "text": "Failing test example_tables_spec",
+          "state": "done"
+        },
+        {
+          "text": "Fix in ExampleTables",
+          "state": "done"
+        },
+        {
+          "text": "Commit 48c96a30f",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Rivet"
+    },
+    {
+      "id": "cfbdc7e8a960",
+      "text": "[defect] vale-01: /install run in another project installs into the CDD checkout, never into that project - vale-01-install-in-other-project-writes-checkout.md",
+      "steps": [
+        {
+          "text": "Reproduce: command text runs install.py with no arguments",
+          "state": "done"
+        },
+        {
+          "text": "Triage: confirmed, wrong result",
+          "state": "done"
+        },
+        {
+          "text": "Failing test files_spec.py",
+          "state": "done"
+        },
+        {
+          "text": "Fix: --ide/--path for another project; real run refreshed other-project only",
+          "state": "done"
+        },
+        {
+          "text": "Commit 9540a65d1",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Chisel"
+    },
+    {
+      "id": "350d7db16296",
+      "text": "[defect] pike-07: after Reset, open class boxes still show \"in this step\" for a story no longer on show, with the outline row filter lost (all rows) - pike-07-reset-leaves-boxes-on-old-step-unfiltered.md",
+      "steps": [
+        {
+          "text": "Reproduce",
+          "state": "done"
+        },
+        {
+          "text": "Triage: confirmed, wrong result",
+          "state": "done"
+        },
+        {
+          "text": "Failing test story_explorer_heavy_spec Reset",
+          "state": "done"
+        },
+        {
+          "text": "Fix reset scope",
+          "state": "done"
+        },
+        {
+          "text": "Commit 16baee1f2",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Rivet"
+    },
+    {
+      "id": "92bb0bc185ec",
+      "text": "[defect] sable-04: positions-hold-no-data flags every mounted production screen's page state (the template's own shape) as example data - .sessions/main/exploratory-testing/defects/sable-04-positions-rule-flags-mounted-view-page.md",
+      "is_done": true,
+      "robot": "Lathe"
+    },
+    {
+      "id": "f6e42e74d0c0",
+      "text": "[defect] vale-02: a plain install takes the IDE of the last install into another project, so a Claude checkout gets a new .cursor tree - vale-02-plain-install-takes-other-projects-ide.md",
+      "steps": [
+        {
+          "text": "Reproduce: Installer.create takes last IDE with folder dropped",
+          "state": "done"
+        },
+        {
+          "text": "Triage: confirmed, wrong result",
+          "state": "done"
+        },
+        {
+          "text": "Failing test install_record_spec.py",
+          "state": "done"
+        },
+        {
+          "text": "Fix: LastInstall.target_in; real run kept .claude, no .cursor",
+          "state": "done"
+        },
+        {
+          "text": "Commit bd510af82",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Chisel"
+    },
+    {
+      "id": "a2a6fb7c290a",
+      "text": "pike-03 part 3 (Forge, decided: links only, in 1.3.0): the Stories reader finds the examples a step observes through the knowledge graph's links alone; delete the word matching in ExampleObservations._observed_by and change the specs that relied on it to link their steps",
+      "steps": [
+        {
+          "text": "Failing specs: steps observe only the examples their links name",
+          "state": "done"
+        },
+        {
+          "text": "ExampleObservations follows links; word matching deleted",
+          "state": "done"
+        },
+        {
+          "text": "Fixtures and specs that relied on words link what they observe",
+          "state": "done"
+        },
+        {
+          "text": "Changed specs + unit tier, commit, push, report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Forge"
+    },
+    {
+      "id": "802f5c6cb87e",
+      "text": "[defect] ember-04: comments written at the same moment overwrite each other: a comment is lost, or a sent comment reverts to not sent and Send all sends it twice - .sessions/main/exploratory-testing/defects/ember-04-concurrent-comment-writes-lose-comments.md",
+      "steps": [
+        {
+          "text": "Reproduce on hardening/board-and-apps",
+          "state": "in_progress"
+        },
+        {
+          "text": "Triage",
+          "state": "pending"
+        },
+        {
+          "text": "Failing test",
+          "state": "pending"
+        },
+        {
+          "text": "Fix",
+          "state": "pending"
+        },
+        {
+          "text": "Commit and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Anvil"
+    },
+    {
+      "id": "d23b4f6723f6",
+      "text": "[defect] sable-05: a mounted view bundle importing code from the UX folder is traced to production, and screen-files-from-production passes it - .sessions/main/exploratory-testing/defects/sable-05-view-bundle-from-ux-folder-traced-to-production.md",
+      "is_done": true,
+      "robot": "Lathe"
+    },
+    {
+      "id": "4f2c4377262d",
+      "text": "[defect] juno-03: a note written at column 0 on a card with no concepts becomes a concept; code and JSON renders regroup the class and drop the ---- - .sessions/main/exploratory-testing/defects/juno-03-unindented-note-becomes-concept.md",
+      "is_done": true,
+      "robot": "Forge"
+    },
+    {
+      "id": "9f81cdab9959",
+      "text": "[defect] wren-05: rendering the UX map from draw.io back to JSON drops theme, prototype_screen, production_views and every screen's view, state, prototype and image, though the drawing carries them - .sessions/main/exploratory-testing/defects/wren-05-drawio-to-json-drops-canvas-configuration-facts.md",
+      "steps": [
+        {
+          "text": "Reproduce (drawio, whiteboard, markdown all lose them)",
+          "state": "done"
+        },
+        {
+          "text": "Triage: confirmed, wrong result; rename case split to wren-08",
+          "state": "done"
+        },
+        {
+          "text": "Failing test ux_formats_spec",
+          "state": "done"
+        },
+        {
+          "text": "Fix: JSON render keeps what the source format leaves out",
+          "state": "done"
+        },
+        {
+          "text": "Commit 4b815ddfb",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gimlet"
+    },
+    {
+      "id": "6b2a4a5fa1e3",
+      "text": "[defect] ember-05: answer_board_comment matches a whiteboard only by the exact recorded address, so the same board as claude.ai/artifact/<id> (or with a slash or query) is answered as not CDD's and the change goes on the board alone - .sessions/main/exploratory-testing/defects/ember-05-board-comment-address-form-not-matched.md",
+      "steps": [
+        {
+          "text": "Reproduce on hardening/story-map-and-comments",
+          "state": "done"
+        },
+        {
+          "text": "Triage: confirmed, wrong result",
+          "state": "done"
+        },
+        {
+          "text": "Failing test: render_spec, published_links_spec",
+          "state": "done"
+        },
+        {
+          "text": "Fix: ArtifactAddress matches by artifact id",
+          "state": "done"
+        },
+        {
+          "text": "Commit and push 239825d0d",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Tenon"
+    },
+    {
+      "id": "57c30e077c75",
+      "text": "[defect] juno-04: a member under an empty // line between two groups lands in a different concept in every format (empty-named concept, Stops in code, none in JSON, crash in draw.io) - .sessions/main/exploratory-testing/defects/juno-04-empty-concept-line-member-lands-differently.md",
+      "is_done": true,
+      "robot": "Forge"
+    },
+    {
+      "id": "594aab2b2658",
+      "text": "[defect] sable-06: a thumbnail whose screenshot the version does not hold is drawn as a broken image, not \"No screenshot\", and nothing reports it - .sessions/main/exploratory-testing/defects/sable-06-missing-screenshot-drawn-as-broken-image.md",
+      "is_done": true,
+      "robot": "Lathe"
+    },
+    {
+      "id": "0f5ac54b5250",
+      "text": "[defect] quill-01: after a drawing-only rename is rendered back, the next story map save moves that story below its sibling though the edit named another story - .sessions/main/exploratory-testing/defects/quill-01-save-after-drawio-trip-reorders-untouched-stories.md",
+      "steps": [
+        {
+          "text": "Reproduce (worker refresh reorders edges)",
+          "state": "done"
+        },
+        {
+          "text": "Triage: confirmed, wrong result",
+          "state": "done"
+        },
+        {
+          "text": "Failing tests saved_graph_spec, graph_worker_heavy_spec",
+          "state": "done"
+        },
+        {
+          "text": "Fix: PracticeChanges sends a reordered parent's edges",
+          "state": "done"
+        },
+        {
+          "text": "Commit a2ee4fe10 and push",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Tenon"
+    },
+    {
+      "id": "c5cb5ee857b7",
+      "text": "[defect] sable-07: publish_at trusts the walk it is handed, so a version whose walk.md lists 96 misses is recorded published with an empty walk and no accepted misses - .sessions/main/exploratory-testing/defects/sable-07-publish-at-trusts-any-walk.md",
+      "is_done": true,
+      "robot": "Lathe"
+    },
+    {
+      "id": "02fdd0ec5c09",
+      "text": "[defect] ember-06: (question) a design canvas comment on a story row names the story's scenarios file to change but hands over the story map's rules and never names the story map - .sessions/main/exploratory-testing/defects/ember-06-canvas-story-row-names-scenarios-file-with-map-rules.md",
+      "steps": [
+        {
+          "text": "Decided: renaming the story hands over both files; a change inside the story hands over the scenarios file",
+          "state": "done"
+        },
+        {
+          "text": "Failing tests render_spec: story with own file, in sub-epic file, with no file yet (8 red)",
+          "state": "done"
+        },
+        {
+          "text": "CanvasComment: story map line vs scenarios heading by the story's scenario edges; scenarios fidelity worked on, story map rules handed too",
+          "state": "done"
+        },
+        {
+          "text": "Docs (answer_board_comment, board-comments rule, actions module context); render and actions specs green",
+          "state": "done"
+        },
+        {
+          "text": "Commit 8edfb3ca2, pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Lathe"
+    },
+    {
+      "id": "42991e0b2f16",
+      "text": "[defect] juno-05: (question) a concept comment set apart from its member by a blank line is dropped silently in code, and the class's other concepts go with it - .sessions/main/exploratory-testing/defects/juno-05-concept-comment-apart-from-member-dropped.md",
+      "steps": [
+        {
+          "text": "Failing tests: blank line between concept comment and member, Python and TypeScript, markdown back (class_model_trip_spec)",
+          "state": "done"
+        },
+        {
+          "text": "Fix concept_above: a blank line does not end the run of comments",
+          "state": "done"
+        },
+        {
+          "text": "Fix the docs: concepts.py docstring, clean_engineering.md",
+          "state": "done"
+        },
+        {
+          "text": "Run the touched specs: 976 model, reading and rules examples green",
+          "state": "done"
+        },
+        {
+          "text": "Commit a1dfdcd5c, pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Forge"
+    },
+    {
+      "id": "4bb006b3786b",
+      "text": "[defect] juno-06: (question) a member set after the last group or after ---- between groups is silently absorbed into the group above; the rule passes - .sessions/main/exploratory-testing/defects/juno-06-no-place-for-a-member-outside-every-group.md",
+      "steps": [
+        {
+          "text": "Failing tests: rule flags a member after a group; ---- ends a group; every format keeps the member where written",
+          "state": "done"
+        },
+        {
+          "text": "Readers and writers: outside_groups fact; ---- and empty // end the concept; concept_sections keeps the member after its group",
+          "state": "done"
+        },
+        {
+          "text": "Rule reports each member outside every group; guidance, ooad-model.md and .drawio updated",
+          "state": "done"
+        },
+        {
+          "text": "Specs: clean engineering 1389, ddd/bdd/graph 1416 green",
+          "state": "done"
+        },
+        {
+          "text": "Commit b47a9f0b5, pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Forge"
+    },
+    {
+      "id": "7c92fe4cad22",
+      "text": "[defect] juno-07: (question) two concepts differing only in case (Stock, stock) stay two groups in every format and the rule passes both - .sessions/main/exploratory-testing/defects/juno-07-concepts-differing-only-in-case-kept-apart.md",
+      "steps": [
+        {
+          "text": "Failing tests: Stock and stock merge into one group in every format; rule flags the doubled name and a name not in title case",
+          "state": "done"
+        },
+        {
+          "text": "Fix concept_named: one concept per name, whatever its case; Concept keeps also_written_as",
+          "state": "done"
+        },
+        {
+          "text": "Rule reports a second spelling and a name not in title case; rule text says so",
+          "state": "done"
+        },
+        {
+          "text": "Docs: clean_engineering.md, ooad-model.md and .drawio; clean engineering 1395, ddd/bdd/graph 1416 green",
+          "state": "done"
+        },
+        {
+          "text": "Commit 81361fbcd, pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Forge"
+    },
+    {
+      "id": "27ef3f136b13",
+      "text": "[defect] vale-03: a repin serves the new commit's tools while the installed /release and every other command keep the old text - vale-03-repin-leaves-commands-stale.md",
+      "steps": [
+        {
+          "text": "Reproduce: repin rewrites no command",
+          "state": "done"
+        },
+        {
+          "text": "Triage: confirmed, wrong result",
+          "state": "done"
+        },
+        {
+          "text": "Failing tests installer_spec, install_spec, installer_switch_heavy_spec",
+          "state": "done"
+        },
+        {
+          "text": "Fix: record keeps commit; repin prints stale note; real run named both commits",
+          "state": "done"
+        },
+        {
+          "text": "Commits 4f4434b9c, 65c0f3c8b",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Chisel"
+    },
+    {
+      "id": "629df207b4a5",
+      "text": "[defect] wren-06: a design-canvas comment is answered from a stale graph: after a scenario file changes on disk it names a line that no longer holds the step and refuses the new wording; after a refresh the published (old) wording is refused - .sessions/main/exploratory-testing/defects/wren-06-canvas-comment-answered-from-stale-graph.md",
+      "steps": [
+        {
+          "text": "Reproduce",
+          "state": "done"
+        },
+        {
+          "text": "Triage: confirmed, wrong result; two parts",
+          "state": "done"
+        },
+        {
+          "text": "Failing test render_spec: file changed between answers",
+          "state": "done"
+        },
+        {
+          "text": "Fix part (a): graph made current, commit bd58ef79e",
+          "state": "done"
+        },
+        {
+          "text": "Part (b) moved to Gimlet's card wren-06b [11690ddf8df1]",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Tenon"
+    },
+    {
+      "id": "f4c1b6c59444",
+      "text": "[defect] vale-04: an install never says which IDE folder it wrote into, so an install into the wrong project looks like success - vale-04-install-never-names-its-folder.md",
+      "steps": [
+        {
+          "text": "Reproduce: output names no folder",
+          "state": "done"
+        },
+        {
+          "text": "Triage: confirmed, misleading message",
+          "state": "done"
+        },
+        {
+          "text": "Failing test scripts/install_spec.py",
+          "state": "done"
+        },
+        {
+          "text": "Fix: 'installed for <IDE> into <folder>'; real run printed it",
+          "state": "done"
+        },
+        {
+          "text": "Commit 2ebe3056e",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Chisel"
+    },
+    {
+      "id": "3f8156b146fb",
+      "text": "[defect] quill-02: show writes a copied story's new identity to the file, but the server keeps answering the old one until restart; the copy cannot be edited and the refusal loops (Scout-4 returns) - .sessions/main/exploratory-testing/defects/quill-02-copied-identity-fixed-in-file-but-server-keeps-old-one.md",
+      "steps": [
+        {
+          "text": "Reproduce",
+          "state": "done"
+        },
+        {
+          "text": "Triage: confirmed, high",
+          "state": "done"
+        },
+        {
+          "text": "Heavy test first, red for the right reason",
+          "state": "done"
+        },
+        {
+          "text": "Fix Graph._take; run graph and stories specs",
+          "state": "done"
+        },
+        {
+          "text": "Commit 0b900f88c and push",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Tenon"
+    },
+    {
+      "id": "3f811ff25bc6",
+      "text": "[defect] wren-07: a prototype_screen fact with no component stops the canvas render with a bare KeyError 'component', naming neither ux.json nor the fact - .sessions/main/exploratory-testing/defects/wren-07-prototype-screen-without-component-bare-keyerror.md",
+      "is_done": true,
+      "robot": "Lathe"
+    },
+    {
+      "id": "d1547dc75cbb",
+      "text": "[defect] quill-03: two stories given one name by hand are shown with one identity, the other identity is lost and neither can be edited (Scout-5 returns by hand-editing) - .sessions/main/exploratory-testing/defects/quill-03-hand-written-duplicate-story-name-merges-identities.md",
+      "steps": [
+        {
+          "text": "Reproduce (graph reads two same-named stories as one node)",
+          "state": "done"
+        },
+        {
+          "text": "Triage: confirmed, blocks work",
+          "state": "done"
+        },
+        {
+          "text": "Failing test story_map_edits_spec",
+          "state": "done"
+        },
+        {
+          "text": "Fix: show and edits refuse naming the shared name and both sub-epics",
+          "state": "done"
+        },
+        {
+          "text": "Commit 2b1f0862c and push",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Tenon"
+    },
+    {
+      "id": "ab2c5b9729cf",
+      "text": "[defect] ember-07: the Files app lists each violation twice once the file's lines move (second copy at the first validate's old lines) and Fix all sends both, some on blank lines - .sessions/main/exploratory-testing/defects/ember-07-file-view-keeps-first-validate-violations.md",
+      "is_done": true,
+      "robot": "Anvil"
+    },
+    {
+      "id": "d89f65335175",
+      "text": "[defect] vale-05: /release passes a version already tagged on origin until someone fetches, and its publish would push HEAD before failing on the tag - vale-05-release-misses-tag-on-origin.md",
+      "steps": [
+        {
+          "text": "Reproduce: heavy spec with origin tagged after clone, publish pushed HEAD",
+          "state": "done"
+        },
+        {
+          "text": "Triage: confirmed, wrong result",
+          "state": "done"
+        },
+        {
+          "text": "Failing tests release_spec, release_heavy_spec",
+          "state": "done"
+        },
+        {
+          "text": "Fix: check_green asks origin (ls-remote)",
+          "state": "done"
+        },
+        {
+          "text": "Commits 2a0eda2bd, 9d61dca3e",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Chisel"
+    },
+    {
+      "id": "11b493237a08",
+      "text": "[defect] sable-08: a step inserted above a linked step takes the screen's state by place, though the linked step's words are unchanged - sable-08-relink-by-place-lends-state-to-inserted-step.md",
+      "steps": [
+        {
+          "text": "Reproduce in graph_slice_spec (Then becomes And under an inserted step)",
+          "state": "done"
+        },
+        {
+          "text": "Triage: confirmed, wrong result",
+          "state": "done"
+        },
+        {
+          "text": "Failing test graph_slice_spec",
+          "state": "done"
+        },
+        {
+          "text": "Fix: match by words before place",
+          "state": "done"
+        },
+        {
+          "text": "Commit f36e0abba",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gimlet"
+    },
+    {
+      "id": "5f6c4eb4f857",
+      "text": "[defect] vale-06: /version sets, commits and pushes a version older than the latest release, and /release previews it as a release - vale-06-version-and-release-accept-older-version.md",
+      "steps": [
+        {
+          "text": "Reproduce: set_next takes any version",
+          "state": "done"
+        },
+        {
+          "text": "Triage: confirmed, wrong result",
+          "state": "done"
+        },
+        {
+          "text": "Failing tests cdd_version_spec, release_spec",
+          "state": "done"
+        },
+        {
+          "text": "Fix: VersionNotAfterRelease, VersionAlreadySet, ReleaseBehindLatest; real git run refused 1.0.5, 1.2.1, repeat 1.3.0",
+          "state": "done"
+        },
+        {
+          "text": "Commit 9e5b2c4b5",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Chisel"
+    },
+    {
+      "id": "0cb1de7b695c",
+      "text": "[defect] vale-07: the version badge calls a version /version just set \"the latest release\", and a v1.3 tag counts as released for the badge but not for /release - vale-07-unreleased-version-reads-as-latest-release.md",
+      "steps": [
+        {
+          "text": "Reproduce: summary says latest release when ahead; v1.3 tag missed by /release",
+          "state": "done"
+        },
+        {
+          "text": "Triage: confirmed, misleading message",
+          "state": "done"
+        },
+        {
+          "text": "Failing tests cdd_version_spec, release_spec",
+          "state": "done"
+        },
+        {
+          "text": "Fix: 'not released yet' summary; v1.3 tag refuses 1.3.0; real git run",
+          "state": "done"
+        },
+        {
+          "text": "Commit 5c4856941",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Chisel"
+    },
+    {
+      "id": "d4a274ef47ff",
+      "text": "[defect] sable-09: moving a story file to another folder drops its screen states as \"deleted\" and the render rewrites ux.json without them, so moving it back does not restore them - sable-09-moved-story-file-drops-screen-states-for-good.md",
+      "steps": [
+        {
+          "text": "Reproduce in graph_slice_spec (file moved, unchanged)",
+          "state": "done"
+        },
+        {
+          "text": "Triage: confirmed, data loss",
+          "state": "done"
+        },
+        {
+          "text": "Failing test graph_slice_spec",
+          "state": "done"
+        },
+        {
+          "text": "Fix: find the step by its words in the moved file",
+          "state": "done"
+        },
+        {
+          "text": "Commit 3c0dde9f3",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gimlet"
+    },
+    {
+      "id": "53f9724405a2",
+      "text": "[defect] ryder-01: a cold board open takes 28-33 s because counting each report's violations opens the session's whole saved graph - ryder-01-cold-board-open-builds-every-session-graph.md",
+      "is_done": true,
+      "robot": "Anvil"
+    },
+    {
+      "id": "161ac1a26795",
+      "text": "[defect] quill-04: an unchanged draw.io trip of this repository's story map moves 51 stories to other parents, shifts 15 actors, drops 30 links, migrate empty (Prism-2/3, Quill-1 return) - .sessions/main/exploratory-testing/defects/quill-04-real-story-map-trip-through-drawio-moves-stories-actors-links.md",
+      "steps": [
+        {
+          "text": "Reproduce: 218 of 769 headings differ after md -> drawio -> md",
+          "state": "done"
+        },
+        {
+          "text": "Triage: confirmed, high",
+          "state": "done"
+        },
+        {
+          "text": "Tests first: drawio_round_trip_spec + story_map_drawing_rendered_back_heavy_spec, red",
+          "state": "done"
+        },
+        {
+          "text": "Fix: re-lay misread epics; story map render reports layout_kept; 1438 unit + heavy green; real map 0 differing",
+          "state": "done"
+        },
+        {
+          "text": "Commit ef03299e8, push",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Tenon"
+    },
+    {
+      "id": "3a566828a4e6",
+      "text": "[defect] wren-08: a screen renamed in a drawing or on a board loses its view, state, prototype and image when rendered back to ux.json; UX drawings and boards carry no screen identity (question: should UX nodes be given identities) - .sessions/main/exploratory-testing/defects/wren-08-screen-renamed-in-drawing-loses-ux-json-facts.md",
+      "steps": [
+        {
+          "text": "Failing tests: ux.json write mints identities; old drawing takes them; rename in drawio/board keeps facts by identity",
+          "state": "done"
+        },
+        {
+          "text": "UxMap is MintedIdentities; JSON save mints; keep_left_out_by takes held identity",
+          "state": "done"
+        },
+        {
+          "text": "draw.io and board carry region and control identities",
+          "state": "done"
+        },
+        {
+          "text": "Unit 9622 + UX/render/validate heavy green; fixed claude_design per-page ids, validate dedup, explorer Test spec, trip example",
+          "state": "done"
+        },
+        {
+          "text": "Commit 07ad4e439, pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gimlet"
+    },
+    {
+      "id": "97553736154a",
+      "text": "[defect] ryder-02: (question) main's session.json keeps its workpath as the checkout's absolute folder, so a clone's board, Files app and graph loads of main read the other checkout - ryder-02-main-session-workpath-saved-absolute-reads-other-checkout.md",
+      "steps": [
+        {
+          "text": "Failing unit spec: a clone's record with the other checkout's absolute workpath reads its own checkout and saves relative; bad stored paths never crash",
+          "state": "done"
+        },
+        {
+          "text": "Fix Session._chosen_workpath: an absolute workpath in another copy of the repository names the same folder here",
+          "state": "done"
+        },
+        {
+          "text": "Run session and kanban specs; real check on the full-size clone (board.show workpath)",
+          "state": "done"
+        },
+        {
+          "text": "Fix the 4 Files app e2e 'opened on another project' failures met under ryder-06",
+          "state": "done"
+        },
+        {
+          "text": "Commit naming ryder-02, push, report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Anvil"
+    },
+    {
+      "id": "e9f4527ff5f0",
+      "text": "[defect] ryder-03: opening the Graph app reads every practice root again from scratch on each open; on this repository no tree after 10+ minutes, the page names no step, and the file viewer's folds wait behind it - ryder-03-graph-app-open-reads-every-practice-root-again.md",
+      "steps": [
+        {
+          "text": "Reopen reads nothing again (40f7b6bc0)",
+          "state": "done"
+        },
+        {
+          "text": "Progress reaches the page: notifications on the call's own stream (3a3ff38ea, graph_progress_heavy_spec)",
+          "state": "done"
+        },
+        {
+          "text": "Worker places no explorer tree (fc7921394, build_order_spec)",
+          "state": "done"
+        },
+        {
+          "text": "Checks and supplement overlays once per practice (47ca35089, practice_rule_run_spec); JSON already written once",
+          "state": "done"
+        },
+        {
+          "text": "Coordinator: real first-load cost is Clean Engineering readers and the TDD overlay (see Forge's report)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Forge"
+    },
+    {
+      "id": "dac672c34d88",
+      "text": "[defect] chisel-01: the published /clean command builds its toolset without its constructor (ToolsetReference.parsed(...).made().clean()) and fails in every project",
+      "steps": [
+        {
+          "text": "Reproduce: published /clean raises AttributeError 'target' in sandbox",
+          "state": "done"
+        },
+        {
+          "text": "Triage: confirmed, blocks work",
+          "state": "done"
+        },
+        {
+          "text": "Failing test scripts/clean_spec.py",
+          "state": "done"
+        },
+        {
+          "text": "Fix: scripts/clean.py; real run cleaned other-project only (206 files)",
+          "state": "done"
+        },
+        {
+          "text": "Commit f42ef7883",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Chisel"
+    },
+    {
+      "id": "b35f155f83a5",
+      "text": "[defect] vale-08: command files an older install wrote (.claude/commands/harness/diagnostics/release.md, version.md) are not in .install-state.json, so no install or /clean removes them and chats list both harness:diagnostics:release and harness:release:release",
+      "steps": [
+        {
+          "text": "Rework: namespace rule would delete a person's own files (context-mine, rules/practices/mine.md)",
+          "state": "done"
+        },
+        {
+          "text": "Failing specs: kept own files, removed old diagnostics command, by install and /clean",
+          "state": "done"
+        },
+        {
+          "text": "Fix: InstallMark on every written file; EarlierCatalogues from catalogue names + repository module history",
+          "state": "done"
+        },
+        {
+          "text": "Real run in sandbox: install and /clean removed 3 moved files, kept 4 own; unit 744 + heavy green",
+          "state": "done"
+        },
+        {
+          "text": "Commit adbbdfb31, pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Chisel"
+    },
+    {
+      "id": "b8576717bdd3",
+      "text": "[defect] ryder-04: the file viewer's folds, after the Graph app loaded, rebuild the whole working copy's graph (15+ min) and the Graph app's next open waits behind it - ryder-04-file-viewer-folds-rebuild-whole-graph.md",
+      "steps": [
+        {
+          "text": "Triage: confirmed by reading; fix belongs in space/session/files SessionFile.folds (asks current() for a whole graph for one file's folds)",
+          "state": "done"
+        },
+        {
+          "text": "Stopped: outside Forge's area (space/), needs the session-files owner",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Anvil"
+    },
+    {
+      "id": "030e1c7a0f4b",
+      "text": "[defect] ryder-05: a first graph load of this repository spends most of its time in the Clean Engineering readers and the TDD overlay (TddOverlay.record 26 s, Operation.owner 20.8M calls 29 s, imported_files_of 31 s, Node.get_fact 60 s), found by Forge's profile under ryder-03",
+      "steps": [
+        {
+          "text": "Profile the first load and name each cost (practices.prof, after3.prof)",
+          "state": "done"
+        },
+        {
+          "text": "Cut 1: constructors_of among the class's owned operations (3a313c93d, 65.7 -> 58.1 s)",
+          "state": "done"
+        },
+        {
+          "text": "Cut 2: get_fact reads a held fact once (2ce86ecb2, 58.1 -> 56.3 s)",
+          "state": "done"
+        },
+        {
+          "text": "Cut 3: imported_files_of follows a file's imports once (280944508, 56.3 -> 50.0 s)",
+          "state": "done"
+        },
+        {
+          "text": "TddOverlay.record: 14.4 -> 8.0 s from the shared cuts; the rest is one read per test file, no repeated work left to cut; heavy specs still to run",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Forge"
+    },
+    {
+      "id": "11690ddf8df1",
+      "text": "[defect] wren-06b: a design-canvas comment quoting the published (old) wording of a step that has since been reworded is refused; SliceLinks should find the step by its earlier words (part b of wren-06, which Tenon fixed in part)",
+      "steps": [
+        {
+          "text": "Reproduce: CanvasComment.named reads only the current graph; Wren's ux.json links no steps",
+          "state": "done"
+        },
+        {
+          "text": "Triage: confirmed, wrong result; part (a) bd58ef79e cherry-picked as 360afbdf8",
+          "state": "done"
+        },
+        {
+          "text": "Failing test render_spec: old wording after reword",
+          "state": "done"
+        },
+        {
+          "text": "Fix: StepMatch shared with SliceLinks; PublishedSteps from graph.js; real run on Wren's copy names #L26",
+          "state": "done"
+        },
+        {
+          "text": "Commit eda9db41d and push",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gimlet"
+    },
+    {
+      "id": "7a5dcfad6147",
+      "text": "[defect] tenon-01: rendering the story map back from draw.io pairs cancel-order/actor with pay-by-card/actor in its migrate list, a wrong match between two different stories' actors (seen by Tenon on quill-04)",
+      "steps": [
+        {
+          "text": "Reproduce: story removed from markdown; its actor cell dropped as 'drawn again as pay-by-card/actor' (same words)",
+          "state": "done"
+        },
+        {
+          "text": "Triage: confirmed, misleading migrate (removed story's card kept, its actor dropped)",
+          "state": "done"
+        },
+        {
+          "text": "Failing example drawio_round_trip_spec, red",
+          "state": "done"
+        },
+        {
+          "text": "Fix KeptDrawing: a drawn cell the file holds is never another's redrawing; 1767 unit + heavy story map green",
+          "state": "done"
+        },
+        {
+          "text": "Commit 9010df092, push",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Tenon"
+    },
+    {
+      "id": "3f4840e1b723",
+      "text": "[defect] ryder-06: the file viewer shows no source until its folds are ready, which with no saved session graph is a 582 s whole read; warm folds still take 6-7 s per file - .sessions/main/exploratory-testing/defects/ryder-06-file-viewer-withholds-source-behind-whole-graph-read.md",
+      "steps": [
+        {
+          "text": "Reproduce with ryder-04's fix (46d856f01), cold and warm",
+          "state": "done"
+        },
+        {
+          "text": "Failing tests: heavy timing, source before folds",
+          "state": "done"
+        },
+        {
+          "text": "Source shown first, folds after with progress",
+          "state": "done"
+        },
+        {
+          "text": "Cut warm folds cost for one file",
+          "state": "done"
+        },
+        {
+          "text": "Commit and push",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Anvil"
+    },
+    {
+      "id": "0f4f755c5572",
+      "text": "[defect] quill-05: a copied story-map.whiteboard keeps the real board's address, so a render from a sandbox or clone offers to publish onto the real board; a copy must never overwrite a real board (found by Quill, reports/quill.md)",
+      "steps": [
+        {
+          "text": "Reproduce: copied .whiteboard renders with the original's board and batches",
+          "state": "done"
+        },
+        {
+          "text": "Triage and failing tests: whiteboard_spec, render_spec (copy renders as new board)",
+          "state": "done"
+        },
+        {
+          "text": "Fix: file records the folder it was published from; board holds only there",
+          "state": "done"
+        },
+        {
+          "text": "Update callers and specs; run render, whiteboard, session, kanban specs",
+          "state": "done"
+        },
+        {
+          "text": "Commit naming quill-05, push",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Tenon"
+    },
+    {
+      "id": "7f23365686b1",
+      "text": "[decision required] Release hardening: five open decisions. (1) Merge the seven hardening branches into main now? Recommend: yes, after 2-5 are answered, so the robots' follow-ups land before the merge. (2) juno-07 (Forge): must every word of a concept name be capitalised, or a capital first letter only? Recommend: title case with short words small (\"Placing the Order\"). (3) quill-05 (Tenon): keep the absolute-path whiteboard fix, or tie each board to the CDD home that published it? Recommend: CDD home, so worktrees keep their board and test sandboxes never reach it. (4) pike-03 (Rivet): keep the two pike-06 word matches (table heading = class name; step words name the example), or take examples only from the graph's example edges? Recommend: edges only, adding edges where rows are missing. (5) wren-08 (Gimlet): keep the name-matching fallback for drawings made before identities? Recommend: remove it; an old drawing gets identities on its next render from ux.json.",
+      "is_done": true
+    },
+    {
+      "id": "8a9250e91223",
+      "text": "[defect] juno-07 follow-up: concept names must be true title case, with short words such as \"the\", \"of\" and \"a\" kept small (\"Placing the Order\"). The current check tests only the first capital letter.",
+      "steps": [
+        {
+          "text": "Failing spec: 'Placing the order' and 'Taking The Voucher' reported, 'Adding a Line to the Cart' passes",
+          "state": "done"
+        },
+        {
+          "text": "Rule: true title case, short words small unless first; message names the title-cased name",
+          "state": "done"
+        },
+        {
+          "text": "Rule text and docs: clean_engineering.md, ooad-model.md, rule docstring; trip spec test data now 'Placing the Order'",
+          "state": "done"
+        },
+        {
+          "text": "Clean engineering, ddd, bdd, graph unit specs: 2814 green",
+          "state": "done"
+        },
+        {
+          "text": "Commit f55ca3995, pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Forge"
+    },
+    {
+      "id": "8763c787d9c8",
+      "text": "[defect] quill-05 follow-up: replace the absolute published_from path in the .whiteboard file. Tie each board to the CDD home that published it, so worktrees and other checkouts keep their board and a test sandbox never reaches a real board.",
+      "steps": [
+        {
+          "text": "Find how the CDD home is named (CddHome, lanes) and what holds a repository (Checkout.holding)",
+          "state": "done"
+        },
+        {
+          "text": "Failing specs: worktree under same home keeps board; sandbox CDD_HOME copy renders as new board; old absolute path inside repo still read",
+          "state": "done"
+        },
+        {
+          "text": "Fix: published_by = CddHome.lanes_folder; published_to(text, board); callers, Files app e2e seeds after its server",
+          "state": "done"
+        },
+        {
+          "text": "Unit 1817, heavy render 46 + lanes 7, Files app e2e 42 green",
+          "state": "done"
+        },
+        {
+          "text": "Commit naming quill-05, push, report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Tenon"
+    },
+    {
+      "id": "7722e76931a4",
+      "text": "[defect] pike-03 / pike-06 follow-up: the story explorer's class boxes take terms and examples only from the knowledge graph's edges. Remove every remaining match by words, including pike-06's, and add the missing edges where the graph lacks them.",
+      "steps": [
+        {
+          "text": "Merge origin/hardening/graph-and-formats (Forge's heading and through_givens edges)",
+          "state": "done"
+        },
+        {
+          "text": "Failing example_tables_spec: unlinked 'Device' heading's row left out (red: spare phone shown)",
+          "state": "done"
+        },
+        {
+          "text": "ExampleTables reads only demonstratedThrough and observes without through_givens; delete _heads_table_of, _says, _story_examples",
+          "state": "done"
+        },
+        {
+          "text": "UX model 396, stories term_links/modelled_areas 33, class-box story tests 10, explorer e2e 19: all green",
+          "state": "done"
+        },
+        {
+          "text": "Commit d5299a7d2 naming pike-03 and pike-06, pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Rivet"
+    },
+    {
+      "id": "58fd35ae1c07",
+      "text": "[defect] wren-08 follow-up: remove the SameNodes name-matching fallback for old UX map drawings. An old drawing gets its identities on its next render from ux.json.",
+      "steps": [
+        {
+          "text": "Failing specs: old drawing renders from ux.json taking its identities; unidentified renamed screen is new",
+          "state": "done"
+        },
+        {
+          "text": "UX map matches by identity alone (SameIdentities); an old drawing or board is drawn again whole",
+          "state": "done"
+        },
+        {
+          "text": "Docstrings, ux.md, and specs that expected name matching updated",
+          "state": "done"
+        },
+        {
+          "text": "UX, render, stories specs and whole unit tier green",
+          "state": "done"
+        },
+        {
+          "text": "Commit 5437d4d28 naming wren-08, pushed, reported to main",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gimlet"
+    },
+    {
+      "id": "010606456ed7",
+      "text": "[defect] pike-03 / pike-06 edges in the Stories reader (Rivet's card [7722e76931a4] waits on this): link each row of an examples table to the class its heading's own link names; mark which observes edges are a step's own and which come through its Givens; and make ExampleObservations find observed examples by links, not by the words of a step's text.",
+      "steps": [
+        {
+          "text": "Failing specs (term_links_spec, modelled_areas_spec)",
+          "state": "done"
+        },
+        {
+          "text": "Rows: heading_links fact + TermLinks demonstrates edges with headings fact",
+          "state": "done"
+        },
+        {
+          "text": "observes edges carry through_givens fact",
+          "state": "done"
+        },
+        {
+          "text": "Part 3 (observe by links): conflicts with existing spec contracts; reported as a decision for the person",
+          "state": "done"
+        },
+        {
+          "text": "Run unit tier, commit naming pike-03 and pike-06, push, report to Rivet",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Forge"
+    },
+    {
+      "id": "a507a5bc81e2",
+      "text": "Release 1.3.0: merge the seven hardening branches into main (decided: merge after the follow-ups), then run the unit tier on merged main",
+      "steps": [
+        {
+          "text": "Merge six hardening branches into main",
+          "state": "done"
+        },
+        {
+          "text": "Resolve conflicts, keeping both sides' fixes",
+          "state": "done"
+        },
+        {
+          "text": "Merge graph-and-formats (Forge 766c071fc), push main",
+          "state": "done"
+        },
+        {
+          "text": "Run the unit tier on merged main",
+          "state": "in_progress"
+        },
+        {
+          "text": "[interruption] Side task: Find how the chat bar toggles guidance (4 steps)",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Side task: Run session.debug_session to capture and log (4 steps)",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] The person says: stop and fix #147 right away. It's card 403c483b1d17, now first in your queue: the cdd server answers a stale mcp-session-id with 404 after every restart, which leaves every chat's plugin with 0 tools. Do it before going on with the unit tier.",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Sparky"
+    },
+    {
+      "id": "9c994c2b9f3c",
+      "text": "Release 1.3.0 requirement (Awl): no link between knowledge graph nodes is made by word matching anywhere in the code base. Scan every file, list each place a link between nodes is found by matching names, words or text, and hand each to the fixer who owns its area",
+      "steps": [
+        {
+          "text": "Read charters (owners) and coverage themes",
+          "state": "done"
+        },
+        {
+          "text": "Scan Python graph readers, linkers and actions (main and origin/hardening/graph-and-formats)",
+          "state": "done"
+        },
+        {
+          "text": "Scan TS/JS apps, space/kanban, space/session, tools",
+          "state": "done"
+        },
+        {
+          "text": "Write word-matched-links.md and coverage theme 8b",
+          "state": "done"
+        },
+        {
+          "text": "Hand each place to its fixer (lead)",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Awl"
+    },
+    {
+      "id": "76e1022d7ac1",
+      "text": "[defect] (Anvil) unit tier on merged main: examples over the 100 ms budget in space/session \u2014 session_file_spec (1089 ms, 132 ms), file_comments_spec (156, 143, 109 ms), proposed_roots_spec (102, 101, 101 ms), session_files_spec (123, 111 ms), fix_sending_spec (115, 109 ms). Make each fast with fakes and shared fixtures, or move what needs real resources to a *_heavy_spec.py",
+      "steps": [
+        {
+          "text": "Merge origin/main into hardening/board-and-apps; time the five specs per example",
+          "state": "done"
+        },
+        {
+          "text": "Find what each slow example spends its time on (real git, graph build, disk)",
+          "state": "done"
+        },
+        {
+          "text": "Make each fast with fakes and shared fixtures, or move real-resource examples to *_heavy_spec.py",
+          "state": "done"
+        },
+        {
+          "text": "Run space/session unit specs with the budget, and the moved heavy specs",
+          "state": "done"
+        },
+        {
+          "text": "Commit naming 76e1022d7ac1, push, report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Anvil"
+    },
+    {
+      "id": "51839784505e",
+      "text": "[defect] (Tenon) unit tier on merged main: examples over the 100 ms budget \u2014 grill_context_spec (997 ms: write_grill_answer in a session whose graph holds the whole working copy), render_spec (119, 117, 112 ms), story_map_edits_spec (222, 184 ms). Make each fast with fakes and shared fixtures, or move what needs real resources to a *_heavy_spec.py",
+      "steps": [
+        {
+          "text": "Merge origin/main into the worktree; reproduce the slow examples with timings",
+          "state": "done"
+        },
+        {
+          "text": "grill_context_spec: whole-graph example moved to grill_context_heavy_spec (wiring stays faked in guidance_actions_spec)",
+          "state": "done"
+        },
+        {
+          "text": "render_spec: renders and comment answers once per context in before.all (_SessionProject, _refusal_of)",
+          "state": "done"
+        },
+        {
+          "text": "story_map_edits_spec: rename and show moved into before.all",
+          "state": "done"
+        },
+        {
+          "text": "303 examples under budget on quiet runs; commit 7bfd3865c pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Tenon"
+    },
+    {
+      "id": "d61fab081eee",
+      "text": "[defect] (Forge) 8b no links by word matching, graph and Stories readings: places A1, A2, A4, A5, A6, A7, A8, A9, B2, B3, B5, B6 of .sessions/main/exploratory-testing/word-matched-links.md \u2014 each link follows an explicit link, identity or parsed code reach, never names or words",
+      "steps": [
+        {
+          "text": "Examples by explicit link: delete examples_named_after_links name matching and spelling normalisation; markdown steps link the example name to its row, code steps use the parsed identifier; fix fixtures (A9 and the follow-up)",
+          "state": "done"
+        },
+        {
+          "text": "Identity joins: same_node and _RecordedList._match join by identity, then place, never name (A5, A6)",
+          "state": "done"
+        },
+        {
+          "text": "Drop the evidence path: SchemaEdges._linked_targets and the practices' name-matching links (A1, A2, A4)",
+          "state": "done"
+        },
+        {
+          "text": "Stories code reach: example to class/property by the example file's imports, step calls by parsed code reach, realization by link, no guessing (A7, A8, B2, B3)",
+          "state": "done"
+        },
+        {
+          "text": "Source lines: example fixture by the import, named_on by the parsed reach (B5, B6); run changed specs, commit, push",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Forge"
+    },
+    {
+      "id": "af797fbe9e6e",
+      "text": "[defect] (Bevel) 8b no links by word matching, DDD and Clean Engineering readings: places A10\u2013A20, B1 and B4 of .sessions/main/exploratory-testing/word-matched-links.md \u2014 each link follows an explicit link, identity or parsed code reach, never names or words",
+      "steps": [
+        {
+          "text": "1. Clean Engineering _MODEL_CALL reads a linked call written without (...) and gives an invokes edge",
+          "state": "done"
+        },
+        {
+          "text": "2. Code-to-markdown writes a call on a class carded in another model document as a link, found through the class's identity; unfound classes stay words and are reported",
+          "state": "done"
+        },
+        {
+          "text": "3. Run graph_build_heavy_spec once the drive has room and report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bevel"
+    },
+    {
+      "id": "691487177f05",
+      "text": "[defect] (Tenon) 8b no links by word matching, story map readers and board comments: places A21\u2013A25, B7, B8 of .sessions/main/exploratory-testing/word-matched-links.md \u2014 each link follows an identity or explicit link, never names or words",
+      "steps": [
+        {
+          "text": "Merge origin/main; read A21-A25, B7, B8 code and what identity each node carries",
+          "state": "done"
+        },
+        {
+          "text": "A21, A22: story test scenarios and steps merge into the map by identity, then place; specs first; commit",
+          "state": "done"
+        },
+        {
+          "text": "A25: an old link's scenario found by identity; specs first; commit",
+          "state": "done"
+        },
+        {
+          "text": "A23, A24: canvas comment anchor resolves by the node identity the published canvas carries; specs first; commit",
+          "state": "done"
+        },
+        {
+          "text": "B7, B8: scenario examples from the parsed body's identifiers, not regex over text; specs first; commit, push, report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Tenon"
+    },
+    {
+      "id": "f573433dd0b1",
+      "text": "[defect] (Lathe) 8b no links by word matching, UX readings and design canvas: A26, A30\u2013A35, A43, A44 done (422b55cfa, on main 40c618317). Left: story_canvas_spec fails 3 examples on main (the explorer's scenario JSON now carries \"id\"); A28 \u2014 a bound field links its property through a bound_property fact written as a link to the class heading, carried by every UX format, bound_field stays the runtime path only; A36 \u2014 the explorer, story_screen.advance, fixture_screen.pickScenario and canvas-runtime navigation go by story and scenario ids: the fixture bundle carries scenario ids, canvasNavigation values are story identities and a name there is refused naming the entry. (A27, A37 to Rivet; A29 to Gimlet)",
+      "steps": [
+        {
+          "text": "Explorer URL hash deep link names story and scenario identities",
+          "state": "done"
+        },
+        {
+          "text": "StoryScreen.positions and explorer Test results keyed by scenario identity and row place",
+          "state": "done"
+        },
+        {
+          "text": "Story-test runtime registers each scenario call with its build-time identity and each outline row with its place; bundle joins by them",
+          "state": "done"
+        },
+        {
+          "text": "Run UX, Stories, render and LERN specs; commit and push each part",
+          "state": "done"
+        },
+        {
+          "text": "Report to the coordinator",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Lathe"
+    },
+    {
+      "id": "79c88855a67f",
+      "text": "[defect] (Rivet) 8b no links by word matching, class boxes: places A38\u2013A40 of .sessions/main/exploratory-testing/word-matched-links.md \u2014 class boxes, member scope and example rows follow the graph's edges, never names or words",
+      "steps": [
+        {
+          "text": "Merge origin/main into hardening/story-explorer; read A38-A40 code",
+          "state": "done"
+        },
+        {
+          "text": "A38: box links only what the class's own lines link (typed member, description link); failing class_cards_spec first",
+          "state": "done"
+        },
+        {
+          "text": "A39: member scope from invokes/retrievedUsing edges and heading-linked columns; failing heavy spec first",
+          "state": "done"
+        },
+        {
+          "text": "A40: example scope by example ids, not table title or row label; failing heavy spec first",
+          "state": "done"
+        },
+        {
+          "text": "UX model, class-box story, e2e specs green; commit, push, report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Rivet"
+    },
+    {
+      "id": "2e66b8f3c681",
+      "text": "[defect] (Gimlet) 8b no links by word matching, UX map formats: places A41, A42 of .sessions/main/exploratory-testing/word-matched-links.md \u2014 screens are found by identity, never by name",
+      "steps": [
+        {
+          "text": "sholdnt the /queue be in multi bot mode ten?",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gimlet"
+    },
+    {
+      "id": "b545ee4ea36a",
+      "text": "[defect] (Rivet) merged main 89aeaefbb: example_tables_spec fails 2 examples \u2014 \"a story names one of its table's rows away from a linked term\" relied on word matching, which links-only removed; the fixture's Then must link the row it names",
+      "steps": [
+        {
+          "text": "Merge origin/main into hardening/story-explorer; see the 2 example_tables_spec failures",
+          "state": "done"
+        },
+        {
+          "text": "Make the fixture's Then link the row it names, no word match",
+          "state": "done"
+        },
+        {
+          "text": "Run example_tables, class_cards, story_canvas specs and class-box story tests; fix failures",
+          "state": "done"
+        },
+        {
+          "text": "Commit, push, report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Rivet"
+    },
+    {
+      "id": "ff7965954e8a",
+      "text": "[defect] (Rivet) 8b no links by word matching, Story Demo: places A27, A37 of word-matched-links.md \u2014 the mockup's data-story-steps and the running story test carry step node ids, and control.js, story-demo-frame.js and screen-tree.js match the current step by id, never kind plus label",
+      "steps": [
+        {
+          "text": "Merge origin/main; read A27 and A37 entries and code",
+          "state": "done"
+        },
+        {
+          "text": "A27: control links from step node ids written in data-story-steps; failing spec first; delete steps_saying",
+          "state": "done"
+        },
+        {
+          "text": "A37: control.js, story-demo-frame.js, screen-tree.js match the current step by id; failing specs first",
+          "state": "done"
+        },
+        {
+          "text": "Run affected specs and story tests; fix failures",
+          "state": "done"
+        },
+        {
+          "text": "Commit, push, report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Rivet"
+    },
+    {
+      "id": "2e304ec94dbd",
+      "text": "[defect] (Gimlet) 8b no links by word matching, UX story links: place A29 of word-matched-links.md \u2014 a UX map link to a story, scenario or step carries its target identity; a bare \"Story \u203a Scenario \u203a step\" key is refused naming the link; every writer writes targets and the ux.json and show_story(\"Name\") fixtures (about 67 files) carry identities",
+      "steps": [
+        {
+          "text": "Merge origin/main; read A29 and the story-link code",
+          "state": "done"
+        },
+        {
+          "text": "Failing specs: a bare key or a target with no heading is refused naming the link; a link reaches its node by target only",
+          "state": "done"
+        },
+        {
+          "text": "StoryLink and WrittenStoryNodes: target with heading only; writers write each link's target",
+          "state": "done"
+        },
+        {
+          "text": "Fixtures (ux.json, show_story names) carry targets; UX, stories specs green",
+          "state": "done"
+        },
+        {
+          "text": "Unit tier and UX heavy; commit, push, report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gimlet"
+    },
+    {
+      "id": "e96ba9fc353d",
+      "text": "Release 1.3.0: run the e2e and heavy tiers on merged main until both pass on one commit",
+      "steps": [
+        {
+          "text": "Run the e2e tier through harness.release.test_runs",
+          "state": "pending"
+        },
+        {
+          "text": "Run the heavy tier through harness.release.test_runs",
+          "state": "pending"
+        },
+        {
+          "text": "Fix each failure, commit, push, rerun until both pass on the same commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Sparky"
+    },
+    {
+      "id": "ba7b86fc4177",
+      "text": "Release 1.3.0: regression run with a screen capture of every screen that can be captured, accepted by the person",
+      "steps": [
+        {
+          "text": "Rerun each fixed defect's steps on merged main in a sandbox",
+          "state": "pending"
+        },
+        {
+          "text": "Capture every screen through Playwright: board, Files app, Graph app, story explorer and class boxes, design canvas, whiteboards and draw.io views",
+          "state": "pending"
+        },
+        {
+          "text": "Rerun Wren's projects and Sable's canvas render through MCP",
+          "state": "pending"
+        },
+        {
+          "text": "Write the regression report with the tier results and the screen captures",
+          "state": "pending"
+        },
+        {
+          "text": "The person accepts the regression run",
+          "state": "pending"
+        }
+      ],
+      "robot": "Sparky"
+    },
+    {
+      "id": "90fc34b00dad",
+      "text": "Release 1.3.0: preview the release, show the notes, publish only on the person's yes",
+      "steps": [
+        {
+          "text": "cdd-version.release with publish false",
+          "state": "pending"
+        },
+        {
+          "text": "Show the person the version and notes",
+          "state": "pending"
+        },
+        {
+          "text": "Publish on the person's yes and hand over release_url",
+          "state": "pending"
+        }
+      ],
+      "robot": "Sparky"
+    },
+    {
+      "id": "7db098a8c056",
+      "text": "[defect] Anvil: a closed chat keeps holding its ticket. The person closed the chat \"Decouple UIs increment (graph-fixes)\" (473ef284-db14-43d0-a8ba-8c75965fea8e), but it stayed in chats.list, so the board refused to open graph-fixes with \"already open in the chat \u2026\" (chat-folder-client.ts startedChatIn; Ticket.chat in space/kanban/ticket.py). Expected: a chat that is closed leaves chats.list and no longer holds any ticket. Write a heavy spec in kanban_tools_git_heavy_spec.py first and see it fail, then fix it in space/kanban and harness/chat.",
+      "steps": [
+        {
+          "text": "Reproduce with a closed chat's check-in",
+          "state": "pending"
+        },
+        {
+          "text": "Failing heavy spec",
+          "state": "pending"
+        },
+        {
+          "text": "Closed chat leaves chats.list and frees its ticket",
+          "state": "pending"
+        },
+        {
+          "text": "Commit on hardening/board-and-apps",
+          "state": "pending"
+        }
+      ],
+      "robot": "Bolt"
+    },
+    {
+      "id": "13cab2a2b374",
+      "text": "Fix the Stories thin slice drawio renderer on main (cdd_guidance/practices/stories/model/drawio/nodes.py, _ThinSliceDrawing, ThinSliceLayout, _ThinSlicePlaces). Found 2026-12-07 rendering C:\\dev\\abd-cdd-graph-fixes\\.context\\thin-slice.md (graph-fixes chat):\n\n1. Nested sub-epics are never drawn. The thin slice draws one header row, subepic:0 at DiagramEpic.nested_row_y, one column per ## (E) sub-epic; a ### (E) sub-epic under it gets no header, and its stories are packed into the parent's column with the parent's direct stories, so nobody can tell which nested sub-epic a story belongs to. The story map drawio already stacks nested sub-epics by depth (drawio_story_map_spec \"stacks nested sub-epics by depth\"). The thin slice should do the same: one header row per depth below the sub-epic row, and within a sub-epic's column one block per nested sub-epic (its width the most cards it has in any lane), so each nested header sits over its own stories in every lane; lane_top moves down one row per depth.\n2. The kept layout breaks a re-render. Rendering over an existing thin-slice.drawio kept old positions: headers overlapped, an epic 41,850 px wide, a sub-epic 19,648 px wide, and 18 new stories placed at x~60,000 under no header. Rendering into no file laid out cleanly. Kept places should not override the column layout of epics and sub-epics.\n3. Empty epics with no sub-epics (such as Customize Board Flow and Custom) were left at their old x, over the next epic.\n\nThe graph-fixes chat fixed its drawing by hand with a script that does item 1 after a clean render: C:\\dev\\abd-cdd-graph-fixes\\.sessions\\graph-fixes\\debug\\thin-slice-nest-rows.py (the drawing before: thin-slice.kept-layout-before.drawio beside it). TDD: drawio_story_map_spec cases for a nested sub-epic row in the thin slice and for a re-render over a drawing with kept places, failing first; then the unit tier; push to main and repin stable.",
+      "steps": [
+        {
+          "text": "Spec a nested sub-epic row in the thin slice",
+          "state": "pending"
+        },
+        {
+          "text": "Spec a re-render over kept places",
+          "state": "pending"
+        },
+        {
+          "text": "Draw nested rows and blocks per nested sub-epic",
+          "state": "pending"
+        },
+        {
+          "text": "Keep header layout out of kept places",
+          "state": "pending"
+        },
+        {
+          "text": "Unit tier, push to main, repin stable",
+          "state": "pending"
+        }
+      ],
+      "robot": "Gizmo"
+    },
+    {
+      "id": "f62462c147d0",
+      "text": "Root-cause every install, connectivity and shared-server failure across all session files, and make both the dev and the stable cdd server always reachable: chats never lose their connection, a lost connection is repaired automatically, and each cause found is fixed so it does not happen again.",
+      "steps": [
+        {
+          "text": "Themed root-cause report, committed (b0e483d15)",
+          "state": "done"
+        },
+        {
+          "text": "Four theme cards, one robot each: Widget, Cog, Zap, Bolt",
+          "state": "done"
+        },
+        {
+          "text": "Diagnostics always write a themed report (b0e483d15, on stable)",
+          "state": "done"
+        },
+        {
+          "text": "Check, unit-test and pin each theme as its robot reports",
+          "state": "in_progress"
+        },
+        {
+          "text": "When all four are in: Clean Engineering modules and model validate, fix findings, then heavy once",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Pixel"
+    },
+    {
+      "id": "56bbb772ea7c",
+      "text": "Connectivity Theme 1: a front door that never restarts. A small, stable front process owns the lane's port, keeps each chat's MCP session and project, and forwards to the cdd server behind it; a restart swaps the server behind it once the new one answers, calls during the swap wait, a cut-off read is retried once, and liveness comes from a heartbeat file, never a ping kill. Replaces KeptSessions. Removes failures 1\u20134, 7\u20139, 19 (agent A).",
+      "steps": [
+        {
+          "text": "Front door module: forward /mcp and /ping, swap(address), status()",
+          "state": "in_progress"
+        },
+        {
+          "text": "Replay each session's initialize on a swap; reattach the notification stream",
+          "state": "pending"
+        },
+        {
+          "text": "Heartbeat liveness, never a ping kill; retry a cut-off read once",
+          "state": "pending"
+        },
+        {
+          "text": "Heavy specs: a repin loses no call, a busy server is never killed",
+          "state": "pending"
+        },
+        {
+          "text": "Delete KeptSessions; unit and heavy for harness/mcp",
+          "state": "pending"
+        }
+      ],
+      "robot": "Widget"
+    },
+    {
+      "id": "a26dba9d82ba",
+      "text": "Connectivity Theme 2: one launcher outside every chat's Windows job owns all starting and stopping. The installer creates it once; it starts every server and background run, records each pid in the lane's pid file, and stops only those. No WMI path, and connect.py never kills a process it did not start. Removes failures 5, 6, 13, 15 (agent B).",
+      "steps": [
+        {
+          "text": "Flow A: start a server from a job that refuses breakaway, for real",
+          "state": "done"
+        },
+        {
+          "text": "Launcher as a per-user scheduled task, pid-file stop (df1b0ee8e)",
+          "state": "done"
+        },
+        {
+          "text": "connect.py and the installer start and stop only through the launcher",
+          "state": "in_progress"
+        },
+        {
+          "text": "Heavy spec: the start takes seconds and needs no WMI",
+          "state": "pending"
+        },
+        {
+          "text": "Unit and heavy for harness/process",
+          "state": "pending"
+        }
+      ],
+      "robot": "Cog"
+    },
+    {
+      "id": "b727b6a9c964",
+      "text": "Connectivity Theme 3: each lane runs one checked, versioned build. A pin builds runtime-<commit> from the commit, imports every toolset there before swapping, the server and the mods carry the same commit and the chat bar names a mismatch, and every kept file is written to a temp file then renamed. Removes failures 10\u201313, 20 (agent C).",
+      "steps": [
+        {
+          "text": "Build runtime-<commit> from the commit, never uncommitted files",
+          "state": "done"
+        },
+        {
+          "text": "Import every toolset there before switching; refuse a broken build",
+          "state": "done"
+        },
+        {
+          "text": "Server and mods carry one commit; the chat bar names a mismatch",
+          "state": "done"
+        },
+        {
+          "text": "Kept files written to a temp file then renamed",
+          "state": "done"
+        },
+        {
+          "text": "Unit and heavy for harness/installation and harness/mcp",
+          "state": "done"
+        }
+      ],
+      "robot": "Zap"
+    },
+    {
+      "id": "59ab2779a588",
+      "text": "Connectivity Theme 4: a list of live chats, each with a mailbox. A chat is listed while its check-in heartbeat is fresh and frees its ticket when it stops; every message goes to the chat's mailbox, is delivered when its turn ends, and the sender gets a receipt or a failure naming why. Removes failures 17, 18 (covers Anvil's 7db098a8c056).",
+      "steps": [
+        {
+          "text": "Heavy spec: a closed chat leaves the list and frees its ticket",
+          "state": "pending"
+        },
+        {
+          "text": "Chats listed by a fresh check-in heartbeat",
+          "state": "pending"
+        },
+        {
+          "text": "Mailbox per chat, delivered at turn end, with a receipt",
+          "state": "pending"
+        },
+        {
+          "text": "Unit and heavy for harness/chat and space/kanban",
+          "state": "pending"
+        }
+      ],
+      "robot": "Bolt"
+    },
+    {
+      "id": "393a700170f8",
+      "text": "Diagnostics always write a themed report: debug_session groups the failures it finds into themes, each one cause with one fix, plus a table of every failure and its theme.",
+      "steps": [
+        {
+          "text": "Confirm the initialize replay to the front-door fixer",
+          "state": "done"
+        },
+        {
+          "text": "Start the Theme 4 fixer (live chats, mailboxes)",
+          "state": "done"
+        },
+        {
+          "text": "Check, test and ship each theme as it reports",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "edebdbfe6415",
+      "text": "Robot list shows each robot as name - short topic - progress, such as \"Cog - launcher - 2/5\"",
+      "steps": [
+        {
+          "text": "Test: robot line reads name - topic - progress",
+          "state": "pending"
+        },
+        {
+          "text": "Show the robot's topic, abbreviated, on every robot line",
+          "state": "pending"
+        },
+        {
+          "text": "Give each robot its topic with set_theme",
+          "state": "pending"
+        },
+        {
+          "text": "Run the queue tests, commit, push, repin stable",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

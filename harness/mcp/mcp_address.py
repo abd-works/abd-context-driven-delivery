@@ -11,6 +11,8 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Protocol
 
+from harness.mcp.front_door import LANE_CALL_PATH, MCP_PATH, PING_PATH, STOP_WHEN_IDLE_PATH
+
 SERVER_PORT_ENV = "CDD_SERVER_PORT"
 DEFAULT_SERVER_PORT = 47800
 PROJECT_HEADER = "X-CDD-Project"
@@ -19,12 +21,6 @@ CHAT_HEADER = "X-CDD-Chat"
 # The Claude Code process a request comes from. Its session file names the folder the session works in now, which stays
 # right after the desktop app moves a chat out of the spare folder it started in.
 CHAT_PROCESS_HEADER = "X-CDD-Chat-Process"
-PING_PATH = "/ping"
-MCP_PATH = "/mcp"
-# Where the stable lane's server sends a dev-lane chat's tool call for the dev lane's server to answer.
-LANE_CALL_PATH = "/lane-call"
-# Where the server is asked to finish the calls it is answering, taking no new ones, before its process is stopped.
-STOP_WHEN_IDLE_PATH = "/stop-when-idle"
 # The wait for an operation annotated ``@long_call``.
 LONG_CALL_SECONDS = 600
 # How long a restart, or a stop of the server's process, waits for the calls the server is answering to end before it
@@ -153,7 +149,9 @@ class McpAddress:
         """Ask the server on this port to take no new calls and to wait up to wait_seconds for the ones it is answering
         to end, before its process is stopped; answers how many still run then. None when nothing on the port takes
         the question, such as a server from before it was asked, which is then stopped as before."""
-        connection = http.client.HTTPConnection(self.HOST, self.port, timeout=wait_seconds + _STOP_REPLY_MARGIN_SECONDS)
+        # The server waits for its calls, then for the cut-off ones it answers once more elsewhere, each within its time
+        # limit.
+        connection = http.client.HTTPConnection(self.HOST, self.port, timeout=wait_seconds + LONG_CALL_SECONDS + _STOP_REPLY_MARGIN_SECONDS)
         try:
             body = json.dumps({"wait_seconds": wait_seconds})
             connection.request("POST", STOP_WHEN_IDLE_PATH, body=body, headers={"Content-Type": "application/json"})

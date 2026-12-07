@@ -17,7 +17,7 @@ from harness.installation.repository_toolsets import RepositoryToolsets
 
 RepositoryToolsets(Path(__file__).resolve().parents[2]).ensure_import_path()
 
-from harness.chat.chat import Chat  # noqa: E402
+from harness.chat.chat import CHAT_GONE_SECONDS, Chat  # noqa: E402
 from harness.installation.data_class import DataClass  # noqa: E402
 from space.repo.repo import Branch, Repo  # noqa: E402
 from space.session import Sessions  # noqa: E402
@@ -45,9 +45,9 @@ def repository_with_two_tickets(project: ProjectTools) -> ProjectTools:
     return project
 
 
-class ChatsOpenInClaudeCode:
-    """Chats open in Claude Code, as the board finds them: each recorded in Claude Code's sessions folder as a process
-    that runs (this one), and checked in to the cdd chats folder. Both folders are throwaway ones of their own."""
+class LiveChats:
+    """Live chats, as the board finds them: each checked in to the cdd chats folder, with a Claude config folder of
+    their own, where a chat's title is read. Both folders are throwaway ones of their own."""
 
     def __init__(self) -> None:
         self.chats = Path(tempfile.mkdtemp(prefix="kanban-chats-"))
@@ -55,11 +55,8 @@ class ChatsOpenInClaudeCode:
         self._prior = {name: os.environ.get(name) for name in ("CDD_CHATS_FOLDER", "CLAUDE_CONFIG_DIR")}
         os.environ["CDD_CHATS_FOLDER"] = str(self.chats)
         os.environ["CLAUDE_CONFIG_DIR"] = str(self.claude_config)
-        (self.claude_config / "sessions").mkdir()
 
     def check_in(self, chat: str, name: str, folder: Path) -> None:
-        record = self.claude_config / "sessions" / f"{os.getpid()}-{chat}.json"
-        record.write_text(json.dumps({"pid": os.getpid(), "sessionId": chat}), encoding="utf-8")
         Chat.load(chat).check_in(name=name, folder=str(folder))
 
     def close(self) -> None:
@@ -277,7 +274,7 @@ with description("the board tools") as self:
             # (S) Person --> Open Ticket Chat
             with context("with chats connected"):
                 with before.each:
-                    self.chats = ChatsOpenInClaudeCode()
+                    self.chats = LiveChats()
 
                 with after.each:
                     self.chats.close()
@@ -319,6 +316,12 @@ with description("the board tools") as self:
                         Chat.load("picked")._folder.joinpath("chat.json").unlink()
                         expect(self.project.ticket_json("sign-up")["working_chat"]).to(equal(None))
 
+                    # The desktop app keeps a closed chat's process running, so only its check-ins stopping say it
+                    # is gone; the ticket is then free to open in another chat (#137).
+                    with it("should name no chat once the assigned one has stopped checking in"):
+                        with patch.object(Chat, "clock", staticmethod(lambda: time.time() + CHAT_GONE_SECONDS + 1)):
+                            expect(self.project.ticket_json("sign-up")["working_chat"]).to(equal(None))
+
                     with it("should give the ticket back to the chat in its worktree when the assignment is cleared"):
                         self.project.call("ticket.assign_chat", ticket="sign-up", chat="")
                         expect(self.project.ticket_json("sign-up")["working_chat"]).to(equal({"id": "in-worktree"}))
@@ -335,7 +338,7 @@ with description("the board tools") as self:
             # folder, which the cdd server keeps by the chat's id (open-sessions.json).
             with context("with chats in the repository's own folder"):
                 with before.each:
-                    self.chats = ChatsOpenInClaudeCode()
+                    self.chats = LiveChats()
                     sessions = Sessions(self.project.root)
                     self.chats.check_in("on-main", "main work", self.project.root)
                     self.chats.check_in("on-pet-visits", "first words", self.project.root)

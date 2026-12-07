@@ -178,7 +178,7 @@ FileComments.on("src/checkout/order.py")
 FileComments.send("src/checkout/order.py:L12-L14", "checkout-chat")
   -> FileComment.prompt
      "src/checkout/order.py:12-14: <comment>" then the lines marked "> 12 | ..."
-  -> Chat.load("checkout-chat").queue("fill", prompt + "
+  -> Chat.load("checkout-chat").mailbox.put("fill", prompt + "
 
 session=.sessions/checkout-flow/session.json")
   <- ChatMessage{message}
@@ -192,7 +192,7 @@ session=.sessions/checkout-flow/session.json")
 ```realization
 FileComments.send_open("checkout-chat")
   -> FileComments.open  the comments whose state is not_sent
-  -> Chat.load("checkout-chat").queue("fill", one prompt joining each comment's prompt)
+  -> Chat.load("checkout-chat").mailbox.put("fill", one prompt joining each comment's prompt)
   <- ChatMessage{message}
   -> FileComment.sent_in(chat, message)  for each open comment
   -> FileComments._save()
@@ -203,7 +203,7 @@ FileComments.send_open("checkout-chat")
 
 ```realization
 FileComments.send("src/checkout/order.py:L12-L14", "checkout-chat")
-  -> Chat.load("checkout-chat").queue("fill", prompt)
+  -> Chat.load("checkout-chat").mailbox.put("fill", prompt)
   <- ChatNotConnectedError("chat 'checkout-chat' is not connected: is the cdd-board mod loaded in it?")
 ```
 

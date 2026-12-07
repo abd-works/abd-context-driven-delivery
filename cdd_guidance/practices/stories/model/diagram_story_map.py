@@ -399,17 +399,18 @@ class EpicColumns:
 
 
 class ThinSliceColumn(NamedTuple):
-    """One column of a thin slice: the sub-epic it is, or the epic with none, under its top epic, where it starts, and
-    how wide it is."""
+    """One column of a thin slice: the epic whose own stories it holds (``node``), the sub-epic it is in (``sub``, the
+    top epic itself when that has no sub-epics), its top epic, where it starts, and how wide it is."""
 
     epic: Epic
     sub: Epic
+    node: Epic
     x: float
     width: float
 
 
 class ThinSliceLane(NamedTuple):
-    """One increment's lane of a thin slice: its stories, by the index of the column of the sub-epic that holds each."""
+    """One increment's lane of a thin slice: its stories, by the index of the column of the epic that holds each."""
 
     increment: Increment
     stories: Dict[int, List[Story]]
@@ -417,24 +418,34 @@ class ThinSliceLane(NamedTuple):
 
 class ThinSliceLayout:  # id:cl-484j7b
     """A story map's increments laid out as a thin slice, the one layout every drawn format draws: a column for each
-    sub-epic, or epic with none, in map order, each wide enough for the most stories any one increment puts in it side
-    by side, and a lane for each increment holding its stories under their sub-epics' columns. A format draws it on a
-    surface of its own (``draw_on``), at its own pitch and from its own left edge."""
+    epic that holds stories of its own, or holds no epic, in map order, so a sub-epic's own stories come first and each
+    sub-epic nested in it has a column of its own after them; each column wide enough for the most stories any one
+    increment puts in it side by side, and a lane for each increment holding its stories under their epics' columns.
+    Each epic and sub-epic heads every column it holds, a nested sub-epic one header row lower for each level it is
+    nested, so every header sits over its own stories in every lane. A format draws it on a surface of its own
+    (``draw_on``), at its own pitch and from its own left edge."""
 
     def __init__(self, story_map: "DiagramStoryMap", pitch: float, gap: float, left: float) -> None:
-        pairs = [(epic, sub) for epic in story_map.epics for sub in (epic.epics or [epic])]
-        self.lanes = [ThinSliceLane(increment, self._by_column(increment, pairs)) for increment in story_map.increments]
-        widths = [max([1] + [len(lane.stories.get(index, [])) for lane in self.lanes]) * pitch + gap for index in range(len(pairs))]
-        starts = [left + sum(widths[:index]) for index in range(len(pairs))]
-        self.columns = [ThinSliceColumn(epic, sub, x, width) for (epic, sub), x, width in zip(pairs, starts, widths)]
+        self._epics = list(story_map.epics)
+        held = [(epic, sub, node) for epic in self._epics for sub in (epic.epics or [epic]) for node in self._columns_of(sub)]
+        self.lanes = [ThinSliceLane(increment, self._by_column(increment, held)) for increment in story_map.increments]
+        widths = [max([1] + [len(lane.stories.get(index, [])) for lane in self.lanes]) * pitch + gap for index in range(len(held))]
+        starts = [left + sum(widths[:index]) for index in range(len(held))]
+        self.columns = [ThinSliceColumn(epic, sub, node, x, width) for (epic, sub, node), x, width in zip(held, starts, widths)]
 
-    def _by_column(self, increment: Increment, pairs: List[tuple]) -> Dict[int, List[Story]]:
-        """The increment's stories by the column of the sub-epic that holds each, in the increment's order; a story the
-        map lacks goes under the last column."""
+    @staticmethod
+    def _columns_of(sub: Epic) -> List[Epic]:
+        """The epics under sub, itself first, that take a column: each holding stories of its own, and each holding no
+        epic, so a sub-epic with nothing in it still has room for its header."""
+        return [node for node in [sub, *sub.descendants.epics()] if node.stories or not node.epics]
+
+    def _by_column(self, increment: Increment, held: List[tuple]) -> Dict[int, List[Story]]:
+        """The increment's stories by the column of the epic that holds each as its own, in the increment's order; a
+        story the map lacks goes under the last column."""
         by_column: Dict[int, List[Story]] = {}
         for story in increment.stories:
-            column = next((index for index, (_, sub) in enumerate(pairs)
-                           if any(held.name == story.name for held in sub.descendants.stories())), len(pairs) - 1)
+            column = next((index for index, (*_, node) in enumerate(held)
+                           if any(own.name == story.name for own in node.stories)), len(held) - 1)
             by_column.setdefault(column, []).append(story)
         return by_column
 
@@ -442,26 +453,33 @@ class ThinSliceLayout:  # id:cl-484j7b
     def width(self) -> float:
         return sum(column.width for column in self.columns)
 
-    def epic_headers(self) -> List[tuple]:
-        """Each top epic with where its header starts and how wide it is: over every column it holds."""
-        return [(column.epic, column.x, sum(held.width for held in self.columns if held.epic is column.epic))
-                for index, column in enumerate(self.columns) if index == 0 or self.columns[index - 1].epic is not column.epic]
+    @property
+    def depth(self) -> int:
+        """How deep the deepest sub-epic is nested: 0 when every sub-epic sits straight under its epic."""
+        return max((column.node.depth for column in self.columns if column.sub is not column.epic), default=0)
 
-    def sub_epic_headers(self) -> List[ThinSliceColumn]:
-        """Each column that is a sub-epic, which draws a header of its own under its epic's."""
-        return [column for column in self.columns if column.sub is not column.epic]
+    @staticmethod
+    def header_y(depth: int) -> int:
+        """Top of the header row of the sub-epics nested depth deep: each level one bar lower."""
+        return DiagramEpic.nested_row_y + depth * (DiagramEpic.bar_height + DiagramEpic.depth_gap)
+
+    @property
+    def headers_bottom(self) -> int:
+        """Where the lowest header row ends, below which the lanes start."""
+        return self.header_y(self.depth) + DiagramEpic.bar_height
+
+    def columns_under(self, epic: Epic) -> List[ThinSliceColumn]:
+        """Each column the epic heads: its own, and those of every epic nested in it."""
+        held = [epic, *epic.descendants.epics()]
+        return [column for column in self.columns if any(column.node is node for node in held)]
 
     def draw_on(self, surface: "ThinSliceSurface") -> None:
-        """Draw the layout on surface: each epic's header, then each of its sub-epics' headers, column by column, then
-        each lane in the increments' order."""
-        headers = iter(self.epic_headers())
-        previous = None
-        for column in self.columns:
-            if column.epic is not previous:
-                surface.epic_header(*next(headers))
-                previous = column.epic
-            if column.sub is not column.epic:
-                surface.sub_epic_header(column)
+        """Draw the layout on surface: each epic's header, then the header of each sub-epic in it, nested ones after the
+        one they are nested in, then each lane in the increments' order."""
+        for epic in self._epics:
+            surface.epic_header(epic, self.columns_under(epic))
+            for sub in epic.descendants.epics():
+                surface.sub_epic_header(sub, self.columns_under(sub))
         for lane in self.lanes:
             surface.lane(lane, self)
 
@@ -469,10 +487,10 @@ class ThinSliceLayout:  # id:cl-484j7b
 class ThinSliceSurface:
     """Where a format draws a thin slice: a header for each epic and sub-epic, and each lane."""
 
-    def epic_header(self, epic: Epic, x: float, width: float) -> None:
+    def epic_header(self, epic: Epic, columns: List[ThinSliceColumn]) -> None:
         raise NotImplementedError(f"{type(self).__name__} must draw an epic's header")
 
-    def sub_epic_header(self, column: ThinSliceColumn) -> None:
+    def sub_epic_header(self, sub: Epic, columns: List[ThinSliceColumn]) -> None:
         raise NotImplementedError(f"{type(self).__name__} must draw a sub-epic's header")
 
     def lane(self, lane: ThinSliceLane, layout: ThinSliceLayout) -> None:

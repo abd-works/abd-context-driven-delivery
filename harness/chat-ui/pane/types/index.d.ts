@@ -8,6 +8,8 @@ export type ServerHealthJson = {
   toolCount: number
   problem: string | null
   attempt: number
+  // The commit this chat bar's code was published from, read once as it loaded; empty when it was published with none.
+  chatBarCommit?: string
 }
 
 export type HealthViewJson = { areDetailsOpen: boolean }
@@ -39,7 +41,7 @@ export type AppOpeningJson = { label: string; state: 'idle' | 'opening' | 'faile
 
 // What the chat bar keeps between draws: board.overview's answer, and the server's own text when the last call failed.
 // problem is why the last board read failed, cleared by the next read that works. askedToReconnectAt when the bar last sent
-// the chat the reconnect steps (milliseconds since 1970), so it sends them at most once every ten minutes. isRestarting while the server refused the last read
+// the chat the reconnect steps (milliseconds since 1970), so it sends them only once in the chat. isRestarting while the server refused the last read
 // because it waits to restart for a repin or an install: no problem, since it answers again in a moment.
 export type ChatBarJson = { board: object | null; problem: string | null; askedToReconnectAt: number | null; isRestarting: boolean }
 

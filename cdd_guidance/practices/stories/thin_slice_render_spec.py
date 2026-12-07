@@ -105,13 +105,14 @@ def _overlapping_cards(drawn: str) -> list:
 
 
 def _laid_out_by_a_person(drawn: str) -> str:
-    """drawn with the Add Books bar widened to 400 and the Quantities lane's card moved 300 right of the bar's start,
-    as a person lays a drawing out by hand."""
+    """drawn with the Quantities lane made twice as tall and its card moved down to the lane's second row, as a person
+    stacks the cards of a lane by hand."""
     page = ET.fromstring(drawn)
     geometry = {cell.get("id"): cell.find("mxGeometry") for cell in page.iter("mxCell")}
-    bar = next(cell.get("id") for cell in page.iter("mxCell") if cell.get("value") == "Add Books")
-    geometry[bar].set("width", "400")
-    geometry["inc-lane/quantities/change-cart-line-quantity"].set("x", str(float(geometry[bar].get("x")) + 300))
+    lane = geometry["inc-lane/quantities/bg"]
+    lane.set("height", str(float(lane.get("height")) * 2))
+    card = geometry["inc-lane/quantities/change-cart-line-quantity"]
+    card.set("y", str(float(card.get("y")) + float(lane.get("height")) / 2))
     return ET.tostring(page, encoding="unicode")
 
 

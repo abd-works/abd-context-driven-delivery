@@ -8,7 +8,8 @@ from __future__ import annotations
 from pathlib import Path
 
 from harness.mcp.cdd_home import CddHome
-from harness.mcp.mcp_address import DEV_PORT_AFTER_STABLE, LANE_CALL_PATH, LaneReply, McpAddress, SentCall
+from harness.mcp.front_door import LANE_CALL_PATH
+from harness.mcp.mcp_address import DEV_PORT_AFTER_STABLE, LaneReply, McpAddress, SentCall
 from harness.mcp.mcp_server import HttpEndpoints, McpHost
 from harness.mcp.server_lanes import ServerLanes
 

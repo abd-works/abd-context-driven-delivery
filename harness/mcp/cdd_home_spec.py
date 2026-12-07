@@ -2,6 +2,7 @@
 server runs."""
 
 import json
+from types import SimpleNamespace
 import shutil
 import sys
 import tempfile
@@ -18,6 +19,7 @@ from harness.installation.repository_toolsets import RepositoryToolsets
 from harness.mcp.cdd_home import CddHome, RuntimeNotInstalled, RuntimeRecordUnreadable
 from harness.mcp.claude_marketplace import ClaudeMarketplace
 from harness.mcp.cdd_home_checkout_examples import BOARD_MOD, QUEUE_MOD, checkout_with_board_mod
+from harness.mcp.runtime_build import BuildNotChecked
 from harness.mcp.server_lanes import ServerLanes
 
 def _plugin_names(home: CddHome) -> list[str]:
@@ -182,7 +184,7 @@ with description("a cdd home's server environment") as self:
 def _pinned_from(home: CddHome, worktree: Path) -> None:
     """A runtime record as a pin from worktree leaves it, on the branch feature-x."""
     home.folder.mkdir(parents=True, exist_ok=True)
-    record = {"source": str(home.pinned_checkout), "mode": CddHome.PINNED, "worktree": str(worktree), "branch": "feature-x", "commit": "1b684af68"}
+    record = {"source": str(home.folder / "runtime-1b684af68"), "mode": CddHome.PINNED, "worktree": str(worktree), "branch": "feature-x", "commit": "1b684af68"}
     home.runtime_record.write_text(json.dumps(record), encoding="utf-8")
 
 
@@ -228,3 +230,50 @@ with description("a lane's served feature") as self:
         with it("should be left as it is, since the stable lane runs main"):
             self.stable.return_to_main_when_feature_gone()
             expect(self.stable.is_installed).to(equal(True))
+
+
+def _build(home: CddHome, checkout: Path, is_checked: bool) -> SimpleNamespace:
+    """A build of checkout's commit as the lane holds it: checked, with its folder written, or never checked. Building
+    and checking one runs git and a Python of its own, which cdd_home_pin_heavy_spec does on real code."""
+    folder = home.folder / "runtime-1b684af68c0f"
+    if is_checked:
+        folder.mkdir(parents=True)
+
+    def require_checked() -> None:
+        if not is_checked:
+            raise BuildNotChecked(folder)
+
+    return SimpleNamespace(checkout=checkout, folder=folder, commit="1b684af68c0ffee", require_checked=require_checked)
+
+
+with description("a lane switched to a build") as self:
+    with before.each:
+        self.root = Path(tempfile.mkdtemp(prefix="cdd-home-"))
+        self.home = CddHome(self.root / ".cdd")
+        self.checkout = checkout_with_board_mod(self.root)
+        self.home.serve_from(self.checkout)
+        self.record = self.home.runtime_record.read_text(encoding="utf-8")
+
+    with after.each:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with context("that was checked"):
+        with before.each:
+            self.home.switch_to(_build(self.home, self.checkout, is_checked=True))
+
+        with it("should serve the build's folder"):
+            expect(self.home.source).to(equal(self.home.folder / "runtime-1b684af68c0f"))
+
+        with it("should record the build's commit"):
+            expect(json.loads(self.home.runtime_record.read_text(encoding="utf-8"))["commit"]).to(equal("1b684af68c0ffee"))
+
+    with context("that was never checked"):
+        with it("should refuse it"):
+            expect(lambda: self.home.switch_to(_build(self.home, self.checkout, is_checked=False))).to(raise_error(BuildNotChecked))
+
+        with it("should leave the lane's runtime record as it was"):
+            try:
+                self.home.switch_to(_build(self.home, self.checkout, is_checked=False))
+            except BuildNotChecked:
+                pass
+            expect(self.home.runtime_record.read_text(encoding="utf-8")).to(equal(self.record))

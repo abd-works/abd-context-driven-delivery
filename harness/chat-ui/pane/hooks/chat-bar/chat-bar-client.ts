@@ -8,7 +8,7 @@ import type { TicketData } from '@cdd/space/kanban/ticket'
 import type { ChatBarJson } from '../../types'
 import { showFailure, shownAsFailure } from '../error-display/failure-client'
 import { reasonOf } from '../shared/reason'
-import { callTool } from '../shared/cdd-tool'
+import { callTool, NO_TOOL } from '../shared/cdd-tool'
 import { debugCommandOf } from '../shared/debug-command'
 import type { FormatGroupData, GuidanceSelectionData } from '@cdd/space/session/session'
 
@@ -264,8 +264,18 @@ export async function refreshChatBar($: EngineInterface): Promise<void> {
       $.clock.after(RESTARTING_READ_MILLISECONDS, () => void refreshChatBar($))
       return
     }
-    await update($, chatBar, json => ({ ...json, problem: reasonOf(failure), isRestarting: false }))
+    await update($, chatBar, json => ({ ...json, problem: problemOf(failure), isRestarting: false }))
   }
+}
+
+// What only the person can do when neither cdd server in the chat holds a tool: the plugin's server can stay connected
+// holding no tools, which the agent's reconnect refuses and /reload-plugins does not dial again (chat a2fe5559).
+export const PERSON_RECONNECTS = 'in /mcp, click Clear authentication, then Reconnect, on plugin:cdd:cdd'
+
+// Why the board did not answer, with what the person can do when no cdd server in the chat holds the tool.
+function problemOf(failure: unknown): string {
+  const reason = reasonOf(failure)
+  return reason.includes(NO_TOOL) ? `${reason}; ${PERSON_RECONNECTS}` : reason
 }
 
 // The refusal the cdd server answers while it waits to restart, and how long the bar waits before reading again.
@@ -329,10 +339,10 @@ export async function restartServer($: EngineInterface): Promise<void> {
 }
 
 // What Fix on a board that did not answer sends: the chat bar reads the board from the cdd MCP server, which runs a
-// pinned copy of CDD, so most of these failures are a server or install older than the CDD checkout.
+// build of one commit of CDD, so most of these failures are a server or install older than the CDD checkout.
 export const BOARD_PROBLEM_STEPS = [
-  'Context: the chat bar reads the session board from the cdd MCP server. That server runs a pinned copy of the CDD '
-    + 'repository at ~/.cdd/runtime, and ~/.cdd/runtime.json names its commit. This chat reaches it through its cdd entry '
+  'Context: the chat bar reads the session board from the cdd MCP server. That server runs a build of one commit of the CDD '
+    + 'repository at ~/.cdd/runtime-<commit>, and ~/.cdd/runtime.json names it and its commit. This chat reaches it through its cdd entry '
     + '(.mcp.json and ~/.claude.json), whose header helper names the chat\'s project and Claude Code process. Read '
     + 'harness/mcp/.context/module-context.md and harness/installation/.context/module-context.md in the CDD checkout first.',
   'Check versions: in the CDD checkout, git fetch, then compare the commit in ~/.cdd/runtime.json with HEAD of the '
@@ -345,8 +355,8 @@ export const BOARD_PROBLEM_STEPS = [
     + 'fails, follow "When install fails" in harness/installation/installer.md: log it in the open session\'s '
     + '.sessions/{session}/install-failures.md, run /harness-diagnostics-agent-tools-diagnostics with the error, and '
     + 'update the themes in .sessions/_backlog/install-failure-themes.md.',
-  'Ask me to run /reload-plugins, so this chat loads the new cdd entry and header helper, then check that the chat bar '
-    + 'reads the board again.',
+  `Ask me to reconnect this chat to cdd myself, since /reload-plugins does not dial a plugin's server again: `
+    + `${PERSON_RECONNECTS}. Then check that the chat bar reads the board again.`,
   'If the cause is a bug in CDD rather than an older server or install, run /space-session-debug-session choice=fix with '
     + 'this failure as its details: it fixes the bug in a sub-agent and pushes the fix to main where you can push there, '
     + 'or opens a pull request to the CDD repository where you cannot.',
@@ -370,7 +380,8 @@ export const RECONNECT_STEPS = [
     + 'and check its status again at the start of the next one.',
   'When plugin:cdd:cdd is not listed at all, or the reconnect fails, run python scripts/install.py --ide Claude from the '
     + 'CDD checkout, which writes the cdd plugin again and starts the server when it is down, then reconnect as in step 1.',
-  'Ask me to run /reload-plugins only when both of those leave the chat without cdd.',
+  `When plugin:cdd:cdd is listed as connected, reconnect_session_connector refuses it, and /reload-plugins does not dial a `
+    + `plugin's server again: stop, and ask me to do it myself: ${PERSON_RECONNECTS}.`,
 ]
 
 export function reconnectPrompt(shown: string): string {
@@ -380,16 +391,14 @@ export function reconnectPrompt(shown: string): string {
     + `If the board still does not answer after that, find its cause and fix it:\n${diagnose}\n\nThen tell me what was wrong and what you changed.`
 }
 
-// A board that stays unanswered sends the chat the reconnect steps at most once every ten minutes, whatever reads work in
-// between: a server that answers some reads and not others would otherwise be asked after every turn, each prompt's own
-// turn ending on a failed read and asking again, so the chat would run reconnect turns one after another, never stopping.
-const RECONNECT_QUIET_MILLISECONDS = 10 * 60 * 1000
-
+// A board that stays unanswered sends the chat the reconnect steps once in the chat, whatever reads work in between: a
+// server that answers some reads and not others would otherwise be asked after every turn, each prompt's own turn ending
+// on a failed read and asking again, and a plugin server the agent cannot reconnect would have it try every few minutes.
+// The bar's line keeps saying what the person can do.
 export async function askChatToReconnect($: EngineInterface): Promise<void> {
   const { problem, askedToReconnectAt } = await read($, chatBar)
-  const now = Date.now()
-  if (problem === null || (askedToReconnectAt !== null && now - askedToReconnectAt < RECONNECT_QUIET_MILLISECONDS)) return
-  await update($, chatBar, json => ({ ...json, askedToReconnectAt: now }))
+  if (problem === null || askedToReconnectAt !== null) return
+  await update($, chatBar, json => ({ ...json, askedToReconnectAt: Date.now() }))
   await $.prompt.submit({ text: reconnectPrompt(`The board did not answer: ${problem}`), asUser: true })
 }
 
