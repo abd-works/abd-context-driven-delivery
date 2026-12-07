@@ -127,8 +127,9 @@
     }
   },
   "guidance": {
-    "version": 32,
+    "version": 33,
     "stages": [
+      "specification",
       "implementation"
     ]
   },
