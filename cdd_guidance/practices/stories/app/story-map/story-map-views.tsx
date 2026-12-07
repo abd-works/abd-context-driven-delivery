@@ -639,8 +639,8 @@ function dropIndicatorClass(dropEdge: DropEdge | null, listKey: string, nodeId: 
 // grid-column template so a Story's card sits in the same horizontal slot in
 // every row it can appear in (spine or any increment), and SubEpic/Epic lanes
 // span exactly the accumulated width of their leaf Story columns.
-// SubEpicModel has no nested sub_epics — all SubEpics under one Epic render
-// in a single row, side by side (not staggered into two rows).
+// A SubEpic can hold SubEpics of its own: it spans their columns, and they are
+// drawn in the row under it, one row of SubEpics for each level of nesting.
 // ---------------------------------------------------------------------------
 
 interface ColumnLayout {
@@ -648,6 +648,8 @@ interface ColumnLayout {
   subEpicCols: Map<string, { start: number; span: number }>;
   storyCol: Map<string, number>;
   totalCols: number;
+  // The rows of SubEpics drawn: one, plus one for each level a SubEpic is nested under another.
+  subEpicRows: number;
 }
 
 // The first column holds the buttons at the left of the epic and sub-epic rows, so the map's nodes start in the second.
@@ -661,7 +663,7 @@ const EMPTY_PARENT_COLUMNS = 2;
  *  SubEpic and Epic spanning the columns of its Stories. */
 class ColumnLayoutBuilder {
   // every column is card-width
-  private readonly layout: ColumnLayout = { epicCols: new Map(), subEpicCols: new Map(), storyCol: new Map(), totalCols: 1 };
+  private readonly layout: ColumnLayout = { epicCols: new Map(), subEpicCols: new Map(), storyCol: new Map(), totalCols: 1, subEpicRows: 1 };
   private col = FIRST_NODE_COLUMN;
 
   constructor(private readonly epics: EpicOnPage[], private readonly preview: DragPreview, private readonly folded: ReadonlySet<string>) {}
@@ -685,18 +687,38 @@ class ColumnLayoutBuilder {
     const epicStart = this.col;
     const subEpicsById = new Map(this.epics.flatMap((e) => e.lanes.map((s) => [s.id, s] as const)));
     const displaySubIds = computeDisplayIds(epic.lanes.map((s) => s.id), { listKey: epic.id, kind: 'sub-epic' }, this.preview);
-    for (const subId of displaySubIds) this.layOutSubEpic(subEpicsById.get(subId)!);
+    const lanes = displaySubIds.map((subId) => subEpicsById.get(subId)!);
+    const hidden = new Set<string>();
+    for (const sub of lanes) if (!hidden.has(sub.id)) this.layOutSubEpic(sub, hidden);
+    this.spanNestedSubEpics(lanes);
     if (displaySubIds.length === 0) this.col += EMPTY_PARENT_COLUMNS;
     this.layout.epicCols.set(epic.id, { start: epicStart, span: this.col - epicStart });
   }
 
-  private layOutSubEpic(sub: EpicOnPage): void {
-    if (this.layOutFolded(this.layout.subEpicCols, sub.id)) return;
+  // A SubEpic's own Stories take its first columns; one holding SubEpics reserves no empty columns, since they follow
+  // it. A folded one hides every SubEpic under it, recorded in hidden.
+  private layOutSubEpic(sub: EpicOnPage, hidden: Set<string>): void {
+    this.layout.subEpicRows = Math.max(this.layout.subEpicRows, sub.depth);
+    if (this.layOutFolded(this.layout.subEpicCols, sub.id)) {
+      for (const nested of sub.lanes) hidden.add(nested.id);
+      return;
+    }
     const subStart = this.col;
     const displayStoryIds = computeDisplayIds(sub.stories.map((s) => s.id), { listKey: sub.id, kind: 'story' }, this.preview);
-    if (displayStoryIds.length === 0) this.col += EMPTY_PARENT_COLUMNS;
+    if (displayStoryIds.length === 0 && sub.epics.length === 0) this.col += EMPTY_PARENT_COLUMNS;
     displayStoryIds.forEach((sid) => { this.layout.storyCol.set(sid, this.col); this.col += 1; });
     this.layout.subEpicCols.set(sub.id, { start: subStart, span: this.col - subStart });
+  }
+
+  // Each unfolded SubEpic holding SubEpics spans them too: the lanes come parent first, so going from the last, every
+  // SubEpic is spanned before the one holding it. An epic's lane of its own stories spans only those.
+  private spanNestedSubEpics(lanes: EpicOnPage[]): void {
+    for (const sub of [...lanes].reverse()) {
+      const at = this.layout.subEpicCols.get(sub.id);
+      if (!at || sub.depth === 0 || this.folded.has(sub.id)) continue;
+      const ends = sub.epics.map((nested) => this.layout.subEpicCols.get(nested.id)).flatMap((nested) => (nested ? [nested.start + nested.span] : []));
+      this.layout.subEpicCols.set(sub.id, { start: at.start, span: Math.max(at.start + at.span, ...ends) - at.start });
+    }
   }
 }
 
@@ -998,7 +1020,7 @@ export function StoryHierarchyView({
     return drop.unsaved ? ' unsaved-move' : ' saving-move';
   };
   const layout = computeColumnLayout(epics, dragVisuals, folded);
-  const { epicCols, subEpicCols, storyCol, totalCols } = layout;
+  const { epicCols, subEpicCols, storyCol, totalCols, subEpicRows } = layout;
   const gridCols = colTemplate(layout, widths);
   // A story's cell, in the spine or an increment: at its column, cut off when titles are hugged or its column was
   // sized, with the handle that sizes it.
@@ -1017,13 +1039,17 @@ export function StoryHierarchyView({
   // Grid row constants — keep in sync with test assertions
   const ROW_EPICS = 1;
   const ROW_SUB_EPICS = 2;
+  // A sub-epic nested under another is drawn in the row under it, so each level of nesting after the first moves every
+  // row below the sub-epics down by one.
+  const nestedRows = subEpicRows - 1;
+  const subEpicRowOf = (sub: EpicOnPage) => ROW_SUB_EPICS + Math.max(0, sub.depth - 1);
   // In Increment View the stories no increment delivers are the Unassigned increment: its name bar on row 3, its
   // cards on row 4 under it, as every increment's cards stand under its name bar.
-  const ROW_UNASSIGNED_LABEL = 3;
-  const ROW_SPINE = showIncrements ? 4 : 3;
-  const incLabelRow = (i: number) => 5 + 2 * i;
-  const incCardsRow = (i: number) => 5 + 2 * i + 1;
-  const incAddRow   = (n: number) => 5 + 2 * n;
+  const ROW_UNASSIGNED_LABEL = 3 + nestedRows;
+  const ROW_SPINE = (showIncrements ? 4 : 3) + nestedRows;
+  const incLabelRow = (i: number) => 5 + nestedRows + 2 * i;
+  const incCardsRow = (i: number) => 5 + nestedRows + 2 * i + 1;
+  const incAddRow   = (n: number) => 5 + nestedRows + 2 * n;
 
   /** Render a StoryCard with all callbacks wired — used in both spine and increment rows.
    *  Pass `isFirst=true` for the first story in a sub-epic group to show the prepend + button. */
@@ -1195,7 +1221,8 @@ export function StoryHierarchyView({
      *
      * Rows are placed via explicit gridRow indices:
      *   1 → Epic lanes
-     *   2 → SubEpic lanes
+     *   2 → SubEpic lanes; a SubEpic nested under another in the row under it, and every
+     *       row below moved down by one for each such level
      *   3 → Spine story cards; in Increment View, the Unassigned increment's label
      *   4 → in Increment View, the Unassigned increment's story cards
      *   5 + 2*i   → Increment i label (spans all columns)
@@ -1333,11 +1360,11 @@ export function StoryHierarchyView({
             <div
               key={sub.id}
               className={
-                `sub-epic-lane${dropIndicatorClass(dropEdge, epic.id, sub.id)}` +
+                `sub-epic-lane${sub.depth > 1 ? ' nested-sub-epic-lane' : ''}${dropIndicatorClass(dropEdge, epic.id, sub.id)}` +
                 draggedClass('sub-epic', sub.id) +
                 (folded.has(sub.id) ? ' folded' : '') + (widths.has(sub.id) ? ' sized' : '')
               }
-              style={{ gridRow: ROW_SUB_EPICS, gridColumn: `${at.start} / span ${at.span}` }}
+              style={{ gridRow: subEpicRowOf(sub), gridColumn: `${at.start} / span ${at.span}` }}
               onClick={() => onNodeClick(sub.id)}
               onDoubleClick={focusNameFieldOnDoubleClick}
               {...subEpicDragHandlers}
@@ -1421,6 +1448,8 @@ export function StoryHierarchyView({
           const subAt = subEpicCols.get(sub.id);
           if (!subAt) return [];
           const displayStoryIds = computeDisplayIds(sub.stories.map((s) => s.id), { listKey: sub.id, kind: 'story' }, dragVisuals);
+          // A sub-epic holding sub-epics spans their stories, so it has no empty place of its own to drop one.
+          if (displayStoryIds.length === 0 && sub.epics.length > 0) return [];
           if (displayStoryIds.length === 0) {
             return [
               // Same reasoning as the empty-Epic dropzone above — the "+" button stays

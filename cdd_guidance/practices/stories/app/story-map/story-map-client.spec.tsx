@@ -1443,3 +1443,56 @@ describe('a node added on the page that is still saving', () => {
     expect(rowsOf(client)[0]!.stories.map(each => each.name)).toEqual(['Open Story UI Side Panel From Chat Bar', 'Trace Story Through Artifacts'])
   })
 })
+
+// A sub-epic can hold sub-epics of its own, as Steer Ticket Sessions holds Open Ticket Sessions and the rest: the page
+// draws it spanning them, with them in the row under it and their stories under them.
+describe('a sub-epic holding sub-epics on the page', () => {
+  const STEER = 'Steer Ticket Sessions'
+  const OPEN = 'Open Ticket Sessions'
+  const CLOSE = 'Close And Hand Off Ticket Sessions'
+  const NESTED: StoryMapData = {
+    ...CHECKOUT_FLOW,
+    epics: [{
+      ...CHECKOUT_FLOW.epics[0]!,
+      epics: [{
+        ...node(SUB_EPIC, STEER, 'Epic'),
+        stories: [],
+        epics: [
+          { ...node('ep-open001', OPEN, 'Epic'), epics: [], stories: [story(OPEN_STORY_UI, 'Open Story UI Side Panel From Chat Bar'), story('st-choose1', 'Choose Ticket Workpath')] },
+          { ...node('ep-close01', CLOSE, 'Epic'), epics: [], stories: [story(TRACE_STORY, 'Trace Story Through Artifacts')] },
+        ],
+      }],
+    }],
+  }
+  // Where a node's lane or card is drawn on the page's grid: its row, and the first column and how many it spans.
+  const placeOf = (element: HTMLElement) => {
+    const [start, span] = element.style.gridColumn.split('/').map(part => Number.parseInt(part.replace('span', '')))
+    return { row: Number(element.style.gridRow), start, span: span ?? 1 }
+  }
+  const laneOf = (name: string) => placeOf(screen.getByDisplayValue(name).closest('.sub-epic-lane') as HTMLElement)
+  const cardOf = (name: string) => placeOf(screen.getAllByText(name)[0]!.closest('.story-cell') as HTMLElement)
+  const opened = async () => { await openedPage({ '/show': NESTED }, CHAT) }
+
+  it('should draw its sub-epics in the row under it', async () => {
+    await opened()
+    expect([laneOf(OPEN).row, laneOf(CLOSE).row]).toEqual([laneOf(STEER).row + 1, laneOf(STEER).row + 1])
+  })
+
+  it('should span the columns of its sub-epics', async () => {
+    await opened()
+    expect(laneOf(STEER)).toEqual({ row: laneOf(STEER).row, start: laneOf(OPEN).start, span: laneOf(OPEN).span + laneOf(CLOSE).span })
+  })
+
+  it('should draw the stories of its sub-epics in the story row under them', async () => {
+    await opened()
+    expect(cardOf('Trace Story Through Artifacts').row).toBe(laneOf(CLOSE).row + 1)
+  })
+
+  describe('with it folded sideways', () => {
+    it('should hide its sub-epics and their stories', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: `Fold sub-epic ${STEER}` }))
+      expect([screen.queryAllByDisplayValue(OPEN), screen.queryAllByText('Trace Story Through Artifacts')]).toEqual([[], []])
+    })
+  })
+})
