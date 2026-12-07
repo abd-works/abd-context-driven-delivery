@@ -334,9 +334,12 @@ class OpenedStoryMap:
         the map as it then holds it. A story's
         scenarios file is left as it was: what a person wrote of the story there is theirs to keep or delete. Saved as
         any other edit (``save``) when the file is not markdown, a part of the map carries no identity yet, the file with
-        the lines taken out does not read as the map edited, or the thin slice does not write an increment once."""
+        the lines taken out does not read as the map edited, or the thin slice does not write an increment once. An
+        increment is written in the thin slice alone (``save_sliced``)."""
         if self.refusal:
             raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+        if removed in self._story_map.increments:
+            return self.save_sliced()
         with self._edits:
             self._refuse_when_changed_since_shown()
             lines = MovedLines(self._text_now())
@@ -387,6 +390,34 @@ class OpenedStoryMap:
                 written.save(self._path, self.own_format, Rendered(self.own_format, added_text), as_read=True)
                 self._drawn(taken, NodeChanges(self._parts_shown, self._story_map), written)
                 self._read_changed(written, lines, lambda in_graph: in_graph.added(added.identity, under, self._stories))
+            except StoryMapEditRefused:
+                written.put_back()
+                raise
+            return self._story_map
+
+    def save_sliced(self) -> StoryMap:
+        """Save an edit made on the map last shown that changes its increments alone, such as an increment added or
+        removed, by writing only the thin slice beside the file, merged into it as another call may have left it, and
+        drawing the drawings chosen beside the file again; the session's knowledge graph reads only the thin slice again,
+        onto the story nodes it holds, rather than the map and every story file with it, and answers the map as it then
+        holds it. Refused, putting it back, when the map read then does not hold the map edited. Saved as any other edit
+        (``save``) when the file keeps no thin slice or a part of the map carries no identity yet."""
+        if self.refusal:
+            raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+        with self._edits:
+            self._refuse_when_changed_since_shown()
+            taken = self._as_read(self._story_map)
+            if self._unsaved or taken.slicing is None or not self.keeps_increments:
+                return self.save()
+            changes = NodeChanges(self._parts_shown, self._story_map)
+            changes.made_on_increments(self._story_map)
+            path = taken.slicing.path
+            written = FilesWritten()
+            try:
+                written.save(path, Format("markdown"), Rendered(Format("markdown"), self._slice_merged(path, taken.slicing.text(taken.increments))), as_read=True)
+                self._drawn(taken, changes, written)
+                self._session.session_graph.read_again(written.paths)
+                self._refuse_unless_read_back()
             except StoryMapEditRefused:
                 written.put_back()
                 raise
@@ -802,6 +833,9 @@ class UnopenedStoryMap:
         raise StoryMapEditRefused(self._story_map, "save", self.refusal)
 
     def save_removed(self, removed: StoryNode) -> StoryMap:
+        raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+
+    def save_sliced(self) -> StoryMap:
         raise StoryMapEditRefused(self._story_map, "save", self.refusal)
 
     def save_added(self, added: StoryNode, parent: StoryNode) -> StoryMap:

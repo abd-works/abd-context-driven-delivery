@@ -1604,7 +1604,7 @@ class StoryMap(StoryNode, MintedIdentities, FormatAdapter):
         if not self.opened.keeps_increments:
             raise StoryMapEditRefused(self, "new_increment", f"{self.file} keeps no increments")
         self.increments.append(self.increment_class(name, len(self.increments) + 1))
-        return self.opened.save()
+        return self.opened.save_sliced()
 
     @property
     @data_field(reference=True)

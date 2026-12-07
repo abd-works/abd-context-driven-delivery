@@ -1250,6 +1250,40 @@ with description("a story map edited through its tools") as self:
             with it("should answer the map with the new epic last"):
                 expect(self.shown["epics"][-1]["name"]).to(equal("Retire Old Boards"))
 
+        with context("with an increment added"):
+            with before.all:
+                self.project = _snapshot_project()
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.adding = _failure(lambda: setattr(self, "shown", self.project.call("story-map.new_increment", file=MAP_FILE, name="Retire Old Boards")))
+
+            with it("should save the new increment"):
+                _again(self.adding)
+
+            with it("should leave the story map file as it was"):
+                expect(self.project.text(MAP_FILE)).to(equal(self.project.written))
+
+            with it("should add only the increment's lines to the thin slice"):
+                removed, added = _changed(self.project.sliced, self.project.text(THIN_SLICE_FILE))
+                expect((removed, [line for line in added if line.startswith("#")])).to(equal(([], ["### Increment 18: Retire Old Boards"])))
+
+            with it("should read only the thin slice into the knowledge graph again"):
+                expect([[path.name for path in call.args[1]] for call in self.read_again.call_args_list]).to(equal([["thin-slice.md"]]))
+
+        with context("with an increment removed"):
+            with before.all:
+                self.project = _snapshot_project()
+                self.removing = _failure(lambda: setattr(self, "shown", self.project.call("increment.remove", **self.project.named("Maybe Later"))))
+
+            with it("should save the removal"):
+                _again(self.removing)
+
+            with it("should leave the story map file as it was"):
+                expect(self.project.text(MAP_FILE)).to(equal(self.project.written))
+
+            with it("should take only the increment's lines out of the thin slice"):
+                removed, added = _changed(self.project.sliced, self.project.text(THIN_SLICE_FILE))
+                expect(([line for line in removed if line.startswith("#")], added)).to(equal((["### Increment 17: Maybe Later"], [])))
+
         with context("with a sub-epic removed"):
             with before.all:
                 self.project = _snapshot_project()
