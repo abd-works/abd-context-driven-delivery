@@ -1,0 +1,7 @@
+{
+  "name": "decouple-uis",
+  "title": "Decouple UIs",
+  "scope": "slice",
+  "parent": "graph-fixes",
+  "pulled_out": false
+}
