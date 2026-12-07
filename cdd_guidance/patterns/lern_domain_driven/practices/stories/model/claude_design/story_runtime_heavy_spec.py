@@ -52,6 +52,28 @@ shareStory('Place Order', () => {  // id:st-plcord
       () => ({ credentials: { email: 'sam@example.com' } }));
     then('the credentials are registered', () => {});
   });
+  ['Ace', 'Atlas'].forEach((plan) => {
+    scenario(`Customer orders ${plan}`, ({ when, then }) => {  // id:sc-ordpln
+      when(`the customer orders ${plan}`, () => { ctx.order = { plan }; });
+      then('the order holds the plan', () => {});
+    });
+  });
+  scenario('Customer places an order', ({ given, then }) => {  // id:sc-plcor2
+    given('the Atlas plan is in the catalog', () => { (ctx.planRepository as any).save({ name: 'Atlas' }); });
+    then('the catalog holds the Atlas plan', () => {});
+  });
+});
+"""
+
+# Another story written with the same name, registered after the first: the bundle plays a story by its identity.
+SAME_NAMED_STORY = """
+import { scenario, shareStory } from '../../test-utils/story-test/story-test';
+
+shareStory('Place Order', () => {  // id:st-plcor2
+  scenario('Customer cancels an order', ({ given, then }) => {  // id:sc-cancel
+    given('nothing is ordered', () => {});
+    then('nothing is cancelled', () => {});
+  });
 });
 """
 
@@ -73,8 +95,13 @@ const fixtures = sandbox.CanvasFixtures;
   const entered = { credentials: fixtures.bindings().credentials ?? null, registered: fixtures.bindings().registered ?? null };
   await fixtures.load(story, 'sc-regcrd', 1);
   const applied = fixtures.bindings().registered ?? null;
+  await fixtures.load(story, 'sc-ordpln', 1, 1);
+  const rowOrder = fixtures.bindings().order;
+  const sameName = (await fixtures.load(story, 'sc-plcor2', 0)).planRepository.all();
+  let unknownRow = null;
+  try { await fixtures.load(story, 'sc-ordpln', 0, 2); } catch (problem) { unknownRow = problem.message; }
   console.log(JSON.stringify({ scenarios: fixtures.scenarios(story), actions: fixtures.actions(story, scenario),
-    before, beforeOrder, after, afterOrder, entered, applied }));
+    before, beforeOrder, after, afterOrder, entered, applied, rowOrder, sameName, unknownRow }));
 })();
 """
 
@@ -174,6 +201,7 @@ with description("the LERN story runtime bundled into canvas fixtures") as self:
         write(root, "test-utils/story-test/story-test.ts", StoryRuntimeContract.template().read_text(encoding="utf-8"))
         write(root, "test-utils/story-test/repositories.ts", REPOSITORIES)
         write(root, "tests/order/order.story.shared.ts", SHARED_STORY)
+        write(root, "tests/order2/order_again.story.shared.ts", SAME_NAMED_STORY)
         bundle = LernCanvasFixtures(root).build(["st-plcord"], root / "out" / "canvas-fixtures.js")
         run = subprocess.run(["node", "-e", RUN_BUNDLE, str(bundle)], capture_output=True, text=True, check=True)
         self.result = json.loads(run.stdout.strip().splitlines()[-1])
@@ -194,8 +222,8 @@ with description("the LERN story runtime bundled into canvas fixtures") as self:
 
     with context("a scenario with one Given and one When"):
         with it("lists each scenario by the identity its call carries, and the scenario's one action"):
-            expect(self.result["scenarios"]).to(equal([{"id": "sc-plcord", "name": "Customer places an order", "row": -1},
-                                                       {"id": "sc-regcrd", "name": "Customer registers credentials", "row": -1}]))
+            expect(self.result["scenarios"][:2]).to(equal([{"id": "sc-plcord", "name": "Customer places an order", "row": -1},
+                                                           {"id": "sc-regcrd", "name": "Customer registers credentials", "row": -1}]))
             expect(self.result["actions"]).to(equal(1))
 
         with it("replays the Givens alone before the action"):
@@ -206,6 +234,24 @@ with description("the LERN story runtime bundled into canvas fixtures") as self:
             expect(self.result["after"]).to(equal([{"name": "Ace"}]))
             expect(self.result["afterOrder"]).to(equal({"plan": "Ace"}))
 
+    with context("an outline whose one call runs a row for each plan"):
+        with it("lists each row by the outline's identity and the row's place"):
+            expect(self.result["scenarios"][2:4]).to(equal([{"id": "sc-ordpln", "name": "Customer orders Ace", "row": 0},
+                                                            {"id": "sc-ordpln", "name": "Customer orders Atlas", "row": 1}]))
+
+        with it("loads the row at the place it is asked for"):
+            expect(self.result["rowOrder"]).to(equal({"plan": "Atlas"}))
+
+        with it("refuses a row the outline did not run, naming it"):
+            expect(self.result["unknownRow"]).to(equal("Canvas fixtures: no scenario sc-ordpln row 2 in story st-plcord"))
+
+    with context("two scenarios written with the same name, each with its own identity"):
+        with it("lists the second by its own identity"):
+            expect(self.result["scenarios"][4]).to(equal({"id": "sc-plcor2", "name": "Customer places an order", "row": -1}))
+
+        with it("loads the second's own Givens, not the first's"):
+            expect(self.result["sameName"]).to(equal([{"name": "Atlas"}]))
+
     with context("a When that names what the Customer enters"):
         with it("binds what it enters before the When runs, so the When's screen shows it"):
             expect(self.result["entered"]).to(equal({"credentials": {"email": "sam@example.com"}, "registered": None}))
@@ -215,13 +261,16 @@ with description("the LERN story runtime bundled into canvas fixtures") as self:
 
     with context("a scenario's Thens run by the test build, with a real expect"):
         with it("passes a Then whose assertion holds"):
-            expect(self.tests["thens"][0]).to(equal({"step": "Then the order holds the Ace plan", "passed": True, "message": ""}))
+            expect(self.tests["thens"][0]).to(equal({"step": "Then the order holds the Ace plan", "place": 3, "passed": True, "message": ""}))
+
+        with it("answers each Then with its place among the scenario's steps, counted from 1, which finds its step"):
+            expect([then["place"] for then in self.tests["thens"]]).to(equal([3, 4, 5]))
 
         with it("runs each Then from empty repositories, after the Givens and the Whens before it"):
             expect(self.tests["thens"][1]["passed"]).to(equal(True))
 
         with it("fails a Then whose assertion does not hold, with the assertion's own message"):
-            expect(self.tests["thens"][2]).to(equal({"step": "And the order holds the Atlas plan", "passed": False,
+            expect(self.tests["thens"][2]).to(equal({"step": "And the order holds the Atlas plan", "place": 5, "passed": False,
                                                      "message": "expected { plan: 'Ace' } to deeply equal { plan: 'Atlas' }"}))
 
     with context("the screens' bundle, built with the no-op expect"):

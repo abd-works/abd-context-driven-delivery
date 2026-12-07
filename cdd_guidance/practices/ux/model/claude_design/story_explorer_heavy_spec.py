@@ -227,6 +227,21 @@ with description("a story explorer that a screen moves") as self:
         refused = subprocess.run(["node", "-e", _RUN, json.dumps([[_ADD_LINE, "Add one more line"]])], input=code, capture_output=True, text=True)
         expect(refused.stderr).to(contain('no scenario with the identity "Add one more line" in the story Add Line To Cart'))
 
+    with context("opened from a link that names its story and scenario by identity and its step by place"):
+        with it("should open at the step group holding that step"):
+            files = GraphCanvas.of(identified(_story_map()), _ux_map()).files()
+            code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
+            run = _RUN.replace("hash: ''", "hash: '#story=" + _ADD_LINE + "&scenario=" + _ONE_MORE + "&step=3'", 1)
+            answer = subprocess.run(["node", "-e", run, "[]"], input=code, capture_output=True, text=True, check=True)
+            expect(json.loads(answer.stdout)["step"]).to(equal("Then the cart holds Atlas and Ace"))
+
+        with it("should not open a story the link names by its name"):
+            files = GraphCanvas.of(identified(_story_map()), _ux_map()).files()
+            code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
+            run = _RUN.replace("hash: ''", "hash: '#story=Add%20Line%20To%20Cart&scenario=Add%20one%20more%20line&step=3'", 1)
+            answer = subprocess.run(["node", "-e", run, "[]"], input=code, capture_output=True, text=True, check=True)
+            expect(json.loads(answer.stdout)["step"].startswith("Given")).to(equal(True))
+
     with context("whose outline's example rows run as '<outline>: <row>'"):
         with it("should list each row under the outline, so the screen loads that row's fixture"):
             run = _RUN.replace("const explorer = new Component();", "globalThis.CanvasFixtures = { scenarios: () => " + _rows_of(_ONE_MORE, "Add one more line: Ace", "Add one more line: Atlas") + " };\nconst explorer = new Component();").replace(
@@ -247,6 +262,16 @@ with description("a story explorer that a screen moves") as self:
             code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
             answer = subprocess.run(["node", "-e", run, json.dumps([[_ADD_LINE, _ONE_MORE, 1]])], input=code, capture_output=True, text=True, check=True)
             expect(json.loads(answer.stdout)).to(equal("Add one more line: Atlas"))
+
+    with context("whose outline ran two rows under one name"):
+        with it("should keep the row a screen picks by its place, not by the name it ran under"):
+            run = _RUN.replace("const explorer = new Component();", "globalThis.CanvasFixtures = { scenarios: () => " + _rows_of(_ONE_MORE, "Add one more line", "Add one more line") + " };\nconst explorer = new Component();").replace(
+                "console.log(JSON.stringify({ step: shown.stepText, index: shown.stepIndex }));",
+                "console.log(JSON.stringify({ row: shown.row, on: shown.rows.filter((row) => row.is_example).map((row) => / sm-step-on/.test(row.cls)) }));")
+            files = GraphCanvas.of(identified(_story_map()), _ux_map()).files()
+            code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
+            answer = subprocess.run(["node", "-e", run, json.dumps([[_ADD_LINE, _ONE_MORE, 1]])], input=code, capture_output=True, text=True, check=True)
+            expect(json.loads(answer.stdout)).to(equal({"row": 1, "on": [False, True]}))
 
     with context("whose scenario has two actions, each with its outcome"):
         with before.each:
@@ -523,7 +548,9 @@ const code = require('fs').readFileSync(0, 'utf8');
 const mode = process.argv[1];
 const document = { createElement() { return {}; }, head: { appendChild(script) { setTimeout(() => script.onerror(), 0); } } };
 const window = { location: { hash: '' }, localStorage: { getItem() { return null; } } };
-const then = { step: 'Then the cart holds Atlas and Ace', passed: mode === 'pass', message: mode === 'pass' ? '' : 'expected [ Atlas ] to deeply equal [ Atlas, Ace ]' };
+// The Then is the scenario's third step; the test build words it as the Given is worded, so only its place finds its
+// step group.
+const then = { step: 'Then the Customer has a cart with one Atlas line', place: 3, passed: mode === 'pass', message: mode === 'pass' ? '' : 'expected [ Atlas ] to deeply equal [ Atlas, Ace ]' };
 if (mode !== 'none') globalThis.CanvasTests = { test: async () => [then] };
 class DCLogic { constructor() { this.props = {}; this.state = null; } setState(next) { this.state = Object.assign({}, this.state || {}, next); } }
 const Component = new Function('DCLogic', 'window', 'document', code + '; return Component;')(DCLogic, window, document);
@@ -536,7 +563,7 @@ else (async () => {
   const rows = explorer.renderVals().rows;
   const scenario = rows.find((row) => row.is_scenario);
   console.log(JSON.stringify({ untested: untested.resultMark, story: rows.find((row) => row.is_story).resultMark,
-    scenario: [scenario.resultMark, scenario.resultTitle], checks: rows.filter((row) => row.checks.length).map((row) => [row.label, row.checks.map((check) => check.text)]) }));
+    scenario: [scenario.resultMark, scenario.resultTitle], kept: Object.keys(explorer.state.tests), checks: rows.filter((row) => row.checks.length).map((row) => [row.label, row.checks.map((check) => check.text)]) }));
 })();
 """
 
@@ -565,8 +592,11 @@ with description("a story explorer whose scenarios a reader tests") as self:
         with it("should mark its story passed"):
             expect(self.tested["story"]).to(equal("✓"))
 
-        with it("should show each Then passed under the step group that holds it"):
-            expect(self.tested["checks"]).to(equal([["Then the cart holds Atlas and Ace", ["✓ Then the cart holds Atlas and Ace"]]]))
+        with it("should show each Then passed under the step group that holds the step at its place, whatever its words"):
+            expect(self.tested["checks"]).to(equal([["Then the cart holds Atlas and Ace", ["✓ Then the Customer has a cart with one Atlas line"]]]))
+
+        with it("should keep the scenario's result by the scenario's identity"):
+            expect(self.tested["kept"]).to(equal([_ONE_MORE]))
 
     with context("that a reader tests, whose Then fails"):
         with before.all:
@@ -577,7 +607,7 @@ with description("a story explorer whose scenarios a reader tests") as self:
 
         with it("should show the failing Then with its assertion's message under its step group"):
             expect(self.tested["checks"]).to(equal([["Then the cart holds Atlas and Ace",
-                                                     ["✗ Then the cart holds Atlas and Ace: expected [ Atlas ] to deeply equal [ Atlas, Ace ]"]]]))
+                                                     ["✗ Then the Customer has a cart with one Atlas line: expected [ Atlas ] to deeply equal [ Atlas, Ace ]"]]]))
 
     with context("that a reader tests on a canvas with no test build"):
         with before.all:

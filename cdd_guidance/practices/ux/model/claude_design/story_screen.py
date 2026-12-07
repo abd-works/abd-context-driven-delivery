@@ -144,8 +144,9 @@ class PortedCanvasMarkup(ScreenMarkup):
 
 
 # The screen's own methods: what it takes from the fixture, the position for the step group on show, and the press that
-# moves the explorer on. An outline's example row runs as '<outline>: <row>', or as the outline's name with the row's
-# values in its placeholders, and takes the outline's positions, so a project keeps them once per outline.
+# moves the explorer on. Positions are kept by the scenario's identity, and an outline's example row that keeps
+# positions of its own by the outline's identity and the row's place ("<identity>/<place>"); any other row takes the
+# outline's, so a project keeps them once per outline.
 _OWN_METHODS = '''positions() {
 return __POSITIONS__;
 }
@@ -158,24 +159,19 @@ return { bound: Object.assign({}, bindings || {}), repositories: repositories ||
 paste(field) {
 return {};
 }
-outlineMatches(outline, name) {
-if (name.indexOf(outline + ': ') === 0) return true;
-if (outline.indexOf('${') < 0) return false;
-const pattern = outline.split(/\\$\\{[^}]*\\}/).map((part) => part.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')).join('.+?');
-return new RegExp('^' + pattern + '$').test(name);
-}
-positionsFor(name) {
+positionsFor(choice) {
+if (!choice) return null;
 const positions = this.positions();
-return positions[name] || positions[Object.keys(positions).filter((key) => this.outlineMatches(key, name)).sort((a, b) => b.length - a.length)[0]] || null;
+return positions[choice.id + '/' + choice.row] || positions[choice.id] || null;
 }
 shownPosition() {
-const groups = this.positionsFor(this.scenarioName());
+const groups = this.positionsFor(this.choice());
 if (!groups || !groups.length) return this.storyPosition();
 return groups[Math.min(Math.max(0, Number(this.props.stepIndex) || 0), groups.length - 1)];
 }
 advance(event) {
 const pressed = event && event.target && event.target.closest && event.target.closest('button, a');
-const groups = this.positionsFor(this.scenarioName()) || [];
+const groups = this.positionsFor(this.choice()) || [];
 if (!pressed || !this.props.go || (Number(this.props.stepIndex) || 0) >= groups.length - 1) return;
 const shown = this.choice();
 if (!shown) return;
@@ -204,8 +200,8 @@ advance: (event) => this.advance(event)"""
 @dataclass(frozen=True)
 class StoryScreen:
     """A story's prototype screen: *markup* from one of its sources, which reads every domain object the scenario
-    bound under its own name, and *positions*, for each scenario, one position per step group the explorer lists (an
-    outline's rows take the outline's), with *story_position* for a scenario that keeps none. *path* is the screen's
+    bound under its own name, and *positions*, by each scenario's identity, one position per step group the explorer
+    lists (an outline's row takes the outline's, unless it keeps its own under "<identity>/<place>"), with *story_position* for a scenario that keeps none. *path* is the screen's
     path for the dev seed paste; *artboard* its own canvas path, for the explorer's Edit link. *theme* is the one theme
     CDD draws every screen in (``data-theme`` on the screen's frame, and the markup's own theme setting), so a project
     names it once. *story_identity* is the identity of the story it shows, which the fixtures bundle loads its scenarios
@@ -245,7 +241,7 @@ class StoryScreen:
             head="\n".join(part for part in (self.markup.head, FIXTURES_SCRIPT) if part),
             root_class=self.root_class,
             body=body,
-            source=ScenarioSource(self.story, self.story_identity, next(iter(self.positions), ""), self.path),
+            source=ScenarioSource(self.story, self.story_identity, "", self.path),
             own_methods=own,
             vals=_VALS,
             width=self.width,

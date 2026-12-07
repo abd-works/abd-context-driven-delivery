@@ -186,13 +186,13 @@ with description("a production view mounted on the canvas, for real") as self:
         self.project = root / "canvas" / "project"
         self.bundle = MountedViewBundle(project_root=root, entry="packages/shop/canvas-views.tsx", folder="shop", namespace="Paradise")
         screen = StoryScreen(title="Order Plan", story="Order Plan", markup=MountedViewMarkup("OrderScreen", self.bundle),
-                             positions={"Order the Ace plan": [{}]})
+                             positions={"sc-ordace": [{}]})
         self.files = screen.markup.copy_files(self.project)
         self.bundled = screen.markup.bundled()
         write(self.project, "screens/order-plan.dc.html", screen.html)
         for slug, view in (("order-details", "OrderDetailsScreen"), ("stalled", "StalledScreen")):
             write(self.project, f"screens/{slug}.dc.html", StoryScreen(title="Order Plan", story="Order Plan", markup=MountedViewMarkup(view, self.bundle),
-                                                                       positions={"Order the Ace plan": [{}]}).html)
+                                                                       positions={"sc-ordace": [{}]}).html)
         write(self.project, "fixtures/canvas-fixtures.js", FIXTURES)
         self.script = (self.project / "ds" / "shop" / "shop.js").read_text(encoding="utf-8")
         # The stylesheet as esbuild writes it, its spacing taken out, so the checks read the rules alone.

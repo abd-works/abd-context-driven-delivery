@@ -84,8 +84,9 @@ class StoriesReading(PracticeReading):  # id:cl-b84syu
     types = StoryNodeTypes()
     # The scenario realizations beside the files one read read, looked for once for each read.
     _realizations: RealizationDocuments | None = None
-    # The model's headings the realizations link, with the graph's nodes by file worked out once for each read.
-    _headings: ModelHeadings | None = None
+    # The model's headings the realizations link, by the file each node was read from, built once for each read: each
+    # build resolves every node's file on disk, so building it for each scenario held the server for seconds.
+    _realization_headings: ModelHeadings | None = None
     rule_types = {
         "SubEpic": ("Epic", "StoryNode"),
         "Epic": ("StoryNode",),
@@ -263,7 +264,7 @@ class StoriesReading(PracticeReading):  # id:cl-b84syu
             self._read_increments(edited)
             return
         self._realizations = None
-        self._headings = None
+        self._realization_headings = None
         story_map = self._story_map()
         report_progress("stories · record")
         story_map.record(self.practice, on_node=lambda detail: report_progress(f"stories · record · {detail}"))
@@ -315,9 +316,9 @@ class StoriesReading(PracticeReading):  # id:cl-b84syu
             return {}
         if self._realizations is None:
             self._realizations = RealizationDocuments(self.root)
-        if self._headings is None:
-            self._headings = ModelHeadings(self.root, self)
-        headings = self._headings
+        if self._realization_headings is None:
+            self._realization_headings = ModelHeadings(self.root, self)
+        headings = self._realization_headings
         files = {place.file for place in scenario.places.values() if place.file}
         near = {document for file in files for document in self._realizations.near(file)}
         return {document: "scenarios" for document in near if self._heads(headings, document, scenario)}

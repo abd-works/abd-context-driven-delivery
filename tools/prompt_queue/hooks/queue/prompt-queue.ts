@@ -107,6 +107,8 @@ const expandedAgents = atom({ plugin: 'prompt-queue', key: 'expandedAgents' } as
 
 export type QueueState = {
   queue: PromptQueue
+  /** The older done prompts the cdd server left out of its answer, so the answer stays short: the list says how many. */
+  doneLeftOut: number
   isOn: boolean
   isExpanded: boolean
   isSubAgentMode: boolean
@@ -139,6 +141,7 @@ export type ChatChoice = { id: string; name: string }
 export async function currentQueue($: EngineInterface): Promise<QueueState> {
   return {
     queue: new PromptQueue((await heldQueue($)).prompts),
+    doneLeftOut: (await heldQueue($)).done_left_out ?? 0,
     isOn: await isQueueOn($),
     isExpanded: await read($, isExpanded),
     isSubAgentMode: await read($, isSubAgentMode),
@@ -1023,16 +1026,25 @@ export async function takeAwaitedStep($: EngineInterface, text: string, attachme
   return true
 }
 
-/** The text becomes the prompt's last step, not started, and its steps open. A done card opens again, since it has work
- * to run. */
+/** The text becomes the prompt's last step, not started, and its steps open. A done card opens again first, since it has
+ * work to run: the queue answers a done card without its steps, so its steps are read from the reopened card. */
 async function appendStep($: EngineInterface, prompt: QueuedPrompt, text: string): Promise<void> {
   await update($, notice, said => (said === EMPTY_TASK_NOTICE ? '' : said))
   await update($, stepAwaitedBy, () => '')
-  await changeSteps($, prompt, [...(prompt.steps ?? []), { text: text.trim(), state: 'pending' }])
-  if (prompt.is_done) {
-    await changeQueue($, 'reopen', { prompt: prompt.id })
+  const opened = prompt.is_done ? await reopened($, prompt) : prompt
+  if (opened === undefined) {
+    return
   }
+  await changeSteps($, opened, [...(opened.steps ?? []), { text: text.trim(), state: 'pending' }])
   await update($, openSteps, open => (open.includes(prompt.id) ? open : [...open, prompt.id]))
+}
+
+/** A done card opened again, with its steps as the queue then answers them; none when the queue refused to open it. */
+async function reopened($: EngineInterface, prompt: QueuedPrompt): Promise<QueuedPrompt | undefined> {
+  if (!(await changeQueue($, 'reopen', { prompt: prompt.id }))) {
+    return undefined
+  }
+  return (await heldQueue($)).prompts.find(held => held.id === prompt.id) ?? { ...prompt, is_done: false }
 }
 
 /** ✕ on a step: it comes off its prompt. */

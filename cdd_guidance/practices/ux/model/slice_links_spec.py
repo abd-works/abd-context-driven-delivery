@@ -1,0 +1,137 @@
+"""A UX map kept as the knowledge graph's slice, in a project whose scenarios are read from another folder than the
+Stories practice's root, as pml-web keeps them: Stories' root is ``tests/.context`` and its scenarios fidelity reads
+``tests``, while the session's graph names each node's file from the project's root. A link the map wrote naming its
+step's file from the scenarios' folder is the node's own id with its file named from another folder Stories reads: it is
+re-linked to the node with that id once its file is named from the project's root, never matched by its words or its
+place, and no link to a file that is there is dropped. Writing the slice back keeps every link it read but those whose
+story file is gone, and says so before the write."""
+
+import json
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+_REPO = Path(__file__).resolve().parents[4]
+if str(_REPO) not in sys.path:
+    sys.path.insert(0, str(_REPO))
+
+from expects import contain, equal, expect  # noqa: E402
+from mamba import after, before, description, it  # noqa: E402
+
+import cdd_guidance.practices  # noqa: E402, F401
+from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice  # noqa: E402
+from space.session.sessions import Sessions  # noqa: E402
+from space.session.spec_support.throwaway_project import ExampleHome  # noqa: E402
+
+_STORY_MAP = "# (E) Sell Books\n## (S) Customer --> Browse Book List\n"
+_SCENARIOS_ROOT = "tests"
+# The story file named from the scenarios fidelity's root, as the map's links name it, and from the project's root, as
+# the graph names it.
+_STORY_FILE = "story_tests/sell-books/browse-book-list/browse_book_list_story.test.md"
+_GONE_FILE = "story_tests/sell-books/gone/gone_story.test.md"
+_SCENARIOS = (
+    "# Story: Browse Book List\n\n#### Scenario: List every book\n\n"
+    "*Given* a Customer\n*When* the Customer opens the book list\n*Then* every book is listed\n"
+)
+_UX_FILE = "ux/ux.json"
+_MAP_ID = "ux:UxMap:ux.json:Shelf"
+_SCREEN_ID = "ux:Screen:ux.json:book-shelf"
+_SESSION = {
+    "name": "main",
+    "practices": {
+        "stories": {"enabled": True, "root": "tests/.context", "fidelities": {"scenarios": {"formats": ["markdown"], "roots": [_SCENARIOS_ROOT]}}},
+        "ux": {"enabled": True, "root": "ux"},
+        **{key: {"enabled": False} for key in ("bdd", "ddd", "clean_engineering")},
+    },
+}
+
+
+def _write(root: Path, relative: str, text: str) -> None:
+    (root / relative).parent.mkdir(parents=True, exist_ok=True)
+    (root / relative).write_text(text, encoding="utf-8")
+
+
+def _read_again(session):
+    session.session_graph.current(None)
+    return session.graph
+
+
+def _slice(story_id: str, step_ids: list[str]) -> dict:
+    """The map's slice as an older read wrote it: its story and steps named from Stories' own folders, no step keeping
+    the identity fact."""
+    edges = [{"parent": _MAP_ID, "child": _SCREEN_ID, "kind": "screens", "order": 0, "display": "relationship"},
+             {"parent": _SCREEN_ID, "child": story_id, "kind": "shows", "order": 0, "display": "relationship"}]
+    edges += [{"parent": _SCREEN_ID, "child": step, "kind": "showsSteps", "order": 1, "display": "relationship",
+               "facts": {"state": [json.dumps({"page": "list", "at": place})]}} for place, step in enumerate(step_ids)]
+    nodes = [{"node_id": _MAP_ID, "name": "Shelf", "type": "UxMap", "practice": "ux", "stage": "", "facts": {}},
+             {"node_id": _SCREEN_ID, "name": "book-shelf", "type": "Screen", "practice": "ux", "stage": "",
+              "facts": {"slug": "book-shelf", "state": {"page": "shelf"}}}]
+    return {"version": 8, "overlays": [], "practices": {"ux": {"source_root": "", "root_facts": {}, "nodes": nodes, "edges": edges}}}
+
+
+def _shows_steps(written: dict) -> list[str]:
+    return [edge["child"] for edge in written["practices"]["ux"]["edges"] if edge["kind"] == "showsSteps"]
+
+
+def _children(graph, kind: str) -> list[str]:
+    screen = graph.node(_SCREEN_ID)
+    return [edge.child.node_id for edge in graph.edges.from_parent(kind, screen)]
+
+
+with description("a UX map kept as the graph's slice, in a project whose scenarios are read from another folder than the Stories root") as self:
+    with before.all:
+        self.home = ExampleHome()
+        self.project = Path(tempfile.mkdtemp(prefix="cdd-slice-links-")).resolve()
+        (self.project / ".git").mkdir()
+        _write(self.project, ".sessions/main/session.json", json.dumps(_SESSION))
+        _write(self.project, "tests/.context/story-map.md", _STORY_MAP)
+        _write(self.project, f"{_SCENARIOS_ROOT}/{_STORY_FILE}", _SCENARIOS)
+        session = Sessions(self.project).current()
+        graph = _read_again(session)
+        stories = graph.practices.named("stories").reading.in_graph
+        steps = [node for node in stories.nodes() if node.type in ("Given", "When", "Then")]
+        self.story = next(node.node_id for node in stories.nodes("Story"))
+        self.when, self.then = (next(step.node_id for step in steps if step.type == kind) for kind in ("When", "Then"))
+        # Named from the scenarios fidelity's root and from the Stories root, as a read of each practice from its own
+        # root named them.
+        self.old_when = self.when.replace(f":{_SCENARIOS_ROOT}/{_STORY_FILE}:", f":{_STORY_FILE}:")
+        self.old_then = self.then.replace(f":{_SCENARIOS_ROOT}/{_STORY_FILE}:", f":{_STORY_FILE}:")
+        self.old_story = self.story.replace(":tests/.context/story-map.md:", ":.context/story-map.md:")
+        self.gone = self.old_when.replace(_STORY_FILE, _GONE_FILE)
+        # The When's id with another checksum: the words of a step the file no longer holds, which no re-rooting matches.
+        self.reworded = self.old_when.rsplit(":", 1)[0] + ":1"
+        _write(self.project, _UX_FILE, json.dumps(_slice(self.old_story, [self.old_when, self.old_then, self.gone, self.reworded]), indent=2))
+        self.graph = _read_again(session)
+        self.links = UxGraphSlice(self.graph).links_of(_UX_FILE)
+        self.read_text = (self.project / _UX_FILE).read_text(encoding="utf-8")
+        self.lost = UxGraphSlice(self.graph).links_lost(_UX_FILE, self.read_text)
+        self.again = UxGraphSlice(self.graph).of_file(_UX_FILE)
+
+    with after.all:
+        shutil.rmtree(self.project, ignore_errors=True)
+        self.home.close()
+
+    with it("should drop no link to a step whose file is there"):
+        expect(self.links.dropped).to(equal([self.gone]))
+
+    with it("should re-link each step to the node with its own id, its file named from the project's root"):
+        expect(sorted(_children(self.graph, "showsSteps"))).to(equal(sorted([self.when, self.then])))
+
+    with it("should re-link the story the map shows, its file named from the Stories root"):
+        expect(_children(self.graph, "shows")).to(equal([self.story]))
+
+    with it("should record each re-linked node from its old id to its new one"):
+        expect(sorted(self.links.relinked)).to(equal(sorted([(self.old_story, self.story), (self.old_when, self.when), (self.old_then, self.then)])))
+
+    with it("should name the old and the new id in a warning"):
+        expect(" ".join(self.links.warnings)).to(contain(self.old_when, self.when))
+
+    with it("should keep stale a link whose re-rooted id names no node, never matched by its words or its place"):
+        expect(self.links.stale).to(equal([self.reworded]))
+
+    with it("should write back every link it read but the one whose story file is gone"):
+        expect(_shows_steps(self.again)).to(equal(sorted([self.when, self.then, self.reworded])))
+
+    with it("should say, before the map is written, how many links the write drops and the file of each"):
+        expect(self.lost).to(equal([f"Writing {_UX_FILE} keeps 5 of the 6 links it holds: 1 dropped, its story's file deleted: {_GONE_FILE}."]))

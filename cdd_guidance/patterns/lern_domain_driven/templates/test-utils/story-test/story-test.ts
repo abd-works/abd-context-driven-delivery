@@ -4,7 +4,11 @@
  * fixtures, replaces the host with `installStoryHost`. The canvas fixtures need three things from it: the host's
  * `it(name, fn, steps)` receives `{ whens, entries }`, the When steps the Then runs before its body and what each
  * of them enters; `storyBindings()` gives what the steps bound; and `withStory` replays a shared story on the
- * repositories it is given.
+ * repositories it is given. The canvas also knows each scenario call by the identity its `// id:` comment carries: its
+ * build writes `scenario.identified(identity, outline)(name, build)` in place of each identified call, and the host's
+ * `describe` is given the call's place, its identity and, for an outline's row, the row's place among the rows that one
+ * call ran (-1 for a scenario with no rows), so a scenario is never found by its name. Each identified story call is
+ * written `shareStory.identified(identity)(name, build)`, and `withIdentifiedStory` plays it by that identity.
  *
  * A When names what the Customer enters as its third argument, `enters`: the objects it binds by name before its
  * action runs, such as `when('the Customer registers valid credentials', register, () => ({ credentials }))`. The
@@ -30,13 +34,18 @@ export type BackgroundScope = 'all' | 'each';
 
 let activeEachBackgrounds: Array<Array<() => void | Promise<void>>> | null = null;
 
+/** Where a scenario's describe comes from: the identity its call carries, and an outline row's place (-1 for none). */
+export type ScenarioPlace = { identity: string; row: number };
+
 type StoryHost = {
-  describe(name: string, fn: () => void): void;
+  /** place: the scenario call's identity and row, for a describe of a scenario whose call carries one. */
+  describe(name: string, fn: () => void, place?: ScenarioPlace): void;
   /**
    * whens: the When steps this Then runs before its own body, in order, so a host can replay a scenario's actions;
-   * entries: what each of those Whens enters, where it names it, so a host can show it before the When acts.
+   * entries: what each of those Whens enters, where it names it, so a host can show it before the When acts;
+   * place: the Then's place among the scenario's own steps, counted from 1, which finds its step whatever its words.
    */
-  it(name: string, fn: () => void | Promise<void>, steps?: { whens: Array<() => void | Promise<void>>; entries: Array<Entered | undefined> }): void;
+  it(name: string, fn: () => void | Promise<void>, steps?: { whens: Array<() => void | Promise<void>>; entries: Array<Entered | undefined>; place: number }): void;
   beforeEach(fn: () => void | Promise<void>): void;
   beforeAll(fn: () => void | Promise<void>): void;
   afterAll(fn: () => void | Promise<void>): void;
@@ -128,7 +137,7 @@ export type ScenarioBuild = (steps: ScenarioSteps) => void;
 export type BackgroundBuild = (steps: { given: StepFn }) => void;
 
 type StoryCompositionEntry =
-  | { kind: 'scenario'; name: string }
+  | { kind: 'scenario'; name: string; build: ScenarioBuild; place?: ScenarioPlace }
   | { kind: 'background'; scope: BackgroundScope; build: BackgroundBuild };
 
 type RegisteredStory = {
@@ -139,6 +148,8 @@ type RegisteredStory = {
 const registry = {
   scenarios: new Map<string, ScenarioBuild>(),
   stories: new Map<string, RegisteredStory>(),
+  /** Each story whose call carries an identity, by that identity, so two stories written with one name stay two. */
+  identifiedStories: new Map<string, { name: string; story: RegisteredStory }>(),
 };
 
 /** True while a `*.story.shared.ts` file loads — `shareStory` / `scenario` / `background` register only. */
@@ -148,6 +159,10 @@ let activeStory: string | null = null;
 /** The shared story whose scenarios are registering — scenarios are looked up per story, so two stories may share a scenario name. */
 let registeringStory: string | null = null;
 let storyContext: Record<string, unknown> = {};
+/** The identified scenario call registering now, set by `scenario.identified`. */
+let identifying: { identity: string; outline: boolean } | null = null;
+/** The identity of the story call registering now, set by `shareStory.identified`. */
+let identifyingStory: string | null = null;
 
 function storyScenarioKey(story: string, name: string): string {
   return `${story}::${name}`;
@@ -194,6 +209,7 @@ function executeScenario(
   name: string,
   build: ScenarioBuild,
   leadingGivens: Array<() => void | Promise<void>> = [],
+  place?: ScenarioPlace,
 ): void {
   const backgroundLayers = currentEachBackgrounds();
   host.describe(name, () => {
@@ -205,19 +221,23 @@ function executeScenario(
       fn: () => void | Promise<void>;
       whens: Array<() => void | Promise<void>>;
       entries: Array<Entered | undefined>;
+      place: number;
     }> = [];
+    // Each step's place among the scenario's own steps, counted from 1, as its scenarios file writes them.
+    let steps = 0;
 
     build({
-      given: makeStep((_label, fn) => givens.push(fn)),
+      given: makeStep((_label, fn) => { steps++; givens.push(fn); }),
       when: makeStep((_label, fn, enters) => {
+        steps++;
         whens.push(async () => {
           bindEntered(enters);
           await fn();
         });
         entries.push(enters);
       }),
-      then: makeThenStep((entry) => thens.push({ ...entry, whens: [...whens], entries: [...entries] })),
-      and: makeAndStep((entry) => thens.push({ ...entry, whens: [...whens], entries: [...entries] })),
+      then: makeThenStep((entry) => thens.push({ ...entry, whens: [...whens], entries: [...entries], place: ++steps })),
+      and: makeAndStep((entry) => thens.push({ ...entry, whens: [...whens], entries: [...entries], place: ++steps })),
     });
 
     host.beforeEach(async () => {
@@ -228,13 +248,13 @@ function executeScenario(
       for (const g of givens) await g();
     });
 
-    thens.forEach(({ step, fn, whens: precedingWhens, entries: precedingEntries }) => {
+    thens.forEach(({ step, fn, whens: precedingWhens, entries: precedingEntries, place }) => {
       host.it(step, async () => {
         for (const when of precedingWhens) await when();
         await fn();
-      }, { whens: precedingWhens, entries: precedingEntries });
+      }, { whens: precedingWhens, entries: precedingEntries, place });
     });
-  });
+  }, place);
 }
 
 export function extendScenario(...builds: ScenarioBuild[]): ScenarioBuild {
@@ -261,13 +281,19 @@ function playScenario(name: string, extend?: ScenarioBuild): void {
   else executeScenario(name, shared);
 }
 
+/** A registered scenario call, played with its own build, so two calls written with one name each play their own. */
+function playEntry(entry: Extract<StoryCompositionEntry, { kind: 'scenario' }>, extend?: ScenarioBuild): void {
+  const build = extend ? extendScenario(entry.build, extend) : entry.build;
+  executeScenario(entry.name, build, [], entry.place);
+}
+
 function playStoryComposition(
   composition: StoryCompositionEntry[],
   extensions?: Record<string, ScenarioBuild>,
 ): void {
   for (const entry of composition) {
     if (entry.kind === 'background') executeBackground(entry.scope, entry.build);
-    else playScenario(entry.name, extensions?.[entry.name]);
+    else playEntry(entry, extensions?.[entry.name]);
   }
 }
 
@@ -344,7 +370,7 @@ export function scenario(name: string, build?: ScenarioBuild): void {
     }
     registry.scenarios.set(name, build);
     if (registeringStory) registry.scenarios.set(storyScenarioKey(registeringStory, name), build);
-    if (composing) composing.push({ kind: 'scenario', name });
+    if (composing) composing.push({ kind: 'scenario', name, build, place: identifiedPlace(composing) });
     return;
   }
 
@@ -358,6 +384,30 @@ export function scenario(name: string, build?: ScenarioBuild): void {
   else executeScenario(name, build);
 }
 
+/** The place of the identified call registering now among the story's calls so far: an outline's row is the number of
+ * rows its one call has registered before it; any other call has no row. None for a call that carries no identity. */
+function identifiedPlace(composed: StoryCompositionEntry[]): ScenarioPlace | undefined {
+  if (!identifying) return undefined;
+  const { identity, outline } = identifying;
+  const earlier = composed.filter((entry) => entry.kind === 'scenario' && entry.place?.identity === identity).length;
+  return { identity, row: outline ? earlier : -1 };
+}
+
+/**
+ * The scenario call whose `// id:` comment carries identity, as the canvas build writes it in place of `scenario(`:
+ * `scenario.identified('sc-4k2p9x', false)('Customer places an order', build)`. outline is true for a call that runs
+ * once for each of an outline's rows.
+ */
+scenario.identified = (identity: string, outline: boolean) => (name: string, build?: ScenarioBuild): void => {
+  const previous = identifying;
+  identifying = { identity, outline };
+  try {
+    scenario(name, build);
+  } finally {
+    identifying = previous;
+  }
+};
+
 /** Register a story and its scenarios for tier specs — does not create tests. */
 export function shareStory(name: string, build: () => void): void {
   const previousRegistering = registering;
@@ -368,7 +418,7 @@ export function shareStory(name: string, build: () => void): void {
   try {
     build();
     const composition = [...composing];
-    registry.stories.set(name, {
+    const registered: RegisteredStory = {
       composition,
       play(extensions) {
         host.describe(name, () => {
@@ -378,7 +428,9 @@ export function shareStory(name: string, build: () => void): void {
           activeStory = previousActive;
         });
       },
-    });
+    };
+    registry.stories.set(name, registered);
+    if (identifyingStory) registry.identifiedStories.set(identifyingStory, { name, story: registered });
   } finally {
     composing = null;
     registering = previousRegistering;
@@ -389,6 +441,33 @@ export function shareStory(name: string, build: () => void): void {
 export type StoryComposer = {
   run: () => void;
 };
+
+/**
+ * The story call whose `// id:` comment carries identity, as the canvas build writes it in place of `shareStory(`:
+ * `shareStory.identified('st-4k2p9x')('Place Order', build)`.
+ */
+shareStory.identified = (identity: string) => (name: string, build: () => void): void => {
+  const previous = identifyingStory;
+  identifyingStory = identity;
+  try {
+    shareStory(name, build);
+  } finally {
+    identifyingStory = previous;
+  }
+};
+
+/** Replay the shared story whose call carries identity, as `withStory(name, bindings).run()` replays one by its name. */
+export function withIdentifiedStory(identity: string, bindings: Record<string, unknown>): StoryComposer {
+  return {
+    run() {
+      const identified = registry.identifiedStories.get(identity);
+      if (!identified) throw new Error(`Story registry: no story with the identity "${identity}"`);
+      withStoryContext(identified.name, bindings, () => {
+        playStoryComposition(identified.story.composition);
+      });
+    },
+  };
+}
 
 function withStoryContext(name: string, bindings: Record<string, unknown>, run: () => void): void {
   host.describe(name, () => {
@@ -480,7 +559,7 @@ export function runAllExcept(...exclude: string[]): void {
   const { composition } = requireActiveStory();
   for (const entry of composition) {
     if (entry.kind === 'background') executeBackground(entry.scope, entry.build);
-    else if (!skip.has(entry.name)) playScenario(entry.name);
+    else if (!skip.has(entry.name)) playEntry(entry);
   }
 }
 

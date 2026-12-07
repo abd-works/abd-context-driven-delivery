@@ -33,7 +33,7 @@ Render a project's canvas in one call with `ProjectStoryCanvas` (`project_story_
 - **`epic-bars-span`** — An epic bar stretches across every sub-epic under it, drawn once. Sub-epic bars sit beneath, each spanning its stories. Never repeat an epic bar per sub-epic.
 - **`abd-engineering-look`** — The map wears the abd engineering dark look (`LOOK` in `nodes.py`): `#0B0B0B` background, `#111113` cards, orange `#E5531A` for epic text, sub-epic fills, and the story card's inset rule; monospace labels. No white backgrounds or white buttons anywhere on the map or the explorer panel.
 - **`one-thumbnail-per-story`** — Under each story, show one thumbnail: the story's main screen, the first the UX map lists among the screens that show the story's steps, its scenarios, or the story itself. Do not show the next story's screen, a thumbnail per transition, or a blank capture. No captions, no breadcrumbs.
-- **`only-thumbnails-link`** — Story cards are not clickable. A thumbnail opens the story explorer deep-linked at that story, scenario, and step (`/screens/explorer.dc.html#story=…&scenario=…&step=…`).
+- **`only-thumbnails-link`** — Story cards are not clickable. A thumbnail opens the story explorer deep-linked at that story, scenario, and step (`/screens/explorer.dc.html#story=<story identity>&scenario=<scenario identity>&step=<place>`): the story and scenario by the identities their nodes carry and the step by its place in the scenario, counted from 1, so a renamed story or reworded step still opens where it was.
 
 ## Story explorer
 

@@ -338,9 +338,9 @@ class ClaudeDesignStoryMap(DiagramStoryMap):  # id:cl-fmwk92
         shown.sort(key=lambda found: listed.get(id(found[2]), len(listed)))
         cells = []
         for row, (scenario, step, screen) in enumerate(shown[: self.screens_per_story]):
-            place = {"story": story.name}
+            place = {"story": story.identity}
             if scenario is not None and scenario in story.scenarios:
-                place.update({"scenario": scenario.name, **({"step": step.text} if step is not None else {})})
+                place.update({"scenario": scenario.identity, **({"step": _place_of(step, scenario)} if step is not None else {})})
             caption = KEY_SEPARATOR.join(part for part in (scenario.name, step.text if step is not None else "") if part) if scenario is not None else story.name
             top = self.thumbs_top + row * (ClaudeDesignStory.thumb_px + ClaudeDesignStory.thumb_gap_px)
             href = f"{self.explorer_href}#{urlencode(place, quote_via=quote)}"
@@ -574,6 +574,12 @@ class _StepGroup:
         if self.realized:
             entry["z"] = "\n\n".join(self.realized)
         return entry
+
+
+def _place_of(step: Step, scenario: "Scenario | Background") -> int:
+    """The place of step among scenario's steps, counted from 1, as the explorer's link names it: a step is found by
+    its place in its scenario, which every format keeps, never by its words."""
+    return next(place for place, one in enumerate(_steps_of(scenario), 1) if one is step)
 
 
 def _steps_of(scenario: "Scenario | Background") -> List[Step]:

@@ -22,10 +22,11 @@ class FileListing:
     chose, as that fidelity's chips show them, whatever the stage's other fidelities chose. Each file it answers says ``is_listed`` and
     ``is_session_work``, so a page draws what Python decided and restates no rule."""
 
-    def __init__(self, selection: GuidanceSelection, linked: list[str], is_repository: bool, paths: SessionPaths) -> None:
+    def __init__(self, selection: GuidanceSelection, linked: list[str], is_repository: bool, paths: SessionPaths, *, is_main: bool = False) -> None:
         self._selection = selection
         self._linked = list(linked)
         self._is_repository = is_repository
+        self._is_main = is_main
         self._paths = paths
         self._chosen_by_fidelity: dict[str, list] = {}
 
@@ -88,8 +89,10 @@ class FileListing:
         return self._chosen_by_fidelity[slug]
 
     def _is_work(self, entry: FileEntry, is_declared: bool) -> bool:
-        """In a git repository, a file the branch changed; in a plain folder, a file a fidelity declares or holds that
-        is there."""
+        """For main, which works on the whole repository and has no branch of its own to compare, every file there; in a
+        git repository, a file the branch changed; in a plain folder, a file a fidelity declares or holds that is there."""
+        if self._is_main:
+            return entry.exists
         return entry.is_changed if self._is_repository else entry.exists and is_declared
 
     @cached_property

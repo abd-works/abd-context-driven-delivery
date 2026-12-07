@@ -187,11 +187,22 @@ const CLEAR_ICON: Icon = { key: 'queue-clear', svg: CLEAR_SVG, glyph: '✕', tip
  * steps shows how many are done, which opens them under it.
  */
 function QueueListView($: EngineInterface, e: AbovePromptEvent, state: QueueState) {
-  if (state.queue.isEmpty) {
+  const { Box, Text } = $.ui.resolve(e)
+  if (state.queue.isEmpty && state.doneLeftOut === 0) {
     return null
   }
 
-  return CardsView($, e, state, state.queue.prompts)
+  return (
+    <Box key="queue-list" flexDirection="column" rowGap="sm" width="100%">
+      {state.doneLeftOut > 0 && <Text key="done-left-out" color={LOOK.muted}>{doneLeftOutLine(state.doneLeftOut)}</Text>}
+      {!state.queue.isEmpty && CardsView($, e, state, state.queue.prompts)}
+    </Box>
+  )
+}
+
+/** The line above the cards that counts the older done cards the cdd server left out of its answer. */
+export function doneLeftOutLine(count: number): string {
+  return `${count} older done ${count === 1 ? 'card' : 'cards'} not shown`
 }
 
 /** A stack of the queue's cards, each with its steps open under it when they are opened. A card keeps its place in the

@@ -105,7 +105,7 @@ class QuietWalk:
 
 def order_screen() -> StoryScreen:
     return StoryScreen(title="Order Plan", story="Order Plan", markup=WrittenMarkup(head="", body="<main>{{ order.plan }}</main>"),
-                       positions={"Customer orders the Ace plan": [{"page": "plans"}, {"page": "order"}]})
+                       positions={"sc-ordace": [{"page": "plans"}, {"page": "order"}]})
 
 
 class MinusSignMissed:
@@ -225,7 +225,7 @@ with description("a project's story canvas rendered in one call") as self:
             files = ScreenFiles(component=self.root / "ux/prototype/Main.dc.html", needs={"domain.js": self.root / "ux/prototype/domain.js"},
                                 dropped=(r"vendor/",))
             ported = StoryScreen(title="Order Plan", story="Order Plan", markup=PortedCanvasMarkup("flow", files=files),
-                                 positions={"Customer orders the Ace plan": [{"page": "plans"}]})
+                                 positions={"sc-ordace": [{"page": "plans"}]})
             self.rendered = project_canvas(self.root, self.graph, RecordedFixtures()).render({"order-plan": ported})
             self.project = self.rendered.version.folder / "project"
 
@@ -324,7 +324,7 @@ with description("a project's story canvas rendered in one call") as self:
             with before.each:
                 self.rendered.version.publish_at("https://claude.ai/artifact/one", NoMisses())
                 changed = StoryScreen(title="Order Plan", story="Order Plan", markup=WrittenMarkup(head="", body="<main>{{ order.total }}</main>"),
-                                      positions={"Customer orders the Ace plan": [{"page": "plans"}, {"page": "order"}]})
+                                      positions={"sc-ordace": [{"page": "plans"}, {"page": "order"}]})
                 self.again = project_canvas(self.root, self.graph, RecordedFixtures()).render({"order-plan": changed})
 
             with it("should name exactly the files that differ from the publish, to publish those"):
@@ -409,7 +409,7 @@ with description("a project's story canvas rendered in one call") as self:
 
 PLACED_SCENARIOS = """# Story: Order Plan <!-- id:st-ordpln -->
 
-#### Scenario: Customer orders two plans
+#### Scenario: Customer orders two plans <!-- id:sc-twopln -->
 
 *Given* the **Customer** has an empty cart
 *When* the **Customer** orders the "Ace" plan
@@ -417,7 +417,7 @@ PLACED_SCENARIOS = """# Story: Order Plan <!-- id:st-ordpln -->
 *When* the **Customer** orders the "Atlas" plan
 *Then* the order holds the "Ace" and "Atlas" plans
 
-#### Scenario: Customer orders a plan
+#### Scenario: Customer orders a plan <!-- id:sc-aplan1 -->
 
 *Given* the **Customer** has an empty cart
 *When* the **Customer** orders {example}
@@ -430,7 +430,7 @@ PLACED_SCENARIOS = """# Story: Order Plan <!-- id:st-ordpln -->
 | the Ace plan | the Ace plan |
 | a plan no longer sold | the refusal |
 
-#### Scenario: Customer browses the plans
+#### Scenario: Customer browses the plans <!-- id:sc-browse -->
 
 *Given* the **Customer** has an empty cart
 *When* the **Customer** opens the plans
@@ -483,16 +483,16 @@ with description("a project's story screens, placed from the UX map on the knowl
         expect(self.screens["order-plan"].story_position).to(equal({"page": "plans"}))
 
     with it("should place each step group at the state its step's edge keeps, a group with none at the group before it"):
-        expect(self.screens["order-plan"].positions["Customer orders two plans"]).to(equal([
+        expect(self.screens["order-plan"].positions["sc-twopln"]).to(equal([
             {"page": "plans", "sheet": "ace"}, {"page": "plans", "sheet": "ace"}, {"page": "order", "cartOpen": True}]))
 
-    with it("should place an outline at the state its step keeps, and a row that keeps its own under the name the row runs as"):
+    with it("should place an outline at the state its step keeps under its identity, and a row that keeps its own under the outline's identity and the row's place"):
         positions = self.screens["order-plan"].positions
-        expect((positions["Customer orders a plan"], positions["Customer orders a plan: a plan no longer sold"])).to(equal((
+        expect((positions["sc-aplan1"], positions["sc-aplan1/1"])).to(equal((
             [{"page": "plans"}, {"page": "order"}], [{"page": "plans"}, {"page": "plans", "error": "unsold"}])))
 
     with it("should give a row that keeps no state of its own no positions of its own"):
-        expect(self.screens["order-plan"].positions).not_to(have_key("Customer orders a plan: the Ace plan"))
+        expect(self.screens["order-plan"].positions).not_to(have_key("sc-aplan1/0"))
 
     with it("should show the first story the screen shows, at its own artboard"):
         screen = self.screens["order-plan"]
@@ -584,6 +584,12 @@ with description("a project's story canvas whose ux.json links steps reworded, o
 
     with it("should say each warning in its summary"):
         expect(self.rendered.summary()).to(contain(*(f"  - {warning}" for warning in self.rendered.warnings)))
+
+    with it("should say first in its summary that writing ux.json keeps fewer links than it held, naming the deleted story's file"):
+        gone_file = self.gone.split(":", 3)[2]
+        leading = self.rendered.summary().splitlines()[:2]
+        expect(leading).to(equal(["Writing the UX map back kept fewer links than it held:",
+                                  f"  - Writing ux.json keeps 12 of the 13 links it holds: 1 dropped, its story's file deleted: {gone_file}."]))
 
 
 PROTOTYPE = '<div class="flow">{{ order.plan }}</div>\n<script src="multiline.js"></script>\n'

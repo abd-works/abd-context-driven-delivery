@@ -6,7 +6,15 @@
   "worktree": "C:\\dev\\abd-cdd-graph-fixes",
   "practices": {
     "stories": {
-      "enabled": true
+      "enabled": false,
+      "fidelities": {
+        "story_map": {
+          "formats": []
+        },
+        "scenarios": {
+          "formats": []
+        }
+      }
     },
     "ddd": {
       "enabled": false
@@ -51,6 +59,10 @@
             "harness/files_app",
             "cdd_guidance/practices/stories/app",
             "cdd_guidance/practices/ux/model/claude_design"
+          ],
+          "formats": [
+            "drawio",
+            "whiteboard"
           ]
         },
         "model": {
@@ -59,6 +71,11 @@
             "harness/files_app",
             "cdd_guidance/practices/stories/app",
             "cdd_guidance/practices/ux/model/claude_design"
+          ],
+          "formats": [
+            "drawio",
+            "whiteboard",
+            "markdown"
           ]
         },
         "code": {
@@ -111,6 +128,10 @@
     }
   },
   "guidance": {
-    "version": 7
-  }
+    "version": 49,
+    "stages": [
+      "specification"
+    ]
+  },
+  "chat": "0443b336-2eba-4ae8-a94d-42548d4b3a24"
 }

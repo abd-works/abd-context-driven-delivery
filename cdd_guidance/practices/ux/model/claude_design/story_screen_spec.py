@@ -25,7 +25,7 @@ def screen(markup, **more):
         title="Add Line To Cart",
         story="Add Line To Cart",
         markup=markup,
-        positions={"Add one more line": [{"page": "plans"}, {"page": "cart", "cartOpen": True}]},
+        positions={"sc-onemor": [{"page": "plans"}, {"page": "cart", "cartOpen": True}]},
         **more,
     )
 
@@ -39,8 +39,8 @@ with description("a story's prototype screen") as self:
         with it("should declare story, scenario, step, stepIndex, stepKind and go"):
             expect(ScreenArtboard(self.html).declared_props).to(equal({"story", "storyId", "scenario", "scenarioId", "row", "step", "stepIndex", "stepKind", "go", "$preview"}))
 
-        with it("should open on its first scenario"):
-            expect(self.script).to(contain("'Add one more line'"))
+        with it("should open on no scenario until the explorer or its fixture bar picks one, so it names none by its name"):
+            expect(self.script).to(contain("return (shown && shown.name) || '';"))
 
     with context("loading its scenario"):
         with it("should load through the fixture bar"):
