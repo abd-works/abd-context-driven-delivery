@@ -135,5 +135,8 @@
       "specification"
     ]
   },
-  "chat": "0443b336-2eba-4ae8-a94d-42548d4b3a24"
+  "chat": "0443b336-2eba-4ae8-a94d-42548d4b3a24",
+  "overlays": [
+    "cdd_architecture"
+  ]
 }
