@@ -329,10 +329,10 @@ kept, and reads that one file again when another hand changed it; it never reads
 + of(path: Path): list[str]
 	// the file's lines, read the first time it is asked for
 + write(path: Path, lines: list[str]): None
-+ new_line(path: Path): str
-	// the line ending its first line ends with, which a line written into it ends with too
 	// the file written, and its modification time and size kept with its lines
 	// refused (FileChangedOutside) when the file changed since it was kept and the lines given were edited from the old text
++ new_line(path: Path): str
+	// the line ending its first line ends with, which a line written into it ends with too
 
 ## ModelChildren
 
