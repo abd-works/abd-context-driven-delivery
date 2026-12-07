@@ -145,6 +145,12 @@ class Filter:
         self.name = request.get("name") or ""
         self.identities = set(request.get("identities") or [])
         self.paths = self._listed(request, "paths", "path")
+        # The paths as a node names its file, made once: a page listing every file of a repository names thousands, and
+        # every node of the graph is checked against them, its parents too.
+        self._listed_files = {posix for path in self.paths if (posix := self._posix(path))}
+        # Whether each node is listed or sits below a listed one, worked out once for this request by node id, since
+        # every node below a node asks it again on its way up.
+        self._listed_below: dict[str, bool] = {}
         self.violations = bool(request.get("violations"))
         self.rules = list(request.get("rules") or [])
         self.relationships = list(request.get("relationships") or [])
@@ -197,12 +203,24 @@ class Filter:
             return True
         if self.formats and not self._in_chosen_format(node):
             return False
-        above = node.parent
-        while above is not None:
+        return node.parent is not None and self._listed_at_or_above(node.parent)
+
+    def _listed_at_or_above(self, node: Node) -> bool:
+        """Whether node's own file, or that of a node above it, is listed: worked out once for each node. The walk up
+        keeps its own list, since a chain of nodes, such as operations each invoking the next, runs deeper than Python's
+        call stack."""
+        unknown: list[Node] = []
+        above: Node | None = node
+        while above is not None and above.node_id not in self._listed_below:
             if self._own_file_listed(above):
-                return True
+                self._listed_below[above.node_id] = True
+                break
+            unknown.append(above)
             above = above.parent
-        return False
+        listed = above is not None and self._listed_below[above.node_id]
+        for passed in unknown:
+            self._listed_below[passed.node_id] = listed
+        return listed
 
     def _own_file_listed(self, node: Node) -> bool:
         return self._source_listed(node.source) or any(self._under_paths(place.file) for place in node.other_places)
@@ -227,8 +245,11 @@ class Filter:
     def _under_paths(self, file: str | None) -> bool:
         """True when ``file`` is one of the chosen paths or sits under one."""
         location = self._posix(file)
-        folders = [self._posix(prefix) for prefix in self.paths]
-        return any(folder and (location == folder or location.startswith(folder + "/")) for folder in folders)
+        while location:
+            if location in self._listed_files:
+                return True
+            location = location.rpartition("/")[0]
+        return False
 
     def _posix(self, path: str | None) -> str:
         """path with forward slashes and no slash at either end, as a node names its file."""

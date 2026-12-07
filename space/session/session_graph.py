@@ -198,7 +198,7 @@ class SessionGraph:
         if not listed or not practices:
             return None
         folder = self.graph.folder
-        paths = [Path(os.path.relpath(self._session.paths.path_named(path), folder)).as_posix() for path in listed]
+        paths = [Path(os.path.relpath(named, folder)).as_posix() for named in self._session.paths.paths_named(listed)]
         chosen = {key: value for key, value in (node_filter or {}).items() if key not in ("practice", "practices", "path", "paths", "formats")}
         formats = [group.label for group in self._session.guidance.formats if group.is_chosen]
         return {**chosen, "practices": practices, "paths": paths, "formats": formats}

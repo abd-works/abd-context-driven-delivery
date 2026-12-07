@@ -64,8 +64,16 @@ class SessionPaths:
     def path_named(self, named: str | Path) -> Path:
         """named as a path in this session's project, the way its agent writes one: from the project's root, or
         absolute."""
-        path = Path(named)
-        return path.resolve() if path.is_absolute() else (self._session.checkout.root / path).resolve()
+        return self.paths_named([named])[0]
+
+    def paths_named(self, named: list[str] | list[Path]) -> list[Path]:
+        """Each of named as path_named names it, the project's root found once for them all: a page listing every file
+        of a repository names thousands, and finding the root asks git and the open sessions which worktree it is."""
+        paths = [Path(each) for each in named]
+        if all(path.is_absolute() for path in paths):
+            return [path.resolve() for path in paths]
+        root = self._session.checkout.root
+        return [(path if path.is_absolute() else root / path).resolve() for path in paths]
 
     def document_named(self, content: str = "", paths: list[str] | str | None = None) -> str:
         """The document a call names: content, or the files at paths, read from this session's project."""
@@ -82,4 +90,4 @@ class SessionPaths:
         """paths, named from the project, as the graph view's graph names its files, which it reads from the project's
         top; any outside the project left out."""
         project = self._session.checkout.root.resolve()
-        return [found.relative_to(project).as_posix() for found in map(self.path_named, paths) if found.is_relative_to(project)]
+        return [found.relative_to(project).as_posix() for found in self.paths_named(paths) if found.is_relative_to(project)]
