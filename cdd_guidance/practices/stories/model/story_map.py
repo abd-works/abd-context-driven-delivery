@@ -286,7 +286,7 @@ class StoryNode(ModelNode, ABC):
         """Take this node, and everything under it, off its story map; save the map and return it."""
         story_map = self.story_map
         self.leave()
-        return story_map.opened.save()
+        return story_map.opened.save_removed(self)
 
     def leave(self) -> None:
         """Take this node, and everything under it, off its story map, without saving it."""

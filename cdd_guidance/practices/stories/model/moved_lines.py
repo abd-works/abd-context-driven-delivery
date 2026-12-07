@@ -1,4 +1,4 @@
-"""A story map's markdown with one node moved by moving the lines it is written on."""
+"""A story map's markdown with one node moved, or removed, by moving or taking out the lines it is written on."""
 
 from __future__ import annotations
 
@@ -12,8 +12,9 @@ class MovedLines:
     """*MovedLines* is the markdown of a story map with one epic, sub-epic or story moved to just before another: the
     lines it is written on, its heading, the lines under it and every node under it, down to the next heading as high
     as its own, are taken out and put back before the other node's heading, each heading among them raised or lowered
-    by as many levels as the other node's heading stands above or below its own. Every other line of the file stays as
-    it was, so a move writes only what moved instead of writing the whole map again. A node is found by the identity
+    by as many levels as the other node's heading stands above or below its own. A node removed has those lines taken
+    out and put nowhere. Every other line of the file stays as it was, so a move or a removal writes only that node's
+    lines instead of writing the whole map again. A node is found by the identity
     mark at the end of its heading (``<!-- id:st-4k2p9x -->``); a heading inside a fenced block is no heading."""
 
     def __init__(self, text: str) -> None:
@@ -42,9 +43,22 @@ class MovedLines:
         self._span = (start, end, len(block), at)
         return "".join(rest[:at] + block + rest[at:])
 
+    def removed(self, identity: str) -> str | None:
+        """The text with the node identity, and every node under it, taken out; none when it is not written in it. The
+        file's last node takes the blank line above it with it, so the file ends as it did."""
+        start = self._headings().get(identity)
+        if start is None:
+            return None
+        end = self._end_of(start, self._level(start))
+        while end == len(self._lines) and start and not self._lines[start - 1].strip():
+            start -= 1
+        self._span = (start, end, 0, start)
+        return "".join(self._lines[:start] + self._lines[end:])
+
     def line_after(self, line: int) -> int:
-        """The line, counted from 1, that line of the text is at once the last node was moved: a line moved goes with
-        its node, and a line between where the node was and where it went moves up or down past it."""
+        """The line, counted from 1, that line of the text is at once the last node was moved or removed: a line moved
+        goes with its node, a line between where the node was and where it went moves up or down past it, and a line
+        after a node removed moves up by as many lines as it took out."""
         if self._span is None:
             return line
         start, end, put, at = self._span

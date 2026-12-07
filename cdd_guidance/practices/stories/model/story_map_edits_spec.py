@@ -1143,6 +1143,49 @@ with description("a story map edited through its tools") as self:
         with it("should keep no line of the story under a heading of lines kept from the file"):
             expect(self.project.text(MAP_FILE)).not_to(contain("Kept from this file"))
 
+    # Card 359712e8a55f: the Story UI's Delete on this repository's map, each story's scenarios file beside it, was
+    # refused, since the save wrote the scenarios file too and read it back holding the story; it now writes only the
+    # removed node's lines.
+    with context("opened on a snapshot of this repository's story map, its scenarios file beside it"):
+        with context("with a story removed that an increment delivers"):
+            with before.all:
+                self.project = _snapshot_project()
+                self.project.copy(CHAT_BAR_SCENARIOS, SCENARIO_FILE)
+                self.project.call("story-map.give_identities", file=SCENARIO_FILE)
+                self.scenarios = self.project.text(SCENARIO_FILE)
+                self.removing = _failure(lambda: setattr(self, "shown", self.project.call("story.remove", **self.project.named("Open Story UI Side Panel From Chat Bar"))))
+
+            with it("should save the removal"):
+                _again(self.removing)
+
+            with it("should take out only the story's heading and the paragraph under it"):
+                removed, added = _changed(self.project.written, self.project.text(MAP_FILE))
+                expect(([line for line in removed if line], added)).to(equal((["#### (S) Person --> Open Story UI Side Panel From Chat Bar", 'Requested (2026-11-06, "chat band -> story UI side panel"): the chat bar opens the Story UI editor in a side panel on the active session\'s story map. Also Intended (the chat bar, as the CDD Kanban).'], [])))
+
+            with it("should take only the story's line out of the thin slice"):
+                removed, added = _changed(self.project.sliced, self.project.text(THIN_SLICE_FILE))
+                expect(([line for line in removed if line], added)).to(equal((["- *Open Story UI Side Panel From Chat Bar*"], [])))
+
+            with it("should leave the story's scenarios file as it was"):
+                expect(self.project.text(SCENARIO_FILE)).to(equal(self.scenarios))
+
+            with it("should answer the map without the story"):
+                expect(lambda: self.project.story_at(self.shown, "Open Story UI Side Panel From Chat Bar")).to(raise_error(LookupError))
+
+        with context("with a sub-epic removed"):
+            with before.all:
+                self.project = _snapshot_project()
+                self.project.copy(CHAT_BAR_SCENARIOS, SCENARIO_FILE)
+                self.project.call("story-map.give_identities", file=SCENARIO_FILE)
+                self.removing = _failure(lambda: self.project.call("epic.remove", **self.project.named("Integrate Practice Content Editor Apps In Chat Bar")))
+
+            with it("should save the removal"):
+                _again(self.removing)
+
+            with it("should take out the sub-epic's heading and every story heading under it"):
+                removed, added = _changed(self.project.written, self.project.text(MAP_FILE))
+                expect(([line for line in removed if line.startswith("#")][:2], added)).to(equal((["### (E) Integrate Practice Content Editor Apps In Chat Bar", "#### (S) Person --> Open Story UI Side Panel From Chat Bar"], [])))
+
     # Scout-9 (ee30a80e12d4): a renamed story whose heading is a link keeps the link.
     with context("whose story heading is a link, renamed"):
         with before.all:

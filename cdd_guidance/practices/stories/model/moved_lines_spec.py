@@ -105,3 +105,33 @@ with description("a story map's markdown with one node moved by the lines it is 
 
         with it("should answer none"):
             expect(MovedLines(MAP).moved("st-none01", "st-sear01")).to(be_none)
+
+    # Card 359712e8a55f: the Story UI's Delete writes only the removed node's lines.
+    with context("with a story removed"):
+
+        with before.all:
+            self.removed = MovedLines(MAP).removed("st-sear01")
+
+        with it("should take out the story's heading and the lines under it, every other line as it was"):
+            expect(self.removed).to(equal(MAP.replace("### (S) Shopper --> Search Books <!-- id:st-sear01 -->\n\nObserved: a search lists the books whose titles hold the words.\n\n", "")))
+
+    with context("with a sub-epic removed"):
+
+        with before.all:
+            self.removed = MovedLines(MAP).removed("ep-brow01")
+
+        with it("should take out its heading and every node under it, down to the next heading as high as its own"):
+            expect(self.removed).to(equal(MAP.replace("## (E) Browse Catalogue <!-- id:ep-brow01 -->\n\n### (S) Shopper --> Search Books <!-- id:st-sear01 -->\n\nObserved: a search lists the books whose titles hold the words.\n\n### (S) Shopper --> View Book <!-- id:st-view01 -->\n\n", "")))
+
+    with context("with the file's last node removed"):
+
+        with before.all:
+            self.removed = MovedLines("# (E) Shop For Books <!-- id:ep-shop01 -->\n\n### (S) Shopper --> Search Books <!-- id:st-sear01 -->\n\n### (S) Shopper --> View Book <!-- id:st-view01 -->\n").removed("st-view01")
+
+        with it("should leave no blank line at the end of the file"):
+            expect(self.removed).to(equal("# (E) Shop For Books <!-- id:ep-shop01 -->\n\n### (S) Shopper --> Search Books <!-- id:st-sear01 -->\n"))
+
+    with context("with a node removed that the file does not write"):
+
+        with it("should answer none"):
+            expect(MovedLines(MAP).removed("st-nosuch")).to(be_none)

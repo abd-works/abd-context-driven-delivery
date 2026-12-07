@@ -1,5 +1,5 @@
-"""A move of one node of a story map made on the session's knowledge graph as its markdown was moved, without reading
-the file again."""
+"""A move or a removal of one node of a story map made on the session's knowledge graph as its markdown was changed,
+without reading the file again."""
 
 from __future__ import annotations
 
@@ -23,8 +23,9 @@ class MovedInGraph:
     """*MovedInGraph* is a story map file's move, the node carrying one identity put just before the node carrying
     another (*MovedLines*), made on what the knowledge graph holds of the file: the moved node's edges put before the
     other node's, under its parent, every line the graph names in the file moved as the move moved it, and each parent's
-    count of children counted again. Reading the file again reads every story file of the map with it, which on a real
-    map takes a minute, while the move changes only where one node sits."""
+    count of children counted again; and a removal (``removed``), made on it as the node's lines were taken out.
+    Reading the file again reads every story file of the map with it, which on a real map takes a minute, while a move
+    or a removal changes only one node."""
 
     def __init__(self, nodes: PracticeNodes, file: str, lines: MovedLines) -> None:
         self._nodes = nodes
@@ -47,6 +48,36 @@ class MovedInGraph:
             self._count_children_of(parent)
         self._nodes.root.tree.rebuild()
         return True
+
+    def removed(self, identity: str) -> bool:
+        """Make the removal of the node carrying identity, as its lines were taken out (*MovedLines* ``removed``): it
+        and every node under it read from this file dropped, with every edge of every practice joining one of them, every
+        line the graph names in the file after them moved up, and its parent's count of children counted again; a node
+        under it read from another file, such as a scenario of its scenarios file, keeps what that file says. Whether
+        the graph held it, read from this file, and so took the removal."""
+        node = self._read_here(identity)
+        if node is None:
+            return False
+        parent = self._nodes.edge_index.direct_parent(node)
+        dropped = {id(each) for each in self._read_here_under(node)}
+        for practice in self._nodes.graph.practices.opened.values():
+            practice.reading.in_graph.edge_index.drop(lambda edge: id(edge.parent) in dropped or id(edge.child) in dropped)
+        self._nodes.drop(dropped)
+        for each in self._nodes.nodes():
+            self._move_lines_of(each)
+        if parent is not None:
+            self._count_children_of(parent)
+        self._nodes.root.tree.rebuild()
+        return True
+
+    def _read_here_under(self, node: Node) -> list[Node]:
+        """node and every node under it that the graph read from this file."""
+        found, pending = [], [node]
+        while pending:
+            each = pending.pop()
+            found.append(each)
+            pending.extend(edge.child for edge in self._nodes.edge_index.from_parent(_MOVED_KINDS[0], each) if edge.child.source is not None and edge.child.source.file == self._file)
+        return found
 
     def _read_here(self, identity: str) -> Node | None:
         """The node carrying identity, when the graph read it from this file."""
