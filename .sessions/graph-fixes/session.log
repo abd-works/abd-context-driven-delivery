@@ -5984,3 +5984,64 @@
 2026-12-07T02:26:54Z tool story-map.show
 2026-12-06T21:26:56-05:00 23f3d91c4a2e: a failure a page sends its chat goes to the chat to fix at once, without a Fix press; the person's epic moves and the three increment stories saved.
 2026-12-07T02:26:56Z tool story-map.show
+2026-12-07T02:26:58Z tool story-map.show
+2026-12-07T02:27:00Z tool story-map.show
+2026-12-07T02:27:01Z tool story-map.show
+2026-12-07T02:27:03Z tool story-map.show
+2026-12-07T02:27:05Z tool story-map.show
+2026-12-07T02:27:07Z tool story-map.show
+2026-12-07T02:27:14Z tool story-map.show
+2026-12-07T02:27:14Z tool story-map.show
+2026-12-07T02:27:26Z tool prompt-queue.set_steps ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-23524
+2026-12-07T02:27:26Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-23524
+2026-12-07T02:27:28Z tool prompt-queue.set_steps ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-23528
+2026-12-07T02:27:37Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-23544
+2026-12-07T02:27:48Z tool story-map.show
+2026-12-07T02:27:48Z tool story-map.show
+2026-12-07T02:27:50Z tool story-map.show
+2026-12-07T02:27:50Z tool story-map.show
+2026-12-07T02:27:52Z tool story-map.show
+2026-12-07T02:27:53Z tool story-map.show
+2026-12-07T02:27:53Z tool story-map.show
+2026-12-07T02:27:54Z tool story-map.show
+2026-12-07T02:27:54Z tool story-map.show
+2026-12-07T02:27:56Z tool story-map.show
+2026-12-07T02:27:56Z tool story-map.show
+2026-12-07T02:27:56Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-23566
+2026-12-07T02:27:58Z tool story-map.show
+2026-12-07T02:27:58Z tool story-map.show
+2026-12-07T02:28:00Z tool story-map.show
+2026-12-07T02:28:01Z tool story-map.show
+2026-12-07T02:28:01Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-23581
+2026-12-07T02:28:02Z tool prompt-queue.set_steps ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-23581
+2026-12-07T02:28:02Z tool story-map.show
+2026-12-07T02:28:05Z tool story-map.show
+2026-12-07T02:28:05Z tool story-map.show
+2026-12-07T02:28:05Z tool prompt-queue.step_done ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-23584
+2026-12-07T02:28:08Z tool story-map.show
+2026-12-07T02:28:08Z tool prompt-queue.step_done ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-23585
+2026-12-07T02:28:08Z tool story-map.show
+2026-12-07T02:28:10Z tool story-map.show
+2026-12-07T02:28:10Z tool story-map.show
+2026-12-07T02:28:12Z tool story-map.show
+2026-12-07T02:28:14Z tool story-map.show
+2026-12-07T02:28:14Z tool story-map.show
+2026-12-07T02:28:16Z tool story-map.show
+2026-12-07T02:28:18Z tool story-map.show
+2026-12-07T02:28:18Z tool story-map.show
+2026-12-07T02:28:20Z tool story-map.show
+2026-12-07T02:28:20Z tool story-map.show
+2026-12-07T02:28:22Z tool story-map.show
+2026-12-07T02:28:22Z tool story-map.show
+2026-12-07T02:28:24Z tool story-map.show
+2026-12-07T02:28:24Z tool story-map.show
+2026-12-07T02:28:25Z tool prompt-queue.step_done ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-23589
+2026-12-07T02:28:27Z tool story-map.show
+2026-12-07T02:28:27Z tool story-map.show
+2026-12-07T02:28:28Z tool prompt-queue.step_done ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-23590
+2026-12-07T02:28:29Z tool prompt-queue.done ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-23590
+2026-12-07T02:28:30Z tool story-map.show
+2026-12-07T02:28:35Z tool prompt-queue.set_steps ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-23591
+2026-12-07T02:28:47Z tool prompt-queue.show 473ef284-db14-43d0-a8ba-8c75965fea8e unknown 1
+2026-12-07T02:28:49Z tool prompt-queue.show 473ef284-db14-43d0-a8ba-8c75965fea8e unknown 1
+2026-12-06T21:28:52-05:00 b519bfcd0175 e36b6ff8c69b (Gizmo): row fold/unfold/expand/collapse buttons at the left of the epic and sub-epic rows; a Story width box, default 280 px, sets every story card.

@@ -1291,6 +1291,20 @@ body {
    so a person always sees which epic and sub-epic a card belongs to. */
 .epic-lane { position: sticky; top: 0; z-index: 20; }
 .sub-epic-lane { position: sticky; top: calc(var(--epic-row-height, 0px) + var(--row-gap)); z-index: 19; }
+/* The buttons at the left of the epic row and the sub-epic row fold, unfold, expand and collapse every card in that row.
+   They stay at the left edge as the canvas scrolls along, and at the top with their row. */
+.row-buttons {
+  position: sticky;
+  left: 0;
+  top: 0;
+  z-index: 21;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 2px;
+  background: var(--bg);
+}
+.sub-epic-row-buttons { top: calc(var(--epic-row-height, 0px) + var(--row-gap)); }
 .col-resize {
   position: absolute;
   top: 0;
@@ -1304,6 +1318,12 @@ body {
 .fold-btn { font-size: var(--text-xs); }
 .epic-lane.sized, .sub-epic-lane.sized { overflow: hidden; }
 /* A story that does not fit its column is cut off, and adds nothing to the column's width when titles are hugged. */
+/* The story width box in the header: its label beside a box wide enough for a few digits. */
+.toolbar-number { display: inline-flex; align-items: center; gap: var(--space-2xs); font-size: var(--text-xs); color: var(--muted); }
+.toolbar-number input { width: 5ch; font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-sm); padding: 2px 4px; }
+/* Every story card on the map is the width the story width box in the header sets. */
+.story-hierarchy-view .story-card { width: var(--story-width); max-width: var(--story-width); }
+.story-hierarchy-view .story-card.expanded { min-width: var(--story-width); width: max-content; max-width: none; }
 .story-cell.clipped { min-width: 0; overflow: hidden; }
 .story-cell.clipped .story-card { min-width: 0; max-width: 100%; width: auto; }
 .hug-titles .story-cell { contain: inline-size; }

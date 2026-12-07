@@ -573,11 +573,91 @@ describe('a story map folded on the page', () => {
     })
   })
 
+  // The buttons at the left of the epic row and of the sub-epic row act on every card in that row at once, as each
+  // card's own fold and expand buttons act on that card.
+  const SUB_EPIC = 'Integrate Practice Content Editor Apps In Chat Bar'
+  describe('with the epic row folded', () => {
+    it('should fold every epic in the row', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold every epic' }))
+      expect([screen.queryAllByText(STORY), screen.getAllByRole('button', { name: 'Unfold epic Move Work Forward From Chat Bar' }).length]).toEqual([[], 1])
+    })
+
+    it('should show every epic again when the row is unfolded', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold every epic' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Unfold every epic' }))
+      expect(screen.getAllByText(STORY).length).toBe(1)
+    })
+  })
+
+  describe('with the sub-epic row folded', () => {
+    it('should fold every sub-epic in the row, keeping its name', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold every sub-epic' }))
+      expect([screen.queryAllByText(STORY), screen.getAllByRole('button', { name: `Unfold sub-epic ${SUB_EPIC}` }).length]).toEqual([[], 1])
+    })
+
+    it('should show every sub-epic again when the row is unfolded', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold every sub-epic' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Unfold every sub-epic' }))
+      expect(screen.getAllByText(STORY).length).toBe(1)
+    })
+  })
+
+  describe('with the epic row expanded', () => {
+    it('should open every epic in the row', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Expand every epic' }))
+      expect(screen.getAllByRole('textbox', { name: 'Description of Move Work Forward From Chat Bar' }).length).toBe(1)
+    })
+
+    it('should close every epic again when the row is collapsed', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Expand every epic' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Collapse every epic' }))
+      expect(screen.queryAllByRole('textbox', { name: 'Description of Move Work Forward From Chat Bar' })).toEqual([])
+    })
+  })
+
+  describe('with the sub-epic row expanded', () => {
+    it('should open every sub-epic in the row', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Expand every sub-epic' }))
+      expect(screen.getAllByRole('textbox', { name: `Description of ${SUB_EPIC}` }).length).toBe(1)
+    })
+
+    it('should close every sub-epic again when the row is collapsed', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Expand every sub-epic' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Collapse every sub-epic' }))
+      expect(screen.queryAllByRole('textbox', { name: `Description of ${SUB_EPIC}` })).toEqual([])
+    })
+  })
+
   describe('with titles hugged', () => {
     it('should size the columns to the epic and sub-epic names, cutting the story cards off', async () => {
       await opened()
       fireEvent.click(screen.getByRole('button', { name: 'Hug Titles' }))
       expect(document.querySelector('.story-hierarchy-view')!.classList.contains('hug-titles')).toBe(true)
+    })
+  })
+
+  // The story width box in the header sets the width of every story card at once, starting from the widest a card's
+  // name wrapped at before the box was there.
+  describe('with the story width set', () => {
+    const storyWidthOnCards = () => (document.querySelector('.story-hierarchy-view') as HTMLElement).style.getPropertyValue('--story-width')
+
+    it('should start every story card at 280 pixels', async () => {
+      await opened()
+      expect([(screen.getByRole('spinbutton', { name: 'Story width' }) as HTMLInputElement).value, storyWidthOnCards()]).toEqual(['280', '280px'])
+    })
+
+    it('should set every story card to the width typed', async () => {
+      await opened()
+      fireEvent.change(screen.getByRole('spinbutton', { name: 'Story width' }), { target: { value: '200' } })
+      expect(storyWidthOnCards()).toBe('200px')
     })
   })
 
