@@ -17,13 +17,13 @@ drawio = DrawioUxMap.create().render(ux_map)
 
 These dependencies are owned by the modules named; this model only uses them. A screen names the stories, scenarios, and steps it shows as text keyed the way Stories keys them; the graph turns each name into a `shownOn` edge from the Stories node to the screen (`harness/graph/schema_edges.py`). A link from one screen to another — a transition, a tab's chrome, an interaction's destination, a nav destination — holds the *Screen* itself, so renaming a screen keeps it.
 
-## UxNode : ModelNode
+## UxNode : ModelNode <!-- id:cl-4625dk -->
 
 Every node of the map. Each child belongs to its owner on the graph: a screen, transition, content type, nav component, and context to the map; a region to its screen; a control to its region; an interaction to its control.
 
 + UxNode(name: str, sequential_order: int, graph: Graph | None = None)
 
-## UxMap : UxNode
+## UxMap : UxNode <!-- id:cl-3gqjpb -->
 
 + UxMap(name: str = "UxMap", sequential_order: int = 0, graph: Graph | None = None)
 ------
@@ -61,11 +61,11 @@ Every node of the map. Each child belongs to its owner on the graph: a screen, t
 + find_screen(name: str): Screen
 	// raises ScreenNotOnMap when the map has no screen of that name
 
-## ScreenNotOnMap : KeyError
+## ScreenNotOnMap : KeyError <!-- id:cl-6c4syu -->
 
 + name: str
 
-## Screen : UxNode
+## Screen : UxNode <!-- id:cl-wa24zl -->
 
 + Screen(name: str, sequential_order: int, graph: Graph | None = None)
 	// its slug (from its name while it is given none), layout, description and chrome_of are set once it is made
@@ -109,7 +109,7 @@ Every node of the map. Each child belongs to its owner on the graph: a screen, t
 	// the node, or a link carrying its target; a bare key is refused (StoryLinkWithoutTarget); each is held once as a StoryLink, and the graph's shows and shownOn edges follow it
 + attach_domain_term(term: str): None
 
-## StoryLink
+## StoryLink <!-- id:cl-71g3kv -->
 
 A story, scenario, or step a screen shows: the Stories node once it is on the screen's graph, so a renamed story keeps its screens; until then the link the formats store, which always carries its target: a file and heading, or an identity.
 
@@ -127,7 +127,7 @@ A story, scenario, or step a screen shows: the Stories node once it is on the sc
 + found_in(written: WrittenStoryNodes, written_in): Story | Scenario | Step | None
 	// the node carrying its identity, else the node written at its heading, through the nodes by file a run of links shares
 
-## StoryLinkWithoutTarget : ValueError
+## StoryLinkWithoutTarget : ValueError <!-- id:cl-hvs6fs -->
 
 A link that names neither a file and heading nor an identity, such as a bare name or key, or a step link naming neither its own identity nor a place in its scenario: refused, naming the link, so no story is joined by matching its words.
 
@@ -135,7 +135,7 @@ A link that names neither a file and heading nor an identity, such as a bare nam
 
 A step link whose place is past the last step of the scenario it names: refused when the link is followed, naming the link and how many steps the scenario has.
 
-## Region : UxNode
+## Region : UxNode <!-- id:cl-43pnvt -->
 
 + Region(name: str, sequential_order: int, graph: Graph | None = None)
 	// its area is set once it is made
@@ -146,7 +146,7 @@ A step link whose place is past the last step of the scenario it names: refused 
 ----
 + append_control(control: Control): None
 
-## Control : UxNode
+## Control : UxNode <!-- id:cl-6or6pn -->
 
 + Control(name: str, sequential_order: int, graph: Graph | None = None)
 	// its control_type, label (its name while it names none) and bound_field are set once it is made
@@ -163,7 +163,7 @@ A step link whose place is past the last step of the scenario it names: refused 
 ----
 + append_interaction(interaction: Interaction): None
 
-## StoryDemoControl : Control
+## StoryDemoControl : Control <!-- id:cl-4zphxd -->
 
 A control that runs story steps in the Story Demo's Play and Interactive modes.
 
@@ -179,7 +179,7 @@ A control that runs story steps in the Story Demo's Play and Interactive modes.
 + item_value: str
 + item_label: str
 
-## StoryStep
+## StoryStep <!-- id:cl-x9hceh -->
 
 A story step a control runs: its kind (given, when, then) and the step text Stories wrote. Frozen.
 
@@ -192,7 +192,7 @@ A story step a control runs: its kind (given, when, then) and the step text Stor
 	// class operation: each step a file lists, in its order
 + as_dict(): dict
 
-## Interaction : UxNode
+## Interaction : UxNode <!-- id:cl-qnlgac -->
 
 + Interaction(name: str, sequential_order: int, graph: Graph | None = None)
 	// its trigger (its name while it names none), effect and destination are set once it is made
@@ -205,11 +205,11 @@ A story step a control runs: its kind (given, when, then) and the step text Stor
 + destination_name: str
 	// that screen's name; blank while it goes to none
 
-## UxComponent : UxNode
+## UxComponent : UxNode <!-- id:cl-sy1jrg -->
 
 A structural peer of the screens on the map: a transition, a content type, or a nav component.
 
-## Transition : UxComponent
+## Transition : UxComponent <!-- id:cl-hitkh6 -->
 
 + Transition(name: str, sequential_order: int, graph: Graph | None = None)
 	// joining(from_screen, to_screen) sets the screens it joins; its trigger (its name while it names none) and nav_type are set once it is made
@@ -223,7 +223,7 @@ A structural peer of the screens on the map: a transition, a content type, or a 
 + nav_type: NavType
 	// an action, a tab (drawn dashed on the site map), or a kind a sketch names; saved as the string it is written as
 
-## NavType : str
+## NavType : str <!-- id:cl-pbtryg -->
 
 + NavType.ACTION, NavType.TAB
 + NavType.from_drawn(kept: str, dashed: bool): NavType
@@ -233,7 +233,7 @@ A structural peer of the screens on the map: a transition, a content type, or a 
 + is_named_on_label: bool
 	// every kind but an action and a tab, which a drawing writes before the trigger: `[top nav] Check out`
 
-## Served
+## Served <!-- id:cl-t2dofi -->
 
 What a screen or a control serves (`ServesStories.served`), in the one notation every text format lists it in: a line
 for each kind it serves any of, `Stories: Browse Books · Check Out`, the things joined by ` · `.
@@ -247,28 +247,28 @@ for each kind it serves any of, `Stories: Browse Books · Check Out`, the things
 + as_lines(link_text: Callable[[StoryLink], str]): list[str]
 + read_lines(lines: list[str]): None
 
-## ContentType : UxComponent
+## ContentType : UxComponent <!-- id:cl-gfs6k7 -->
 
 + ContentType(name: str, sequential_order: int, graph: Graph | None = None)
 ------
 + hierarchy: str
 + key_actions: list[str]
 
-## NavComponent : UxComponent
+## NavComponent : UxComponent <!-- id:cl-a80413 -->
 
 + NavComponent(name: str, sequential_order: int, graph: Graph | None = None)
 ------
 + ux_type: str
 + destinations: list[Screen]
 
-## UxContext : UxNode
+## UxContext : UxNode <!-- id:cl-5xyjnm -->
 
 + UxContext(name: str = "context", sequential_order: int = 0, graph: Graph | None = None)
 ------
 + notes: list[str]
 + invariants: list[str]
 
-## UxComponentCollection
+## UxComponentCollection <!-- id:cl-z7akxk -->
 
 One kind of *UxComponent* on the map. Appending records the map's edge to the component and renumbers the collection. *Transitions*, *ContentTypes*, and *NavComponents* each accept only their own type.
 
@@ -277,7 +277,7 @@ One kind of *UxComponent* on the map. Appending records the map's edge to the co
 + append(component: UxComponent): None
 	// raises TypeError for a component of another kind
 
-## ReferencePaths
+## ReferencePaths <!-- id:cl-ncygu2 -->
 
 Ordered paths to story or object-model JavaScript, each stored once.
 
@@ -293,7 +293,7 @@ Ordered paths to story or object-model JavaScript, each stored once.
 
 Each format class below is a *UxMap* subclass. It overrides `parse` and `save`, says which files are its own (`map_file_suffixes`, `reads_file`) and what reading a file that is no map fails with (`not_a_map_failures`), and names the node types it is made of (`screen_type`, `region_type`, `control_type`, `story_demo_control_type`, `transition_type`, `content_type_type`, `nav_component_type`), which its reading and `copy_of` make. `render(canonical)` asks the format's own map to copy the map it is given (`copy_of`, an instance method as a story map's is); the copy is detached, keeping the stories each screen shows by key, and writes itself with `save`. Each format's map reads its own file in `parse`, and its screens, regions, and other nodes read their own part of it.
 
-## JsonUxMap : UxMap
+## JsonUxMap : UxMap <!-- id:cl-ijb75k -->
 
 The `json` format: the whole map as one JSON document; every other format can round-trip through it. Files: `ux-map.json`, `ux.json`.
 
@@ -317,7 +317,7 @@ Its nodes are JsonScreen, JsonRegion, JsonControl, JsonStoryDemoControl, JsonTra
 JsonNavComponent, each writing its own record (`as_record()`) and reading one back (`from_record`). The HTML format's
 controls subclass the JSON controls, since the page carries the JSON document.
 
-## HtmlUxMap : JsonUxMap
+## HtmlUxMap : JsonUxMap <!-- id:cl-8yigdv -->
 
 The `html` format: the mockup review page, product screens on the left and the story explorer on the right, with the JSON map embedded in a `ux-map-json` comment. It is the JSON format inside a page: parse and render ask the JSON format for the document the page carries. Files: any `.html` page that carries the comment.
 
@@ -331,7 +331,7 @@ The `html` format: the mockup review page, product screens on the left and the s
 	-> ExplorerTree(screens).as_json()
 	-> JsonUxMap.save
 
-## ExplorerTree
+## ExplorerTree <!-- id:cl-88ufge -->
 
 The story explorer's tree of a map (`explorer_tree.py`), which the mockup page carries as `#story-explorer-tree` for
 `story-demo/screen-tree.js` to draw; the JavaScript decides nothing about where a screen sits. Each epic of the story
@@ -357,13 +357,13 @@ screen's `domain_terms` (`domainTerms`), the only words the page underlines.
 + as_json(): dict
 	// `{nodes, screenKeys}`, as the page carries it
 
-## HtmlControl : Control, HtmlStoryDemoControl : StoryDemoControl, HtmlControl
+## HtmlControl : Control, HtmlStoryDemoControl : StoryDemoControl, HtmlControl <!-- id:cl-e92qcv -->
 
 The HTML page's controls: `html()` writes a visible affordance for the control type with the data attributes its interactions and the Story Demo runner read.
 
-## UxMapNotEmbedded : ValueError
+## UxMapNotEmbedded : ValueError <!-- id:cl-m5mady -->
 
-## DrawioUxMap : UxMap
+## DrawioUxMap : UxMap <!-- id:cl-epelcy -->
 
 The `drawio` format: a Site Map page and a Detailed IA page, written through the vendored drawio-ux command line (`drawio_ux.mjs`). Files: any `.drawio` the command line wrote, or one with a Site Map or Detailed IA page.
 
@@ -382,7 +382,7 @@ The `drawio` format: a Site Map page and a Detailed IA page, written through the
 + save(): str
 	// raises DrawioCliMissing, DrawioCliFailed, or DrawioCliTimedOut
 
-## MarkdownUxMap : UxMap
+## MarkdownUxMap : UxMap <!-- id:cl-82dlmw -->
 
 The `markdown` format: the scope, then the invariants and notes as bullet lists under their own headings. It carries no screens. Files: `ux-context.md`.
 
@@ -393,7 +393,7 @@ The `markdown` format: the scope, then the invariants and notes as bullet lists 
 	// any line outside the scope, or a bullet under any other heading, is a note
 + render(canonical: UxMap): str
 
-## ClaudeDesignUxMap : UxMap
+## ClaudeDesignUxMap : UxMap <!-- id:cl-l3k0dg -->
 
 The `claude_design` format: one prototype page per screen (`screens/<slug>.dc.html`, the HTML mockup of that screen, opening on it, with every other screen by name so its links read back), and `canvas.json` placing one board per page, each on its own canvas page. Read back, it joins each page's screen into one map, so a mockup goes to the canvas and back whole.
 
@@ -427,11 +427,11 @@ The `claude_design` format: one prototype page per screen (`screens/<slug>.dc.ht
 + boards(files = (), reserved = 0, sizes = None): dict[str, dict]
 	// each over this map's own screens; a board takes its screen's own size from sizes, else width × height
 
-## ClaudeDesignStoryMap
+## ClaudeDesignStoryMap <!-- id:cl-fmwk92 -->
 
 The Claude Design story canvas — the story map, the story explorer, and the screens each story is shown on — is a Stories *DiagramStoryMap* drawn in `claude_design/story_canvas.py`, described in `claude_design/story_canvas.md`. It holds the UX map it is drawn with as a *ClaudeDesignUxMap*, which places the screens, and its *DesignCanvas*, which answers what the canvas project already holds. It is drawn from the session's knowledge graph (*StoryCanvasGraph*); its story explorer opens a class box for each domain term a step links, from its *ClassCards*, and shows each box's examples from its *ExampleTables*, both read from the graph.
 
-## StoryCanvasGraph
+## StoryCanvasGraph <!-- id:cl-vhirbj -->
 
 The story map a design canvas draws, read from the Stories nodes of the session's knowledge graph (`claude_design/story_canvas_graph.py`), and what the canvas asks the graph about each part it draws: the node it was drawn from, the screens it is shown on (`shownOn`), where each story and scenario is written (the node's *Source*), and the class cards and example tables its steps open. The canvas reads every link it shows from the graph's edges, never from the files the graph was read from. Its scenarios, backgrounds, steps and outline rows are made in the canvas's classes by the Stories practice's *GraphStoryParts*, the one maker the Story UI's map uses too, which also keeps the node each part was made from (`node_of`).
 
@@ -453,7 +453,7 @@ The story map a design canvas draws, read from the Stories nodes of the session'
 + place_of(part: StoryNode): str
 	// where its node is written, as an absolute path:line
 
-## ClassCard
+## ClassCard <!-- id:cl-g4kcv6 -->
 
 A class as a story explorer class box shows it (`claude_design/class_cards.py`): its name with « » around its stereotypes; its language, the class's `description`; its members, one section for each `concept` they serve, each member's line with the lines a markdown model sets in under it; and each other class it depends on or associates with, by each spelling its text writes, with that class's card key. Each line is read as plain words, without markdown's marks.
 
@@ -471,7 +471,7 @@ A class as a story explorer class box shows it (`claude_design/class_cards.py`):
 + shown(): dict
 	// `{title, language, sections, links}`, as the explorer's data holds it
 
-## ClassCards
+## ClassCards <!-- id:cl-ocg9wv -->
 
 The class card each term a step names a class by opens, read from the knowledge graph, by the class node's id: each class a step `names` through a linked term, keeping the term the link writes, and each class holding an operation the step `invokes`, by its name; with the card of each class those depend on or associate with, so a class a box names opens its own box. Each linked term opens the class its own step's edge names, never a class found by its words: a word linked to Cart in one step and to Line in another opens each step's own class, and a word a step says without a link opens no box.
 
@@ -492,7 +492,7 @@ The class card each term a step names a class by opens, read from the knowledge 
 + shown(): dict[str, dict]
 	// each card once, by its key; each member with its id, line, set-in lines, and the classes its own type edges name (l)
 
-## ExampleTables
+## ExampleTables <!-- id:cl-p6re30 -->
 
 The examples a story explorer class box shows (`claude_design/example_tables.py`), read from the knowledge graph: read only from its edges, never by matching words: each class a card shows holds the examples that demonstrate it (`demonstratedThrough`): an example a step writes beside a linked term, and each row of a table whose heading or column header links the class; a row each from the row the example saves, named by its name. A step group names the rows of the examples its steps observe themselves (`observes` with no `through_givens` fact), not those a Then observes through its Givens; an outline's rows join the examples of each class a step that fills their placeholders links.
 

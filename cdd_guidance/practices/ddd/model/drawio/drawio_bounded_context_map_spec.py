@@ -30,12 +30,15 @@ def _arrows(xml):
 
 
 def _containers(xml, kind):
-    """The box of each container cell of kind, by the words it is titled with."""
-    return {
-        html.unescape(cell.get("value")): DrawioCell(cell).box
-        for cell in ET.fromstring(xml).iter("mxCell")
-        if CellStyle(cell.get("style", "")).value("kind") == kind
-    }
+    """The box of each container cell of kind, by the words it is titled with: its value, or the label of the object
+    that wraps a cell carrying an identity."""
+    found = {}
+    for holder in ET.fromstring(xml).iter():
+        cell = holder.find("mxCell") if holder.tag == "UserObject" else holder if holder.tag == "mxCell" else None
+        title = holder.get("label") if holder.tag == "UserObject" else holder.get("value")
+        if cell is not None and title is not None and CellStyle(cell.get("style", "")).value("kind") == kind:
+            found[html.unescape(title)] = DrawioCell(cell).box
+    return found
 
 
 def _class_cards(xml):

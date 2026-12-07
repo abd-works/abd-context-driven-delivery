@@ -60,7 +60,7 @@ class FolderInsideARepositoryError(ValueError):
 
 
 @dataclass(frozen=True)
-class MadeRepository:
+class MadeRepository:  # id:cl-f7gg6p
     """What making a folder a repository did: whether it was a repository already, the branch it is on (empty when on
     none), and how many lines its .gitignore was given for what CDD writes into a project."""
 
@@ -81,7 +81,7 @@ class MadeRepository:
         return f"{made} Its .gitignore ignores what CDD writes into a project ({self.ignored_lines} lines)." if self.ignored_lines else made
 
 
-class NewRepository:
+class NewRepository:  # id:cl-n9xmw9
     """The checkout of repo, a folder made a git repository of its own on main."""
 
     def __init__(self, repo: Repo) -> None:

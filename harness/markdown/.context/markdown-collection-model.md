@@ -16,7 +16,7 @@ Not a second Markdown. Collection shape lives on *MarkdownCollection*. *Markdown
 
 ---
 
-## MarkdownCollection
+## MarkdownCollection <!-- id:cl-ohyjo4 -->
 
 MarkdownCollection(entries: dict | list | None = None, parent: Any = None)
 ------

@@ -74,7 +74,7 @@ def _drawn_name(line: str) -> str:
     return line.split(" - ", 1)[0].strip().lower()
 
 
-class Integration:
+class Integration:  # id:cl-2amp5o
     """An arrow from an aggregate to another class: the context, aggregate, and entity it reaches, the identity it holds
     that class by, and its fields. A target that names one class names only its entity. Every text format writes an
     arc the same way, a `- target` line, then a `key: value` line for each field, so the arc reads and writes those
@@ -184,7 +184,7 @@ class Integration:
         return Relationship(target=self.target_name, kind="dependency", label=self.pattern, details=details)
 
 
-class Aggregate(DomainNode, Module):
+class Aggregate(DomainNode, Module):  # id:cl-3xv62j
     """Knows its root entity and its integrations. The entity loads invariant objects."""
 
     _semantic_type_name = "Aggregate"
@@ -452,7 +452,7 @@ class Aggregate(DomainNode, Module):
         return prop.stereotype
 
 
-class ContextMapping(DomainNode):
+class ContextMapping(DomainNode):  # id:cl-eir9ku
     """How one bounded context maps to another: a `Local → Remote` line its `.context/bounded-context.md` lists, on
     the line it sits on (its sequential order). Each side names an aggregate, alone or after the context that holds it
     (`Sales · cart`); the two sides are saved with the graph, so a reader of a graph opened from its save has them."""
@@ -546,7 +546,7 @@ class ContextFile:
         return next((index for index, line in enumerate(self._lines) if _CONTEXT_ARROW.match(line.strip())), len(self._lines))
 
 
-class BoundedContext(DomainNode, Module):
+class BoundedContext(DomainNode, Module):  # id:cl-qp726r
     """A module of aggregates. A nested context is a context whose parent is a context."""
 
     _semantic_type_name = "BoundedContext"
@@ -657,7 +657,7 @@ class BoundedContext(DomainNode, Module):
         return outer + [self]
 
 
-class BoundedContextMap(MintedIdentities, FormatAdapter):
+class BoundedContextMap(MintedIdentities, FormatAdapter):  # id:cl-tus6rl
     """The bounded contexts of a domain, each holding its aggregates and the contexts nested in it. Each format
     subclasses the map and names the context type it reads and writes, which names its own aggregate type; each
     context loads its own children."""
@@ -740,7 +740,8 @@ class BoundedContextMap(MintedIdentities, FormatAdapter):
         return self.context_at(labels[:-1]).aggregate_named(labels[-1])
 
     def wire_events(self, entries: list[str]) -> None:
-        """Read each `Event: emitted by Producer; consumed by A, B` entry of an event map onto its producer's root."""
+        """Read each `Event: emitted by [Producer](#producer); consumed by [A](#a), B` entry of an event map onto its
+        producer's root."""
         wiring = _EventWiring(self.every_aggregate)
         for entry in entries:
             wiring.wire(entry)
@@ -825,8 +826,12 @@ class _UnplacedClasses:
         return found is not None and target != oclass.name and found.kind() != "EntityRoot"
 
     def _join_kept_root(self, oclass: OoadClass) -> None:
-        """A repository joins the root it keeps, which becomes an aggregate root when nothing marks it yet."""
-        root = self._tactical.get(self._tactical[oclass.name].kept_root_name)
+        """A repository joins the root it keeps, the first class of the model its operations return, which becomes an
+        aggregate root when nothing marks it yet; a repository that returns none of the model's classes joins none."""
+        if not self._tactical[oclass.name].is_repository:
+            return
+        returned = (name for operation in oclass.operations for name in pascal_type_names(operation.return_type or ""))
+        root = next((self._tactical[name] for name in returned if name in self._tactical and name != oclass.name), None)
         if root is None:
             return
         self._holder.setdefault(oclass.name, root.oclass.name)
@@ -841,25 +846,37 @@ class _UnplacedClasses:
         return top
 
 
+# An aggregate an event map entry links to its heading: ``[Order](#order)``.
+_HEADING_LINK = re.compile(r"^\[(?P<words>[^\]]*)\]\(#(?P<anchor>[^)\s]+)\)$")
+
+
 class _EventWiring:
     """Reads the entries of an event map onto the roots of the aggregates that emit them: it holds the map's aggregates
-    by name, and the domain services consumers name, each made once per map."""
+    by the anchor of their headings, which an entry's links open, and the domain services consumers name in words, each
+    made once per map."""
 
     def __init__(self, aggregates: list[Aggregate]) -> None:
-        self._aggregates = {item.name: item for item in aggregates}
+        self._aggregates = {heading_anchor(item.name): item for item in reversed(aggregates)}
         self._services: dict[str, DomainService] = {}
 
     def wire(self, entry: str) -> None:
-        """One `CartCheckedOut: emitted by ShoppingCart; consumed by Inventory, Receipt` entry."""
+        """One `CartCheckedOut: emitted by [ShoppingCart](#shoppingcart); consumed by [Inventory](#inventory), Receipt`
+        entry. The producer is the aggregate whose heading its link opens; an entry that names its producer in words
+        wires nothing, since words name no heading."""
         name, _, rest = entry.partition(":")
         emitted, _, consumed = rest.partition("consumed by")
-        producer = self._aggregates.get(emitted.replace("emitted by", "").strip(" ;"))
+        producer = self._linked(emitted.replace("emitted by", "").strip(" ;"))
         if producer is None or producer.root is None:
             return
         event = self._event_of(producer, name.strip())
-        for consumer_name in (part.strip() for part in consumed.split(",")):
-            if consumer_name:
-                event.consumers.append(self._consumer(consumer_name, len(event.consumers) + 1))
+        for consumer in (part.strip() for part in consumed.split(",")):
+            if consumer:
+                event.consumers.append(self._consumer(consumer, len(event.consumers) + 1))
+
+    def _linked(self, written: str) -> Aggregate | None:
+        """The aggregate whose heading written, a link, opens; none for words."""
+        link = _HEADING_LINK.match(written)
+        return self._aggregates.get(link.group("anchor")) if link is not None else None
 
     def _event_of(self, producer: Aggregate, name: str) -> DomainEvent:
         """The event called name on the producer's root, added the first time, emitted by the producer."""
@@ -870,10 +887,13 @@ class _EventWiring:
         event.emitted_by(producer)
         return event
 
-    def _consumer(self, name: str, order: int) -> Aggregate | DomainService:
-        """The aggregate a consumer names, else the domain service it names, made once per map."""
-        if name in self._aggregates:
-            return self._aggregates[name]
+    def _consumer(self, written: str, order: int) -> Aggregate | DomainService:
+        """The aggregate whose heading a consumer's link opens, else the domain service its words name, made once per
+        map."""
+        linked = self._linked(written)
+        if linked is not None:
+            return linked
+        name = _HEADING_LINK.sub(r"\g<words>", written)
         if name not in self._services:
             self._services[name] = DomainService(name, order)
         return self._services[name]

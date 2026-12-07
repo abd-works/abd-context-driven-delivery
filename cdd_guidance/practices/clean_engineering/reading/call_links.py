@@ -38,6 +38,8 @@ _NO_BODY = {"", "...", "pass", "raise NotImplementedError", "raise NotImplemente
 # operation, `[Class](model.md#class).operation(...)`; on the caller's own class, `operation(...)`. A call that names a
 # class in plain words, `Class.operation(...)`, says by no link which class it means, and matches neither.
 _MODEL_CALL = re.compile(r"^\s*(?:\[[^\]]*\]\((?P<file>[^)#\s]*)#(?P<anchor>[^)\s]+)\)\.)?(?P<member>[A-Za-z_$][\w$]*)\s*\(")
+# A member on another class as a model document links it, its arguments written or not: `[Class](model.md#class).member`.
+LINKED_MEMBER = re.compile(r"^\s*\[[^\]]*\]\((?P<file>[^)#\s]*)#(?P<anchor>[^)\s]+)\)\.(?P<member>[A-Za-z_$][\w$]*)")
 # The files a model document is written in: their operations have no body, only the calls written under them.
 _MODEL_DOCUMENT_SUFFIX = ".md"
 # An attribute a class's body assigns at its top level: `written = _NoWrittenFiles()`, `foam: str = 'thin'`, `foam: str`.
@@ -213,20 +215,20 @@ class CallLinks:
         under it names: on the class whose heading the call links to, else on the caller's own class; and a ``dependsOn``
         edge from the caller's class to each other class a call links to. A model with no code behind it has no body to
         read, so the calls it writes are the only way to tell which classes it uses."""
-        headings = _ModelHeadings(self._reading)
+        headings = ModelHeadings(self._reading)
         for caller in self._reading.in_graph.nodes("Operation"):
             if caller.source.file.endswith(_MODEL_DOCUMENT_SUFFIX):
                 for callee in getattr(caller, "callees", []):
                     self._link_model_call(caller, callee, headings)
 
-    def _link_model_call(self, caller: "Node", callee: str, headings: "_ModelHeadings") -> None:
+    def _link_model_call(self, caller: "Node", callee: str, headings: "ModelHeadings") -> None:
         """Join one call written under caller, `[Class](model.md#class).operation(...)` or `operation(...)`, to the
         operation of that name its class owns."""
         written = _MODEL_CALL.match(callee)
         own_class = self._graph.edges.direct_parent(caller)
         if written is None or own_class is None:
             return
-        owner = headings.class_at(caller, written.group("file"), written.group("anchor")) if written.group("anchor") else own_class
+        owner = headings.class_at(caller.source.file, written.group("file"), written.group("anchor")) if written.group("anchor") else own_class
         if owner is None:
             return
         for edge in self._graph.edges.from_parent("owns", owner):
@@ -271,7 +273,7 @@ class CallLinks:
         return "\n".join(lines[end + 1:])
 
 
-class _ModelHeadings:
+class ModelHeadings:
     """The classes the model documents describe, found by the links a call writes to their headings: the document the
     link names, from the caller's own document, and the class whose card sits at the heading of the link's anchor."""
 
@@ -280,10 +282,11 @@ class _ModelHeadings:
         self._classes = list(reading.in_graph.nodes("OoadClass"))
         self._texts: dict[str, MarkdownText | None] = {}
 
-    def class_at(self, caller: "Node", file: str, anchor: str) -> "Node | None":
-        """The class whose card sits at the heading anchor names in file, a path from caller's document, or in
-        caller's document when file is empty; none when no heading has the anchor or no class is written there."""
-        document = posixpath.normpath(posixpath.join(posixpath.dirname(caller.source.file), file)) if file else caller.source.file
+    def class_at(self, written_in: str, file: str, anchor: str) -> "Node | None":
+        """The class whose card sits at the heading anchor names in file, a path from written_in, the document the link
+        is written in, or in written_in when file is empty; none when no heading has the anchor or no class is written
+        there."""
+        document = posixpath.normpath(posixpath.join(posixpath.dirname(written_in), file)) if file else written_in
         text = self._text(document)
         lines = text.anchored_lines(anchor) if text is not None else None
         if lines is None:

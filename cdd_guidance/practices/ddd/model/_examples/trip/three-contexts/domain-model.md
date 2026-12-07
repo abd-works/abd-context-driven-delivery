@@ -11,9 +11,9 @@ extends: practices/clean_engineering/templates/class-model.md
 
 ---
 
-## Ordering | custom
+## Ordering | custom <!-- id:bo-ordrng -->
 
-### Cart
+### Cart <!-- id:ag-cart01 -->
 
 A cart holds one line per book and its total is the sum of its lines.
 
@@ -66,7 +66,7 @@ Integrations:
     integration: Cart.addBook
     sync: Catalogue owns the price · copied when the book is added · stale until checkout
 
-### Order
+### Order <!-- id:ag-order1 -->
 
 An order is paid once, in full, before it can be fulfilled.
 
@@ -120,9 +120,9 @@ Integrations:
 
 ---
 
-## Catalogue | custom
+## Catalogue | custom <!-- id:bo-catlog -->
 
-### Book
+### Book <!-- id:ag-book01 -->
 
 A book on sale has exactly one price.
 
@@ -161,9 +161,9 @@ A book on sale has exactly one price.
 
 ---
 
-## Fulfilment | ShipFast
+## Fulfilment | ShipFast <!-- id:bo-fulfil -->
 
-### Shipment
+### Shipment <!-- id:ag-shipmt -->
 
 A shipment is dispatched once, for one paid order.
 

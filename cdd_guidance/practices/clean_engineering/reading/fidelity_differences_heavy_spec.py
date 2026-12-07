@@ -6,6 +6,7 @@ that no code declares, each member only the model declares, and each public oper
 model leaves out; it fails only when the comparison itself cannot be made. Heavy: it reads every file of the
 repository."""
 
+import shutil
 import sys
 import tempfile
 from pathlib import Path
@@ -15,7 +16,7 @@ if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
 from expects import be_above, contain, equal, expect
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.graph.graph import Graph
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -85,7 +86,8 @@ with description("the repository's report of where its model and its code disagr
     with context("with this repository loaded whole"):
         with before.all:
             graph = Graph()
-            graph.load_working_copy(str(_REPO), {"clean_engineering": "."}, database=tempfile.mkdtemp(prefix="cdd-fidelity-"), force=True)
+            self.database = tempfile.mkdtemp(prefix="cdd-fidelity-")
+            graph.load_working_copy(str(_REPO), {"clean_engineering": "."}, database=self.database, force=True)
             in_graph = graph.practices.named("clean_engineering").reading.in_graph
             self.classes = list(in_graph.nodes("OoadClass"))
             differences = FidelityDifferences(in_graph)
@@ -93,6 +95,9 @@ with description("the repository's report of where its model and its code disagr
             self.report = Path(tempfile.gettempdir()) / "cdd-fidelity-differences.md"
             self.report.write_text(differences.report(), encoding="utf-8")
             print(f"\nWhere the model and the code disagree: {self.report}\n" + "\n".join(f"  {kind}: {len(found)}" for kind, found in self.found.items()))
+
+        with after.all:
+            shutil.rmtree(self.database, ignore_errors=True)
 
         with it("should compare classes the model and the code both hold"):
             written_in_both = [node for node in self.classes if "markdown" in node.places and "python" in node.places]

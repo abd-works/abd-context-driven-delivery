@@ -11,7 +11,7 @@ if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.story_map import Examples
 
 
-class StoryMapAsRead:
+class StoryMapAsRead:  # id:cl-vriz4k
     """*StoryMapAsRead* is the map a file was read as (``read``), in the classes of the file's format, whose parts hold
     the lines they were read with: a scenarios document's lines, an outline's lines, a thin slice's increments. ``take``
     makes it say what an edited map says, the map the knowledge graph built of the same file and the Story UI or an

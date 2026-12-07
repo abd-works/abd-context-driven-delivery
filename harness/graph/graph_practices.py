@@ -23,7 +23,7 @@ class SwitchedOn(Protocol):
     def working(self) -> list[str]: ...
 
 
-class GraphPractices:
+class GraphPractices:  # id:cl-t1ropl
     """The practices one graph holds, which the graph makes once and keeps (``graph.practices``): every practice it was
     given (``held``), the ones a load reads, each on the source root its part of the graph keeps (``chosen``), the ones
     open in it now, which hold its nodes (``opened``), and the ones its views show (``shown``): those the session it

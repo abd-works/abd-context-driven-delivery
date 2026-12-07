@@ -95,7 +95,7 @@ def companion_interface_name(class_name: str, known_names: Iterable[str]) -> str
     return None
 
 
-class OoadClass(OoadNode):
+class OoadClass(OoadNode):  # id:cl-nwyp7l
     _semantic_type_name = "OoadClass"
     # The kinds of member this class holds; a format's class names its own, which spell their lines in that format.
     property_type: type = Property
@@ -363,7 +363,7 @@ class OoadClass(OoadNode):
         ]
 
 
-class ClassArrows:
+class ClassArrows:  # id:cl-skcytk
     """Where each relationship drawn from a class lands, which the class makes once and keeps (``oclass.arrows``): a
     composition, aggregation, or association becomes the properties whose type names its target; a dependency, what
     the class does to another class at run time, joins the class's dependencies; inheritance is the class's bases."""
@@ -399,7 +399,7 @@ class ClassArrows:
 MODEL_DOCUMENT_ENDING = "-model.md"
 
 
-class Module(OoadNode):
+class Module(OoadNode):  # id:cl-rizha8
     """A named module boundary grouping closely related classes."""
 
     _semantic_type_name = "Module"
@@ -560,7 +560,7 @@ class Module(OoadNode):
         self._classes.reconcile(source.classes, self.load_class)
 
 
-class ModuleSourceFacts:
+class ModuleSourceFacts:  # id:cl-29pkq4
     """What the file and the folder a module was read from say, which the module makes once and keeps
     (``module.source_facts``): the file's text and the lines each class spans, what the file imports, the facts the
     folder's context files give, and what its public source files document."""
@@ -598,7 +598,7 @@ class ModuleSourceFacts:
         self._module.public_source_internal = public.internal_notes()
 
 
-class CleanEngineeringModel(OoadNode, MintedIdentities, FormatAdapter):
+class CleanEngineeringModel(OoadNode, MintedIdentities, FormatAdapter):  # id:cl-0qsp70
     _semantic_type_name = "CleanEngineeringModel"
     # The kind of module this model holds; a format's model names its own.
     module_type: type = Module
@@ -643,17 +643,6 @@ class CleanEngineeringModel(OoadNode, MintedIdentities, FormatAdapter):
         if not classes:
             return True
         return all(not oclass.properties and not oclass.operations and not oclass.relationships for oclass in classes)
-
-    def described_member(self, owner: str, name: str) -> Operation | Property | None:
-        """The operation or property this model's class owner describes as name; none when it describes no such member.
-        An operation is the one a call runs, so it comes before a property of the same name."""
-        for oclass in self.every_class():
-            if oclass.name != owner:
-                continue
-            found = next((member for member in [*oclass.operations, *oclass.properties] if member.name == name), None)
-            if found is not None:
-                return found
-        return None
 
     @property
     def written_parts(self) -> List[OoadClass]:

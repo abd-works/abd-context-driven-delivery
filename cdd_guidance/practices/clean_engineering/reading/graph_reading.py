@@ -51,7 +51,7 @@ from cdd_guidance.practices.clean_engineering.model.property import Property
 _CONTEXT_DOCUMENTS_READ = frozenset({CARD_NAME, "bounded-context.md"})
 
 
-class GraphReading(HoldsProjectTestCode, PracticeReading):
+class GraphReading(HoldsProjectTestCode, PracticeReading):  # id:cl-cj4p0k
     """How Clean Engineering takes part in the graph: it reads the model documents, then the code, and holds a class a
     document describes and code declares as one node, written in both. Its classes are the classes the source view
     opens and folds, their operations and properties the members it opens a call to, and its checks run on each class
@@ -474,14 +474,6 @@ class ModelDocuments:
         its documents there and hands this process their nodes, not the models it read, so the reading in this process
         reads a document it never read, or one written since it read it, when asked for its model."""
         return file.name.endswith(MODEL_DOCUMENT_ENDING) and file.is_file() and not self._read_by_another_practice(file)
-
-    def described_member(self, owner: str, name: str) -> Operation | Property | None:
-        """The operation or property a document describes as owner.name; none when none does. A graph read back from a
-        saved file reads the documents under its source root the first time it is asked."""
-        if not self._read:
-            self.read()
-        found = (model.described_member(owner, name) for model in self._models.values())
-        return next((member for member in found if member is not None), None)
 
     @property
     def _root(self) -> Path:

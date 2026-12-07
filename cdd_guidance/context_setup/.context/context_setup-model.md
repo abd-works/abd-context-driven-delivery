@@ -6,7 +6,7 @@
 - **Seam (terms):** ContextSetup, ContextIndex, EmbeddingProvider
 - **Dependencies (one-way):** harness/agent_tools, harness/installation, harness/markdown, harness/mcp, harness/guidance_actions (*ActionWorksInNoSession*)
 
-## ContextSetup
+## ContextSetup <!-- id:cl-n0xdse -->
 
 Convert a folder of documents to markdown, and capture a live application into indexed context.
 
@@ -27,7 +27,7 @@ Convert a folder of documents to markdown, and capture a live application into i
 ---<<creates>>--> LiveAppCapture
 ---<<reads session of>>--> ToolCall
 
-## ContextIndex
+## ContextIndex <!-- id:cl-0a2rho -->
 
 Embed partitioned segments into a FAISS index and answer questions with source citations.
 
@@ -43,7 +43,7 @@ Embed partitioned segments into a FAISS index and answer questions with source c
 ---<<creates>>--> SegmentIndex
 ---<<reads session of>>--> ToolCall
 
-## EmbeddingProvider : Protocol
+## EmbeddingProvider : Protocol <!-- id:cl-t8lxix -->
 
 What turns text into vectors; OpenAI's embedding service by default.
 

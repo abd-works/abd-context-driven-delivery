@@ -14,7 +14,7 @@ if TYPE_CHECKING:
 
 
 @agent_toolset
-class SessionDiagnostics(CallDiagnostics):
+class SessionDiagnostics(CallDiagnostics):  # id:cl-x1tgij
     """Probe session logging (generate, validate, loops, chat pointers). Made for one call, as every diagnostics
     toolset is, so it writes the report into the install of the project that call names."""
 

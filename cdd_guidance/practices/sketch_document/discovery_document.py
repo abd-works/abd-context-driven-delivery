@@ -12,7 +12,7 @@ _UNTITLED = "Product / Feature Name"
 _NO_SOURCES = "see engagement sketch"
 
 
-class DiscoveryDocument:
+class DiscoveryDocument:  # id:cl-sj1nlw
     """A discovery document written from a sketch: its artifact (`story-map`), its heading (`Story Map`), and the title
     and sources the sketch's header gives, read by the sketch's *SketchOutline*, so the header is where its practice
     sections say it is."""

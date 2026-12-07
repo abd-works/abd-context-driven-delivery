@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from space.session.files.file_manager import FileEntry
 
 
-class FormatChoice(FormatGroup):
+class FormatChoice(FormatGroup):  # id:cl-xob6fl
     """*FormatChoice* is one chip of an action bar: the format group the chat bar shows as a chip (*FormatGroup*), with
     how many of the fidelities the bar acts on have output in it already."""
 

@@ -102,7 +102,7 @@ class _WorktreeFolder:
         remove(path)
 
 
-class RunWorktree:
+class RunWorktree:  # id:cl-3qe067
     """The folder a run's tier works in: a detached git worktree of the checkout, holding the files of the commit the
     run records. The checkout's own folder goes on changing while a tier runs, so a tier run there tests whatever
     commit the folder has reached, under the name of the one it started on."""

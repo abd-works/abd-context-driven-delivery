@@ -123,7 +123,7 @@ class _RecordedList(list):
             or (edge.parent is held and edge.child is owner and edge.kind == "belongsTo"))
 
 
-class ModelChildren(_RecordedList):
+class ModelChildren(_RecordedList):  # id:cl-u464bg
     """The list of the parts an owner is made of. Appending a part makes the owner its parent and records the edge."""
 
     def _record(self, child: ModelNode) -> None:
@@ -155,7 +155,7 @@ class ModelChildren(_RecordedList):
         )
 
 
-class ModelReferences(_RecordedList):
+class ModelReferences(_RecordedList):  # id:cl-q82b4k
     """The list of model objects an owner refers to without owning them, such as the stories an increment delivers,
     which stay under their own epic. Appending records an edge of the list's display, a relationship unless the list
     names another, such as the members a class's concept gathers (``GATHERED``); the object keeps its parent."""
@@ -216,7 +216,7 @@ class _SyncedOnceBuilt(ABCMeta):
         return declared.replace(parameters=list(declared.parameters.values())[1:])
 
 
-class ModelNode(Node, metaclass=_SyncedOnceBuilt):
+class ModelNode(Node, metaclass=_SyncedOnceBuilt):  # id:cl-m8aj9z
     """Base model object for one practice. Its practice names itself on it (``practice_class``), and subclasses name the
     belongsTo pairs.
 

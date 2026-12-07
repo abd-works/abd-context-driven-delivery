@@ -22,7 +22,7 @@ _NOT_ONE_FOLDER = re.compile(r"[{*?]")
 
 
 @agent_toolset
-class Generate(GuidanceAction):
+class Generate(GuidanceAction):  # id:cl-gr9mkt
     """Generate artifacts for the listed guidance."""
 
     @on_stage(1, STEP, TAKES_FORMATS)

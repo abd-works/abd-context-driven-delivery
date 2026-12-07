@@ -61,7 +61,7 @@ class BddNodeTypes(PracticeNodeTypes):
     read_kinds = frozenset({"invokes", "demonstrates"})
 
 
-class BddGraphReading(HoldsProjectTestCode, PracticeReading):
+class BddGraphReading(HoldsProjectTestCode, PracticeReading):  # id:cl-3if8mu
     """How BDD takes part in the graph: it reads each spec file's describe tree, after Clean Engineering's code, then
     links each observation to the code it drives."""
 

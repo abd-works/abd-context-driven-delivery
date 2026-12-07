@@ -41,7 +41,7 @@ The *Credentials* are the email and password a customer signs in with. The Crede
 	-> CredentialsRepository.create(this)
 + requestTemporaryPassword(): Credentials
 	-> CredentialsRepository.load(this)
-	-> PasswordReset.send()
+	-> [PasswordReset](#passwordreset-entity).send()
 	// refused during the resend wait
 + signOut(): void
 	-> CredentialsRepository.update(this)

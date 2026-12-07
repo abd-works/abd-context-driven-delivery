@@ -6,7 +6,7 @@ The *McpHost* is the one cdd server every chat talks to; it keeps one *ProjectTo
 - **Seam (terms):** Mcp, LongCall, WaitsForNews, McpHost, ChatProtocol, HttpEndpoints, ProjectToolsets, ChatRequest, McpInstallation, McpChannelServer, CddHome, ClaudeMarketplace, PublishedPlugin, PublishedMods, ClaudePlugins, PluginInstall, ThrottledReporter
 - **Dependencies (one-way):** harness/annotations, harness/agent_tools, harness/installation, harness/hooks, harness/process, harness/git
 
-## McpHost
+## McpHost <!-- id:cl-6o12tu -->
 
 The cdd server's MCP side: one *ProjectToolsets* for each project a chat works on, answering every chat. Chats reach it over HTTP through *HttpEndpoints*, made for it where the server starts. A host serving chats is made with the two lanes and its cdd home, so it hands a call whose project runs on the other lane to that lane; one made in process for a probe or a spec has neither.
 
@@ -34,7 +34,7 @@ The cdd server's MCP side: one *ProjectToolsets* for each project a chat works o
 ---<<answers with the data of>>--> DataClass
 ---<<publishes the mods on restart through>>--> ClaudeMarketplace
 
-## ChatProtocol
+## ChatProtocol <!-- id:cl-2r4f81 -->
 
 The MCP protocol a host speaks to chats: the SDK's protocol server with the host's handlers, made the first time it is asked for, so a call dispatched in process (a probe, a script, a spec) never loads the SDK. Each call a chat sends runs on a worker thread, and one still running at its time limit is answered as still running.
 
@@ -52,7 +52,7 @@ The MCP protocol a host speaks to chats: the SDK's protocol server with the host
 ---<<makes one for each request from the module as it is now>>--> ChatRequest
 ---<<reports progress through>>--> ThrottledReporter
 
-## HttpEndpoints
+## HttpEndpoints <!-- id:cl-7erdt5 -->
 
 Where a host answers over HTTP: MCP at `/mcp`, `/ping`, which says which pid and checkout serve, and `/lane-call`, where the other lane's server hands over a chat's call and hears back its answer or its failure by kind and message. Only this machine's own clients get in. `python -m harness.mcp` makes them for its host and serves.
 
@@ -69,7 +69,7 @@ Where a host answers over HTTP: MCP at `/mcp`, `/ping`, which says which pid and
 ---<<serves MCP through>>--> ChatProtocol
 ---<<replies to the other lane with>>--> LaneReply
 
-## ChatRequest
+## ChatRequest <!-- id:cl-cplaga -->
 
 One request a chat sent the cdd server, from its headers and the port the caller's end of its connection uses. The host makes it from its module as it is now, so a restarted server names chats and calls with the classes its re-imported tools know.
 
@@ -86,7 +86,7 @@ One request a chat sent the cdd server, from its headers and the port the caller
 ---<<names the chat with>>--> ChatPointer
 ---<<creates>>--> ToolRequest
 
-## ProjectToolsets
+## ProjectToolsets <!-- id:cl-8qpuah -->
 
 The toolsets one project's calls are answered by: every `@mcp` operation of the toolsets it was started with, published under its MCP name, made for that project.
 
@@ -126,7 +126,7 @@ The toolsets one project's calls are answered by: every `@mcp` operation of the 
 ---<<lets a restart go ahead past calls of operations annotated>>--> WaitsForNews
 ---<<serves the operations annotated>>--> Mcp
 
-## McpInstallation : RegisteredChannel
+## McpInstallation : RegisteredChannel <!-- id:cl-eo0vxp -->
 
 Record `@mcp` operations and write each IDE's `cdd` entry once every tool is recorded; its server is the one cdd server (*McpChannelServer*). It names *CddServerHooks*, the hooks that start the server when a chat starts, as a toolset every install publishes.
 
@@ -158,7 +158,7 @@ Record `@mcp` operations and write each IDE's `cdd` entry once every tool is rec
 ---<<publishes the server-starting hooks with>>--> Hook
 ---<<registers with>>--> Installer
 
-## McpChannelServer : ChannelServer
+## McpChannelServer : ChannelServer <!-- id:cl-26rn95 -->
 
 The one cdd server as an install handles it: stood up in the install's process over every toolset of the served checkout, to check it loads, then started from `~/.cdd`, and, for Claude Code, the `cdd` plugin and every mod the served code declares installed. Inside the cdd server, as an install through MCP runs, it stands up nothing.
 
@@ -178,7 +178,7 @@ The one cdd server as an install handles it: stood up in the install's process o
 ---<<installs the plugins of>>--> ClaudeMarketplace
 ---<<installs each plugin through>>--> ClaudePlugins
 
-## CddHome
+## CddHome <!-- id:cl-wdpdld -->
 
 The user's cdd folder: which checkout the one server runs, the pinned copy of it, the Python it runs on, and the server's own files. The Claude Code marketplace it publishes is its own object.
 
@@ -213,7 +213,7 @@ The user's cdd folder: which checkout the one server runs, the pinned copy of it
 ---<<reads and writes through>>--> JsonFile
 ---<<publishes the mods of the code it serves through>>--> ClaudeMarketplace
 
-## ClaudeMarketplace
+## ClaudeMarketplace <!-- id:cl-mdehnu -->
 
 The local Claude Code marketplace a cdd home publishes, its `claude-plugins` folder: the `cdd` plugin, which declares the cdd server for every chat, and the mods of the code the server runs. One install publishes into it at a time, so installs from the main checkout and a ticket's worktree at the same moment both finish.
 
@@ -237,7 +237,7 @@ The local Claude Code marketplace a cdd home publishes, its `claude-plugins` fol
 ---<<publishes the mods one install at a time, holding>>--> InstallLock
 ---<<reads and writes through>>--> JsonFile
 
-## PublishedPlugin
+## PublishedPlugin <!-- id:cl-1whmzd -->
 
 One plugin of the marketplace by its name, and the one owner of its `{name}/.claude-plugin/plugin.json`. A mod is published from its folder in the code the server runs, versioned by a hash of its files, because Claude Code keeps a plugin it has already seen at the same version.
 
@@ -257,7 +257,7 @@ One plugin of the marketplace by its name, and the one owner of its `{name}/.cla
 + publish_from(mod: PublishedMod): None
 ---<<reads and writes its manifest through>>--> JsonFile
 
-## PublishedMods
+## PublishedMods <!-- id:cl-gacddm -->
 
 The mods a checkout's code declares, each a *PublishedMod*: a folder holding `.claude-plugin/plugin.json` and a `cdd-mod.json` beside it, which names the plugin, the files of the checkout it carries besides its own, and the file its Run install command is written to. A mod declares itself in its own folder, so harness/mcp names no folder of a module built on it, and a pinned server publishes the mods its own code declares.
 
@@ -267,7 +267,7 @@ The mods a checkout's code declares, each a *PublishedMod*: a folder holding `.c
 + every: list[PublishedMod]
 ----
 
-## ClaudePlugins
+## ClaudePlugins <!-- id:cl-xnnwbp -->
 
 The plugins a cdd home's marketplace publishes, loaded by Claude Code from one fixed folder per plugin, `~/.cdd/chat-plugins/{name}`, which its user settings name in `CLAUDE_CODE_PLUGIN_DIRS`, never from a copy in its own plugin cache: a cached copy keeps the version it was installed at, so a mod published afterwards never reaches the chats. Every install and repin points the fixed folder at the published folder of the lane the `cdd` plugin serves, the stable lane, for the `cdd` plugin and every mod alike (a directory junction on Windows, a symbolic link elsewhere), so a mod never calls a server from another lane. The settings name the same folder after the first time, so a repin and `/reload-plugins` reach every chat with no restart of the app. There is one fixed folder per plugin, not one per lane, so a dev lane's mods would reach every chat while their server, the one the `cdd` plugin names, stays on the stable lane (issue 106). A cached copy found at install is uninstalled with the `claude` command, along with a checkout's own marketplace (`abd-works`). A plugin is a convenience on top of the install, so a miss is printed, never raised.
 
@@ -282,7 +282,7 @@ The plugins a cdd home's marketplace publishes, loaded by Claude Code from one f
 ---<<creates>>--> PluginInstall
 ---<<reads and writes Claude Code's settings through>>--> IdeLayout
 
-## PluginInstall
+## PluginInstall <!-- id:cl-4n21l9 -->
 
 What installing one plugin came to, printed as its state: watched (Claude Code loads it from its folder already), watched from now on (the install named the fixed folder just now; Claude Code reads it when the app restarts, the only restart it needs, since later repins move only where the fixed folder leads), or a cached copy still loaded (no claude command to uninstall it).
 
@@ -294,7 +294,7 @@ What installing one plugin came to, printed as its state: watched (Claude Code l
 + CACHED: str
 ----
 
-## ThrottledReporter
+## ThrottledReporter <!-- id:cl-9sgg3j -->
 
 Passes a tool's progress on to its chat at most four times a second.
 
@@ -302,21 +302,21 @@ Passes a tool's progress on to its chat at most four times a second.
 ------
 ----
 
-## Mcp : Destination
+## Mcp : Destination <!-- id:cl-s7u5zl -->
 
 `@mcp` on an operation: install publishes it as the MCP tool `{toolset}.{operation}` of the one `cdd` server, whose entry McpInstallation writes to the IDE's MCP config (`.mcp.json`, `~/.claude.json`).
 
 ------
 ----
 
-## LongCall : Annotation
+## LongCall : Annotation <!-- id:cl-vs24d1 -->
 
 `@long_call` on an MCP operation: the cdd server waits `LONG_CALL_SECONDS` (600) for its answer instead of `CALL_SECONDS` (10) before telling the chat it is still running.
 
 ------
 ----
 
-## WaitsForNews : Annotation
+## WaitsForNews : Annotation <!-- id:cl-ohthe1 -->
 
 `@waits_for_news` on an MCP operation that holds its call open only to wait for news, until something changes or its wait runs out, such as a page's long-poll. A restart does not wait for such a call (`ProjectToolsets.waits_for_news`, `_RestartGate.waiting_for_news`); a call made while a restart runs still waits for it to end. The operation imports nothing as it runs.
 

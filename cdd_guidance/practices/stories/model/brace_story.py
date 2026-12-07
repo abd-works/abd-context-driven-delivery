@@ -169,7 +169,7 @@ class BraceStoryWriting(StoryWriting):
         return lines + [f"{indent}}});"]
 
 
-class BraceStoryMap(CodeStoryMap):
+class BraceStoryMap(CodeStoryMap):  # id:cl-6rqjzx
     """A story tree in a brace language, whose story files BraceStoryFile reads."""
 
     writing_class = BraceStoryWriting

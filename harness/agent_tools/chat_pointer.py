@@ -38,7 +38,7 @@ type JsonValue = str | int | float | bool | None | list[JsonValue] | dict[str, J
 _FOUND_TRANSCRIPTS: dict[tuple[Path, str], Path] = {}
 
 
-class ChatPointer:
+class ChatPointer:  # id:cl-8xm39r
     """Which chat a tool call, and the session.log line it writes, came from, so ``read_loop`` can put that chat's words
     back under the line. Each *ToolCall* carries the chat it came from.
 

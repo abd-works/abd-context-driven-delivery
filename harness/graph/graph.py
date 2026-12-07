@@ -105,7 +105,7 @@ def as_code_writes(text: str) -> tuple[str, ...]:
     return (text, text.replace('"', '\\"'), text.replace("'", "\\'"))
 
 
-class Source:
+class Source:  # id:cl-3kptzi
     """Source text Monaco displays: file, start and end line, and text with each call marked. Its data is where it is:
     its file and its lines; its text is read from the file only when a view asks for it."""
 
@@ -303,7 +303,7 @@ class Source:
 _NOT_HELD = object()
 
 
-class Node:
+class Node:  # id:cl-kzcc2q
     """children is the list populate writes on this node. Direct edges are the children. Grouped and relationship edges sit under one child named for the kind.
 
     A practice's parsed objects (a class, an operation, a scenario, a step) are nodes themselves: a practice reader adds
@@ -554,7 +554,7 @@ class RelationshipGroup(Node):
     is_group = True
 
 
-class NodeTree:
+class NodeTree:  # id:cl-um4cul
     """One node's place in its practice's explorer tree, which the node makes once and keeps (``node.tree``): it puts
     the node under its parent and the nodes its edges lead to under it, takes it out again for a rebuild, and writes
     the node's entry with the entries below it. The node keeps its ``parent`` and ``children``; this part keeps whether
@@ -723,7 +723,7 @@ class NodeTree:
         return node.rules.shown
 
 
-class Inventory:
+class Inventory:  # id:cl-gsw29t
     """Every open practice the graph's views show (``graph.practices.shown``) as the explorer's inventory shows it, with
     the pattern overlays applied and those available, read from the graph."""
 
@@ -747,7 +747,7 @@ class Inventory:
         return self._graph.applied_patterns.available
 
 
-class AppliedOverlays(Inventory):
+class AppliedOverlays(Inventory):  # id:cl-uxil17
     """The inventory after a change of pattern overlays, with a sentence naming the patterns now applied, and those
     asked for that are no pattern the graph's project can use, with the ones it can."""
 
@@ -764,7 +764,7 @@ class AppliedOverlays(Inventory):
 
 
 @hosted_only
-class GraphExplorer:
+class GraphExplorer:  # id:cl-64ke71
     """The explorer's queries on the graph, published as the graph's own tools under the toolset name ``graph``: mixed
     into *Graph*, whose practices, nodes, and pattern overlays it reads. Each query takes the filter its call asks for
     (a *FilterRequest*) and makes a *Filter* for it, so no filter stays chosen on the server between calls."""
@@ -884,7 +884,7 @@ class GraphExplorer:
         return kept.opened() if kept is not None else ExplorerEntry(node, label=entry.label)
 
 
-class PracticeNodes:
+class PracticeNodes:  # id:cl-0gopbs
     """One practice's part of the graph that holds it: the root node its explorer tree starts from, the folder its
     source is read from, and its nodes, which it holds itself by id, by type, and the relationship groups its explorer
     tree puts edges under. The graph makes one for each practice it holds, keeps it, and gives it to the practice
@@ -1138,7 +1138,7 @@ class PracticeNodes:
         return found
 
 
-class PracticeLoading:
+class PracticeLoading:  # id:cl-qhn1yw
     """What a load, a refresh, or a restore does to the nodes one practice holds, which its part of the graph makes
     once and keeps (``practice.reading.in_graph.loading``): open the practice on a root with its root node alone, close
     it, and drop the nodes read from files read again."""
@@ -1497,7 +1497,7 @@ def _built_on_in(practice: PracticeGuidance, held: list[PracticeGuidance]) -> Pr
 
 @language_adapter(language="typescript")
 @agent_toolset
-class Graph(GraphExplorer):
+class Graph(GraphExplorer):  # id:cl-rixr7y
     """One graph. Builders fill nodes, edges, and rules. The explorer reads the tree.
 
     The graph holds its practices (``graph.practices``): the PracticeGuidance objects it is given, each of which knows

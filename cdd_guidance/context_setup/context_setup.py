@@ -61,7 +61,7 @@ _SUPPORTED = frozenset({".docx", ".doc", ".pdf", ".pptx", ".ppt", ".txt", ".md",
 
 
 @agent_toolset
-class ContextSetup:
+class ContextSetup:  # id:cl-n0xdse
     """Convert a folder of documents to markdown, and capture a live application into indexed context. Partition runs
     the documents pipeline: it calls convert, partitions the markdown through the practices, then embeds the segments.
 

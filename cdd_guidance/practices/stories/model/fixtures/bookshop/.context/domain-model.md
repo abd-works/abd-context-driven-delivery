@@ -13,6 +13,8 @@ extends: practices/clean_engineering/templates/class-model.md
 
 ## Ordering | custom
 
+**Module:** `ordering`
+
 ### Cart
 
 A cart holds one line per book and its total is the sum of its lines.

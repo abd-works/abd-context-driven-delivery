@@ -13,7 +13,7 @@ from harness.annotations.name import Name
 from harness.installation.repository_toolsets import RepositoryToolsets
 
 
-class InstallMark:
+class InstallMark:  # id:cl-j6jv02
     """The installer's mark on the files it writes."""
 
     LINE = "<!-- Written by the CDD installer: the next install or /clean replaces or removes this file. -->"
@@ -39,7 +39,7 @@ class ModuleFolders(Protocol):
     def nested(self) -> frozenset[str]: ...
 
 
-class RepositoryModuleFolders:
+class RepositoryModuleFolders:  # id:cl-h6cz6x
     """The folders of the CDD repository that hold or once held Python modules, kebab-cased as an install names the
     folder a toolset publishes from (``harness/agent_tools`` is ``harness/agent-tools``, and ``cdd_guidance/`` is left
     off). Its git history holds the folders a toolset moved out of, such as ``harness/installer``; a checkout without
@@ -72,7 +72,7 @@ class RepositoryModuleFolders:
         return "/".join(Name(part).kebab for part in parts)
 
 
-class EarlierCatalogues:
+class EarlierCatalogues:  # id:cl-wa5b1v
     """Where earlier CDD catalogues put the files this catalogue publishes. A toolset that moved to another module
     publishes the same file under the new module's folder, so a file named as a file the install wrote, in the same
     channel, under the folder of a module the repository holds or held, is the one an earlier catalogue published
