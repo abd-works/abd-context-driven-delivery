@@ -131,7 +131,7 @@ test.describe('with a chat connected', () => {
     await chat.start()
   })
 
-  test.afterAll(() => chat.stop())
+  test.afterAll(() => chat.close())
 
   // Opening a ticket shows its own chat at the top, and none while it has none, so the chat is picked with
   // billing-report shown, which makes it billing-report's chat.
@@ -294,7 +294,7 @@ test.describe('with a chat connected', () => {
         await other.start()
       })
 
-      test.afterAll(() => other.stop())
+      test.afterAll(() => other.close())
 
       test.beforeEach(async ({ page }) => {
         seedActive('billing-report')

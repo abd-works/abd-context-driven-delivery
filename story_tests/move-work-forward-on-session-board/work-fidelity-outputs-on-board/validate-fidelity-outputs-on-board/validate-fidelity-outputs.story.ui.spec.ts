@@ -152,7 +152,7 @@ test.describe('with a chat connected', () => {
     await chat.start()
   })
 
-  test.afterAll(() => chat.stop())
+  test.afterAll(() => chat.close())
 
   async function openWithChat(page: Page): Promise<void> {
     await openBoard(page)

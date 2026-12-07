@@ -1,5 +1,5 @@
 import { spawn, type ChildProcess } from 'node:child_process'
-import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -252,12 +252,28 @@ export class FakeChat {
     this.received.push(...commands)
   }
 
+  // Where Claude Code records this chat as open while its process runs: the cdd server lists only the chats recorded
+  // there whose process still runs, so the fake chat names the test's own process. A chat that stops checking in, as
+  // while the cdd server restarts, is still open, so only close takes the record away.
+  private get openRecord(): string {
+    return join(process.env.CLAUDE_CONFIG_DIR ?? '', 'sessions', `fake-chat-${this.id}.json`)
+  }
+
   async start(): Promise<void> {
+    mkdirSync(dirname(this.openRecord), { recursive: true })
+    writeFileSync(this.openRecord, JSON.stringify({ pid: process.pid, sessionId: this.id }))
     await this.poll()
     this.timer = setInterval(() => void this.poll().catch(() => undefined), CHAT_POLL_MILLISECONDS)
   }
 
+  // Stops checking in, as a chat does while the cdd server restarts; the chat is still open.
   stop(): void {
     clearInterval(this.timer)
+  }
+
+  // Closes the chat, as the person closes it in Claude Code: it stops checking in and is no longer open.
+  close(): void {
+    this.stop()
+    rmSync(this.openRecord, { force: true })
   }
 }

@@ -431,7 +431,7 @@ test.describe('Comment On Ticket', () => {
     await chat.start()
   })
 
-  test.afterAll(() => chat.stop())
+  test.afterAll(() => chat.close())
 
 
   test('Comment on a ticket and send it to the chat', async ({ page }) => {
@@ -489,7 +489,7 @@ test.describe('Comment On Ticket', () => {
         await expect(card(page, 'billing-report').getByRole('button', { name: 'Comment, sent' })).toBeVisible()
       })
     } finally {
-      sessionChat.stop()
+      sessionChat.close()
     }
   })
 

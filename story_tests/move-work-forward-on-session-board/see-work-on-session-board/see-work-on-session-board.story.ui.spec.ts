@@ -518,7 +518,7 @@ test.describe('Restrict Actions To Active Session', () => {
     await chat.start()
   })
 
-  test.afterAll(() => chat.stop())
+  test.afterAll(() => chat.close())
 
   test.describe('Lock tickets that are not the active session', () => {
     test.beforeEach(async ({ page }) => {
