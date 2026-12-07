@@ -151,7 +151,7 @@ The scenarios a story map's stories take from the story tests that specify them:
 
 Where a story map was opened in a session: its file, the session's stories, and `shown()`, the map loaded on the session's knowledge graph for its file, a wrapper over the graph's nodes, which the tools edit (`StoryMap.load` answers it, reading no file). It decides nothing about how an edit is saved: each node writes its own lines (*ModelNode* edits). *UnopenedStoryMap* is a map read any other way: no file, no stories, shown as it was read, and every edit refused with StoryMapEditRefused.
 
-Being replaced (card d18804959547, `.sessions/graph-fixes/story-ui-edit-strategy.md`): today `save()` and its `save_*` variants render the whole map over its files (*StoryMapAsRead*), read them back with every related file, run the rules, and refuse the edit when the graph does not read it back. Each edit kind moves onto its node in turn, and `save()`, *NodeChanges*, *MovedLines* and *MovedInGraph* go once the last has.
+Being replaced (card d18804959547, `.sessions/graph-fixes/story-ui-edit-strategy.md`): today `save()` and its `save_*` variants render the whole map over its files (*StoryMapAsRead*), read them back with every related file, run the rules, and refuse the edit when the graph does not read it back. Each edit kind moves onto its node in turn, and `save()` and *NodeChanges* go once the last has. *MovedLines* is gone: move, removal, addition, rename, description, move under an epic and every increment edit but rename, addition and removal write only their own lines and *MovedInGraph* takes them in place.
 
 ## StoryMapAsRead <!-- id:cl-vriz4k -->
 

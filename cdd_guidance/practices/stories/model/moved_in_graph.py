@@ -1,5 +1,6 @@
-"""A move, a removal or an addition of one node of a story map made on the session's knowledge graph as its markdown
-was changed, without reading the file again."""
+"""An edit of a story map's nodes made on the session's knowledge graph as their own lines were written: a move, a
+removal, an addition, a rename, a description, and an increment's stories, description or place, without reading any
+file again."""
 
 from __future__ import annotations
 
@@ -9,7 +10,6 @@ from typing import TYPE_CHECKING
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.markdown.markdown import MarkdownText
 
-from cdd_guidance.practices.stories.model.moved_lines import MovedLines
 from cdd_guidance.practices.stories.model.story_recording import StoryRecording
 
 if TYPE_CHECKING:
@@ -31,17 +31,16 @@ _DESCRIPTION_FACT = "description_text"
 
 
 class MovedInGraph:
-    """*MovedInGraph* is a story map file's move, the node carrying one identity put just before the node carrying
-    another (*MovedLines*), made on what the knowledge graph holds of the file: the moved node's edges put before the
-    other node's, under its parent, every line the graph names in the file moved as the move moved it, and each parent's
-    count of children counted again; and a removal (``removed``), made on it as the node's lines were taken out.
-    Reading the file again reads every story file of the map with it, which on a real map takes a minute, while a move
-    or a removal changes only one node."""
+    """*MovedInGraph* is an edit to a Stories file made on what the knowledge graph holds of it, once the node's own
+    lines were written (*NodeLines*), which moved every line the graph names in the file: a move puts the node's edges
+    before the other node's, under its parent, a removal drops the node and the nodes under it, an addition records
+    the node read from the file, a rename calls it by its new name, and each parent's count of children is counted
+    again. Reading the file again reads every story file of the map with it, which on a real map takes a minute, while
+    an edit changes only one node."""
 
-    def __init__(self, nodes: PracticeNodes, file: str, lines: MovedLines) -> None:
+    def __init__(self, nodes: PracticeNodes, file: str) -> None:
         self._nodes = nodes
         self._file = file
-        self._lines = lines
 
     def made(self, moved: str, before: str) -> bool:
         """Make the move of the node carrying identity moved to just before the node carrying identity before; whether
@@ -53,15 +52,13 @@ class MovedInGraph:
         if not self._nodes.edge_index.move_before(_MOVED_KINDS[0], child, other):
             return False
         self._nodes.edge_index.move_before(_MOVED_KINDS[1], child, other)
-        for node in self._nodes.nodes():
-            self._move_lines_of(node)
         for parent in parents - {None}:
             self._count_children_of(parent)
         self._nodes.root.tree.rebuild()
         return True
 
     def removed(self, identity: str) -> bool:
-        """Make the removal of the node carrying identity, as its lines were taken out (*MovedLines* ``removed``): it
+        """Make the removal of the node carrying identity, as its lines were taken out (*NodeLines*): it
         and every node under it read from this file dropped, with every edge of every practice joining one of them, every
         line the graph names in the file after them moved up, and its parent's count of children counted again; a node
         under it read from another file, such as a scenario of its scenarios file, keeps what that file says. Whether
@@ -74,8 +71,6 @@ class MovedInGraph:
         for practice in self._nodes.graph.practices.opened.values():
             practice.reading.in_graph.edge_index.drop(lambda edge: id(edge.parent) in dropped or id(edge.child) in dropped)
         self._nodes.drop(dropped)
-        for each in self._nodes.nodes():
-            self._move_lines_of(each)
         if parent is not None:
             self._count_children_of(parent)
         self._nodes.root.tree.rebuild()
@@ -83,7 +78,7 @@ class MovedInGraph:
 
     def added(self, identity: str, parent: str | None, practice: PracticeGuidance) -> bool:
         """Make the addition of the node carrying identity under the node carrying parent (``_parent_node``), the map's
-        root when none, as its lines were put in (*MovedLines* ``added``): every line the graph names in the file after them moved down,
+        root when none, as its lines were put in (*NodeLines*), which moved every line the graph names in the file after them down:
         the node read from the file as it is now and recorded under its parent as a read records it (*StoryRecording*),
         put among the nodes the file holds where its heading is, its parent's count of children counted again and the
         file's heading sections read again. Whether the graph held the parent, read from this file, and the file writes
@@ -103,8 +98,6 @@ class MovedInGraph:
             return False
         if parent_node is None:
             return False
-        for each in self._nodes.nodes():
-            self._move_lines_of(each)
         with read.batch_schema_sync():
             made.record(StoryRecording(read, practice, None), parent_node)
         node = self._read_here(identity)
@@ -168,6 +161,28 @@ class MovedInGraph:
         self._nodes.root.tree.rebuild()
         return True
 
+    def moved_under(self, moved: Node, parent: Node, node_id: str) -> bool:
+        """Make the move of moved to be the last epic under parent, as its lines were moved: its edge from the epic it
+        left taken to parent, its node called by node_id, the id an epic recorded where it now is takes, since an epic
+        under another is a SubEpic, each node read from this file under it put among the file's nodes where its heading
+        now is, and each parent's count of children counted again. Whether no other node already holds node_id, and so
+        the graph took the move."""
+        held = self._nodes.node(node_id)
+        if held is not None and held is not moved:
+            return False
+        left = self._nodes.edge_index.direct_parent(moved)
+        self._nodes.edge_index.drop(lambda edge: edge.kind == _MOVED_KINDS[0] and edge.child is moved)
+        self._nodes.graph.edges.link(_MOVED_KINDS[0], parent, moved)
+        self._nodes.release(moved)
+        moved.node_id, moved.type = node_id, node_id.split(":")[1]
+        self._nodes.hold(moved)
+        for each in sorted(self._read_here_under(moved), key=lambda node: node.source.start_line):
+            self._place_among_held(each)
+        for counted in {left, parent} - {None}:
+            self._count_children_of(counted)
+        self._nodes.root.tree.rebuild()
+        return True
+
     def delivered(self, story: Node, increment: Node, delivers: bool) -> bool:
         """Make story delivered by increment and by no other increment, or, when not delivers, no longer delivered by
         increment, on the increments' ``stories`` relations, as the thin slice's bullets were written; the relation is
@@ -175,6 +190,12 @@ class MovedInGraph:
         self._nodes.edge_index.drop(lambda edge: edge.kind == "stories" and edge.child is story and (delivers or edge.parent is increment))
         if delivers:
             self._nodes.graph.edges.relate("stories", increment, story)
+        self._nodes.root.tree.rebuild()
+        return True
+
+    def increment_described(self, increment: Node, description: str) -> bool:
+        """Give the increment its new description, as its lines in the thin slice were written; the edit is taken."""
+        self._describe(increment, description)
         self._nodes.root.tree.rebuild()
         return True
 
@@ -205,23 +226,6 @@ class MovedInGraph:
                 files.add(node.source.file if node.source is not None else "")
         for file in files - {""}:
             self._read_sections_of(file)
-        self._nodes.root.tree.rebuild()
-        return True
-
-    def described(self, descriptions: dict[str, str]) -> bool:
-        """Make the description edit of each node carrying an identity in descriptions, as the lines under its heading
-        in this file were written anew (*MovedLines* ``rewritten``): the node read from this file given its new
-        description, every line the graph names in the file below the lines written moved by as many as were added or
-        taken out, and the file's heading sections read again. Whether the graph held each, read from this file, and so
-        took the edit."""
-        held = {identity: self._read_here(identity) for identity in descriptions}
-        if not all(held.values()):
-            return False
-        for identity, node in held.items():
-            self._describe(node, descriptions[identity])
-        for node in self._nodes.nodes():
-            self._move_lines_of(node)
-        self._read_sections_of(self._file)
         self._nodes.root.tree.rebuild()
         return True
 
@@ -307,35 +311,6 @@ class MovedInGraph:
     def _read_here(self, identity: str) -> Node | None:
         """The node carrying identity, when the graph read it from this file."""
         return next((node for node in self._nodes.nodes_with_identity(identity) if node.source is not None and node.source.file == self._file), None)
-
-    def _move_lines_of(self, node: Node) -> None:
-        """Move the lines node is named at in this file: its own, each other place it is written here, and the lines of
-        each heading the file's File node keeps."""
-        source = node.source
-        if source is not None and source.file == self._file:
-            source.start_line, source.end_line = self._span_after(source.start_line, source.end_line)
-        written = node.data.get(WRITTEN_IN_FACT)
-        if written:
-            node.data[WRITTEN_IN_FACT] = {name: self._place_after(place) for name, place in written.items()}
-        sections = node.data.get(_SECTIONS_FACT)
-        if sections and source is not None and source.file == self._file:
-            node.data[_SECTIONS_FACT] = [[anchor, *self._span_after(start, end)] for anchor, start, end in sections]
-
-    def _place_after(self, place: list) -> list:
-        """place, a file and its lines, with its lines moved when it is this file."""
-        if not place or place[0] != self._file or len(place) < 3:
-            return place
-        return [place[0], *self._span_after(place[1], place[2]), *place[3:]]
-
-    def _span_after(self, start: int, end: int) -> tuple[int, int]:
-        """The lines start to end once moved: a heading's one line goes where it went; a span of several keeps its
-        first line's place and ends no sooner than it starts, as the next read of the file would name it."""
-        if not start:
-            return start, end
-        first = self._lines.line_after(start)
-        if end == start or not end:
-            return first, first if end else end
-        return first, max(first, self._lines.line_after(end))
 
     def _count_children_of(self, parent: Node) -> None:
         if parent.has_fact(_CHILD_COUNT_FACT):

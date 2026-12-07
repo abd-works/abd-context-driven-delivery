@@ -82,6 +82,23 @@ class OutlineNodeLines(NodeLines):
         put = [heading, ""] if end and not lines[end - 1].strip() else ["", heading]
         self._replace(end + 1, end, put)
 
+    def moved_under(self, parent: Node) -> bool:
+        """Move its heading, the lines under it and every epic or story under it to be the last lines of parent and the
+        nodes under parent, each heading one level below parent's; whether it moved, which it does not under a node of
+        its own, when either is written as indented lines with no heading marks, or when its lines or parent's end the
+        file without a blank line."""
+        lines = self._stripped
+        start, end = self._span_with_under
+        holder = OutlineNodeLines(parent, self._texts)
+        held_start, held_end = holder._span_with_under
+        heads = [_level(lines[start - 1]), _level(lines[held_start - 1])]
+        if start <= held_start <= end or max(heads) > _MARKED_LEVELS or lines[end - 1].strip() or lines[held_end - 1].strip():
+            return False
+        ending = self._texts.new_line(self._path)
+        block = [f"{_shifted(line, heads[1] + 1 - heads[0])}{ending}" for line in lines[start - 1:end]]
+        self._move_block(start, end, held_end + 1, block)
+        return True
+
     @property
     def level(self) -> int:
         """How high its heading stands."""

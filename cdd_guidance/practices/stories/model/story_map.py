@@ -1420,7 +1420,7 @@ class Epic(CodeHeld):  # id:cl-6pnh6o
         self.source = self.source if read_here else recording.name_span(story_file, self.name, folder)
         self.load_map_facts()
         self.evidence = self._evidence_in(recording, story_file)
-        node = recording.add(self, f"stories:{self.recorded_type}:{folder}:{self.name}", self.source)
+        node = recording.add(self, self.recorded_id, self.source)
         if self.estimate:
             node.set_fact(ESTIMATE_FACT, self.estimate)
         self.headings.record_on(node)
@@ -1429,6 +1429,12 @@ class Epic(CodeHeld):  # id:cl-6pnh6o
             child.record(recording, node)
         for story in self.stories:
             story.record(recording, node)
+
+    @property
+    def recorded_id(self) -> str:
+        """The graph id its node is recorded under: its kind, Epic or SubEpic, the folder it is recorded in, and its
+        name."""
+        return f"stories:{self.recorded_type}:{self._folder_above(self._first_story_file() or file_of(self))}:{self.name}"
 
     def _folder_above(self, story_file: str) -> str:
         """The folder this epic is recorded in: the one story_file sits in, and for a top epic that holds sub-epics the

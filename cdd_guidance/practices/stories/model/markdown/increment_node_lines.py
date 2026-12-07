@@ -8,7 +8,8 @@ from typing import TYPE_CHECKING
 from harness.graph.node_lines import NodeLines
 from harness.markdown.identity_mark import IdentityMark
 
-from cdd_guidance.practices.stories.model.markdown.thin_slice import _INCREMENT_H3, NumberedIncrements
+from cdd_guidance.practices.stories.model.markdown.map_reading import described
+from cdd_guidance.practices.stories.model.markdown.thin_slice import _INCREMENT_H3, _STORIES_LABEL, NumberedIncrements
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -29,6 +30,17 @@ class IncrementNodeLines(NodeLines):
         while end < len(lines) and not _heads_increment(lines[end]):
             end += 1
         return start, end
+
+    def described(self, description: str) -> bool:
+        """Write description as the lines between its heading and the label above its stories, between blank lines;
+        whether it did, which it does not when no such label is written under its heading."""
+        start, end = self._span
+        lines = self._stripped
+        label = next((at for at in range(start + 1, end + 1) if lines[at - 1].strip() == _STORIES_LABEL), None)
+        if label is None:
+            return False
+        self._replace(start + 1, label - 1, described(description) or [""])
+        return True
 
     def moved_before(self, other: Node) -> bool:
         """Move its lines to just before other's heading; whether it moved, which it does not before a line of its own."""

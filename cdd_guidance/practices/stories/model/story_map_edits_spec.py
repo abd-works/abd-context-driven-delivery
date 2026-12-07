@@ -644,7 +644,16 @@ with description("a story map edited through its tools") as self:
                 self.project = StoryMapProject()
                 self.project.call("story-map.new_epic", file=MAP_FILE, name="Deploy Story UI App")
                 self.was = self.project.text(MAP_FILE)
-                self.story_map = self.project.call("epic.move_under", **self.project.named("Move Work Forward From Chat Bar"), parent=self.project.named("Deploy Story UI App"))
+                epic, parent = self.project.named("Move Work Forward From Chat Bar"), self.project.named("Deploy Story UI App")
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again, patch.object(FilesWritten, "save", autospec=True, side_effect=FilesWritten.save) as self.rendered:
+                    self.story_map = self.project.call("epic.move_under", **epic, parent=parent)
+
+            # Card d18804959547: a move under another epic moves only the node's own lines.
+            with it("should render no file whole"):
+                expect(self.rendered.call_count).to(equal(0))
+
+            with it("should take it onto the knowledge graph without reading the files again"):
+                expect(self.read_again.call_count).to(equal(0))
 
             with it("should show the epic as the last sub-epic of the epic it went under"):
                 deploy = self.story_map["epics"][0]
