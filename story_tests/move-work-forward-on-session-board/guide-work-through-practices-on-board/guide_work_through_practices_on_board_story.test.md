@@ -205,33 +205,6 @@ section: body
 *When* the Person opens help on the ddd model fidelity <!-- id:st-9b2581 -->
 *Then* its Forge link opens https://forge.abdworks.net/abd-context-driven-delivery/fidelities/ddd-model.html <!-- id:st-dscqkb -->
 
-## Story: Add Active Ticket To System Prompt <!-- id:st-kzktkr -->
-
-#### Scenario: Name the active ticket and its next guidance in the system prompt <!-- id:sc-ijd7dp -->
-
-> From `story_tests/move-work-forward-on-session-board/guide-work-through-practices-on-board/add-active-ticket-to-system-prompt/add_active_ticket_to_system_prompt_story.test.py`, generated 2026-11-16 from the story test's code.
-
-*Given* checkout-flow, titled Checkout flow, is the active [ticket](../../../.context/kanban-model.md#ticket--card), in Discovery, with stories-story-map next <!-- id:st-ec7rxf -->  
-*When* a chat with the cdd-board mod loaded composes its system prompt <!-- id:st-xwnuk1 -->  
-*Then* the system prompt holds CDD session board: you are working on ticket checkout-flow (Checkout flow), in Discovery. Its next guidance is stories-story-map. <!-- id:st-09gzwr -->  
-  *And* it says each fidelity goes through generate, then validate <!-- id:st-14nfki -->
-
-#### Scenario: Say a done ticket waits for a person to move it <!-- id:sc-prlvr0 -->
-
-> From `story_tests/move-work-forward-on-session-board/guide-work-through-practices-on-board/add-active-ticket-to-system-prompt/add_active_ticket_to_system_prompt_story.test.py`, generated 2026-11-16 from the story test's code.
-
-*Given* the active [ticket](../../../.context/kanban-model.md#ticket--card) ready-to-move is in Discovery's Done with no next guidance <!-- id:st-3dhttq -->  
-*When* the chat composes its system prompt <!-- id:st-p65xuq -->  
-*Then* the system prompt says Its stage is done and waits for a person to move it. <!-- id:st-g4escq -->
-
-#### Scenario: Add nothing with no active ticket <!-- id:sc-eblbzg -->
-
-> From `story_tests/move-work-forward-on-session-board/guide-work-through-practices-on-board/add-active-ticket-to-system-prompt/add_active_ticket_to_system_prompt_story.test.py`, generated 2026-11-16 from the story test's code.
-
-*Given* no [ticket](../../../.context/kanban-model.md#ticket--card) is active <!-- id:st-ukuc0t -->  
-*When* the chat composes its system prompt <!-- id:st-ab6hot -->  
-*Then* the system prompt holds no session board section <!-- id:st-8p17yu -->
-
 ## Story: Choose Session And Practice Roots <!-- id:st-vx1kyh -->
 
 > Requested 2026-11-16 ("we need better instructions on session setup to scan for all relevant folders to set up roots correctly across product, tests, domain etc."): a session's roots cover exactly the pieces its ticket works on, in every practice it has on, and nothing beside them.

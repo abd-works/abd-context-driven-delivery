@@ -5,7 +5,7 @@ format: md
 section: body
 ---
 
-# Sub-epic: Review Violations In Graph App <!-- id:ep-7duaqg -->
+# Sub-epic: Set Up Graph App
 
 ### Domain terms
 

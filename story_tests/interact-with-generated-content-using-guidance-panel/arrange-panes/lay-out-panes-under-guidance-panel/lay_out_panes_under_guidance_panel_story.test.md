@@ -80,10 +80,10 @@ In every scenario, the project is *abd-cdd*, its open [session](../../../../spac
 ## Story: Resize Pane <!-- id:st-t81gkn -->
 
 
-#### Scenario: Drag the splitter between two panes <!-- id:sc-eb7lfb -->
+#### Scenario: Widen one pane against its neighbour <!-- id:sc-eb7lfb -->
 
 *Given* the board and the Knowledge Graph app are the only [panes](../../../../harness/panes/.context/panes-model.md#pane) on, each taking half the row <!-- id:st-f1jxxi -->
-*When* the Person drags the splitter between them until the board takes 0.6 of the row <!-- id:st-h3laky -->
+*When* the Person widens the board to 0.6 of the row <!-- id:st-h3laky -->
 *Then* the board takes 0.6 and the Knowledge Graph app 0.4 <!-- id:st-tr52s1 -->
 *And* the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage) opens with those shares next time <!-- id:st-qmtm2y -->
 
@@ -91,34 +91,34 @@ In every scenario, the project is *abd-cdd*, its open [session](../../../../spac
 #### Scenario: Keep every pane at least a tenth wide <!-- id:sc-14jldr -->
 
 *Given* the board and the Knowledge Graph app each take half the row <!-- id:st-i3mms3 -->
-*When* the Person drags the splitter until the board would take 0.95 of the row <!-- id:st-a0fq2b -->
+*When* the Person widens the board to 0.95 of the row <!-- id:st-a0fq2b -->
 *Then* the board stops at 0.9 and the Knowledge Graph app keeps 0.1 <!-- id:st-7f7mdb -->
 
 
 ## Story: Reorder Panes <!-- id:st-67vhf4 -->
 
 
-#### Scenario: Drag a pane before another <!-- id:sc-uigvkp -->
+#### Scenario: Move a pane before another <!-- id:sc-uigvkp -->
 
 *Given* the [panes](../../../../harness/panes/.context/panes-model.md#pane) on are the board, the Story UI and the Knowledge Graph app, in that order <!-- id:st-2cnhy5 -->
-*When* the Person drags the Knowledge Graph app by its title and drops it before the board <!-- id:st-82x6im -->
+*When* the Person moves the Knowledge Graph app before the board <!-- id:st-82x6im -->
 *Then* the panes show the Knowledge Graph app, the board and the Story UI, from left to right <!-- id:st-8k5reu -->
 
 
-#### Scenario: Move a pane with its arrow <!-- id:sc-6iy02i -->
+#### Scenario: Move a pane one place along <!-- id:sc-6iy02i -->
 
 *Given* the [panes](../../../../harness/panes/.context/panes-model.md#pane) on are the board, the Story UI and the Knowledge Graph app, in that order <!-- id:st-b3j4oc -->
-*When* the Person presses ▶ on the board's title <!-- id:st-uqop3f -->
+*When* the Person moves the board one place to the right <!-- id:st-uqop3f -->
 *Then* the panes show the Story UI, the board and the Knowledge Graph app <!-- id:st-7phq73 -->
 
 
 ## Story: Stack Panes <!-- id:st-h944ps -->
 
 
-#### Scenario: Drop a pane on another <!-- id:sc-nnh9pl -->
+#### Scenario: Stack one pane on another <!-- id:sc-nnh9pl -->
 
 *Given* the File Explorer and the Content Viewer are on, side by side, taking 0.2 of the row each <!-- id:st-ultzyl -->
-*When* the Person drops the Content Viewer on the File Explorer, or presses ⧉ on the Content Viewer's title <!-- id:st-30ha8v -->
+*When* the Person stacks the Content Viewer on the File Explorer <!-- id:st-30ha8v -->
 *Then* the Content Viewer shows below the File Explorer, the two [panes](../../../../harness/panes/.context/panes-model.md#pane) sharing one place 0.4 of the row wide <!-- id:st-277z23 -->
 *And* each keeps its own title with its own buttons <!-- id:st-o7yekh -->
 
@@ -126,6 +126,6 @@ In every scenario, the project is *abd-cdd*, its open [session](../../../../spac
 #### Scenario: Put a stacked pane back beside the others <!-- id:sc-ycmxt5 -->
 
 *Given* the Content Viewer is stacked below the File Explorer, in a place 0.4 of the row wide <!-- id:st-zvm3sf -->
-*When* the Person presses ⧉ on the Content Viewer's title <!-- id:st-bldr2y -->
+*When* the Person puts the Content Viewer back beside the other panes <!-- id:st-bldr2y -->
 *Then* the Content Viewer shows after the File Explorer, the two taking 0.2 of the row each <!-- id:st-qzve33 -->
 

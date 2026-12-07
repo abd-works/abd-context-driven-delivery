@@ -46,7 +46,7 @@ In every scenario, the project is *abd-cdd*, its open [session](../../../space/s
 #### Scenario: Make a pane the parent <!-- id:sc-d3eom7 -->
 
 *Given* the board is the parent [pane](../../../harness/panes/.context/panes-model.md#pane) <!-- id:st-oonavm -->
-*When* the Person presses ◆ Parent on the Knowledge Graph app's title <!-- id:st-dez8nq -->
+*When* the Person makes the Knowledge Graph app the parent <!-- id:st-dez8nq -->
 *Then* the Knowledge Graph app is the parent, marked on its title <!-- id:st-60a2jz -->
 *And* the board is a child, and no other pane is marked <!-- id:st-h9pxz7 -->
 
@@ -83,7 +83,7 @@ In every scenario, the project is *abd-cdd*, its open [session](../../../space/s
 #### Scenario: Make every pane follow the parent at once <!-- id:sc-dbww2x -->
 
 *Given* the Knowledge Graph app is the parent, and the board and the Story UI do not follow it <!-- id:st-kjvyok -->
-*When* the Person presses Sync all in the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) <!-- id:st-k9qv49 -->
+*When* the Person syncs every pane with the parent from the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) <!-- id:st-k9qv49 -->
 *Then* the board and the Story UI follow the Knowledge Graph app <!-- id:st-0kudey -->
 *And* the Knowledge Graph app stays the parent <!-- id:st-ro5tf5 -->
 

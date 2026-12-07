@@ -1,7 +1,7 @@
 """The examples the Keep A Lane's Server Running After Its Chat Ends story shares: a background start from inside a chat's
 Windows job, which refuses to let its children break away, and WMI as a stub that creates nothing.
 
-Scenarios: story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/keep-a-lanes-server-running-after-its-chat-ends/
+Scenarios: story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/keep-a-lane-s-server-running-after-its-chat-ends/
 """
 from __future__ import annotations
 

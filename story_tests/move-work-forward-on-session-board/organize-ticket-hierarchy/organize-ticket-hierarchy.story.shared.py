@@ -21,7 +21,6 @@ from space.kanban.session_board_examples import (
     BILLING_REPORT,
     CHECKOUT_FLOW,
     CONFIRM_ORDER_CHILD,
-    CONFIRM_ORDER_DONE_IN_DISCOVERY,
     CONFIRM_ORDER_PULLED_OUT_DONE,
     GIFT_CARDS_IN_BACKLOG,
     ENTER_CARD_DETAILS,
@@ -34,6 +33,25 @@ from space.kanban.session_board_examples import (
 from space.kanban.card_name import TicketNameTakenError
 from space.kanban.story_test import SharedStories, children_in, column_in, expect_placed, expect_refused, held_ticket_in, refusal_of, ticket_in
 from space.kanban.ticket_tree import ParentLoopError, ParentMovesWithChildrenError
+
+import json
+from expects import be_none, contain, equal, expect
+from space.kanban.card_name import TicketNameTakenError
+from space.kanban.session_board_examples import (
+    BILLING_REPORT,
+    CHECKOUT_FLOW,
+    ENTER_CARD_DETAILS,
+    GIFT_CARDS_IN_BACKLOG,
+    PET_VISITS,
+)
+from space.kanban.story_test import (
+    SharedStories,
+    column_in,
+    expect_placed,
+    expect_refused,
+    refusal_of,
+    ticket_in,
+)
 
 shared_stories = SharedStories("Organize Ticket Hierarchy")
 
@@ -53,6 +71,11 @@ def card_of(world, name: str) -> dict | None:
 def saved_parent(world, seed) -> str:
     """The parent seed's session.json names; empty when it names none."""
     return json.loads((world.project.sessions / seed.name / "session.json").read_text(encoding="utf-8")).get("parent", "")
+
+
+def backlog_titles(world) -> list[str]:
+    """The titles of the items the Backlog shows, in its order."""
+    return [item["title"] for item in column_in(board_of(world), "Backlog")["items"]]
 
 
 @shared_stories.scenario("Add Child Ticket", "Add a child ticket by hand")  # id:st-jcqiem id:sc-d97h2v
@@ -362,11 +385,6 @@ def _(s):
         expect_placed(card_of(world, CHECKOUT_FLOW.name), "Discovery", is_done=False)
 
 
-def backlog_titles(world) -> list[str]:
-    """The titles of the items the Backlog shows, in its order."""
-    return [item["title"] for item in column_in(board_of(world), "Backlog")["items"]]
-
-
 @shared_stories.scenario("Place Parent At Leftmost Child Stage", "Move a parent to the Backlog with its children")  # id:st-j97a83 id:sc-jg2ib6
 def _(s):
     @s.given('the ticket checkout-flow has the child ticket confirm-order in Discovery')
@@ -445,3 +463,24 @@ def _(s):
     def _(world):
         saved = json.loads((world.project.sessions / CHECKOUT_FLOW.name / "session.json").read_text(encoding="utf-8"))
         expect(saved.get("parent", "")).to(equal(""))
+
+@shared_stories.scenario("Split Ticket Into Child Tickets", "Ask the chat to split a ticket into child tickets")  # id:st-q799sy id:sc-v8svpa
+def _(s):
+    # The chat connected here, and the prompt the board app fills in it, are the board app's; this scenario starts
+    # where the chat opens the child ticket through ticket.create.
+    @s.given("checkout-flow is the active ticket and a chat is connected")
+    def _(world):
+        world.project.seed_session(CHECKOUT_FLOW)
+        world.project.seed_active(CHECKOUT_FLOW)
+
+    @s.when("the chat opens a child ticket Enter card details with parent checkout-flow")
+    def _(world):
+        world.opened = world.data_of(world.Ticket.create(title=ENTER_CARD_DETAILS.title, scope=ENTER_CARD_DETAILS.scope, parent=ENTER_CARD_DETAILS.parent))
+
+    @s.then("enter-card-details is In progress in Discovery")
+    def _(world):
+        expect_placed(world.opened, "Discovery", is_done=False)
+
+    @s.and_("its details read enter-card-details · story of checkout-flow")
+    def _(world):
+        expect((world.opened["name"], world.opened["session"]["scope"], world.opened["session"]["parent"])).to(equal(("enter-card-details", "story", CHECKOUT_FLOW.name)))

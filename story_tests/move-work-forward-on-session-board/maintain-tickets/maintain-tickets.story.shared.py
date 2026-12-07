@@ -39,6 +39,37 @@ from space.kanban.session_board_examples import (
 )
 from space.kanban.story_test import SharedStories, column_in, expect_backlog, expect_refused, names_in, refusal_of, ticket_in
 
+import json
+from expects import be_false, be_none, contain, equal, expect
+from space.kanban.card_name import TicketNameTakenError, TitleNamesNothingError
+from space.kanban.session_board_examples import (
+    ALMOST_SHIPPED,
+    BILLING_ROOT,
+    CHECKOUT_FLOW,
+    GIFT_CARDS_IDEA,
+    GIFT_CARDS_IN_BACKLOG,
+    NO_SUCH_TICKET,
+    PET_VISITS,
+    RETURNS_AND_REFUNDS,
+    SHIPPED_WORK,
+    SIGN_UP_HELD,
+    SIGN_UP_HELD_FILE,
+    VISITS_ROOT,
+    generated,
+)
+from space.kanban.story_test import (
+    SharedStories,
+    column_in,
+    expect_backlog,
+    expect_placed,
+    expect_refused,
+    expect_session_folder,
+    names_in,
+    refusal_of,
+    ticket_in,
+)
+from space.kanban.board import TicketNotFoundError
+
 shared_stories = SharedStories("Maintain Tickets")
 
 
@@ -54,6 +85,45 @@ def idea_file(world, seed) -> str:
 def shown_in_order(column: dict, *names: str) -> list[str]:
     """names in the order column shows them."""
     return [name for name in names_in(column) if name in names]
+
+
+REFUNDS_COMMENT = "Split out the refunds"
+# Seed: the chat that works on checkout-flow, checked in.
+TICKET_CHAT = "checkout-chat"
+
+
+def seed_checkout_flow_with_text(world) -> None:
+    world.project.seed_session(CHECKOUT_FLOW)
+    world.project.seed_session_file(CHECKOUT_FLOW, f"{CHECKOUT_FLOW.name}.md", idea_file_text(CHECKOUT_FLOW.title, CHECKOUT_FLOW_TEXT))
+
+
+def seed_ticket_chat(world) -> None:
+    world.Chat.load(TICKET_CHAT).check_in(is_busy=False)
+    world.Ticket.load(CHECKOUT_FLOW.name).assign_chat(chat=TICKET_CHAT)
+
+
+def checkout_flow_comments(world):
+    return world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments
+
+
+def comment_on_checkout_flow(world, text: str) -> dict:
+    """The Person's comment on checkout-flow, kept in its session, on what the board names as its comment subject."""
+    subject = ticket_in(board_of(world), CHECKOUT_FLOW.name)["prompts"]["comment_subject"]
+    checkout_flow_comments(world).add_about(subject=subject["anchor"], about=subject["about"], text=text)
+    return subject
+
+
+def comments_on_checkout_flow(world, anchor: str) -> list[dict]:
+    return world.data_of(checkout_flow_comments(world).about(subject=anchor))
+
+
+def fills_to_ticket_chat(world) -> list[str]:
+    newest_first = world.data_of(world.Chat.load(TICKET_CHAT).messages())
+    return [message["text"] for message in reversed(newest_first) if message["kind"] == "fill"]
+
+
+def tickets_on(board: dict) -> list[str]:
+    return [name for column in board["columns"] for name in names_in(column)]
 
 
 @shared_stories.scenario("Edit Ticket Text", "Show a ticket's text from its session file")  # id:st-oxxuwr id:sc-10oq1k
@@ -514,41 +584,6 @@ def _(s):
 # --- Comment On Ticket ----------------------------------------------------------------------------------------------
 
 # Interaction: the words a person comments on checkout-flow.
-REFUNDS_COMMENT = "Split out the refunds"
-# Seed: the chat that works on checkout-flow, checked in.
-TICKET_CHAT = "checkout-chat"
-
-
-def seed_checkout_flow_with_text(world) -> None:
-    world.project.seed_session(CHECKOUT_FLOW)
-    world.project.seed_session_file(CHECKOUT_FLOW, f"{CHECKOUT_FLOW.name}.md", idea_file_text(CHECKOUT_FLOW.title, CHECKOUT_FLOW_TEXT))
-
-
-def seed_ticket_chat(world) -> None:
-    world.Chat.load(TICKET_CHAT).check_in(is_busy=False)
-    world.Ticket.load(CHECKOUT_FLOW.name).assign_chat(chat=TICKET_CHAT)
-
-
-def checkout_flow_comments(world):
-    return world.Ticket.load(CHECKOUT_FLOW.name).session.file_comments
-
-
-def comment_on_checkout_flow(world, text: str) -> dict:
-    """The Person's comment on checkout-flow, kept in its session, on what the board names as its comment subject."""
-    subject = ticket_in(board_of(world), CHECKOUT_FLOW.name)["prompts"]["comment_subject"]
-    checkout_flow_comments(world).add_about(subject=subject["anchor"], about=subject["about"], text=text)
-    return subject
-
-
-def comments_on_checkout_flow(world, anchor: str) -> list[dict]:
-    return world.data_of(checkout_flow_comments(world).about(subject=anchor))
-
-
-def fills_to_ticket_chat(world) -> list[str]:
-    newest_first = world.data_of(world.Chat.load(TICKET_CHAT).messages())
-    return [message["text"] for message in reversed(newest_first) if message["kind"] == "fill"]
-
-
 @shared_stories.scenario("Comment On Ticket", "Comment on a ticket and send it to the chat")  # id:st-cssxmb id:sc-4c54sg
 def _(s):
     @s.given("the ticket checkout-flow's session folder holds checkout-flow.md with the text Pay for the basket.")
@@ -648,3 +683,144 @@ def _(s):
     @s.then("checkout-flow's session keeps no comment on checkout-flow")
     def _(world):
         expect(comments_on_checkout_flow(world, world.subject["anchor"])).to(equal([]))
+
+@shared_stories.scenario("Add Backlog Item", "Add an idea to the Backlog")  # id:st-zop5l9 id:sc-oma2aj
+def _(s):
+    @s.given("the Backlog column has no backlog item titled Gift cards")
+    def _(world):
+        # A new project's Backlog holds no items.
+        pass
+
+    @s.when("the Person adds the backlog item Gift cards with the text Sell gift cards.")
+    def _(world):
+        world.BacklogItem.create(title=GIFT_CARDS_IDEA.title, text=GIFT_CARDS_IDEA.text)
+
+    @s.then("the Backlog shows Gift cards with the text Sell gift cards.")
+    def _(world):
+        items = column_in(world.data_of(world.Board.load().show()), "Backlog")["items"]
+        expect([(item["title"], item["text"]) for item in items]).to(equal([(GIFT_CARDS_IDEA.title, GIFT_CARDS_IDEA.text)]))
+
+
+@shared_stories.scenario("Start Backlog Item", "Start a backlog item in a chosen folder")  # id:st-0wl58d id:sc-ijoqd5
+def _(s):
+    @s.given("the backlog item Gift cards is in the Backlog")
+    def _(world):
+        world.project.seed_backlog_file(GIFT_CARDS_IN_BACKLOG)
+
+    @s.and_("the repository has the folders src/billing and src/visits")
+    def _(world):
+        world.project.seed_folders(BILLING_ROOT, VISITS_ROOT)
+
+    @s.when("the Person starts Gift cards")
+    def _(world):
+        world.folders = world.Board.load().folders(path="")
+
+    @s.then("the roots dialog lists the top folders of the repository")
+    def _(world):
+        expect(world.folders).to(equal(["src"]))
+
+    @s.and_("Gift cards is still in the Backlog")
+    def _(world):
+        expect_backlog(world.data_of(world.Board.load().show()), [GIFT_CARDS_IN_BACKLOG.heading])
+
+    @s.when("the Person chooses src/visits as its root")
+    def _(world):
+        world.started = world.data_of(world.BacklogItem.load(GIFT_CARDS_IN_BACKLOG.heading).start(path=VISITS_ROOT))
+
+    @s.then("the ticket gift-cards is In progress in Discovery with root src/visits")
+    def _(world):
+        expect_placed(world.started, "Discovery", is_done=False)
+        expect(world.started["session"]["workpath"]).to(equal(VISITS_ROOT))
+
+
+@shared_stories.scenario("Start Backlog Item", "Keep the idea file with the new ticket")  # id:st-0wl58d id:sc-7ru4in
+def _(s):
+    @s.given("the backlog item Returns and refunds is the file .sessions/_backlog/returns-and-refunds.md")
+    def _(world):
+        world.idea_file = world.project.seed_backlog_file(RETURNS_AND_REFUNDS)
+        world.idea_text = world.idea_file.read_text(encoding="utf-8")
+
+    @s.when("the Person starts Returns and refunds on the whole repository")
+    def _(world):
+        world.started = world.data_of(world.BacklogItem.load(RETURNS_AND_REFUNDS.heading).start(scope="feature"))
+
+    @s.then("the ticket returns-and-refunds is In progress in Discovery")
+    def _(world):
+        expect_placed(world.started, "Discovery", is_done=False)
+
+    @s.and_("its session folder holds returns-and-refunds.md, text and all")
+    def _(world):
+        kept = world.project.sessions / "returns-and-refunds" / RETURNS_AND_REFUNDS.file_name
+        expect(kept.read_text(encoding="utf-8")).to(equal(world.idea_text))
+
+    @s.and_("its session log names the item's file")
+    def _(world):
+        expect((world.project.sessions / "returns-and-refunds" / "session.log").read_text(encoding="utf-8")).to(contain(str(world.idea_file)))
+
+    @s.but_("the Backlog no longer shows Returns and refunds")
+    def _(world):
+        expect_backlog(world.data_of(world.Board.load().show()), [])
+
+
+@shared_stories.scenario("Start Backlog Item", "Bring a ticket back from the Backlog with its work")  # id:st-0wl58d id:sc-asprpv
+def _(s):
+    @s.given("the ticket sign-up was moved back out of Discovery and waits in the Backlog as the backlog item Sign up")
+    def _(world):
+        world.project.seed_backlog_file(SIGN_UP_HELD_FILE, folder=SIGN_UP_HELD.name)
+
+    @s.and_("its folder .sessions/_backlog/sign-up/ keeps its session log")
+    def _(world):
+        world.project.seed_session(SIGN_UP_HELD)
+
+    @s.when("the Person starts Sign up")
+    def _(world):
+        world.started = world.data_of(world.BacklogItem.load(SIGN_UP_HELD.title).start())
+
+    @s.then("sign-up is back on the board with its session log and session.json")
+    def _(world):
+        folder = world.project.sessions / SIGN_UP_HELD.name
+        back = (world.started["name"], (folder / "session.log").read_text(encoding="utf-8"), (folder / "session.json").is_file())
+        expect(back).to(equal((SIGN_UP_HELD.name, f"{SIGN_UP_HELD.log[0]}\n", True)))
+
+    @s.but_("no new ticket is opened")
+    def _(world):
+        expect(tickets_on(world.data_of(world.Board.load().show()))).to(equal(["main", SIGN_UP_HELD.name]))
+
+
+@shared_stories.scenario("Archive Ticket", "Archive a ticket off the board")  # id:st-wbe7cd id:sc-rklae4
+def _(s):
+    @s.given("the ticket pet-visits is In progress in Discovery with its story map generated")
+    def _(world):
+        world.project.seed_session(PET_VISITS.with_log(generated("stories", "story_map")))
+
+    @s.when("the Person archives pet-visits")
+    def _(world):
+        world.Ticket.load(PET_VISITS.name).archive()
+
+    @s.then("no column shows pet-visits")
+    def _(world):
+        expect(ticket_in(world.data_of(world.Board.load().show()), PET_VISITS.name)).to(be_none)
+
+    @s.and_("its folder is in .sessions/_archive/pet-visits")
+    def _(world):
+        expect_session_folder(world.project.sessions, "_archive", PET_VISITS.name)
+
+
+@shared_stories.scenario("Archive Ticket", "Refuse to archive a ticket the board does not have")  # id:st-wbe7cd id:sc-dmtbeo
+def _(s):
+    @s.given("the board shows no ticket named no-such-ticket")
+    def _(world):
+        # A new project's board shows no tickets.
+        pass
+
+    @s.when("the Person archives no-such-ticket")
+    def _(world):
+        world.refusal = refusal_of(lambda: world.Ticket.load(NO_SUCH_TICKET).archive())
+
+    @s.then("the board says no ticket named 'no-such-ticket' on the board")
+    def _(world):
+        expect_refused(world.refusal, TicketNotFoundError, "no ticket named 'no-such-ticket' on the board")
+
+    @s.but_("nothing is moved to .sessions/_archive")
+    def _(world):
+        expect((world.project.sessions / "_archive").exists()).to(be_false)

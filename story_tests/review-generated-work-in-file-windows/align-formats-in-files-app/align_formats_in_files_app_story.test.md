@@ -5,7 +5,7 @@ format: md
 section: body
 ---
 
-# Epic: Align Formats In Files App <!-- id:ep-m78fhk -->
+# Sub-epic: Align Formats In Files App
 
 Map: [story-map.md](../../../.context/story-map.md#e-align-formats-in-files-app). Acceptance tests: `cdd_guidance/align/format_alignment_heavy_spec.py` for what the session answers on a real project, in process and through the cdd server; `cdd_guidance/align/format_alignment_spec.py` for the rules one object decides; `harness/files_app/app/files/format-alignment.spec.ts` for what only the page shows; `align-formats-in-files-app.story.ui_e2e_spec.py` beside this file for the page on its real server.
 
@@ -88,7 +88,7 @@ The session fill-cart works on Stories alone, with markdown, drawio and whiteboa
 
 *Given* the Files app shows a gap that waits for a person, or a failure the alignment met <!-- id:st-r3obd3 -->
 *When* the Person presses Fix on it <!-- id:st-c4uvcz -->
-*Then* the failure band shows it in the session's own words with the file it is in, where its Fix sends it to the chat as [Send Failure To Be Fixed](../review-files-in-files-app/send_failure_to_be_fixed_story.test.md#story-send-failure-to-be-fixed) describes <!-- id:st-695i55 -->
+*Then* the failure band shows it in the session's own words with the file it is in, where its Fix sends it to the chat as [Send Failure To Be Fixed](../../review-generated-work-in-file-viewer/review-files-in-files-app/send_failure_to_be_fixed_story.test.md#story-send-failure-to-be-fixed) describes <!-- id:st-695i55 -->
 
 ## Story: Render Formats Into Their Files <!-- id:st-ch9kmg -->
 

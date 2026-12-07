@@ -122,9 +122,10 @@ reference the graph's edges name, in the same change.
 kebab name with an outline's `: ${...}` placeholder left out. Stories, UX and graph unit specs: 3295 pass. This
 repository's own story tests are not all where their path says: the shared tier files (`*.story.shared.py`) hold
 the stories of several sub-epics in one file, many stories have moved on the map since their tests were written, and
-some describes add a mark to the story's name (`…, on this repository's real story map`). Those need either a path
-comment on the story's line (`# path:<slash path>`) or the files moved and split to their stories' folders: the
-person's call.
+some describes add a mark to the story's name (`…, on this repository's real story map`). **Decided
+(2026-12-07): they move.** Every story test sits in the folder of its story's path, the folder alone gives the path
+(no path comment), a shared tier file that holds several sub-epics' stories is split into one file per sub-epic, each
+with its own tier specs, and a describe that adds a mark to its story's name is renamed to the story's name.
 
 Order: story tests in code first (the bulk, and this repository's own), then UX links, then test results, then canvas
 anchors and positions.

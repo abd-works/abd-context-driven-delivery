@@ -210,7 +210,7 @@ WITH_STORY_TEXT = (
 WITH_LISTED = [WITH_STORY, TICKET_CODE, BOARD_CODE]
 # Seed: Reopen Ticket's scenarios, in markdown, with an Examples table the story's two scenarios share: the table's
 # examples on lines 9 and 10, its first scenario on lines 14 to 18 and its second on lines 20 to 24.
-EXAMPLES_SCENARIOS = "story_tests/manage-tickets/reopen-tickets/reopen_ticket_story.test.md"
+EXAMPLES_SCENARIOS = "story_tests/manage-tickets/remove-tickets/reopen-ticket/reopen_ticket_story.test.md"
 EXAMPLES_SCENARIOS_TEXT = (
     "## Story: Reopen Ticket <!-- id:st-rpntkt -->\n"
     "\n"

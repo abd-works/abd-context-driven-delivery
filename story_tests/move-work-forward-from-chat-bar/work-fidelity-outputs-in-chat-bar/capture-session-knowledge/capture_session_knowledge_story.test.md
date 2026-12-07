@@ -5,7 +5,7 @@ format: md
 section: body
 ---
 
-# Sub-epic: Capture Session Knowledge <!-- id:ep-303uje -->
+# Sub-epic: Capture Session Knowledge
 
 ### Domain terms
 

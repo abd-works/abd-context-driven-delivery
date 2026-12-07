@@ -64,7 +64,6 @@ Seed state from `space/kanban/session_board_examples.py`, which the shared stori
 *And* billing-report is not the active [ticket](../../../space/kanban/.context/kanban-model.md#ticket--card) <!-- id:st-9ahdm0 -->
 *When* the session board draws billing-report's card <!-- id:st-iwesvk -->
 *Then* Split is off <!-- id:st-e5xqsr -->
-
 ## Story: Add Child Ticket <!-- id:st-jcqiem -->
 
 ### Evidence

@@ -232,19 +232,3 @@ Each term links to its class in the model, [editor-apps-model.md](../../../harne
 *When* the CDD Kanban reads the board <!-- id:st-ms91n7 -->  
 *Then* the CDD Kanban says the cdd server is not answering and how to start it <!-- id:st-w89yx9 -->  
   *And* it shows no column as current <!-- id:st-qvfgxg -->
-
-## Story: Refactor Knowledge Graph App To Web Domain Access <!-- id:st-736j5q -->
-
-### Evidence
-
-| Source | Note |
-|--------|------|
-| `.context/story-map.md` | Move Work Forward On Session Board > Integrate Practice Content Editor Apps On Board > Agent --> Refactor Knowledge Graph App To Web Domain Access |
-| `cdd_guidance/patterns/cdd_architecture` | the TypeScript language adapter the pattern generates |
-
-#### Scenario: The Graph app reaches the CDD domain only through the generated adapter <!-- id:sc-wgr8ee -->
-
-*Given* the cdd_architecture pattern has generated the TypeScript language adapter <!-- id:st-xyo3k3 -->  
-*When* the Agent refactors the Graph app <!-- id:st-hity4u -->  
-*Then* every call the Graph app makes to the CDD domain goes through the generated adapter <!-- id:st-6dyr1x -->  
-  *And* the Graph app keeps no calls of its own to the domain's tools <!-- id:st-ogp45a -->

@@ -33,47 +33,6 @@ section: body
 *When* the Person opens the billing-report session <!-- id:st-3go0qi -->  
 *Then* the chat panel shows no handoff card <!-- id:st-lrm8u6 -->
 
-## Story: Close Active Session <!-- id:st-c4bybx -->
-
-### Evidence
-
-| Source | Note |
-|--------|------|
-| `.sessions/chat-ui-defects/chat-ui-defects.md` | Observed 2026-11-07: closing a session on main should commit and push main, as switching a branch does, and not try to delete a worktree; the close and switch dialogs need a Create handoff checkbox, on by default; their checkboxes could not be clicked |
-| `harness/chat-ui/pane/test/move-work-forward-from-chat-bar/steer-sessions/close-active-session/close_active_session_story.test.ts` (removed in 8c56ab052) | the stubbed story test these scenarios were written for; no test plays them now |
-
-#### Scenario: Close the session with its work committed <!-- id:sc-lxhhgn -->
-
-*Given* checkout-flow is the active session, on its own branch <!-- id:st-by8d0e -->  
-*When* the Person closes checkout-flow <!-- id:st-vtws0k -->  
-*Then* a dialog headed Close session Checkout flow offers Create handoff, commit and push on checkout-flow, all chosen <!-- id:st-3vwngy -->  
-*When* the Person confirms <!-- id:st-32g12k -->  
-*Then* a toast says Checkout flow: handoff written, committed, pushed · Session Checkout flow closed <!-- id:st-wqq5el -->  
-  *And* no session is active <!-- id:st-jukxs7 -->
-
-#### Scenario: Close a session whose work is on main <!-- id:sc-ip3mi9 -->
-
-*Given* checkout-flow is the active session, its work on main <!-- id:st-iw2fwf -->  
-*When* the Person closes checkout-flow and confirms <!-- id:st-xepzyq -->  
-*Then* the dialog offered to commit and push main <!-- id:st-1v2po5 -->  
-  *And* ticket.close was asked to commit and push, and to merge nothing <!-- id:st-5r9ko3 -->
-
-#### Scenario: Choose what closing does <!-- id:sc-ria6q0 -->
-
-*Given* the close dialog for checkout-flow, on its own branch, is open <!-- id:st-xjxr4s -->  
-*When* the Person unchooses Create handoff and push, and confirms <!-- id:st-hi7ojp -->  
-*Then* the dialog showed only commit chosen, and ticket.close was asked only to commit <!-- id:st-a9w3bs -->
-
-#### Scenario: Warn in the chat bar before a close deletes work nobody committed <!-- id:sc-zy9rfv -->
-
-*Given* the chat works in checkout-flow's own worktree, which holds a change to app/order.py and a new file notes.txt that nobody committed <!-- id:st-xiy7yb -->
-*When* the Person closes the session from the chat bar, choosing to delete its worktree <!-- id:st-ksj7zf -->
-*Then* the close dialog shows the warning that deleting the worktree without a commit loses the work, and lists app/order.py and notes.txt <!-- id:st-tbxw5j -->
-*When* the Person also chooses to commit <!-- id:st-x9dpcy -->
-*Then* the warning is gone <!-- id:st-gzek94 -->
-*When* the Person closes the session with only the worktree deleted <!-- id:st-23v7m7 -->
-*Then* a toast names app/order.py and notes.txt as the uncommitted work lost <!-- id:st-q7z5i9 -->
-
 ## Story: Open Session <!-- id:st-oc0fxw -->
 
 #### Scenario: Choose what switching does <!-- id:sc-cvo39a -->
@@ -291,13 +250,3 @@ Requested 2026-11-24, the person: "suggested fix and status include - do on rele
 *When* the Person chooses to fix it later <!-- id:st-gqoat1 -->
 *Then* the debug report and the issue say the status to come later <!-- id:st-vv3dfu -->
   *And* the issue stays open <!-- id:st-hwfdy5 -->
-
-## Story: Push Work From Chat Bar <!-- id:st-m1j73g -->
-
-#### Scenario: Push a ticket's worktree part way through merging main <!-- id:sc-hrpjfq -->
-
-*Given* the ticket checkout-flow's branch is checked out in a worktree of its own <!-- id:st-zcrllm -->
-*And* a merge of main into that branch stopped on a conflict in `a.py`, which the Person has since resolved <!-- id:st-ay7ism -->
-*When* the Person pushes the session's work <!-- id:st-5fuh65 -->
-*Then* the commit on checkout-flow's branch concludes the merge, with main as its second parent <!-- id:st-a83kfi -->
-*And* the branch is pushed with the merge in it <!-- id:st-ig1lhi -->

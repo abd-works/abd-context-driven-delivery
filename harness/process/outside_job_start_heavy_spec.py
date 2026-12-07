@@ -7,7 +7,7 @@ then ends on its own. Windows only.
 A job made here does not make breakaway raise: a breakaway child of a nested job is created, and stays in the job. So
 the refusal is the example's, and everything after it, WMI, the launcher, the log, and the job, is real.
 
-Story: story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/keep-a-lanes-server-running-after-its-chat-ends/
+Story: story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/keep-a-lane-s-server-running-after-its-chat-ends/
 """
 import ctypes
 import json

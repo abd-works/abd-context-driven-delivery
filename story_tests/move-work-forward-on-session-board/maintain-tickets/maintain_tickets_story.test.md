@@ -79,7 +79,6 @@ Seed state from `space/kanban/session_board_examples.py`, which the shared stori
 *When* the Person adds an idea whose title is empty, or 日本語 <!-- id:st-c9ofn7 -->
 *Then* the board says the title gives no name <!-- id:st-5tfs79 -->
 *And* no file named .md is written in the Backlog <!-- id:st-1dn8e6 -->
-
 ## Story: Start Backlog Item <!-- id:st-0wl58d -->
 
 #### Scenario: Start a backlog item in a chosen folder <!-- id:sc-epon4m -->
@@ -122,7 +121,6 @@ Seed state from `space/kanban/session_board_examples.py`, which the shared stori
 *When* the Person starts that idea <!-- id:st-x61rmb -->
 *Then* the board says a ticket named pet-visits already exists <!-- id:st-1dajxq -->
 *And* the idea stays in the Backlog <!-- id:st-75cz1i -->
-
 ## Story: Edit Ticket Text <!-- id:st-oxxuwr -->
 
 ### Evidence
@@ -333,7 +331,6 @@ Returns and refunds.move_before(Gift cards)
 *Then* that work is committed on the branch pet-visits on origin <!-- id:st-fkxas7 -->
 *And* pet-visits's worktree is gone <!-- id:st-s4q01w -->
 *And* its folder is in .sessions/_archive/pet-visits <!-- id:st-n7axai -->
-
 ## Story: Delete Ticket <!-- id:st-xjmcav -->
 
 ### Evidence

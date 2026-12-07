@@ -5,29 +5,29 @@ format: md
 section: body
 ---
 
-# Sub-epic: Edit Story Map Files In Story UI <!-- id:ep-v39w37 -->
+# Sub-epic: Edit Story Map Files In Story UI
 
 ### Domain terms
 
-Each term links to its class in the model, [editor-apps-model.md](../../../harness/.context/editor-apps/.context/editor-apps-model.md).
+Each term links to its class in the model, [editor-apps-model.md](../../../../harness/.context/editor-apps/.context/editor-apps-model.md).
 
 - ++side panel++ — the pane beside the chat an app opens in, at the app's url.
 - ++file viewer++ — the chat bar's files pane: one tab per file a fidelity declares.
-- ++story map++ — a Stories file read as epics, sub-epics, stories and scenarios ([StoryMap](../../../harness/.context/editor-apps/.context/editor-apps-model.md#storymap-extended)).
-- ++chosen formats++ — the formats kept for a fidelity in the session, which the chat bar's chips and the Story UI's toggles both change ([FidelitySessionOutput.chosen_formats](../../../harness/.context/editor-apps/.context/editor-apps-model.md#fidelitysessionoutput-extended)).
+- ++story map++ — a Stories file read as epics, sub-epics, stories and scenarios ([StoryMap](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#storymap-extended)).
+- ++chosen formats++ — the formats kept for a fidelity in the session, which the chat bar's chips and the Story UI's toggles both change ([FidelitySessionOutput.chosen_formats](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#fidelitysessionoutput-extended)).
 
 > In steps: ++example++ names a row of a table below; ${field} is a column of the scenario's Examples.
 
 ## Examples
 
-### sessions ([Session](../../../harness/.context/editor-apps/.context/editor-apps-model.md#session-extended), [PracticeGuidance.session_root](../../../harness/.context/editor-apps/.context/editor-apps-model.md#practiceguidance-extended))
+### sessions ([Session](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#session-extended), [PracticeGuidance.session_root](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#practiceguidance-extended))
 
 | session | practices enabled | practice roots | stories it names |
 | --- | --- | --- | --- |
 | ++checkout-flow++ | Stories, UX, Clean Engineering | harness/.context/stories, harness/.context/ux, harness/.context | Open Story UI Side Panel From Chat Bar, Open Kanban Side Panel From Chat Bar |
 | ++billing-report++ | Stories, DDD | billing/.context/stories, billing/.context | Report Billing By Month |
 
-### files ([PracticeGuidance.editor](../../../harness/.context/editor-apps/.context/editor-apps-model.md#practiceguidance-extended), [StoryMap](../../../harness/.context/editor-apps/.context/editor-apps-model.md#storymap-extended))
+### files ([PracticeGuidance.editor](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#practiceguidance-extended), [StoryMap](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#storymap-extended))
 
 | file | practice | fidelity | editor tile |
 | --- | --- | --- | --- |
@@ -38,7 +38,7 @@ Each term links to its class in the model, [editor-apps-model.md](../../../harne
 | ++this repository's story map++ (`.context/story-map.md`, laid out by hand) | Stories | story map | Story UI editor |
 | ++this repository's thin slice++ (`.context/thin-slice.md`) | Stories | story map | none: its increments are edited on the story map |
 
-### chosen formats ([FidelitySessionOutput.chosen_formats](../../../harness/.context/editor-apps/.context/editor-apps-model.md#fidelitysessionoutput-extended))
+### chosen formats ([FidelitySessionOutput.chosen_formats](../../../../harness/.context/editor-apps/.context/editor-apps-model.md#fidelitysessionoutput-extended))
 
 | fidelity | chosen formats | files a save writes |
 | --- | --- | --- |

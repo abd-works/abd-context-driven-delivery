@@ -37,15 +37,6 @@ In every scenario, the project is *abd-cdd*, its open [session](../../../../spac
 | Content Viewer | no | - | every practice |
 | Story Explorer | no | - | Stories, UX |
 
-### Example: practices and their panes
-
-| practice | panes on |
-| --- | --- |
-| Stories | the Story UI and the Story Explorer |
-| UX | the Story Explorer |
-| Clean Engineering | the Knowledge Graph app |
-| DDD | the Knowledge Graph app |
-
 ---
 
 
@@ -63,7 +54,7 @@ In every scenario, the project is *abd-cdd*, its open [session](../../../../spac
 #### Scenario: Turn a pane off from its title <!-- id:sc-61hs7o -->
 
 *Given* the Story UI is on <!-- id:st-8o1r3z -->
-*When* the Person presses ✕ on the Story UI's title <!-- id:st-rvxdc3 -->
+*When* the Person turns the Story UI off from its own title <!-- id:st-rvxdc3 -->
 *Then* the Story UI leaves the row and its switch in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is off <!-- id:st-m5l281 -->
 *And* the board and the Knowledge Graph app share the row <!-- id:st-hxfqi4 -->
 
@@ -71,13 +62,21 @@ In every scenario, the project is *abd-cdd*, its open [session](../../../../spac
 ## Story: Show Panes Of Selected Practices <!-- id:st-28bel5 -->
 
 
-#### Scenario: Turn on the panes that show a practice <!-- id:sc-vun5ms -->
+#### Scenario Outline: Turn on the panes that show a practice <!-- id:sc-vun5ms -->
 
-*Given* <practice> is off and every pane is off <!-- id:st-77sbb8 -->
-*When* the Person turns <practice> on in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) <!-- id:st-go1i1m -->
-*Then* <panes on> turn on <!-- id:st-lpsq44 -->
-*And* their switches show <practice>'s colour <!-- id:st-sfanz6 -->
+*Given* ${practice} is off and every pane is off <!-- id:st-77sbb8 -->
+*When* the Person turns ${practice} on in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) <!-- id:st-go1i1m -->
+*Then* ${panes on} turn on <!-- id:st-lpsq44 -->
+*And* their switches show ${practice}'s colour <!-- id:st-sfanz6 -->
 
+##### Examples
+
+| practice | panes on |
+| --- | --- |
+| Stories | the Story UI and the Story Explorer | <!-- id:ex-4bqy8k -->
+| UX | the Story Explorer | <!-- id:ex-v2qti4 -->
+| Clean Engineering | the Knowledge Graph app | <!-- id:ex-r14erz -->
+| DDD | the Knowledge Graph app | <!-- id:ex-tjgeje -->
 
 #### Scenario: Keep a pane another practice still shows <!-- id:sc-ximv5n -->
 
