@@ -2727,6 +2727,20 @@ test("a card this chat sends a robot's sub-agent itself is that card handed out,
   expect(seeded.stored.sentCards?.value).toEqual({ Sparky: 'c' })
 })
 
+// Asked 2026-12-07: pressing a robot no longer showed its sub-agent's task, because the robots were launched before
+// sub-agent mode and the queue never learned their sub-agents. A message naming a robot's card ties them.
+test("a message to a sub-agent the queue does not know, naming a robot's card, ties that robot to the sub-agent", async ($, on) => {
+  const seeded = seedQueue(on, true, '', ROBOT_CARDS)
+  seeded.stored.isSubAgentMode = { value: true, version: 1 }
+  seeded.stored.tasks = { value: GROUPED, version: 1 }
+  seeded.stored.robotAgents = { value: { Sparky: 's1' }, version: 1 }
+  planToolAnswers(on)
+
+  await $.tool.call({ tool: 'SendMessage', to: 'a520b2ce206a3b020', message: 'Bolt [b]: the launcher failed on the real pin' })
+
+  expect(seeded.stored.robotAgents?.value).toEqual({ Sparky: 's1', Bolt: 'a520b2ce206a3b020' })
+})
+
 
 test('the hand-out tells each robot to fix every failing test it meets, including one that failed before its change', async ($, on) => {
   const { asked } = await handOut($, on, ROBOT_CARDS)

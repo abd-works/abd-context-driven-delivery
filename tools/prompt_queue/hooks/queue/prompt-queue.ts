@@ -1301,14 +1301,41 @@ function keptOrGivenBack(byRobot: Record<string, string>, robot: string, before:
   return before === undefined ? others : { ...others, [robot]: before }
 }
 
-/** This chat sent a robot's sub-agent a message naming a card: that card is handed out, so play does not hand it again. */
+/** This chat sent a robot's sub-agent a message naming a card: that card is handed out, so play does not hand it again.
+ * A sub-agent the queue does not know yet, sent a message naming a robot's card, becomes that robot's sub-agent, so a
+ * robot launched before the queue could see it is still tied to its task, and pressing the robot shows it. */
 export async function followRobotMessage($: EngineInterface, call: Record<string, unknown>): Promise<void> {
   const to = typeof call.to === 'string' ? call.to : ''
-  const robot = Object.entries(await read($, robotAgents)).find(([, id]) => id === to)?.[0]
-  if (robot !== undefined && typeof call.message === 'string') {
-    await noteCardHanded($, robot, call.message)
+  if (typeof call.message !== 'string') {
+    return
   }
+  const known = Object.entries(await read($, robotAgents)).find(([, id]) => id === to)?.[0]
+  const robot = known ?? (SUB_AGENT_ID.test(to) ? await robotOfCardNamedIn($, call.message) : undefined)
+  if (robot === undefined) {
+    return
+  }
+  if (known === undefined) {
+    await update($, robotAgents, agents => ({ ...agents, [robot]: to }))
+  }
+  await noteCardHanded($, robot, call.message)
 }
+
+/** The robot whose card a message names first, as [card id], when that card is on the queue and given to a robot. */
+async function robotOfCardNamedIn($: EngineInterface, words: string): Promise<string | undefined> {
+  const prompts = (await heldQueue($)).prompts
+  for (const [, id] of words.matchAll(CARD_NAMED)) {
+    const robot = prompts.find(prompt => prompt.id === id)?.robot
+    if (robot) {
+      return robot
+    }
+  }
+  return undefined
+}
+
+// A card named in a message, such as [a26dba9d82ba] in "Cog [a26dba9d82ba]: ...".
+const CARD_NAMED = /\[([^\]\s]+)\]/g
+// A sub-agent's id as the Agent tool gives it, such as a520b2ce206a3b020; a chat or session name is not one.
+const SUB_AGENT_ID = /^a[0-9a-f]{8,}$/
 
 /** The card words this chat gave a robot name, when it is a card on the queue, as the card that robot was handed. */
 async function noteCardHanded($: EngineInterface, robot: string, words: string): Promise<void> {
