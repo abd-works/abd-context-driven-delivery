@@ -185,242 +185,6 @@ Intended (requested 2026-11-16; `harness/mcp/.context/cdr/0003-two-lanes-main-st
 
 ### (S:system) CDD Server --> [Keep A Lane's Server Running After Its Chat Ends](../story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/keep-a-lanes-server-running-after-its-chat-ends/keep_a_lanes_server_running_after_its_chat_ends_story.test.py) <!-- id:st-b5poiw -->
 
-# (E) Deliver Work With Context Guidance <!-- id:ep-02mja7 -->
-
-A practice is a lens on the work (Stories, DDD, UX, Clean Engineering, BDD), a fidelity is how deep that lens goes, and an action is what you do with it. A person composes the three into one command; the agent loads that practice's guidance at that fidelity and uses it to turn source material into context, shape the solution, produce the formal artifacts, and check them against the same rules. Sources: `catalog/workflow.md`, `cdd_guidance/actions/.context/module-context.md`, `.context/cdd-approach.md`.
-
-## (E) Invoke Guidance Through Slash Commands <!-- id:ep-usaauu -->
-
-### (S) Person --> Compose Practice Action Fidelity Command <!-- id:st-4mrw1y -->
-
-Observed: `/{practice} /{action} /{fidelity}`, such as `/stories /sketch /discovery`, or the fidelity's own skill such as `/practices-stories-stories-story-map` (`catalog/workflow.md` "How to use them").
-
-### (S) Agent --> Load Practice Fidelity Instructions <!-- id:st-u983p4 -->
-
-Observed: the skill or MCP tool returns the practice's overview and guidance, its shared rules, the fidelity's rules, template and examples, all read from the markdown kept beside the practice's class, so a practice is one class plus the words the agent follows (`harness/.context/module-context.md`; `harness/markdown`).
-
-### (S) Agent --> [Call CDD Tool Through MCP](../story_tests/deliver-work-with-context-guidance/invoke-guidance-through-slash-commands/invoke_guidance_through_slash_commands_story.test.md#story-call-cdd-tool-through-mcp) <!-- id:st-8umkh7 -->
-
-Observed: a skill or slash command that says "Use MCP tool" runs that operation on the cdd server, and a failed call stops the work and says what failed rather than falling back to a shell (`.claude/rules/mcp-fail-loud.md`). Observed (2026-11-23, commit b609c986e, `harness/mcp/tool_calls.py`): a call still running at its time limit keeps running and its caller is told so; the same call made again, however late, is answered with that run's result or its failure, never "still running" again (`harness/mcp/tool_calls_spec.py`).
-
-### (S) Agent --> Guide Output With Matching Rules <!-- id:st-2tpv80 -->
-
-Observed: installed rule files steer what the agent writes while it writes: always-apply rules such as `coding.md` on every turn, a practice's shared rules and a fidelity's rules whenever the agent touches a file their `paths` match, such as `stories-story-map.md` for `*story-map*` (`harness/installation/files.py`). Validate later checks the output against the same rules.
-
-## (E) Turn Source Material Into Context <!-- id:ep-5460iw -->
-
-### (S) Agent --> Index Source Into Lens Segments <!-- id:st-rpzr18 -->
-
-Observed: `/partition` splits handbooks, specs or code into an index plus verbatim segments for one practice's lens, and fails a chunk that drops a named entry the index requires (`actions/partition`).
-
-### (S) Agent --> Add Lens To Existing Index <!-- id:st-1tj3yg -->
-
-Observed: partitioning the same source through another practice adds that lens's columns and segments to the existing index; nothing already there is wiped (`catalog/workflow.md` Scenario 1).
-
-### (S) Agent --> [Describe Existing Artifacts](../story_tests/deliver-work-with-context-guidance/turn-source-material-into-context/turn_source_material_into_context_story.test.md#story-describe-existing-artifacts) <!-- id:st-xgvzyk -->
-
-Observed: `/document` records what code, tests or docs already do for the listed guidance, flagging violations without correcting them, so context for an existing system is not an invented design (`actions/document`).
-
-### (S) Agent --> Capture Documents Into Searchable Context <!-- id:st-hx6xfa -->
-
-Observed: `partition.partition` converts a folder of documents to markdown with `context-setup.convert`, partitions them through the practices it is given, and embeds the segments into one index that `context-index.ask` answers from with citations.
-
-### (S) Agent --> Capture Live App Context <!-- id:st-wsai2h -->
-
-Observed: `context-setup.capture_from_live_app` scouts a running web, desktop or API application and saves each page's screenshot and accessibility tree as context.
-
-## (E) Shape The Solution With Context <!-- id:ep-fdikog -->
-
-### (S) Agent --> Grill Plan Against Context <!-- id:st-p3no42 -->
-
-Observed: `/grill` asks one framed question at a time, grounded in files the agent has read, and writes each resolved answer to `grill-answers.md` (`actions/grill_context`).
-
-### (S) Agent --> Sketch Rough Draft <!-- id:st-81hace -->
-
-Observed: `/sketch` grills the open decisions and saves a rough draft to a sketch file after each refinement, so the shape is agreed before the formal artifact exists (`actions/sketch`).
-
-### (S) Agent --> Iterate One Slice At A Time <!-- id:st-a0g0hg -->
-
-Observed: `/iterate` grills, generates one small slice, validates and fixes it, and asks for feedback before the next slice, instead of producing the whole artifact at once (`actions/iterate`).
-
-### (S) Agent --> Record Context Decision <!-- id:st-2phvso -->
-
-Observed: `record-decisions.write_cdr` writes a decision record under the session workpath's `.context/cdr/`, so why the solution took its shape stays with the context.
-
-## (E) Produce Formal Artifacts <!-- id:ep-y61g6m -->
-
-Grouped on 2026-11-24 into four sub-epics, as splitting its stories into stories of seven scenarios or fewer took it past nine: Generate Fidelity Artifacts, Render Artifacts Into Other Formats, Take Practice Artifacts To Other Formats And Back, and Take UX Artifacts To Other Formats And Back.
-
-### (S) Agent --> Fill Scaffold Nodes With AI <!-- id:st-0q11ps -->
-
-### (S) User --> Generate Code From Nodes <!-- id:st-b6xz4g -->
-
-### (S) User --> Generate Documents From Nodes <!-- id:st-9z1prp -->
-
-### (S) User --> Generate Typescript Components From Nodes <!-- id:st-qlel62 -->
-
-### (E) Generate Fidelity Artifacts <!-- id:ep-g6kbrf -->
-
-The agent writes each listed guidance's artifact at its fidelity, from the fidelity before it, and records the test tiers of the modules it writes tests for. Grouped on 2026-11-24 from Produce Formal Artifacts.
-
-#### (S) Agent --> [Generate Fidelity Artifact](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/generate-fidelity-artifacts/generate_fidelity_artifacts_story.test.md#story-generate-fidelity-artifact) <!-- id:st-jmvgla -->
-
-Observed: `/generate` writes each listed guidance's artifact at its fidelity, such as a story map, a class model or acceptance tests, into the session workpath's `.context/` or code folder, then validates what it wrote (`actions/generate`).
-
-#### (S) Agent --> Generate From Previous Fidelity <!-- id:st-jtwvdd -->
-
-Observed: generating a fidelity reads the artifact of the fidelity before it, such as scenarios from the story map, and when the two use different formats the earlier one is rendered into the new format first (`Ticket.generate_commands`; `catalog/workflow.md` Scenario 1).
-
-#### (S) Agent --> Generate Several Practices In One Command <!-- id:st-gz8b3c -->
-
-Observed: one action with several guidance names produces every practice's artifact at the same depth, such as Stories, Clean Engineering, UX and DDD at specification (`catalog/workflow.md` Scenario 3).
-
-#### (S) Agent --> [Record Test Tiers Of Module](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/generate-fidelity-artifacts/record_test_tiers_of_module_story.test.md#story-record-test-tiers-of-module) <!-- id:st-2w25me -->
-
-Requested (2026-11-22, change 6 of the defect analysis: "the tiers in use are tracked in session.json, for each module", filled by "the appropriate generate or render command"); Built (2026-11-22): a generate or a render at Stories acceptance tests or BDD development records in the session's `session.json` the test tiers of the module it writes tests for, each with its test tool: unit by default, server and web once a test file of that tier is there. Where it cannot tell the module, the tool, or whether the module needs the server or web tier, its reply asks the agent to decide and record it with `session.record_test_tier` (`space/session/test_tiers.py`, `cdd_guidance/practices/tdd/module_tiers.py`).
-
-#### (S) Agent --> [Record Decided Test Tier](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/generate-fidelity-artifacts/record_test_tiers_of_module_story.test.md#story-record-decided-test-tier) <!-- id:st-etoqtt -->
-
-Built (2026-11-22): the agent records the tier it decided with `session.record_test_tier`, which refuses a tier that is none of unit, server and web, a tier with no test tool and a record that is wrongly shaped, keeps the tool the agent recorded when a later render looks again, and reports a recorded module whose folder is gone (`space/session/test_tiers.py`). Split from Record Test Tiers Of Module on 2026-11-24.
-
-### (E) Render Artifacts Into Other Formats <!-- id:ep-8l2qs1 -->
-
-The agent turns an artifact already generated into another format on the same guidance and saves it where the fidelity declares it, without losing what a file already there holds. Grouped on 2026-11-24 from Produce Formal Artifacts.
-
-#### (S) Agent --> [Render Artifact Into Another Format](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/render-artifacts-into-other-formats/render_artifacts_into_other_formats_story.test.md#story-render-artifact-into-another-format) <!-- id:st-6a28ca -->
-
-Observed: `/render` turns an artifact already generated into another format on the same guidance, such as a markdown story map into drawio, reading the source's format from its name, and refuses an empty file, a path outside the session's root, and a format the fidelity declares no file in (`actions/render`).
-
-#### (S) Agent --> [Save Rendered Artifact Where Its Fidelity Declares It](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/render-artifacts-into-other-formats/render_artifacts_into_other_formats_story.test.md#story-save-rendered-artifact-where-its-fidelity-declares-it) <!-- id:st-raa2ru -->
-
-Observed (`cdd_guidance/actions/render/render.py`): a render is saved beside its source under the name the fidelity writes that format to, or the source's own name, and a render that saves nothing answers with its content and where the fidelity declares it. Split from Render Artifact Into Another Format on 2026-11-24.
-
-#### (S) Agent --> [Render Story Tests For Each Story](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/render-artifacts-into-other-formats/render_artifacts_into_other_formats_story.test.md#story-render-story-tests-for-each-story) <!-- id:st-bkws19 -->
-
-Observed: a render of scenarios to code saves one story test for each story the named file holds, where the fidelity declares it, importing the step library by its path from the story test's folder, and a folder of story tests renders back to a scenarios file for each story. Split from Render Artifact Into Another Format on 2026-11-24.
-
-#### (S) Agent --> [Render Onto File Already There](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/render-artifacts-into-other-formats/render_artifacts_into_other_formats_story.test.md#story-render-onto-file-already-there) <!-- id:st-mz5hkg -->
-
-Observed: a render onto a story test or a document already there writes the changed scenarios and loses nothing, changes nothing when rendered again, leaves a step library a person changed as it is, and hands what the source no longer holds to the agent to decide. Split from Render Artifact Into Another Format on 2026-11-24.
-
-### (E) Take Practice Artifacts To Other Formats And Back <!-- id:ep-y8ib9t -->
-
-An artifact of Stories, Clean Engineering, BDD or DDD rendered to another format and rendered back keeps what a person wrote. Grouped on 2026-11-24 from Produce Formal Artifacts.
-
-#### (S) Agent --> [Take Artifact To Another Format And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back/take_artifact_to_another_format_and_back_story.test.md#story-take-artifact-to-another-format-and-back) <!-- id:st-2sv8du -->
-
-Observed (2026-11-19, the practices' format adapters under `cdd_guidance/practices/stories/model`, `clean_engineering/model` and `ddd/model`): an artifact rendered to another format and rendered back keeps what a person wrote: a story comes back under the sub-epic its cell names, and the prose a drawing cannot show is kept in the drawing. Split from Render Artifact Into Another Format, whose scenarios say where a render is saved. Intended: the scenarios in the story's file that name the evidence still missing.
-
-#### (S) Agent --> [Take Class Model To Another Format And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back/take_artifact_to_another_format_and_back_story.test.md#story-take-class-model-to-another-format-and-back) <!-- id:st-2z9x9y -->
-
-Observed (`cdd_guidance/practices/clean_engineering/model`): a class model taken through draw.io or code and back gains no relationship nobody wrote, keeps its classes' notes and calls, spells types in the language it is rendered to, and is saved in each module's own file. Split from Take Artifact To Another Format And Back on 2026-11-24.
-
-#### (S) Agent --> [Take Module Cards To Another Format And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back/take_artifact_to_another_format_and_back_story.test.md#story-take-module-cards-to-another-format-and-back) <!-- id:st-lcnt0m -->
-
-Observed: module cards come back from their drawing as the person wrote them, and a modules whiteboard is read back with only the modules a person wrote. Split from Take Artifact To Another Format And Back on 2026-11-24.
-
-#### (S) Agent --> [Take BDD Specs To Another Format And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back/take_artifact_to_another_format_and_back_story.test.md#story-take-bdd-specs-to-another-format-and-back) <!-- id:st-gy42cx -->
-
-Observed (`cdd_guidance/practices/bdd`): a finished spec comes back from another language as it was written, keeping its observations' order, nested states and call graphs; a realization sketch is read and written in the sketch template's notation; and BDD offers only the formats it reads, renders and checks. Split from Take Artifact To Another Format And Back on 2026-11-24.
-
-#### (S) Agent --> [Take Domain Documents To Another Format And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back/take_domain_documents_to_another_format_and_back_story.test.md#story-take-domain-documents-to-another-format-and-back) <!-- id:st-m94z8f -->
-
-Observed (`cdd_guidance/practices/ddd/model`; exploratory-testing defects widget-20, r3-bolt-03): a bounded-context map and a domain model keep every line a person wrote when read and written again, and when a drawing is written back over them or with no markdown beside it; a domain model rendered to code is saved in each aggregate's own file. Its scenarios were written before the story was on the map; it was put on the map on 2026-11-24, with the two scenarios about domain models from Take Artifact To Another Format And Back.
-
-#### (S) Agent --> [Keep Aggregate Links Through Another Format](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back/take_domain_documents_to_another_format_and_back_story.test.md#story-keep-aggregate-links-through-another-format) <!-- id:st-3egbbf -->
-
-Observed: the arrows between aggregates are read back from a domain model's drawing and drawn again from the markdown, an integration whose arrow a person removed is left out, and a bounded context's file names each aggregate as a link to the domain model, keeping what a person wrote. Split from Take Domain Documents To Another Format And Back on 2026-11-24.
-
-### (E) Take UX Artifacts To Other Formats And Back <!-- id:ep-4dmed8 -->
-
-A UX map, a mockup and a view rendered to another format and rendered back keep what a person wrote. Grouped on 2026-11-24 from Produce Formal Artifacts; its scenarios were headed under Take Artifact To Another Format And Back.
-
-#### (S) Agent --> [Take UX Map To Another Format And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-ux-artifacts-to-other-formats-and-back/take_ux_map_to_another_format_and_back_story.test.md#story-take-ux-map-to-another-format-and-back) <!-- id:st-mem811 -->
-
-Observed (`cdd_guidance/practices/ux/model`; exploratory-testing defects r3-gizmo-01, 02): the UX context and the UX map's drawing each keep what the other cannot hold, and a drawing is read back with its stories, domain terms, layouts, areas and kinds of navigation. Split from Take Artifact To Another Format And Back on 2026-11-24.
-
-#### (S) Agent --> [Take Mockup Drawing To Another Format And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-ux-artifacts-to-other-formats-and-back/take_ux_map_to_another_format_and_back_story.test.md#story-take-mockup-drawing-to-another-format-and-back) <!-- id:st-j65tu8 -->
-
-Observed: a mockup's drawing is saved beside its board, shows what each screen and control serves, and is read back with its controls in their own regions. Split from Take Artifact To Another Format And Back on 2026-11-24.
-
-#### (S) Agent --> [Take Mockup To Claude Whiteboard And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-ux-artifacts-to-other-formats-and-back/take_ux_map_to_another_format_and_back_story.test.md#story-take-mockup-to-claude-whiteboard-and-back) <!-- id:st-7xnnq7 -->
-
-Observed: a mockup's board shows what each screen and control serves and is read back with it, reading a control where a person moved its card and keeping where a person put a screen. Split from Take Artifact To Another Format And Back on 2026-11-24.
-
-#### (S) Agent --> [Take Mockup To Claude Design Canvas And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-ux-artifacts-to-other-formats-and-back/take_ux_map_to_another_format_and_back_story.test.md#story-take-mockup-to-claude-design-canvas-and-back) <!-- id:st-xtmqp5 -->
-
-Observed: a mockup goes to a Claude Design canvas and back, a canvas missing a screen's prototype page is refused, and a published canvas and a screen people ported are left as they are. Split from Take Artifact To Another Format And Back on 2026-11-24.
-
-#### (S) Agent --> [Take View Code To Another Language And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-ux-artifacts-to-other-formats-and-back/take_ux_map_to_another_format_and_back_story.test.md#story-take-view-code-to-another-language-and-back) <!-- id:st-r4fovi -->
-
-Observed: the front-end code fidelity starts in a format it writes, a view renders between TypeScript and JavaScript both ways onto the file a person wrote into, losing nothing, and a render that cannot hold the view, or between a view and a UX map, is refused. Split from Take Artifact To Another Format And Back on 2026-11-24.
-
-## (E) Check Artifacts Against Rules <!-- id:ep-xujzey -->
-
-### (S) Agent --> [Validate Artifact Against Rules](../story_tests/deliver-work-with-context-guidance/check-artifacts-against-rules/check_artifacts_against_rules_story.test.md#story-validate-artifact-against-rules) <!-- id:st-dsc1xs -->
-
-Observed: `/validate` runs the practice's graph rules over the files and judges every rule Pass or Fail without editing, then saves the report, which the board and chat bar read (`actions/validate`).
-
-### (S) Agent --> [Read Validated Files As Their Practice Writes Them](../story_tests/deliver-work-with-context-guidance/check-artifacts-against-rules/check_artifacts_against_rules_story.test.md#story-read-validated-files-as-their-practice-writes-them) <!-- id:st-vm6fob -->
-
-Observed (exploratory-testing round 3, defects r3-rivet-10, r3-sparky-10, r3-sparky-04): validate reads each file as its practice writes it: a spec's describes however it quotes them, a story test validated alone at the place its story map gives it, and a markdown scenarios file's examples without asking for an examples file. Split from Validate Artifact Against Rules on 2026-11-24.
-
-### (S) Agent --> Satisfy Violations Until Clean <!-- id:st-u622ly -->
-
-Observed: `/satisfy` validates, fixes every reported violation in the artifact, and validates again until it passes (`actions/satisfy`).
-
-### (S) Agent --> Check A Class's Members Are Gathered By Concept <!-- id:st-hgosw3 -->
-
-Requested (2026-12-02, (group-members-by-concept-in-the-knowledge-graph, Discovery decision in `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md`)): a Clean Engineering model rule, working name `gather-members-by-concept`: the graph finds a class with exactly one concept heading and a concept with no members; a judge checks each concept's name against the class's responsibility bullets. Today grouping by concept is guidance only (`clean_engineering.md`, model Guidance).
-
-## (E) Deliver Work With Overlays <!-- id:ep-7vcaxr -->
-
-An overlay is guidance laid on top of the practices rather than a practice of its own. Today every overlay is a stack pattern under `cdd_guidance/patterns/`, such as lern_domain_driven, registered with `PatternOverlays` (`harness/graph/pattern_overlays.py`): it holds `practices/<practice>/` folders whose schema and rules the graph adds, and shared rules that Generate and Validate add on top of the practices' rules. The person asked on 2026-11-14 for overlays in general, such as a TDD overlay that adds one common test-first guideline to Clean Engineering `code`, Stories `acceptance_tests` and BDD `development`, at those fidelities only. Today that testing advice is spread over `cdd_guidance/practices/clean_engineering/rules/testing-approach.md` (the test shape ladder, not installed), `cdd_guidance/rules/test-timing.md`, `cdd_guidance/references/language-tools.md`, and red-green-refactor and boundary-stub rules restated in `bdd.md` and `stories.md` (session tdd-practice).
-
-### (S) Person --> [Select Pattern Overlays For Session](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/deliver_work_with_overlays_story.test.md#story-select-pattern-overlays-for-session) <!-- id:st-ty5z4s -->
-
-Observed: an action run with an `overlays=` word, such as `overlays=lern_domain_driven,mern_domain_driven`, chooses those overlays on the session first, and the session keeps them in its `session.json`; a word with nothing after it clears them (`guidance_actions.py` `GuidanceCommand.from_guidance`, `ticket.choose_overlays`). Requested (2026-11-14, "select pattern overlay(s) for session"): one or more overlays chosen for the session, whatever kind of overlay each is. The chat bar's + button is Choose Graph Overlays in Move Work Forward From Chat Bar.
-
-### (S:system) CDD Server --> [Decorate Practice Fidelity With Overlay Guidance](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/deliver_work_with_overlays_story.test.md#story-decorate-practice-fidelity-with-overlay-guidance) <!-- id:st-ktwtb7 -->
-
-Requested (2026-11-14, "decorate guidelines with overlay guideline (eg TDD is added to CE, Stories, BDD at right fidelities)"): an overlay names the practices and fidelities its guidance decorates, such as a TDD overlay on Clean Engineering `code`, Stories `acceptance_tests` and BDD `development`, and adds its guidance and rules to those fidelities and no others. Observed today: a pattern decorates a practice only through its `practices/<practice>/model` schema and `rules` folders, which the graph reads (`GraphOverlay`, `pattern_overlays.py`); its shared rules are not tied to any fidelity.
-
-### (S) Agent --> [Inject Overlay Guidance Into Fidelity Instructions](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/deliver_work_with_overlays_story.test.md#story-inject-overlay-guidance-into-fidelity-instructions) <!-- id:st-1bgd7b -->
-
-Requested (2026-11-14, "inject overlay guidance"): loading a fidelity's instructions, through its skill or MCP tool, includes the guidance of each chosen overlay that decorates that fidelity, so the agent follows it while it writes, not only when Generate or Validate runs. Observed today: the fidelity instructions hold the practice's words only, and the hook that injects rules after an action (`GuidanceAction.inject_rules`) injects the listed guidance's rules, not an overlay's.
-
-### (S) Agent --> [Generate With Overlay Rules](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/deliver_work_with_overlays_story.test.md#story-generate-with-overlay-rules) <!-- id:st-0iyg12 -->
-
-Observed: Generate adds each chosen overlay's shared rules on top of the practices' rules, under `## Pattern overlay: {name}` (`cdd_guidance/actions/generate/generate.py`, `SessionBrief.overlay_rules`). Requested (2026-11-14, "generate with overlay rules"): only the overlays that decorate the fidelity being generated add their rules.
-
-### (S) Agent --> [Validate With Overlay Rules](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/deliver_work_with_overlays_story.test.md#story-validate-with-overlay-rules) <!-- id:st-4rz5dg -->
-
-Observed: Validate judges the work against the overlaid patterns' shared rules too, for content paths name the patterns the work was generated with, and the graph adds each overlay's rules to the node types it names (`cdd_guidance/actions/validate/validate.py`, `practice_rules_registry.py` `pattern_rules_for_practice`). Requested (2026-11-14, "validate with overlay rules"): only the overlays that decorate the fidelity being validated are judged.
-
-## (E) Inject Guidance Into Chat Lifecycle <!-- id:ep-6ly7qs -->
-
-Hooks run Python at named Cursor events, so CDD can act at key moments of a chat without anyone calling a tool. Cursor starts `harness/hooks/hook_daemon.py` for each event, which runs every enabled hook for that event and returns one merged answer. The Claude install registers no hooks; in Claude Code, the cdd-board mod does this work (Move Work Forward From Chat Bar).
-
-### (S) Cursor --> Start CDD Server On Session Start <!-- id:st-0lcdvb -->
-
-Observed: `Installer.ensure_mcp_server_on_session_start` and `ensure_mcp_server_after_agent_response` (`harness/installation/installer.py`) start the one cdd server when none answers, because Cursor and VS Code can connect to it but cannot start it.
-
-### (S) Cursor --> Inject Action Rules After Action Call <!-- id:st-fe1728 -->
-
-Observed: after a guidance action such as generate or validate returns, `GuidanceAction.inject_rules` on `postToolUse` (`harness/guidance_actions/guidance_actions.py`) adds the rules of the guidance it named to the chat.
-
-### (S) Cursor --> Inject Practice Rules After File Edit <!-- id:st-p04m4a -->
-
-Observed, turned off: after the agent edits a file, `inject_rules` on `postToolUse` (`harness/guidance/rule.py`) adds the practice rules whose globs match that file; `@Hook(..., disabled=True)` keeps it from installing today.
-
-### (S) Cursor --> Announce Running Action In Toast <!-- id:st-7a214u -->
-
-Observed: `PromptNotify.on_pre_tool_use` on `preToolUse` (`tools/prompt_notify/prompt_notify.py`) shows an IDE toast naming the toolset or action about to run.
-
-### (S) Cursor --> Log Prompts And Tool Calls <!-- id:st-tnksqe -->
-
-Observed, turned off: `PromptLog` hooks `beforeSubmitPrompt`, `beforeReadFile`, `preToolUse`, `subagentStart` and `afterAgentResponse` to record what Cursor sends the model; `@Hooks(disabled=True)` keeps it from installing today (`tools/prompt_log/prompt_log.py`).
-
 # (E) Move Work Forward On Session Board <!-- id:ep-lwsoya -->
 
 The CDD Kanban shows every ticket in the repository. Story files are under `move-work-forward-on-session-board/` beside this map, one per sub-epic; the specs that run them stay in `space/kanban/`.
@@ -1542,6 +1306,242 @@ Built (2026-11-24, commit b123d6925; `register.test.tsx` "pressing a closed robo
 ### (S) Person --> [Send Queued Prompts To Another Chat](../story_tests/queue-prompts-for-later/share-queue-among-robots/share_queue_among_robots_story.test.md#story-send-queued-prompts-to-another-chat) <!-- id:st-b2ps3f -->
 
 Built (2026-11-26, commit 019bbd4a4), not seen: the person selects cards in the queue band, done or not, and sends them to another chat picked from the list of chats (`prompt-queue.send_to_chat`); the other chat files each under its robot or on its own main queue, and the sent cards leave this queue, a copy kept in the queue archive. Hardened (2026-11-26, exploratory-testing defects rivet-1, 4, 5): the cards leave this queue before the message is sent and come back if the send fails, a card of several lines reads as one card, and a robot's theme goes with it whatever its spelling.
+
+# (E) Deliver Work With Context Guidance <!-- id:ep-02mja7 -->
+
+A practice is a lens on the work (Stories, DDD, UX, Clean Engineering, BDD), a fidelity is how deep that lens goes, and an action is what you do with it. A person composes the three into one command; the agent loads that practice's guidance at that fidelity and uses it to turn source material into context, shape the solution, produce the formal artifacts, and check them against the same rules. Sources: `catalog/workflow.md`, `cdd_guidance/actions/.context/module-context.md`, `.context/cdd-approach.md`.
+
+## (E) Invoke Guidance Through Slash Commands <!-- id:ep-usaauu -->
+
+### (S) Person --> Compose Practice Action Fidelity Command <!-- id:st-4mrw1y -->
+
+Observed: `/{practice} /{action} /{fidelity}`, such as `/stories /sketch /discovery`, or the fidelity's own skill such as `/practices-stories-stories-story-map` (`catalog/workflow.md` "How to use them").
+
+### (S) Agent --> Load Practice Fidelity Instructions <!-- id:st-u983p4 -->
+
+Observed: the skill or MCP tool returns the practice's overview and guidance, its shared rules, the fidelity's rules, template and examples, all read from the markdown kept beside the practice's class, so a practice is one class plus the words the agent follows (`harness/.context/module-context.md`; `harness/markdown`).
+
+### (S) Agent --> [Call CDD Tool Through MCP](../story_tests/deliver-work-with-context-guidance/invoke-guidance-through-slash-commands/invoke_guidance_through_slash_commands_story.test.md#story-call-cdd-tool-through-mcp) <!-- id:st-8umkh7 -->
+
+Observed: a skill or slash command that says "Use MCP tool" runs that operation on the cdd server, and a failed call stops the work and says what failed rather than falling back to a shell (`.claude/rules/mcp-fail-loud.md`). Observed (2026-11-23, commit b609c986e, `harness/mcp/tool_calls.py`): a call still running at its time limit keeps running and its caller is told so; the same call made again, however late, is answered with that run's result or its failure, never "still running" again (`harness/mcp/tool_calls_spec.py`).
+
+### (S) Agent --> Guide Output With Matching Rules <!-- id:st-2tpv80 -->
+
+Observed: installed rule files steer what the agent writes while it writes: always-apply rules such as `coding.md` on every turn, a practice's shared rules and a fidelity's rules whenever the agent touches a file their `paths` match, such as `stories-story-map.md` for `*story-map*` (`harness/installation/files.py`). Validate later checks the output against the same rules.
+
+## (E) Turn Source Material Into Context <!-- id:ep-5460iw -->
+
+### (S) Agent --> Index Source Into Lens Segments <!-- id:st-rpzr18 -->
+
+Observed: `/partition` splits handbooks, specs or code into an index plus verbatim segments for one practice's lens, and fails a chunk that drops a named entry the index requires (`actions/partition`).
+
+### (S) Agent --> Add Lens To Existing Index <!-- id:st-1tj3yg -->
+
+Observed: partitioning the same source through another practice adds that lens's columns and segments to the existing index; nothing already there is wiped (`catalog/workflow.md` Scenario 1).
+
+### (S) Agent --> [Describe Existing Artifacts](../story_tests/deliver-work-with-context-guidance/turn-source-material-into-context/turn_source_material_into_context_story.test.md#story-describe-existing-artifacts) <!-- id:st-xgvzyk -->
+
+Observed: `/document` records what code, tests or docs already do for the listed guidance, flagging violations without correcting them, so context for an existing system is not an invented design (`actions/document`).
+
+### (S) Agent --> Capture Documents Into Searchable Context <!-- id:st-hx6xfa -->
+
+Observed: `partition.partition` converts a folder of documents to markdown with `context-setup.convert`, partitions them through the practices it is given, and embeds the segments into one index that `context-index.ask` answers from with citations.
+
+### (S) Agent --> Capture Live App Context <!-- id:st-wsai2h -->
+
+Observed: `context-setup.capture_from_live_app` scouts a running web, desktop or API application and saves each page's screenshot and accessibility tree as context.
+
+## (E) Shape The Solution With Context <!-- id:ep-fdikog -->
+
+### (S) Agent --> Grill Plan Against Context <!-- id:st-p3no42 -->
+
+Observed: `/grill` asks one framed question at a time, grounded in files the agent has read, and writes each resolved answer to `grill-answers.md` (`actions/grill_context`).
+
+### (S) Agent --> Sketch Rough Draft <!-- id:st-81hace -->
+
+Observed: `/sketch` grills the open decisions and saves a rough draft to a sketch file after each refinement, so the shape is agreed before the formal artifact exists (`actions/sketch`).
+
+### (S) Agent --> Iterate One Slice At A Time <!-- id:st-a0g0hg -->
+
+Observed: `/iterate` grills, generates one small slice, validates and fixes it, and asks for feedback before the next slice, instead of producing the whole artifact at once (`actions/iterate`).
+
+### (S) Agent --> Record Context Decision <!-- id:st-2phvso -->
+
+Observed: `record-decisions.write_cdr` writes a decision record under the session workpath's `.context/cdr/`, so why the solution took its shape stays with the context.
+
+## (E) Produce Formal Artifacts <!-- id:ep-y61g6m -->
+
+Grouped on 2026-11-24 into four sub-epics, as splitting its stories into stories of seven scenarios or fewer took it past nine: Generate Fidelity Artifacts, Render Artifacts Into Other Formats, Take Practice Artifacts To Other Formats And Back, and Take UX Artifacts To Other Formats And Back.
+
+### (S) Agent --> Fill Scaffold Nodes With AI <!-- id:st-0q11ps -->
+
+### (S) User --> Generate Code From Nodes <!-- id:st-b6xz4g -->
+
+### (S) User --> Generate Documents From Nodes <!-- id:st-9z1prp -->
+
+### (S) User --> Generate Typescript Components From Nodes <!-- id:st-qlel62 -->
+
+### (E) Generate Fidelity Artifacts <!-- id:ep-g6kbrf -->
+
+The agent writes each listed guidance's artifact at its fidelity, from the fidelity before it, and records the test tiers of the modules it writes tests for. Grouped on 2026-11-24 from Produce Formal Artifacts.
+
+#### (S) Agent --> [Generate Fidelity Artifact](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/generate-fidelity-artifacts/generate_fidelity_artifacts_story.test.md#story-generate-fidelity-artifact) <!-- id:st-jmvgla -->
+
+Observed: `/generate` writes each listed guidance's artifact at its fidelity, such as a story map, a class model or acceptance tests, into the session workpath's `.context/` or code folder, then validates what it wrote (`actions/generate`).
+
+#### (S) Agent --> Generate From Previous Fidelity <!-- id:st-jtwvdd -->
+
+Observed: generating a fidelity reads the artifact of the fidelity before it, such as scenarios from the story map, and when the two use different formats the earlier one is rendered into the new format first (`Ticket.generate_commands`; `catalog/workflow.md` Scenario 1).
+
+#### (S) Agent --> Generate Several Practices In One Command <!-- id:st-gz8b3c -->
+
+Observed: one action with several guidance names produces every practice's artifact at the same depth, such as Stories, Clean Engineering, UX and DDD at specification (`catalog/workflow.md` Scenario 3).
+
+#### (S) Agent --> [Record Test Tiers Of Module](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/generate-fidelity-artifacts/record_test_tiers_of_module_story.test.md#story-record-test-tiers-of-module) <!-- id:st-2w25me -->
+
+Requested (2026-11-22, change 6 of the defect analysis: "the tiers in use are tracked in session.json, for each module", filled by "the appropriate generate or render command"); Built (2026-11-22): a generate or a render at Stories acceptance tests or BDD development records in the session's `session.json` the test tiers of the module it writes tests for, each with its test tool: unit by default, server and web once a test file of that tier is there. Where it cannot tell the module, the tool, or whether the module needs the server or web tier, its reply asks the agent to decide and record it with `session.record_test_tier` (`space/session/test_tiers.py`, `cdd_guidance/practices/tdd/module_tiers.py`).
+
+#### (S) Agent --> [Record Decided Test Tier](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/generate-fidelity-artifacts/record_test_tiers_of_module_story.test.md#story-record-decided-test-tier) <!-- id:st-etoqtt -->
+
+Built (2026-11-22): the agent records the tier it decided with `session.record_test_tier`, which refuses a tier that is none of unit, server and web, a tier with no test tool and a record that is wrongly shaped, keeps the tool the agent recorded when a later render looks again, and reports a recorded module whose folder is gone (`space/session/test_tiers.py`). Split from Record Test Tiers Of Module on 2026-11-24.
+
+### (E) Render Artifacts Into Other Formats <!-- id:ep-8l2qs1 -->
+
+The agent turns an artifact already generated into another format on the same guidance and saves it where the fidelity declares it, without losing what a file already there holds. Grouped on 2026-11-24 from Produce Formal Artifacts.
+
+#### (S) Agent --> [Render Artifact Into Another Format](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/render-artifacts-into-other-formats/render_artifacts_into_other_formats_story.test.md#story-render-artifact-into-another-format) <!-- id:st-6a28ca -->
+
+Observed: `/render` turns an artifact already generated into another format on the same guidance, such as a markdown story map into drawio, reading the source's format from its name, and refuses an empty file, a path outside the session's root, and a format the fidelity declares no file in (`actions/render`).
+
+#### (S) Agent --> [Save Rendered Artifact Where Its Fidelity Declares It](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/render-artifacts-into-other-formats/render_artifacts_into_other_formats_story.test.md#story-save-rendered-artifact-where-its-fidelity-declares-it) <!-- id:st-raa2ru -->
+
+Observed (`cdd_guidance/actions/render/render.py`): a render is saved beside its source under the name the fidelity writes that format to, or the source's own name, and a render that saves nothing answers with its content and where the fidelity declares it. Split from Render Artifact Into Another Format on 2026-11-24.
+
+#### (S) Agent --> [Render Story Tests For Each Story](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/render-artifacts-into-other-formats/render_artifacts_into_other_formats_story.test.md#story-render-story-tests-for-each-story) <!-- id:st-bkws19 -->
+
+Observed: a render of scenarios to code saves one story test for each story the named file holds, where the fidelity declares it, importing the step library by its path from the story test's folder, and a folder of story tests renders back to a scenarios file for each story. Split from Render Artifact Into Another Format on 2026-11-24.
+
+#### (S) Agent --> [Render Onto File Already There](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/render-artifacts-into-other-formats/render_artifacts_into_other_formats_story.test.md#story-render-onto-file-already-there) <!-- id:st-mz5hkg -->
+
+Observed: a render onto a story test or a document already there writes the changed scenarios and loses nothing, changes nothing when rendered again, leaves a step library a person changed as it is, and hands what the source no longer holds to the agent to decide. Split from Render Artifact Into Another Format on 2026-11-24.
+
+### (E) Take Practice Artifacts To Other Formats And Back <!-- id:ep-y8ib9t -->
+
+An artifact of Stories, Clean Engineering, BDD or DDD rendered to another format and rendered back keeps what a person wrote. Grouped on 2026-11-24 from Produce Formal Artifacts.
+
+#### (S) Agent --> [Take Artifact To Another Format And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back/take_artifact_to_another_format_and_back_story.test.md#story-take-artifact-to-another-format-and-back) <!-- id:st-2sv8du -->
+
+Observed (2026-11-19, the practices' format adapters under `cdd_guidance/practices/stories/model`, `clean_engineering/model` and `ddd/model`): an artifact rendered to another format and rendered back keeps what a person wrote: a story comes back under the sub-epic its cell names, and the prose a drawing cannot show is kept in the drawing. Split from Render Artifact Into Another Format, whose scenarios say where a render is saved. Intended: the scenarios in the story's file that name the evidence still missing.
+
+#### (S) Agent --> [Take Class Model To Another Format And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back/take_artifact_to_another_format_and_back_story.test.md#story-take-class-model-to-another-format-and-back) <!-- id:st-2z9x9y -->
+
+Observed (`cdd_guidance/practices/clean_engineering/model`): a class model taken through draw.io or code and back gains no relationship nobody wrote, keeps its classes' notes and calls, spells types in the language it is rendered to, and is saved in each module's own file. Split from Take Artifact To Another Format And Back on 2026-11-24.
+
+#### (S) Agent --> [Take Module Cards To Another Format And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back/take_artifact_to_another_format_and_back_story.test.md#story-take-module-cards-to-another-format-and-back) <!-- id:st-lcnt0m -->
+
+Observed: module cards come back from their drawing as the person wrote them, and a modules whiteboard is read back with only the modules a person wrote. Split from Take Artifact To Another Format And Back on 2026-11-24.
+
+#### (S) Agent --> [Take BDD Specs To Another Format And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back/take_artifact_to_another_format_and_back_story.test.md#story-take-bdd-specs-to-another-format-and-back) <!-- id:st-gy42cx -->
+
+Observed (`cdd_guidance/practices/bdd`): a finished spec comes back from another language as it was written, keeping its observations' order, nested states and call graphs; a realization sketch is read and written in the sketch template's notation; and BDD offers only the formats it reads, renders and checks. Split from Take Artifact To Another Format And Back on 2026-11-24.
+
+#### (S) Agent --> [Take Domain Documents To Another Format And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back/take_domain_documents_to_another_format_and_back_story.test.md#story-take-domain-documents-to-another-format-and-back) <!-- id:st-m94z8f -->
+
+Observed (`cdd_guidance/practices/ddd/model`; exploratory-testing defects widget-20, r3-bolt-03): a bounded-context map and a domain model keep every line a person wrote when read and written again, and when a drawing is written back over them or with no markdown beside it; a domain model rendered to code is saved in each aggregate's own file. Its scenarios were written before the story was on the map; it was put on the map on 2026-11-24, with the two scenarios about domain models from Take Artifact To Another Format And Back.
+
+#### (S) Agent --> [Keep Aggregate Links Through Another Format](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back/take_domain_documents_to_another_format_and_back_story.test.md#story-keep-aggregate-links-through-another-format) <!-- id:st-3egbbf -->
+
+Observed: the arrows between aggregates are read back from a domain model's drawing and drawn again from the markdown, an integration whose arrow a person removed is left out, and a bounded context's file names each aggregate as a link to the domain model, keeping what a person wrote. Split from Take Domain Documents To Another Format And Back on 2026-11-24.
+
+### (E) Take UX Artifacts To Other Formats And Back <!-- id:ep-4dmed8 -->
+
+A UX map, a mockup and a view rendered to another format and rendered back keep what a person wrote. Grouped on 2026-11-24 from Produce Formal Artifacts; its scenarios were headed under Take Artifact To Another Format And Back.
+
+#### (S) Agent --> [Take UX Map To Another Format And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-ux-artifacts-to-other-formats-and-back/take_ux_map_to_another_format_and_back_story.test.md#story-take-ux-map-to-another-format-and-back) <!-- id:st-mem811 -->
+
+Observed (`cdd_guidance/practices/ux/model`; exploratory-testing defects r3-gizmo-01, 02): the UX context and the UX map's drawing each keep what the other cannot hold, and a drawing is read back with its stories, domain terms, layouts, areas and kinds of navigation. Split from Take Artifact To Another Format And Back on 2026-11-24.
+
+#### (S) Agent --> [Take Mockup Drawing To Another Format And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-ux-artifacts-to-other-formats-and-back/take_ux_map_to_another_format_and_back_story.test.md#story-take-mockup-drawing-to-another-format-and-back) <!-- id:st-j65tu8 -->
+
+Observed: a mockup's drawing is saved beside its board, shows what each screen and control serves, and is read back with its controls in their own regions. Split from Take Artifact To Another Format And Back on 2026-11-24.
+
+#### (S) Agent --> [Take Mockup To Claude Whiteboard And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-ux-artifacts-to-other-formats-and-back/take_ux_map_to_another_format_and_back_story.test.md#story-take-mockup-to-claude-whiteboard-and-back) <!-- id:st-7xnnq7 -->
+
+Observed: a mockup's board shows what each screen and control serves and is read back with it, reading a control where a person moved its card and keeping where a person put a screen. Split from Take Artifact To Another Format And Back on 2026-11-24.
+
+#### (S) Agent --> [Take Mockup To Claude Design Canvas And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-ux-artifacts-to-other-formats-and-back/take_ux_map_to_another_format_and_back_story.test.md#story-take-mockup-to-claude-design-canvas-and-back) <!-- id:st-xtmqp5 -->
+
+Observed: a mockup goes to a Claude Design canvas and back, a canvas missing a screen's prototype page is refused, and a published canvas and a screen people ported are left as they are. Split from Take Artifact To Another Format And Back on 2026-11-24.
+
+#### (S) Agent --> [Take View Code To Another Language And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-ux-artifacts-to-other-formats-and-back/take_ux_map_to_another_format_and_back_story.test.md#story-take-view-code-to-another-language-and-back) <!-- id:st-r4fovi -->
+
+Observed: the front-end code fidelity starts in a format it writes, a view renders between TypeScript and JavaScript both ways onto the file a person wrote into, losing nothing, and a render that cannot hold the view, or between a view and a UX map, is refused. Split from Take Artifact To Another Format And Back on 2026-11-24.
+
+## (E) Check Artifacts Against Rules <!-- id:ep-xujzey -->
+
+### (S) Agent --> [Validate Artifact Against Rules](../story_tests/deliver-work-with-context-guidance/check-artifacts-against-rules/check_artifacts_against_rules_story.test.md#story-validate-artifact-against-rules) <!-- id:st-dsc1xs -->
+
+Observed: `/validate` runs the practice's graph rules over the files and judges every rule Pass or Fail without editing, then saves the report, which the board and chat bar read (`actions/validate`).
+
+### (S) Agent --> [Read Validated Files As Their Practice Writes Them](../story_tests/deliver-work-with-context-guidance/check-artifacts-against-rules/check_artifacts_against_rules_story.test.md#story-read-validated-files-as-their-practice-writes-them) <!-- id:st-vm6fob -->
+
+Observed (exploratory-testing round 3, defects r3-rivet-10, r3-sparky-10, r3-sparky-04): validate reads each file as its practice writes it: a spec's describes however it quotes them, a story test validated alone at the place its story map gives it, and a markdown scenarios file's examples without asking for an examples file. Split from Validate Artifact Against Rules on 2026-11-24.
+
+### (S) Agent --> Satisfy Violations Until Clean <!-- id:st-u622ly -->
+
+Observed: `/satisfy` validates, fixes every reported violation in the artifact, and validates again until it passes (`actions/satisfy`).
+
+### (S) Agent --> Check A Class's Members Are Gathered By Concept <!-- id:st-hgosw3 -->
+
+Requested (2026-12-02, (group-members-by-concept-in-the-knowledge-graph, Discovery decision in `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md`)): a Clean Engineering model rule, working name `gather-members-by-concept`: the graph finds a class with exactly one concept heading and a concept with no members; a judge checks each concept's name against the class's responsibility bullets. Today grouping by concept is guidance only (`clean_engineering.md`, model Guidance).
+
+## (E) Deliver Work With Overlays <!-- id:ep-7vcaxr -->
+
+An overlay is guidance laid on top of the practices rather than a practice of its own. Today every overlay is a stack pattern under `cdd_guidance/patterns/`, such as lern_domain_driven, registered with `PatternOverlays` (`harness/graph/pattern_overlays.py`): it holds `practices/<practice>/` folders whose schema and rules the graph adds, and shared rules that Generate and Validate add on top of the practices' rules. The person asked on 2026-11-14 for overlays in general, such as a TDD overlay that adds one common test-first guideline to Clean Engineering `code`, Stories `acceptance_tests` and BDD `development`, at those fidelities only. Today that testing advice is spread over `cdd_guidance/practices/clean_engineering/rules/testing-approach.md` (the test shape ladder, not installed), `cdd_guidance/rules/test-timing.md`, `cdd_guidance/references/language-tools.md`, and red-green-refactor and boundary-stub rules restated in `bdd.md` and `stories.md` (session tdd-practice).
+
+### (S) Person --> [Select Pattern Overlays For Session](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/deliver_work_with_overlays_story.test.md#story-select-pattern-overlays-for-session) <!-- id:st-ty5z4s -->
+
+Observed: an action run with an `overlays=` word, such as `overlays=lern_domain_driven,mern_domain_driven`, chooses those overlays on the session first, and the session keeps them in its `session.json`; a word with nothing after it clears them (`guidance_actions.py` `GuidanceCommand.from_guidance`, `ticket.choose_overlays`). Requested (2026-11-14, "select pattern overlay(s) for session"): one or more overlays chosen for the session, whatever kind of overlay each is. The chat bar's + button is Choose Graph Overlays in Move Work Forward From Chat Bar.
+
+### (S:system) CDD Server --> [Decorate Practice Fidelity With Overlay Guidance](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/deliver_work_with_overlays_story.test.md#story-decorate-practice-fidelity-with-overlay-guidance) <!-- id:st-ktwtb7 -->
+
+Requested (2026-11-14, "decorate guidelines with overlay guideline (eg TDD is added to CE, Stories, BDD at right fidelities)"): an overlay names the practices and fidelities its guidance decorates, such as a TDD overlay on Clean Engineering `code`, Stories `acceptance_tests` and BDD `development`, and adds its guidance and rules to those fidelities and no others. Observed today: a pattern decorates a practice only through its `practices/<practice>/model` schema and `rules` folders, which the graph reads (`GraphOverlay`, `pattern_overlays.py`); its shared rules are not tied to any fidelity.
+
+### (S) Agent --> [Inject Overlay Guidance Into Fidelity Instructions](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/deliver_work_with_overlays_story.test.md#story-inject-overlay-guidance-into-fidelity-instructions) <!-- id:st-1bgd7b -->
+
+Requested (2026-11-14, "inject overlay guidance"): loading a fidelity's instructions, through its skill or MCP tool, includes the guidance of each chosen overlay that decorates that fidelity, so the agent follows it while it writes, not only when Generate or Validate runs. Observed today: the fidelity instructions hold the practice's words only, and the hook that injects rules after an action (`GuidanceAction.inject_rules`) injects the listed guidance's rules, not an overlay's.
+
+### (S) Agent --> [Generate With Overlay Rules](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/deliver_work_with_overlays_story.test.md#story-generate-with-overlay-rules) <!-- id:st-0iyg12 -->
+
+Observed: Generate adds each chosen overlay's shared rules on top of the practices' rules, under `## Pattern overlay: {name}` (`cdd_guidance/actions/generate/generate.py`, `SessionBrief.overlay_rules`). Requested (2026-11-14, "generate with overlay rules"): only the overlays that decorate the fidelity being generated add their rules.
+
+### (S) Agent --> [Validate With Overlay Rules](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/deliver_work_with_overlays_story.test.md#story-validate-with-overlay-rules) <!-- id:st-4rz5dg -->
+
+Observed: Validate judges the work against the overlaid patterns' shared rules too, for content paths name the patterns the work was generated with, and the graph adds each overlay's rules to the node types it names (`cdd_guidance/actions/validate/validate.py`, `practice_rules_registry.py` `pattern_rules_for_practice`). Requested (2026-11-14, "validate with overlay rules"): only the overlays that decorate the fidelity being validated are judged.
+
+## (E) Inject Guidance Into Chat Lifecycle <!-- id:ep-6ly7qs -->
+
+Hooks run Python at named Cursor events, so CDD can act at key moments of a chat without anyone calling a tool. Cursor starts `harness/hooks/hook_daemon.py` for each event, which runs every enabled hook for that event and returns one merged answer. The Claude install registers no hooks; in Claude Code, the cdd-board mod does this work (Move Work Forward From Chat Bar).
+
+### (S) Cursor --> Start CDD Server On Session Start <!-- id:st-0lcdvb -->
+
+Observed: `Installer.ensure_mcp_server_on_session_start` and `ensure_mcp_server_after_agent_response` (`harness/installation/installer.py`) start the one cdd server when none answers, because Cursor and VS Code can connect to it but cannot start it.
+
+### (S) Cursor --> Inject Action Rules After Action Call <!-- id:st-fe1728 -->
+
+Observed: after a guidance action such as generate or validate returns, `GuidanceAction.inject_rules` on `postToolUse` (`harness/guidance_actions/guidance_actions.py`) adds the rules of the guidance it named to the chat.
+
+### (S) Cursor --> Inject Practice Rules After File Edit <!-- id:st-p04m4a -->
+
+Observed, turned off: after the agent edits a file, `inject_rules` on `postToolUse` (`harness/guidance/rule.py`) adds the practice rules whose globs match that file; `@Hook(..., disabled=True)` keeps it from installing today.
+
+### (S) Cursor --> Announce Running Action In Toast <!-- id:st-7a214u -->
+
+Observed: `PromptNotify.on_pre_tool_use` on `preToolUse` (`tools/prompt_notify/prompt_notify.py`) shows an IDE toast naming the toolset or action about to run.
+
+### (S) Cursor --> Log Prompts And Tool Calls <!-- id:st-tnksqe -->
+
+Observed, turned off: `PromptLog` hooks `beforeSubmitPrompt`, `beforeReadFile`, `preToolUse`, `subagentStart` and `afterAgentResponse` to record what Cursor sends the model; `@Hooks(disabled=True)` keeps it from installing today (`tools/prompt_log/prompt_log.py`).
 
 # (E) Interact With Knowledge Graph Using UI Components <!-- id:ep-8zpnxp -->
 
