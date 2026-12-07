@@ -1656,8 +1656,9 @@ class StoryMap(StoryNode, MintedIdentities, FormatAdapter):  # id:cl-b3746t
         it. A map that keeps no increments, such as a scenario file, refuses it with StoryMapEditRefused."""
         if not self.opened.keeps_increments:
             raise StoryMapEditRefused(self, "new_increment", f"{self.file} keeps no increments")
-        self.increments.append(self.increment_class(name, len(self.increments) + 1))
-        return self.opened.save_sliced()
+        added = self.increment_class(name, len(self.increments) + 1)
+        self.increments.append(added)
+        return self.opened.save_added(added, self)
 
     @property
     @data_field(reference=True)

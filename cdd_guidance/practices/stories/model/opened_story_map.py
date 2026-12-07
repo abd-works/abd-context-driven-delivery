@@ -505,8 +505,11 @@ class OpenedStoryMap:
         alone (``save_sliced``)."""
         if self.refusal:
             raise StoryMapEditRefused(self._story_map, "save", self.refusal)
-        if removed in self._story_map.increments:
-            return self.save_sliced()
+        # The story map's module imports this one.
+        from cdd_guidance.practices.stories.model.story_map import Increment
+
+        if isinstance(removed, Increment):
+            return self._save_increment_removed(removed)
         nodes = self._nodes_read_here(removed)
         if nodes and self._is_scenario_here(removed):
             return self._save_on_own_lines(removed, nodes, lambda lines, node: lines.taken_out() is None, lambda in_graph: in_graph.removed(removed.identity))
@@ -539,6 +542,8 @@ class OpenedStoryMap:
         node above it is read from this file, as for the first epic of a map."""
         if self.refusal:
             raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+        if added in self._story_map.increments:
+            return self._save_increment_added(added)
         if self._is_scenario_here(added) or self._is_scenario_here(parent):
             return self._save_added_to_scenarios(added, parent)
         # The story map's module imports this one.
@@ -646,6 +651,42 @@ class OpenedStoryMap:
             return self.save()
         texts = self._session.graph.file_texts
         return self._save_on_own_lines(moved, [], lambda lines, node: True, lambda in_graph: in_graph.increment_moved(nodes[0], others[0]), (self._slice_path, lambda: IncrementNodeLines(nodes[0], texts).moved_before(others[0])))
+
+    def _save_increment_removed(self, increment: StoryNode) -> StoryMap:
+        """Save the removal of increment by taking its lines out of the thin slice, every heading after it numbered again
+        (*IncrementNodeLines* ``taken_out``), and having the graph drop its node (*MovedInGraph* ``increment_removed``).
+        Saved with the thin slice alone (``save_sliced``) when the graph holds no node of it read from the thin
+        slice."""
+        # The thin slice's markdown imports the story map's module, which imports this one.
+        from cdd_guidance.practices.stories.model.markdown.increment_node_lines import IncrementNodeLines
+
+        nodes = self._increment_nodes(increment)
+        if not nodes:
+            return self.save_sliced()
+        texts = self._session.graph.file_texts
+        return self._save_on_own_lines(increment, [], lambda lines, node: True, lambda in_graph: in_graph.increment_removed(nodes[0]), (self._slice_path, lambda: IncrementNodeLines(nodes[0], texts).taken_out() is None))
+
+    def _save_increment_added(self, added: StoryNode) -> StoryMap:
+        """Save added, an increment put after the map's increments, given an identity first, by putting in its lines, as
+        the thin slice writes a new increment, after the last increment's (*IncrementNodeLines* ``increment_put_after``),
+        and having the graph record it (*MovedInGraph* ``increment_added``). Saved with the thin slice alone
+        (``save_sliced``) when it is not the last, or the graph holds no node read from the thin slice of the increment
+        before it, as for a map's first increment."""
+        # The thin slice's markdown imports the story map's module, which imports this one.
+        from cdd_guidance.practices.stories.model.markdown.increment_node_lines import IncrementNodeLines
+
+        increments = self._story_map.increments
+        nodes = self._increment_nodes(increments[-2]) if len(increments) > 1 and increments[-1] is added else []
+        if not nodes or self._unsaved:
+            return self.save_sliced()
+        added.identity = added.identity or minted_identity(added.semantic_type())
+        texts, slice_file = self._session.graph.file_texts, self._named_in_graph(self._slice_path)
+
+        def put() -> bool:
+            IncrementNodeLines(nodes[0], texts).increment_put_after(added.name, added.identity)
+            return True
+
+        return self._save_on_own_lines(added, [], lambda lines, node: True, lambda in_graph: in_graph.increment_added(added.identity, slice_file, self._stories), (self._slice_path, put))
 
     def _save_increment_described(self, increment: StoryNode) -> StoryMap:
         """Save the description edit of increment by writing the lines between its heading and the label above its

@@ -1534,8 +1534,8 @@ with description("a story map edited through its tools") as self:
                 removed, added = _changed(self.project.sliced, self.project.text(THIN_SLICE_FILE))
                 expect((removed, [line for line in added if line.startswith("#")])).to(equal(([], ["### Increment 18: Retire Old Boards"])))
 
-            with it("should read only the thin slice into the knowledge graph again"):
-                expect([[path.name for path in call.args[1]] for call in self.read_again.call_args_list]).to(equal([["thin-slice.md"]]))
+            with it("should take the increment onto the knowledge graph without reading any file again"):
+                expect(self.read_again.call_count).to(equal(0))
 
             with it("should give the new increment its identity in the thin slice, so it is removed the same way"):
                 expect(_identity_on(self.project.text(THIN_SLICE_FILE), "Retire Old Boards")).to(equal(_part_named(self.shown, "Retire Old Boards")["identity"]))
@@ -1543,7 +1543,14 @@ with description("a story map edited through its tools") as self:
         with context("with an increment removed"):
             with before.all:
                 self.project = _snapshot_project()
-                self.removing = _failure(lambda: setattr(self, "shown", self.project.call("increment.remove", **self.project.named("Maybe Later"))))
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.removing = _failure(lambda: setattr(self, "shown", self.project.call("increment.remove", **self.project.named("Maybe Later"))))
+
+            with it("should take the removal onto the knowledge graph without reading any file again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should answer the map without the increment"):
+                expect([increment["name"] for increment in self.shown["increments"]]).not_to(contain("Maybe Later"))
 
             with it("should save the removal"):
                 _again(self.removing)
@@ -1554,6 +1561,22 @@ with description("a story map edited through its tools") as self:
             with it("should take only the increment's lines out of the thin slice"):
                 removed, added = _changed(self.project.sliced, self.project.text(THIN_SLICE_FILE))
                 expect(([line for line in removed if line.startswith("#")], added)).to(equal((["### Increment 17: Maybe Later"], [])))
+
+        with context("with an increment renamed on a map given identities"):
+            with before.all:
+                self.project = _snapshot_project()
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.renaming = _failure(lambda: setattr(self, "shown", self.project.call("increment.rename", **self.project.named("Maybe Later"), name="Later")))
+
+            with it("should save the rename"):
+                _again(self.renaming)
+
+            with it("should change only its heading in the thin slice"):
+                removed, added = _changed(self.project.sliced, self.project.text(THIN_SLICE_FILE))
+                expect(([line[:29] for line in removed], [line[:23] for line in added])).to(equal((["### Increment 17: Maybe Later"], ["### Increment 17: Later"])))
+
+            with it("should take the new name onto the knowledge graph without reading any file again"):
+                expect(self.read_again.call_count).to(equal(0))
 
         with context("with a sub-epic removed"):
             with before.all:

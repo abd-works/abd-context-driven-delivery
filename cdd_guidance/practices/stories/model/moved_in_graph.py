@@ -193,6 +193,31 @@ class MovedInGraph:
         self._nodes.root.tree.rebuild()
         return True
 
+    def increment_removed(self, increment: Node) -> bool:
+        """Drop the increment, with every edge of every practice joining it, as its lines were taken out of the thin
+        slice; the removal is taken."""
+        for practice in self._nodes.graph.practices.opened.values():
+            practice.reading.in_graph.edge_index.drop(lambda edge: edge.parent is increment or edge.child is increment)
+        self._nodes.drop({id(increment)})
+        self._nodes.root.tree.rebuild()
+        return True
+
+    def increment_added(self, identity: str, slice_file: str, practice: PracticeGuidance) -> bool:
+        """Record the increment carrying identity under the map's root, as a read records it, read from the map as its
+        files are now, its lines already put in the thin slice, and keep the thin slice's heading sections as it now
+        reads; whether the thin slice writes it, and so the graph took the addition."""
+        if self._nodes.node_with_identity(identity) is not None:
+            return False
+        read = self._file_read()
+        made = next((increment for increment in read.increments if increment.identity == identity), None)
+        if made is None:
+            return False
+        with read.batch_schema_sync():
+            made.record(StoryRecording(read, practice, None), self._nodes.root)
+        self._read_sections_of(slice_file)
+        self._nodes.root.tree.rebuild()
+        return self._nodes.node_with_identity(identity) is not None
+
     def increment_described(self, increment: Node, description: str) -> bool:
         """Give the increment its new description, as its lines in the thin slice were written; the edit is taken."""
         self._describe(increment, description)
