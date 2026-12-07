@@ -304,20 +304,33 @@ class OpenedStoryMap:
 
     def _change_in_place(self, written: FilesWritten, changes: NodeChanges) -> Callable[[], bool] | None:
         """The change that makes a save's edit on the nodes the graph holds (*MovedInGraph*): the rename of an edit that
-        only renamed nodes, or the new descriptions of an edit that only wrote descriptions anew and wrote no markdown
-        file but this one, its lines moved as the file's were (*MovedLines* ``rewritten``); none for any other edit."""
+        only renamed nodes, or the new descriptions of an edit that only wrote descriptions anew in one markdown file,
+        this one or, for an increment, its thin slice, that file's lines moved as they were (*MovedLines*
+        ``rewritten``); none for any other edit."""
         in_graph = self._stories.reading.in_graph
         if changes.renamed and changes.changed == set(changes.renamed):
             return lambda: MovedInGraph(in_graph, self._file_in_graph, MovedLines(self._text_now())).renamed(changes.renamed)
-        parts = {part.identity: part for part in self._story_map.written_parts if part.identity in changes.changed}
+        parts = {part.identity: part for part in [*self._story_map.written_parts, *self._story_map.increments] if part.identity in changes.changed}
         described_only = changes.changed and not changes and all(said(part)[::2] == self._parts_shown[identity][::2] for identity, part in parts.items())
-        markdown = {path.resolve() for path in written.paths if path.suffix == ".md"}
-        if not described_only or markdown != {self._path} or self._shown_text is None:
+        written_anew = self._markdown_written_anew(written)
+        if not described_only or written_anew is None:
             return None
-        lines = MovedLines(self._shown_text)
-        lines.rewritten(self._text_now())
+        path, shown = written_anew
+        lines = MovedLines(shown)
+        lines.rewritten(path.read_text(encoding="utf-8"))
         descriptions = {identity: part.description_text for identity, part in parts.items()}
-        return lambda: MovedInGraph(in_graph, self._file_in_graph, lines).described(descriptions)
+        return lambda: MovedInGraph(in_graph, self._named_in_graph(path), lines).described(descriptions)
+
+    def _markdown_written_anew(self, written: FilesWritten) -> tuple[Path, str] | None:
+        """The one markdown file a save changed, this file or its thin slice, with the text the map was shown with from
+        it; none when the save changed another markdown file, more than one, or one whose text as shown is not kept."""
+        slice_path = StoryMapFiles(self._path.parent).thin_slicing() if self.keeps_increments else None
+        shown = {self._path: self._shown_text, **({slice_path.resolve(): self._shown_slice} if slice_path is not None else {})}
+        markdown = [path.resolve() for path in written.paths if path.suffix == ".md"]
+        if any(shown.get(path) is None for path in markdown):
+            return None
+        changed = [path for path in markdown if path.read_text(encoding="utf-8") != shown[path]]
+        return (changed[0], shown[changed[0]]) if len(changed) == 1 else None
 
     def save_moved(self, moved: StoryNode, before: StoryNode) -> StoryMap:
         """Save the move of moved to just before before, made on the map last shown, by moving the lines moved is written
@@ -365,8 +378,12 @@ class OpenedStoryMap:
 
     @property
     def _file_in_graph(self) -> str:
-        """The file as the session's knowledge graph names it: a path from the Stories practice's source root."""
-        return self._path.relative_to(Path(self._stories.reading.in_graph.source_root).resolve()).as_posix()
+        """The file as the session's knowledge graph names it (``_named_in_graph``)."""
+        return self._named_in_graph(self._path)
+
+    def _named_in_graph(self, path: Path) -> str:
+        """path as the session's knowledge graph names a file: a path from the Stories practice's source root."""
+        return path.relative_to(Path(self._stories.reading.in_graph.source_root).resolve()).as_posix()
 
     def save_removed(self, removed: StoryNode) -> StoryMap:
         """Save the removal of removed, and every node under it, made on the map last shown, by taking out the lines it

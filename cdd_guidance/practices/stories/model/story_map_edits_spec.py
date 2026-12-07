@@ -1454,6 +1454,39 @@ with description("a story map edited through its tools") as self:
                 removed, added = _changed(self.described_text, self.project.text(MAP_FILE))
                 expect(([re.sub(r" <!-- id:\S+ -->", "", line) for line in removed], [re.sub(r" <!-- id:\S+ -->", "", line) for line in added])).to(equal((["#### (S) Person --> Open Story UI Side Panel From Chat Bar"], ["#### (S) Person --> Open Story UI Beside The Chat"])))
 
+        # An increment's description is written in the thin slice: only the lines under its heading there change, and
+        # the graph takes it, moving the lines of every increment below, so the next edit there is written at the right
+        # lines.
+        with context("with an increment's description edited, then an increment below it removed"):
+            with before.all:
+                self.project = _snapshot_project()
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.describing = _failure(lambda: setattr(self, "described", self.project.call("increment.edit_description", **self.project.named("Suggest The Next Step"), description="The chat proposes the next command.\n\nIt captures handoffs, corrections and decisions.\n\nNo slicing notes yet.")))
+                    self.read_while_describing = self.read_again.call_count
+                    self.described_slice = self.project.text(THIN_SLICE_FILE)
+                self.removing = _failure(lambda: self.project.call("increment.remove", **self.project.named("Maybe Later")))
+
+            with it("should save the description"):
+                _again(self.describing)
+
+            with it("should take the description onto the knowledge graph without reading any file again"):
+                expect(self.read_while_describing).to(equal(0))
+
+            with it("should leave the story map file as it was"):
+                expect(self.project.text(MAP_FILE)).to(equal(self.project.written))
+
+            with it("should change only the lines under the increment's heading in the thin slice"):
+                removed, added = _changed(self.project.sliced, self.described_slice)
+                expect(([line[:14] for line in removed if line], [line for line in added if line])).to(equal((["**Outcome:** t", "**Slicing note"], ["The chat proposes the next command.", "It captures handoffs, corrections and decisions.", "No slicing notes yet."])))
+
+            with it("should answer the map with the new description"):
+                expect(_part_named(self.described, "Suggest The Next Step")["description_text"]).to(equal("The chat proposes the next command.\n\nIt captures handoffs, corrections and decisions.\n\nNo slicing notes yet."))
+
+            with it("should remove the increment below at its own lines"):
+                _again(self.removing)
+                removed, added = _changed(self.described_slice, self.project.text(THIN_SLICE_FILE))
+                expect(([line for line in removed if line.startswith("#")], added)).to(equal((["### Increment 17: Maybe Later"], [])))
+
     # Scout-9 (ee30a80e12d4): a renamed story whose heading is a link keeps the link.
     with context("whose story heading is a link, renamed"):
         with before.all:
