@@ -146,7 +146,7 @@ The views of the session's guidance selection and of every object it holds (`spa
 
 - **Purpose:** toggle the stages, practices, patterns, fidelities and formats once, for every open window.
 - **Seam (terms):** GuidanceSelectionClient, GuidanceSelectionView, StageSelectionView, PracticeSessionOutputView, FidelitySessionOutputView, FormatGroupView.
-- **Dependencies (one-way):** harness/guidance, harness/windows.
+- **Dependencies (one-way):** harness/guidance.
 
 ## Constraint
 
@@ -167,16 +167,14 @@ The *GuidanceSelectionClientGenerated* is the browser's GuidanceSelection, writt
 
 ## GuidanceSelectionClient : GuidanceSelectionClientGenerated <!-- id:cl-gyu4di -->
 
-The *GuidanceSelectionClient* adds what only the page knows: it keeps following the session's selection while its window is open, and it tells the window hub the filter the selection makes, so a window that shows nodes rather than files, such as the Knowledge Graph app, filters the same way.
+The *GuidanceSelectionClient* adds what only the page knows: it keeps following the session's selection while its window is open. It publishes nothing to the window hub: every window, the Knowledge Graph app among them, reads the stages, practices, fidelities, formats and rules from the session's GuidanceSelection itself, so the selection needs no second channel.
 
-+ GuidanceSelectionClient(api: CddApi, state: GuidanceSelectionData, window: PanelWindow, windows: WindowsClientGenerated)
++ GuidanceSelectionClient(api: CddApi, state: GuidanceSelectionData, window: PanelWindow)
 	// an answer older than the version drawn is never drawn, so a late read never undoes a press
 ------
 + << association >> window: PanelWindow
-+ << association >> windows: WindowsClientGenerated
 + follow(): void
 	-> GuidanceSelectionClientGenerated.after
-	-> WindowsClientGenerated.publish
 
 ## GuidanceSelectionView <!-- id:cl-vm2gw5 -->
 
@@ -523,13 +521,17 @@ The *FailureView* draws one failure under the panel with Retry, Fix with AI Chat
 
 The window hub's browser client (`harness/windows/app/`, moved from `harness/graph/app/sync/`). *Windows* is the Python object.
 
-- **Purpose:** keep every open window of a project in step.
+- **Purpose:** keep every open window of a project in step on what is one window's view: the nodes and files a person selected, and how the graph view is filtered.
 - **Seam (terms):** WindowsClientGenerated.
 - **Dependencies (one-way):** *(none)*
 
+## Constraint
+
+The `filter` topic carries only the graph view's node types, relationships and overlays. Its `practices`, `rules` and `violations` come out of the graph's *FilterSelection*: the practices shown are the session's PracticeSessionOutputs, each enabled or not, and the rules shown are the session's RulesCollections and Rules, each on or off, kept on their practice and on the knowledge graph. A window that filters by practice or rule reads them from the GuidanceSelection, so the pages keep no second, untyped copy of them.
+
 ## WindowsClientGenerated : Windows <!-- id:cl-xx4j8u -->
 
-The *WindowsClientGenerated* is the browser's Windows, written by the installer: one window joins as itself, publishes what a person selected or filtered there, and reads what to follow.
+The *WindowsClientGenerated* is the browser's Windows, written by the installer: one window joins as itself, publishes what a person selected there or how they filtered the graph view, and reads what to follow.
 
 + WindowsClientGenerated(api: CddApi, state: WindowsData)
 ------
@@ -538,6 +540,7 @@ The *WindowsClientGenerated* is the browser's Windows, written by the installer:
 + leave(window: string): WindowsClientGenerated
 	-> Windows.leave
 + publish(window: string, topic: string, payload: string): WindowsClientGenerated
+	// topic selection: { nodeIds, files }; topic filter: { node_types, relationships, overlays }
 	-> Windows.publish
 + since(window: string, version: number): WindowMessageData[]
 	-> Windows.since

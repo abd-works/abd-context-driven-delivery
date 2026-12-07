@@ -133,12 +133,12 @@ q.box("panelview", "V0", 0, "GuidancePanelView", "application view · the master
       ["+ render(): session, git, guidance selection,", "   chat, apps, version, then the failures"], VIEW)
 q.box("panel", "V1", 0, "GuidancePanel", "application", ["+ window: PanelWindow (kind, title)", "+ session: SessionClientGenerated", "+ guidance: GuidanceSelectionClient", "+ windows: WindowsClientGenerated"],
       ["+ open(): joins the hub, starts following", "+ close(): leaves the hub"], VIEW)
-q.box("windows", "CP", 0, "WindowsClientGenerated", "generated client", [], ["+ join · leave  MCP windows.join / leave", "+ publish(topic, payload)  MCP windows.publish"], GEN)
+q.box("windows", "CP", 0, "WindowsClientGenerated", "generated client", [], ["+ join · leave  MCP windows.join / leave", "+ publish(topic, payload)  MCP windows.publish", "   selection: nodeIds, files", "   filter: node_types, relationships, overlays"], GEN)
 q.box("session-client", "C", 0, "SessionClientGenerated", "generated client", ["+ name · branch · worktree"], ["+ guidanceSelection(): GuidanceSelectionData"], GEN)
 q.box("session", "P", 0, "Session", "@language_adapter · @identity(session_file)", ["+ name · branch · worktree  @data_field"], ["+ guidance_selection()  @mcp"], PY)
 
 q.box("sel-view", "V1", 1, "GuidanceSelectionView", "application view", ["+ selection: GuidanceSelectionClient"], ["+ render(): one view per practice", "   and pattern, stage, format group"], VIEW)
-q.box("sel-page", "CP", 1, "GuidanceSelectionClient", "application · page-only subclass", ["+ window: PanelWindow", "+ windows: WindowsClientGenerated"], ["+ follow(): after(version),", "   then windows.publish(filter)"], PAGE)
+q.box("sel-page", "CP", 1, "GuidanceSelectionClient", "application · page-only subclass", ["+ window: PanelWindow"], ["+ follow(): after(version) while the window is open", "   publishes nothing: every window reads", "   the selection from the session"], PAGE)
 q.box("sel-client", "C", 1, "GuidanceSelectionClientGenerated", "generated client", ["+ version", "+ stages · practices · formats"], ["+ after(version): this"], GEN)
 q.box("selection", "P", 1, "GuidanceSelection", "@language_adapter · @identity(session)", ["+ version  @data_field", "+ practices: list[PracticeSessionOutput]  @data_field"], ["+ after(version)  @mcp guidance-selection.after"], PY)
 
@@ -160,7 +160,6 @@ q.edge("panel", "session-client", "session", "holds", "exitX=0.5;exitY=0;entryX=
 q.edge("panel", "sel-page", "guidance", "holds", "exitX=1;exitY=0.85;entryX=0;entryY=0.2;")
 q.edge("panelview", "sel-view", "draws", "owns", "exitX=0.85;exitY=1;entryX=0;entryY=0.5;")
 q.edge("sel-view", "sel-page", "holds", "holds", across(0.6))
-q.edge("sel-page", "windows", "publish", "call", up(0.5))
 q.edge("sel-page", "sel-client", "", "extends", across(0.5))
 q.edge("sel-view", "pso-view", "one per practice", "owns", down(0.3))
 q.edge("pso-view", "fso-view", "one per fidelity", "owns", down(0.3))
