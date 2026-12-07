@@ -23,10 +23,9 @@ export class StoryDemoFrame {
     return this;
   }
 
-  controlFor(whenLabel) {
-    return this.controls.find((c) =>
-      c.storySteps?.some((s) => s.kind === "when" && s.label === whenLabel),
-    );
+  /** The control that runs the step whose id is stepId. */
+  controlFor(stepId) {
+    return this.controls.find((c) => c.storySteps?.some((s) => s.step === stepId));
   }
 
   bind(snapshot) {

@@ -118,6 +118,8 @@ function itemStoryStepsFor(lineItem, rawTemplate, pickedName) {
   return template.map((step) => ({
     ...step,
     label: formatItemLabel(lineItem, String(step.label ?? ""), name),
+    // The step's id fills the same placeholders as its words, so the item names the step its own line runs.
+    step: formatItemLabel(lineItem, String(step.step ?? ""), name),
   }));
 }
 
@@ -271,8 +273,9 @@ class StoryCatalog {
     return this.entries.findIndex((entry) => entry.title === name || entry.story?.name === name);
   }
 
-  storyIndexForWhen(whenLabel) {
-    return this.whenStoryIndex.get(whenLabel);
+  /** The index of the story whose When has the id stepId. */
+  storyIndexForWhen(stepId) {
+    return this.whenStoryIndex.get(stepId);
   }
 
   _indexWhens() {
@@ -280,7 +283,7 @@ class StoryCatalog {
     this.entries.forEach((entry, storyIndex) => {
       const steps = (entry.story.scenarios ?? []).flatMap((scenario) => scenario.steps ?? []);
       for (const step of steps) {
-        if (step.kind === "when" && step.label) index.set(step.label, storyIndex);
+        if (step.kind === "when" && step.id) index.set(step.id, storyIndex);
       }
     });
     return index;
@@ -591,9 +594,9 @@ class ControlWiring {
 
   _activateStoryForControl(control) {
     const mockup = this.mockup;
-    const whenLabel = (control.storySteps || []).find((s) => s.kind === "when")?.label;
-    if (!whenLabel) return;
-    const storyIndex = mockup.catalog.storyIndexForWhen(whenLabel);
+    const whenStep = (control.storySteps || []).find((s) => s.kind === "when")?.step;
+    if (!whenStep) return;
+    const storyIndex = mockup.catalog.storyIndexForWhen(whenStep);
     const carry = this._carryInputsFrom(control);
     if (storyIndex == null || storyIndex === mockup.index) {
       if (Object.keys(carry).length) mockup.page?.runner?.scenario?.setInputs?.(carry);

@@ -108,9 +108,9 @@ with description("a UX map written as an HTML mockup"):
                 "kind": "scenario", "name": "pay with a saved card", "screenName": "cart",
                 "key": "scenario:cart/Check Out/pay with a saved card", "storyName": "Check Out", "scenarioIndex": 0,
                 "children": [
-                    {"kind": "step", "screenName": "cart", "stepKind": "given", "label": "a saved card", "domainTerms": [],
+                    {"kind": "step", "screenName": "cart", "stepKind": "given", "label": "a saved card", "id": "Check Out › pay with a saved card › a saved card", "domainTerms": [],
                      "storyName": "Check Out", "scenarioIndex": 0, "scenarioKey": "scenario:cart/Check Out/pay with a saved card"},
-                    {"kind": "step", "screenName": "cart", "stepKind": "when", "label": "the customer pays", "domainTerms": [],
+                    {"kind": "step", "screenName": "cart", "stepKind": "when", "label": "the customer pays", "id": "Check Out › pay with a saved card › the customer pays", "domainTerms": [],
                      "storyName": "Check Out", "scenarioIndex": 0, "scenarioKey": "scenario:cart/Check Out/pay with a saved card"},
                 ],
             }]))

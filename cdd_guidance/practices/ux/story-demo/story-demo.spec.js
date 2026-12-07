@@ -15,6 +15,8 @@ import { StoryDemoFrame } from "./story-demo-frame.js";
 import { StoryDemoPage } from "./story-demo-page.js";
 
 const WHEN_CREATE = "the Player creates a Character";
+// The When's key, the id the UX map writes for the step a control runs: story › scenario › step text.
+const WHEN_CREATE_STEP = `Create Character › new character has handbook abilities at rank zero › ${WHEN_CREATE}`;
 
 function createSampleStory(_mode) {
   story("Create Character", () => {
@@ -70,7 +72,7 @@ function pageWithCreateControl(mode = "Play") {
     name: "createCharacter",
     label: "Create Character",
     boundField: "character",
-    storySteps: [{ kind: "when", label: WHEN_CREATE }],
+    storySteps: [{ kind: "when", label: WHEN_CREATE, step: WHEN_CREATE_STEP }],
   });
   const frame = new StoryDemoFrame([createBtn]);
   const page = StoryDemoPage.load(createSampleStory, "fake", {
@@ -150,6 +152,15 @@ describe("a story demo page", () => {
       const step = page.runner.scenario.currentStep;
       assert.equal(page.storyDemoFrame.emphasis.emphasizedFor(step), true);
     });
+
+    it("should not emphasize a control whose step says the same kind and words but is no step of this scenario", () => {
+      const other = new StoryDemoControl({ name: "other", storySteps: [{ kind: "when", label: WHEN_CREATE, step: `Another Story › another scenario › ${WHEN_CREATE}` }] });
+      const { page } = pageWithCreateControl("Play");
+      page.storyDemoFrame.appendControl(other);
+      page.explorerFrame.playNextControl.trigger("click"); // given
+      page.explorerFrame.playNextControl.trigger("click"); // when
+      assert.equal(other.matchesStep(page.runner.scenario.currentStep), false);
+    });
   });
 
   describe("that a then step fails", () => {
@@ -183,7 +194,7 @@ describe("a story demo page in interactive mode", () => {
       // Apply Given only (Play next once) — product control does When
       page.explorerFrame.playNextControl.trigger("click");
       const playCountBefore = page.playNextInvocations;
-      page.storyDemoFrame.controlFor(WHEN_CREATE).trigger("click");
+      page.storyDemoFrame.controlFor(WHEN_CREATE_STEP).trigger("click");
 
       it("should run the when step fn bound by storySteps", () => {
         assert.equal(page.runner.scenario.expose().character?.name, "Hero");
@@ -206,7 +217,7 @@ describe("a story demo page in interactive mode", () => {
   describe("that has not played given yet", () => {
     describe("with the user activating a when control", () => {
       const { page, createBtn } = pageWithCreateControl("Interactive");
-      page.storyDemoFrame.controlFor(WHEN_CREATE).trigger("click");
+      page.storyDemoFrame.controlFor(WHEN_CREATE_STEP).trigger("click");
 
       it("should apply pending givens then run the when", () => {
         assert.equal(page.runner.scenario.expose().character?.name, "Hero");
@@ -326,7 +337,7 @@ describe("scenario input values", () => {
     }
     const btn = new StoryDemoControl({
       name: "add",
-      storySteps: [{ kind: "when", label: "add" }],
+      storySteps: [{ kind: "when", label: "add", step: "Add with quantity › qty › add" }],
     });
     const page = StoryDemoPage.load(createQtyStory, "fake", {
       mode: "Interactive",
@@ -343,7 +354,7 @@ describe("scenario input values", () => {
     const row = new StoryDemoControl({
       name: "Gadget",
       controlType: "list",
-      storySteps: [{ kind: "when", label: "the Customer selects a Product from the list" }],
+      storySteps: [{ kind: "when", label: "the Customer selects a Product from the list", step: "Pick and quantity › params › the Customer selects a Product from the list" }],
       element: {
         getAttribute(name) {
           return name === "data-set-input" ? "product" : null;

@@ -10,6 +10,8 @@
  */
 
 let activeCollector = null;
+/** What joins a step's story, scenario and text into its key, as Stories keys a step (`StoryTree.key_of`). */
+export const STEP_KEY_SEPARATOR = " › ";
 /** @type {{ story(name: string, build: Function): void, scenario(name: string, build: Function): void } | null } */
 let testBackend = null;
 
@@ -33,6 +35,9 @@ export function collect(createStory, mode) {
   activeCollector = {
     beginStory(name) {
       storyName = name;
+    },
+    get storyName() {
+      return storyName;
     },
     addScenario(scenario) {
       scenarios.push(scenario);
@@ -65,8 +70,9 @@ export function story(name, build) {
  * seeded domain values Interactive gives it.
  */
 class CollectedScenario {
-  constructor(name, build) {
+  constructor(name, build, storyName = "") {
     this.name = name;
+    this.storyName = storyName;
     this.steps = [];
     this.index = 0;
     /** @type {Record<string, unknown>} Interactive / Play overrides (e.g. quantity). */
@@ -81,7 +87,9 @@ class CollectedScenario {
 
   /** What the story function's `scenario(name, build)` callback receives to declare its steps. */
   _steps() {
-    const declare = (kind) => (label, fn) => this.steps.push({ kind, label, fn });
+    // Each step carries its key (id), the identity a UX map writes for the step a control runs and the explorer tree
+    // marks a step with, so a step is found by its id, never by its kind and words.
+    const declare = (kind) => (label, fn) => this.steps.push({ kind, label, fn, id: [this.storyName, this.name, label].join(STEP_KEY_SEPARATOR) });
     return {
       given: declare("given"),
       when: declare("when"),
@@ -119,10 +127,11 @@ class CollectedScenario {
     return this._exposeGetter();
   }
 
+  /** The first of this scenario's steps that storySteps names by its id (each one's `step`), of kind when given. */
   stepMatching(storySteps, { kind } = {}) {
     const wanted = (storySteps || []).filter((s) => !kind || s.kind === kind);
     for (const wantedStep of wanted) {
-      const hit = this.steps.find((s) => s.kind === wantedStep.kind && s.label === wantedStep.label);
+      const hit = this.steps.find((s) => s.id === wantedStep.step);
       if (hit) return hit;
     }
     return null;
@@ -136,7 +145,7 @@ class CollectedScenario {
 
 export function scenario(name, build) {
   if (activeCollector) {
-    activeCollector.addScenario(new CollectedScenario(name, build));
+    activeCollector.addScenario(new CollectedScenario(name, build, activeCollector.storyName));
     return;
   }
   if (testBackend) {

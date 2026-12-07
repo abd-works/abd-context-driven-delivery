@@ -3,7 +3,7 @@
 import sys
 from pathlib import Path
 
-from expects import be_a, equal, expect
+from expects import be_a, contain, equal, expect
 from mamba import description, it
 
 _REPO = Path(__file__).resolve().parents[2]
@@ -47,6 +47,11 @@ with description("StoryDemoControl"):
         expect('data-bound-field="character"' in html).to(equal(True))
         expect("data-story-steps=" in html).to(equal(True))
         expect("the Player creates a Character" in html).to(equal(True))
+
+    with it("should write in data-story-steps the key of each step, the id the running story test gives the step"):
+        control = made(HtmlStoryDemoControl, "Pay", 0, control_type="button", label="Pay", bound_field="", story_steps=StoryStep.from_values([
+            {"kind": "when", "label": "the Customer pays", "step": "[Pay › Pay by card › the Customer pays](../pay_story.test.md#scenario-pay-by-card)"}]))
+        expect(control.html()).to(contain('&quot;step&quot;:&quot;Pay › Pay by card › the Customer pays&quot;'))
 
     with it("should omit data-story-steps for vanilla Control"):
         control = made(HtmlControl, "Done", 0, control_type="button", label="Done", bound_field="")

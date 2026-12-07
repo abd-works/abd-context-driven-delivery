@@ -71,8 +71,9 @@ _UX_MAP = {
                             "control_type": "bound-list",
                             "bound_field": "book.title",
                             "story_steps": [
-                                {"kind": "when", "label": "the Customer opens the book list"},
-                                {"kind": "then", "label": "a step no story holds"},
+                                {"kind": "when", "label": "the Customer opens the book list", "step": "Browse Book List › List every book › the Customer opens the book list"},
+                                {"kind": "then", "label": "every book is listed"},
+                                {"kind": "then", "label": "a step no story holds", "step": "Browse Book List › List every book › a step no story holds"},
                             ],
                         },
                     ],
@@ -318,7 +319,7 @@ with description("a UX map read into the graph") as self:
         with it("should join no screen to a domain term written without a link, though a class has its name"):
             expect(self.shop.linked("domainTerms", self.shop.node("Screen", "Home"))).to(equal([]))
 
-        with it("should join a Story Demo control to the story step it runs, of a story its screen shows"):
+        with it("should join a Story Demo control to the story step each of its steps names by its key, never a step whose words its label says"):
             steps = self.shop.graph.edges.from_parent("storySteps", self.shop.node("StoryDemoControl", "Titles"))
             expect([(edge.child.type, edge.child.get_fact("text")) for edge in steps]).to(
                 equal([("When", "the Customer opens the book list")])

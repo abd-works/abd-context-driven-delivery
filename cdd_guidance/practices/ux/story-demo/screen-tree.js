@@ -328,7 +328,8 @@ export class ScreenTree {
   }
 
   _isCurrentStep(step) {
+    // The running step and the tree's step are the same step when they carry the same id, never by kind and words.
     const current = this.model.currentStep;
-    return Boolean(current && current.kind === step.stepKind && current.label === step.label);
+    return Boolean(current?.id && current.id === step.id);
   }
 }

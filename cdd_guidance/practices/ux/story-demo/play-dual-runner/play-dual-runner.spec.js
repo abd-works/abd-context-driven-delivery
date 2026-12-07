@@ -84,6 +84,10 @@ describe("a scenario told with given when and then", () => {
       );
       assert.equal(session.steps[0].label, "no Character yet");
     });
+
+    it("should give each step its key, story › scenario › step text, the id a UX map writes for the step", () => {
+      assert.equal(session.steps[1].id, "Create Character › new character has handbook abilities at rank zero › the Player creates a Character");
+    });
   });
 
   describe("that is started for play", () => {

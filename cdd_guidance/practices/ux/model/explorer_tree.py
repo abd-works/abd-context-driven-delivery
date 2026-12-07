@@ -66,6 +66,7 @@ class ExplorerScreen:
             "screenName": self.name,
             "stepKind": step.get_fact("phase") or "",
             "label": step.get_fact("text") or "",
+            "id": self.story_tree.key_of(step),
             "domainTerms": self.domain_terms,
             "storyName": scenario_entry["storyName"],
             "scenarioIndex": scenario_entry["scenarioIndex"],

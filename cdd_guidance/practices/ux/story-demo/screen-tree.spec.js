@@ -4,7 +4,7 @@
 
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { readExplorerTree } from "./screen-tree.js";
+import { readExplorerTree, ScreenTree } from "./screen-tree.js";
 
 function pageCarrying(text) {
   return {
@@ -13,6 +13,19 @@ function pageCarrying(text) {
     },
   };
 }
+
+describe("a step of the explorer tree", () => {
+  const step = (id) => ({ kind: "step", stepKind: "when", label: "the Customer pays", id });
+  const tree = new ScreenTree({ nodes: [], currentStep: { kind: "when", label: "the Customer pays", id: "Pay › Pay by card › the Customer pays" } }, {});
+
+  it("should be current when its id is the running step's id", () => {
+    assert.equal(tree._isCurrentStep(step("Pay › Pay by card › the Customer pays")), true);
+  });
+
+  it("should not be current when only its kind and words are the running step's", () => {
+    assert.equal(tree._isCurrentStep(step("Pay › Pay in cash › the Customer pays")), false);
+  });
+});
 
 describe("the explorer tree a mockup page carries", () => {
   describe("that the UX map wrote", () => {

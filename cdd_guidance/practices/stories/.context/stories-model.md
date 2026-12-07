@@ -82,7 +82,6 @@ The story map as the graph holds it (`stories/model/story_tree.py`): each epic's
 + background_steps(story): list
 + area_of(node): Node
 + step_text(step), step_phase(step), step_body(step): str
-+ steps_saying(text): list
 + StoryTree.key_of(node): str
 + nodes_keyed(kind, key): list
 + written_nodes(): WrittenStoryNodes
