@@ -13,7 +13,7 @@ from cdd_guidance.practices.ux.model.claude_design.screen_walk import STILL, Sto
 from cdd_guidance.practices.ux.model.claude_design.fixtures.graph_canvas import GraphCanvas
 from cdd_guidance.practices.ux.model.nodes import Screen
 from cdd_guidance.practices.ux.model.ux_map import UxMap
-from cdd_guidance.practices.ux.model.ux_map_spec_fixture import by_key, identified
+from cdd_guidance.practices.ux.model.ux_map_spec_fixture import by_key, identified, keyed_identity
 from harness.design_canvas.versions import CanvasVersions
 
 # A component the screen imports from the global scope, as a design system's bundle defines one: it uses hooks.
@@ -188,26 +188,29 @@ def _named_after_its_value_map() -> StoryMap:
     return story_map
 
 
+# The identities the fixtures bundle knows Add Line To Cart and its one scenario with a fixture by.
+_ADD_LINE = keyed_identity("Story", "Add Line To Cart")
+_ACE_LINE = keyed_identity("Scenario", "Add Line To Cart › Add the Ace line")
 # A fixtures bundle holding a fixture for the one scenario "Add the Ace line"; loading any other is refused, as the
 # LERN bundle refuses a scenario its shared story does not hold.
 _FIXTURES_JS = """
 window.CanvasFixtures = {
-  scenarios: function (story) { return ['Add the Ace line']; },
+  scenarios: function (story) { return [{ id: 'ACE', name: 'Add the Ace line', row: -1 }]; },
   actions: function () { return 1; },
   pasteFor: function () { return null; },
   load: function (story, scenario) {
-    if (scenario === 'Add the Ace line') return Promise.resolve({});
-    return Promise.reject(new Error('Canvas fixtures: no scenario "' + scenario + '" in story "' + story + '"'));
+    if (scenario === 'ACE') return Promise.resolve({});
+    return Promise.reject(new Error('Canvas fixtures: no scenario ' + scenario + ' in story ' + story));
   }
 };
-"""
+""".replace("ACE", _ACE_LINE)
 _WITH_FIXTURES = '<script src="../fixtures.js"></script>'
 
 
 def _fixture_screen(scenario: str = "Add the Ace line", head: str = _WITH_FIXTURES) -> str:
     """A fixture screen that never draws a line, opening on scenario: only its fixture bar names the scenario."""
     return FixtureScreen(title="Cart", head=head, root_class="cart", body="<h1>Your cart</h1>",
-                         source=ScenarioSource("Add Line To Cart", scenario, "/cart"),
+                         source=ScenarioSource("Add Line To Cart", _ADD_LINE, scenario, "/cart"),
                          own_methods="fromFixture() { return {}; }\n", vals="").html
 
 
@@ -296,7 +299,7 @@ with description("a walk of a story canvas's screens") as self:
             expect(self.report.misses).to(equal(["Add Line To Cart › View an empty cart › (screen did not render)"]))
 
         with it("should say in the report that the bundle could not load the scenario"):
-            expect(self.report.markdown()).to(contain('no scenario "View an empty cart" in story "Add Line To Cart"'))
+            expect(self.report.markdown()).to(contain(f'no scenario {keyed_identity("Scenario", "Add Line To Cart › View an empty cart")} in story {_ADD_LINE}'))
 
         with it("should keep the failure among the warnings"):
             expect(self.report.warnings[0]).to(contain('Add Line To Cart › View an empty cart'))

@@ -28,7 +28,8 @@ class ExplorerScenario:
     """One scenario as the explorer lists it under its story: its name, whether it is the story's Background, the
     prototype screen it plays (the artboard's stem, empty when it plays none), its step groups, each the lines the
     reader picks at once, in order, each group's kind (``when`` where the Customer acts, else ``given`` or ``then``),
-    its outline's rows, and the id of the graph node it was drawn from (``id``)."""
+    its outline's rows, the id of the graph node it was drawn from (``id``), and the identities of its story and its own
+    (``a``), by which a screen loads it from the fixtures bundle and moves the explorer."""
 
     story: str
     name: str
@@ -38,6 +39,8 @@ class ExplorerScenario:
     kinds: tuple = ()
     rows: tuple = ()
     node_id: str = ""
+    story_identity: str = ""
+    identity: str = ""
 
     def kind_of(self, index: int) -> str:
         """The kind of the step group at index, empty when the explorer names none."""
@@ -141,7 +144,8 @@ class CanvasExplorer:
                 yield story["n"], [ExplorerScenario(story["n"], scenario["n"], bool(scenario.get("b")), scenario.get("p", ""),
                                                     tuple(group["x"] for group in scenario.get("t", [])),
                                                     tuple(group.get("k", "") for group in scenario.get("t", [])),
-                                                    tuple(scenario.get("r", {}).items()), scenario.get("id", ""))
+                                                    tuple(scenario.get("r", {}).items()), scenario.get("id", ""),
+                                                    story.get("a", ""), scenario.get("a", ""))
                                    for scenario in story.get("c", [])]
 
     def scenarios(self) -> Iterator[ExplorerScenario]:

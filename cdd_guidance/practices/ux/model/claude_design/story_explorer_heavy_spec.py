@@ -1,19 +1,33 @@
-"""The story explorer as a screen drives it: a screen's go(story, scenario, step) moves the explorer to that step, so an
-action on the screen moves the reader on to the step it leads to. Runs the rendered explorer's logic in Node."""
+"""The story explorer as a screen drives it: a screen's go(story, scenario, row, group) moves the explorer to that step
+group, each named by identity or place, so an action on the screen moves the reader on to the step it leads to. Runs the
+rendered explorer's logic in Node."""
 
 import json
 import re
 import subprocess
 
-from expects import equal, expect
+from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
-from cdd_guidance.practices.ux.model.claude_design.fixtures.linked_terms_project import CART_CARD, LINE_CARD, OUTLINE, LinkedTermsProject
+from cdd_guidance.practices.ux.model.claude_design.fixtures.linked_terms_project import CART_CARD, LINE_CARD, OUTLINE, OUTLINE_IDENTITY, LinkedTermsProject
 from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step, StepType, Story, StoryMap
 from cdd_guidance.practices.ux.model.claude_design.fixtures.graph_canvas import GraphCanvas
 from cdd_guidance.practices.ux.model.nodes import Screen
 from cdd_guidance.practices.ux.model.ux_map import UxMap
-from cdd_guidance.practices.ux.model.ux_map_spec_fixture import by_key, identified
+from cdd_guidance.practices.ux.model.ux_map_spec_fixture import by_key, identified, keyed_identity
+
+# The identities the explorer and the fixtures bundle know Add Line To Cart and its scenarios by.
+_ADD_LINE = keyed_identity("Story", "Add Line To Cart")
+_ONE_MORE = keyed_identity("Scenario", "Add Line To Cart › Add one more line")
+_TWO_ACTIONS = keyed_identity("Scenario", "Add Line To Cart › Add a line, then remove one")
+_CREDENTIALS = keyed_identity("Story", "Create Credentials")
+_INVALID = keyed_identity("Scenario", "Create Credentials › Enter Invalid credentials")
+
+
+def _rows_of(scenario: str, *names: str) -> str:
+    """The fixtures bundle's scenarios(story) for one outline: each row it ran, under the outline's identity, by place."""
+    return json.dumps([{"id": scenario, "name": name, "row": place} for place, name in enumerate(names)])
+
 
 # Runs the explorer's Component in Node with a stub DCLogic, calls go with its arguments, and prints the step it shows.
 _RUN = """
@@ -83,7 +97,7 @@ def _explored(story_map: StoryMap, ux_map: UxMap, *calls: list) -> dict:
     return json.loads(answer.stdout)
 
 
-def _shown_step(*arguments: str) -> str:
+def _shown_step(*arguments) -> str:
     return _explored(_story_map(), _ux_map(), list(arguments))["step"]
 
 
@@ -139,7 +153,7 @@ def _outline_map() -> StoryMap:
 def _outline_steps(*calls: list, rows: bool = True) -> dict:
     """The step rows and the step text the explorer shows for the outline after calls, its rows listed by the fixtures
     bundle when rows."""
-    listed = "['Enter Invalid credentials: missing email', 'Enter Invalid credentials: password missing letters']" if rows else "[]"
+    listed = _rows_of(_INVALID, "Enter Invalid credentials: missing email", "Enter Invalid credentials: password missing letters") if rows else "[]"
     run = _RUN.replace("const explorer = new Component();", f"globalThis.CanvasFixtures = {{ scenarios: () => {listed} }};\nconst explorer = new Component();").replace(
         "console.log(JSON.stringify({ step: shown.stepText, index: shown.stepIndex }));",
         "console.log(JSON.stringify({ steps: shown.rows.filter((row) => /^(Given|Then)/.test(row.label || '')).map((row) => row.label), step: shown.stepText }));")
@@ -161,7 +175,7 @@ const Component = new Function('DCLogic', 'window', 'document', code + '; return
 const explorer = new Component();
 const click = (cls, card) => ({ stopPropagation() {}, target: { closest: (selector) => selector.split(',').some((one) => one.trim() === '.' + cls)
   ? { classList: { contains: (name) => name === cls }, getAttribute: () => card } : null } });
-globalThis.CanvasFixtures = { scenarios: () => ['OUTLINE: one line', 'OUTLINE: two lines'] };
+globalThis.CanvasFixtures = { scenarios: () => [{ id: 'IDENTITY', name: 'OUTLINE: one line', row: 0 }, { id: 'IDENTITY', name: 'OUTLINE: two lines', row: 1 }] };
 const boxes = () => explorer.renderVals().boxes;
 const titles = () => boxes().map((box) => box.title);
 const rowsOf = (box) => box.tables.map((table) => [table.title, table.cells.filter((cell) => cell.cls === 'sm-ex-v').map((cell) => cell.text)]);
@@ -190,51 +204,63 @@ def _clicked(explorer: str, act: str):
     code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', explorer).group(1)
     graph = getattr(explorer, "graph", "")
     code = graph.replace("window.CanvasGraph = ", "globalThis.CanvasGraph = ", 1) + code
-    answer = subprocess.run(["node", "-e", _CLICK.replace("OUTLINE", OUTLINE).replace("ACT", act)], input=code, capture_output=True, text=True, check=True)
+    answer = subprocess.run(["node", "-e", _CLICK.replace("OUTLINE", OUTLINE).replace("IDENTITY", OUTLINE_IDENTITY).replace("ACT", act)], input=code, capture_output=True, text=True, check=True)
     return json.loads(answer.stdout)
 
 
 with description("a story explorer that a screen moves") as self:
-    with it("should move to the step a screen names, after the screen's action"):
-        expect(_shown_step("Add Line To Cart", "Add one more line", "Then")).to(equal("Then the cart holds Atlas and Ace"))
+    with it("should move to the step group at the place a screen names, after the screen's action"):
+        expect(_shown_step(_ADD_LINE, _ONE_MORE, -1, 1)).to(equal("Then the cart holds Atlas and Ace"))
 
-    with it("should open a scenario at its first step when the screen names no step"):
-        expect(_shown_step("Add Line To Cart", "Add one more line").startswith("Given")).to(equal(True))
+    with it("should open a scenario at its first step when the screen names no step group"):
+        expect(_shown_step(_ADD_LINE, _ONE_MORE).startswith("Given")).to(equal(True))
+
+    with it("should refuse a story named by its name, naming the identity to write in its place"):
+        files = GraphCanvas.of(identified(_story_map()), _ux_map()).files()
+        code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
+        refused = subprocess.run(["node", "-e", _RUN, json.dumps([["Add Line To Cart"]])], input=code, capture_output=True, text=True)
+        expect(refused.stderr).to(contain(f'no story with the identity "Add Line To Cart"; that is the name of the story whose identity is {_ADD_LINE}, so write {_ADD_LINE}'))
+
+    with it("should refuse a scenario the story does not hold, naming its identity"):
+        files = GraphCanvas.of(identified(_story_map()), _ux_map()).files()
+        code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
+        refused = subprocess.run(["node", "-e", _RUN, json.dumps([[_ADD_LINE, "Add one more line"]])], input=code, capture_output=True, text=True)
+        expect(refused.stderr).to(contain('no scenario with the identity "Add one more line" in the story Add Line To Cart'))
 
     with context("whose outline's example rows run as '<outline>: <row>'"):
         with it("should list each row under the outline, so the screen loads that row's fixture"):
-            run = _RUN.replace("const explorer = new Component();", "globalThis.CanvasFixtures = { scenarios: () => ['Add one more line: Ace', 'Add one more line: Atlas'] };\nconst explorer = new Component();").replace(
+            run = _RUN.replace("const explorer = new Component();", "globalThis.CanvasFixtures = { scenarios: () => " + _rows_of(_ONE_MORE, "Add one more line: Ace", "Add one more line: Atlas") + " };\nconst explorer = new Component();").replace(
                 "console.log(JSON.stringify({ step: shown.stepText, index: shown.stepIndex }));",
                 "console.log(JSON.stringify({ rows: shown.rows.filter((row) => row.is_example).map((row) => row.label), scenario: shown.scenarioName }));")
             files = GraphCanvas.of(identified(_story_map()), _ux_map()).files()
             code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
-            answer = subprocess.run(["node", "-e", run, json.dumps([["Add Line To Cart", "Add one more line"]])], input=code, capture_output=True, text=True, check=True)
+            answer = subprocess.run(["node", "-e", run, json.dumps([[_ADD_LINE, _ONE_MORE]])], input=code, capture_output=True, text=True, check=True)
             expect(json.loads(answer.stdout)).to(equal({"rows": ["Ace", "Atlas"], "scenario": "Add one more line: Ace"}))
 
         with it("should keep the row picked when a step group of the outline is picked"):
-            run = _RUN.replace("const explorer = new Component();", "globalThis.CanvasFixtures = { scenarios: () => ['Add one more line: Ace', 'Add one more line: Atlas'] };\nconst explorer = new Component();").replace(
+            run = _RUN.replace("const explorer = new Component();", "globalThis.CanvasFixtures = { scenarios: () => " + _rows_of(_ONE_MORE, "Add one more line: Ace", "Add one more line: Atlas") + " };\nconst explorer = new Component();").replace(
                 "const shown = explorer.renderVals();",
                 "explorer.renderVals().rows.filter((row) => /^Then/.test(row.label || ''))[0].pick();\nconst shown = explorer.renderVals();").replace(
                 "console.log(JSON.stringify({ step: shown.stepText, index: shown.stepIndex }));",
                 "console.log(JSON.stringify(shown.scenarioName));")
             files = GraphCanvas.of(identified(_story_map()), _ux_map()).files()
             code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
-            answer = subprocess.run(["node", "-e", run, json.dumps([["Add Line To Cart", "Add one more line: Atlas"]])], input=code, capture_output=True, text=True, check=True)
+            answer = subprocess.run(["node", "-e", run, json.dumps([[_ADD_LINE, _ONE_MORE, 1]])], input=code, capture_output=True, text=True, check=True)
             expect(json.loads(answer.stdout)).to(equal("Add one more line: Atlas"))
 
     with context("whose scenario has two actions, each with its outcome"):
         with before.each:
-            self.scenario = ["Add Line To Cart", "Add a line, then remove one"]
+            self.scenario = [_ADD_LINE, _TWO_ACTIONS]
 
         with it("should list each action with what leads to it as a step group of its own"):
-            shown = _explored(_two_actions_map(), _two_actions_ux_map(), self.scenario + ["Then the cart holds Atlas"])
+            shown = _explored(_two_actions_map(), _two_actions_ux_map(), self.scenario + [-1, 1])
             expect(shown).to(equal({"step": "Then the cart holds Atlas and Ace\nWhen the Customer removes the Atlas line", "index": 1}))
 
         with it("should move to the first outcome after the first action"):
-            expect(_explored(_two_actions_map(), _two_actions_ux_map(), self.scenario, self.scenario + ["Then"])["index"]).to(equal(1))
+            expect(_explored(_two_actions_map(), _two_actions_ux_map(), self.scenario, self.scenario + [-1, 1])["index"]).to(equal(1))
 
         with it("should move to the next outcome after the next action, not back to the first"):
-            shown = _explored(_two_actions_map(), _two_actions_ux_map(), self.scenario, self.scenario + ["Then"], self.scenario + ["Then"])
+            shown = _explored(_two_actions_map(), _two_actions_ux_map(), self.scenario, self.scenario + [-1, 1], self.scenario + [-1, 2])
             expect(shown).to(equal({"step": "Then the cart holds only Ace", "index": 2}))
 
     with context("whose story map holds stories directly under an epic"):
@@ -275,12 +301,12 @@ with description("a story explorer that a screen moves") as self:
 
     with context("whose outline has a row picked"):
         with it("should show the picked row's values in the steps, as its Examples table gives them"):
-            shown = _outline_steps(["Create Credentials", "Enter Invalid credentials: password missing letters"])
+            shown = _outline_steps([_CREDENTIALS, _INVALID, 1])
             expect(shown).to(equal({"steps": ["Given the Customer has entered password missing letters\nWhen the Customer registers the credentials\nThen the password rule message is shown"], "step": "Given the Customer has entered password missing letters\nWhen the Customer registers the credentials\nThen the password rule message is shown"}))
 
     with context("whose outline has no row to pick"):
         with it("should show the outline's placeholders"):
-            shown = _outline_steps(["Create Credentials", "Enter Invalid credentials"], rows=False)
+            shown = _outline_steps([_CREDENTIALS, _INVALID], rows=False)
             expect(shown["step"]).to(equal("Given the Customer has entered {example}\nWhen the Customer registers the credentials\nThen the {message} message is shown"))
 
 

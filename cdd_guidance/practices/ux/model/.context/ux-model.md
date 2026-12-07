@@ -149,13 +149,14 @@ A step link whose place is past the last step of the scenario it names: refused 
 ## Control : UxNode <!-- id:cl-6or6pn -->
 
 + Control(name: str, sequential_order: int, graph: Graph | None = None)
-	// its control_type, label (its name while it names none) and bound_field are set once it is made
+	// its control_type, label (its name while it names none) bound_field and bound_property are set once it is made
 ------
 + control_type: str
 	// what the control is on the screen: button, field, list
 + label: str
 	// the name when none is given
 + bound_field: str
++ bound_property: str
 	// the expose path this control displays. The control does not own the domain value
 + states: list[str]
 + interactions: list[Interaction]

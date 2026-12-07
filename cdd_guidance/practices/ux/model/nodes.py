@@ -200,17 +200,19 @@ class ServesStories(UxNode):
 
 
 class Control(ServesStories):  # id:cl-6or6pn
-    """A control on a region: its type, the label it shows, the field it shows the value of, and the stories,
-    scenarios, and steps it serves. Each is set on the control once it is made."""
+    """A control on a region: its type, the label it shows, the field it shows the value of (*bound_field*, the
+    expose() path the Story Demo reads), the domain property that value is (*bound_property*, a link to its class's
+    heading whose term is the property's name), and the stories, scenarios, and steps it serves. Each is set on the control once it is made."""
 
     _semantic_type_name = "Control"
-    graph_facts = ("control_type", "label", "bound_field", "states", "story_keys", "scenario_keys", "step_keys", "step_states")
+    graph_facts = ("control_type", "label", "bound_field", "bound_property", "states", "story_keys", "scenario_keys", "step_keys", "step_states")
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         super().__init__(name, sequential_order, graph)
         self.control_type = ""
         self._label = ""
         self.bound_field = ""
+        self.bound_property = ""
         self.states: List[str] = []
         self.interactions = ModelChildren(self, "interactions")
 

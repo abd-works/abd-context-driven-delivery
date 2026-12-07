@@ -39,15 +39,15 @@ SHARED_STORY = """
 import { expect } from 'vitest';
 import { ctx, scenario, shareStory } from '../../test-utils/story-test/story-test';
 
-shareStory('Place Order', () => {
-  scenario('Customer places an order', ({ given, when, then }) => {
+shareStory('Place Order', () => {  // id:st-plcord
+  scenario('Customer places an order', ({ given, when, then }) => {  // id:sc-plcord
     given('the Ace plan is in the catalog', () => { (ctx.planRepository as any).save({ name: 'Ace' }); });
     when('the customer orders the Ace plan', () => { ctx.order = { plan: 'Ace' }; });
     then('the order holds the Ace plan', () => { expect(ctx.order).toEqual({ plan: 'Ace' }); })
       .and('the catalog holds the Ace plan once', () => { expect((ctx.planRepository as any).all()).toEqual([{ name: 'Ace' }]); })
       .and('the order holds the Atlas plan', () => { expect(ctx.order).toEqual({ plan: 'Atlas' }); });
   });
-  scenario('Customer registers credentials', ({ when, then }) => {
+  scenario('Customer registers credentials', ({ when, then }) => {  // id:sc-regcrd
     when('the customer registers valid credentials', () => { ctx.registered = ctx.credentials; },
       () => ({ credentials: { email: 'sam@example.com' } }));
     then('the credentials are registered', () => {});
@@ -63,15 +63,15 @@ vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), sandbox);
 const fixtures = sandbox.CanvasFixtures;
 (async () => {
-  const story = 'Place Order';
-  const scenario = 'Customer places an order';
+  const story = 'st-plcord';
+  const scenario = 'sc-plcord';
   const before = (await fixtures.load(story, scenario, 0)).planRepository.all();
   const beforeOrder = fixtures.bindings().order ?? null;
   const after = (await fixtures.load(story, scenario, 1)).planRepository.all();
   const afterOrder = fixtures.bindings().order;
-  await fixtures.load(story, 'Customer registers credentials', 0);
+  await fixtures.load(story, 'sc-regcrd', 0);
   const entered = { credentials: fixtures.bindings().credentials ?? null, registered: fixtures.bindings().registered ?? null };
-  await fixtures.load(story, 'Customer registers credentials', 1);
+  await fixtures.load(story, 'sc-regcrd', 1);
   const applied = fixtures.bindings().registered ?? null;
   console.log(JSON.stringify({ scenarios: fixtures.scenarios(story), actions: fixtures.actions(story, scenario),
     before, beforeOrder, after, afterOrder, entered, applied }));
@@ -87,9 +87,9 @@ vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), sandbox);
 vm.runInContext(fs.readFileSync(process.argv[2], 'utf8'), sandbox);
 (async () => {
-  const thens = await sandbox.CanvasTests.test('Place Order', 'Customer places an order');
+  const thens = await sandbox.CanvasTests.test('st-plcord', 'sc-plcord');
   let refused = null;
-  try { await sandbox.CanvasFixtures.test('Place Order', 'Customer places an order'); } catch (problem) { refused = problem.name; }
+  try { await sandbox.CanvasFixtures.test('st-plcord', 'sc-plcord'); } catch (problem) { refused = problem.name; }
   console.log(JSON.stringify({ thens, canTest: sandbox.CanvasTests.canTest, screensCanTest: sandbox.CanvasFixtures.canTest, refused }));
 })();
 """
@@ -134,7 +134,9 @@ def _place_order_map() -> StoryMap:
     story_map = StoryMap()
     epic = Epic("Order", 1)
     story = Story("Place Order", 1)
+    story.identity = "st-plcord"
     scenario = Scenario("Customer places an order", 1)
+    scenario.identity = "sc-plcord"
     for line, (text, kind) in enumerate([("the Ace plan is in the catalog", StepType.GIVEN), ("the customer orders the Ace plan", StepType.WHEN),
                                          ("the order holds the Ace plan", StepType.THEN), ("the catalog holds the Ace plan once", StepType.THEN),
                                          ("the order holds the Atlas plan", StepType.THEN)], start=1):
@@ -172,7 +174,7 @@ with description("the LERN story runtime bundled into canvas fixtures") as self:
         write(root, "test-utils/story-test/story-test.ts", StoryRuntimeContract.template().read_text(encoding="utf-8"))
         write(root, "test-utils/story-test/repositories.ts", REPOSITORIES)
         write(root, "tests/order/order.story.shared.ts", SHARED_STORY)
-        bundle = LernCanvasFixtures(root).build(["Place Order"], root / "out" / "canvas-fixtures.js")
+        bundle = LernCanvasFixtures(root).build(["st-plcord"], root / "out" / "canvas-fixtures.js")
         run = subprocess.run(["node", "-e", RUN_BUNDLE, str(bundle)], capture_output=True, text=True, check=True)
         self.result = json.loads(run.stdout.strip().splitlines()[-1])
         tests = subprocess.run(["node", "-e", RUN_TESTS, str(bundle), str(bundle.with_name("canvas-tests.js"))],
@@ -191,8 +193,9 @@ with description("the LERN story runtime bundled into canvas fixtures") as self:
         shutil.rmtree(self.folder, ignore_errors=True)
 
     with context("a scenario with one Given and one When"):
-        with it("lists the scenario and its one action"):
-            expect(self.result["scenarios"]).to(equal(["Customer places an order", "Customer registers credentials"]))
+        with it("lists each scenario by the identity its call carries, and the scenario's one action"):
+            expect(self.result["scenarios"]).to(equal([{"id": "sc-plcord", "name": "Customer places an order", "row": -1},
+                                                       {"id": "sc-regcrd", "name": "Customer registers credentials", "row": -1}]))
             expect(self.result["actions"]).to(equal(1))
 
         with it("replays the Givens alone before the action"):

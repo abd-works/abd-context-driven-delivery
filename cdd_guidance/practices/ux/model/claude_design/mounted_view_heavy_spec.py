@@ -98,7 +98,7 @@ export const canvasRoutes = {
   'GET /api/stalled': () => new Promise(() => {}),
 };
 
-export const canvasNavigation = { '/sign-up/': 'Create Credentials' };
+export const canvasNavigation = { '/sign-up/': 'st-crcred', '/log-in/': 'Log In' };
 
 // A module the prototype keeps in the UX folder, which the views' bundle takes in with the product's code.
 export { banner } from '../../ux/prototype/banner';
@@ -108,29 +108,34 @@ export { banner } from '../../ux/prototype/banner';
 RUN = """
 const fs = require('fs');
 const vm = require('vm');
-const window = { React: { createElement: (type, props, ...children) => ({ type, props: Object.assign({}, props, { children }) }), Fragment: 'fragment' }, console, URL };
+const errors = [];
+const window = { React: { createElement: (type, props, ...children) => ({ type, props: Object.assign({}, props, { children }) }), Fragment: 'fragment' },
+  console: Object.assign({}, console, { error: (...said) => errors.push(said.join(' ')) }), URL };
 window.window = window; window.globalThis = window;
 vm.createContext(window);
 vm.runInContext(fs.readFileSync(BUNDLE, 'utf8'), window);
 const moves = [];
-const mounted = window.Paradise.CanvasMount({ view: 'OrderScreen', bound: { order: { plan: 'Ace' } }, position: {}, go: (story) => moves.push(story) });
+// The explorer's go, which refuses a story it holds no identity for, as goToStory does.
+const go = (story) => { if (!story.startsWith('st-')) throw new Error(`the story explorer holds no story with the identity "${story}"`); moves.push(story); };
+const mounted = window.Paradise.CanvasMount({ view: 'OrderScreen', bound: { order: { plan: 'Ace' } }, position: {}, go });
 (async () => {
   const order = await (await vm.runInContext('__canvasFetch', window)('/api/order')).json();
   const refused = await vm.runInContext('__canvasFetch', window)('/api/order/cancel', { method: 'POST', body: '{}' });
   const missing = await vm.runInContext('__canvasFetch', window)('/api/nothing');
   vm.runInContext('__canvasLocation', window).assign('/sign-up');
   vm.runInContext('__canvasLocation', window).assign('/nowhere');
+  vm.runInContext('__canvasLocation', window).assign('/log-in');
   const unknown = window.Paradise.CanvasMount({ view: 'NoSuchScreen', bound: { order: { plan: 'Ace' } } });
   const waiting = window.Paradise.CanvasMount({ view: 'OrderScreen', bound: {}, repositories: {} });
   console.log(JSON.stringify({ mountedType: mounted.type.name, mountedBound: mounted.props.bound, order,
-    refused: [refused.status, await refused.json()], missing: missing.status, moves, unknown: unknown.props.children,
+    refused: [refused.status, await refused.json()], missing: missing.status, moves, errors, unknown: unknown.props.children,
     waiting: [typeof waiting.type === 'string' ? waiting.type : waiting.type.name, waiting.props.children] }));
 })();
 """
 
 FIXTURES = """
 var CanvasFixtures = {
-  scenarios: function () { return ['Order the Ace plan']; },
+  scenarios: function () { return [{ id: 'sc-ordace', name: 'Order the Ace plan', row: -1 }]; },
   actions: function () { return 0; },
   examples: {},
   pasteFor: function () { return null; },
@@ -156,7 +161,7 @@ def write(root: Path, path: str, text: str) -> None:
 def walked(project: Path, slug: str) -> dict:
     """What the walk's renderer reads from the screen at slug, at the scenario's first step group."""
     job = {"jobs": [{"artboard": str(project / "screens" / f"{slug}.dc.html"),
-                     "props": {"story": "Order Plan", "scenario": "Order the Ace plan", "stepIndex": 0, "step": ""}}]}
+                     "props": {"story": "Order Plan", "storyId": "st-ordpln", "scenario": "Order the Ace plan", "scenarioId": "sc-ordace", "row": -1, "stepIndex": 0, "step": ""}}]}
     answer = subprocess.run([shutil.which("node") or "node", str(_HERE / "screen_render.cjs")], input=json.dumps(job),
                             capture_output=True, text=True, check=True, encoding="utf-8")
     return json.loads(answer.stdout)[0]
@@ -254,8 +259,11 @@ with description("a production view mounted on the canvas, for real") as self:
         with it("should answer a request no canvas route names with 404"):
             expect(self.run["missing"]).to(equal(404))
 
-        with it("should move the explorer to the story of the page the view leaves to, and nowhere for a page it does not know"):
-            expect(self.run["moves"]).to(equal(["Create Credentials"]))
+        with it("should move the explorer to the story of the page the view leaves to, by its identity, and nowhere for a page it does not know"):
+            expect(self.run["moves"]).to(equal(["st-crcred"]))
+
+        with it("should refuse a canvasNavigation entry that names its story otherwise than by identity, naming the entry"):
+            expect(self.run["errors"]).to(equal(["Design canvas: canvasNavigation['/log-in/'] is refused: the story explorer holds no story with the identity \"Log In\""]))
 
         with it("should wait for the scenario's fixture before mounting the view, so the view's first request finds the repositories filled"):
             expect(self.run["waiting"]).to(equal(["p", ["Loading the scenario…"]]))

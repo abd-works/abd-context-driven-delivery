@@ -102,6 +102,7 @@ control:
   control_type: string
   label?: string
   bound_field?: string
+  bound_property?: string
   states?: [string]
   story_keys?: [string]
   scenario_keys?: [string]
@@ -113,7 +114,8 @@ control:
   interactions?: [interaction]
   where:
     - control_type is the widget kind on the screen
-    - bound_field is the property path the control shows the value of
+    - bound_field is the expose() path the Story Demo reads the value the control shows from; it links nothing
+    - bound_property is a link to the heading of the class whose property the control shows, the link's term the property's name
     - shows, showsScenarios and showsSteps are the stories, scenarios and steps this control serves; each one records shownOn this control
   rules:
     - formats-share-identity
@@ -132,7 +134,7 @@ storyDemoControl:
   item_label?: string
   where:
     - storySteps labels match the story step text
-    - boundField is the property its bound_field path names
+    - boundField is the property its bound_property links: the property of that name on the class read from the heading the link names
     - a When in storySteps is the step Interactive runs
   rules:
     - formats-share-identity

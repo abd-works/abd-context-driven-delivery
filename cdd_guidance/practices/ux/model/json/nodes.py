@@ -91,7 +91,7 @@ class JsonControl(Control, JsonServesStories):
         demo = record.get("type") == StoryDemoControl._semantic_type_name
         control = (ux_map.story_demo_control_type if demo else cls)(record.get("name", f"Control {index}"), index)
         control.control_type, control.label = record.get("control_type", ""), record.get("label", "")
-        control.bound_field = record.get("bound_field", "")
+        control.bound_field, control.bound_property = record.get("bound_field", ""), record.get("bound_property", "")
         control.read_served(record)
         if demo:
             control.read_story_fields(record)
@@ -112,6 +112,7 @@ class JsonControl(Control, JsonServesStories):
             "control_type": self.control_type,
             "label": self.label,
             "bound_field": self.bound_field,
+            "bound_property": self.bound_property,
             "states": list(self.states),
             **self.served_record(),
             "interactions": [
