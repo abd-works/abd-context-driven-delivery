@@ -34,8 +34,9 @@ button{font:inherit;cursor:pointer}
 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
 <span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: #9B9BA8">PRACTICES</span>
 <sc-for list="{{practices}}" as="practice" hint-placeholder-count="5">
-<button type="button" onClick="{{practice.toggle}}" style="{{practice.style}}">{{practice.mark}} {{practice.name}}</button>
+<button type="button" onClick="{{practice.flip}}" onDoubleClick="{{practice.toggle}}" title="{{practice.tip}}" style="{{practice.style}}">{{practice.mark}} {{practice.name}}</button>
 </sc-for>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #6B6B78">click turns an enabled practice on or off · double-click enables or disables it</span>
 </div>
 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
 <span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: #9B9BA8">PANES</span>
@@ -170,6 +171,7 @@ class Component extends DCLogic {
       notice: '',
       selection: 'Toggle Stages',
       practices: { Stories: true, UX: false, 'Clean Engineering': true, DDD: false, BDD: false },
+      practiceOn: { Stories: true, UX: true, 'Clean Engineering': true, DDD: true, BDD: true },
       panes: [
         { kind: 'board', title: 'Board', app: 'kanban app · every practice', practices: [], on: true, byHand: false, width: 0.4, stackedOn: null, parent: false, synced: false, changed: 0 },
         { kind: 'story-ui', title: 'Story UI', app: 'story ui app · Stories', practices: ['Stories'], on: true, byHand: false, width: 0.3, stackedOn: null, parent: false, synced: true, changed: 0 },
@@ -233,7 +235,14 @@ class Component extends DCLogic {
       const on = p.practices.some(n => practices[n]);
       return on === p.on ? p : { ...p, on, stackedOn: on ? p.stackedOn : null, parent: on ? p.parent : false };
     });
-    this.changed({ practices, panes }, name + (practices[name] ? ' on' : ' off'));
+    const practiceOn = { ...this.state.practiceOn, [name]: true };
+    this.changed({ practices, practiceOn, panes }, name + (practices[name] ? ' enabled' : ' disabled'));
+  }
+  // an enabled practice is turned on or off by a click; a disabled one ignores it
+  flipPractice(name) {
+    if (!this.state.practices[name]) return;
+    const on = !this.state.practiceOn[name];
+    this.changed({ practiceOn: { ...this.state.practiceOn, [name]: on } }, name + (on ? ' on' : ' off'));
   }
   makeParent(kind) {
     this.changed({ panes: this.state.panes.map(p => ({ ...p, parent: p.kind === kind ? !p.parent : false, synced: p.kind === kind ? false : p.synced })) }, 'parent chosen');
@@ -337,8 +346,14 @@ class Component extends DCLogic {
         style: chip + (name === s.stage ? 'color: #0B0B0B; background: #E8E8ED; border: 1px solid #E8E8ED; font-weight: 700;' : 'color: #9B9BA8; background: transparent; border: 1px solid #2A2A2A;'),
       })),
       practices: Object.keys(s.practices).map(name => ({
-        name, mark: s.practices[name] ? '●' : '○', toggle: () => this.togglePractice(name),
-        style: chip + 'background: transparent; border: 1px solid ' + colors[name] + '; color: ' + (s.practices[name] ? colors[name] : '#6B6B78') + ';' + (s.practices[name] ? ' font-weight: 700;' : ''),
+        name, toggle: () => this.togglePractice(name), flip: () => this.flipPractice(name),
+        mark: !s.practices[name] ? '–' : s.practiceOn[name] ? '◉' : '○',
+        tip: !s.practices[name] ? 'disabled: double-click to enable' : (s.practiceOn[name] ? 'on' : 'off') + ': click to turn ' + (s.practiceOn[name] ? 'off' : 'on') + ', double-click to disable',
+        style: chip + (!s.practices[name]
+          ? 'background: transparent; border: 1px dashed #2A2A2A; color: #3A3A42; opacity: 0.45;'
+          : s.practiceOn[name]
+            ? 'background: ' + colors[name] + '; border: 1px solid ' + colors[name] + '; color: #0B0B0B; font-weight: 700;'
+            : 'background: transparent; border: 1px solid ' + colors[name] + '; color: ' + colors[name] + ';'),
       })),
       toggles: s.panes.map(p => ({
         title: p.title, mark: p.on ? '◉' : '○', toggle: () => this.turn(p.kind),
