@@ -16,10 +16,11 @@ from cdd_guidance.practices.ux.model.nodes import Screen
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.ux import Ux
 
-_STORY_MAP = "# (E) Choose Lines\n## (E) Choose Lines\n### (S) Customer --> Add Line To Cart\n"
+# The story carries one identity in the story map and in its story file, which joins the two, never its name.
+_STORY_MAP = "# (E) Choose Lines\n## (E) Choose Lines\n### (S) Customer --> Add Line To Cart <!-- id:st-addlin -->\n"
 _STORY_FILE = "story_tests/choose-lines/add-line-to-cart/add_line_to_cart_story.test.md"
 _STORIES = (
-    "# Sub-epic: Choose Lines\n\n## Story: Add Line To Cart\n\n"
+    "# Sub-epic: Choose Lines\n\n## Story: Add Line To Cart <!-- id:st-addlin -->\n\n"
     "#### Scenario: Add the first line\n\n*Given* the Customer has an empty cart\n*When* the Customer adds a line\n"
     "*Then* the cart holds one line\n\n"
     "#### Scenario: Add one more line\n\n*Given* the Customer has a cart with one line\n*When* the Customer adds one more line\n"
