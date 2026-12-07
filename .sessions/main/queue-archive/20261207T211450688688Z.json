@@ -1,0 +1,109 @@
+{
+  "chat": "f29ceb88-8ef8-4727-935f-0f040bbb6cac",
+  "taken_off": "2026-12-07T21:14:50.688688+00:00",
+  "prompts": [
+    {
+      "id": "56bbb772ea7c",
+      "text": "Connectivity Theme 1: a front door that never restarts. A small, stable front process owns the lane's port, keeps each chat's MCP session and project, and forwards to the cdd server behind it; a restart swaps the server behind it once the new one answers, calls during the swap wait, a cut-off read is retried once, and liveness comes from a heartbeat file, never a ping kill. Replaces KeptSessions. Removes failures 1\u20134, 7\u20139, 19 (agent A).",
+      "steps": [
+        {
+          "text": "Front door module: forward /mcp and /ping, swap(address), status()",
+          "state": "in_progress"
+        },
+        {
+          "text": "Replay each session's initialize on a swap; reattach the notification stream",
+          "state": "pending"
+        },
+        {
+          "text": "Heartbeat liveness, never a ping kill; retry a cut-off read once",
+          "state": "pending"
+        },
+        {
+          "text": "Heavy specs: a repin loses no call, a busy server is never killed",
+          "state": "pending"
+        },
+        {
+          "text": "Delete KeptSessions; unit and heavy for harness/mcp",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Widget"
+    },
+    {
+      "id": "b727b6a9c964",
+      "text": "Connectivity Theme 3: each lane runs one checked, versioned build. A pin builds runtime-<commit> from the commit, imports every toolset there before swapping, the server and the mods carry the same commit and the chat bar names a mismatch, and every kept file is written to a temp file then renamed. Removes failures 10\u201313, 20 (agent C).",
+      "steps": [
+        {
+          "text": "Find where the robot state label is made",
+          "state": "done"
+        },
+        {
+          "text": "Write failing tests for done and working",
+          "state": "done"
+        },
+        {
+          "text": "Derive the label from the robot's cards",
+          "state": "done"
+        },
+        {
+          "text": "Commit, push and log the defect fixed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Zap"
+    },
+    {
+      "id": "edebdbfe6415",
+      "text": "Robot list shows each robot as name - short topic - progress, such as \"Cog - launcher - 2/5\"",
+      "steps": [
+        {
+          "text": "Test: robot line reads name - topic - progress",
+          "state": "pending"
+        },
+        {
+          "text": "Show the robot's topic, abbreviated, on every robot line",
+          "state": "pending"
+        },
+        {
+          "text": "Give each robot its topic with set_theme",
+          "state": "pending"
+        },
+        {
+          "text": "Run the queue tests, commit, push, repin stable",
+          "state": "pending"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "8bc05fe37b7a",
+      "text": "[defect] Chat bar follow-up to #147 (from the graph-fixes chat a2fe5559, 2026-12-07). A chat whose cdd plugin got stuck before d490cf078 stays \"connected\" with 0 tools: plugin:cdd:cdd tool_count 0, while the same chat's project server \"cdd\" (from .mcp.json) is connected with 324 tools. The chat bar still fails with: The board did not answer: cdd-board: $.mcp.call: no connected MCP tool \"board.overview\" on a server named \"plugin:cdd:cdd\". Then it keeps sending the chat its reconnect prompt by itself, and the agent can't act on it: reconnect_session_connector refuses a connected server, /reload-plugins does not re-dial plugin servers, and only a person's Clear authentication + Reconnect in /mcp recovers it. This has happened four times in this chat. Fix: (1) when the plugin server holds no tools, the chat bar calls the tool on the chat's other connected cdd server (the project \"cdd\" entry) instead of failing; (2) when neither cdd server has the tool, the chat bar tells the person to click Clear authentication + Reconnect on plugin:cdd:cdd in /mcp, and does not send the agent a prompt it cannot carry out (or at most once per chat). Failing spec first, then the fix, unit tier, push to main, repin stable, comment on #147.",
+      "steps": [
+        {
+          "text": "Failing spec: plugin with 0 tools falls back to project cdd",
+          "state": "pending"
+        },
+        {
+          "text": "Fall back to the connected project cdd server",
+          "state": "pending"
+        },
+        {
+          "text": "Tell the person Clear authentication, prompt agent at most once",
+          "state": "pending"
+        },
+        {
+          "text": "Unit tier, push to main, repin stable",
+          "state": "pending"
+        },
+        {
+          "text": "Comment on #147",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Zap"
+    }
+  ]
+}

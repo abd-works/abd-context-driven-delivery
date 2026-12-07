@@ -1,0 +1,359 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "a507a5bc81e2",
+      "text": "Release 1.3.0: merge the seven hardening branches into main (decided: merge after the follow-ups), then run the unit tier on merged main",
+      "steps": [
+        {
+          "text": "Merge six hardening branches into main",
+          "state": "done"
+        },
+        {
+          "text": "Resolve conflicts, keeping both sides' fixes",
+          "state": "done"
+        },
+        {
+          "text": "Merge graph-and-formats (Forge 766c071fc), push main",
+          "state": "done"
+        },
+        {
+          "text": "Run the unit tier on merged main",
+          "state": "in_progress"
+        },
+        {
+          "text": "[interruption] Side task: Find how the chat bar toggles guidance (4 steps)",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Side task: Run session.debug_session to capture and log (4 steps)",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] The person says: stop and fix #147 right away. It's card 403c483b1d17, now first in your queue: the cdd server answers a stale mcp-session-id with 404 after every restart, which leaves every chat's plugin with 0 tools. Do it before going on with the unit tier.",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Sparky"
+    },
+    {
+      "id": "e96ba9fc353d",
+      "text": "Release 1.3.0: run the e2e and heavy tiers on merged main until both pass on one commit",
+      "steps": [
+        {
+          "text": "Run the e2e tier through harness.release.test_runs",
+          "state": "pending"
+        },
+        {
+          "text": "Run the heavy tier through harness.release.test_runs",
+          "state": "pending"
+        },
+        {
+          "text": "Fix each failure, commit, push, rerun until both pass on the same commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Sparky"
+    },
+    {
+      "id": "ba7b86fc4177",
+      "text": "Release 1.3.0: regression run with a screen capture of every screen that can be captured, accepted by the person",
+      "steps": [
+        {
+          "text": "Rerun each fixed defect's steps on merged main in a sandbox",
+          "state": "pending"
+        },
+        {
+          "text": "Capture every screen through Playwright: board, Files app, Graph app, story explorer and class boxes, design canvas, whiteboards and draw.io views",
+          "state": "pending"
+        },
+        {
+          "text": "Rerun Wren's projects and Sable's canvas render through MCP",
+          "state": "pending"
+        },
+        {
+          "text": "Write the regression report with the tier results and the screen captures",
+          "state": "pending"
+        },
+        {
+          "text": "The person accepts the regression run",
+          "state": "pending"
+        }
+      ],
+      "robot": "Sparky"
+    },
+    {
+      "id": "90fc34b00dad",
+      "text": "Release 1.3.0: preview the release, show the notes, publish only on the person's yes",
+      "steps": [
+        {
+          "text": "cdd-version.release with publish false",
+          "state": "pending"
+        },
+        {
+          "text": "Show the person the version and notes",
+          "state": "pending"
+        },
+        {
+          "text": "Publish on the person's yes and hand over release_url",
+          "state": "pending"
+        }
+      ],
+      "robot": "Sparky"
+    },
+    {
+      "id": "7db098a8c056",
+      "text": "[defect] Anvil: a closed chat keeps holding its ticket. The person closed the chat \"Decouple UIs increment (graph-fixes)\" (473ef284-db14-43d0-a8ba-8c75965fea8e), but it stayed in chats.list, so the board refused to open graph-fixes with \"already open in the chat \u2026\" (chat-folder-client.ts startedChatIn; Ticket.chat in space/kanban/ticket.py). Expected: a chat that is closed leaves chats.list and no longer holds any ticket. Write a heavy spec in kanban_tools_git_heavy_spec.py first and see it fail, then fix it in space/kanban and harness/chat.",
+      "steps": [
+        {
+          "text": "Reproduce with a closed chat's check-in",
+          "state": "pending"
+        },
+        {
+          "text": "Failing heavy spec",
+          "state": "pending"
+        },
+        {
+          "text": "Closed chat leaves chats.list and frees its ticket",
+          "state": "pending"
+        },
+        {
+          "text": "Commit on hardening/board-and-apps",
+          "state": "pending"
+        },
+        {
+          "text": "[defect] Anvil: a closed chat keeps holding its ticket. The person closed the chat \"Decouple UIs increment (graph-fixes)\" (473ef284-db14-43d0-a8ba-8c75965fea8e), but it stayed in chats.list, so the board refused to open graph-fixes with \"already open in the chat \u2026\" (chat-folder-client.ts startedChatIn; Ticket.chat in space/kanban/ticket.py). Expected: a chat that is closed leaves chats.list and no longer holds any ticket. Write a heavy spec in kanban_tools_git_heavy_spec.py first and see it fail, then fix it in space/kanban and harness/chat.",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Bolt"
+    },
+    {
+      "id": "13cab2a2b374",
+      "text": "Fix the Stories thin slice drawio renderer on main (cdd_guidance/practices/stories/model/drawio/nodes.py, _ThinSliceDrawing, ThinSliceLayout, _ThinSlicePlaces). Found 2026-12-07 rendering C:\\dev\\abd-cdd-graph-fixes\\.context\\thin-slice.md (graph-fixes chat):\n\n1. Nested sub-epics are never drawn. The thin slice draws one header row, subepic:0 at DiagramEpic.nested_row_y, one column per ## (E) sub-epic; a ### (E) sub-epic under it gets no header, and its stories are packed into the parent's column with the parent's direct stories, so nobody can tell which nested sub-epic a story belongs to. The story map drawio already stacks nested sub-epics by depth (drawio_story_map_spec \"stacks nested sub-epics by depth\"). The thin slice should do the same: one header row per depth below the sub-epic row, and within a sub-epic's column one block per nested sub-epic (its width the most cards it has in any lane), so each nested header sits over its own stories in every lane; lane_top moves down one row per depth.\n2. The kept layout breaks a re-render. Rendering over an existing thin-slice.drawio kept old positions: headers overlapped, an epic 41,850 px wide, a sub-epic 19,648 px wide, and 18 new stories placed at x~60,000 under no header. Rendering into no file laid out cleanly. Kept places should not override the column layout of epics and sub-epics.\n3. Empty epics with no sub-epics (such as Customize Board Flow and Custom) were left at their old x, over the next epic.\n\nThe graph-fixes chat fixed its drawing by hand with a script that does item 1 after a clean render: C:\\dev\\abd-cdd-graph-fixes\\.sessions\\graph-fixes\\debug\\thin-slice-nest-rows.py (the drawing before: thin-slice.kept-layout-before.drawio beside it). TDD: drawio_story_map_spec cases for a nested sub-epic row in the thin slice and for a re-render over a drawing with kept places, failing first; then the unit tier; push to main and repin stable.",
+      "steps": [
+        {
+          "text": "Spec a nested sub-epic row in the thin slice",
+          "state": "pending"
+        },
+        {
+          "text": "Spec a re-render over kept places",
+          "state": "pending"
+        },
+        {
+          "text": "Draw nested rows and blocks per nested sub-epic",
+          "state": "pending"
+        },
+        {
+          "text": "Keep header layout out of kept places",
+          "state": "pending"
+        },
+        {
+          "text": "Unit tier, push to main, repin stable",
+          "state": "pending"
+        }
+      ],
+      "robot": "Gizmo"
+    },
+    {
+      "id": "f62462c147d0",
+      "text": "Root-cause every install, connectivity and shared-server failure across all session files, and make both the dev and the stable cdd server always reachable: chats never lose their connection, a lost connection is repaired automatically, and each cause found is fixed so it does not happen again.",
+      "steps": [
+        {
+          "text": "Themed root-cause report, committed (b0e483d15)",
+          "state": "done"
+        },
+        {
+          "text": "Four theme cards, one robot each: Widget, Cog, Zap, Bolt",
+          "state": "done"
+        },
+        {
+          "text": "Diagnostics always write a themed report (b0e483d15, on stable)",
+          "state": "done"
+        },
+        {
+          "text": "Check, unit-test and pin each theme as its robot reports",
+          "state": "in_progress"
+        },
+        {
+          "text": "When all four are in: Clean Engineering modules and model validate, fix findings, then heavy once",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Pixel"
+    },
+    {
+      "id": "56bbb772ea7c",
+      "text": "Connectivity Theme 1: a front door that never restarts. A small, stable front process owns the lane's port, keeps each chat's MCP session and project, and forwards to the cdd server behind it; a restart swaps the server behind it once the new one answers, calls during the swap wait, a cut-off read is retried once, and liveness comes from a heartbeat file, never a ping kill. Replaces KeptSessions. Removes failures 1\u20134, 7\u20139, 19 (agent A).",
+      "steps": [
+        {
+          "text": "Front door module: forward /mcp and /ping, swap(address), status()",
+          "state": "in_progress"
+        },
+        {
+          "text": "Replay each session's initialize on a swap; reattach the notification stream",
+          "state": "pending"
+        },
+        {
+          "text": "Heartbeat liveness, never a ping kill; retry a cut-off read once",
+          "state": "pending"
+        },
+        {
+          "text": "Heavy specs: a repin loses no call, a busy server is never killed",
+          "state": "pending"
+        },
+        {
+          "text": "Delete KeptSessions; unit and heavy for harness/mcp",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Widget"
+    },
+    {
+      "id": "a26dba9d82ba",
+      "text": "Connectivity Theme 2: one launcher outside every chat's Windows job owns all starting and stopping. The installer creates it once; it starts every server and background run, records each pid in the lane's pid file, and stops only those. No WMI path, and connect.py never kills a process it did not start. Removes failures 5, 6, 13, 15 (agent B).",
+      "steps": [
+        {
+          "text": "Flow A: start a server from a job that refuses breakaway, for real",
+          "state": "done"
+        },
+        {
+          "text": "Launcher as a per-user scheduled task, pid-file stop (df1b0ee8e)",
+          "state": "done"
+        },
+        {
+          "text": "connect.py and the installer start and stop only through the launcher",
+          "state": "in_progress"
+        },
+        {
+          "text": "Heavy spec: the start takes seconds and needs no WMI",
+          "state": "pending"
+        },
+        {
+          "text": "Unit and heavy for harness/process",
+          "state": "pending"
+        }
+      ],
+      "robot": "Cog"
+    },
+    {
+      "id": "b727b6a9c964",
+      "text": "Connectivity Theme 3: each lane runs one checked, versioned build. A pin builds runtime-<commit> from the commit, imports every toolset there before swapping, the server and the mods carry the same commit and the chat bar names a mismatch, and every kept file is written to a temp file then renamed. Removes failures 10\u201313, 20 (agent C).",
+      "steps": [
+        {
+          "text": "Find where the robot state label is made",
+          "state": "done"
+        },
+        {
+          "text": "Write failing tests for done and working",
+          "state": "done"
+        },
+        {
+          "text": "Derive the label from the robot's cards",
+          "state": "done"
+        },
+        {
+          "text": "Commit, push and log the defect fixed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Zap"
+    },
+    {
+      "id": "59ab2779a588",
+      "text": "Connectivity Theme 4: a list of live chats, each with a mailbox. A chat is listed while its check-in heartbeat is fresh and frees its ticket when it stops; every message goes to the chat's mailbox, is delivered when its turn ends, and the sender gets a receipt or a failure naming why. Removes failures 17, 18 (covers Anvil's 7db098a8c056).",
+      "steps": [
+        {
+          "text": "Heavy spec: a closed chat leaves the list and frees its ticket",
+          "state": "pending"
+        },
+        {
+          "text": "Chats listed by a fresh check-in heartbeat",
+          "state": "pending"
+        },
+        {
+          "text": "Mailbox per chat, delivered at turn end, with a receipt",
+          "state": "pending"
+        },
+        {
+          "text": "Unit and heavy for harness/chat and space/kanban",
+          "state": "pending"
+        },
+        {
+          "text": "how is that possibvlew",
+          "state": "pending"
+        }
+      ],
+      "attachments": [
+        "C:\\Users\\jeffa\\.claude\\cdd-chats\\f29ceb88-8ef8-4727-935f-0f040bbb6cac\\attachments\\59ab2779a588-1.png"
+      ],
+      "is_done": false,
+      "robot": "Bolt"
+    },
+    {
+      "id": "edebdbfe6415",
+      "text": "Robot list shows each robot as name - short topic - progress, such as \"Cog - launcher - 2/5\"",
+      "steps": [
+        {
+          "text": "Test: robot line reads name - topic - progress",
+          "state": "pending"
+        },
+        {
+          "text": "Show the robot's topic, abbreviated, on every robot line",
+          "state": "pending"
+        },
+        {
+          "text": "Give each robot its topic with set_theme",
+          "state": "pending"
+        },
+        {
+          "text": "Run the queue tests, commit, push, repin stable",
+          "state": "pending"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "8bc05fe37b7a",
+      "text": "[defect] Chat bar follow-up to #147 (from the graph-fixes chat a2fe5559, 2026-12-07). A chat whose cdd plugin got stuck before d490cf078 stays \"connected\" with 0 tools: plugin:cdd:cdd tool_count 0, while the same chat's project server \"cdd\" (from .mcp.json) is connected with 324 tools. The chat bar still fails with: The board did not answer: cdd-board: $.mcp.call: no connected MCP tool \"board.overview\" on a server named \"plugin:cdd:cdd\". Then it keeps sending the chat its reconnect prompt by itself, and the agent can't act on it: reconnect_session_connector refuses a connected server, /reload-plugins does not re-dial plugin servers, and only a person's Clear authentication + Reconnect in /mcp recovers it. This has happened four times in this chat. Fix: (1) when the plugin server holds no tools, the chat bar calls the tool on the chat's other connected cdd server (the project \"cdd\" entry) instead of failing; (2) when neither cdd server has the tool, the chat bar tells the person to click Clear authentication + Reconnect on plugin:cdd:cdd in /mcp, and does not send the agent a prompt it cannot carry out (or at most once per chat). Failing spec first, then the fix, unit tier, push to main, repin stable, comment on #147.",
+      "steps": [
+        {
+          "text": "Failing spec: plugin with 0 tools falls back to project cdd",
+          "state": "pending"
+        },
+        {
+          "text": "Fall back to the connected project cdd server",
+          "state": "pending"
+        },
+        {
+          "text": "Tell the person Clear authentication, prompt agent at most once",
+          "state": "pending"
+        },
+        {
+          "text": "Unit tier, push to main, repin stable",
+          "state": "pending"
+        },
+        {
+          "text": "Comment on #147",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Zap"
+    }
+  ],
+  "themes": {
+    "Widget": "front door",
+    "Cog": "launcher",
+    "Zap": "versioned builds",
+    "Bolt": "live chats, mailboxes",
+    "Pixel": "connectivity lead",
+    "Sparky": "release 1.3.0",
+    "Gizmo": "thin slice drawing"
+  }
+}

@@ -9,7 +9,10 @@
       "enabled": false,
       "fidelities": {
         "story_map": {
-          "formats": []
+          "formats": [
+            "markdown",
+            "drawio"
+          ]
         },
         "scenarios": {
           "formats": []
@@ -128,7 +131,7 @@
     }
   },
   "guidance": {
-    "version": 49,
+    "version": 53,
     "stages": [
       "specification"
     ]

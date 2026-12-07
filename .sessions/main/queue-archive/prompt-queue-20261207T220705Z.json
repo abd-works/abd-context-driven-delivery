@@ -1,0 +1,248 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "a507a5bc81e2",
+      "text": "Release 1.3.0: merge the seven hardening branches into main (decided: merge after the follow-ups), then run the unit tier on merged main",
+      "steps": [
+        {
+          "text": "Merge six hardening branches into main",
+          "state": "done"
+        },
+        {
+          "text": "Resolve conflicts, keeping both sides' fixes",
+          "state": "done"
+        },
+        {
+          "text": "Merge graph-and-formats (Forge 766c071fc), push main",
+          "state": "done"
+        },
+        {
+          "text": "Run the unit tier on merged main",
+          "state": "in_progress"
+        },
+        {
+          "text": "[interruption] Side task: Find how the chat bar toggles guidance (4 steps)",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Side task: Run session.debug_session to capture and log (4 steps)",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] The person says: stop and fix #147 right away. It's card 403c483b1d17, now first in your queue: the cdd server answers a stale mcp-session-id with 404 after every restart, which leaves every chat's plugin with 0 tools. Do it before going on with the unit tier.",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Sparky"
+    },
+    {
+      "id": "e96ba9fc353d",
+      "text": "Release 1.3.0: run the e2e and heavy tiers on merged main until both pass on one commit",
+      "steps": [
+        {
+          "text": "Run the e2e tier through harness.release.test_runs",
+          "state": "pending"
+        },
+        {
+          "text": "Run the heavy tier through harness.release.test_runs",
+          "state": "pending"
+        },
+        {
+          "text": "Fix each failure, commit, push, rerun until both pass on the same commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Sparky"
+    },
+    {
+      "id": "ba7b86fc4177",
+      "text": "Release 1.3.0: regression run with a screen capture of every screen that can be captured, accepted by the person",
+      "steps": [
+        {
+          "text": "Rerun each fixed defect's steps on merged main in a sandbox",
+          "state": "pending"
+        },
+        {
+          "text": "Capture every screen through Playwright: board, Files app, Graph app, story explorer and class boxes, design canvas, whiteboards and draw.io views",
+          "state": "pending"
+        },
+        {
+          "text": "Rerun Wren's projects and Sable's canvas render through MCP",
+          "state": "pending"
+        },
+        {
+          "text": "Write the regression report with the tier results and the screen captures",
+          "state": "pending"
+        },
+        {
+          "text": "The person accepts the regression run",
+          "state": "pending"
+        }
+      ],
+      "robot": "Sparky"
+    },
+    {
+      "id": "90fc34b00dad",
+      "text": "Release 1.3.0: preview the release, show the notes, publish only on the person's yes",
+      "steps": [
+        {
+          "text": "cdd-version.release with publish false",
+          "state": "pending"
+        },
+        {
+          "text": "Show the person the version and notes",
+          "state": "pending"
+        },
+        {
+          "text": "Publish on the person's yes and hand over release_url",
+          "state": "pending"
+        }
+      ],
+      "robot": "Sparky"
+    },
+    {
+      "id": "7db098a8c056",
+      "text": "[defect] Anvil: a closed chat keeps holding its ticket. The person closed the chat \"Decouple UIs increment (graph-fixes)\" (473ef284-db14-43d0-a8ba-8c75965fea8e), but it stayed in chats.list, so the board refused to open graph-fixes with \"already open in the chat \u2026\" (chat-folder-client.ts startedChatIn; Ticket.chat in space/kanban/ticket.py). Expected: a chat that is closed leaves chats.list and no longer holds any ticket. Write a heavy spec in kanban_tools_git_heavy_spec.py first and see it fail, then fix it in space/kanban and harness/chat.",
+      "steps": [
+        {
+          "text": "Reproduce with a closed chat's check-in",
+          "state": "pending"
+        },
+        {
+          "text": "Failing heavy spec",
+          "state": "pending"
+        },
+        {
+          "text": "Closed chat leaves chats.list and frees its ticket",
+          "state": "pending"
+        },
+        {
+          "text": "Commit on hardening/board-and-apps",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "f62462c147d0",
+      "text": "Root-cause every install, connectivity and shared-server failure across all session files, and make both the dev and the stable cdd server always reachable: chats never lose their connection, a lost connection is repaired automatically, and each cause found is fixed so it does not happen again.",
+      "steps": [
+        {
+          "text": "Themed root-cause report, committed (b0e483d15)",
+          "state": "done"
+        },
+        {
+          "text": "Four theme cards, one robot each: Widget, Cog, Zap, Bolt",
+          "state": "done"
+        },
+        {
+          "text": "Diagnostics always write a themed report (b0e483d15, on stable)",
+          "state": "done"
+        },
+        {
+          "text": "Check, unit-test and pin each theme as its robot reports",
+          "state": "in_progress"
+        },
+        {
+          "text": "When all four are in: Clean Engineering modules and model validate, fix findings, then heavy once",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Pixel"
+    },
+    {
+      "id": "a26dba9d82ba",
+      "text": "Connectivity Theme 2: one launcher outside every chat's Windows job owns all starting and stopping. The installer creates it once; it starts every server and background run, records each pid in the lane's pid file, and stops only those. No WMI path, and connect.py never kills a process it did not start. Removes failures 5, 6, 13, 15 (agent B).",
+      "steps": [
+        {
+          "text": "Flow A: start a server from a job that refuses breakaway, for real",
+          "state": "done"
+        },
+        {
+          "text": "Launcher as a per-user scheduled task, pid-file stop (df1b0ee8e)",
+          "state": "done"
+        },
+        {
+          "text": "connect.py and the installer start and stop only through the launcher",
+          "state": "in_progress"
+        },
+        {
+          "text": "Heavy spec: the start takes seconds and needs no WMI",
+          "state": "pending"
+        },
+        {
+          "text": "Unit and heavy for harness/process",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Cog"
+    },
+    {
+      "id": "59ab2779a588",
+      "text": "Connectivity Theme 4: a list of live chats, each with a mailbox. A chat is listed while its check-in heartbeat is fresh and frees its ticket when it stops; every message goes to the chat's mailbox, is delivered when its turn ends, and the sender gets a receipt or a failure naming why. Removes failures 17, 18 (covers Anvil's 7db098a8c056).",
+      "steps": [
+        {
+          "text": "Heavy spec: a closed chat leaves the list and frees its ticket",
+          "state": "pending"
+        },
+        {
+          "text": "Chats listed by a fresh check-in heartbeat",
+          "state": "pending"
+        },
+        {
+          "text": "Mailbox per chat, delivered at turn end, with a receipt",
+          "state": "pending"
+        },
+        {
+          "text": "Unit and heavy for harness/chat and space/kanban",
+          "state": "pending"
+        }
+      ],
+      "attachments": [
+        "C:\\Users\\jeffa\\.claude\\cdd-chats\\f29ceb88-8ef8-4727-935f-0f040bbb6cac\\attachments\\59ab2779a588-1.png"
+      ],
+      "is_done": true,
+      "robot": "Bolt"
+    },
+    {
+      "id": "c968b06cf031",
+      "text": "Fix CDD defect https://github.com/abd-works/abd-context-driven-delivery/issues/149 on main (follow-up to #147): at a server swap, harness/mcp/front_door.py BackServer._opened replays a kept session and the new server answers 400 \"Bad Request: Missing session ID\" (~/.cdd/server.log, swap at 2026-12-07T21:20:03Z, pid 412 to pid 28508). After that, the graph-fixes chat's plugin:cdd:cdd stays connected with 0 tools, even after Clear authentication + Reconnect in /mcp. Its chat bar can't read board.overview. A fresh curl tools/list with a made-up session id on :47800 does answer with every tool. The report is C:\\dev\\abd-cdd-graph-fixes\\.sessions\\graph-fixes\\debug\\debug-20261207T214524.md. Find why record.initialize or record.headers make the replay a non-initialize call. Write a failing heavy spec for a swap with a live session first, then the fix, then the unit tier. Push to main, message the chats on the stable lane, and repin stable. Comment the commit on #149, set Status: resolved, and close it.",
+      "steps": [
+        {
+          "text": "Failing heavy spec: swap with a live session",
+          "state": "pending"
+        },
+        {
+          "text": "Fix the session replay in front_door.py",
+          "state": "pending"
+        },
+        {
+          "text": "Unit tier, then push to main",
+          "state": "pending"
+        },
+        {
+          "text": "Message stable chats, repin stable",
+          "state": "pending"
+        },
+        {
+          "text": "Comment on #149 and close",
+          "state": "pending"
+        }
+      ]
+    }
+  ],
+  "themes": {
+    "Widget": "front door",
+    "Cog": "launcher",
+    "Zap": "versioned builds",
+    "Bolt": "live chats, mailboxes",
+    "Pixel": "connectivity lead",
+    "Sparky": "release 1.3.0",
+    "Gizmo": "thin slice drawing"
+  }
+}
