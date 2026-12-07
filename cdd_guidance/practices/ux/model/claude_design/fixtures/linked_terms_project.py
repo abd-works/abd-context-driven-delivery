@@ -1,11 +1,11 @@
 """The project the story explorer's class-box specs render, written as files and read into a knowledge graph of the
 Stories, DDD and UX practices, as a session reads a project: a domain model holding Cart and Line, Cart's members
 holding lines of Line; a story map whose Choose Plan story links its scenarios file; that file's examples, the cart
-examples ``empty cart`` and ``one Atlas line``, each demonstrating Cart where the last scenario's step writes it
-beside a linked cart; a first scenario whose steps link cart and line, one linking cart to Line, its Given naming no
-example and one Then naming the cart example ``empty cart``; and an outline whose step links cart and fills its rows'
-``lines``. The first scenario's Given and When are realized; its Thens are not. The UX map's one screen, Plan catalog,
-shows Choose Plan. The project sits in a folder of its own, which goes when the project does."""
+examples ``empty cart`` and ``one Atlas line``, each demonstrating Cart where the last scenario's step links it by
+its identity beside a linked cart; a first scenario whose steps link cart and line, one linking cart to Line, its
+Given naming no example and one Then linking the cart example ``empty cart``; and an outline whose step links cart
+and fills its rows' ``lines``. The first scenario's Given and When are realized; its Thens are not. The UX map's one
+screen, Plan catalog, shows Choose Plan. The project sits in a folder of its own, which goes when the project does."""
 
 from __future__ import annotations
 
@@ -78,8 +78,8 @@ SCENARIOS = f"""## Story: Choose Plan
 
 | cart | example | lines |
 | --- | --- | --- |
-| cart | empty cart | none |
-| cart | one Atlas line | Line 1 - Atlas |
+| cart | empty cart | none | <!-- id:ex-emptyc -->
+| cart | one Atlas line | Line 1 - Atlas | <!-- id:ex-oneatl -->
 
 ### Behaviors
 
@@ -101,7 +101,7 @@ Catalog.open()
 
 *Then* the {_CART} holds a {_LINE} and no carts
 *Then* the {_LINE_AS_CART} is still empty
-*Then* the {_CART} ++empty cart++ is no longer empty
+*Then* the {_CART} ++[empty cart](#ex-emptyc)++ is no longer empty
 
 #### Scenario Outline: {OUTLINE}
 
@@ -115,7 +115,7 @@ Catalog.open()
 
 #### Scenario: Keep the carts
 
-*Given* the Customer keeps a {_CART} ++empty cart++ and a {_CART} ++one Atlas line++
+*Given* the Customer keeps a {_CART} ++[empty cart](#ex-emptyc)++ and a {_CART} ++[one Atlas line](#ex-oneatl)++
 """
 
 UX_MAP = {"name": "Plan screens", "screens": [

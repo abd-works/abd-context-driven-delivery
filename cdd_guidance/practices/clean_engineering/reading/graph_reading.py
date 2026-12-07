@@ -41,7 +41,7 @@ from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIB
 from cdd_guidance.practices.clean_engineering.reading.compared_facts import ComparedFacts
 from cdd_guidance.practices.clean_engineering.reading.folder_facts import FOLDER_TYPES, folders_of
 from cdd_guidance.practices.clean_engineering.reading.card_lines import CardLines
-from cdd_guidance.practices.clean_engineering.reading.node_evidence import CodeNodeTypes
+from cdd_guidance.practices.clean_engineering.reading.code_node_types import CodeNodeTypes
 from cdd_guidance.practices.source_code import ClassReference, HoldsProjectTestCode, ScriptImports
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property

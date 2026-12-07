@@ -131,9 +131,9 @@ class ModelChildren(_RecordedList):
 
     def reconcile(self, sources: Iterable[ModelNode], load: Callable[[ModelNode], ModelNode]) -> None:
         """Become sources, in their order, keeping the children already held: each source is translated into the child
-        of the same name, else the one at the same place, and a source no child matches is loaded as a new child. A
-        child no source matches is dropped. Keeping the matched child keeps what only this format knows about it, such
-        as a card's position on a diagram."""
+        carrying its identity; else, where either carries none, the one of the same name; else the one at the same
+        place. A source no child matches is loaded as a new child, and a child no source matches is dropped. Keeping the
+        matched child keeps what only this format knows about it, such as a card's position on a diagram."""
         consumed: set[int] = set()
         reconciled = []
         for source in sources:
@@ -148,8 +148,10 @@ class ModelChildren(_RecordedList):
 
     def _match(self, source: ModelNode, consumed: set[int]) -> ModelNode | None:
         free = [child for child in self if id(child) not in consumed]
-        return next((child for child in free if child.name == source.name), None) or next(
-            (child for child in free if child.sequential_order == source.sequential_order), None
+        return (
+            next((child for child in free if source.identity and child.identity == source.identity), None)
+            or next((child for child in free if child.name == source.name and not (child.identity and source.identity)), None)
+            or next((child for child in free if child.sequential_order == source.sequential_order), None)
         )
 
 

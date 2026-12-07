@@ -1,5 +1,6 @@
 """The domain terms a step links to the domain model: each is an edge from the step to the class the link names, and
-an example written beside a linked term demonstrates that class."""
+an example linked by its identity straight after a linked term demonstrates that class. Words after the link that spell
+an example's name link nothing (requirement 8b)."""
 
 from expects import be_empty, contain, equal, expect
 from mamba import before, context, description, it
@@ -73,7 +74,7 @@ with description("a step that links a domain term to its heading in the domain m
             book = self.project.graph.practices.named("ddd").reading.in_graph.node(_BOOK)
             expect([edge.child.node_id for edge in self.project.graph.edges.from_parent("namedBy", book)]).to(contain(self.when.node_id))
 
-        with it("should have the example written after a linked term demonstrate that term's class"):
+        with it("should have the example linked straight after a linked term demonstrate that term's class"):
             tiny_tales = self.project.node_named("Example", "Tiny Tales", _ADD_BOOK)[0]
             expect(_demonstrated_by(self.project, tiny_tales)).to(equal([_BOOK]))
 
@@ -84,9 +85,17 @@ with description("a step that links a domain term to its heading in the domain m
         with it("should name the class its link names"):
             expect(_named_by(self.project, self.given)).to(equal([_ORDER]))
 
-        with it("should have the example its text names after the link demonstrate that class"):
+        with it("should have no example demonstrate that class by the words its text writes after the link"):
             paid_order = self.project.node_named("Example", "paid_order", _PACK_ORDER)[0]
-            expect(_demonstrated_by(self.project, paid_order)).to(equal([_ORDER]))
+            expect(_demonstrated_by(self.project, paid_order)).to(be_empty)
+
+    with context("that writes an example's name straight after a linked term, without linking the name"):
+        with before.all:
+            self.unlinked = BookshopWorkingCopy(("stories", "ddd"), rewritten={_ADD_BOOK: ("++[Tiny Tales](#ex-tnytls)++", "++Tiny Tales++")})
+
+        with it("should have that example demonstrate no class"):
+            tiny_tales = self.unlinked.node_named("Example", "Tiny Tales", _ADD_BOOK)[0]
+            expect(_demonstrated_by(self.unlinked, tiny_tales)).to(be_empty)
 
     with context("that links to a Clean Engineering class model rather than the domain model"):
         with before.all:

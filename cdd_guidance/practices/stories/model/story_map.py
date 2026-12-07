@@ -56,6 +56,8 @@ _STEP_NAME_LENGTH = 80
 # words (`**Customer**`, `++empty cart++`, `*Add a line.*`, `` `code` ``), which code writes without.
 # The fact a scenario both markdown and code write keeps: the story test its steps' bodies come from, by its path.
 CODE_FILE_FACT = "code_file"
+# The key an example's identity is carried under among its cells in a story file's comment in code.
+EXAMPLE_IDENTITY_KEY = "example-identity"
 
 # What an example stands for: a field map, a class, an object whose fields are its cells, or its own name.
 ExampleValue = Any
@@ -330,6 +332,9 @@ class Example(StoryNode):
 
     def __init__(self, name: str, example_value: ExampleValue = None) -> None:
         super().__init__(name=name, sequential_order=0)
+        if isinstance(example_value, dict) and EXAMPLE_IDENTITY_KEY in example_value:
+            example_value = dict(example_value)
+            self.identity = str(example_value.pop(EXAMPLE_IDENTITY_KEY))
         self.value = {} if example_value is None else example_value
         self.scope: Optional["StoryNode"] = None
 
@@ -358,6 +363,12 @@ class Example(StoryNode):
     def _copy_fields(self, original: "Example", copy_part: CopyPart) -> None:
         self.value = dict(original.value) if isinstance(original.value, dict) else original.value
         self.sequential_order, self.scope = original.sequential_order, original.scope
+
+    def saved_cells(self) -> Dict[str, Any]:
+        """Its cells as a story file's comment carries them in code, with its identity when it carries one, so a
+        scenarios file taken to code and back keeps the identity its steps link the example by."""
+        cells = self.cells()
+        return {**cells, EXAMPLE_IDENTITY_KEY: self.identity} if self.identity else cells
 
     def cells(self) -> Dict[str, Any]:
         """Columns for a table row, whether the value is a field map or an object."""
