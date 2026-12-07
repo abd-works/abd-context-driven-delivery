@@ -1794,13 +1794,6 @@ Requested (the person, 2026-12-02, from the pml-web chat): "we should only open 
 
 Built (2026-11-15): the stages, practices and format groups selected are one guidance selection the session holds (`Session.guidance_selection`, `toggle_guidance`, and the waiting read `guidance_selection_after`), with a version every change raises. Changed (2026-11-21, design proposal 14): a press names one stage, practice, or format group (`session.toggle_guidance`) and the session works out the selection, applying the ticket's stage first while nobody chose stages; the selection writes each action's command (`commands`), with the formats chosen. The chat bar and the Files app each follow it with one waiting read and draw a press at once; a practice's dot is the practice on or off for the session, all its fidelities of the stages selected. The chat's own selection, stage list, chip cache and refresh messages are gone. Requested (the person, 2026-11-15): "the CDD session object should already have this; it needs to follow the domain model: session.updateGuidanceSelection({stage, practice, format}) ... subscriber.notify()".
 
-### (S) User --> List Nodes By Folder <!-- id:st-wkxwtf -->
-
-**Partly built** (checked 2026-12-06):
-
-- Built: a folder node opens each file below it in the Files app graph (`files-graph.ts`).
-- Missing: a list of nodes grouped by folder, with a spec.
-
 ## (E) Send Files And Failures To Chat <!-- id:ep-ln2foq -->
 
 ### (S) Person --> [Add File Or Selection To Chat Context](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-add-file-or-selection-to-chat-context) <!-- id:st-a2t9nc -->

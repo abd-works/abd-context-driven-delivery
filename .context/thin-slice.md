@@ -585,6 +585,8 @@ section: body
 - *Refactor KG App To Use Practice Model Shaped UI Components*
 - *Edit DDD Node In Practice Explorer*
 - *Edit BDD Node In Practice Explorer*
+- *Edit Descriptions And Increments On Story Map*
+- *Link Story To Its Acceptance Tests*
 
 ### Increment 3: Edit And Search Context Using Graph Tools <!-- id:in-aprj5y -->
 

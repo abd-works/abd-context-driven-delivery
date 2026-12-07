@@ -629,17 +629,21 @@ with description("a story map edited through its tools") as self:
             renamed = self.spaced_map.replace("Trace Story Through Artifacts", "Trace Story Across Artifacts")
             expect(self.spaced.text(MAP_FILE)).to(equal(renamed))
 
+        # Card 23f3d91c4a2e: an edit that adds, moves or removes a node is merged into the file where the file holds
+        # the lines it changes, so it saves too, where it had been refused.
         with context("that has a story added, which changes lines no node owns"):
             with before.all:
                 self.before_adding = self.spaced.text(MAP_FILE)
                 sub_epic = self.spaced.named("Integrate Practice Content Editor Apps In Chat Bar")
-                self.adding = lambda: self.spaced.call("epic.new_story", **sub_epic, name="Close Side Panel")
+                self.spaced.call("epic.new_story", **sub_epic, name="Close Side Panel")
+                self.after_adding = self.spaced.text(MAP_FILE)
 
-            with it("should refuse, saying the edit changes more than its nodes' own lines"):
-                expect(self.adding).to(raise_error(StoryMapEditRefused, contain("more than its nodes' own lines")))
+            with it("should save the story"):
+                expect(self.after_adding).to(contain("Close Side Panel"))
 
-            with it("should leave the file as it was"):
-                expect(self.spaced.text(MAP_FILE)).to(equal(self.before_adding))
+            with it("should keep every line the file held, spaced as it was"):
+                added = [line for line in self.after_adding.splitlines() if "Close Side Panel" not in line]
+                expect([line for line in added if line.strip()]).to(equal([line for line in self.before_adding.splitlines() if line.strip()]))
 
     # This repository's own story map, laid out by hand, read and saved through the tools.
     with context("opened on a snapshot of this repository's story map"):

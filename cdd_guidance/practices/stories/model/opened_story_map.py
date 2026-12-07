@@ -15,6 +15,7 @@ from harness.markdown.format import Format
 from harness.markdown.identity_mark import IdentityMark
 
 from cdd_guidance.practices.stories.model.node_changes import FilesWritten, NodeChanges, said
+from cdd_guidance.practices.stories.model.merged_line_edits import MergedLineEdits
 from cdd_guidance.practices.stories.model.node_line_edits import NodeLineEdits
 from cdd_guidance.practices.stories.model.story_map_files import THIN_SLICING_FILES, StoryMapFiles, is_story_map_file
 
@@ -397,11 +398,14 @@ class OpenedStoryMap:
     def _own_text(self, before: str, own: str) -> str:
         """The file's text once the edit is written: own, the map as its format writes it once edited, when the file
         reads back exactly as its format wrote it before (before); else the file with the changed nodes' own lines
-        written over (*NodeLineEdits*). Refused, the file left as it was, when that would rewrite the file beyond the
+        written over (*NodeLineEdits*), or, for an edit that adds, moves or removes a node, its paragraphs merged in
+        where the file holds them (*MergedLineEdits*). Refused, the file left as it was, when that would rewrite the file beyond the
         edit, drop headings the knowledge graph did not read, or, while only giving the map's parts identities, change
         anything but their marks."""
         text = self._text_now()
         edited = NodeLineEdits(before, own, self._lines_of_nodes()).applied_to(text) if self._nodes_identified else None
+        if edited is None and before.strip() != text.strip():
+            edited = MergedLineEdits(before, own).applied_to(text)
         if edited is None and before.strip() != text.strip():
             raise StoryMapEditRefused(self._story_map, "save", f"saving would rewrite {self.file} beyond the edit: the edit changes more than its nodes' own lines")
         written = edited if edited is not None else own
