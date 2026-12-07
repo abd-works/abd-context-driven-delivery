@@ -1,23 +1,20 @@
 {
-  "misses": [
-    "Turn On Practice With Its Pane \u203a Turn on Stories with a pane that shows it: example-1 \u203a the Story UI",
-    "Turn On Practice With Its Pane \u203a Turn on Stories with a pane that shows it: example-2 \u203a the Story Explorer"
-  ],
+  "misses": [],
   "walked_files": {
     "canvas.json": "a64afefbbb694804e410a36e5c128813f309ab4bdf967d8bb256fdb4c92e92e6",
     "context/guidance-page-arrange.dc.html": "b35e09c8712ba81f34f5b3467e9382a8a48fa4ec4708d08484388b3004cba4d5",
     "context/guidance-page-following.dc.html": "1062a5f4e757a09e20935bbb9ab90b3132fd8eee921309a419d73d77be94b272",
     "context/guidance-page-layout.dc.html": "e65996ed706b29810bbf63ef51d396486edb4e57c3d6fb1ac08ffee362746ea0",
-    "context/guidance-page-panes.dc.html": "fbacda4fca9af2abb040bc894bd359855fc9f166cb910744c2196083d8e94821",
-    "fixtures/canvas-fixtures.js": "1bb066b872d3ef4325fc3d6d449e64ec37865a29b115da190be404073327cafe",
-    "graph.js": "5d95274ddcf7cbfc2a045bc3ac8bd8bd52f0cece23cafa3b4e0041487f205e2b",
-    "Main.dc.html": "f5a82656b9c743ec465ac597f7d0353704f864c5874601a58301435dc859308b",
+    "context/guidance-page-panes.dc.html": "09d8649a424289c5bd35a7a50129523024aae1967c0650ed19a1f844205aa475",
+    "fixtures/canvas-fixtures.js": "416c5a6c11e241fc02500e91ad1bfe6ba75ac9b2d10216d42a4bd1e2eb1028d2",
+    "graph.js": "69c1b26ba4d4241123620170e2b628e12ec836e26aa05da40eab059379c06a56",
+    "Main.dc.html": "f38d7c98ef03db7c2c7ab441a882acaf2b20bc05375ebb5e1752f16c29f1f077",
     "screen-sources.json": "186ffe43b6c73a097f4d63b792457fb3e77344a17407ca00f53d449331739a11",
-    "screens/explorer.dc.html": "f470280cb8b27d3a1d62de4ffd76f6713b9558716c077ee3d93ef2c0325cfaea",
-    "screens/guidance-page-arrange.dc.html": "c1e020da1eafb00764ac75a7c9473f5b9481cc383c0ff54d8617fac09235611c",
+    "screens/explorer.dc.html": "d924b7817c566ef6cdb48c28366a9519d58184820a1aef5fa73b88c68acc86fb",
+    "screens/guidance-page-arrange.dc.html": "7b2513e1bcaca3e6b3c5ef562e18939cd4e3de199045ec7fa8cb065cccd83c3d",
     "screens/guidance-page-following.dc.html": "c3e400467d8d5cb0671a896952e407d1eff0756f3b329cf045be0398aae3b5f7",
-    "screens/guidance-page-layout.dc.html": "a596b09501990201ef150478d62f7988b11368b125732eda1c48d9e56308a701",
-    "screens/guidance-page-panes.dc.html": "42a47895fb8f475db2561f26bb2c6d5fc0769bdac6966223056a9a632cd01767",
+    "screens/guidance-page-layout.dc.html": "beefb49ed24b12b162c8aee157759f88bb7d3c412a41a89a3f52fec098acdc88",
+    "screens/guidance-page-panes.dc.html": "f0654d2994aa55cf38e3ff9a9ab794f157193a5026513378e4ff516a9c8d19b5",
     "screens/GuidancePage.dc.html": "10dc5b10d3ab0ff5536e7075fe8e0bbfb71ddff2be8b9c5346026676a79fac18"
   }
 }

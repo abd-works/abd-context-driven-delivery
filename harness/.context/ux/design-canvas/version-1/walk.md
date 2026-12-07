@@ -51,12 +51,12 @@
 | Toggle Pane On Or Off › Turn a pane off from its title | guidance-page-panes | Then the Story UI leaves the row and its switch in the guidance panel is off |  |  |
 | Toggle Pane On Or Off › Turn a pane off from its title | guidance-page-panes | And the board and the Knowledge Graph app share the row |  |  |
 | Turn On Practice With Its Pane › Turn on Stories with a pane that shows it: example-1 | guidance-page-panes | Given the session Stories disabled saved Stories disabled, and the pane layout every pane off has every pane off |  |  |
-| Turn On Practice With Its Pane › Turn on Stories with a pane that shows it: example-1 | guidance-page-panes | When the Person turns the Story UI on in the guidance panel |  | the Story UI |
-| Turn On Practice With Its Pane › Turn on Stories with a pane that shows it: example-1 | guidance-page-panes | Then the Story UI shows |  | the Story UI |
+| Turn On Practice With Its Pane › Turn on Stories with a pane that shows it: example-1 | guidance-page-panes | When the Person turns the Story UI on in the guidance panel | Story UI |  |
+| Turn On Practice With Its Pane › Turn on Stories with a pane that shows it: example-1 | guidance-page-panes | Then the Story UI shows | Story UI |  |
 | Turn On Practice With Its Pane › Turn on Stories with a pane that shows it: example-1 | guidance-page-panes | And Stories is enabled and on in the guidance panel | Stories |  |
 | Turn On Practice With Its Pane › Turn on Stories with a pane that shows it: example-2 | guidance-page-panes | Given the session Stories disabled saved Stories disabled, and the pane layout every pane off has every pane off |  |  |
-| Turn On Practice With Its Pane › Turn on Stories with a pane that shows it: example-2 | guidance-page-panes | When the Person turns the Story Explorer on in the guidance panel |  | the Story Explorer |
-| Turn On Practice With Its Pane › Turn on Stories with a pane that shows it: example-2 | guidance-page-panes | Then the Story Explorer shows |  | the Story Explorer |
+| Turn On Practice With Its Pane › Turn on Stories with a pane that shows it: example-2 | guidance-page-panes | When the Person turns the Story Explorer on in the guidance panel | Story Explorer |  |
+| Turn On Practice With Its Pane › Turn on Stories with a pane that shows it: example-2 | guidance-page-panes | Then the Story Explorer shows | Story Explorer |  |
 | Turn On Practice With Its Pane › Turn on Stories with a pane that shows it: example-2 | guidance-page-panes | And Stories is enabled and on in the guidance panel | Stories |  |
 | Turn On Practice With Its Pane › Turn on no practice with a pane that shows every practice | guidance-page-panes | Given the session Stories disabled saved Stories disabled, and the pane layout every pane off has every pane off |  |  |
 | Turn On Practice With Its Pane › Turn on no practice with a pane that shows every practice | guidance-page-panes | When the Person turns the File Explorer on |  |  |
