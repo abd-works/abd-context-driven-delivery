@@ -24,7 +24,7 @@ from harness.installation.repository_toolsets import RepositoryToolsets
 RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
-from cdd_guidance.practices.stories.model.opened_story_map import StoryMapEditRefused  # noqa: E402
+from cdd_guidance.practices.stories.model.opened_story_map import OpenedStoryMap, StoryMapEditRefused  # noqa: E402
 from cdd_guidance.practices.stories.model.story_map import StoryMap, StoryNodeNotFound  # noqa: E402
 from cdd_guidance.practices.stories.stories import Stories  # noqa: E402
 from space.session.practices.practice_session_output import FormatNotOfferedError  # noqa: E402
@@ -738,6 +738,53 @@ with description("a story map edited through its tools") as self:
             with it("should take only that story's line out of the rest of thin-slice.md"):
                 removed, _ = _changed(THIN_SLICE, self.project.text(THIN_SLICE_FILE))
                 expect(removed).to(equal(["- *Open Story UI Side Panel From Chat Bar*"]))
+
+        # Card 8c4f4cd7570e: the Story UI drops a story on another increment and straight back, as a person does. An
+        # increment edit writes only the story's bullet lines in the thin slice, never the whole map and thin slice.
+        with context("with a story moved to another increment and straight back"):
+            with before.all:
+                self.project = _sliced_project()
+                self.written = self.project.text(MAP_FILE)
+                story = self.project.named("Open Story UI Side Panel From Chat Bar")
+                with patch.object(OpenedStoryMap, "_written", side_effect=AssertionError("the whole map and thin slice were written")):
+                    self.project.call("increment.add_story", **self.project.named("Maybe Later"), story=story)
+                    self.moved = self.project.text(THIN_SLICE_FILE)
+                    self.back = self.project.call("increment.add_story", **self.project.named("Integrate Practice Content Editor Apps"), story=story)
+
+            with it("should write the story's line under the increment it was dropped on, taking it from the one that delivered it"):
+                expect(_changed(THIN_SLICE, self.moved)).to(equal((["- *Open Story UI Side Panel From Chat Bar*"], ["- *Open Story UI Side Panel From Chat Bar*"])))
+
+            with it("should write the thin slice as it was once the story is back"):
+                expect(self.project.text(THIN_SLICE_FILE)).to(equal(THIN_SLICE))
+
+            with it("should leave story-map.md as it was written"):
+                expect(self.project.text(MAP_FILE)).to(equal(self.written))
+
+            with it("should answer the map with the story delivered by the increment it is back in"):
+                expect(self.back["increments"][1]["stories"]).to(contain(_subject(_part_named(self.back, "Open Story UI Side Panel From Chat Bar"))))
+
+        with context("with a story taken out of its increment"):
+            with before.all:
+                self.project = _sliced_project()
+                with patch.object(OpenedStoryMap, "_written", side_effect=AssertionError("the whole map and thin slice were written")):
+                    self.project.call("increment.remove_story", **self.project.named("Maybe Later"), story=self.project.named("Trace Story Through Artifacts"))
+
+            with it("should take only that story's line out of thin-slice.md"):
+                expect(_changed(THIN_SLICE, self.project.text(THIN_SLICE_FILE))).to(equal((["- *Trace Story Through Artifacts*"], [])))
+
+        # Two drops at once: the second call shows the map before the first call's increment edit is saved, so the map
+        # it edits still has the story where it was. Its edit is made on the thin slice as the first call left it.
+        with context("with a story given to an increment by a call shown before another call's increment edit saved"):
+            with before.all:
+                self.project = _sliced_project()
+                story = self.project.named("Open Story UI Side Panel From Chat Bar")
+                stale = StoryMap.load(MAP_FILE, call=ToolCall({}, self.project.root))
+                staying = next(increment for increment in stale.increments if increment.name == "Integrate Practice Content Editor Apps")
+                self.project.call("increment.add_story", **self.project.named("Maybe Later"), story=story)
+                staying.add_story(stale.part_with(story["identity"]))
+
+            with it("should deliver the story in the increment the later call gave it to"):
+                expect(self.project.text(THIN_SLICE_FILE)).to(equal(THIN_SLICE))
 
         with context("with an increment renamed"):
             with before.all:

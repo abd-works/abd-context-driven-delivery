@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 import threading
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 from harness.graph.node_filter import Filter
 from harness.graph.saved_graph import minted_identity
@@ -27,7 +27,8 @@ if TYPE_CHECKING:
     from space.session.session import Session
 
     from cdd_guidance.practices.stories.model.project_story_files import ProjectStoryFiles
-    from cdd_guidance.practices.stories.model.story_map import StoryMap, StoryNode
+    from cdd_guidance.practices.stories.model.markdown.thin_slice import DeliveredLines
+    from cdd_guidance.practices.stories.model.story_map import Increment, StoryMap, StoryNode
 
 
 # A heading of an epic, a sub-epic or a story, as a story map writes it (``# (E) ...``, ``### (S) ...``) and a scenarios
@@ -298,6 +299,51 @@ class OpenedStoryMap:
                 raise
             self._shown_text = moved_text
             return self._story_map
+
+    def save_delivered(self, story: StoryNode, increment: Increment) -> StoryMap:
+        """Save story delivered by increment and by no other increment, made on the map last shown, by writing only the
+        story's bullet lines in the thin slice as it is now (*DeliveredLines*), and drawing the drawings chosen beside
+        the file again; answer the map as the knowledge graph reads it once the thin slice is read again. Saved as any
+        other edit (``save``) when the thin slice does not write the increment once with a label above its stories."""
+        return self._save_delivery(story, increment, lambda lines: lines.delivered(story.name, increment))
+
+    def save_undelivered(self, story: StoryNode, increment: Increment) -> StoryMap:
+        """Save story no longer delivered by increment, as ``save_delivered`` saves a story delivered."""
+        return self._save_delivery(story, increment, lambda lines: lines.undelivered(story.name, increment))
+
+    def _save_delivery(self, story: StoryNode, increment: Increment, edit: Callable[[DeliveredLines], str | None]) -> StoryMap:
+        """Write the thin slice as edit writes its lines, read it into the session's knowledge graph again, and refuse,
+        putting it back, when the map read then does not deliver story as increment on the map last shown does."""
+        # The thin slice's markdown imports the story map's module, which imports this one.
+        from cdd_guidance.practices.stories.model.markdown.thin_slice import DeliveredLines
+
+        if self.refusal:
+            raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+        with self._edits:
+            path = StoryMapFiles(self._path.parent).thin_slicing() if self.keeps_increments else None
+            edited = edit(DeliveredLines(path.read_text(encoding="utf-8"))) if path is not None and path.is_file() else None
+            if edited is None:
+                return self.save()
+            delivers = any(each is story for each in increment.stories)
+            written = FilesWritten()
+            try:
+                written.save(path, Format("markdown"), Rendered(Format("markdown"), edited), as_read=True)
+                self._session.session_graph.read_again(written.paths)
+                shown = self.shown()
+                self._refuse_unless_delivered(shown, story, increment, delivers, path)
+                self._drawn(self._as_read(shown), NodeChanges(self._parts_shown, shown), written)
+            except StoryMapEditRefused:
+                written.put_back()
+                raise
+            return shown
+
+    def _refuse_unless_delivered(self, shown: StoryMap, story: StoryNode, increment: Increment, delivers: bool, path: Path) -> None:
+        """Refuse the edit when shown, the map read once the thin slice was written, does not deliver story by the
+        increment written for increment as delivers says, or delivers it by another increment as well."""
+        by = [each.name for each in shown.increments if story.name in [delivered.name for delivered in each.stories]]
+        wanted = [increment.name] if delivers else [name for name in by if name != increment.name]
+        if by != wanted:
+            raise StoryMapEditRefused(increment, "save", f"{path.name} would not keep the edit: it reads {story.name} back as delivered by {by or 'no increment'}")
 
     def _others_holding(self, changes: NodeChanges) -> list[OpenedStoryMap]:
         """Each other Stories file of the session that holds a node the edit changed, opened in the session: the file
@@ -649,6 +695,12 @@ class UnopenedStoryMap:
         raise StoryMapEditRefused(self._story_map, "save", self.refusal)
 
     def save_moved(self, moved: StoryNode, before: StoryNode) -> StoryMap:
+        raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+
+    def save_delivered(self, story: StoryNode, increment: Increment) -> StoryMap:
+        raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+
+    def save_undelivered(self, story: StoryNode, increment: Increment) -> StoryMap:
         raise StoryMapEditRefused(self._story_map, "save", self.refusal)
 
     def save_identities(self) -> StoryMap:

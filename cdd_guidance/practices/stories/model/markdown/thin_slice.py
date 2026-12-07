@@ -127,6 +127,110 @@ class ThinSlice:
         return "\n".join([*self.above, *body]).rstrip("\n") + "\n"
 
 
+class _IncrementPlace:
+    """Where one increment is written in a thin slice's lines: the name and identity its heading says, the line of the
+    label above its stories (none when it has none), and the line of each story bullet with the story it names."""
+
+    def __init__(self, name: str, identity: str) -> None:
+        self.name = name
+        self.identity = identity
+        self.label: Optional[int] = None
+        self.bullets: List[tuple] = []
+
+    def is_written_for(self, increment: Increment) -> bool:
+        """Whether the heading is increment's: it carries increment's identity, or, carrying none the increment holds,
+        its name."""
+        if increment.identity and self.identity:
+            return increment.identity == self.identity
+        return increment.name == self.name
+
+
+class DeliveredLines:
+    """*DeliveredLines* is the text of a thin slice with one story's delivery changed by writing only its bullet lines:
+    the story's bullet taken out of each increment that no longer delivers it, and one added after the last story
+    bullet of the increment it is given to, or under the label above its stories when it delivers none yet. Every
+    other line stays as it was, so an increment edit writes what changed instead of writing the whole thin slice and
+    story map again, and it is made on the thin slice as it is now, whatever map the edit was shown. An increment is
+    found by the identity mark on its heading, else by its name; a bullet by the story it names."""
+
+    def __init__(self, text: str) -> None:
+        self._lines = text.splitlines(keepends=True)
+        self._places = self._read()
+
+    def delivered(self, story: str, increment: Increment) -> Optional[str]:
+        """The text with the story called story delivered by increment and by no other increment; none when the thin
+        slice does not write increment once, with a label above its stories."""
+        place = self._place_of(increment)
+        if place is None or place.label is None:
+            return None
+        taken = {at for other in self._places if other is not place for at, named in other.bullets if named == story}
+        added = None if story in [named for _, named in place.bullets] else self._added_at(place, story)
+        return self._text(taken, added)
+
+    def undelivered(self, story: str, increment: Increment) -> Optional[str]:
+        """The text with the story called story no longer delivered by increment; none when the thin slice does not
+        write increment once."""
+        place = self._place_of(increment)
+        if place is None:
+            return None
+        return self._text({at for at, named in place.bullets if named == story}, None)
+
+    def _place_of(self, increment: Increment) -> Optional[_IncrementPlace]:
+        found = [place for place in self._places if place.is_written_for(increment)]
+        return found[0] if len(found) == 1 else None
+
+    def _added_at(self, place: _IncrementPlace, story: str) -> tuple:
+        """Where the bullet of the story called story goes in place, and the lines it is written as: after the last
+        bullet, else after the blank line below the label, or apart from the label when none follows it."""
+        bullet = f"- *{story}*\n"
+        if place.bullets:
+            return place.bullets[-1][0] + 1, [bullet]
+        after = place.label + 1
+        if after < len(self._lines) and not self._lines[after].strip():
+            return after + 1, [bullet]
+        return after, ["\n", bullet]
+
+    def _text(self, taken: set, added: Optional[tuple]) -> str:
+        """The lines with those at taken left out and, when added names a line, its lines written before it."""
+        at, written = added if added is not None else (-1, [])
+        lines = [line if line.endswith("\n") else line + "\n" for line in self._lines]
+        kept: List[str] = []
+        for index, line in enumerate([*lines, ""]):
+            kept.extend(written if index == at else [])
+            kept.extend([] if index in taken else [line])
+        return "".join(kept)
+
+    def _read(self) -> List[_IncrementPlace]:
+        places: List[_IncrementPlace] = []
+        in_stories = False
+        for at, raw in enumerate(self._lines):
+            marked = IdentityMark(raw.strip())
+            heading = _INCREMENT_H3.match(marked.words)
+            if heading is not None:
+                places.append(_IncrementPlace(strip_markup(heading.group(2)), marked.identity))
+                in_stories = False
+            elif places:
+                in_stories = self._read_line(raw, at, places[-1], in_stories)
+        return places
+
+    def _read_line(self, raw: str, at: int, place: _IncrementPlace, in_stories: bool) -> bool:
+        """Note a story bullet or the label above the stories on line at of place; whether its stories go on below."""
+        bullet = _BULLET.match(raw) if in_stories else None
+        if bullet is not None:
+            place.bullets.append((at, _story_name(bullet.group(1))))
+            return True
+        if in_stories and not raw.strip() and not place.bullets:
+            return True
+        if place.label is None and _KV_STORIES.match(raw.strip()):
+            place.label = at
+            return True
+        return False
+
+
+def _story_name(named: str) -> str:
+    """The story a bullet names: its emphasized words when it says more after them, else the whole bullet."""
+    emphasized = _NAMED_WITH_NOTE.match(named.strip())
+    return strip_markup(emphasized.group("name")) if emphasized else strip_markup(named)
 
 
 class _ThinSliceReading:
@@ -215,12 +319,7 @@ class _ThinSliceReading:
         """The map's story a bullet names, if the map holds one."""
         if self._stories_by_name is None:
             self._stories_by_name = self.story_map.descendants.stories_by_name()
-        return self._stories_by_name.get(self._story_name(named))
-
-    def _story_name(self, named: str) -> str:
-        """The story a bullet names: its emphasized words when it says more after them, else the whole bullet."""
-        emphasized = _NAMED_WITH_NOTE.match(named.strip())
-        return strip_markup(emphasized.group("name")) if emphasized else strip_markup(named)
+        return self._stories_by_name.get(_story_name(named))
 
     def _read_field(self, stripped: str, increment: MarkdownIncrement) -> bool:
         """Keep the outcome, slicing notes or decision prompt the line gives increment; true when the line is the label

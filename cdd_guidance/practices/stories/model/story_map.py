@@ -569,7 +569,7 @@ class Increment(StoryNode):
         for increment in self.story_map.increments:
             increment.stories = [each for each in increment.stories if each is not found]
         self.stories = [*self.stories, found]
-        return self.story_map.opened.save()
+        return self.story_map.opened.save_delivered(found, self)
 
     @mcp
     @agent_tool
@@ -577,7 +577,7 @@ class Increment(StoryNode):
         """Stop delivering story in this increment; the story stays on its story map. Save the map and return it."""
         found = self.story_map.part_with(story.identity)
         self.stories = [each for each in self.stories if each is not found]
-        return self.story_map.opened.save()
+        return self.story_map.opened.save_undelivered(found, self)
 
 
 @language_adapter(language="typescript")
