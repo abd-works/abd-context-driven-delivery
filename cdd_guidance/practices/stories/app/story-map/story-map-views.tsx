@@ -877,6 +877,23 @@ function useFoldsAndWidths(file: string) {
 }
 type FoldsAndWidths = ReturnType<typeof useFoldsAndWidths>;
 
+// A folded epic or sub-epic that gains a sub-epic or story on the map's answer, moved or added there by a tool, another
+// page or this one, unfolds with every lane above it, so the node never vanishes from view as if it were deleted. Only
+// a lane the map held before is compared: a map read for another file gains nothing.
+function useUnfoldWhereNodesLand(epics: EpicOnPage[], folds: FoldsAndWidths) {
+  const heldBefore = useRef<ReadonlyMap<string, ReadonlySet<string>> | null>(null);
+  const { folded, unfold } = folds;
+  useEffect(() => {
+    const held = new Map([...everyEpicById(epics).values()].map((each) => [each.id, each.idsWithin] as const));
+    const before = heldBefore.current;
+    heldBefore.current = held;
+    if (!before) return;
+    const gained = [...held].filter(([id, within]) => folded.has(id) && before.has(id) && [...within].some((node) => !before.get(id)!.has(node)));
+    if (!gained.length) return;
+    unfold([...held].filter(([id, within]) => gained.some(([lane]) => lane === id || within.has(lane))).map(([id]) => id));
+  }, [epics, folded, unfold]);
+}
+
 // The narrowest a dragged column goes, so its resize handle can still be grabbed.
 const NARROWEST_COLUMN = 24;
 
@@ -1599,6 +1616,7 @@ function EpicLane({ lane, kind, laneClass, style, dragHandlers, onAddAfter, onAd
         </div>
       </div>
       <NodeNameInput node={lane} edit={edit} className="node-label" />
+      {folded.has(lane.id) && <span className="folded-holds">{lane.holds}</span>}
       {!isEpicsOwnStories && expandedNodeIds.has(lane.id) && (
         <DescriptionEditor key={lane.description} node={lane} edit={edit} />
       )}
@@ -2302,6 +2320,8 @@ function StoryMapCanvasView(props: StoryMapCanvasProps) {
   const epics = map.epicsShown(props.scoped);
   const handleExpand = (id: string, descendants: string[]) => (expandedNodeIds.has(id) ? collapseNode(id) : expandDescendants(id, descendants));
   const folds = useFoldsAndWidths(map.file);
+  // The whole map, whatever the scope shown, so showing more of it never reads as a node landing in a folded lane.
+  useUnfoldWhereNodesLand(map.epicsShown(false), folds);
 
   return (
     <main className="story-map-workspace">

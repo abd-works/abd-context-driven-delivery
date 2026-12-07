@@ -193,7 +193,17 @@ export class EpicOnPage extends StoryNodeOnPage {
   }
 
   protected get removedWith(): string {
+    return this.holds
+  }
+
+  // What the epic holds, as its folded lane and its Delete say it: how many sub-epics and stories, at any depth.
+  get holds(): string {
     return `${counted(this.epicsWithin.length, 'sub-epic', 'sub-epics')} and ${counted(this.storiesShown.length, 'story', 'stories')}`
+  }
+
+  // The ids of every sub-epic and story the epic holds, at any depth.
+  get idsWithin(): ReadonlySet<string> {
+    return new Set([...this.epicsWithin, ...this.storiesShown].map(node => node.id))
   }
 
   // Every epic nested under this one, at any depth.

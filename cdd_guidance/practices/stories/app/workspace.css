@@ -1344,6 +1344,8 @@ body {
 }
 .col-resize:hover { background: var(--accent-dim2); }
 .fold-btn { font-size: var(--text-xs); }
+/* What a folded epic or sub-epic holds, under its name, so folding never looks like its content was deleted. */
+.folded-holds { display: block; font-size: var(--text-xs); opacity: 0.7; white-space: nowrap; }
 .epic-lane.sized, .sub-epic-lane.sized { overflow: hidden; }
 /* A story that does not fit its column is cut off, and adds nothing to the column's width when titles are hugged. */
 /* The story width box in the header: its label beside a box wide enough for a few digits. */

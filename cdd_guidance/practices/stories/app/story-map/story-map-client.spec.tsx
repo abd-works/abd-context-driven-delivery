@@ -1679,7 +1679,8 @@ describe('a sub-epic holding sub-epics on the page', () => {
     const [start, span] = element.style.gridColumn.split('/').map(part => Number.parseInt(part.replace('span', '')))
     return { row: Number(element.style.gridRow), start, span: span ?? 1 }
   }
-  const laneOf = (name: string) => placeOf(screen.getByDisplayValue(name).closest('.sub-epic-lane') as HTMLElement)
+  const laneElementOf = (name: string) => screen.getByDisplayValue(name).closest('.sub-epic-lane') as HTMLElement
+  const laneOf = (name: string) => placeOf(laneElementOf(name))
   const cardOf = (name: string) => placeOf(screen.getAllByText(name)[0]!.closest('.story-cell') as HTMLElement)
   const opened = async () => { await openedPage({ '/show': NESTED }, CHAT) }
 
@@ -1705,11 +1706,54 @@ describe('a sub-epic holding sub-epics on the page', () => {
       expect([screen.queryAllByDisplayValue(OPEN), screen.queryAllByText('Trace Story Through Artifacts')]).toEqual([[], []])
     })
 
+    // Card a3080f5741ea: a folded lane says what it holds, so folding never looks like its content was deleted.
+    it('should say how many sub-epics and stories it holds', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: `Fold sub-epic ${STEER}` }))
+      expect(laneElementOf(STEER).textContent).toContain('2 sub-epics and 3 stories')
+    })
+
     it('should show its sub-epics and their stories again once unfolded', async () => {
       await opened()
       fireEvent.click(screen.getByRole('button', { name: `Fold sub-epic ${STEER}` }))
       fireEvent.click(screen.getByRole('button', { name: `Unfold sub-epic ${STEER}` }))
       expect([screen.getAllByDisplayValue(OPEN).length, screen.getAllByText('Trace Story Through Artifacts').length]).toEqual([1, 1])
+    })
+  })
+
+  // Card a3080f5741ea: a node the map moves or adds into a folded lane, by a tool or another page, unfolds that lane and
+  // every folded lane above it, so it never vanishes from view as if deleted.
+  describe('folded when the map next answers with a story moved into it', () => {
+    const MOVED_INTO_OPEN: StoryMapData = { ...NESTED, epics: [{ ...NESTED.epics[0]!, epics: [{ ...NESTED.epics[0]!.epics[0]!, epics: [
+      { ...NESTED.epics[0]!.epics[0]!.epics[0]!, stories: [...NESTED.epics[0]!.epics[0]!.epics[0]!.stories, story(TRACE_STORY, 'Trace Story Through Artifacts')] },
+      { ...NESTED.epics[0]!.epics[0]!.epics[1]!, stories: [] },
+    ] }] }] }
+    const isFolded = (name: string) => screen.queryByRole('button', { name: `Unfold sub-epic ${name}` }) !== null
+    const foldedThenMoved = async (...folding: string[]) => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      const answers: Record<string, unknown> = { '/show': NESTED }
+      vi.stubGlobal('fetch', serverAnswering(answers))
+      render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+      await screen.findAllByText('Trace Story Through Artifacts')
+      for (const name of folding) fireEvent.click(screen.getByRole('button', { name: `Fold sub-epic ${name}` }))
+      answers['/show'] = MOVED_INTO_OPEN
+      await act(async () => { await vi.advanceTimersByTimeAsync(2_100) })
+    }
+    afterEach(() => { vi.useRealTimers() })
+
+    it('should unfold the sub-epic the story lands in', async () => {
+      await foldedThenMoved(OPEN)
+      expect([isFolded(OPEN), screen.getAllByText('Trace Story Through Artifacts').length]).toEqual([false, 1])
+    })
+
+    it('should unfold the folded sub-epics above it too', async () => {
+      await foldedThenMoved(OPEN, STEER)
+      expect([isFolded(STEER), isFolded(OPEN)]).toEqual([false, false])
+    })
+
+    it('should leave folded a sub-epic that gained nothing', async () => {
+      await foldedThenMoved(CLOSE)
+      expect(isFolded(CLOSE)).toBe(true)
     })
   })
 
