@@ -112,6 +112,17 @@ SPACED_MAP = """# (E) Move Work Forward From Chat Bar <!-- id:ep-mwfcb1 -->
 
 ### (S) Person --> Trace Story Through Artifacts <!-- id:st-tsta01 -->
 """
+# The spaced checkout-flow story map with two sub-epics of one name after its first, each with its own identity, as the
+# Story UI adds them.
+TWIN_SUB_EPICS_MAP = SPACED_MAP + """
+## (E) ew <!-- id:ep-ew0001 -->
+
+## (E) ew <!-- id:ep-ew0002 -->
+"""
+# The spaced checkout-flow story map with its last story written twice, each with its own identity.
+TWIN_STORIES_MAP = SPACED_MAP + """
+### (S) Person --> Trace Story Through Artifacts <!-- id:st-tsta02 -->
+"""
 # A thin slice of the checkout-flow story map, laid out as this repository's thin slice is.
 THIN_SLICE = """# Thin slicing
 
@@ -1207,6 +1218,39 @@ with description("a story map edited through its tools") as self:
 
         with it("should write the copy with an identity of its own"):
             expect(_identity_of(self.written, "Pay By Card Copy")).not_to(equal(self.identity))
+
+    # Card 4e8b08c5fa71 (Sparky): two sub-epics of one name added from the Story UI under one epic, as two "ew" were
+    # under Customize Board. The graph knows each by its identity mark, so both are read and an edit saves both.
+    with context("holding two sibling sub-epics of one name, each with its own identity, shown"):
+        with before.all:
+            self.project = StoryMapProject(TWIN_SUB_EPICS_MAP)
+            self.shown = self.project.call("story-map.show", file=MAP_FILE)
+
+        with it("should show both sub-epics, each with its own identity"):
+            twins = [sub["identity"] for sub in self.shown["epics"][0]["epics"] if sub["name"] == "ew"]
+            expect(twins).to(equal(["ep-ew0001", "ep-ew0002"]))
+
+    with context("holding two sibling sub-epics of one name, a story beside them renamed"):
+        with before.all:
+            self.project = StoryMapProject(TWIN_SUB_EPICS_MAP)
+            trace = self.project.named("Trace Story Through Artifacts")
+            self.refused = _failure(lambda: self.project.call("story.rename", **trace, name="Trace A Story"))
+            self.written = self.project.text(MAP_FILE)
+
+        with it("should save the rename"):
+            expect(self.refused).to(equal(None))
+
+        with it("should keep both sub-epics in the file"):
+            expect(_lines_starting(self.written, "## (E) ew <!-- id:ep-ew")).to(equal(2))
+
+    with context("holding two sibling stories of one name, each with its own identity, shown"):
+        with before.all:
+            self.project = StoryMapProject(TWIN_STORIES_MAP)
+            self.shown = self.project.call("story-map.show", file=MAP_FILE)
+
+        with it("should show both stories, each with its own identity"):
+            twins = [story["identity"] for story in self.shown["epics"][0]["epics"][0]["stories"] if story["name"] == "Trace Story Through Artifacts"]
+            expect(twins).to(equal(["st-tsta01", "st-tsta02"]))
 
     # Card e605f0e0bcc3: an edit changes the knowledge graph's nodes, and the save writes every file holding a changed
     # node. Scout-6 (94024ddb31e4): a story's name across the story map and its scenarios file.
