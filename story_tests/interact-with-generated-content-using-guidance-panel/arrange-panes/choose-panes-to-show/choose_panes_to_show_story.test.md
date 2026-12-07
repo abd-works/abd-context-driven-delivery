@@ -64,8 +64,8 @@ In every scenario, the project is *abd-cdd*, its open [session](../../../../spac
 
 #### Scenario Outline: Turn on the panes that show a practice <!-- id:sc-vun5ms -->
 
-*Given* ${practice} is off and every pane is off <!-- id:st-77sbb8 -->
-*When* the Person turns ${practice} on in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) <!-- id:st-go1i1m -->
+*Given* the session saved ${practice} disabled, and every pane is off <!-- id:st-77sbb8 -->
+*When* the Person enables ${practice} in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) <!-- id:st-go1i1m -->
 *Then* ${panes on} turn on <!-- id:st-lpsq44 -->
 *And* their switches show ${practice}'s colour <!-- id:st-sfanz6 -->
 
@@ -80,22 +80,22 @@ In every scenario, the project is *abd-cdd*, its open [session](../../../../spac
 
 #### Scenario: Keep a pane another practice still shows <!-- id:sc-ximv5n -->
 
-*Given* Clean Engineering and DDD are both on, and the Knowledge Graph app is on <!-- id:st-ziq4oy -->
-*When* the Person turns DDD off <!-- id:st-xoald7 -->
+*Given* the session saved Clean Engineering and DDD both enabled, and the Knowledge Graph app is on <!-- id:st-ziq4oy -->
+*When* the Person disables DDD <!-- id:st-xoald7 -->
 *Then* the Knowledge Graph app stays on, as Clean Engineering still shows in it <!-- id:st-sx72zx -->
 
 
 #### Scenario: Keep a pane the person turned on by hand <!-- id:sc-dczqot -->
 
-*Given* Stories is off, and the Person turned the Story UI on with its switch <!-- id:st-srh9ta -->
-*When* the Person turns Stories on and then off again <!-- id:st-x5bltm -->
+*Given* the session saved Stories disabled, and the Person turned the Story UI on with its switch <!-- id:st-srh9ta -->
+*When* the Person enables Stories and then disables it again <!-- id:st-x5bltm -->
 *Then* the Story UI stays on <!-- id:st-93trls -->
 
 
 #### Scenario: Leave the panes that show every practice alone <!-- id:sc-nfgyvs -->
 
 *Given* the board is on and the File Explorer is off <!-- id:st-b5kgm2 -->
-*When* the Person turns Stories off <!-- id:st-sgwfgr -->
+*When* the Person disables Stories <!-- id:st-sgwfgr -->
 *Then* the board stays on and the File Explorer stays off <!-- id:st-ckjoog -->
 
 
