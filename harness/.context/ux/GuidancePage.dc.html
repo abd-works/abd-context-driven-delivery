@@ -35,7 +35,6 @@ button{font:inherit;cursor:pointer}
 <sc-for list="{{practices}}" as="practice" hint-placeholder-count="5">
 <button type="button" onClick="{{practice.flip}}" onDoubleClick="{{practice.toggle}}" title="{{practice.tip}}" style="{{practice.style}}">{{practice.mark}} {{practice.name}}</button>
 </sc-for>
-<span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #6B6B78">click turns an enabled practice on or off · double-click enables or disables it</span>
 </div>
 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
 <span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: #9B9BA8">PANES</span>
@@ -53,7 +52,6 @@ button{font:inherit;cursor:pointer}
 <span style="flex-grow: 1; background: #0B0B0B; border: 1px solid #2A2A2A; border-radius: 3px; padding: 3px 8px; color: #6B6B78">Ask the graph-fixes chat…</span>
 <span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #9B9BA8">{{notice}}</span>
 </div>
-<div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #6B6B78">Faked on this page, held in its own state: the pane layout (PaneLayout), the change notices each pane is told (a filter, a selection, an edit to the graph), the selection (Session.select), the practice switches (PracticeSessionOutput.enable), the stage. Repo, session, chat and server health are fixed text.</div>
 </div>
 
 <!-- PanesView: every pane on, left to right -->
