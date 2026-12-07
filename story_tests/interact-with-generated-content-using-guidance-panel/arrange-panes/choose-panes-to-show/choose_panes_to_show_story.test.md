@@ -35,10 +35,9 @@ The panel turns each pane on or off, by hand or with the practices it shows, and
 
 #### [session](../../../../space/session/.context/session-model.md#session)
 
-| session | example | repo | stage | practices enabled | practices disabled | version |
-| --- | --- | --- | --- | --- | --- | --- |
-| session | at version 41 | abd-cdd | Specification | Stories, Clean Engineering | UX, DDD, BDD | 41 | <!-- id:ex-nk4eyp -->
-| session | at version 42 | abd-cdd | Specification | Stories, Clean Engineering | UX, DDD, BDD | 42 | <!-- id:ex-7rnpa5 -->
+| session | example | repo | stage | practices enabled | practices disabled |
+| --- | --- | --- | --- | --- | --- |
+| session | filtered to Discovery | abd-cdd | Discovery | Stories, Clean Engineering | UX, DDD, BDD | <!-- id:ex-nk4eyp -->
 
 #### [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout)
 
@@ -48,6 +47,7 @@ The panel turns each pane on or off, by hand or with the practices it shows, and
 | pane layout | every pane off | none | board, Story UI, Knowledge Graph app, File Explorer, Content Viewer, Story Explorer | none | none | none | <!-- id:ex-fdnx2p -->
 | pane layout | board and graph | board 0.5, Knowledge Graph app 0.5 | Story UI, File Explorer, Content Viewer, Story Explorer | none | none | none | <!-- id:ex-4n8l3y -->
 | pane layout | Story UI on by hand | Story UI 1.0, turned on with its switch | board, Knowledge Graph app, File Explorer, Content Viewer, Story Explorer | none | none | none | <!-- id:ex-dk4vc3 -->
+| pane layout | graph leads the board | board 0.5, Knowledge Graph app 0.5 | Story UI, File Explorer, Content Viewer, Story Explorer | none | Knowledge Graph app | board | <!-- id:ex-x7nbz0 -->
 
 ### Behaviors
 
@@ -95,19 +95,29 @@ The panel turns each pane on or off, by hand or with the practices it shows, and
 
 ## Story: Notify Panes Of Change <!-- id:st-93pub5 -->
 
+Three changes reach the panes: a filter, a selection, and an edit to the graph.
 
-#### Scenario: Tell every pane when the guidance changes <!-- id:sc-ss6307 -->
 
-*Given* the [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [board and graph](#ex-4n8l3y) has the board and the Knowledge Graph app on, and the guidance page drew the [session](../../../../space/session/.context/session-model.md#session) [at version 41](#ex-nk4eyp) <!-- id:st-arr9hj -->
+#### Scenario: Tell every pane when a filter changes <!-- id:sc-ss6307 -->
+
+*Given* the [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [board and graph](#ex-4n8l3y) has the board and the Knowledge Graph app on, and the [session](../../../../space/session/.context/session-model.md#session) [filtered to Discovery](#ex-nk4eyp) shows only Discovery work <!-- id:st-arr9hj -->
 *When* the Person chooses the Specification stage in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) <!-- id:st-etumn2 -->
-*Then* the [session](../../../../space/session/.context/session-model.md#session)'s version moves to 42 <!-- id:st-58kuo4 -->
-*And* the board and the Knowledge Graph app are each told once that it changed, and read again what they show <!-- id:st-x9ojvv -->
+*Then* the board and the Knowledge Graph app are each told once that the filter changed <!-- id:st-x9ojvv -->
+*And* each shows only Specification work <!-- id:st-58kuo4 -->
 *But* nothing else passes between the panes <!-- id:st-bcaxtt -->
 
 
-#### Scenario: Never draw an answer older than the one drawn <!-- id:sc-45nn6k -->
+#### Scenario: Tell the following panes when the parent selects <!-- id:sc-kn2haq -->
 
-*Given* the guidance page drew the [session](../../../../space/session/.context/session-model.md#session) [at version 42](#ex-7rnpa5) <!-- id:st-vms8y1 -->
-*When* an answer for version 41 arrives late <!-- id:st-fzuoz3 -->
-*Then* the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage) keeps what version 42 showed <!-- id:st-bkyvyg -->
+*Given* the [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [graph leads the board](#ex-x7nbz0) has the Knowledge Graph app as the parent and the board following it <!-- id:st-s637m3 -->
+*When* the Person selects the story Toggle Formats in the Knowledge Graph app <!-- id:st-d4e81j -->
+*Then* the board is told once that the selection changed <!-- id:st-n0y79p -->
+*And* it marks the ticket graph-fixes, whose scope holds Toggle Formats <!-- id:st-avuoz1 -->
 
+
+#### Scenario: Tell every pane when the graph is edited <!-- id:sc-rqi2bm -->
+
+*Given* the [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [three panes on](#ex-ox8aq1) has the board, the Story UI and the Knowledge Graph app on, and the Story UI and the Knowledge Graph app show the story Toggle Formats <!-- id:st-afln14 -->
+*When* the story Toggle Formats is renamed Choose Formats To Show in the story map <!-- id:st-8lfkin -->
+*Then* the board, the Story UI and the Knowledge Graph app are each told once that the graph changed <!-- id:st-j76vyg -->
+*And* the Story UI and the Knowledge Graph app show Choose Formats To Show <!-- id:st-5if4t3 -->

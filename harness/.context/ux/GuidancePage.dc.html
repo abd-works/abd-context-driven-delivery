@@ -28,7 +28,6 @@ button{font:inherit;cursor:pointer}
 <button type="button" onClick="{{stage.pick}}" style="{{stage.style}}">{{stage.name}}</button>
 </sc-for>
 <span style="flex-grow: 1"></span>
-<span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #9B9BA8">session version {{version}}</span>
 <span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #5BD08A">● server healthy · cdd 1.2.0</span>
 </div>
 <div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
@@ -54,7 +53,7 @@ button{font:inherit;cursor:pointer}
 <span style="flex-grow: 1; background: #0B0B0B; border: 1px solid #2A2A2A; border-radius: 3px; padding: 3px 8px; color: #6B6B78">Ask the graph-fixes chat…</span>
 <span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #9B9BA8">{{notice}}</span>
 </div>
-<div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #6B6B78">Faked on this page, held in its own state: the pane layout (PaneLayout), the session version and its change notices (Session.after), the selection (Session.select), the practice switches (PracticeSessionOutput.enable), the stage. Repo, session, chat and server health are fixed text.</div>
+<div style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #6B6B78">Faked on this page, held in its own state: the pane layout (PaneLayout), the change notices each pane is told (a filter, a selection, an edit to the graph), the selection (Session.select), the practice switches (PracticeSessionOutput.enable), the stage. Repo, session, chat and server health are fixed text.</div>
 </div>
 
 <!-- PanesView: every pane on, left to right -->
@@ -156,10 +155,15 @@ const PLAYS = {
   'Turn on no practice with a pane that shows every practice': {
     given: s => ({ panes: only(s.panes, []), practices: Object.assign({}, s.practices, { Stories: false }) }),
     act: s => ({ panes: set(s.panes, 'files', { on: true }) }) },
-  'Tell every pane when the guidance changes': {
-    given: s => ({ stage: 'Discovery', panes: only(s.panes, ['board', 'kg']), version: 41 }),
-    act: s => ({ stage: 'Specification', version: 42, told: true }) },
-  'Never draw an answer older than the one drawn': { given: () => ({ version: 42 }), act: () => ({ notice: 'an answer for session version 41 arrived late and was not drawn; the page keeps version 42' }) },
+  'Tell every pane when a filter changes': {
+    given: s => ({ stage: 'Discovery', panes: only(s.panes, ['board', 'kg']) }),
+    act: () => ({ stage: 'Specification', why: 'the filter changed' }) },
+  'Tell the following panes when the parent selects': {
+    given: s => ({ selection: 'Toggle Stages', panes: set(set(only(s.panes, ['board', 'kg']), 'kg', { parent: true }), 'board', { synced: true, width: 0.5 }) }),
+    act: () => ({ selection: 'Toggle Formats', why: 'the selection changed', toldOnly: ['board'] }) },
+  'Tell every pane when the graph is edited': {
+    given: s => ({ selection: 'Toggle Formats', panes: only(s.panes, ['board', 'story-ui', 'kg']) }),
+    act: () => ({ renamed: true, why: 'the graph changed' }) },
   'Make a pane the parent': {
     given: s => ({ panes: set(set(s.panes, 'kg', { parent: false }), 'board', { parent: true }) }),
     act: s => ({ panes: set(set(s.panes, 'board', { parent: false }), 'kg', { parent: true }) }) },
@@ -220,18 +224,17 @@ class Component extends DCLogic {
     if (play.given) s = Object.assign(s, play.given(s));
     if (this.props.acted && play.act) {
       s = Object.assign(s, play.act(s));
-      s.panes = s.panes.map(p => (p.on ? Object.assign({}, p, { changed: s.version + (s.told ? 0 : 1) }) : p));
-      if (!s.told) s.version += 1;
-      if (!s.notice) s.notice = 'session version ' + s.version + ' · every pane on told once';
+      const why = s.why || 'the layout changed';
+      s.panes = s.panes.map(p => (p.on && (!s.toldOnly || s.toldOnly.includes(p.kind)) ? Object.assign({}, p, { told: why }) : p));
+      if (!s.notice) s.notice = why + ' · ' + (s.toldOnly ? 'the following panes' : 'every pane on') + ' told once';
     }
     this.setState(s);
   }
 
   // Session.changed: the one notice; every pane on is told once and reads again
   changed(next, note) {
-    const version = this.state.version + 1;
-    const panes = (next.panes || this.state.panes).map(p => p.on ? { ...p, changed: version } : p);
-    this.setState({ ...next, panes, version, notice: 'session version ' + version + ' · ' + note + ' · every pane on told once' });
+    const panes = (next.panes || this.state.panes).map(p => p.on ? { ...p, told: note } : p);
+    this.setState({ ...next, panes, notice: note + ' · every pane on told once' });
   }
   update(kind, change, note) {
     this.changed({ panes: this.state.panes.map(p => p.kind === kind ? { ...p, ...change } : p) }, note);
@@ -305,7 +308,9 @@ class Component extends DCLogic {
   select(label, fromKind) {
     const pane = this.state.panes.find(p => p.kind === fromKind);
     if (!pane.parent) return;
-    this.changed({ selection: label }, 'Session.select ' + label);
+    // Session.select: only the panes following the parent are told
+    const panes = this.state.panes.map(p => (p.on && p.synced && !p.parent ? { ...p, told: 'the selection changed' } : p));
+    this.setState({ selection: label, panes, notice: 'the selection changed · the following panes told once' });
   }
 
   renderVals() {
@@ -346,14 +351,14 @@ class Component extends DCLogic {
         right: () => this.move(p.kind, 1),
         close: () => this.turn(p.kind),
         items: (p.parent
-          ? STORIES.map(label => ({ label: (label === shown ? '● ' : '○ ') + 'select ' + label, pick: () => this.select(label, p.kind),
+          ? STORIES.map(label => ({ label: (label === shown ? '● ' : '○ ') + 'select ' + (s.renamed && label === 'Toggle Formats' ? 'Choose Formats To Show' : label), pick: () => this.select(label, p.kind),
               style: line + 'cursor: pointer; background: ' + (label === shown ? 'rgba(229,83,26,0.22)' : '#1B1B20') + '; color: #E8E8ED; border: 1px solid ' + (label === shown ? '#E5531A' : '#2A2A2A') + ';' }))
           : []).concat((CONTENT[shown] || CONTENT['Toggle Stages'])[p.kind].map((text, i) => ({
-            label: text, pick: () => null,
+            label: s.renamed ? text.replace('Toggle Formats', 'Choose Formats To Show') : text, pick: () => null,
             style: line + 'background: ' + (text.indexOf('▸') >= 0 || (p.kind === 'kg' && i === 0) ? 'rgba(229,83,26,0.12)' : 'transparent') + '; color: ' + (i === 0 ? '#E8E8ED' : '#9B9BA8') + ';' + (i === 0 ? ' font-weight: 600;' : ''),
           }))),
-        changed: p.changed ? 'told: session changed · read version ' + p.changed : 'drawn at session version ' + s.version,
-        changedStyle: 'font-family: JetBrains Mono, monospace; font-size: 10px; color: ' + (p.changed === s.version ? '#5BD08A' : '#6B6B78') + ';',
+        changed: p.told ? 'told once: ' + p.told + ' · read again' : 'not told of a change',
+        changedStyle: 'font-family: JetBrains Mono, monospace; font-size: 10px; color: ' + (p.told ? '#5BD08A' : '#6B6B78') + ';',
       };
     };
     const columns = visible.map((p, i) => {
@@ -373,9 +378,9 @@ class Component extends DCLogic {
     });
     return {
       version: s.version,
-      notice: s.notice || 'the page follows Session.after(version); panes are told “changed” and read again',
+      notice: s.notice || 'a filter, a selection or an edit to the graph tells each pane once; it reads again',
       stages: ['Discovery', 'Specification', 'Implementation', 'Hardening'].map(name => ({
-        name, pick: () => this.changed({ stage: name }, 'stage ' + name),
+        name, pick: () => this.changed({ stage: name }, 'the filter changed'),
         style: chip + (name === s.stage ? 'color: #0B0B0B; background: #E8E8ED; border: 1px solid #E8E8ED; font-weight: 700;' : 'color: #9B9BA8; background: transparent; border: 1px solid #2A2A2A;'),
       })),
       practices: Object.keys(s.practices).map(name => ({

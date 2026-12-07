@@ -1930,7 +1930,7 @@ Turning a pane on turns on the practice it shows: the Story UI and the Story Exp
 
 #### (S:system) Guidance Panel --> Notify Panes Of Change <!-- id:st-93pub5 -->
 
-When the panel or a pane changes what every pane shows, such as the session, a filter or the selection, each open pane is told that it changed and reads it again from CDD; nothing but the notice passes between panes.
+Three changes reach the panes: a filter chosen in the panel, a selection in the parent pane, and an edit to the knowledge graph. Each open pane is told once that one of them changed and reads again what it shows from CDD; nothing but the notice passes between panes (2026-12-07, "the only changes we care about are filtering and selecting and edits to the graph").
 
 # (E) Review Generated Work In File Windows <!-- id:ep-cetvsv -->
 
