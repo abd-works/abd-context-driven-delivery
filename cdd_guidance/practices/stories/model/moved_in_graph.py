@@ -110,6 +110,45 @@ class MovedInGraph:
         self._nodes.root.tree.rebuild()
         return True
 
+    def renamed(self, names: dict[str, str]) -> bool:
+        """Make the rename of each node carrying an identity in names, as the files written for it now name it: every
+        node of that identity, read from any file (the map, a story's scenarios file, the thin slice), called by its new
+        name under a graph id made anew, since the id ends in the name, and the heading sections of each file holding
+        one read again. A rename writes no line more or fewer, so no other node moves; a name that breaks onto another
+        line writes more, which only a read of the files takes. Whether the graph held a node of each identity, no name
+        breaks a line, and no other node already holds the new id, and so took the rename."""
+        if any(len(name.splitlines()) > 1 for name in names.values()):
+            return False
+        held = {identity: self._nodes.nodes_with_identity(identity) for identity in names}
+        if not all(held.values()) or any(self._taken(node, names[identity]) for identity, nodes in held.items() for node in nodes):
+            return False
+        files = set()
+        for identity, nodes in held.items():
+            for node in nodes:
+                self._call(node, names[identity])
+                files.add(node.source.file if node.source is not None else "")
+        for file in files - {""}:
+            self._read_sections_of(file)
+        self._nodes.root.tree.rebuild()
+        return True
+
+    def _taken(self, node: Node, name: str) -> bool:
+        """Whether another node already holds the id node takes once called name."""
+        held = self._nodes.node(self._renamed_id(node, name))
+        return held is not None and held is not node
+
+    def _call(self, node: Node, name: str) -> None:
+        """Call node name, under the graph id that name gives it, and forget what rules said of its old name."""
+        self._nodes.release(node)
+        node.node_id, node.name = self._renamed_id(node, name), name
+        self._nodes.hold(node)
+        node.forget_rules()
+
+    def _renamed_id(self, node: Node, name: str) -> str:
+        """node's graph id once called name: a story map node's id ends in its name, which name takes the place of."""
+        ending = f":{node.name}"
+        return node.node_id[: -len(ending)] + f":{name}" if node.node_id.endswith(ending) else node.node_id
+
     def _parent_node(self, read: StoryMap, made: StoryNode, parent: str | None) -> Node | None:
         """The node made goes under: the one the node written just before it among its siblings is under, since a
         sub-epic whose stories are read from a scenarios file is recorded as the node of that file's folder; else the
@@ -130,8 +169,13 @@ class MovedInGraph:
         below = [edge.child for edge in self._nodes.edge_index.from_parent(_MOVED_KINDS[1], held) if edge.child is not node and edge.child.source is not None and edge.child.source.start_line > node.source.start_line]
         if below:
             self._nodes.edge_index.move_before(_MOVED_KINDS[1], node, min(below, key=lambda each: each.source.start_line))
-        if held.has_fact(_SECTIONS_FACT):
-            text = (Path(self._nodes.source_root) / self._file).read_text(encoding="utf-8")
+        self._read_sections_of(self._file)
+
+    def _read_sections_of(self, file: str) -> None:
+        """Keep the heading sections of the File node of file as the file now reads, as a read of the file would."""
+        held = self._nodes.file_node(file)
+        if held is not None and held.has_fact(_SECTIONS_FACT):
+            text = (Path(self._nodes.source_root) / file).read_text(encoding="utf-8")
             held.data[_SECTIONS_FACT] = [list(section) for section in MarkdownText(text).sections()]
 
     def _read_here_under(self, node: Node) -> list[Node]:

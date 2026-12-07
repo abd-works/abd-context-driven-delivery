@@ -275,13 +275,31 @@ class OpenedStoryMap:
             try:
                 for opened in holding:
                     opened._written(self._story_map if opened is self else opened._shown_with(changes), changes, written)
-                self._session.session_graph.read_again(written.paths)
-                for opened in holding:
-                    opened._refuse_unless_read_back()
+                self._read_saved(written, changes, holding)
             except StoryMapEditRefused:
                 written.put_back()
                 raise
             return self.shown()
+
+    def _read_saved(self, written: FilesWritten, changes: NodeChanges, holding: list[OpenedStoryMap]) -> None:
+        """Have the session's knowledge graph hold the files a save wrote, each of holding refused unless it reads them
+        back as edited. An edit that only renamed nodes is taken on the nodes the graph holds (*MovedInGraph*
+        ``renamed``), since reading the map again reads every story file with it, which on a real map takes most of a
+        minute; the files are read again when the graph cannot take it there or does not then read the edit back."""
+        edited = [(opened, opened._story_map) for opened in holding]
+        graph = self._session.session_graph
+        renamed_only = bool(changes.renamed) and changes.changed == set(changes.renamed)
+        if renamed_only and graph.changed_in_place(written.paths, lambda: MovedInGraph(self._stories.reading.in_graph, self._file_in_graph, MovedLines(self._text_now())).renamed(changes.renamed)):
+            try:
+                for opened in holding:
+                    opened._refuse_unless_read_back()
+                return
+            except StoryMapEditRefused:
+                for opened, story_map in edited:
+                    opened._story_map = story_map
+        graph.read_again(written.paths)
+        for opened in holding:
+            opened._refuse_unless_read_back()
 
     def save_moved(self, moved: StoryNode, before: StoryNode) -> StoryMap:
         """Save the move of moved to just before before, made on the map last shown, by moving the lines moved is written
@@ -316,9 +334,8 @@ class OpenedStoryMap:
         made in the file: change made on the nodes it read from this file (*MovedInGraph*), or, when it cannot make it
         there or the map it then shows does not read back as edited, the files read again; refused when even that does
         not read the edit back."""
-        file = self._path.relative_to(Path(self._stories.reading.in_graph.source_root).resolve()).as_posix()
         graph, edited = self._session.session_graph, self._story_map
-        in_place = graph.changed_in_place(written.paths, lambda: change(MovedInGraph(self._stories.reading.in_graph, file, lines)))
+        in_place = graph.changed_in_place(written.paths, lambda: change(MovedInGraph(self._stories.reading.in_graph, self._file_in_graph, lines)))
         if in_place:
             try:
                 self._refuse_unless_read_back()
@@ -327,6 +344,11 @@ class OpenedStoryMap:
                 self._story_map = edited
         graph.read_again(written.paths)
         self._refuse_unless_read_back()
+
+    @property
+    def _file_in_graph(self) -> str:
+        """The file as the session's knowledge graph names it: a path from the Stories practice's source root."""
+        return self._path.relative_to(Path(self._stories.reading.in_graph.source_root).resolve()).as_posix()
 
     def save_removed(self, removed: StoryNode) -> StoryMap:
         """Save the removal of removed, and every node under it, made on the map last shown, by taking out the lines it

@@ -1321,6 +1321,86 @@ with description("a story map edited through its tools") as self:
                 removed, added = _changed(self.project.written, self.project.text(MAP_FILE))
                 expect(([line for line in removed if line.startswith("#")][:2], added)).to(equal((["### (E) Integrate Practice Content Editor Apps In Chat Bar", "#### (S) Person --> Open Story UI Side Panel From Chat Bar"], [])))
 
+        # Card c2d99a0ce156: a rename on this repository's map went through the whole save, about 25 s; it now writes
+        # only the heading lines that name the node, in the map and each file beside it, and the graph takes the new
+        # name on its nodes.
+        with context("with a story renamed that an increment delivers"):
+            with before.all:
+                self.project = _snapshot_project()
+                self.project.copy(CHAT_BAR_SCENARIOS, SCENARIO_FILE)
+                self.project.call("story-map.give_identities", file=SCENARIO_FILE)
+                self.scenarios = self.project.text(SCENARIO_FILE)
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.renaming = _failure(lambda: setattr(self, "shown", self.project.call("story.rename", **self.project.named("Open Story UI Side Panel From Chat Bar"), name="Open Story UI Beside The Chat")))
+
+            with it("should save the rename"):
+                _again(self.renaming)
+
+            with it("should take the new name onto the knowledge graph without reading the map's files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should change only the story's heading on the map"):
+                removed, added = _changed(self.project.written, self.project.text(MAP_FILE))
+                expect(([re.sub(r" <!-- id:\S+ -->", "", line) for line in removed], [re.sub(r" <!-- id:\S+ -->", "", line) for line in added])).to(equal((["#### (S) Person --> Open Story UI Side Panel From Chat Bar"], ["#### (S) Person --> Open Story UI Beside The Chat"])))
+
+            with it("should keep the story's identity on its heading"):
+                expect(_identity_on(self.project.text(MAP_FILE), "Open Story UI Beside The Chat")).to(equal(_identity_on(self.project.written, "Open Story UI Side Panel From Chat Bar")))
+
+            with it("should change only the story's line in the thin slice"):
+                expect(_changed(self.project.sliced, self.project.text(THIN_SLICE_FILE))).to(equal((["- *Open Story UI Side Panel From Chat Bar*"], ["- *Open Story UI Beside The Chat*"])))
+
+            with it("should change only the story's heading in its scenarios file"):
+                removed, added = _changed(self.scenarios, self.project.text(SCENARIO_FILE))
+                expect(([re.sub(r" <!-- id:\S+ -->", "", line) for line in removed], [re.sub(r" <!-- id:\S+ -->", "", line) for line in added])).to(equal((["## Story: Open Story UI Side Panel From Chat Bar"], ["## Story: Open Story UI Beside The Chat"])))
+
+            with it("should answer the map with the story renamed"):
+                expect(self.project.story_at(self.shown, "Open Story UI Beside The Chat")["identity"]).to(equal(_identity_on(self.project.written, "Open Story UI Side Panel From Chat Bar")))
+
+        with context("with a sub-epic renamed, its scenarios file beside it"):
+            with before.all:
+                self.project = _snapshot_project()
+                self.project.copy(CHAT_BAR_SCENARIOS, SCENARIO_FILE)
+                self.project.call("story-map.give_identities", file=SCENARIO_FILE)
+                self.scenarios = self.project.text(SCENARIO_FILE)
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.renaming = _failure(lambda: setattr(self, "shown", self.project.call("epic.rename", **self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), name="Open Editor Apps In Chat Bar")))
+
+            with it("should save the rename"):
+                _again(self.renaming)
+
+            with it("should take the new name onto the knowledge graph without reading the map's files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should change only the sub-epic's heading on the map"):
+                removed, added = _changed(self.project.written, self.project.text(MAP_FILE))
+                expect(([re.sub(r" <!-- id:\S+ -->", "", line) for line in removed], [re.sub(r" <!-- id:\S+ -->", "", line) for line in added])).to(equal((["### (E) Integrate Practice Content Editor Apps In Chat Bar"], ["### (E) Open Editor Apps In Chat Bar"])))
+
+            with it("should change only the sub-epic's heading in its scenarios file"):
+                removed, added = _changed(self.scenarios, self.project.text(SCENARIO_FILE))
+                expect(([re.sub(r" <!-- id:\S+ -->", "", line) for line in removed], [re.sub(r" <!-- id:\S+ -->", "", line) for line in added])).to(equal((["# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar"], ["# Sub-epic: Open Editor Apps In Chat Bar"])))
+
+            with it("should answer the map with the sub-epic renamed"):
+                expect(_part_named(self.shown, "Open Editor Apps In Chat Bar")["identity"]).to(equal(_identity_on(self.project.written, "Integrate Practice Content Editor Apps In Chat Bar")))
+
+        with context("with an epic renamed"):
+            with before.all:
+                self.project = _snapshot_project()
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.renaming = _failure(lambda: setattr(self, "shown", self.project.call("epic.rename", **self.project.named("Move Work Forward From Chat Bar"), name="Advance Work From Chat Bar")))
+
+            with it("should save the rename"):
+                _again(self.renaming)
+
+            with it("should take the new name onto the knowledge graph without reading the map's files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should change only the epic's heading on the map"):
+                removed, added = _changed(self.project.written, self.project.text(MAP_FILE))
+                expect(([re.sub(r" <!-- id:\S+ -->", "", line) for line in removed], [re.sub(r" <!-- id:\S+ -->", "", line) for line in added])).to(equal((["# (E) Move Work Forward From Chat Bar"], ["# (E) Advance Work From Chat Bar"])))
+
+            with it("should answer the map with the epic renamed"):
+                expect(_part_named(self.shown, "Advance Work From Chat Bar")["identity"]).to(equal(_identity_on(self.project.written, "Move Work Forward From Chat Bar")))
+
     # Scout-9 (ee30a80e12d4): a renamed story whose heading is a link keeps the link.
     with context("whose story heading is a link, renamed"):
         with before.all:
