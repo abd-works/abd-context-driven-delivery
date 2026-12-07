@@ -39,8 +39,9 @@ class GraphStoryParts:
         """part, made from node and kept with it, carrying node's identity and saying the description node keeps, and a
         story the notes and front matter its node keeps."""
         part.description_text = str(node.facts.get(_DESCRIPTION_FACT) or "")
-        # The part is the node in another shape, so it carries the identity every format writes the node with.
-        part.identity = node.identity
+        # The part is the node in another shape, so it carries the identity every format writes the node with, and the
+        # node's id, which a view drawn from the part, such as the story explorer, names the node by.
+        part.identity, part.node_id = node.identity, node.node_id
         if isinstance(part, Story):
             part.notes = str(node.facts.get(_NOTES_FACT) or "")
             part.term_targets = dict(node.facts.get(_TERM_TARGETS_FACT) or {})

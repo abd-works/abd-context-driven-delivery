@@ -383,7 +383,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
             if image and not any(group["i"] for group in groups):
                 groups[0]["i"] = [f"../{image}"]
         background = scenario in story.backgrounds
-        entry = {"n": "Background" if background else scenario.name, "b": background, "p": prototype, "t": groups,
+        entry = {"n": "Background" if background else scenario.name, "id": scenario.node_id, "b": background, "p": prototype, "t": groups,
                  "f": self.sources.get(source_key(story, scenario), "")}
         rows = _outline_rows(scenario, groups)
         if rows:

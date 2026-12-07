@@ -1,9 +1,17 @@
 """The walk of a story canvas's screens, without rendering: the values a step names, whether a screen's text shows
 them, and the report the walk writes."""
 
-from expects import contain, equal, expect
-from mamba import before, context, description, it
+import tempfile
+from pathlib import Path
 
+from expects import contain, equal, expect
+from mamba import after, before, context, description, it
+
+from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step, StepType, Story, StoryMap
+from cdd_guidance.practices.ux.model.claude_design.fixtures.graph_canvas import GraphCanvas
+from cdd_guidance.practices.ux.model.nodes import Screen
+from cdd_guidance.practices.ux.model.ux_map import UxMap
+from harness.design_canvas.versions import CanvasVersions
 from cdd_guidance.practices.ux.model.claude_design.canvas_explorer import ExplorerScenario, PlayedScenario
 from cdd_guidance.practices.ux.model.claude_design.screen_walk import (
     ScreenWalkReport,
@@ -11,6 +19,7 @@ from cdd_guidance.practices.ux.model.claude_design.screen_walk import (
     StepValues,
     ScreenDifference,
     StillAction,
+    StoryCanvasWalk,
     WalkedStep,
     _checked,
     _still_actions,
@@ -255,3 +264,39 @@ with description("a production view's text beside its prototype's") as self:
         stops = [_Stop(scenario.played()[0], None, index) for _ in (0, 1) for index in range(len(groups))]
         expect([still.step for still in _still_actions(stops, [{"text": text} for text in ("Plan", "Plan", "Kept", "Plan", "Plan", "Plan")])]).to(
             equal(["When the Customer keeps it"]))
+
+
+def _cart_map(epic_name: str) -> StoryMap:
+    """The story Add Line To Cart, under the epic epic_name, holding the scenario View the cart."""
+    story_map = StoryMap()
+    epic = Epic(epic_name, 1)
+    story = Story("Add Line To Cart", 1)
+    scenario = Scenario("View the cart", 1)
+    scenario.steps.append(Step("the Customer views the cart", StepType.WHEN, 1))
+    story.scenarios.append(scenario)
+    epic.stories.append(story)
+    story_map.epics.append(epic)
+    return story_map
+
+
+with description("a walk of an explorer listing a scenario of the same name as one the story map holds, but another node") as self:
+    with before.all:
+        self.folder = tempfile.TemporaryDirectory()
+        version = CanvasVersions(Path(self.folder.name) / "design-canvas").start_next()
+        screen = Screen("Cart", 1)
+        screen.prototype = "cart.dc.html"
+        screen.show_story("Add Line To Cart")
+        ux_map = UxMap.create()
+        ux_map.append_screen(screen)
+        for name, text in GraphCanvas.of(_cart_map("Choose Lines"), ux_map).files().items():
+            (version.folder / name).parent.mkdir(parents=True, exist_ok=True)
+            (version.folder / name).write_text(text, encoding="utf-8")
+        walked = GraphCanvas.of(_cart_map("Review Lines")).canvas()
+        self.report = StoryCanvasWalk(version).walk(walked)
+
+    with after.all:
+        self.folder.cleanup()
+
+    with it("should report the scenario as one the story map holds no node of, never matched by its name"):
+        expect([(step.scenario, step.error) for step in self.report.steps]).to(
+            equal([("View the cart", "the story map holds no node of this scenario")]))
