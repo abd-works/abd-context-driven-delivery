@@ -17,7 +17,7 @@ from harness.markdown.identity_mark import IdentityMark  # noqa: E402
 from cdd_guidance.practices.clean_engineering.model.markdown.markdown_class_model import MarkdownCleanEngineeringModel  # noqa: E402
 
 # Folders whose documents and code are examples, fixtures, templates or work in progress rather than this repository's own.
-_NOT_OWN = {"node_modules", ".venv", "fixtures", "_examples", ".sessions", "templates", "story_tests", "catalog-examples", "dist", "build"}
+_NOT_OWN = {".claude", ".git", "node_modules", ".venv", "fixtures", "_examples", ".sessions", "templates", "story_tests", "catalog-examples", "dist", "build"}
 _CODE_IDENTITY = re.compile(r"(?:#|//)\s*id:([0-9a-z]{2}-[0-9a-z]{6})\s*$")
 _HEADING = re.compile(r"^#{2,6}\s+(.+?)\s*$")
 
