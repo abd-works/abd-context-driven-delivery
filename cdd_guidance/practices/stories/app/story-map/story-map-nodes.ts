@@ -167,6 +167,8 @@ export abstract class StoryNodeOnPage<Tools extends NodeTools = NodeTools> {
   // saved as a move before it and that node's move before this one, as a node moves only before another. A list with
   // no other node is moved into by epic.move_under.
   moveInto(siblings: StoryNodeOnPage[], before?: StoryNodeOnPage): Answer {
+    const at = siblings.findIndex(each => each.id === this.id)
+    if (at >= 0 && siblings[at + 1]?.id === before?.id) return Promise.resolve(this.map)
     if (before) return this.moveBefore(before)
     const last = siblings.filter(each => each.id !== this.id).at(-1)
     if (!last) return Promise.resolve(this.map)

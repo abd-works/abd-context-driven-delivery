@@ -1465,6 +1465,32 @@ describe('an edit on the page that is still saving', () => {
     ['a story taken into an increment', client => client.incrementsOnPage[0]!.deliver(storyNamed(client, 'Close Story UI Side Panel'))],
   ]
 
+  // A drop where the node already is, before the node that already follows it or last where it is already last,
+  // moves nothing.
+  describe('with a story dropped where it already is', () => {
+    const droppedInPlace = (drop: (client: StoryMapClient) => Promise<unknown>) => {
+      const posted: Posted[] = []
+      const client = mapOf(TWO_SUB_EPICS, serverAnswering({}, posted))
+      void drop(client)
+      return { client, posted }
+    }
+
+    it('should keep it where it is, dropped before the story that follows it', () => {
+      const { client } = droppedInPlace(client => storyNamed(client, 'Open Story UI Side Panel From Chat Bar').moveInto(rowsOf(client)[0]!.stories, storyNamed(client, 'Trace Story Through Artifacts')))
+      expect(drawn(client)).toEqual(drawn(mapOf(TWO_SUB_EPICS)))
+    })
+
+    it('should send no move, dropped before the story that follows it', () => {
+      const { posted } = droppedInPlace(client => storyNamed(client, 'Open Story UI Side Panel From Chat Bar').moveInto(rowsOf(client)[0]!.stories, storyNamed(client, 'Trace Story Through Artifacts')))
+      expect(posted).toEqual([])
+    })
+
+    it('should send no move, dropped last where it is already last', () => {
+      const { posted } = droppedInPlace(client => storyNamed(client, 'Trace Story Through Artifacts').moveInto(rowsOf(client)[0]!.stories))
+      expect(posted).toEqual([])
+    })
+  })
+
   for (const [edit, made] of EDITS) {
     describe(`with ${edit}`, () => {
       // The page with the edit made and its save not yet answered, and what it drew the moment the edit was made.

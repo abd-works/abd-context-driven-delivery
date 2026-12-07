@@ -405,7 +405,9 @@ function computeBeforeId(dragOver: React.DragEvent<Element>, ids: string[], targ
   return before ? targetId : (ids[ids.indexOf(targetId) + 1] ?? null);
 }
 
+// The ids with draggedId put before beforeId, else last; before itself is where it already is.
 function insertBeforeId(ids: string[], draggedId: string, beforeId: string | null): string[] {
+  if (beforeId === draggedId && ids.includes(draggedId)) return ids;
   const next = ids.filter((i) => i !== draggedId);
   if (beforeId === null) { next.push(draggedId); return next; }
   const idx = next.indexOf(beforeId);
