@@ -646,9 +646,11 @@ class CleanEngineeringModel(OoadNode, MintedIdentities, FormatAdapter):  # id:cl
         return all(not oclass.properties and not oclass.operations and not oclass.relationships for oclass in classes)
 
     @property
-    def written_parts(self) -> List[OoadClass]:
-        """Every class, the parts its formats write with an identity (``MintedIdentities``)."""
-        return self.every_class()
+    def written_parts(self) -> List[OoadNode]:
+        """Every module, nested modules included, and every class: the parts its formats write with an identity
+        (``MintedIdentities``)."""
+        modules, _places = tree_places(self.modules, lambda module: module.modules)
+        return [*modules, *self.every_class()]
 
     def every_class(self) -> List[OoadClass]:
         """Every class in every module, nested modules included, in module order."""

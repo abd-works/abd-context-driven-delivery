@@ -286,7 +286,7 @@ class MarkdownModule(Module):  # id:cl-2kb1ai
     def _from_model(self) -> str:
         bullets = self._modules_fidelity_lines()
         opening = (self.language if bullets else self.description).strip()
-        lines: List[str] = [f"# {self.name}", ""]
+        lines: List[str] = [IdentityMark(f"# {self.name}").on(self.identity), ""]
         if opening:
             lines.extend([opening, ""])
         lines.extend(bullets)
@@ -336,14 +336,16 @@ class MarkdownModule(Module):  # id:cl-2kb1ai
 
     def _parts_to_write(self, module_level: int) -> list:
         """The heading, lines, and cards as the card document held them, under the module's current name; a heading
-        and the description for a module no card document held."""
+        and the description for a module no card document held. The heading carries the module's identity, so a module
+        renamed or given one since the document was read is written with its own heading."""
+        heading = IdentityMark(f"{'#' * module_level} {self.name}\n").on(self.identity)
         if self._card_parts is None:
-            parts = [f"{'#' * module_level} {self.name}\n", "\n"]
+            parts = [heading, "\n"]
             if self.description:
                 parts.extend([self.description.rstrip("\n") + "\n", "\n"])
             return parts
-        if self.name != self._card_name:
-            return [f"{'#' * module_level} {self.name}\n", *self._card_parts[1:]]
+        if self.name != self._card_name or IdentityMark(self._card_parts[0]).identity != self.identity:
+            return [heading, *self._card_parts[1:]]
         return self._card_parts
 
     def _class_blocks(self, classes_text: str) -> List[str]:
@@ -479,6 +481,7 @@ class CardDocument:  # id:cl-z4afwv
         """The module whose heading is the line at index, with the preamble under its heading."""
         heading = self._lines[index]
         module = MarkdownModule(name=_heading_words(_HEADING.match(heading).group(2)), sequential_order=len(self._model.modules) + 1)
+        module.identity = IdentityMark(heading).identity
         module.start_card(heading)
         self._model.modules.append(module)
         self._parts.append(module)
@@ -533,6 +536,7 @@ class MarkdownCleanEngineeringModel(CleanEngineeringModel):  # id:cl-7iavxf
             if heading is None:
                 continue
             module = MarkdownModule(name=_heading_words(heading.group(1)), sequential_order=len(self.modules) + 1)
+            module.identity = IdentityMark(heading.group(1)).identity
             module.read_body(block.strip()[heading.end():].lstrip("\n"))
             module.keep_text(block.rstrip("\n") + "\n")
             self.modules.append(module)
