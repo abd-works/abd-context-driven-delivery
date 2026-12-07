@@ -51,7 +51,8 @@ The person names one pane as the parent; the panes that follow it show what is s
 *Given* the [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [board leads](#ex-tm7trr) has the board as the parent pane <!-- id:st-oonavm -->
 *When* the Person makes the Knowledge Graph app the parent <!-- id:st-dez8nq -->
 *Then* the Knowledge Graph app is the parent, marked on its title <!-- id:st-60a2jz -->
-*And* the board is a child, and no other pane is marked <!-- id:st-h9pxz7 -->
+*And* the board is a child <!-- id:st-h9pxz7 -->
+*But* no other pane is marked <!-- id:st-z1t9xn -->
 
 
 #### Scenario: Follow the parent's selection <!-- id:sc-07e623 -->
@@ -95,5 +96,6 @@ The person names one pane as the parent; the panes that follow it show what is s
 
 *Given* the [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [no parent](#ex-83gtwd) has no pane as the parent <!-- id:st-y1ldhu -->
 *When* the Person looks at the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) <!-- id:st-hwmcs0 -->
-*Then* Sync all is not offered, and each pane's ◆ Parent is <!-- id:st-uefg3e -->
+*Then* each pane offers its ◆ Parent button <!-- id:st-uefg3e -->
+*But* Sync all is not offered <!-- id:st-junahb -->
 

@@ -117,7 +117,7 @@ The panel turns each pane on or off, by hand or with the practices it shows, and
 *When* the Person chooses the Specification stage in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) <!-- id:st-etumn2 -->
 *Then* the [session](../../../../space/session/.context/session-model.md#session)'s version moves to 42 <!-- id:st-58kuo4 -->
 *And* the board and the Knowledge Graph app are each told once that it changed, and read again what they show <!-- id:st-x9ojvv -->
-*And* nothing else passes between the panes <!-- id:st-bcaxtt -->
+*But* nothing else passes between the panes <!-- id:st-bcaxtt -->
 
 
 #### Scenario: Never draw an answer older than the one drawn <!-- id:sc-45nn6k -->

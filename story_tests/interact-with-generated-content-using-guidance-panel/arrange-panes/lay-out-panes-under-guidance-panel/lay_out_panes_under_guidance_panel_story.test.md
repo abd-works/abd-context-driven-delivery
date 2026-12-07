@@ -62,7 +62,8 @@ Every UI is a pane of the guidance page: the panel is its own pane across the to
 *And* the panel shows the selected repo abd-cdd, its open session graph-fixes and its stage Specification <!-- id:st-xkcfze -->
 *And* it shows Stories and Clean Engineering enabled, and UX, DDD and BDD disabled, as the session saved them <!-- id:st-jglgp9 -->
 *And* it shows the switches of the board, the Story UI and the Knowledge Graph app on, and of the File Explorer, the Content Viewer and the Story Explorer off <!-- id:st-aaialg -->
-*And* the board, the Story UI and the Knowledge Graph app show below the panel, each with no head of its own <!-- id:st-e75pg4 -->
+*And* the board, the Story UI and the Knowledge Graph app show below the panel <!-- id:st-e75pg4 -->
+*But* none of them shows a head of its own <!-- id:st-u8o0kk -->
 
 
 #### Scenario: Keep the panel when every pane is off <!-- id:sc-0qe3fl -->
