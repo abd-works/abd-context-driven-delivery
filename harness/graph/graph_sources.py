@@ -48,14 +48,22 @@ class GraphSources:
         return sorted(found)
 
     def files_of(self, practices: list[str]) -> list[Path]:
-        """Every file the chosen practices keyed practices read under their roots, once each, sorted: the candidate
-        files each may read (``PracticeReading.may_read``), since Stories lists every code file a story test could be
-        written in and reads only the story tests among them. None when no folder is open."""
+        """Every candidate file of the chosen practices keyed practices under their roots, once each, sorted. None when
+        no folder is open."""
         folder = self._graph.scope.folder
         if folder is None:
             return []
-        chosen = [practice for practice in self._graph.practices.chosen if practice.key in practices]
-        return sorted({path for practice in chosen for path in self._candidates_of(practice, folder) if practice.reading.may_read([path])})
+        return sorted({path for practice in self._chosen(practices) for path in self._candidates_of(practice, folder)})
+
+    def read_by(self, practices: list[str], files: list[Path]) -> list[Path]:
+        """Those of files the chosen practices keyed practices may read (``PracticeReading.may_read``): Stories lists
+        every code file a story test could be written in, and reads only the story tests among them. Asked only of
+        files that changed, since asking costs a resolve of the practice's folders for each file."""
+        chosen = self._chosen(practices)
+        return [path for path in files if any(practice.reading.may_read([path]) for practice in chosen)]
+
+    def _chosen(self, practices: list[str]) -> list:
+        return [practice for practice in self._graph.practices.chosen if practice.key in practices]
 
     def _candidates_of(self, practice, folder: Path) -> list[Path]:
         """Every file a full read of practice reads under its root, or folder when it names none."""

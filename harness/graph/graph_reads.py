@@ -327,10 +327,11 @@ class GraphReads:
         reasons = sources.key.differences_from(graph.manifest.graph_key)
         if reasons:
             return GraphRebuilt.from_reasons(reasons)
+        project = graph.manifest.project
         changed = graph.manifest.file_key.changed_among(sources.files_of(practices))
-        if changed:
-            project = graph.manifest.project
-            self._refresh([str(project / name) for name in changed], BuildTask(BuildStep.REFRESH, saves=True, apart=apart))
+        read = sources.read_by(practices, [project / name for name in changed])
+        if read:
+            self._refresh([str(path) for path in read], BuildTask(BuildStep.REFRESH, saves=True, apart=apart))
         return None
 
     def _read_changed(self, check: ManifestCheck, apart: bool) -> None:
