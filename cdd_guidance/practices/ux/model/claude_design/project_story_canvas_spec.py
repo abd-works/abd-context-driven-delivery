@@ -433,6 +433,8 @@ PLACED_SCENARIOS = """# Story: Order Plan
 """
 
 _TWO_PLANS = "Order Plan › Customer orders two plans › "
+# An outline row's own state is kept by the row's node id, never by its name.
+_UNSOLD_ROW = "stories:Example:story_tests/place-order/order-plan/order_plan_story.test.md:a plan no longer sold"
 # The screen opens on the plans; the first order is placed on the plans page, its outcome keeps no state of its own, and
 # the second order's outcome opens the order with its cart. The scenario that names no step keeps no positions.
 PLACED_UX_MAP = {"name": "Shop screens", "screens": [
@@ -444,7 +446,7 @@ PLACED_UX_MAP = {"name": "Shop screens", "screens": [
      "step_states": [{"step": _TWO_PLANS + 'the **Customer** orders the "Ace" plan', "state": {"page": "plans", "sheet": "ace"}},
                      {"step": _TWO_PLANS + 'the order holds the "Ace" and "Atlas" plans', "state": {"page": "order", "cartOpen": True}},
                      {"step": "Order Plan › Customer orders a plan › the cart shows {outcome}", "state": {"page": "order"},
-                      "examples": {"a plan no longer sold": {"page": "plans", "error": "unsold"}}}]},
+                      "examples": {_UNSOLD_ROW: {"page": "plans", "error": "unsold"}}}]},
     {"name": "browse-plans", "slug": "browse-plans", "story_keys": []}]}
 
 

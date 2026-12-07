@@ -438,11 +438,11 @@ class _ServedStoryLinks(_LinksAcrossPractices):
                     self._graph.edges.relate("shownOn", shown, node, facts)
 
     def _state_facts(self, step: Node, kept: dict) -> dict:
-        """The facts a step's edges keep of the state kept for it: its own, and each example row's, the row found by its
-        name among the examples of the step's scenario, so the edge holds the row's node."""
+        """The facts a step's edges keep of the state kept for it: its own, and each example row's, kept by the row's node
+        id, for a row among the examples of the step's scenario; a row is never found by its name."""
         scenario = self._story_tree.scenario_of(step)
-        rows = {edge.child.name: edge.child for edge in self._graph.edges.from_parent("examples", scenario)} if scenario is not None else {}
-        examples = {rows[name].node_id: state for name, state in (kept.get("examples") or {}).items() if name in rows}
+        rows = {edge.child.node_id for edge in self._graph.edges.from_parent("examples", scenario)} if scenario is not None else set()
+        examples = {row: state for row, state in (kept.get("examples") or {}).items() if row in rows}
         return step_state_facts(kept.get("state"), examples)
 
 

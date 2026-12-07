@@ -234,8 +234,7 @@ class FollowedMap:
         for edge in self.graph.edges.from_parent("showsSteps", node):
             state = json.loads(edge.facts["state"][0]) if "state" in edge.facts else None
             examples = json.loads(edge.facts["example_states"][0]) if "example_states" in edge.facts else {}
-            rows = {row.name: kept for row_id, kept in examples.items() for row in [self.graph.node(row_id)] if row is not None}
-            served.show_step(edge.child, state, rows)
+            served.show_step(edge.child, state, examples)
 
     def _made[Made: Node](self, node_type: type[Made], node: Node, order: int) -> Made:
         made = node_type(node.name, order)
