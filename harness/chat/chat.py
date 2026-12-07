@@ -16,7 +16,7 @@ from harness.agent_tools import agent_toolset
 from harness.agent_tools.agent_tools import agent_tool, noSessionLog, tool_subject
 from harness.installation.data_class import data_field, identity, language_adapter
 from harness.installation.json_file import JsonFile, JsonFileUnreadable
-from harness.mcp.mcp_annotations import mcp
+from harness.mcp.mcp_annotations import idempotent, mcp
 from harness.mcp.tool_calls import SLOW_CALLS, HeldCall
 from harness.process.lock_file import LockFile
 from harness.agent_tools.chat_pointer import ChatPointer
@@ -362,6 +362,7 @@ class Chat:  # id:cl-v9dlja
         """List the latest messages sent to chat, newest first, each the receipt its sender reads: what it said, when it was sent, whether it waits, was taken, was shown in the chat, or failed, and why: the chat refused it, the chat has gone while it was not yet shown, or the mailbox could not read it."""
         return self.mailbox.latest()
 
+    @idempotent
     @mcp
     @agent_tool
     @noSessionLog

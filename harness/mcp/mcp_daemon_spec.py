@@ -15,7 +15,7 @@ from mamba import after, before, context, description, it
 from harness.mcp.cdd_home import CddHome
 from harness.mcp.mcp_address import RESTART_WAIT_SECONDS, McpAddress
 from harness.mcp.mcp_daemon import McpDaemon, ServingProcess
-from harness.mcp.mcp_daemon_doubles import BusyAddress, PortStub, RecordingProcess, SilentAddress, StartedProcess
+from harness.mcp.mcp_daemon_doubles import BusyAddress, NoFrontDoor, PortStub, RecordingProcess, SilentAddress, StartedProcess
 
 PORT = 47999
 SERVED = Path("C:/dev/served")
@@ -36,7 +36,7 @@ with description("the cdd server stopped") as self:
 
     def daemon_with(self, holder: RecordingProcess | None, started: RecordingProcess | None) -> McpDaemon:
         self.port_stub = PortStub(PORT, holder)
-        daemon = McpDaemon(self.home, self.address, self.port_stub)
+        daemon = McpDaemon(self.home, self.address, self.port_stub, NoFrontDoor())
         daemon.process = StartedProcess(started)
         return daemon
 
@@ -54,8 +54,9 @@ with description("the cdd server stopped") as self:
             expect(other.stopped).to(equal(False))
 
 
-# A repin or an install restarts the server; a call it is answering, such as a validate, must not be cut off half way.
-with description("the cdd server restarted") as self:
+# A repin or an install restarts the server; a call it is answering, such as a validate, must not be cut off half way. A
+# server from before its lane had a front door is stopped once its calls end, and the front door takes the port.
+with description("the cdd server restarted, from before its lane had a front door") as self:
     with before.each:
         self.home = CddHome(tempfile.mkdtemp(prefix="cdd-home-"))
 
@@ -64,7 +65,7 @@ with description("the cdd server restarted") as self:
 
     def restarted_with(self, calls_left: int | None) -> None:
         self.address = BusyAddress(PORT, calls_left)
-        McpDaemon(self.home, self.address, PortStub(PORT, None)).restart()
+        McpDaemon(self.home, self.address, PortStub(PORT, None), NoFrontDoor()).restart()
 
     with context("that answers calls"):
         with it("should wait no longer than thirty seconds, since a restart held up longer means something is stuck"):

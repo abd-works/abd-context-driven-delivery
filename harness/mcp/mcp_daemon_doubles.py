@@ -1,6 +1,6 @@
 """Test doubles for *McpDaemon*'s boundaries, shared by its unit spec and its heavy spec: the server's address, which
-answers no ping or answers as a server with calls running, the server's port, which names the process holding it, and
-the process the server's own start started."""
+answers no ping or answers as a server with calls running, the lane's front door, which is not there, the server's
+port, which names the process holding it, and the process the server's own start started."""
 from __future__ import annotations
 
 from pathlib import Path
@@ -31,6 +31,13 @@ class BusyAddress(McpAddress):
     def calls_left_after_waiting(self, wait_seconds: float) -> int | None:
         self.waits_asked.append(wait_seconds)
         return self._calls_left
+
+
+class NoFrontDoor:
+    """A lane's port where no front door answers, as on a machine whose cdd server is from before there was one."""
+
+    def status(self) -> None:
+        return None
 
 
 class RecordingProcess:

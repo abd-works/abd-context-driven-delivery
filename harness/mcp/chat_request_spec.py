@@ -7,12 +7,13 @@ from pathlib import Path
 from expects import be_none, equal, expect, raise_error
 from mamba import before, context, description, it
 
+from harness.mcp.front_door import CHAT_SESSION_HEADER
 from harness.mcp.mcp_address import PROJECT_HEADER
 from harness.mcp.mcp_server import BUILTIN_PING_TOOL, ChatProjects, ChatRequest, ProjectIsClaudeSettings, ProjectNotNamed
 
 _SETTINGS = Path(tempfile.gettempdir()) / "claude-settings"
 _CHAT = "chat-8cc00724"
-_CONNECTION = {"mcp-session-id": "connection-1"}
+_CONNECTION = {CHAT_SESSION_HEADER: "connection-1"}
 _OTHER_CHAT = "chat-73d09a40"
 
 
@@ -79,7 +80,7 @@ with description("a chat's request to the cdd server") as self:
                 expect(request.project_for("generate.generate", {})).to(equal(self.worktree))
 
             with it("should hold nothing for another connection"):
-                request = ChatRequest({"mcp-session-id": "connection-2"}, None, _SETTINGS, self.held)
+                request = ChatRequest({CHAT_SESSION_HEADER: "connection-2"}, None, _SETTINGS, self.held)
                 expect(lambda: request.project_for("generate.generate", {})).to(raise_error(ProjectNotNamed))
 
         with context("with the chat moved to another folder"):
@@ -89,3 +90,36 @@ with description("a chat's request to the cdd server") as self:
                 ChatRequest({}, None, _SETTINGS, self.held).project_for("chat.check_in", {"chat_folder": str(moved), "conversation_id": _CHAT})
                 request = ChatRequest({}, None, _SETTINGS, self.held)
                 expect(request.project_for("session.show", {"conversation_id": _CHAT})).to(equal(moved))
+
+
+class _FrontDoorHolding:
+    """A lane's front door as it holds values for chats: in memory here, outliving each server that asks it."""
+
+    def __init__(self) -> None:
+        self.values: dict[str, str] = {}
+
+    def hold(self, key: str, value: str) -> None:
+        self.values[key] = value
+
+    def held(self, key: str) -> str | None:
+        return self.values.get(key)
+
+
+# A restart swaps the server behind the lane's front door; the new server starts with nothing held, and reads what the
+# old one held back from the front door, so the chat's project is never guessed again (card 4ab1f362931c).
+with description("a chat's project held with the lane's front door") as self:
+    with before.each:
+        self.worktree = Path(tempfile.mkdtemp(prefix="chat-worktree-"))
+        self.front_door = _FrontDoorHolding()
+        ChatRequest(_CONNECTION, None, _SETTINGS, ChatProjects(self.front_door)).project_for(
+            "chat.check_in", {"chat_folder": str(self.worktree), "conversation_id": _CHAT}
+        )
+
+    with context("read by the server that replaced the one the chat opened its session with"):
+        with it("should work on the folder held for the chat"):
+            request = ChatRequest({}, None, _SETTINGS, ChatProjects(self.front_door))
+            expect(request.project_for("ticket.overlay_choices", {"conversation_id": _CHAT})).to(equal(self.worktree))
+
+        with it("should work on the folder held for the chat's session"):
+            request = ChatRequest(_CONNECTION, None, _SETTINGS, ChatProjects(self.front_door))
+            expect(request.project_for("generate.generate", {})).to(equal(self.worktree))

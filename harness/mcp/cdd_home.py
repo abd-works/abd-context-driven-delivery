@@ -21,6 +21,8 @@ CDD_HOME_ENV = "CDD_HOME"
 # The builds a lane keeps: the one it serves and the ones before it, which a server still stopping may run from.
 BUILDS_KEPT = 3
 
+# The front door each lane's home runs (harness/mcp/front_door.py), which an install copies into the home.
+_FRONT_DOOR_SOURCE = Path(__file__).resolve().with_name("front_door.py")
 
 class RuntimeNotInstalled(Exception):
     """``~/.cdd/runtime.json`` names no checkout, so there is no code to serve."""
@@ -89,6 +91,17 @@ class CddHome:  # id:cl-wdpdld
     def connect_script(self) -> Path:
         """The command an IDE runs before it connects: it starts the server when none answers and names the project."""
         return self.folder / "connect.py"
+
+    @property
+    def front_door_script(self) -> Path:
+        """The front door the lane's port is owned by, copied here so it runs on, unchanged, while a repin replaces the
+        code behind it."""
+        return self.folder / _FRONT_DOOR_SOURCE.name
+
+    @property
+    def served_commit(self) -> str:
+        """The commit the pinned runtime serves; empty for a checkout served as it is on disk."""
+        return self._runtime().get("commit", "") if self.mode == self.PINNED else ""
 
     @property
     def runtime_record(self) -> Path:
@@ -160,11 +173,16 @@ class CddHome:  # id:cl-wdpdld
     def install(self, checkout: Path | str, connect_script: Path | str) -> None:
         """First install: pin the runtime to ``checkout``'s commit. Later installs leave the serving code alone."""
         self.folder.mkdir(parents=True, exist_ok=True)
-        script = Path(connect_script).read_text(encoding="utf-8")
-        if not self.connect_script.is_file() or self.connect_script.read_text(encoding="utf-8") != script:
-            self.connect_script.write_text(script, encoding="utf-8")
+        self._place(Path(connect_script), self.connect_script)
+        self._place(_FRONT_DOOR_SOURCE, self.front_door_script)
         if not self.is_installed:
             self.pin(checkout)
+
+    def _place(self, script: Path, placed: Path) -> None:
+        """Copy script to placed, unless placed already holds the same text."""
+        text = script.read_text(encoding="utf-8")
+        if not placed.is_file() or placed.read_text(encoding="utf-8") != text:
+            placed.write_text(text, encoding="utf-8")
 
     def pin(self, checkout: Path | str) -> str:
         """Serve ``checkout``'s current commit from a checked build of its own (``build``, ``switch_to``); a commit with a
