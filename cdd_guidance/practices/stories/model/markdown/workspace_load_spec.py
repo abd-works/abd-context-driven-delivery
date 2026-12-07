@@ -41,9 +41,11 @@ with description("a markdown story map loaded from a workspace") as self:
                 ),
                 encoding="utf-8",
             )
-            stories = root / "stories"
-            stories.mkdir()
-            (stories / "place-order.md").write_text(
+            # The scenarios file sits in the folders of the epic and sub-epic that hold its story, so its story is the
+            # map's by its path.
+            stories = root / "story_tests" / "place-order" / "submit-order"
+            stories.mkdir(parents=True)
+            (stories / "place_order_story.test.md").write_text(
                 "\n".join(
                     [
                         "## Story: Place Order <!-- id:st-plcord -->",
@@ -87,7 +89,7 @@ with description("a markdown story map loaded from a workspace") as self:
         with it("should report each scenario file while reading"):
             reported = []
             MarkdownStoryMap().read_folder(self.root, self.root, reported.append)
-            expect(reported).to(contain("stories/place-order.md"))
+            expect(reported).to(contain("story_tests/place-order/submit-order/place_order_story.test.md"))
 
         with it("should give the story the scenario file's section names a scenario its story as its parent"):
             loaded = MarkdownStoryMap().read_folder(self.root, self.root)

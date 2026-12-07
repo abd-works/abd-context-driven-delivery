@@ -75,7 +75,7 @@ with description("the stories a graph reads at acceptance tests"):
         root = Path(self.folder.name)
         files = {
             "story-map.md": _MAP,
-            "check-out/pay/pay_story.test.md": _MARKDOWN_TEST,
+            "story_tests/check-out/pay/pay_story.test.md": _MARKDOWN_TEST,
             "pay.story.shared.py": _SHARED,
             "pay.story.ui.spec.ts": _SCREEN_SPEC,
         }

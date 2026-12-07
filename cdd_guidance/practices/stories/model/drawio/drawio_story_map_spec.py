@@ -547,7 +547,7 @@ def _code_links_by_label(text: str) -> dict:
 with description("a DrawIO Story Map drawn from the knowledge graph in a workspace") as self:
     with context("beside a story-map.md and one story's own markdown file"):
         with before.all:
-            self.text = _GraphDrawn({"onboard/get-sim/select_sim_story.test.md": "## Story: Select Sim <!-- id:st-t5egxg -->\n"}).text
+            self.text = _GraphDrawn({"story_tests/onboard-a-customer/get-sim/select_sim_story.test.md": "## Story: Select Sim <!-- id:st-t5egxg -->\n"}).text
             self.links = _links_by_label(self.text)
 
         with it("should link an epic cell to its story-map.md entry"):
@@ -558,7 +558,7 @@ with description("a DrawIO Story Map drawn from the knowledge graph in a workspa
 
         with it("should link a story cell to its own file and keep its story-map.md entry"):
             expect(self.links["Select Sim"]).to(equal((
-                "onboard/get-sim/select_sim_story.test.md",
+                "story_tests/onboard-a-customer/get-sim/select_sim_story.test.md",
                 "story-map.md#s-customer----select-sim",
             )))
 
@@ -572,7 +572,7 @@ with description("a DrawIO Story Map drawn from the knowledge graph in a workspa
             expect(_code_links_by_label(self.text)["Activate Sim"]).to(equal(("../story-map.md", "3")))
 
         with it("should open a story cell with its own file at that file's first line in that editor"):
-            expect(_code_links_by_label(self.text)["Select Sim"]).to(equal(("../onboard/get-sim/select_sim_story.test.md", "0")))
+            expect(_code_links_by_label(self.text)["Select Sim"]).to(equal(("../story_tests/onboard-a-customer/get-sim/select_sim_story.test.md", "0")))
 
         with it("should read linked cells back into the same hierarchy"):
             parsed = DrawIOStoryMap().parse(self.text)
@@ -583,17 +583,17 @@ with description("a DrawIO Story Map drawn from the knowledge graph in a workspa
     with context("beside a story-map.md, one story's acceptance test and another's scenarios and acceptance test"):
         with before.all:
             self.links = _links_by_label(_GraphDrawn({
-                "onboard/get-sim/select_sim_story.test.py": _story_test("Select Sim", "st-t5egxg"),
-                "onboard/get-sim/activate_sim_story.test.md": "## Story: Activate Sim <!-- id:st-a6qxqt -->\n",
-                "onboard/get-sim/activate_sim_story.test.py": _story_test("Activate Sim", "st-a6qxqt"),
+                "story_tests/onboard-a-customer/get-sim/select_sim_story.test.py": _story_test("Select Sim", "st-t5egxg"),
+                "story_tests/onboard-a-customer/get-sim/activate_sim_story.test.md": "## Story: Activate Sim <!-- id:st-a6qxqt -->\n",
+                "story_tests/onboard-a-customer/get-sim/activate_sim_story.test.py": _story_test("Activate Sim", "st-a6qxqt"),
             }).text)
 
         # A story with no scenario file of its own is still told in its acceptance test.
         with it("should link a story with no scenario file to its acceptance test"):
-            expect(self.links["Select Sim"][0]).to(equal("onboard/get-sim/select_sim_story.test.py"))
+            expect(self.links["Select Sim"][0]).to(equal("story_tests/onboard-a-customer/get-sim/select_sim_story.test.py"))
 
         with it("should link a story with both to its scenario file"):
-            expect(self.links["Activate Sim"][0]).to(equal("onboard/get-sim/activate_sim_story.test.md"))
+            expect(self.links["Activate Sim"][0]).to(equal("story_tests/onboard-a-customer/get-sim/activate_sim_story.test.md"))
 
     with context("whose stories a UX map on its graph shows on screens"):
         with before.all:

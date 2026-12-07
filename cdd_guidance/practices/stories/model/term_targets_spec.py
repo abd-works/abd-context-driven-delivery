@@ -52,7 +52,7 @@ with description("the domain term targets of a story") as self:
         with before.all:
             fixture = RuleFixture(Stories, {
                 "story-map.md": _STORY_MAP,
-                "fill-cart/add-books/add_book_to_cart_story.test.md": _SCENARIOS,
+                "story_tests/fill-cart/add-books/add_book_to_cart_story.test.md": _SCENARIOS,
             })
             drawn = GraphStoryMap(fixture.practice.reading.story_tree, [fixture.root / "story-map.md"], fixture.root).story_map()
             self.story = drawn.descendants.stories()[0]

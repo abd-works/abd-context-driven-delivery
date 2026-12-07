@@ -1,11 +1,11 @@
-"""A story map's story or sub-epic and the scenarios files that write it are known as one by the identity both carry,
-not by the name each gives it: a story renamed in its scenarios file or its story test still takes its scenarios and
-the heading a view opens it at, and a story of the same name carrying another identity is another story."""
+"""A story map's story and the story test in code that writes it are known as one by the identity both carry, not by
+the name each gives it, and a sub-epic by the scenarios file its folder holds: a story renamed in its story test still
+takes the heading a view opens it at. A scenarios file in markdown joins the map by path alone (``StorySection.names``)."""
 
 import tempfile
 from pathlib import Path
 
-from expects import contain, equal, expect, not_
+from expects import contain, equal, expect
 from mamba import after, before, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices a graph holds
@@ -27,8 +27,7 @@ _MAP = (
     f"### (S) Shopper --> Pay For Order <!-- id:{_PAY} -->\n"
     f"### (S) Shopper --> Cancel Order <!-- id:{_CANCEL} -->\n"
 )
-# The sub-epic's scenarios file names the sub-epic Paying and Pay For Order Settle Order, carrying their identities,
-# and writes a story named Cancel Order that carries another identity.
+# The sub-epic's scenarios file names the sub-epic Paying, carrying its identity.
 _SCENARIOS = (
     f"# Sub-epic: Paying <!-- id:{_SUB_EPIC} -->\n\n"
     f"## Story: Settle Order <!-- id:{_PAY} -->\n\n{PAY_SCENARIO}\n"
@@ -45,7 +44,7 @@ with story("Settle Order"):  # id:{_PAY}
 '''
 
 
-with description("a story map whose stories its scenarios file and story test name otherwise, by the same identities") as self:
+with description("a story map whose stories its story test names otherwise, by the same identities") as self:
     with before.all:
         self.folder = tempfile.TemporaryDirectory()
         root = Path(self.folder.name)
@@ -66,18 +65,8 @@ with description("a story map whose stories its scenarios file and story test na
     def headings(self, node_type, identity):
         return [(place.file, place.line) for place in self.reading.headings_of(self.node(node_type, identity))]
 
-    with it("should keep the Story heading the scenarios file writes Pay For Order under, named Settle Order"):
-        expect(self.headings("Story", _PAY)).to(contain((SUB_EPIC_FILE, 3)))
-
     with it("should keep the story call the story test writes Pay For Order with, named Settle Order"):
         expect(self.headings("Story", _PAY)).to(contain((PYTHON_STORY_TEST, 3)))
 
     with it("should keep the Sub-epic heading the scenarios file writes Pay under, named Paying"):
         expect(self.headings("SubEpic", _SUB_EPIC)).to(equal([(SUB_EPIC_FILE, 1)]))
-
-    with it("should give Pay For Order the scenarios its scenarios file and its story test write"):
-        scenarios = [scenario.name for scenario in self.reading.story_tree.scenarios(self.node("Story", _PAY))]
-        expect(scenarios).to(equal(["Pay by card", "Pay with a voucher"]))
-
-    with it("should keep no heading of the Cancel Order that carries another identity on the map's Cancel Order"):
-        expect(self.headings("Story", _CANCEL)).not_to(contain((SUB_EPIC_FILE, 11)))

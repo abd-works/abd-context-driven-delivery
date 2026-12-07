@@ -100,15 +100,15 @@ with description("a story map drawn from the knowledge graph on a Claude whitebo
     with before.all:
         checkout = _GraphCheckout({
             "story-map.md": _LINKED_MAP,
-            "onboard/get-sim/select_sim_story.test.md": "## Story: Select Sim <!-- id:st-t5egxg -->\n",
+            "story_tests/onboard-a-customer/get-sim/select_sim_story.test.md": "## Story: Select Sim <!-- id:st-t5egxg -->\n",
         })
         self.text = WhiteboardStoryMap().render(checkout.story_map, Written(folder=checkout.root))
         self.cards = {line.splitlines()[-1]: line for line in (element.text for element in Whiteboard.from_text(self.text).elements if element.role == "story")}
 
     # A board opens only a web address, so a story's file is linked where its checkout's origin shows it.
     with it("should link a story's name on its card to its scenario file where the checkout's origin shows it"):
-        expect(self.cards["[Select Sim](https://github.com/org/shop/blob/main/onboard/get-sim/select_sim_story.test.md)"]).to(equal(
-            "*Customer*\n[Select Sim](https://github.com/org/shop/blob/main/onboard/get-sim/select_sim_story.test.md)"))
+        expect(self.cards["[Select Sim](https://github.com/org/shop/blob/main/story_tests/onboard-a-customer/get-sim/select_sim_story.test.md)"]).to(equal(
+            "*Customer*\n[Select Sim](https://github.com/org/shop/blob/main/story_tests/onboard-a-customer/get-sim/select_sim_story.test.md)"))
 
     with it("should leave the name of a story with no file of its own as words"):
         expect("Activate Sim" in self.cards).to(equal(True))

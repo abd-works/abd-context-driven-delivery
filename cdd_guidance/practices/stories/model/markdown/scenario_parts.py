@@ -10,7 +10,6 @@ from typing import Dict, List, Optional
 
 from harness.annotations.name import Name
 from harness.graph.graph import Source
-from harness.graph.same_nodes import same_node
 
 from cdd_guidance.practices.source_code import CallGraph
 from cdd_guidance.practices.stories.model.markdown.links import LINK
@@ -73,25 +72,32 @@ class StorySection:
             story.take_notes("\n".join(self.notes).strip("\n"))
 
     def names(self, story: Story) -> bool:
-        """Whether this section holds story's scenarios: it is at the story's path (``path``) where either carries no
-        identity mark, its heading carries the story's identity (``same_node``), or the story was read from this
-        section's heading, its own place; never its words alone. Two marks that differ keep the two apart until the marks
-        come out of the files."""
+        """Whether this section holds story's scenarios: it is at the story's path (``path``), or the story was read from
+        this section's heading, its own place; never its words alone."""
         read_at = story.source
-        if self.path and self.path == story.path_by(None) and not (self.identity and story.identity):
+        if self.path and self.path == story.path_by(None):
             return True
-        return same_node(self, story) or (read_at is not None and (read_at.file, read_at.start_line) == (self.file, self.line))
+        return read_at is not None and (read_at.file, read_at.start_line) == (self.file, self.line)
 
     @property
     def path(self) -> str:
-        """The path of the story this section holds: the folders its scenarios file sits in under ``story_tests``, the
-        epic and sub-epic that hold the story, then the kebab case of its heading; empty for a file outside
-        ``story_tests``, whose folders name no epic."""
-        folders = PurePosixPath(self.file.replace("\\", "/")).parent.parts
-        if _STORY_TESTS not in folders:
-            return ""
-        under = folders[len(folders) - folders[::-1].index(_STORY_TESTS):]
-        return "/".join([*under, Name(self.name.strip()).kebab])
+        """The path of the story this section holds (``story_path_in``)."""
+        return story_path_in(self.file, self.name)
+
+
+def story_path_in(file: str, name: str) -> str:
+    """The path of the story called name in the scenarios file file: the folders file sits in under ``story_tests``,
+    the epic and sub-epic that hold the story, then the kebab case of name; empty for a file outside ``story_tests``,
+    whose folders name no epic. A last folder named as the story is the story's own folder, as the acceptance tests
+    fidelity declares it (``{epic}/{sub-epic}/{story}/{story_snake}_story.test.md``), and no epic."""
+    folders = PurePosixPath(file.replace("\\", "/")).parent.parts
+    if _STORY_TESTS not in folders:
+        return ""
+    under = list(folders[len(folders) - folders[::-1].index(_STORY_TESTS):])
+    own = Name(name.strip()).kebab
+    if under and under[-1] == own:
+        under.pop()
+    return "/".join([*under, own])
 
 
 class RealizationFence:

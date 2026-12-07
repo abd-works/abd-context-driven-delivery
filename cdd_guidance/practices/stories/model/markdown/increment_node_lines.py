@@ -52,13 +52,13 @@ class IncrementNodeLines(NodeLines):
         self._replace(start, end, [])
         self._numbered()
 
-    def increment_put_after(self, name: str, identity: str) -> None:
-        """Put a new increment called name and carrying identity just after its own lines, apart from them by a blank
+    def increment_put_after(self, name: str) -> None:
+        """Put a new increment called name just after its own lines, apart from them by a blank
         line, numbered one after its own, as the thin slice writes an increment delivering no story yet: its heading
         and the label above its stories."""
         start, end = self._span
         apart = [""] if self._stripped[end - 1].strip() else []
-        heading = IdentityMark(f"### Increment {self.number + 1}: {name}").on(identity)
+        heading = f"### Increment {self.number + 1}: {name}"
         self._replace(end + 1, end, [*apart, heading, "", _STORIES_LABEL])
 
     @property

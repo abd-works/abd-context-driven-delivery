@@ -139,7 +139,7 @@ class StoryNodeNotFound(LookupError):
 
 
 @hosted_only
-@identity("file", "identity")
+@identity("file", "read_path")
 class StoryNode(ModelNode, ABC):  # id:cl-xeda9l
     """A story-map object and the graph node for that object.
 
@@ -150,6 +150,8 @@ class StoryNode(ModelNode, ABC):  # id:cl-xeda9l
     """
 
     _semantic_type_name: str = "StoryNode"
+    # Its path on the knowledge graph, which its tools name it by with its file.
+    _read_path_data = attribute_data("read_path", str)
     # Its description saves with the graph, so the Story UI shows it from the graph rather than from the file.
     graph_facts = ("evidence", "scenario_count", "description_text")
     _belongs = _BELONGS
@@ -165,6 +167,9 @@ class StoryNode(ModelNode, ABC):  # id:cl-xeda9l
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None):
         super().__init__(name, sequential_order, graph)
+        # The path the knowledge graph held this part's node at when the map was shown (``Node.path``); an edit renames
+        # or moves the part, so it finds the graph's node by where the part was. No file writes it.
+        self.read_path = ""
         # Shaping outline sizing (e.g. "approx 2-3 more stories (...)").
         # Meaningful on Epic; empty on Story and below.
         self.estimate: str = ""
@@ -221,16 +226,16 @@ class StoryNode(ModelNode, ABC):  # id:cl-xeda9l
 
     # -- edits a person or an agent makes through the story map's tools ---------------------------------------------
     # Every edit saves through its story map before it answers, and answers the story map, so the page shows the map as
-    # its files now hold it. A tool names a node by the file its map was opened from and the identity the node carries,
-    # which every format writes it with and a rename keeps.
+    # its files now hold it. A tool names a node by the file its map was opened from and the path the knowledge graph
+    # held its node at when the map was shown (``read_path``).
 
     @classmethod
     @tool_subject
-    def load(cls, file: str, identity: str, *, call: ToolCall) -> "StoryNode":
-        """The node carrying identity on the story map read from file now."""
-        found = StoryMap.load(file, call=call).part_with(identity)
+    def load(cls, file: str, read_path: str, *, call: ToolCall) -> "StoryNode":
+        """The node at read_path on the story map read from file now."""
+        found = StoryMap.load(file, call=call).part_with(read_path)
         if not isinstance(found, cls):
-            raise StoryNodeNotFound(identity, cls)
+            raise StoryNodeNotFound(read_path, cls)
         return found
 
     @property
@@ -279,7 +284,7 @@ class StoryNode(ModelNode, ABC):  # id:cl-xeda9l
     def move_before(self, other: "StoryNode") -> "StoryMap":
         """Move this node to just before other, a node of its own kind on the same story map, under other's parent; save
         the map and return it. A node of another kind is refused with StoryMapEditRefused."""
-        target = self.story_map.part_with(other.identity)
+        target = self.story_map.part_with(other.read_path)
         if target.semantic_type() != self.semantic_type():
             raise StoryMapEditRefused(self, "move_before", f"{target.name} is a {target.semantic_type()}, not a {self.semantic_type()}")
         if target is not self and self._holds(target):
@@ -592,7 +597,7 @@ class Increment(StoryNode):  # id:cl-be6xl2
     def add_story(self, story: "Story") -> "StoryMap":
         """Deliver story, a story of the same story map, in this increment, taking it off the increment that delivered
         it before; save the map and return it."""
-        found = self.story_map.part_with(story.identity)
+        found = self.story_map.part_with(story.read_path)
         for increment in self.story_map.increments:
             increment.stories = [each for each in increment.stories if each is not found]
         self.stories = [*self.stories, found]
@@ -602,7 +607,7 @@ class Increment(StoryNode):  # id:cl-be6xl2
     @agent_tool
     def remove_story(self, story: "Story") -> "StoryMap":
         """Stop delivering story in this increment; the story stays on its story map. Save the map and return it."""
-        found = self.story_map.part_with(story.identity)
+        found = self.story_map.part_with(story.read_path)
         self.stories = [each for each in self.stories if each is not found]
         return self.story_map.opened.save_undelivered(found, self)
 
@@ -1384,7 +1389,7 @@ class Epic(CodeHeld):  # id:cl-6pnh6o
         """Move this epic or sub-epic, with every node under it, to be the last sub-epic of parent, an epic or sub-epic
         of the same story map that need hold no sub-epics yet; save the map and return it. A parent under this epic is
         refused with StoryMapEditRefused."""
-        holder = self.story_map.part_with(parent.identity)
+        holder = self.story_map.part_with(parent.read_path)
         if not isinstance(holder, Epic):
             raise StoryMapEditRefused(self, "move_under", f"{holder.name} is a {holder.semantic_type()}, not an Epic or SubEpic")
         if self._holds(holder):
@@ -1664,11 +1669,10 @@ class StoryMap(StoryNode, MintedIdentities, FormatAdapter):  # id:cl-b3746t
     @data_field(reference=True)
     def scope(self) -> List["StoryNode"]:
         """The part of this map the ticket of the session it was opened in covers, in map order: each story the ticket
-        links and each epic above one, as the graph's filter keeps them by the identity each carries
-        (``OpenedStoryMap.in_scope``), each sent by its file and identity. None when the session links no story, or the
-        map was opened in no session."""
+        links and each epic above one, at the paths the graph's filter keeps them at (``OpenedStoryMap.in_scope``), each
+        sent by its file and path. None when the session links no story, or the map was opened in no session."""
         kept = self.opened.in_scope
-        return [part for part in self.written_parts if isinstance(part, (Epic, Story)) and part.identity in kept]
+        return [part for part in self.written_parts if isinstance(part, (Epic, Story)) and part.read_path in kept]
 
     @property
     def parts(self) -> List["StoryNode"]:
@@ -1735,12 +1739,12 @@ class StoryMap(StoryNode, MintedIdentities, FormatAdapter):  # id:cl-b3746t
         if any(isinstance(part, Story) and part is not node and part.name == name for part in self.written_parts):
             raise StoryMapEditRefused(node, operation, f"another story on {self.file} is called {name}: the knowledge graph names a story by its file and its name, so two stories of one name would be read as one")
 
-    def part_with(self, identity: str) -> StoryNode:
-        """The part of this map carrying identity, the map itself when it carries it; StoryNodeNotFound when none
-        does."""
-        found = next((part for part in [self, *self.written_parts] if part.identity == identity), None)
+    def part_with(self, read_path: str) -> StoryNode:
+        """The part of this map the knowledge graph held at read_path when the map was shown, the map itself for its
+        own path; StoryNodeNotFound when none was."""
+        found = next((part for part in [self, *self.written_parts] if part.read_path == read_path), None)
         if found is None:
-            raise StoryNodeNotFound(identity, StoryNode)
+            raise StoryNodeNotFound(read_path, StoryNode)
         return found
 
     @mcp

@@ -1,14 +1,14 @@
 // An edit as the Story UI shows it while its save runs: the map the page draws, made from the map last answered with the
 // edit made on it. Every edit, whatever node and whatever kind, is shown this one way (StoryMapClient.edited), so the
 // page shows it the moment it is made, keeps showing it while the map is read again, and shows the map as answered
-// again only when the save is refused. Each edit names nodes by identity; saved names the identity the file gave a
+// again only when the save is refused. Each edit names nodes by path; saved names the path the file gave a
 // node the page still shows as being added, once its add answered.
 import type { StoryMapData } from '@cdd/practices/stories/model/story-map'
 
-export type ShownEdit = (map: StoryMapData, saved: (identity: string) => string) => StoryMapData
+export type ShownEdit = (map: StoryMapData, saved: (path: string) => string) => StoryMapData
 
-// A node of the map as the page holds it: its identity and the lists of the nodes under it.
-type MapNode = { identity: string; [list: string]: unknown }
+// A node of the map as the page holds it: its path and the lists of the nodes under it.
+type MapNode = { read_path: string; [list: string]: unknown }
 
 // The lists a node holds the nodes under it in, each of one kind: an epic's sub-epics and stories, a story's
 // scenarios, a scenario's steps and examples, a step's continuations. An increment's stories name the stories it
@@ -31,68 +31,68 @@ function eachList(map: StoryMapData, change: (list: MapNode[], key: string) => M
   return { ...map, epics: epics as unknown as StoryMapData['epics'], increments: increments as unknown as StoryMapData['increments'] }
 }
 
-// The node carrying identity, at any depth; none when the map holds none.
-function found(map: StoryMapData, identity: string): MapNode | undefined {
+// The node at path, at any depth; none when the map holds none.
+function found(map: StoryMapData, path: string): MapNode | undefined {
   let held: MapNode | undefined
   eachList(map, list => {
-    held = held ?? list.find(each => each.identity === identity)
+    held = held ?? list.find(each => each.read_path === path)
     return list
   })
   return held
 }
 
-// The node carrying identity changed by change, wherever it is.
-export function changed(identity: string, change: (node: MapNode) => MapNode): ShownEdit {
-  return (map, saved) => eachList(map, list => list.map(each => (each.identity === saved(identity) ? change(each) : each)))
+// The node at path changed by change, wherever it is.
+export function changed(path: string, change: (node: MapNode) => MapNode): ShownEdit {
+  return (map, saved) => eachList(map, list => list.map(each => (each.read_path === saved(path) ? change(each) : each)))
 }
 
-export const renamed = (identity: string, name: string): ShownEdit => changed(identity, node => ({ ...node, name }))
+export const renamed = (path: string, name: string): ShownEdit => changed(path, node => ({ ...node, name }))
 
-export const described = (identity: string, description: string): ShownEdit => changed(identity, node => ({ ...node, description_text: description }))
+export const described = (path: string, description: string): ShownEdit => changed(path, node => ({ ...node, description_text: description }))
 
-// The node carrying identity taken off the map with every node under it, and out of each increment delivering it.
-export function removed(identity: string): ShownEdit {
+// The node at path taken off the map with every node under it, and out of each increment delivering it.
+export function removed(path: string): ShownEdit {
   return (map, saved) => {
-    const gone = saved(identity)
-    const taken = eachList(map, list => list.filter(each => each.identity !== gone))
-    return { ...taken, increments: taken.increments.map(increment => ({ ...increment, stories: increment.stories.filter(story => story.identity !== gone) })) }
+    const gone = saved(path)
+    const taken = eachList(map, list => list.filter(each => each.read_path !== gone))
+    return { ...taken, increments: taken.increments.map(increment => ({ ...increment, stories: increment.stories.filter(story => story.read_path !== gone) })) }
   }
 }
 
-// The node carrying identity taken from where it is and put just before the node carrying other, in other's list.
-export function movedBefore(identity: string, other: string): ShownEdit {
-  return moved(identity, (list, node) => {
-    const at = list.findIndex(each => each.identity === other)
+// The node at path taken from where it is and put just before the node carrying other, in other's list.
+export function movedBefore(path: string, other: string): ShownEdit {
+  return moved(path, (list, node) => {
+    const at = list.findIndex(each => each.read_path === other)
     return at < 0 ? list : [...list.slice(0, at), node, ...list.slice(at)]
   })
 }
 
-// The node carrying identity taken from where it is and put just after the node carrying other, in other's list.
-export function movedAfter(identity: string, other: string): ShownEdit {
-  return moved(identity, (list, node) => {
-    const at = list.findIndex(each => each.identity === other)
+// The node at path taken from where it is and put just after the node carrying other, in other's list.
+export function movedAfter(path: string, other: string): ShownEdit {
+  return moved(path, (list, node) => {
+    const at = list.findIndex(each => each.read_path === other)
     return at < 0 ? list : [...list.slice(0, at + 1), node, ...list.slice(at + 1)]
   })
 }
 
-// The node carrying identity taken from where it is and put last under the node carrying parent, in the list of its
+// The node at path taken from where it is and put last under the node carrying parent, in the list of its
 // own kind there.
-export function movedUnder(identity: string, parent: string): ShownEdit {
+export function movedUnder(path: string, parent: string): ShownEdit {
   return (map, saved) => {
-    const node = found(map, saved(identity))
+    const node = found(map, saved(path))
     if (!node) return map
     const key = LIST_OF[String(node.type)] ?? 'stories'
     const under = changed(parent, held => ({ ...held, [key]: [...((held[key] as MapNode[] | undefined) ?? []), node] }))
-    return under(eachList(map, list => list.filter(each => each.identity !== node.identity)), saved)
+    return under(eachList(map, list => list.filter(each => each.read_path !== node.read_path)), saved)
   }
 }
 
-// The node carrying identity taken out of its list and put in the list place chooses, once.
-function moved(identity: string, place: (list: MapNode[], node: MapNode) => MapNode[]): ShownEdit {
+// The node at path taken out of its list and put in the list place chooses, once.
+function moved(path: string, place: (list: MapNode[], node: MapNode) => MapNode[]): ShownEdit {
   return (map, saved) => {
-    const node = found(map, saved(identity))
+    const node = found(map, saved(path))
     if (!node) return map
-    return eachList(map, list => place(list.filter(each => each.identity !== node.identity), node))
+    return eachList(map, list => place(list.filter(each => each.read_path !== node.read_path), node))
   }
 }
 
@@ -101,7 +101,7 @@ function moved(identity: string, place: (list: MapNode[], node: MapNode) => MapN
 export function added(node: MapNode & { type: string }, parent: string | null, before?: string): ShownEdit {
   const key = LIST_OF[node.type] ?? 'stories'
   const placed = (list: MapNode[]) => {
-    const at = before === undefined ? -1 : list.findIndex(each => each.identity === before)
+    const at = before === undefined ? -1 : list.findIndex(each => each.read_path === before)
     return at < 0 ? [...list, node] : [...list.slice(0, at), node, ...list.slice(at)]
   }
   return (map, saved) => {
@@ -111,12 +111,12 @@ export function added(node: MapNode & { type: string }, parent: string | null, b
 }
 
 // The story carrying story delivered by the increment carrying increment alone, or by none for null.
-export function delivered(story: { file: string; identity: string }, increment: string | null): ShownEdit {
+export function delivered(story: { file: string; read_path: string }, increment: string | null): ShownEdit {
   return (map, saved) => ({
     ...map,
     increments: map.increments.map(each => {
-      const others = each.stories.filter(held => held.identity !== saved(story.identity))
-      return { ...each, stories: each.identity === increment ? [...others, story] : others }
+      const others = each.stories.filter(held => held.read_path !== saved(story.read_path))
+      return { ...each, stories: each.read_path === increment ? [...others, story] : others }
     }),
   })
 }

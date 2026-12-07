@@ -1,4 +1,4 @@
-"""NodeChanges and FilesWritten. What an edit of a story map changed of the knowledge graph's nodes, by identity, and the
+"""NodeChanges and FilesWritten. What an edit of a story map changed of the knowledge graph's nodes, by path, and the
 files a save writes for it, kept so a refused save puts every one back."""
 
 from __future__ import annotations
@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 
 
 class NodeChanges:
-    """*NodeChanges* is what an edit of a story map changed of the knowledge graph's nodes, by the identity each carries:
+    """*NodeChanges* is what an edit of a story map changed of the knowledge graph's nodes, by the path the graph held each at:
     each part it renamed, with its new name (``renamed``), each part it took off the map (``removed``), and every part
     whose name, description or step text it wrote anew or that it removed (``changed``), found by comparing what the
     parts of the map said when it was shown (``said``) with what the parts of the edited map say. A file that writes
@@ -23,34 +23,37 @@ class NodeChanges:
     (``made_on``), so every file holding the node says what the edit said; what a file wrote of a changed node is
     written anew, never kept as a line the render did not write (*KeptDocument*)."""
 
-    def __init__(self, shown: dict[str, tuple], edited: StoryMap) -> None:
-        held = {part.identity: part for part in edited.written_parts if part.identity}
-        self.renamed: dict[str, str] = {identity: held[identity].name for identity, was in shown.items() if identity in held and held[identity].name != was[0]}
-        self.removed: frozenset[str] = frozenset(identity for identity in shown if identity not in held)
-        self.changed: frozenset[str] = self.removed | {identity for identity, was in shown.items() if identity in held and said(held[identity]) != was}
+    def __init__(self, shown: dict[str, tuple], edited: StoryMap, marks: dict[str, str]) -> None:
+        held = {part.read_path: part for part in edited.written_parts if part.read_path}
+        self.renamed: dict[str, str] = {path: held[path].name for path, was in shown.items() if path in held and held[path].name != was[0]}
+        self.removed: frozenset[str] = frozenset(path for path in shown if path not in held)
+        self.changed: frozenset[str] = self.removed | {path for path, was in shown.items() if path in held and said(held[path]) != was}
+        # The identity marks the files still write the changed nodes with, by which a render drops what a file wrote of
+        # them (*KeptDocument*), until the marks are taken out of the files.
+        self.marked: frozenset[str] = frozenset(marks[path] for path in self.changed if marks.get(path))
 
     def __bool__(self) -> bool:
         return bool(self.renamed or self.removed)
 
     @property
-    def identities(self) -> set[str]:
-        """The identity of every node the edit changed."""
+    def paths(self) -> set[str]:
+        """The path of every node the edit renamed or removed."""
         return {*self.renamed, *self.removed}
 
     def made_on(self, story_map: StoryMap) -> None:
         """Make the changes on story_map, another file's map of the same nodes: each part it holds that the edit renamed
         takes its new name, and each it holds that the edit removed leaves it, with its increments."""
         for part in list(story_map.written_parts):
-            if part.identity in self.renamed:
-                part.name = self.renamed[part.identity]
-            elif part.identity in self.removed and getattr(part, "parent", None) is not None:
+            if part.read_path in self.renamed:
+                part.name = self.renamed[part.read_path]
+            elif part.read_path in self.removed and getattr(part, "parent", None) is not None:
                 part.leave()
         self.made_on_increments(story_map)
 
     def made_on_increments(self, story_map: StoryMap) -> None:
         """Take each story the edit removed off the increments of story_map that delivered it."""
         for increment in story_map.increments:
-            kept = [story for story in increment.stories if story.identity not in self.removed]
+            kept = [story for story in increment.stories if story.read_path not in self.removed]
             if len(kept) != len(increment.stories):
                 increment.stories = kept
 

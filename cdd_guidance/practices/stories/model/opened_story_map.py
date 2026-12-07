@@ -8,6 +8,7 @@ import threading
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
+from harness.annotations.name import Name
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.node_lines import NodeLines
 from harness.graph.node_filter import Filter
@@ -184,6 +185,7 @@ class OpenedStoryMap:
         # The name each part of the map last shown carried, by its identity: a save finds the parts the edit renamed and
         # removed from it (*NodeChanges*), and the epics and stories a drawing beside the file names otherwise.
         self._parts_shown: dict[str, tuple] = {}
+        self._marks_shown: dict[str, str] = {}
         self._names_shown: dict[str, str] = {}
         self._edits = MAP_FILE_EDITS.of(Path(session.checkout.root).resolve())
 
@@ -271,12 +273,15 @@ class OpenedStoryMap:
                 self._save_unsaved_identities()
             if not self._identities_only:
                 self._story_map.refuse_copied_identities("save")
-            changes = NodeChanges(self._parts_shown, self._story_map)
+            changes = NodeChanges(self._parts_shown, self._story_map, self._marks_shown)
             holding = sorted([self, *self._others_holding(changes)], key=lambda opened: not is_story_map_file(opened._path))
+            # Each file is shown before any is written: the graph names a node by its path, which a file written first,
+            # read again, would change under the others.
+            edited = [(opened, self._story_map if opened is self else opened._shown_with(changes)) for opened in holding]
             written = FilesWritten()
             try:
-                for opened in holding:
-                    opened._written(self._story_map if opened is self else opened._shown_with(changes), changes, written)
+                for opened, story_map in edited:
+                    opened._written(story_map, changes, written)
                 self._read_saved(written, changes, holding)
             except StoryMapEditRefused:
                 written.put_back()
@@ -292,11 +297,11 @@ class OpenedStoryMap:
         another Stories file writes it, such as its scenarios file, or an increment retires it, since those are
         written whole."""
         nodes = self._nodes_written_on_own_lines(part)
-        if not nodes or any(part in increment.retires for increment in self._story_map.increments) or self._others_holding(NodeChanges(self._parts_shown, self._story_map)):
+        if not nodes or any(part in increment.retires for increment in self._story_map.increments) or self._others_holding(NodeChanges(self._parts_shown, self._story_map, self._marks_shown)):
             return self.save()
         old = nodes[0].name
         delivered = any(part in increment.stories for increment in self._story_map.increments)
-        return self._save_on_own_lines(part, nodes, lambda lines, node: lines.renamed(node.name, part.name), lambda in_graph: in_graph.renamed({part.identity: part.name}), self._slice_renamed(old, part.name) if delivered else None)
+        return self._save_on_own_lines(part, nodes, lambda lines, node: lines.renamed(node.name, part.name), lambda in_graph: in_graph.renamed({part.read_path: part.name}), self._slice_renamed(old, part.name) if delivered else None)
 
     def _slice_renamed(self, old: str, new: str) -> tuple[Path, Callable[[], bool]] | None:
         """The thin slice beside the file, and the write of it with each bullet naming the story called old naming new
@@ -361,14 +366,14 @@ class OpenedStoryMap:
         nodes = [node for node in self._nodes_written_on_own_lines(part) if node.source.file == self._file_in_graph] if on_map else self._nodes_read_here(part)
         if not nodes or not (on_map or isinstance(part, Scenario)):
             return self.save()
-        return self._save_on_own_lines(part, nodes, lambda lines, node: lines.described(part.description_text) is None, lambda in_graph: in_graph.given_descriptions({part.identity: part.description_text}))
+        return self._save_on_own_lines(part, nodes, lambda lines, node: lines.described(part.description_text) is None, lambda in_graph: in_graph.given_descriptions({part.read_path: part.description_text}))
 
     def _nodes_written_on_own_lines(self, part: StoryNode) -> list[Node]:
         """The knowledge graph's nodes of part's identity, when every one is written only in its own file, a markdown
         file, and the map shown gave part no identity unsaved; none otherwise."""
-        if self.refusal or self._unsaved or not part.identity or self.own_format != Format("markdown"):
+        if self.refusal or not part.read_path or self.own_format != Format("markdown"):
             return []
-        nodes = self._stories.reading.in_graph.nodes_with_identity(part.identity)
+        nodes = self._graph_nodes(part)
         if any(node.source is None or not node.source.file.endswith(".md") or any(place.file != node.source.file for place in node.other_places) for node in nodes):
             return []
         return nodes
@@ -415,7 +420,7 @@ class OpenedStoryMap:
     def _draw_beside(self, written: FilesWritten) -> None:
         """Draw the map edited in each format chosen beside the file but its own; nothing when none is chosen."""
         if any(Format(chosen) != self.own_format for chosen in self.fidelity.session_output.chosen_formats):
-            self._drawn(self._as_read(self._story_map), NodeChanges(self._parts_shown, self._story_map), written)
+            self._drawn(self._as_read(self._story_map), NodeChanges(self._parts_shown, self._story_map, self._marks_shown), written)
 
     def _reads_back(self, edited: StoryMap) -> bool:
         """Whether the knowledge graph now shows the file as holding the nodes of edited."""
@@ -468,7 +473,7 @@ class OpenedStoryMap:
         nodes, others = self._nodes_read_here(moved), self._nodes_read_here(before)
         if not nodes or not others or not is_story_map_file(self._path):
             return self.save()
-        return self._save_on_own_lines(moved, nodes, lambda lines, node: lines.moved_before(others[0]), lambda in_graph: in_graph.made(moved.identity, before.identity))
+        return self._save_on_own_lines(moved, nodes, lambda lines, node: lines.moved_before(others[0]), lambda in_graph: in_graph.made(moved.read_path, before.read_path))
 
     def save_moved_under(self, moved: StoryNode, parent: StoryNode) -> StoryMap:
         """Save the move of moved to be the last epic under parent, made on the map last shown, by moving the lines moved
@@ -512,24 +517,29 @@ class OpenedStoryMap:
             return self._save_increment_removed(removed)
         nodes = self._nodes_read_here(removed)
         if nodes and self._is_scenario_here(removed):
-            return self._save_on_own_lines(removed, nodes, lambda lines, node: lines.taken_out() is None, lambda in_graph: in_graph.removed(removed.identity))
+            return self._save_on_own_lines(removed, nodes, lambda lines, node: lines.taken_out() is None, lambda in_graph: in_graph.removed(removed.read_path))
         if not nodes or not is_story_map_file(self._path):
             return self.save()
-        changes = NodeChanges(self._parts_shown, self._story_map)
-        delivered = [(story.name, increment) for increment in self._story_map.increments for story in increment.stories if story.identity in changes.removed]
+        changes = NodeChanges(self._parts_shown, self._story_map, self._marks_shown)
+        delivered = [(story.name, increment) for increment in self._story_map.increments for story in increment.stories if story.read_path in changes.removed]
         changes.made_on_increments(self._story_map)
         also = self._slice_undelivered(delivered) if delivered else None
         if delivered and also is None:
             return self.save()
-        return self._save_on_own_lines(removed, nodes, lambda lines, node: lines.taken_out_with_under() is None, lambda in_graph: in_graph.removed(removed.identity), also)
+        return self._save_on_own_lines(removed, nodes, lambda lines, node: lines.taken_out_with_under() is None, lambda in_graph: in_graph.removed(removed.read_path), also)
 
     def _nodes_read_here(self, part: StoryNode) -> list[Node]:
         """The knowledge graph's node of part's identity read from this file, a markdown file; none otherwise. Parts the
         map shown gave identities its file does not write yet, such as the rows of a story's examples tables, are left
         unwritten: the graph holds a node only of an identity the file writes, and an edit writes only part's lines."""
-        if self.refusal or not part.identity or self.own_format != Format("markdown"):
+        if self.refusal or not part.read_path or self.own_format != Format("markdown"):
             return []
-        return [node for node in self._stories.reading.in_graph.nodes_with_identity(part.identity) if node.source is not None and node.source.file == self._file_in_graph]
+        return [node for node in self._graph_nodes(part) if node.source is not None and node.source.file == self._file_in_graph]
+
+    def _graph_nodes(self, part: StoryNode) -> list[Node]:
+        """The knowledge graph's nodes of part, one for each file it is written in: those at the path the map shown read
+        it at."""
+        return self._stories.reading.in_graph.nodes_at_path(part.read_path)
 
     def save_added(self, added: StoryNode, parent: StoryNode) -> StoryMap:
         """Save added, an epic, sub-epic or story the edit put under parent (the map itself for an epic), made on the map
@@ -551,21 +561,29 @@ class OpenedStoryMap:
 
         if not isinstance(added, (Epic, Story)):
             return self.save()
-        added.identity = added.identity or minted_identity(added.semantic_type())
+        added.read_path = self._path_under(parent.read_path, added)
         siblings = parent.holding(added)
         place = next(at for at, each in enumerate(siblings) if each is added)
         above = siblings[place - 1] if place else (None if parent is self._story_map else parent)
         nodes = self._nodes_read_here(above) if above is not None else []
         if not nodes or not is_story_map_file(self._path):
             return self.save()
-        under = None if parent is self._story_map else parent.identity
+        under = None if parent is self._story_map else parent.read_path
         is_sibling, is_epic = above is not parent, added in getattr(parent, "epics", [])
 
         def put(lines: OutlineNodeLines, node: Node) -> bool:
             lines.heading_put_after(added, lines.level + (0 if is_sibling else 1), is_sibling or is_epic)
             return True
 
-        return self._save_on_own_lines(added, nodes, put, lambda in_graph: in_graph.added(added.identity, under, self._stories))
+        return self._save_on_own_lines(added, nodes, put, lambda in_graph: in_graph.added(added.read_path, under, self._stories))
+
+    def _path_under(self, parent: str, added: StoryNode) -> str:
+        """The path the knowledge graph will hold added at once its lines are put in under the node at path parent: the
+        kebab case of its name, in the folder the Stories schema names for its type (``path: increments``)."""
+        schema = self._stories.reading.in_graph.root.schema
+        folder = schema.declaring(added.recorded_type, "path") if schema is not None else None
+        local = f"{folder.field('path')}/{Name(added.name).kebab}" if folder is not None else Name(added.name).kebab
+        return "/".join(level for level in (parent, local) if level)
 
     def save_example_written(self, example: StoryNode) -> StoryMap:
         """Save a field of example edited, or its rename, made on the map last shown, by writing its row over its own in
@@ -582,7 +600,7 @@ class OpenedStoryMap:
         if len(nodes) != 1:
             return self.save()
         texts = self._session.graph.file_texts
-        return self._save_on_own_lines(example, [], lambda lines, node: True, lambda in_graph: in_graph.example_written(example.identity), (Path(self._stories.reading.in_graph.source_root, nodes[0].source.file).resolve(), lambda: ExampleNodeLines(nodes[0], texts).row_written(example)))
+        return self._save_on_own_lines(example, [], lambda lines, node: True, lambda in_graph: in_graph.example_written(example.read_path), (Path(self._stories.reading.in_graph.source_root, nodes[0].source.file).resolve(), lambda: ExampleNodeLines(nodes[0], texts).row_written(example)))
 
     def save_step_said(self, step: StoryNode) -> StoryMap:
         """Save what step now says, made on the map last shown, by writing its line in its scenario's lines in its
@@ -616,7 +634,7 @@ class OpenedStoryMap:
         flat = [each for first in scenario.steps for each in (first, *first.ands)]
         at = next(index for index, each in enumerate(flat) if each is step)
         place = next(index for index, each in enumerate(scenario.steps) if each is top)
-        return self._save_on_own_lines(step, nodes, lambda lines, node: write(lines, at), lambda in_graph: in_graph.step_read_again(scenario.identity, place, whole and step is top, self._stories))
+        return self._save_on_own_lines(step, nodes, lambda lines, node: write(lines, at), lambda in_graph: in_graph.step_read_again(scenario.read_path, place, whole and step is top, self._stories))
 
     def _save_added_to_scenarios(self, added: StoryNode, parent: StoryNode) -> StoryMap:
         """Save a scenario added to a story, given an identity first, by putting in its heading after the story's scenario
@@ -628,11 +646,11 @@ class OpenedStoryMap:
         place = next(at for at, each in enumerate(siblings) if each is added)
         if self._is_scenario_here(parent):
             nodes = self._nodes_read_here(parent)
-            put, change = (lambda lines, node: lines.step_put_after_its_steps(added) is None), (lambda in_graph: in_graph.step_added(parent.identity, place, self._stories))
+            put, change = (lambda lines, node: lines.step_put_after_its_steps(added) is None), (lambda in_graph: in_graph.step_added(parent.read_path, place, self._stories))
         else:
-            added.identity = added.identity or minted_identity(added.semantic_type())
-            nodes = self._nodes_read_here(siblings[place - 1]) if place and parent.identity else []
-            put, change = (lambda lines, node: lines.scenario_put_after(added) is None), (lambda in_graph: in_graph.scenario_added(added.identity, parent.identity, self._stories))
+            added.read_path = self._path_under(parent.read_path, added)
+            nodes = self._nodes_read_here(siblings[place - 1]) if place and parent.read_path else []
+            put, change = (lambda lines, node: lines.scenario_put_after(added) is None), (lambda in_graph: in_graph.scenario_added(added.read_path, parent.read_path, self._stories))
         if not nodes:
             return self.save()
         return self._save_on_own_lines(added, nodes, put, change)
@@ -658,12 +676,10 @@ class OpenedStoryMap:
             self._refuse_when_changed_since_shown()
             if self._unsaved or not self.keeps_increments:
                 return self.save()
-            for increment in self._story_map.increments:
-                increment.identity = increment.identity or minted_identity(increment.semantic_type())
             taken = self._as_read(self._story_map)
             if taken.slicing is None:
                 return self.save()
-            changes = NodeChanges(self._parts_shown, self._story_map)
+            changes = NodeChanges(self._parts_shown, self._story_map, self._marks_shown)
             changes.made_on_increments(self._story_map)
             path = taken.slicing.path
             written = FilesWritten()
@@ -730,14 +746,14 @@ class OpenedStoryMap:
         nodes = self._increment_nodes(increments[-2]) if len(increments) > 1 and increments[-1] is added else []
         if not nodes or self._unsaved:
             return self.save_sliced()
-        added.identity = added.identity or minted_identity(added.semantic_type())
+        added.read_path = self._path_under("", added)
         texts, slice_file = self._session.graph.file_texts, self._named_in_graph(self._slice_path)
 
         def put() -> bool:
-            IncrementNodeLines(nodes[0], texts).increment_put_after(added.name, added.identity)
+            IncrementNodeLines(nodes[0], texts).increment_put_after(added.name)
             return True
 
-        return self._save_on_own_lines(added, [], lambda lines, node: True, lambda in_graph: in_graph.increment_added(added.identity, slice_file, self._stories), (self._slice_path, put))
+        return self._save_on_own_lines(added, [], lambda lines, node: True, lambda in_graph: in_graph.increment_added(added.read_path, slice_file, self._stories), (self._slice_path, put))
 
     def _save_increment_described(self, increment: StoryNode) -> StoryMap:
         """Save the description edit of increment by writing the lines between its heading and the label above its
@@ -799,7 +815,7 @@ class OpenedStoryMap:
             return []
         root = Path(self._stories.reading.in_graph.source_root).resolve()
         reading = self._stories.reading
-        files = {(root / file).resolve() for node in reading.in_graph.nodes() if node.identity in changes.identities for file in _files_of(node, reading)}
+        files = {(root / file).resolve() for node in reading.in_graph.nodes() if node.path in changes.paths for file in _files_of(node, reading)}
         owners = {owner for file in files if (owner := self._map_file_of(file)) is not None and owner != self._path}
         opened = [OpenedStoryMap(owner, self._session) for owner in sorted(owners)]
         return [each for each in opened if not each.refusal]
@@ -890,24 +906,23 @@ class OpenedStoryMap:
             self._shown_text = self._text_now()
             self._shown_slice = self._slice_now()
             self._headed_shown = _headed_parts(shown)
-            self._parts_shown = {part.identity: said(part) for part in shown.written_parts if part.identity}
+            self._parts_shown = {part.read_path: said(part) for part in shown.written_parts if part.read_path}
+            self._marks_shown = {part.read_path: part.identity for part in shown.written_parts if part.read_path and part.identity}
             self._names_shown = {part.identity: part.name for part in shown.written_parts if part.identity and part.semantic_type() in _HEADED_KINDS}
             return shown
 
     def _holds_unread_headings(self) -> bool:
-        """Whether the file, a markdown story map that writes its nodes' identities, writes an epic or story heading the
-        knowledge graph did not read from it: one carrying an identity no node of the graph carries, or, among headings
-        that carry theirs, one carrying none."""
-        if self.own_format != Format("markdown"):
+        """Whether the file, a markdown story map, writes an epic or story heading at a line no node the knowledge graph
+        read from it starts at, as a heading put in by hand while another call held the graph is."""
+        if self.own_format != Format("markdown") or not is_story_map_file(self._path):
             return False
-        headings = [line for line in self._text_now().splitlines() if _EPIC_OR_STORY_HEADING.match(line)]
-        marks = [IdentityMark(line).identity for line in headings]
-        in_graph = self._stories.reading.in_graph
-        return any(marks) and any(not mark or in_graph.node_with_identity(mark) is None for mark in marks)
+        file = self._file_in_graph
+        read = {node.source.start_line for node in self._stories.reading.in_graph.nodes() if node.source is not None and node.source.file.replace("\\", "/") == file}
+        return any(_EPIC_OR_STORY_HEADING.match(line) and at not in read for at, line in enumerate(self._text_now().splitlines(), start=1))
 
     @property
     def in_scope(self) -> set[str]:
-        """The identities of the part of the map the session's ticket covers: each story it links and each epic above
+        """The paths of the part of the map the session's ticket covers: each story it links and each epic above
         one, as the graph *Filter* keeps them on the session's knowledge graph as the map was shown, which is not made
         current again for it. Empty when the ticket links no story."""
         linked = self._session_story_identities
@@ -915,7 +930,7 @@ class OpenedStoryMap:
             return set()
         wanted = Filter(self._session.graph, {"practice": self._stories.key, "types": list(_KINDS_BY_RECORDED_TYPE), "identities": linked})
         kept = [found.node for found in wanted.collect([self._stories.reading.in_graph.root]) if found.node is not None]
-        return {node.identity for story in kept if story.type == "Story" for node in self._with_epics_above(story) if node.identity}
+        return {node.path for story in kept if story.type == "Story" for node in self._with_epics_above(story) if node.path}
 
     def _with_epics_above(self, story: Node) -> list[Node]:
         """story and each node above it, up to its practice's root."""
@@ -953,7 +968,7 @@ class OpenedStoryMap:
         read = self._stories.reading.maps_as_read.of(self._path, self._session.checkout.root)
         before = self._rendered(self.own_format, read).content
         taken = StoryMapAsRead(read).take(edited)
-        written.save(self._path, self.own_format, Rendered(self.own_format, self._own_text(before, self._rendered(self.own_format, taken).content)), changes.changed)
+        written.save(self._path, self.own_format, Rendered(self.own_format, self._own_text(before, self._rendered(self.own_format, taken).content)), changes.marked)
         if taken.slicing is not None:
             sliced = taken.slicing.text(taken.increments)
             if sliced != taken.slicing.text_as_read and (taken.increments or taken.slicing.path.is_file()):
@@ -980,7 +995,7 @@ class OpenedStoryMap:
             self._refuse_drawn_otherwise(path, format)
             rendered = self._rendered(format, taken, path)
             if isinstance(rendered.content, str) and rendered.content:
-                written.save(path, format, rendered, changes.changed)
+                written.save(path, format, rendered, changes.marked)
 
     def _own_text(self, before: str, own: str) -> str:
         """The file's text once the edit is written: own, the map as its format writes it once edited, when the file
