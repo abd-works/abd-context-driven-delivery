@@ -33,9 +33,10 @@ def selection(fidelities: list[str], formats: list[list[str]] | None = None, *, 
     )
 
 
-def listing_of(selection, linked: list[str] | None = None, *, is_repository: bool = True) -> FileListing:
-    """A listing for the session checkout-flow, whose sketch is checkout-flow-sketch.md in a .context folder."""
-    return FileListing(selection, linked or [], is_repository, SessionPaths(SimpleNamespace(name=SESSION)))
+def listing_of(selection, linked: list[str] | None = None, *, is_repository: bool = True, is_main: bool = False) -> FileListing:
+    """A listing for the session checkout-flow, whose sketch is checkout-flow-sketch.md in a .context folder, or for
+    main, the session of the whole repository."""
+    return FileListing(selection, linked or [], is_repository, SessionPaths(SimpleNamespace(name=SESSION)), is_main=is_main)
 
 
 def board(path: str) -> FileEntry:
@@ -182,6 +183,11 @@ with description("a listing of a session's files") as self:
         with it("should say a file is the session's own work exactly when the branch changed it"):
             listing = listing_of(selection([STORY_MAP]), is_repository=True)
             expect([listing.of_root(FileEntry("a.md", True, changed)).is_session_work for changed in (True, False)]).to(equal([True, False]))
+
+    with context("for main, the session of the whole repository, in a git repository"):
+        with it("should say every file there is the session's own work, though main's branch changed none"):
+            listing = listing_of(selection([STORY_MAP]), is_repository=True, is_main=True)
+            expect(listing.of_root(FileEntry("harness/notes.py", True)).is_session_work).to(equal(True))
 
     with context("in a folder that is no git repository"):
         with it("should say a file a fidelity holds that is there is the session's own work, and a file of none is not"):
