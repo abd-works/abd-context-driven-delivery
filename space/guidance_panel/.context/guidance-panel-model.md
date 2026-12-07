@@ -3,7 +3,7 @@
 The *Guidance Panel* is the one head every CDD window shows: the CDD Kanban, the chat bar, the Story UI, the File Explorer and Content Viewer, the Knowledge Graph app and the Story Explorer. The panel follows the shape of the domain. Each Python object a person acts on has one view, and that view holds the object's generated client. The client posts to the object's generated routes, which call the object's generated adapter, which calls the object's own MCP tool, which calls the one Python operation of that name. A view of an object that holds other objects draws one view of each of them, so the panel's views nest the way the Python objects do. The Session holds its GuidanceSelection; the selection holds its stages, its practices and its format groups; a practice holds its fidelities and its shared RulesCollection; a fidelity holds its own RulesCollection; and a collection holds its Rules. Each view sits in the package of the Python class it shows, in that package's `app/` folder; this module only composes them into one head. Stories: (E) Interact With Generated Content Using Guidance Panel in `.context/story-map.md`; thin slice Increment 1, Decoupled And Synchronized UIs.
 
 - **Purpose:** give every window one head, so choosing a session, filtering by stage, fidelity, practice, pattern, format and rules, sending to a chat, showing and fixing errors, and opening another window behave the same in all of them.
-- **Seam (terms):** GuidancePanel, GuidancePanelView, PanelWindow.
+- **Seam (terms):** GuidancePanel, GuidancePanelView, PanelWindow, StoryExplorerWindow.
 - **Dependencies (one-way):** space/session, space/session/practices, harness/guidance, space/repo, space/session/fix_sending, tools/error_display, harness/windows, harness/apps, harness/diagnostics, harness/release.
 
 ## Constraint
@@ -71,6 +71,57 @@ The *GuidancePanelView* draws a GuidancePanel along the top of its window, in on
 	-> ServerHealthView.render
 	-> CddVersionView.render
 	-> FailureView.render
+
+## What each window removes
+
+Each window mounts `GuidancePanelView` with its PanelWindow and removes from its own head every function the panel now draws, in the same change, so no window shows two controls for one operation. The rest of each window is refactored to this domain-shaped approach later; until then it keeps its own content and the functions the panel does not draw.
+
+| Window (kind) | Removes from its head | Keeps for now |
+|---|---|---|
+| CDD Kanban (`kanban`), `space/kanban/app/src/kanban/board/` | `HeaderSwitchesView` (Active session only, Send fixes directly); `ChatPickerView`; `HeaderActionsView`'s Graph button and Update; `ServerBandView`, `UnsavedBandView`, `UnreadableBandView`, `BandsView`, `ToastsView`, `PageFailureView` and `PageFailures`, replaced by `FailureView`; `ViolationsBandView`'s count, replaced by the RulesCollectionView's count | The brand mark, the ticket count, + Ticket (until SessionsView's + Ticket lands), `ChatMessagesView`, the columns and cards with their Handoff and Close |
+| Chat bar (`chat-bar`), `harness/chat-ui/pane/hooks/chat-bar/` | `MainChatListsView`, `SessionNameView`, `SessionListView`, `NewSessionFolderView`, `BacklogToggleView`, `TicketChoicesView`, `RepoListView`; the handoff `IconButtonView`; `PushButtonsView` and `PushDialogView`; `StageButtonsView`, `PracticeDotView`, `SessionCardView`, `FormatChipsView` and `formatGlyphOf`; `ServerHealthBandView`, `ServerHealthIconsView`, `ServerHealthPanelView`; `VersionBadgeView` and `UpdateDialogView`; `FailureView` with its own `FailureClient` and `FIX_STAGES_SAID`, and `ProblemView`; every `callTool($, 'tool.name')` they make | `CloseView`, the restart button, `OverlayChipsView` and `OverlayListView` (the graph view's overlays), `ActionButtonView`, `FilesButtonView`, `DebugButtonView`, `RepositoryRequiredView` |
+| File Explorer and Content Viewer (`file-explorer`, `content-viewer`), `harness/files_app/app/files/` | `StageTogglesView`, `PracticeTogglesView`, `FormatTogglesView` and `format-chips.ts`, `ReadsTogglesView`'s Rules toggle, `SendsDirectlyView` and `fix-sending.ts`; `FailureBandView`, `FailureFixView`, `FixStageView` and `FailureFixes`; the problem line | `FilesHeadView`'s title, `ScopeTogglesView`, the Cross-file read toggle, `ThemeToggleView`, `WindowSyncBar`, `ViolationsPanelView`, `FormatAlignmentView`, `GraphNodeFilterView` |
+| Knowledge Graph (`knowledge-graph`), `harness/graph/app/` | `FilterView`'s practice filter and the rules list of `NodeFilterLists`; `FolderBar`'s session choice, replaced by SessionsView; `FailureToasts` and `GraphFailures`, replaced by `FailureView` | `SiteNav`, `WindowSyncBar`, `OverlayCatalog` and `OverlayItems`, the node type and relationship lists of `NodeFilterLists` (the `filter` topic), `ExplorerErrorBoundary`, `FixButton` |
+| Story UI (`story-ui`), `cdd_guidance/practices/stories/app/story-map/` | `FormatTogglesView`; the ticket scope toggle, replaced by SessionsView's Active session only; `FailureBandView` and `StoryMapFailures`, replaced by `FailureView` | `StoryMapToolbar`'s brand and open file, the theme, `SaveStatusView`, `StoryMapFailureView` |
+| Story Explorer (`story-explorer`), `cdd_guidance/practices/ux/model/claude_design/explorer.dc.html` | Nothing: the explorer draws no head of its own. It gains the panel through the StoryExplorerWindow below. | The whole explorer, as the canvas renders it |
+
+## StoryExplorerWindow <!-- id:cl-sx4w9e -->
+
+The *StoryExplorerWindow* makes the story explorer a window as well as a page of the rendered design canvas. It wraps the explorer the canvas renders, unchanged, puts the GuidancePanel above it, joins the window hub as a `story-explorer` window, publishes the story, scenario and step group the reader selects, and moves the explorer to a node another window selects. The canvas and the window draw one explorer, and only the StoryExplorerWindow knows the other windows. It is an application class: no Python object stands behind it.
+
+- **Parts.** The window holds its GuidancePanel and the explorer it wraps.
+- **Selection.** A step group selected in the explorer is published as the selection topic's node ids (the step nodes' identities); a selection published by another window that names a story, a scenario or a step moves the explorer there by identity through its `go`, never by name.
+
++ StoryExplorerWindow(window: PanelWindow, panel: GuidancePanel, windows: WindowsClientGenerated, explorer: StoryExplorerView)
+------
++ << association >> window: PanelWindow
+	// kind story-explorer
++ << composition >> panel: GuidancePanel
++ << association >> windows: WindowsClientGenerated
++ << composition >> explorer: StoryExplorerView
+----
++ open(): void
+	-> GuidancePanel.open
++ select(story: string, scenario: string, row: number, group: number): void
+	// the explorer's own selection, by identity and place
+	-> WindowsClientGenerated.publish
++ follow(nodeIds: string[]): void
+	// a selection another window published; a node that is no story, scenario or step leaves the explorer where it is
+	-> WindowsClientGenerated.since
+	-> StoryExplorerView.go
++ close(): void
+	-> GuidancePanel.close
+
+## StoryExplorerView <!-- id:cl-sx7v2k -->
+
+The *StoryExplorerView* is the story explorer the UX practice renders into each canvas version (`explorer.dc.html`), loaded as it is: the live screen on the left and the story hierarchy on the right. The window drives it through the same `go(story, scenario, row, group)` the canvas's screens call, and hears its selection through one callback, so the explorer itself does not change.
+
++ StoryExplorerView(canvasVersion: string, onSelect: (story, scenario, row, group) => void)
+------
++ canvasVersion: string
+----
++ go(story: string, scenario: string, row: number, group: number): void
++ render(): Element
 
 ---
 

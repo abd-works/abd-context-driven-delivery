@@ -131,8 +131,11 @@ q = Page("Guidance Panel (master)", ["V0", "V1", "CP", "C", "P"], [
 ])
 q.box("panelview", "V0", 0, "GuidancePanelView", "application view · the master panel", ["+ panel: GuidancePanel"],
       ["+ render(): session, git, guidance selection,", "   chat, apps, version, then the failures"], VIEW)
-q.box("panel", "V1", 0, "GuidancePanel", "application", ["+ window: PanelWindow (kind, title)", "+ session: SessionClientGenerated", "+ guidance: GuidanceSelectionClient", "+ windows: WindowsClientGenerated"],
-      ["+ open(): joins the hub, starts following", "+ close(): leaves the hub"], VIEW)
+q.box("panel", "V1", 0, "GuidancePanel", "application · view model of GuidancePanelView",
+      ["+ window: PanelWindow (kind, title)", "+ sessions: SessionsClientGenerated", "+ session: SessionClientGenerated", "+ guidance: GuidanceSelectionClient",
+       "+ repo: RepoClientGenerated", "+ fixSending: FixSendingClientGenerated", "+ health: ServerHealthClientGenerated", "+ version: CddVersionClientGenerated",
+       "+ failures: FailureClient[]", "+ windows: WindowsClientGenerated"],
+      ["+ open(): joins the hub, starts following", "+ close(): leaves the hub"], PAGE)
 q.box("windows", "CP", 0, "WindowsClientGenerated", "generated client", [], ["+ join · leave  MCP windows.join / leave", "+ publish(topic, payload)  MCP windows.publish", "   selection: nodeIds, files", "   filter: node_types, relationships, overlays"], GEN)
 q.box("session-client", "C", 0, "SessionClientGenerated", "generated client", ["+ name · branch · worktree"], ["+ guidanceSelection(): GuidanceSelectionData"], GEN)
 q.box("session", "P", 0, "Session", "@language_adapter · @identity(session_file)", ["+ name · branch · worktree  @data_field"], ["+ guidance_selection()  @mcp"], PY)
@@ -177,6 +180,116 @@ q.edge("pso", "fso", "fidelity_outputs", "owns", down(0.3))
 q.edge("fso", "rules", "rules (its own)", "holds", down(0.3))
 q.edge("pso", "rules", "rules (shared)", "holds", "exitX=1;exitY=0.8;entryX=1;entryY=0.3;")
 
+# ---------------------------------------------------------------- page 3: On screen
+class Wire:
+    """A wireframe page: each region outlined and tagged with the view that draws it, widgets drawn plainly inside."""
+    def __init__(self, name):
+        self.name, self.cells, self.n = name, [], 0
+
+    def _cell(self, value, style, x, y, w, h):
+        self.n += 1
+        self.cells.append(f'<mxCell id="w{self.n}" value="{escape(value)}" style="{style}" vertex="1" parent="1">'
+                          f'<mxGeometry x="{x}" y="{y}" width="{w}" height="{h}" as="geometry"/></mxCell>')
+        return f"w{self.n}"
+
+    def window(self, x, y, w, h, title):
+        self._cell(f"<b>{escape(title)}</b>", "rounded=1;arcSize=2;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=10;"
+                   "fillColor=#f5f5f5;strokeColor=#666666;fontSize=13;", x, y, w, h)
+
+    def region(self, x, y, w, h, view, fill=VIEW):
+        return self._cell(f"<i>{escape(view)}</i>", f"rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;align=left;spacingLeft=4;spacingTop=-2;"
+                          f"fillColor=none;strokeColor={STROKE[fill]};dashed=1;strokeWidth=2;fontSize=10;fontColor={STROKE[fill]};", x, y, w, h)
+
+    def widget(self, x, y, w, h, text, fill="#ffffff", color="#333333"):
+        return self._cell(escape(text).replace(chr(10), "<br>"), f"rounded=1;arcSize=10;whiteSpace=wrap;html=1;align=left;spacingLeft=6;fontSize=11;"
+                          f"fillColor={fill};strokeColor=#999999;fontColor={color};", x, y, w, h)
+
+    def view(self, x, y, w, name, text, fill=VIEW):
+        self.region(x, y, w, 46, name, fill)
+        self.widget(x + 5, y + 16, w - 10, 25, text)
+
+    def note(self, x, y, w, h, text):
+        self._cell(text, "text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;fontSize=11;fontColor=#666666;", x, y, w, h)
+
+    def arrow(self, src, dst, label):
+        self.n += 1
+        self.cells.append(f'<mxCell id="w{self.n}" value="{escape(label)}" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;'
+                          f'labelBackgroundColor=#ffffff;endArrow=open;dashed=1;" edge="1" parent="1" source="{src}" target="{dst}">'
+                          f'<mxGeometry relative="1" as="geometry"/></mxCell>')
+
+    def xml(self, pid):
+        return (f'<diagram id="{pid}" name="{escape(self.name)}"><mxGraphModel grid="1" gridSize="10" page="0"><root>'
+                f'<mxCell id="0"/><mxCell id="1" parent="0"/>' + "".join(self.cells) + "</root></mxGraphModel></diagram>")
+
+
+def panel_head(s, x, y, kind):
+    """The GuidancePanelView as every window draws it: 1300 wide, 200 tall."""
+    s.region(x, y, 1300, 200, f"GuidancePanelView · panel: GuidancePanel (window: {kind})")
+    s.view(x + 15, y + 25, 290, "SessionView", "graph-fixes · graph-fixes  [Hand off]")
+    s.view(x + 315, y + 25, 370, "SessionsView", "[Session ▾] [Create] [+ Ticket]  ☐ Active session only")
+    s.view(x + 695, y + 25, 270, "RepoView", "[Commit] [Push] [Push to main] [Pull]")
+    s.view(x + 975, y + 25, 180, "FixSendingView", "Chat ▾  ☐ Send directly")
+    s.region(x + 15, y + 80, 1030, 72, "GuidanceSelectionView")
+    s.view(x + 25, y + 98, 390, "StageSelectionView × 4", "[Discovery] [Specification] [Implementation] [Hardening]")
+    s.view(x + 425, y + 98, 320, "PracticeSessionOutputView × 5", "● Stories ● DDD ○ UX ● Clean Engineering ○ BDD")
+    s.view(x + 755, y + 98, 140, "FormatGroupView × 2", "[markdown] [drawio]")
+    s.view(x + 905, y + 98, 130, "RulesCollectionView", "Rules ◉  3 ⚠")
+    s.view(x + 1055, y + 92, 120, "ServerHealthView", "Apps ▾")
+    s.view(x + 1185, y + 92, 100, "CddVersionView", "v1.2")
+    s.region(x + 15, y + 158, 1270, 36, "FailureView × each failure")
+    s.widget(x + 20, y + 170, 1260, 20, "board.overview failed: no connected MCP tool   [Retry]  [Fix with AI Chat]  [Dismiss]", fill="#f8cecc", color="#b85450")
+
+
+s = Wire("On screen")
+s.note(40, 0, 1330, 30, "<b>How the views show up in a window.</b> Each dashed outline is the region one application view draws, tagged with its name; "
+       "the views nest exactly as on the other two pages. Yellow: application views. Orange: an application class that wraps and orchestrates them.")
+
+# 1. The panel at the top of the Knowledge Graph window
+s.window(40, 40, 1330, 470, "1 · Knowledge Graph window: the Guidance Panel is its head")
+panel_head(s, 55, 75, "knowledge-graph")
+s.region(55, 290, 1300, 205, "the window's own content (not the panel's)", fill=GEN)
+s.note(75, 320, 900, 40, "The Knowledge Graph app draws its graph here, reading the same session through its own clients.")
+
+# 2. A practice opened: its fidelities and their rules
+s.window(40, 550, 1330, 420, "2 · Stories opened in the panel: its fidelities and rules")
+s.region(55, 585, 900, 370, "PracticeSessionOutputView · Stories")
+s.widget(65, 605, 200, 25, "● Stories   (enabled)")
+s.view(65, 640, 170, "FidelitySessionOutputView", "[story_map] ✓")
+s.view(245, 640, 170, "FidelitySessionOutputView", "[scenarios]")
+s.view(425, 640, 180, "FidelitySessionOutputView", "[acceptance_tests]")
+s.view(615, 640, 170, "FidelitySessionOutputView", "[hardening]")
+s.region(65, 700, 430, 245, "RulesCollectionView · story_map's own rules")
+count = s.widget(75, 720, 410, 25, "[Rules ◉]   3 violations →")
+for i, (on, slug) in enumerate((("◉", "verb-noun-format"), ("◉", "story-name-captures-system-mechanic"), ("◉", "child-count-fits-layer"),
+                                ("○", "right-size-story-nodes"))):
+    s.view(80, 752 + i * 47, 400, "RuleView", f"[{on}] {slug}")
+s.region(510, 700, 435, 245, "RulesCollectionView · Stories' shared rules")
+s.widget(520, 720, 415, 25, "[Rules ◉]   0 violations")
+for i, (on, slug) in enumerate((("◉", "do-not-invent-requirements"), ("◉", "formats-share-identity"), ("◉", "vocabulary-traces-to-domain-source"),
+                                ("○", "kebab-case-paths"))):
+    s.view(525, 752 + i * 47, 405, "RuleView", f"[{on}] {slug}")
+vio = s.widget(985, 700, 280, 120, "Violations window (its own UI)\n\nopened by AppClientGenerated.open\non Stories · story_map:\nthe full report, one violation\nper line, each opening its file",
+               fill="#fff2cc")
+s.arrow(count, vio, "count opens")
+s.note(985, 840, 280, 100, "A switch calls its own client: RuleView → rule.turn_on, the collection's switch → rules-collection.turn_on. "
+       "Both change the practice's rules for this session and the knowledge graph's rule overlay.")
+
+# 3. The Story Explorer as a window, not only a rendered canvas
+s.window(40, 1010, 1330, 560, "3 · Story Explorer window: the same explorer the design canvas renders, wrapped to work with the other windows")
+s.region(55, 1045, 1300, 510, "StoryExplorerWindow «application» · mounts the panel, joins the window hub, publishes and follows the selection", fill=PAGE)
+panel_head(s, 62, 1070, "story-explorer")
+s.region(70, 1285, 1270, 255, "StoryExplorerView · the explorer the canvas renders, unchanged")
+s.region(85, 1305, 560, 220, "the product screen at the selected step (a mounted production view)", fill=GEN)
+s.note(105, 1340, 520, 40, "Draws the step the reader selects, on the scenario's fixtures.")
+s.region(660, 1305, 575, 220, "story hierarchy: epic › story › scenario › step groups")
+s.widget(675, 1330, 545, 22, "▾ Interact With Generated Content Using Guidance Panel")
+s.widget(690, 1358, 530, 22, "▾ Turn a fidelity's rules off")
+s.widget(705, 1386, 515, 22, "▸ Given story_map's rules are on  · When the person turns them off", fill="#dae8fc")
+s.widget(705, 1414, 515, 22, "  Then validate skips them and the graph shows none")
+s.note(675, 1450, 545, 70, "Selecting a step here publishes it on the window hub (selection: nodeIds); the Knowledge Graph and Story UI windows "
+       "follow it, and a node selected there moves the explorer here.")
+page3 = s
+
 open(OUT, "w", encoding="utf-8").write('<?xml version="1.0" encoding="UTF-8"?><mxfile host="app.diagrams.net">'
-                                       + page1.xml("rules") + q.xml("panel") + "</mxfile>")
+                                       + page1.xml("rules") + q.xml("panel") + page3.xml("screen") + "</mxfile>")
 print("written", OUT)
