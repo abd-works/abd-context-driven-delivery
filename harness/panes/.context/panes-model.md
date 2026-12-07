@@ -1,0 +1,79 @@
+# harness/panes
+
+The panes of the GuidancePage: every CDD UI is a pane under the guidance panel, housed in its own app, and the person chooses which are on, lays them out, and names the parent the others follow (`.context/story-map.md`, (E) Arrange Panes and (E) Drive Child Windows From A Parent). It replaces the window hub of `harness/windows`: a pane is not a window and passes no messages; the Session's version is the one notice the page follows. Views: `space/guidance_panel/.context/guidance-panel-model.md`, PaneTogglesView, PanesView and PaneView.
+
+- **Purpose:** keep, for a project, which panes are on, their order and widths, which are stacked, which is the parent and which follow it.
+- **Seam (terms):** PaneLayout, Pane.
+- **Dependencies (one-way):** space/session (each change tells the Session), space/session/practices (the practices each pane shows).
+
+## PaneLayout <!-- id:cl-pl4y0t -->
+
+The panes of one project, in their order from left to right, and the one that is the parent. It is kept in the project's CDD folder, so the page opens as the person left it, and tells the open Session at every change, so every page waiting on the Session's version draws the new layout.
+
+- **Laying Out the Panes.** The PaneLayout holds every pane in order; a pane moved, resized or stacked changes its place in it.
+- **Following the Practices.** Turning a practice on turns on the panes that show it, and turning it off turns them off, except a pane turned on by hand and a pane that shows every practice.
+- **Driving From the Parent.** At most one pane is the parent; Sync all makes every pane on follow it.
+
++ PaneLayout(project: Path, session: Session)
+------
++ << composition >> panes: list[Pane]
++ << association >> session: Session
++ parent: str
+	// the kind of the parent pane, empty when none
+----
++ load(project: Path, session: Session): PaneLayout
+	// an MCP tool, pane-layout.load; a project with no layout yet opens every pane, side by side, in equal shares
++ show_practice(practice: str, is_on: bool): PaneLayout
+	// called by PracticeSessionOutput.enable
++ sync_all(): PaneLayout
+	// an MCP tool, pane-layout.sync_all
++ changed(): None
+	-> Session.changed
+---<<tells>>--> Session
+---<<annotated with>>--> Identity
+---<<annotated with>>--> LanguageAdapter
+
+## Pane <!-- id:cl-pn7e2r -->
+
+One UI as a pane of the page: its kind, its title, the app that houses it, whether it is on and how, its share of the row, the pane it is stacked on, and whether it is the parent or follows it.
+
+- **Showing the Pane.** A pane is on or off, by hand or by the practices it shows.
+- **Placing the Pane.** A pane sits before or after another, takes a share of the row, or is stacked on another pane's place.
+- **Following the Parent.** A pane is the parent, or follows it while synced.
+
++ Pane(layout: PaneLayout, kind: str)
+------
++ << association >> layout: PaneLayout
++ kind: str
+	// kanban, story-ui, file-explorer, content-viewer, knowledge-graph or story-explorer
++ title: str
++ app: str
++ practices: list[str]
+	// empty for a pane that shows every practice: the board, the File Explorer, the Content Viewer
+
+// Showing the Pane
++ is_on: bool
++ is_on_by_hand: bool
++ turn_on(is_on: bool): Pane
+	// an MCP tool, pane.turn_on
+
+// Placing the Pane
++ width: float
+	// its share of the row, from 0 to 1; the shares of the panes on add up to 1
++ stacked_on: str
++ move_before(other: str): Pane
+	// an MCP tool, pane.move_before; an empty other puts it last
++ resize(width: float): Pane
+	// an MCP tool, pane.resize; the pane after it takes or gives the difference, and no pane is narrower than a tenth
++ stack_on(other: str): Pane
+	// an MCP tool, pane.stack_on; an empty other puts it back beside the others
+
+// Following the Parent
++ is_parent: bool
++ is_synced: bool
++ make_parent(): Pane
+	// an MCP tool, pane.make_parent; the pane that was the parent becomes a child
++ sync(is_synced: bool): Pane
+	// an MCP tool, pane.sync
+---<<annotated with>>--> Identity
+---<<annotated with>>--> LanguageAdapter

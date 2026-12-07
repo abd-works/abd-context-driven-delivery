@@ -33,6 +33,8 @@ What one practice has in one session: the session's one instance of the practice
 + of_fidelity(fidelity: FidelityGuidance): FidelitySessionOutput
 + change(change: Callable[[PracticeFields], object], said: str): None
 + enable(is_enabled: bool): PracticeSessionOutput
+	-> PaneLayout.show_practice
+	// turning a practice on or off turns on or off the panes that show it, but never a pane the person turned on by hand or one that shows every practice
 + choose_root(path: str): PracticeSessionOutput
 + root_named(path: str): Path
 	// an empty path, a path to a file, and a folder outside the project raise OutputRootRefused; a folder that is not there yet is a root the practice writes into
@@ -82,10 +84,10 @@ Where one fidelity writes in one session: its output paths by format, the files 
 
 ## GuidanceSelection <!-- id:cl-gz5r2k -->
 
-The guidance one session shows in every window: the stages chosen, the practices and patterns on, the fidelities selected under them, the format groups chosen, and the version raised at every change. The selection is made of the objects a person turns: each StageSelection, PracticeSessionOutput, FidelitySessionOutput, FormatGroup, RulesCollection and Rule changes itself through its own tool, and the selection only raises its version so every window waiting on it reads the change.
+The guidance one session shows in every pane: the stages chosen, the practices and patterns on, the fidelities selected under them, and the format groups chosen. The selection is made of the objects a person turns: each StageSelection, PracticeSessionOutput, FidelitySessionOutput, FormatGroup, RulesCollection and Rule changes itself through its own tool, and the selection only tells its Session it changed, which moves the Session's version, the one notice every pane follows.
 
 - **Holding the Choices.** The GuidanceSelection holds the session's stages, practices, fidelities and format groups.
-- **Following Changes.** The GuidanceSelection raises its version at every change and answers a window waiting past the version it drew.
+- **Telling the Session.** The GuidanceSelection tells its Session at every change, so the pages waiting on the Session's version read the selection again.
 
 + GuidanceSelection(session: Session)
 ------
@@ -100,11 +102,9 @@ The guidance one session shows in every window: the stages chosen, the practices
 + covered_stages: list[str]
 + commands: dict[str, str]
 
-// Following Changes
-+ version: int
+// Telling the Session
 + changed(): None
-+ after(version: int): GuidanceSelection
-	// an MCP tool, guidance-selection.after: answers once the version passes the one a window drew, so a late read never undoes a press
+	-> Session.changed
 ---<<saves fields>>--> Session
 ---<<annotated with>>--> Identity
 ---<<annotated with>>--> LanguageAdapter

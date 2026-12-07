@@ -1,0 +1,276 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Guidance page: the panel across the top, the panes below it</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;600;700&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+button{font:inherit;cursor:pointer}
+</style>
+</helmet>
+<div style="width: 100%; height: 100%; box-sizing: border-box; background: #0B0B0B; color: #E8E8ED; font-family: 'Inter', system-ui, sans-serif; font-size: 12px; display: flex; flex-direction: column; gap: 6px; padding: 8px; overflow: hidden">
+
+<!-- GuidancePanelView: the panel pane across the top -->
+<div style="background: #111113; border: 1px solid #2A2A2A; border-radius: 4px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px">
+<div style="display: flex; align-items: center; gap: 10px; flex-wrap: wrap">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #9B9BA8">GUIDANCE PANEL</span>
+<span style="color: #9B9BA8">repo</span><span style="font-weight: 600">abd-cdd ▾</span>
+<span style="color: #9B9BA8">session</span><span style="font-weight: 600">graph-fixes ▾</span>
+<span style="color: #9B9BA8">stage</span>
+<sc-for list="{{stages}}" as="stage" hint-placeholder-count="4">
+<button type="button" onClick="{{stage.pick}}" style="{{stage.style}}">{{stage.name}}</button>
+</sc-for>
+<span style="flex-grow: 1"></span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #9B9BA8">session version {{version}}</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #5BD08A">● server healthy · cdd 1.2.0</span>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: #9B9BA8">PRACTICES</span>
+<sc-for list="{{practices}}" as="practice" hint-placeholder-count="5">
+<button type="button" onClick="{{practice.toggle}}" style="{{practice.style}}">{{practice.mark}} {{practice.name}}</button>
+</sc-for>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: #9B9BA8">PANES</span>
+<sc-for list="{{toggles}}" as="toggle" hint-placeholder-count="6">
+<button type="button" onClick="{{toggle.toggle}}" style="{{toggle.style}}">{{toggle.mark}} {{toggle.title}}<span style="{{toggle.handStyle}}">{{toggle.hand}}</span></button>
+</sc-for>
+<span style="flex-grow: 1"></span>
+<sc-if value="{{hasParent}}" hint-placeholder-val="{{true}}">
+<span style="color: #9B9BA8">parent</span><span style="font-weight: 600; color: #E5531A">◆ {{parentTitle}}</span>
+<button type="button" onClick="{{syncAll}}" style="color: #0B0B0B; background: #E5531A; border: 1px solid #E5531A; border-radius: 3px; padding: 2px 8px; font-weight: 700">⇄ Sync all</button>
+</sc-if>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; border-top: 1px solid #2A2A2A; padding-top: 6px">
+<span style="color: #9B9BA8">chat</span>
+<span style="flex-grow: 1; background: #0B0B0B; border: 1px solid #2A2A2A; border-radius: 3px; padding: 3px 8px; color: #6B6B78">Ask the graph-fixes chat…</span>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #9B9BA8">{{notice}}</span>
+</div>
+</div>
+
+<!-- PanesView: every pane on, left to right -->
+<div style="flex-grow: 1; display: flex; gap: 0; min-height: 0">
+<sc-if value="{{noPane}}" hint-placeholder-val="{{false}}">
+<div style="flex-grow: 1; display: flex; align-items: center; justify-content: center; color: #6B6B78; border: 1px dashed #2A2A2A; border-radius: 4px">No pane is on. Turn one on with its switch in the panel.</div>
+</sc-if>
+<sc-for list="{{columns}}" as="column" hint-placeholder-count="3">
+<div style="{{column.style}}">
+<sc-for list="{{column.panes}}" as="pane" hint-placeholder-count="1">
+<div style="{{pane.style}}">
+<div style="{{pane.titleStyle}}">
+<span style="{{pane.dotStyle}}"></span>
+<span style="font-weight: 600; flex-grow: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{pane.title}}</span>
+<button type="button" title="Make this pane the parent" onClick="{{pane.makeParent}}" style="{{pane.parentStyle}}">◆ Parent</button>
+<sc-if value="{{pane.canSync}}" hint-placeholder-val="{{true}}">
+<button type="button" title="Follow the parent" onClick="{{pane.sync}}" style="{{pane.syncStyle}}">{{pane.syncLabel}}</button>
+</sc-if>
+<button type="button" title="Stack on the pane before it, or put it back beside the others" onClick="{{pane.stack}}" style="{{pane.buttonStyle}}">⧉</button>
+<button type="button" title="Move left" onClick="{{pane.left}}" style="{{pane.buttonStyle}}">◀</button>
+<button type="button" title="Move right" onClick="{{pane.right}}" style="{{pane.buttonStyle}}">▶</button>
+<button type="button" title="Turn off" onClick="{{pane.close}}" style="{{pane.buttonStyle}}">✕</button>
+</div>
+<div style="flex-grow: 1; padding: 8px; display: flex; flex-direction: column; gap: 4px; min-height: 0; overflow: hidden">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; color: #6B6B78">{{pane.app}}</span>
+<sc-for list="{{pane.items}}" as="item" hint-placeholder-count="4">
+<button type="button" onClick="{{item.pick}}" style="{{item.style}}">{{item.label}}</button>
+</sc-for>
+<span style="flex-grow: 1"></span>
+<span style="{{pane.changedStyle}}">{{pane.changed}}</span>
+</div>
+</div>
+</sc-for>
+</div>
+<sc-if value="{{column.hasSplitter}}" hint-placeholder-val="{{true}}">
+<div style="width: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
+<button type="button" title="Splitter: widen the pane on the left" onClick="{{column.widen}}" style="color: #9B9BA8; background: #1B1B20; border: 1px solid #2A2A2A; border-radius: 3px; padding: 0 1px; font-size: 9px">▸</button>
+<div style="width: 2px; flex-grow: 1; background: #2A2A2A"></div>
+<button type="button" title="Splitter: narrow the pane on the left" onClick="{{column.narrow}}" style="color: #9B9BA8; background: #1B1B20; border: 1px solid #2A2A2A; border-radius: 3px; padding: 0 1px; font-size: 9px">◂</button>
+</div>
+</sc-if>
+</div>
+</sc-for>
+</div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1600,"height":900}}'>
+class Component extends DCLogic {
+  constructor(props) {
+    super(props);
+    this.state = {
+      version: 41,
+      stage: 'Specification',
+      selection: 'Toggle Stages',
+      practices: { Stories: true, UX: false, 'Clean Engineering': true, DDD: false, BDD: false },
+      panes: [
+        { kind: 'board', title: 'Board', app: 'kanban app · every practice', practices: [], on: true, byHand: false, width: 0.4, stackedOn: null, parent: false, synced: false, changed: 0 },
+        { kind: 'story-ui', title: 'Story UI', app: 'story ui app · Stories', practices: ['Stories'], on: true, byHand: false, width: 0.3, stackedOn: null, parent: false, synced: true, changed: 0 },
+        { kind: 'kg', title: 'Knowledge Graph', app: 'kg app · Clean Engineering, DDD', practices: ['Clean Engineering', 'DDD'], on: true, byHand: false, width: 0.3, stackedOn: null, parent: true, synced: false, changed: 0 },
+        { kind: 'files', title: 'File Explorer', app: 'files app · every practice', practices: [], on: false, byHand: false, width: 0.2, stackedOn: null, parent: false, synced: false, changed: 0 },
+        { kind: 'content', title: 'Content Viewer', app: 'files app · every practice', practices: [], on: false, byHand: false, width: 0.2, stackedOn: null, parent: false, synced: false, changed: 0 },
+        { kind: 'explorer', title: 'Story Explorer', app: 'story explorer · Stories, UX', practices: ['Stories', 'UX'], on: false, byHand: false, width: 0.3, stackedOn: null, parent: false, synced: true, changed: 0 },
+      ],
+    };
+  }
+
+  // Session.changed: the one notice; every pane on is told once and reads again
+  changed(next, note) {
+    const version = this.state.version + 1;
+    const panes = (next.panes || this.state.panes).map(p => p.on ? { ...p, changed: version } : p);
+    this.setState({ ...next, panes, version, notice: 'session version ' + version + ' · ' + note + ' · every pane on told once' });
+  }
+  update(kind, change, note) {
+    this.changed({ panes: this.state.panes.map(p => p.kind === kind ? { ...p, ...change } : p) }, note);
+  }
+
+  turn(kind) {
+    const pane = this.state.panes.find(p => p.kind === kind);
+    const turningOn = !pane.on;
+    const panes = this.state.panes.map(p => {
+      if (p.kind === kind) return { ...p, on: turningOn, byHand: turningOn, stackedOn: null, parent: turningOn ? p.parent : false };
+      if (!turningOn && p.stackedOn === kind) return { ...p, stackedOn: null };
+      return p;
+    });
+    const order = panes.filter(p => p.kind !== kind);
+    const moved = panes.find(p => p.kind === kind);
+    this.changed({ panes: turningOn ? [...order, moved] : panes }, pane.title + (turningOn ? ' on' : ' off'));
+  }
+  // PaneLayout.show_practice: a practice turns on or off the panes that show it,
+  // never a pane turned on by hand, nor one that shows every practice
+  togglePractice(name) {
+    const practices = { ...this.state.practices, [name]: !this.state.practices[name] };
+    const panes = this.state.panes.map(p => {
+      if (!p.practices.length || p.byHand) return p;
+      const on = p.practices.some(n => practices[n]);
+      return on === p.on ? p : { ...p, on, stackedOn: on ? p.stackedOn : null, parent: on ? p.parent : false };
+    });
+    this.changed({ practices, panes }, name + (practices[name] ? ' on' : ' off'));
+  }
+  makeParent(kind) {
+    this.changed({ panes: this.state.panes.map(p => ({ ...p, parent: p.kind === kind ? !p.parent : false, synced: p.kind === kind ? false : p.synced })) }, 'parent chosen');
+  }
+  syncAll() {
+    this.changed({ panes: this.state.panes.map(p => ({ ...p, synced: !p.parent })) }, 'every pane follows the parent');
+  }
+  move(kind, step) {
+    const visible = this.state.panes.filter(p => p.on && !p.stackedOn);
+    const at = visible.findIndex(p => p.kind === kind);
+    const to = at + step;
+    if (at < 0 || to < 0 || to >= visible.length) return;
+    const other = visible[to].kind;
+    const panes = [...this.state.panes];
+    const i = panes.findIndex(p => p.kind === kind), j = panes.findIndex(p => p.kind === other);
+    [panes[i], panes[j]] = [panes[j], panes[i]];
+    this.changed({ panes }, 'panes reordered');
+  }
+  stack(kind) {
+    const pane = this.state.panes.find(p => p.kind === kind);
+    if (pane.stackedOn) return this.update(kind, { stackedOn: null }, pane.title + ' beside the others');
+    const visible = this.state.panes.filter(p => p.on && !p.stackedOn);
+    const at = visible.findIndex(p => p.kind === kind);
+    if (at <= 0) return;
+    const base = visible[at - 1];
+    this.changed({ panes: this.state.panes.map(p => p.kind === kind ? { ...p, stackedOn: base.kind } : p.kind === base.kind ? { ...p, width: p.width + pane.width } : p) }, pane.title + ' stacked under ' + base.title);
+  }
+  // PaneView.dragSplitter: no pane narrower than a tenth of the row
+  resize(kind, nextKind, by) {
+    const panes = this.state.panes;
+    const a = panes.find(p => p.kind === kind), b = panes.find(p => p.kind === nextKind);
+    const total = panes.filter(p => p.on && !p.stackedOn).reduce((s, p) => s + p.width, 0);
+    const min = total * 0.1;
+    const give = Math.max(-(a.width - min), Math.min(by * total, b.width - min));
+    this.changed({ panes: panes.map(p => p.kind === kind ? { ...p, width: a.width + give } : p.kind === nextKind ? { ...p, width: b.width - give } : p) }, 'pane resized');
+  }
+  select(label, fromKind) {
+    const pane = this.state.panes.find(p => p.kind === fromKind);
+    if (!pane.parent) return;
+    this.changed({ selection: label }, 'Session.select ' + label);
+  }
+
+  renderVals() {
+    const s = this.state;
+    const colors = { Stories: '#4F8EF7', UX: '#C77DFF', 'Clean Engineering': '#5BD08A', DDD: '#F2C14E', BDD: '#FF6A6A' };
+    const paneColor = p => p.practices.length ? colors[p.practices[0]] : '#9B9BA8';
+    const chip = 'border-radius: 3px; padding: 2px 8px; ';
+    const btn = 'color: #E8E8ED; background: #1B1B20; border: 1px solid #2A2A2A; border-radius: 3px; padding: 0 5px; font-size: 11px;';
+    const stories = ['Toggle Stages', 'Toggle Formats', 'Show Panes Left To Right', 'Stack Panes'];
+    const visible = s.panes.filter(p => p.on && !p.stackedOn);
+    const total = visible.reduce((t, p) => t + p.width, 0) || 1;
+    const parent = s.panes.find(p => p.on && p.parent);
+    const paneVals = p => {
+      const follows = p.synced && parent && !p.parent;
+      const shown = p.parent || follows ? s.selection : 'Toggle Stages';
+      return {
+        title: p.title,
+        app: p.app + (p.parent ? ' · parent' : follows ? ' · follows ' + parent.title : ' · on its own'),
+        style: 'flex: 1 1 0; display: flex; flex-direction: column; min-height: 0; background: #111113; border-radius: 4px; ' + (p.parent ? 'border: 2px solid #E5531A;' : 'border: 1px solid #2A2A2A;'),
+        titleStyle: 'display: flex; align-items: center; gap: 4px; padding: 4px 6px; border-bottom: 1px solid #2A2A2A; cursor: grab; background: #16161A;',
+        dotStyle: 'width: 8px; height: 8px; border-radius: 50%; background: ' + paneColor(p) + ';',
+        parentStyle: btn + (p.parent ? 'color: #0B0B0B; background: #E5531A; border-color: #E5531A; font-weight: 700;' : ''),
+        canSync: !p.parent,
+        syncLabel: p.synced ? '⇄ sync on' : '⇄ sync off',
+        syncStyle: btn + (p.synced ? 'color: #5BD08A; border-color: #5BD08A;' : 'color: #6B6B78;'),
+        buttonStyle: btn,
+        makeParent: () => this.makeParent(p.kind),
+        sync: () => this.update(p.kind, { synced: !p.synced }, p.title + ' sync ' + (p.synced ? 'off' : 'on')),
+        stack: () => this.stack(p.kind),
+        left: () => this.move(p.kind, -1),
+        right: () => this.move(p.kind, 1),
+        close: () => this.turn(p.kind),
+        items: stories.map(label => ({
+          label: (label === shown ? '▸ ' : '  ') + label,
+          pick: () => this.select(label, p.kind),
+          style: 'text-align: left; background: ' + (label === shown ? 'rgba(229,83,26,0.16)' : 'transparent') + '; color: ' + (label === shown ? '#E8E8ED' : '#9B9BA8') + '; border: 0; border-radius: 3px; padding: 2px 6px;',
+        })),
+        changed: p.changed ? 'told: session changed · read version ' + p.changed : 'drawn at session version ' + s.version,
+        changedStyle: 'font-family: JetBrains Mono, monospace; font-size: 10px; color: ' + (p.changed === s.version ? '#5BD08A' : '#6B6B78') + ';',
+      };
+    };
+    const columns = visible.map((p, i) => {
+      const next = visible[i + 1];
+      return {
+        style: 'flex: ' + (p.width / total).toFixed(3) + ' 1 0; min-width: 0; display: flex; flex-direction: row; min-height: 0;',
+        panes: [{ ...paneVals(p), stackedBelow: s.panes.filter(o => o.on && o.stackedOn === p.kind).map(paneVals) }],
+        hasSplitter: !!next,
+        widen: () => next && this.resize(p.kind, next.kind, 0.05),
+        narrow: () => next && this.resize(p.kind, next.kind, -0.05),
+      };
+    }).map(c => {
+      const own = c.panes[0];
+      const all = [own, ...own.stackedBelow];
+      return { ...c, panes: all, style: c.style.replace('flex-direction: row', 'flex-direction: column; gap: 6px') };
+    });
+    return {
+      version: s.version,
+      notice: s.notice || 'the page follows Session.after(version); panes are told “changed” and read again',
+      stages: ['Discovery', 'Specification', 'Implementation', 'Hardening'].map(name => ({
+        name, pick: () => this.changed({ stage: name }, 'stage ' + name),
+        style: chip + (name === s.stage ? 'color: #0B0B0B; background: #E8E8ED; border: 1px solid #E8E8ED; font-weight: 700;' : 'color: #9B9BA8; background: transparent; border: 1px solid #2A2A2A;'),
+      })),
+      practices: Object.keys(s.practices).map(name => ({
+        name, mark: s.practices[name] ? '●' : '○', toggle: () => this.togglePractice(name),
+        style: chip + 'background: transparent; border: 1px solid ' + colors[name] + '; color: ' + (s.practices[name] ? colors[name] : '#6B6B78') + ';' + (s.practices[name] ? ' font-weight: 700;' : ''),
+      })),
+      toggles: s.panes.map(p => ({
+        title: p.title, mark: p.on ? '◉' : '○', toggle: () => this.turn(p.kind),
+        hand: p.byHand && p.on ? ' · by hand' : p.practices.length ? '' : ' · every practice',
+        handStyle: 'color: #6B6B78; font-weight: 400;',
+        style: chip + 'background: ' + (p.on ? '#1B1B20' : 'transparent') + '; border: 1px solid ' + paneColor(p) + '; color: ' + (p.on ? '#E8E8ED' : '#6B6B78') + ';',
+      })),
+      hasParent: !!parent,
+      parentTitle: parent ? parent.title : '',
+      syncAll: () => this.syncAll(),
+      noPane: visible.length === 0,
+      columns,
+    };
+  }
+}
+</script>
+</body>
+</html>

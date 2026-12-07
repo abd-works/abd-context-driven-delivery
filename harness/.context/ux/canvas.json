@@ -17,6 +17,10 @@
   {
    "id": "options",
    "name": "Integrated options"
+  },
+  {
+   "id": "panes",
+   "name": "Panes under the guidance panel"
   }
  ],
  "boards": {
@@ -34,7 +38,7 @@
    "y": 0,
    "w": 960,
    "h": 560,
-   "title": "Chat Bar · stage strip",
+   "title": "Chat Bar \u00b7 stage strip",
    "is_interactive": true,
    "page": "pieces"
   },
@@ -79,7 +83,7 @@
    "y": 0,
    "w": 1600,
    "h": 960,
-   "title": "Integrated journey · the chat is home, views beside it",
+   "title": "Integrated journey \u00b7 the chat is home, views beside it",
    "is_interactive": true,
    "page": "options"
   },
@@ -130,6 +134,15 @@
    "h": 360,
    "title": "Story Explorer pane (below the story map by default)",
    "page": "options"
+  },
+  "GuidancePage.dc.html": {
+   "x": 0,
+   "y": 0,
+   "w": 1600,
+   "h": 900,
+   "title": "Guidance page \u00b7 the panel pane across the top, every other UI a pane below it",
+   "is_interactive": true,
+   "page": "panes"
   }
  },
  "order": [
@@ -145,7 +158,8 @@
   "StoryMapPane.dc.html",
   "InspectorPane.dc.html",
   "KnowledgeGraphPane.dc.html",
-  "StoryExplorerPane.dc.html"
+  "StoryExplorerPane.dc.html",
+  "GuidancePage.dc.html"
  ],
  "notes": {
   "row-channels": {
@@ -177,7 +191,7 @@
    "y": 0,
    "w": 440,
    "fill": "orange",
-   "text": "How the channels reach the apps (story-map, Integrate Practice Content Editor Apps):\n\nBoard › Invoke Story UI Editor In Session Context\nBoard › Invoke Design Canvas Story Explorer In Session Context\nBoard › Invoke Knowledge Graph Explorer In Session Context\n\nChat bar › the same three, From Chat Bar\nChat bar › Open UX Design In Claude Design\nChat bar › Trace Story Through Artifacts\n\nAll Intended: nothing on the board or the chat bar opens these apps yet.",
+   "text": "How the channels reach the apps (story-map, Integrate Practice Content Editor Apps):\n\nBoard \u203a Invoke Story UI Editor In Session Context\nBoard \u203a Invoke Design Canvas Story Explorer In Session Context\nBoard \u203a Invoke Knowledge Graph Explorer In Session Context\n\nChat bar \u203a the same three, From Chat Bar\nChat bar \u203a Open UX Design In Claude Design\nChat bar \u203a Trace Story Through Artifacts\n\nAll Intended: nothing on the board or the chat bar opens these apps yet.",
    "page": "pieces"
   },
   "connect-editing": {
@@ -218,7 +232,7 @@
    "w": 560,
    "fill": "orange",
    "page": "options",
-   "text": "Try it (Play):\n\n1. ▶ on the band (▾ picks generate, render, sketch, iterate, document or fix): generate reloads the graph; violations appear on the band's dots, the board's tiles, the story map's cards and the Inspector at once.\n2. Press the practice squares on the band to pick which practices the next action runs on: pick UX alone and ▶ generates only UX, so only UX violations appear.\n3. ▾ beside the session name opens the session list box: pick billing-report, or press its ticket on the board: every view switches session.\n4. The icons at the band's right open and close views, with their names on hover; the diagram, markdown and code icons, as on the board's tiles, pick the formats for the next action; a fifth view closes the oldest.\n5. Story map › Screen frames › ▶ a screen: the story explorer opens as its own view below the story map; press another story's screen and the explorer changes to it.\n6. Knowledge graph › Only violations, then press a marked node: its violation opens in the Inspector.\n7. Board › ▾ on a ticket: Files for the whole ticket or for one practice opens the Inspector on those files.\n8. Inspector › file tabs at the top: open any file, with or without violations; ▾ / ▸ fold a heading, def or diagram and everything under it; a violation's whole section is light red.\n9. Inspector › Show violations: one switch for the violation cards on the right and the marks in the file. The cards group under their rule, as in the board's violation report: ▾ / ▸ folds a rule, Fix rule sits on it, This file only keeps the open file's. On a card: Open, Fix this one; Fix every violation under the cards.\n10. Inspector › information-architecture.drawio: it opens as its diagram with the violating shape in red; press a shape for its lines in Source.\n11. The arrows on a view: ◀ ▶ move it into the next column, under the views already there (or into a column of its own at the edge); ▲ ▼ move it up and down its column. Nothing else moves, and an arrow with nowhere to go is hidden. Layout ▾ sets a starting arrangement."
+   "text": "Try it (Play):\n\n1. \u25b6 on the band (\u25be picks generate, render, sketch, iterate, document or fix): generate reloads the graph; violations appear on the band's dots, the board's tiles, the story map's cards and the Inspector at once.\n2. Press the practice squares on the band to pick which practices the next action runs on: pick UX alone and \u25b6 generates only UX, so only UX violations appear.\n3. \u25be beside the session name opens the session list box: pick billing-report, or press its ticket on the board: every view switches session.\n4. The icons at the band's right open and close views, with their names on hover; the diagram, markdown and code icons, as on the board's tiles, pick the formats for the next action; a fifth view closes the oldest.\n5. Story map \u203a Screen frames \u203a \u25b6 a screen: the story explorer opens as its own view below the story map; press another story's screen and the explorer changes to it.\n6. Knowledge graph \u203a Only violations, then press a marked node: its violation opens in the Inspector.\n7. Board \u203a \u25be on a ticket: Files for the whole ticket or for one practice opens the Inspector on those files.\n8. Inspector \u203a file tabs at the top: open any file, with or without violations; \u25be / \u25b8 fold a heading, def or diagram and everything under it; a violation's whole section is light red.\n9. Inspector \u203a Show violations: one switch for the violation cards on the right and the marks in the file. The cards group under their rule, as in the board's violation report: \u25be / \u25b8 folds a rule, Fix rule sits on it, This file only keeps the open file's. On a card: Open, Fix this one; Fix every violation under the cards.\n10. Inspector \u203a information-architecture.drawio: it opens as its diagram with the violating shape in red; press a shape for its lines in Source.\n11. The arrows on a view: \u25c0 \u25b6 move it into the next column, under the views already there (or into a column of its own at the edge); \u25b2 \u25bc move it up and down its column. Nothing else moves, and an arrow with nowhere to go is hidden. Layout \u25be sets a starting arrangement."
   },
   "options-compare": {
    "x": 1680,
@@ -226,7 +240,15 @@
    "w": 520,
    "fill": "blue",
    "page": "options",
-   "text": "The chat is home: Claude Code with its chat band in the left column, and up to four views beside it: the board, the story map, the story explorer, the knowledge graph and the Inspector; a fifth closes the oldest.\n\nDefault: the board above the story map in the middle, the story explorer below the story map when a screen frame opens it, the Inspector on the right. The arrows on a view move it into the next column or up and down its own, leaving the other views in place; the layout ▾ sets a starting arrangement.\n\nThe Knowledge Graph is for browsing the ticket's practice trees and sends a node's violation to the Inspector, which joins the graph's file view with the board's report formatting."
+   "text": "The chat is home: Claude Code with its chat band in the left column, and up to four views beside it: the board, the story map, the story explorer, the knowledge graph and the Inspector; a fifth closes the oldest.\n\nDefault: the board above the story map in the middle, the story explorer below the story map when a screen frame opens it, the Inspector on the right. The arrows on a view move it into the next column or up and down its own, leaving the other views in place; the layout \u25be sets a starting arrangement.\n\nThe Knowledge Graph is for browsing the ticket's practice trees and sends a node's violation to the Inspector, which joins the graph's file view with the board's report formatting."
+  },
+  "panes-how": {
+   "x": 1680,
+   "y": 0,
+   "w": 480,
+   "fill": "orange",
+   "page": "panes",
+   "text": "Try it (stories: Arrange Panes, Drive Child Windows From A Parent):\n\n\u2022 Practices: turning Stories or UX on or off turns on or off the panes that show it, but never one you turned on by hand (marked 'by hand') nor the board, File Explorer or Content Viewer, which show every practice.\n\u2022 Panes: each switch turns a pane on (it joins at the right) or off.\n\u2022 Title: \u25c6 Parent makes the pane the parent; \u21c4 sync makes a pane follow it; Sync all in the panel makes every pane follow at once.\n\u2022 Click a story in the parent pane: the Session's selection moves, and every pane that follows shows it.\n\u2022 \u25c0 \u25b6 reorder, \u29c9 stacks a pane under the one on its left in the same column (press again to put it back), \u25b8 \u25c2 on the splitter resize; no pane is narrower than a tenth.\n\u2022 Every change moves the session version by one, and every pane on is told 'changed' once. Nothing else passes between panes: no windows, no tabs, no messages."
   }
  },
  "designSystems": [
