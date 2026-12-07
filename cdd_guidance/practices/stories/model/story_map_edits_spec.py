@@ -65,6 +65,8 @@ SCENARIO_FILE = f"story_tests/{CHAT_BAR_FOLDER}/integrate_practice_content_edito
 # The chat bar's scenarios file beside the snapshot of this repository's story map, in the folders of the epics that
 # hold its stories there, so its stories are the map's by their path.
 SNAPSHOT_SCENARIO_FILE = "story_tests/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/integrate-practice-content-editor-apps-in-chat-bar/integrate_practice_content_editor_apps_in_chat_bar_story.test.md"
+# Where the sub-epic's scenarios file is once the sub-epic is renamed Open Editor Apps In Chat Bar: a rename is a move.
+RENAMED_SCENARIO_FILE = "story_tests/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/open-editor-apps-in-chat-bar/open_editor_apps_in_chat_bar_story.test.md"
 STORY_TEST_FILE = f"story_tests/{CHAT_BAR_FOLDER}/open-story-ui-side-panel-from-chat-bar/open_story_ui_side_panel_from_chat_bar_story.test.py"
 STORY_TEST = """from story_test import given, scenario, story
 
@@ -1403,8 +1405,9 @@ with description("a story map edited through its tools") as self:
             self.project.call("story-map.give_identities", file=SCENARIO_FILE)
             self.project.call("epic.rename", **self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), name="Integrate Editor Apps In Chat Bar")
 
-        with it("should rename the sub-epic's heading in its scenarios file"):
-            expect(_lines_starting(self.project.text(SCENARIO_FILE), "# Sub-epic: Integrate Editor Apps In Chat Bar <!-- id:")).to(equal(1))
+        with it("should rename the sub-epic's heading in its scenarios file, moved to the folder and name of its new path"):
+            moved = SCENARIO_FILE.replace("integrate-practice-content-editor-apps-in-chat-bar", "integrate-editor-apps-in-chat-bar").replace("integrate_practice_content_editor_apps_in_chat_bar", "integrate_editor_apps_in_chat_bar")
+            expect(_lines_starting(self.project.text(moved), "# Sub-epic: Integrate Editor Apps In Chat Bar <!-- id:")).to(equal(1))
 
     # Scout-7 (1a4fb9bcfb5d): a story removed from the map leaves the increment that delivered it.
     with context("whose story is removed while an increment delivers it"):
@@ -1673,15 +1676,19 @@ with description("a story map edited through its tools") as self:
             with it("should save the rename"):
                 _again(self.renaming)
 
-            with it("should take the new name onto the knowledge graph without reading the map's files again"):
-                expect(self.read_again.call_count).to(equal(0))
+            with it("should take the new name onto the knowledge graph reading again only the files it moved, never the map"):
+                read = [Path(file).name for call in self.read_again.call_args_list for file in call.args[1]]
+                expect(read).not_to(contain(Path(MAP_FILE).name))
 
             with it("should change only the sub-epic's heading on the map"):
                 removed, added = _changed(self.project.written, self.project.text(MAP_FILE))
                 expect(([re.sub(r" <!-- id:\S+ -->", "", line) for line in removed], [re.sub(r" <!-- id:\S+ -->", "", line) for line in added])).to(equal((["### (E) Integrate Practice Content Editor Apps In Chat Bar"], ["### (E) Open Editor Apps In Chat Bar"])))
 
+            with it("should move the sub-epic's scenarios file to the folder and name of its new path"):
+                expect(((self.project.root / SNAPSHOT_SCENARIO_FILE).exists(), (self.project.root / RENAMED_SCENARIO_FILE).exists())).to(equal((False, True)))
+
             with it("should change only the sub-epic's heading in its scenarios file"):
-                removed, added = _changed(self.scenarios, self.project.text(SNAPSHOT_SCENARIO_FILE))
+                removed, added = _changed(self.scenarios, self.project.text(RENAMED_SCENARIO_FILE))
                 expect(([re.sub(r" <!-- id:\S+ -->", "", line) for line in removed], [re.sub(r" <!-- id:\S+ -->", "", line) for line in added])).to(equal((["# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar"], ["# Sub-epic: Open Editor Apps In Chat Bar"])))
 
             with it("should answer the map with the sub-epic renamed"):

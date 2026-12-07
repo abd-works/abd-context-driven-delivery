@@ -22,7 +22,7 @@ from cdd_guidance.practices.stories.model.node_changes import FilesWritten, Node
 from cdd_guidance.practices.stories.model.merged_line_edits import MergedLineEdits
 from cdd_guidance.practices.stories.model.moved_in_graph import MovedInGraph
 from cdd_guidance.practices.stories.model.node_line_edits import NodeLineEdits
-from cdd_guidance.practices.stories.model.story_map_files import THIN_SLICING_FILES, StoryMapFiles, is_story_map_file
+from cdd_guidance.practices.stories.model.story_map_files import CONTEXT_FOLDER, STORY_TESTS_FOLDER, THIN_SLICING_FILES, StoryMapFiles, is_story_map_file
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -280,13 +280,36 @@ class OpenedStoryMap:
             edited = [(opened, self._story_map if opened is self else opened._shown_with(changes)) for opened in holding]
             written = FilesWritten()
             try:
+                self._move_folders(changes, written)
                 for opened, story_map in edited:
+                    opened._path = written.moved_to(opened._path)
                     opened._written(story_map, changes, written)
                 self._read_saved(written, changes, holding)
             except StoryMapEditRefused:
                 written.put_back()
                 raise
             return self.shown()
+
+    def _move_folders(self, changes: NodeChanges, written: FilesWritten) -> None:
+        """Move the folder of story files of each node the edit renamed to the folder its new path names, deepest
+        first, so each file under the node keeps its place under it and its scenarios file joins it by path: a rename
+        is a move."""
+        story_tests = self._story_tests_folder
+        if story_tests is None:
+            return
+        for path, name in sorted(changes.renamed.items(), key=lambda renamed: -renamed[0].count("/")):
+            folder, own = story_tests / path, path.rsplit("/", 1)[-1]
+            new = Name(name).kebab
+            if new != own and folder.is_dir():
+                written.moved(folder, folder.with_name(new), Name(own).snake, Name(name).snake)
+
+    @property
+    def _story_tests_folder(self) -> Path | None:
+        """The folder this map's story files sit in, named for the map's epics: the story_tests beside the map, or beside
+        the .context that keeps it; none when there is none."""
+        folder = self._path.parent
+        candidates = [folder / STORY_TESTS_FOLDER, *([folder.parent / STORY_TESTS_FOLDER] if folder.name == CONTEXT_FOLDER else [])]
+        return next((each for each in candidates if each.is_dir()), None)
 
     def save_renamed(self, part: StoryNode) -> StoryMap:
         """Save the rename of part, made on the map last shown, by writing its new name in the heading of each markdown
@@ -440,7 +463,10 @@ class OpenedStoryMap:
         edited = [(opened, opened._story_map) for opened in holding]
         graph = self._session.session_graph
         change = self._change_in_place(written, changes)
-        if change is not None and graph.changed_in_place(written.paths, change):
+        moved = written.moved_files
+        if change is not None and graph.changed_in_place([path for path in written.paths if path not in moved], change):
+            if moved:
+                graph.read_again(moved)
             try:
                 for opened in holding:
                     opened._refuse_unless_read_back()
@@ -448,7 +474,7 @@ class OpenedStoryMap:
             except StoryMapEditRefused:
                 for opened, story_map in edited:
                     opened._story_map = story_map
-        graph.read_again(written.paths)
+        graph.read_again([*written.paths, *(path for path in moved if path not in written.paths)])
         for opened in holding:
             opened._refuse_unless_read_back()
 
