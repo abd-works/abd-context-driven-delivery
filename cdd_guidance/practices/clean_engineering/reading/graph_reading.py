@@ -376,10 +376,6 @@ class CodeIndex:
         """The classes the graph holds called name, in the order of their node ids."""
         return self._class_index().get(name, [])
 
-    def class_names(self) -> set[str]:
-        """The name of every class the graph holds."""
-        return set(self._class_index())
-
     def members_named(self, name: str) -> list[Node]:
         """The operations and properties called name, each class's operation before its property, the code's before
         those a model document describes."""

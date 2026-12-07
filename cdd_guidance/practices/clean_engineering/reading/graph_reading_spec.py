@@ -107,6 +107,18 @@ with description("Clean Engineering reading code into its graph"):
         with it("should give the getter's property node no hasType edge"):
             expect(_targets(self.fixture, "hasType", "cart")).to(equal([]))
 
+    with context("with a script property whose type writes a name that holds a class's name inside it"):
+        with before.all:
+            self.fixture = practice_from_files(
+                {
+                    "app/store.ts": "export class Store {\n  count(): number { return 1 }\n}\n",
+                    "app/shelf.ts": "import { $Store } from './outside'\n\nexport class Shelf {\n  constructor(public kept: $Store) {}\n}\n",
+                }
+            )
+
+        with it("should give the property no hasType edge to the class whose name is only part of the name written"):
+            expect(_targets(self.fixture, "hasType", "kept")).to(equal([]))
+
     with context("with an operation that takes parameters"):
         with before.all:
             self.fixture = practice_from_files(
