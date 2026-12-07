@@ -480,13 +480,31 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
 
     def _chosen_workpath(self, checkout: Path) -> Path:
         """A workpath a person chose by hand in its session.json, in checkout, while that folder is there; else checkout.
-        A chosen workpath that lies in another checkout of the repository names the same folder in this one."""
+        A chosen workpath that lies in another checkout of the repository, or in another copy of it that keeps this
+        session's record too, names the same folder in this one; one no folder can be is not chosen."""
         stored = str(self.record.fields.workpath or "").strip()
-        chosen = self._sessions.worktrees.in_checkout(checkout, checkout / stored) if stored else None
+        try:
+            chosen = self._in_this_copy(checkout, self._sessions.worktrees.in_checkout(checkout, checkout / stored)) if stored else None
+            is_folder = chosen is not None and chosen.is_dir()
+        except (OSError, ValueError):  # a saved workpath no folder can be, such as one with a null character
+            return checkout
         # WHY: older switches saved the checkout itself, or a worktree since removed, as the workpath; neither was chosen.
-        if chosen is not None and chosen.is_dir() and chosen not in (self._sessions.root, self.repo.main_clone.root, checkout):
+        if is_folder and chosen not in (self._sessions.root, self.repo.main_clone.root, checkout):
             return chosen
         return checkout
+
+    def _in_this_copy(self, checkout: Path, chosen: Path) -> Path:
+        """chosen, when it lies outside checkout in another copy of the repository, at the same place from checkout's
+        top; else chosen as it is. Another copy is a checkout (a folder holding ``.git``) whose sessions keep this
+        session's record too, as a clone's do once ``.sessions`` is copied into it; an older save wrote the first
+        copy's folders absolute, and a clone works in its own (ryder-02). A folder outside every copy, such as a work
+        folder a person chose outside the repository, stays as it is."""
+        if chosen.is_relative_to(checkout):
+            return chosen
+        top = next((folder for folder in (chosen, *chosen.parents) if (folder / ".git").exists()), None)
+        if top is None or not (top / SESSIONS_FOLDER / self.name).is_dir():
+            return chosen
+        return checkout / chosen.relative_to(top)
 
     @property
     def sessions(self) -> Sessions:

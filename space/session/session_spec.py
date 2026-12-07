@@ -193,6 +193,61 @@ with description("a session"):
             else:
                 os.environ["CDD_CHATS_FOLDER"] = self.chats_folder
 
+    # A session record copied with its repository into a clone, as a person copies .sessions to a new checkout, can
+    # keep the absolute workpath an older save wrote into the first checkout. The clone's session works in its own
+    # checkout, at the same folder from its top, and saves that folder from the top (ryder-02).
+    with context("whose session.json keeps an absolute workpath in another copy of the repository"):
+        with before.each:
+            self.place = Path(tempfile.mkdtemp(prefix="cdd-copied-"))
+            self.first = self.place / "first"
+            self.clone = self.place / "clone"
+            for checkout in (self.first, self.clone):
+                (checkout / ".git").mkdir(parents=True)
+                (checkout / "harness").mkdir()
+                for name in ("main", "alpha"):
+                    (checkout / ".sessions" / name).mkdir(parents=True)
+
+        with after.each:
+            shutil.rmtree(self.place, ignore_errors=True)
+
+        def saved_with(self, name: str, workpath: str) -> Session:
+            (self.clone / ".sessions" / name / "session.json").write_text(json.dumps({"name": name, "workpath": workpath}), encoding="utf-8")
+            return Sessions(self.clone).named(name)
+
+        with context("that is the first copy's own folder"):
+            with before.each:
+                self.session = self.saved_with("main", str(self.first))
+
+            with it("should work in the whole clone"):
+                expect(self.session.work_root).to(equal(self.clone.resolve()))
+
+            with it("should save no folder of its own, so the record names the whole checkout wherever it is read"):
+                self.session.record.save()
+                expect(self.session.record.fields.workpath).to(equal(""))
+
+        with context("that is a folder in the first copy"):
+            with before.each:
+                self.session = self.saved_with("alpha", str(self.first / "harness"))
+
+            with it("should work in the same folder in the clone"):
+                expect(self.session.work_root).to(equal(self.clone.resolve() / "harness"))
+
+            with it("should save that folder from the repository's top"):
+                self.session.record.save()
+                expect(self.session.record.fields.workpath).to(equal("harness"))
+
+        with context("in a first copy no longer there"):
+            with before.each:
+                shutil.rmtree(self.first)
+                self.session = self.saved_with("alpha", str(self.first / "harness"))
+
+            with it("should work in the whole clone"):
+                expect(self.session.work_root).to(equal(self.clone.resolve()))
+
+        with context("that no folder can be"):
+            with it("should work in the whole clone"):
+                expect(self.saved_with("alpha", "C:bad\x00name|*").work_root).to(equal(self.clone.resolve()))
+
     # (E) Open Named Session
     # (S) Session --> Open New Session
     with context("that is new"):

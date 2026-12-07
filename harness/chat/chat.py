@@ -539,9 +539,10 @@ class ChatMailbox:
         folder.mkdir(exist_ok=True)
         path.replace(folder / path.name)
 
+    # Only a done message is forgotten: a taken, shown, or failed one has not moved on, and its sender reads a forgotten
+    # message as handled, so forgetting it would lose a message nobody saw through.
     def _forget_old_messages(self) -> None:
-        handled = sorted((path for state in (TAKEN, SHOWN, DONE, FAILED) for path in self._sent_in(state)), key=lambda path: path.name)
-        for path in handled[: -self._chat.kept_messages]:
+        for path in self._sent_in(DONE)[: -self._chat.kept_messages]:
             path.unlink()
 
     def _message(self, path: Path, state: MessageState) -> ChatMessage:

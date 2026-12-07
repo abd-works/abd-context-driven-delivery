@@ -146,7 +146,7 @@ The viewer asked for a file longer than it shows, `VIEWER_SHOWS_LINES` (30,000) 
 
 ## FileComments
 
-A session's comments, kept in its work folder's `file-comments.json` so they stay when a page reloads, and sent to a chat for the agent to act on. A comment is on lines of a file (the Files app) or on a subject that is not lines of a file (the board's violations and tickets); both kinds are kept, sent, edited and cleared by the same operations, by their anchor.
+A session's comments, kept in its work folder's `file-comments.json` so they stay when a page reloads, and sent to a chat for the agent to act on. A comment is on lines of a file (the Files app) or on a subject that is not lines of a file (the board's violations and tickets); both kinds are kept, sent, edited and cleared by the same operations, by their anchor. Each change holds `file-comments.json` from its read to its write (`JsonFile.held`), since the board, the Files app and an agent's fix change one session's comments from several processes at once.
 
 + FileComments(session: Session)
 + load(session: str, call: ToolCall): FileComments
@@ -176,9 +176,10 @@ A session's comments, kept in its work folder's `file-comments.json` so they sta
 + remove(anchor: str): FileComments
 	---<<raises>>--> FileCommentNotFoundError
 + send(anchor: str, chat: str): FileComments
-	// queued as a fill in the chat's prompt, naming the session; a chat that is not connected refuses it and the comment stays not sent
+	// queued as a fill in the chat's prompt, naming the session; a chat that is not connected refuses it and the comment stays not sent; a comment on lines its file no longer holds is refused before anything is queued
 	-> Chat.mailbox
 	---<<raises>>--> ChatNotConnectedError
+	---<<raises>>--> FileCommentNoLongerOnItsLinesError
 + fix(path: str, chat: str, rule: str = "", cross_file: bool = False): FileComments
 + send_open(chat: str): FileComments
 	// every comment not sent, on files and on subjects alike, in one message
@@ -223,6 +224,9 @@ One comment on a range of a file, with the text the range held when it was writt
 + prompt: str
 	// the file and lines with the comment, then each line marked >
 ----
++ found_in(file: FileText): FileComment | None
+	// on the lines of the file as it reads now that hold what the comment was written on, moved with them when lines were added or removed above it; none once the file is gone or holds that text nowhere
+	-> Range.found_in
 
 ## CommentSubject
 
@@ -231,7 +235,7 @@ Something a person comments on that is not lines of a file, such as a violation 
 + CommentSubject(anchor: str, about: str)
 ------
 + anchor: str
-	// data field: such as ticket checkout-flow, or stories-story-map violation verb-noun-format at .context/story-map.md:6
+	// data field: such as ticket checkout-flow, or stories-story-map violation verb-noun-format on node-1: Name the story with a verb
 + about: str
 	// data field: what the chat is told the subject is, a line at a time
 ----

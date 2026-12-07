@@ -403,6 +403,27 @@ with description("a chat") as self:
                 with it("should keep no more than it shows"):
                     expect(len(Chat.load(CHAT).messages())).to(equal(3))
 
+            # A failed message forgotten before it moves on would read as gone, and its sender would take it as handled.
+            with context("that the chat could not show, followed by more finished messages than the chat keeps"):
+                with before.each:
+                    Chat.kept_messages = 3
+                    self.refused = Chat.load(CHAT).mailbox.queue("submit", "refused")
+                    Chat.load(CHAT).check_in(is_busy=False)
+                    Chat.load(CHAT).confirm(self.refused.message, is_shown=False, reason="a Stop stands")
+                    self.finished = []
+                    for number in range(Chat.kept_messages + 1):
+                        self.finished.append(Chat.load(CHAT).mailbox.queue("submit", f"message {number}").message)
+                        Chat.load(CHAT).check_in(is_busy=False)
+                        Chat.load(CHAT).confirm(self.finished[-1], is_shown=True)
+                        Chat.load(CHAT).finish(self.finished[-1])
+                    Chat.load(CHAT).check_in(is_busy=False)
+
+                with it("should still hold the failed message, failed"):
+                    expect(Chat.load(CHAT).mailbox.message(self.refused.message).state).to(equal("failed"))
+
+                with it("should forget the oldest finished message past those it keeps"):
+                    expect([Chat.load(CHAT).mailbox.message(message) is None for message in self.finished]).to(equal([True, False, False, False]))
+
         # (S) Refactor Story UI App To Web Domain Access: a story's acceptance-test link opens the file in the chat bar's
         # file viewer of the chat the Story UI editor was opened from.
         with context("that has been sent a file to open in its file viewer during a turn"):
