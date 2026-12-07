@@ -148,7 +148,7 @@ with description("Story: Open A Step's Domain Term As Its Class Card, the class 
             expect((self.explorer.box(LINE_CARD).count(), self.explorer.box(CART_CARD).count())).to(equal((1, 0)))
 
         with it("And the word said again in a step without a link is no term: the group of Thens holds four terms, not five"):
-            terms = self.explorer.page.locator('.sm-panel:not(.sm-dock) .sm-row', has_text="no longer an empty cart").first.locator(".sm-term")
+            terms = self.explorer.page.locator('.sm-panel:not(.sm-dock) .sm-row', has_text="is no longer empty").first.locator(".sm-term")
             expect(terms.count()).to(equal(4))
 
 
