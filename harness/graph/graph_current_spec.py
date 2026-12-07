@@ -19,7 +19,6 @@ from harness.graph.graph import Graph
 from harness.graph.graph_build import BuildStep, BuildTask, GraphBuildFailed
 from harness.graph.graph_manifest import content_hash
 from harness.graph.graph_rebuilt import GraphRebuilt
-from harness.graph.graph_sources import GraphSources
 from harness.graph.saved_graph import SavedGraph
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -102,12 +101,6 @@ def _saved_read_whole(folder: Path) -> None:
 
 
 with description("a graph made current before it is read"):
-
-    with before.all:
-        # The fingerprint of the code is taken once in a process; take it before the examples time themselves.
-        folder = _working_copy()
-        GraphSources(_opened(folder)[0]).key
-        shutil.rmtree(folder, ignore_errors=True)
 
     with before.each:
         self.folder = _working_copy()
@@ -305,13 +298,15 @@ with description("a graph made current before it is read"):
         with it("should run one refresh naming exactly that file"):
             expect([(run.step, run.named) for run in self.build.runs]).to(equal([(BuildStep.REFRESH, ["src/item_6.py"])]))
 
-    with context("opened on a folder whose graph was saved by other code"):
+    # A cdd server restarted onto other code, as a repin restarts it, holds the graph it saved as it is, with the rule
+    # results saved in it: the code that made the graph has no bearing on it, so only a file changed on disk is read.
+    with context("opened on a folder whose graph was saved by a cdd server before it was repinned onto other code"):
 
         with before.each:
             _saved_read_whole(self.folder)
             saved = self.folder / ".context" / "graph.json"
             document = json.loads(saved.read_text(encoding="utf-8"))
-            document["manifest"]["graph"]["code"] = "other code"
+            document["manifest"]["graph"]["code"] = "the code before a repin"
             saved.write_text(json.dumps(document), encoding="utf-8")
             self.graph, self.build = _opened(self.folder)
             self.rebuilt = self.graph.current()
@@ -319,11 +314,8 @@ with description("a graph made current before it is read"):
         with it("should answer that nothing was rebuilt"):
             expect(self.rebuilt).to(be_none)
 
-        with it("should read no file, running its rules again with the code now and saving it"):
-            expect([(run.step, run.named, run.saves) for run in self.build.runs]).to(equal([(BuildStep.CHECK, None, True)]))
-
-        with it("should save it under the key of the code now"):
-            expect(self.build.runs[0].manifest.graph_key.code).to(equal(GraphSources(self.graph).key.code))
+        with it("should read no file and run no rule"):
+            expect(self.build.runs).to(equal([]))
 
         with context("and one file changed since"):
 
@@ -331,14 +323,14 @@ with description("a graph made current before it is read"):
                 _saved_read_whole(self.folder)
                 saved = self.folder / ".context" / "graph.json"
                 document = json.loads(saved.read_text(encoding="utf-8"))
-                document["manifest"]["graph"]["code"] = "other code"
+                document["manifest"]["graph"]["code"] = "the code before a repin"
                 saved.write_text(json.dumps(document), encoding="utf-8")
                 _write(self.folder, "src/item_6.py", "class Item6:\n    total = 0\n")
                 self.graph, self.build = _opened(self.folder)
                 self.rebuilt = self.graph.current()
 
-            with it("should run every rule again, then read again only that file and save the graph"):
-                expect([(run.step, run.saves) for run in self.build.runs]).to(equal([(BuildStep.CHECK, False), (BuildStep.REFRESH, True)]))
+            with it("should read again only that file and save the graph"):
+                expect([(run.step, run.named, run.saves) for run in self.build.runs]).to(equal([(BuildStep.REFRESH, ["src/item_6.py"], True)]))
 
     with context("opened on a folder whose graph was saved with no manifest"):
 
@@ -364,8 +356,8 @@ with description("a graph made current before it is read"):
         with it("should answer that nothing was rebuilt"):
             expect(self.rebuilt).to(be_none)
 
-        with it("should hold the saved graph again, running its rules, and read no file"):
-            expect([(run.step, run.named, run.from_saved) for run in self.build.runs]).to(equal([(BuildStep.CHECK, None, True)]))
+        with it("should hold the saved graph again as saved, with its rule results, and run no build"):
+            expect(self.build.runs).to(equal([]))
 
 
 class _ChangingElsewhere:

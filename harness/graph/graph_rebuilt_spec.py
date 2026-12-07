@@ -10,17 +10,17 @@ from harness.graph.graph_rebuilt import GraphRebuilt
 
 
 with description("a graph rebuilt whole"):
-    with context("because the saved graph was made by other code"):
+    with context("because the saved graph is in another shape"):
         with before.all:
-            self.rebuilt = GraphRebuilt("the saved graph was made by other code")
+            self.rebuilt = GraphRebuilt("the saved graph is in shape 7, not 8")
 
         with it("should report its progress with the reason"):
-            expect(self.rebuilt.progress).to(equal("Rebuilding the whole graph: the saved graph was made by other code"))
+            expect(self.rebuilt.progress).to(equal("Rebuilding the whole graph: the saved graph is in shape 7, not 8"))
 
     with context("because the graph key differs in several ways"):
         with it("should name every difference"):
-            rebuilt = GraphRebuilt.from_reasons(["the saved graph is in shape 7, not 8", "the saved graph was made by other code"])
-            expect(rebuilt.reason).to(equal("the saved graph is in shape 7, not 8; the saved graph was made by other code"))
+            rebuilt = GraphRebuilt.from_reasons(["the saved graph is in shape 7, not 8", "the saved graph applied no overlay, not lern_domain_driven"])
+            expect(rebuilt.reason).to(equal("the saved graph is in shape 7, not 8; the saved graph applied no overlay, not lern_domain_driven"))
 
     with context("because a refresh failed"):
         with before.all:

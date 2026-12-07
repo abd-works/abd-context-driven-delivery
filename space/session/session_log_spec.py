@@ -83,9 +83,9 @@ with description("a session loop"):
             transcript = repo / "chat.jsonl"
             transcript.write_text("{}\n", encoding="utf-8")
             call = ToolCall.sent({"conversation_id": "chat-g", "transcript_path": str(transcript)}, repo)
-            call.session.log.by(call.request.chat).graph_rebuilt(GraphRebuilt("the saved graph was made by other code"))
+            call.session.log.by(call.request.chat).graph_rebuilt(GraphRebuilt("the saved graph is in shape 7, not 8"))
             expect(call.session.log.path.read_text(encoding="utf-8")).to(
-                contain(f"graph rebuilt the whole graph: the saved graph was made by other code chat-g {transcript} 1")
+                contain(f"graph rebuilt the whole graph: the saved graph is in shape 7, not 8 chat-g {transcript} 1")
             )
 
     with context("marked by a tool call a chat sent"):

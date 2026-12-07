@@ -237,7 +237,8 @@ class GraphReads:
         """Make the graph hold every practice it holds read from its folder as the working copy is now, before it is
         read (CDR 0005 §3-§5): hash the files a full read reads and compare them with the graph's manifest, or the saved
         graph's when the graph holds none, then read again only the files changed, added, or removed, in one refresh
-        that saves the graph with the new manifest; a graph saved by other code first runs every rule again. Read the whole working copy again instead when the graph is stale,
+        that saves the graph with the new manifest. The rule results the saved graph holds stand, whatever code saved
+        it, so a cdd server restarted onto other code runs no rule on what it did not read again. Read the whole working copy again instead when the graph is stale,
         the saved graph cannot be used, its graph key differs, or more than a quarter of the files changed, and answer
         why; none when only the changed files were read, or none had changed. A graph open on no folder reads nothing.
 
@@ -255,15 +256,13 @@ class GraphReads:
             self._choose_every_practice(graph.scope.folder)
             sources = GraphSources(graph)
             report_progress("Checking the files the graph was read from")
-            rebuilt = self._stale_because or self._hold_manifest(sources.key, apart)
+            rebuilt = self._stale_because or self._hold_manifest(sources.key)
             check = None if rebuilt is not None else graph.manifest.check(sources.key, sources.files)
             if check is not None:
                 rebuilt = check.rebuilt
             if rebuilt is not None:
                 self._rebuild(rebuilt, sources, check, apart)
                 return rebuilt
-            if check.runs_rules_again:
-                self._check_again(check, apart)
             self._read_changed(check, apart)
             return None
 
@@ -284,9 +283,10 @@ class GraphReads:
             graph.manifest = None
             graph.practices.choose(every)
 
-    def _hold_manifest(self, key: GraphKey, apart: bool) -> GraphRebuilt | None:
+    def _hold_manifest(self, key: GraphKey) -> GraphRebuilt | None:
         """Make sure the graph holds the whole working copy with the manifest of what it was read from: as it does, or
-        by holding the saved graph when that was made under key. Why the whole graph is read again when it cannot."""
+        by holding the saved graph when that was made under key, as it was saved, with its rule results, so no rule runs
+        on it. Why the whole graph is read again when it cannot."""
         graph = self._graph
         if graph.manifest is not None and graph.scope.over_whole:
             return None
@@ -296,7 +296,8 @@ class GraphReads:
             return unusable.rebuilt
         report_progress("Loading the saved graph")
         graph.scope = LoadScope(graph.scope.folder)
-        self._hold_saved(saved, apart)
+        graph.practices.hold(saved.of_practices(list(graph.practices.roots_by_key)))
+        graph.manifest = saved.manifest
         return None
 
     def _rebuild(self, rebuilt: GraphRebuilt, sources: GraphSources, check: ManifestCheck | None, apart: bool) -> None:
@@ -318,16 +319,6 @@ class GraphReads:
             return
         project = check.manifest.project
         self._refresh([str(project / name) for name in files], BuildTask(BuildStep.REFRESH, saves=True, apart=apart), check.manifest)
-
-    def _check_again(self, check: ManifestCheck, apart: bool) -> None:
-        """Run every rule again on what the graph holds, which was saved by other code: the rules that judge it may have
-        changed, while the nodes it read from files unchanged since stand as they were read. With no file changed since,
-        save it with the manifest check made, under the code now; else the refresh of those files that follows saves it."""
-        report_progress("Running the rules again: the saved graph was made by other code")
-        saves = not check.files.files_to_read
-        if saves:
-            self._graph.manifest = check.manifest
-        self._build_or_mark_stale(BuildTask(BuildStep.CHECK, saves=saves, apart=apart))
 
     def changed_in_place(self, files: list[Path], change: Callable[[], bool]) -> bool:
         """Make change on what the graph holds, waiting while another call changes it, and when change says it made

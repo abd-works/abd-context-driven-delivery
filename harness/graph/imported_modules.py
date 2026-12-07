@@ -1,6 +1,6 @@
 """ImportedModules. The source files of the modules some Python files import, among the project's own packages, followed
 through what each of those imports in turn: the code a graph build may run besides the folders it starts from, such as
-the shared source readers every practice imports (CDR 0005 §2, the code fingerprint).
+the shared source readers every practice imports.
 
 An import inside a function counts, since a build may call that function. An import under ``if TYPE_CHECKING:`` does
 not, since it never runs. The standard library and installed packages are left out: they are not under the folder the

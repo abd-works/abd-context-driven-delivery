@@ -150,7 +150,7 @@ with description("a session's graph"):
     with before.all:
         warmed_home = ExampleHome()
         _session_with_code().graph_trees([TICKET_FILE, BOARD_FILE])
-        # The fingerprint of the code a graph is made with is taken once in a process, when a graph is first made current.
+        # The first graph made current in a process loads what every later one uses.
         _session_with_code().session_graph.current()
         warmed_home.close()
 

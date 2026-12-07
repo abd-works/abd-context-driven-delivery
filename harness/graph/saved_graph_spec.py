@@ -99,7 +99,7 @@ with description("a saved graph"):
     with context("saved with the manifest of what it was made from"):
         with before.all:
             files = [self.root / "src" / "cart.ts", self.root / "src" / "till.ts"]
-            self.manifest = GraphManifest.made(self.root, GraphKey(SAVED_SHAPE_VERSION, "code", {"clean_engineering": self.root.as_posix()}, []), files)
+            self.manifest = GraphManifest.made(self.root, GraphKey(SAVED_SHAPE_VERSION, {"clean_engineering": self.root.as_posix()}, []), files)
             self.saved = SavedGraph.from_graph(self.graph).with_manifest(self.manifest)
             self.file = SavedGraphFile(self.root / "kept", lambda message: None)
             self.file.save(self.saved)
@@ -114,9 +114,9 @@ with description("a saved graph"):
             expect(self.file.read().manifest.record).to(equal(self.manifest.record))
 
         with it("should keep the manifest it is saved with over the one an older save kept"):
-            newer = GraphManifest.made(self.root, GraphKey(SAVED_SHAPE_VERSION, "newer code", {"clean_engineering": self.root.as_posix()}, []), [])
+            newer = GraphManifest.made(self.root, GraphKey(SAVED_SHAPE_VERSION, {"clean_engineering": self.root.as_posix()}, ["lern_domain_driven"]), [])
             self.file.save(SavedGraph.from_graph(self.graph).with_manifest(newer))
-            expect(self.file.read().manifest.graph_key.code).to(equal("newer code"))
+            expect(self.file.read().manifest.graph_key.overlays).to(equal(["lern_domain_driven"]))
 
     with context("saved with no manifest"):
         with it("should read back with none"):
@@ -219,21 +219,25 @@ with description("a saved graph"):
 
     with context("asked whether it was made for a graph key"):
         with before.all:
-            self.key = GraphKey(SAVED_SHAPE_VERSION, "code", {"clean_engineering": self.root.as_posix()}, [])
+            self.key = GraphKey(SAVED_SHAPE_VERSION, {"clean_engineering": self.root.as_posix()}, [])
             self.kept = SavedGraphFile(self.root / "keyed", lambda message: None)
             self.kept.save(SavedGraph.from_graph(self.graph).with_manifest(GraphManifest.made(self.root, self.key, [])))
             self.unkept = SavedGraphFile(self.root / "unkeyed", lambda message: None)
             self.unkept.save(SavedGraph.from_graph(self.graph))
 
         with it("should answer the saved graph made under the same key"):
-            expect(self.kept.kept_for(self.key).manifest.graph_key.code).to(equal("code"))
+            expect(self.kept.kept_for(self.key).manifest.graph_key.record).to(equal(self.key.record))
 
-        with it("should answer a graph made by other code, whose files changed since are read again"):
-            other = GraphKey(SAVED_SHAPE_VERSION, "other code", {"clean_engineering": self.root.as_posix()}, [])
-            expect(self.kept.kept_for(other).manifest.graph_key.code).to(equal("code"))
+        with it("should answer a graph saved by a cdd server since repinned onto other code, whose record names that code"):
+            document = json.loads(self.kept.path.read_text(encoding="utf-8"))
+            document["manifest"]["graph"]["code"] = "the code before a repin"
+            repinned = SavedGraphFile(self.root / "repinned", lambda message: None)
+            repinned.path.parent.mkdir(parents=True, exist_ok=True)
+            repinned.path.write_text(json.dumps(document), encoding="utf-8")
+            expect(repinned.kept_for(self.key).manifest.graph_key.record).to(equal(self.key.record))
 
         with it("should refuse a graph saved in another shape, saying so"):
-            other = GraphKey(SAVED_SHAPE_VERSION + 1, "code", {"clean_engineering": self.root.as_posix()}, [])
+            other = GraphKey(SAVED_SHAPE_VERSION + 1, {"clean_engineering": self.root.as_posix()}, [])
             expect(lambda: self.kept.kept_for(other)).to(raise_error(SavedGraphUnusable, contain(f"the saved graph is in shape {SAVED_SHAPE_VERSION}")))
 
         with it("should refuse a graph saved with no manifest, saying so"):

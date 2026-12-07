@@ -132,7 +132,7 @@ class SavedGraphOutdated(Exception):
 class SavedGraphUnusable(Exception):
     """A saved graph a load cannot use, with the reason (``rebuilt``) the whole graph is read from the working copy
     instead: no graph is saved, the file cannot be read, it is in another shape, its manifest cannot be read or is
-    missing, or it was made from other code, practices, roots or overlays. The reason goes into the progress, the answer
+    missing, or it was made from other practices, roots or overlays. The reason goes into the progress, the answer
     and the session's log, so a rebuild is never silent."""
 
     def __init__(self, path: Path, rebuilt: GraphRebuilt) -> None:

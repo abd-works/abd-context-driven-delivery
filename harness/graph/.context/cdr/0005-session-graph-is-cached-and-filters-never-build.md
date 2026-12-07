@@ -46,7 +46,7 @@ A one-file refresh parses one file, yet it costs 25 s. Almost all of that is out
 
 - **The graph:** in memory in the server for the life of the session, and on disk as `graph.json` in the session's work folder, as today. Each saved node keeps its source file, so the nodes of a file can be dropped (`PracticeLoading.forget_files`).
 - **The manifest** (`GraphManifest`, new, saved inside `graph.json` beside the practices so the two can never disagree):
-  - *Graph key*: the saved shape version (`SAVED_SHAPE_VERSION`), a code fingerprint (a content hash of `harness/graph/`, each held practice's package, and each applied pattern's package), each practice's key and roots, and the overlays.
+  - *Graph key*: the saved shape version (`SAVED_SHAPE_VERSION`), each practice's key and roots, and the overlays. It names no code: see the second amendment below.
   - *File key*, for every file a full build would read: its path from the project, size, `mtime_ns`, and a content hash (blake2b-128 of its bytes). Each `PracticeReading` gains `candidate_files(root)`, the files a full read reads, including the `.context/*-model.md`, `story-map.md`, and bounded-context documents. `scanned_files` skips dot folders, and a refresh reads `.context` (`_REFRESH_SKIPPED_FOLDERS`), so the candidate list must name those files itself.
   - *Git key*: the content hashes of `.git/HEAD` and `.git/index`, and the commit HEAD names.
 
@@ -82,6 +82,8 @@ Unchanged files are never parsed again. **One gap to close first** (build step 1
 - the manifest is missing or cannot be read, or its graph key differs: saved shape, roots, practices, or overlays;
 
   **Amended 2026-12-07 (card a962304144bd):** a graph saved by other code is no longer read whole. Every repin changed the code fingerprint, so the first Story UI show after it read the whole working copy (78 s in one process on this repository, minutes on the dev lane). The person asked that the file be kept: a server on new code holds the saved graph, runs every rule on it again (`BuildStep.CHECK`, about 9 s here), reads again only the files changed since, and saves it under the new code's key. A node read by the old code's readers stays as read until its file changes; a reader change that every saved node must meet raises `SAVED_SHAPE_VERSION`, which reads the graph whole once.
+
+  **Amended again 2026-12-07 (card 5620658abf2e):** a repin has no bearing on the saved graph. The graph key no longer holds a code fingerprint (`CodeFingerprint` is gone), and a saved graph is held as it was saved, its rule results with it: no rule runs on it after a restart, whatever code saved it, and only the files whose content changed on disk are read again. Running every rule again kept the first Story UI show after each repin waiting on the rules, and taking the fingerprint hashed every file of the code the graph imports. A reader or rule change that every saved node must meet raises `SAVED_SHAPE_VERSION`.
 - a refresh fails (`GraphBuildFailed`). Today the old graph is kept. The graph is now marked stale and rebuilt whole;
 - the changed files are more than a quarter of the candidates. A full read is then as cheap and simpler;
 - verification mode (below) finds a difference.

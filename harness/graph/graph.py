@@ -1645,8 +1645,8 @@ class Graph(GraphExplorer):
         """Hold the graph saved in its JSON file for folder, as ``save_json`` wrote it, and read again only the files
         changed, added, or removed since it was written; a graph open on folder already is only made current. The whole
         working copy is read instead, answering why, when the file is missing, cannot be read, is in another shape, or
-        was read from other practices, roots, or overlays. A file saved by other code is held, every rule runs on it
-        again, and the files changed since are read again, so a cdd server restarted on new code answers in seconds."""
+        was read from other practices, roots, or overlays. The file is held as saved, with its rule results, whatever
+        code saved it, so a cdd server restarted for any reason, a repin onto other code included, answers in seconds."""
         return self.reads.load_saved(Path(folder), _builds_apart(call))
 
     @mcp

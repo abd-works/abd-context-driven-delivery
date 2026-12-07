@@ -9,7 +9,6 @@ from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.graph.graph import Graph
-from harness.graph.graph_manifest import CodeFingerprint
 from harness.graph.graph_sources import GraphSources
 from harness.graph.saved_graph import SAVED_SHAPE_VERSION
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
@@ -42,13 +41,7 @@ def _named(folder: Path, files: list[Path]) -> list[str]:
 with description("the sources of a graph"):
 
     with before.all:
-        # The fingerprint of the code is taken once in a process; take it before the examples time themselves.
         self.folder = _folder()
-        GraphSources(_graph_of("clean_engineering", self.folder)).key
-        GraphSources(_graph_of("bdd", self.folder)).key
-        overlaid = _graph_of("bdd", self.folder)
-        overlaid.overlays = ["lern_domain_driven"]
-        GraphSources(overlaid).key
 
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
@@ -64,12 +57,6 @@ with description("the sources of a graph"):
 
         with it("should key the shape the graph is saved in"):
             expect(self.sources.key.shape).to(equal(SAVED_SHAPE_VERSION))
-
-        with it("should key the code of the graph, Clean Engineering, and the TDD supplement it holds"):
-            practice = self.graph.practices.held["clean_engineering"]
-            supplements = self.graph.applied_patterns.supplement_overlays_of([practice])
-            code = CodeFingerprint.of_code([practice], [overlay.pattern for overlay in supplements])
-            expect(self.sources.key.code).to(equal(code.digest))
 
         with it("should list every file Clean Engineering reads, its model document among them, once each"):
             expect(_named(self.folder, self.sources.files)).to(equal([".context/domain-model.md", "src/cart.py", "src/cart_spec.py"]))
@@ -89,7 +76,3 @@ with description("the sources of a graph"):
 
         with it("should list the files the overlay reads besides the practice's, the readme among them"):
             expect(_named(self.folder, self.sources.files)).to(contain("README.md"))
-
-        with it("should key a code fingerprint other than the graph's without the overlay"):
-            without = GraphSources(_graph_of("bdd", self.folder))
-            expect(self.sources.key.code == without.key.code).to(equal(False))

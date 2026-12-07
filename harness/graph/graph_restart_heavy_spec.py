@@ -81,15 +81,15 @@ with description("a cdd server restarted on a folder whose knowledge graph it sa
         with it("should hold what the server held before it restarted"):
             expect(state_differences(graph_state(self.restarted.graph), graph_state(self.first.graph))).to(equal({}))
 
-    with context("on new code"):
+    with context("repinned onto other code"):
         with before.all:
             document = json.loads(self.saved)
             document["manifest"]["graph"]["code"] = "the code before a repin"
             _saved_file(self.folder).write_text(json.dumps(document), encoding="utf-8")
             self.restarted = _RestartedServer(self.folder)
 
-        with it("should read no file, running every rule again on the graph it held"):
-            expect(self.restarted.steps).to(equal([(BuildStep.CHECK, None)]))
+        with it("should answer from the file as saved, with its rule results, reading no file and running no rule"):
+            expect(self.restarted.steps).to(equal([]))
 
         with it("should hold what the server held before it restarted"):
             expect(state_differences(graph_state(self.restarted.graph), graph_state(self.first.graph))).to(equal({}))
