@@ -334,11 +334,14 @@ class OpenedStoryMap:
         held = self._stories.reading.in_graph.file_node(self._named_in_graph(path))
 
         def write() -> bool:
-            text = change(DeliveredLines("".join(texts.of(path))))
+            now = "".join(texts.of(path))
+            text = change(DeliveredLines(now))
             if text is None:
                 return False
+            # The file ends as it did, as the thin slice's render ended it.
+            text = text.rstrip("\r\n") + now[len(now.rstrip("\r\n")):]
             if held is not None:
-                NodeLines(held, texts).rewrite_file(text.splitlines())
+                NodeLines(held, texts).rewrite_file(text)
             else:
                 texts.write(path, text.splitlines(keepends=True))
             return True
@@ -347,12 +350,17 @@ class OpenedStoryMap:
 
     def save_described(self, part: StoryNode) -> StoryMap:
         """Save the description edit of part, made on the map last shown, by writing the lines under its heading in this
-        file (*OutlineNodeLines* ``described``), every other line left as it was, and giving the graph's node read from
+        file (*OutlineNodeLines* ``described``), or between a scenario's heading and its first step in its scenarios
+        file (*ScenarioNodeLines* ``described``), every other line left as it was, and giving the graph's node read from
         this file the description (*MovedInGraph* ``given_descriptions``); answer the map as it then holds it. Saved as
-        any other edit (``save``) when this file is not a markdown outline or its graph holds no node of part read
-        from it."""
-        nodes = [node for node in self._nodes_written_on_own_lines(part) if node.source.file == self._file_in_graph]
-        if not nodes or not is_story_map_file(self._path):
+        any other edit (``save``) when this file is neither a markdown outline nor a scenario's scenarios file, or its
+        graph holds no node of part read from it."""
+        # The story map's module imports this one.
+        from cdd_guidance.practices.stories.model.story_map import Scenario
+
+        on_map = is_story_map_file(self._path)
+        nodes = [node for node in self._nodes_written_on_own_lines(part) if node.source.file == self._file_in_graph] if on_map else self._nodes_read_here(part)
+        if not nodes or not (on_map or isinstance(part, Scenario)):
             return self.save()
         return self._save_on_own_lines(part, nodes, lambda lines, node: lines.described(part.description_text) is None, lambda in_graph: in_graph.given_descriptions({part.identity: part.description_text}))
 
@@ -366,22 +374,19 @@ class OpenedStoryMap:
             return []
         return nodes
 
-    def _save_on_own_lines(self, part: StoryNode, nodes: list[Node], write: Callable[[OutlineNodeLines, Node], bool], change: Callable[[MovedInGraph], bool], also: tuple[Path, Callable[[], bool]] | None = None) -> StoryMap:
+    def _save_on_own_lines(self, part: StoryNode, nodes: list[Node], write: Callable[[NodeLines, Node], bool], change: Callable[[MovedInGraph], bool], also: tuple[Path, Callable[[], bool]] | None = None) -> StoryMap:
         """Write each of nodes' own lines (write), and the lines also writes in another file, such as a thin slice's
         bullet naming a story renamed, draw the drawings chosen beside the file again, and have the
         knowledge graph take change on its nodes rather than read the files again; answer the map as it then holds it.
         When a node's lines do not write the edit, the graph cannot take it, or the map it then shows does not read back
         as edited, every file is put back as it was and the edit saved as any other (``save``)."""
-        # The markdown story map's module imports this one.
-        from cdd_guidance.practices.stories.model.markdown.outline_node_lines import OutlineNodeLines
-
         edited, texts, root = self._story_map, self._session.graph.file_texts, Path(self._stories.reading.in_graph.source_root)
         with self._edits:
             self._refuse_when_changed_since_shown()
             paths = sorted({(root / node.source.file).resolve() for node in nodes} | ({also[0]} if also is not None else set()))
             before = {path: "".join(texts.of(path)) for path in paths}
             try:
-                wrote = [write(OutlineNodeLines(node, texts), node) for node in nodes] + ([also[1]()] if also is not None else [])
+                wrote = [write(self._lines_of(node), node) for node in nodes] + ([also[1]()] if also is not None else [])
             except FileChangedOutside as changed:
                 raise StoryMapChangedSinceShown(part, "save", str(changed)) from changed
             written = FilesWritten()
@@ -396,6 +401,17 @@ class OpenedStoryMap:
             self._session.session_graph.read_again([*paths, *written.paths])
         self._story_map = edited
         return self.save()
+
+    def _lines_of(self, node: Node) -> NodeLines:
+        """The lines node is written on, as its file's format writes them: an outline story map's
+        (*OutlineNodeLines*), else a scenarios document's (*ScenarioNodeLines*)."""
+        # The markdown story map's module imports this one.
+        from cdd_guidance.practices.stories.model.markdown.outline_node_lines import OutlineNodeLines
+        from cdd_guidance.practices.stories.model.markdown.scenario_node_lines import ScenarioNodeLines
+
+        path = Path(self._stories.reading.in_graph.source_root) / node.source.file
+        kind = OutlineNodeLines if is_story_map_file(path) else ScenarioNodeLines
+        return kind(node, self._session.graph.file_texts)
 
     def _draw_beside(self, written: FilesWritten) -> None:
         """Draw the map edited in each format chosen beside the file but its own; nothing when none is chosen."""
@@ -540,14 +556,17 @@ class OpenedStoryMap:
         was, and the bullet of each story removed out of the increments of the thin slice that delivered it
         (*DeliveredLines* ``undelivered``), and having the knowledge graph drop those nodes (*MovedInGraph*
         ``removed``); answer the map as it then holds it. A story's scenarios file is left as it was: what a person
-        wrote of the story there is theirs to keep or delete. Saved as any other edit (``save``) when this file is not a
-        markdown outline or its graph holds no node of removed read from it. An increment is written in the thin slice
+        wrote of the story there is theirs to keep or delete. A scenario removed from its scenarios file has its own lines
+        taken out there (*ScenarioNodeLines* ``taken_out``). Saved as any other edit (``save``) when this file is
+        neither, or its graph holds no node of removed read from it. An increment is written in the thin slice
         alone (``save_sliced``)."""
         if self.refusal:
             raise StoryMapEditRefused(self._story_map, "save", self.refusal)
         if removed in self._story_map.increments:
             return self.save_sliced()
         nodes = self._nodes_read_here(removed)
+        if nodes and self._is_scenario_here(removed):
+            return self._save_on_own_lines(removed, nodes, lambda lines, node: lines.taken_out() is None, lambda in_graph: in_graph.removed(removed.identity))
         if not nodes or not is_story_map_file(self._path):
             return self.save()
         changes = NodeChanges(self._parts_shown, self._story_map)
@@ -559,9 +578,10 @@ class OpenedStoryMap:
         return self._save_on_own_lines(removed, nodes, lambda lines, node: lines.taken_out_with_under() is None, lambda in_graph: in_graph.removed(removed.identity), also)
 
     def _nodes_read_here(self, part: StoryNode) -> list[Node]:
-        """The knowledge graph's node of part's identity read from this file, a markdown file, when the map shown gave
-        part no identity unsaved; none otherwise."""
-        if self.refusal or self._unsaved or not part.identity or self.own_format != Format("markdown"):
+        """The knowledge graph's node of part's identity read from this file, a markdown file; none otherwise. Parts the
+        map shown gave identities its file does not write yet, such as the rows of a story's examples tables, are left
+        unwritten: the graph holds a node only of an identity the file writes, and an edit writes only part's lines."""
+        if self.refusal or not part.identity or self.own_format != Format("markdown"):
             return []
         return [node for node in self._stories.reading.in_graph.nodes_with_identity(part.identity) if node.source is not None and node.source.file == self._file_in_graph]
 
@@ -576,6 +596,13 @@ class OpenedStoryMap:
         node above it is read from this file, as for the first epic of a map."""
         if self.refusal:
             raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+        if self._is_scenario_here(added) or self._is_scenario_here(parent):
+            return self._save_added_to_scenarios(added, parent)
+        # The story map's module imports this one.
+        from cdd_guidance.practices.stories.model.story_map import Epic, Story
+
+        if not isinstance(added, (Epic, Story)):
+            return self.save()
         added.identity = added.identity or minted_identity(added.semantic_type())
         siblings = parent.holding(added)
         place = next(at for at, each in enumerate(siblings) if each is added)
@@ -591,6 +618,32 @@ class OpenedStoryMap:
             return True
 
         return self._save_on_own_lines(added, nodes, put, lambda in_graph: in_graph.added(added.identity, under, self._stories))
+
+    def _save_added_to_scenarios(self, added: StoryNode, parent: StoryNode) -> StoryMap:
+        """Save a scenario added to a story, given an identity first, by putting in its heading after the story's scenario
+        before it (*ScenarioNodeLines* ``scenario_put_after``), or a step added to a scenario by putting in its line after
+        the scenario's last step (``step_put_after_its_steps``), and having the knowledge graph take it on its nodes
+        (*MovedInGraph* ``scenario_added``, ``step_added``). Saved as any other edit (``save``) when the graph holds no
+        node read from this file to put it after, as for a story's first scenario."""
+        siblings = parent.holding(added)
+        place = next(at for at, each in enumerate(siblings) if each is added)
+        if self._is_scenario_here(parent):
+            nodes = self._nodes_read_here(parent)
+            put, change = (lambda lines, node: lines.step_put_after_its_steps(added) is None), (lambda in_graph: in_graph.step_added(parent.identity, place, self._stories))
+        else:
+            added.identity = added.identity or minted_identity(added.semantic_type())
+            nodes = self._nodes_read_here(siblings[place - 1]) if place and parent.identity else []
+            put, change = (lambda lines, node: lines.scenario_put_after(added) is None), (lambda in_graph: in_graph.scenario_added(added.identity, parent.identity, self._stories))
+        if not nodes:
+            return self.save()
+        return self._save_on_own_lines(added, nodes, put, change)
+
+    def _is_scenario_here(self, part: StoryNode) -> bool:
+        """Whether part is a scenario and this file a scenarios document, not a story map, which writes no scenario."""
+        # The story map's module imports this one.
+        from cdd_guidance.practices.stories.model.story_map import Scenario
+
+        return isinstance(part, Scenario) and not is_story_map_file(self._path)
 
     def save_sliced(self) -> StoryMap:
         """Save an edit made on the map last shown that changes its increments alone, such as an increment added or

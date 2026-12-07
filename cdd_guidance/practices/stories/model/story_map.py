@@ -994,8 +994,9 @@ class Scenario(CodeHeld):  # id:cl-38hpjs
     def new_step(self, step_type: str, text: str) -> "StoryMap":
         """Add a step saying text, of step_type (given, when or then), after this scenario's steps; save its story map
         and return it."""
-        self.steps.append(type(self).step_class(text, StepType(step_type), len(self.steps) + 1))
-        return self.story_map.opened.save()
+        added = type(self).step_class(text, StepType(step_type), len(self.steps) + 1)
+        self.steps.append(added)
+        return self.story_map.opened.save_added(added, self)
 
     def steps_in(self, step_type: StepType) -> List[Step]:
         return [step for step in self.steps if step.step_type == step_type]
@@ -1206,8 +1207,9 @@ class Story(CodeHeld):  # id:cl-ul6mzu
     @agent_tool
     def new_scenario(self, name: str) -> "StoryMap":
         """Add a scenario called name after this story's scenarios; save its story map and return it."""
-        self.scenarios.append(type(self).scenario_class(name, len(self.scenarios) + 1))
-        return self.story_map.opened.save()
+        added = type(self).scenario_class(name, len(self.scenarios) + 1)
+        self.scenarios.append(added)
+        return self.story_map.opened.save_added(added, self)
 
     def load_map_facts(self) -> None:
         """A story is sized by its scenarios, against no band; its name may hide a generic handler or repeat a later

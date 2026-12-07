@@ -35,17 +35,6 @@ class OutlineNodeLines(NodeLines):
             end += 1
         return start, end
 
-    def renamed(self, old: str, new: str) -> bool:
-        """Write new in place of old in its heading, the last place the heading writes it before its identity mark,
-        every link and mark around it kept; whether the heading wrote old, and so was written."""
-        start, _ = self._span
-        heading = self.text[0]
-        at = IdentityMark(heading).words.rfind(old)
-        if at < 0:
-            return False
-        self._replace(start, start, [heading[:at] + new + heading[at + len(old):]])
-        return True
-
     def described(self, description: str) -> None:
         """Write description as the paragraph under its heading, after any estimate line, keeping the blank lines it
         ended with before the next heading; no paragraph for an empty description."""
@@ -98,9 +87,6 @@ class OutlineNodeLines(NodeLines):
         """How high its heading stands."""
         return _level(self._stripped[self._node.source.start_line - 1])
 
-    @property
-    def _stripped(self) -> list[str]:
-        return [line.rstrip("\r\n") for line in self._file_lines]
 
     @property
     def _span_with_under(self) -> tuple[int, int]:

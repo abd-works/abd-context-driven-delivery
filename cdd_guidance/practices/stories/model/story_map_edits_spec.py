@@ -1740,7 +1740,7 @@ with description("a story map edited through its tools") as self:
 
             with it("should write only the scenario's heading, at the level of the story's other scenarios"):
                 removed, added = _changed(self.project.scenarios_given, self.project.text(SCENARIO_FILE))
-                expect((removed, [line for line in added if line])).to(equal(([], ["#### Scenario: Closing the side panel keeps the editor ready"])))
+                expect((removed, [line.split(" <!--")[0] for line in added if line])).to(equal(([], ["#### Scenario: Closing the side panel keeps the editor ready"])))
 
         with context("with its scenarios file given identities, then a scenario removed"):
             with before.all:

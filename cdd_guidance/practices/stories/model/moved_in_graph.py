@@ -20,6 +20,9 @@ if TYPE_CHECKING:
 
 # The edges a story map file's read records for a node: under its epic, and under the file it is read from.
 _MOVED_KINDS = ("decomposedInto", "holds")
+# The edges a read records from a node to the nodes written under it in its file: a story's scenarios, a scenario's
+# background, steps and examples, and the steps a step continues with.
+_UNDER_KINDS = ("decomposedInto", "scenarios", "background", "steps", "ands", "examples")
 # The facts a story map file's File node keeps of each heading's lines.
 _SECTIONS_FACT = "sections"
 _CHILD_COUNT_FACT = "child_count"
@@ -109,6 +112,59 @@ class MovedInGraph:
             return False
         self._place_among_held(node)
         self._count_children_of(parent_node)
+        self._nodes.root.tree.rebuild()
+        return True
+
+    def scenario_added(self, identity: str, story: str, practice: PracticeGuidance) -> bool:
+        """Make the addition of the scenario carrying identity to the story carrying story, as its heading was put in:
+        the scenario read from the file as it is now and recorded under the story's node, as a read records it, and the
+        file's heading sections read again. Whether the graph held the story and the file writes the scenario, and so
+        took the addition."""
+        # A story is one node of the map and its scenarios file both, read from the map.
+        read, story_node = self._file_read(), self._read_here(story) or self._nodes.node_with_identity(story)
+        if story_node is None or self._nodes.node_with_identity(identity) is not None:
+            return False
+        scenario = self._part_of(read, identity)
+        if scenario is None:
+            return False
+        with read.batch_schema_sync():
+            scenario.record(StoryRecording(read, practice, None), scenario.parent, story_node)
+        return self._took(story_node)
+
+    def step_added(self, scenario: str, place: int, practice: PracticeGuidance) -> bool:
+        """Make the addition of the step at place among the steps of the scenario carrying scenario, as its line was put
+        in: the step read from the file as it is now and recorded under the scenario's node read from this file. Whether
+        the graph held the scenario read from this file and the file writes a step there, and so took the addition."""
+        read, scenario_node = self._file_read(), self._read_here(scenario)
+        found = self._part_of(read, scenario)
+        if scenario_node is None or found is None or place >= len(found.steps):
+            return False
+        with read.batch_schema_sync():
+            found.steps[place].record(StoryRecording(read, practice, None), self._file, scenario_node)
+        return self._took(scenario_node)
+
+    def _file_read(self) -> StoryMap:
+        """The file read as it is now, by itself."""
+        # The markdown story map imports the story map's module, which imports this one.
+        from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
+
+        root = Path(self._nodes.source_root)
+        return MarkdownStoryMap().opened_from(root / self._file, root)
+
+    def _part_of(self, read: StoryMap, identity: str) -> StoryNode | None:
+        # The story map's module imports this one.
+        from cdd_guidance.practices.stories.model.story_map import StoryNodeNotFound
+
+        try:
+            return read.part_with(identity)
+        except StoryNodeNotFound:
+            return None
+
+    def _took(self, parent: Node) -> bool:
+        """Keep the file's heading sections and parent's count of children as the file now reads, and the tree with
+        them; the addition was taken."""
+        self._read_sections_of(self._file)
+        self._count_children_of(parent)
         self._nodes.root.tree.rebuild()
         return True
 
@@ -223,13 +279,16 @@ class MovedInGraph:
         while pending:
             each = pending.pop()
             found.append(each)
-            pending.extend(edge.child for edge in self._nodes.edge_index.from_parent(_MOVED_KINDS[0], each) if edge.child.source is not None and edge.child.source.file == self._file)
+            pending.extend(edge.child for kind in _UNDER_KINDS for edge in self._nodes.edge_index.from_parent(kind, each) if edge.child.source is not None and edge.child.source.file == self._file and self._held_only_by(edge.child, kind, each))
         return found
+
+    def _held_only_by(self, child: Node, kind: str, parent: Node) -> bool:
+        """Whether parent is the only node holding child by kind, as an example two scenarios share is not."""
+        return kind != "examples" or all(edge.parent is parent for edge in self._nodes.edge_index.of(kind) if edge.child is child)
 
     def _read_here(self, identity: str) -> Node | None:
         """The node carrying identity, when the graph read it from this file."""
-        node = self._nodes.node_with_identity(identity)
-        return node if node is not None and node.source is not None and node.source.file == self._file else None
+        return next((node for node in self._nodes.nodes_with_identity(identity) if node.source is not None and node.source.file == self._file), None)
 
     def _move_lines_of(self, node: Node) -> None:
         """Move the lines node is named at in this file: its own, each other place it is written here, and the lines of
