@@ -50,7 +50,9 @@ Each card is a part that can be finished, tested and shipped by itself.
 2. **Stories finds nodes by path.** Every edit and lookup that goes by identity today (`_nodes_read_here`,
    `nodes_with_identity` in `opened_story_map`, `moved_in_graph`, `story_tree`, `test_runs`, example rows) goes by path.
    `MovedInGraph.renamed` and `moved_under` stop working out new ids by hand: the id follows from the parent and the
-   name. New nodes stop being minted identities.
+   name. New nodes stop being minted identities. A scenarios file's Story node hangs under the epic or sub-epic its
+   folder is the path of (`story_tests/sell-books/take-orders/` is `sell-books/take-orders`), by a direct edge, so its
+   scenarios and steps get full paths; today it has no parent edge and its path starts at the story.
 3. **Links from outside hold paths, and moves rewrite them.** UX screen links, story-test comments, canvas positions,
    test results and board comments store the full path. A rename or move through a tool rewrites every reference the
    graph's edges name, in the same change. A read that finds a reference to a path nobody holds reports it by file and
@@ -60,6 +62,13 @@ Each card is a part that can be finished, tested and shipped by itself.
    slice and scenarios files. `give_identities` is deleted, with the rule that every node carries a mark.
 5. **The other practices** move to paths on the core node: DDD contexts and aggregates, Clean Engineering classes,
    BDD, boards, ideas. A class is already named uniquely by its module and name, so this may be smaller than it looks.
+
+## Done
+
+- **Card 1 (2026-12-07).** `Node.local_name` and `Node.path` on the core node, `PracticeNodes.node_at_path` and
+  `duplicate_paths`, `EdgeIndex.direct_edge`. Schema types say `path: increments` (a folder of the parent) and
+  `named_by: place` (a step is `step-2`), read through `PracticeSchema.declaring`, so a graph read back from
+  `graph.json` works out the same paths. Spec: `harness/graph/node_path_spec.py`.
 
 ## What happens to the work already done
 

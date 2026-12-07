@@ -24,8 +24,10 @@ _BULLET = re.compile(r"^\s+-\s+(\S+)\s*$")
 _BLOCKS = {"rules", "where"}
 # A reference to another schema type: a key of the same schema (``route``) or ``practice.type`` (``ddd.entityRoot``).
 _REFERENCE = re.compile(r"^[A-Za-z]\w*(?:\.[A-Za-z]\w*)?$")
-# Fields that describe the type itself rather than relate it to another type.
-_DESCRIBING = frozenset({"is", "fidelity", "path", "name"})
+# Fields that describe the type itself rather than relate it to another type: what it is, the fidelity that creates it,
+# the folder of its parent its nodes sit in (``path: increments``), its name, and what its nodes are named by
+# (``named_by: place``, a step named by its place in its scenario rather than by its words).
+_DESCRIBING = frozenset({"is", "fidelity", "path", "name", "named_by"})
 # The back-edge every child list records to its owner: a relationship, but none a node is required to have.
 _BACK_EDGE = "belongsTo"
 # Field values that name a value type rather than another schema type.

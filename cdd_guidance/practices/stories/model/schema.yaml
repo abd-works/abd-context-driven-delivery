@@ -44,6 +44,7 @@ subEpic:
 
 increment:
   fidelity: story_map
+  path: increments
   stories?: [story]
   retires?: [story]
   where:
@@ -110,6 +111,7 @@ scenario:
 
 step:
   fidelity: scenarios
+  named_by: place
   keyword: string
   text: string
   step_type: string

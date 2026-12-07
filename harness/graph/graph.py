@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING, Annotated, Callable, Iterable, Iterator, Optio
 
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.annotations.annotation import hosted_only
+from harness.annotations.name import Name
 from harness.agent_tools.progress import report_progress
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.installation.data_class import SourceFile, attribute_data, data_field, language_adapter
@@ -404,6 +405,40 @@ class Node:  # id:cl-kzcc2q
         self.identity = identity
         if self.practice is not None and self.practice.reading.in_graph is not None:
             self.practice.reading.in_graph.hold_identity(self)
+
+    @property
+    def local_name(self) -> str:
+        """What names the node among its siblings: the kebab case of its name (``place-order``), else, when its schema
+        type says its nodes are named by their place (``named_by: place``), that type and its place among the
+        children its parent holds by the same kind of edge, counted from 1 (``step-2``), since a step's words change far
+        more often than it moves. The schema says so, not the parsed object, so a graph read back from ``graph.json``
+        names its nodes the same way."""
+        named_by = self.schema.declaring(self.type, "named_by") if self.practice is not None else None
+        if named_by is None or named_by.field("named_by") != "place":
+            return Name(self.name).kebab
+        edge = self.graph.edges.direct_edge(self)
+        siblings = [] if edge is None else [held.child for held in self.graph.edges.from_parent(edge.kind, edge.parent)]
+        place = next((index for index, sibling in enumerate(siblings, 1) if sibling is self), 1)
+        return f"{named_by.key}-{place}"
+
+    @property
+    def path(self) -> str:
+        """The node's full identity: the local name of each node from the top of its practice down to it, joined by
+        slashes (``sell-books/take-orders/place-order``), each level under the node its direct edge hangs it under, and
+        each in the folder its schema type names (``path: increments``). Worked out each time from the edges, so a
+        node renamed or moved is at its new path, and every node under it follows. The practice's root, and a node no
+        direct edge hangs under anything, start the path."""
+        levels: list[str] = []
+        node: Node | None = self
+        seen: set[int] = set()
+        while node is not None and id(node) not in seen:
+            seen.add(id(node))
+            folder = node.schema.declaring(node.type, "path") if node.practice is not None else None
+            levels.append(f"{folder.field('path')}/{node.local_name}" if folder is not None else node.local_name)
+            node = node.graph.edges.direct_parent(node) if node.practice is not None else None
+            if node is not None and node is node.practice.reading.in_graph.root:
+                break
+        return "/".join(reversed(levels))
 
     def set_fact(self, key: str, fact: FactValue) -> None:
         """Record one fact on this node for rules to read; facts save with the graph."""
@@ -1111,6 +1146,25 @@ class PracticeNodes:  # id:cl-0gopbs
             if node not in held:
                 held.append(node)
 
+    def node_at_path(self, path: str) -> Node | None:
+        """The practice's node at path (``Node.path``), matched exactly; none when no node is there, or when two are,
+        since two siblings of one local name are a fault ``duplicate_paths`` reports, never a choice to guess."""
+        held = self._by_path().get(path, [])
+        return held[0] if len(held) == 1 else None
+
+    def duplicate_paths(self) -> dict[str, list[Node]]:
+        """Each path two or more of the practice's nodes are at, with those nodes in the order they were held: siblings
+        whose names have one kebab case, which nothing can tell apart by path."""
+        return {path: held for path, held in self._by_path().items() if len(held) > 1}
+
+    def _by_path(self) -> dict[str, list[Node]]:
+        """The practice's nodes by path; a File node stands for a whole file, not a part of the model, so it has none."""
+        found: dict[str, list[Node]] = {}
+        for node in self.nodes():
+            if node.type != FILE_NODE_TYPE:
+                found.setdefault(node.path, []).append(node)
+        return found
+
     def node_with_identity(self, identity: str) -> Node | None:
         """The practice's node that carries identity, the first held of those read from each format it is written in;
         none when no node does."""
@@ -1519,6 +1573,10 @@ class GraphEdges:
         """The node a direct edge of the child's practice hangs the child under; available before populate sets
         ``parent``."""
         return self._graph.practices.part_of(child.practice).edge_index.direct_parent(child)
+
+    def direct_edge(self, child: Node) -> Edge | None:
+        """The direct edge of the child's practice that hangs the child under its parent; none when none does."""
+        return self._graph.practices.part_of(child.practice).edge_index.direct_edge(child)
 
     def nearest_of_type(self, node: Node, node_type: str) -> Node | None:
         """node when it is of node_type, else the nearest node of node_type its direct edges hang it under, as a

@@ -162,7 +162,7 @@ class EdgeIndex:
         self.types: dict[str, EdgeType] = {}
         self._pairs: dict[str, set[tuple[int, int]]] = {}
         self._from_parent: dict[str, dict[int, list[Edge]]] = {}
-        self._direct_parents: dict[int, Node] | None = None
+        self._direct_edges: dict[int, Edge[Node]] | None = None
 
     def of(self, kind: str | None = None) -> list[Edge]:
         """Every edge held, or only those of kind, in the order they were recorded."""
@@ -191,8 +191,8 @@ class EdgeIndex:
         self._edges.setdefault(kind, []).append(edge)
         pairs.add((id(parent), id(child)))
         self._from_parent.setdefault(kind, {}).setdefault(id(parent), []).append(edge)
-        if self._direct_parents is not None and edge.display == "direct":
-            self._direct_parents.setdefault(id(child), parent)
+        if self._direct_edges is not None and edge.display == "direct":
+            self._direct_edges.setdefault(id(child), edge)
         self._changed()
         return True
 
@@ -207,7 +207,7 @@ class EdgeIndex:
                 ids = {id(edge) for edge in gone}
                 self._index(kind, [edge for edge in edges if id(edge) not in ids])
         if removed:
-            self._direct_parents = None
+            self._direct_edges = None
         return removed
 
     def move_before(self, kind: str, child: Node, other: Node) -> bool:
@@ -221,7 +221,7 @@ class EdgeIndex:
         kept = [edge for edge in edges if edge is not moved]
         kept.insert(kept.index(before), Edge(moved.type, before.parent, child, moved.facts))
         self._index(kind, kept)
-        self._direct_parents = None
+        self._direct_edges = None
         self._changed()
         return True
 
@@ -240,12 +240,18 @@ class EdgeIndex:
 
     def direct_parent(self, child: Node) -> Node | None:
         """The node the first direct edge to child hangs it under; none when no direct edge leads to it."""
-        if self._direct_parents is None:
-            self._direct_parents = {}
+        edge = self.direct_edge(child)
+        return edge.parent if edge is not None else None
+
+    def direct_edge(self, child: Node) -> Edge[Node] | None:
+        """The first direct edge to child, which hangs it under its parent and says by its kind which of the parent's
+        children it is among; none when no direct edge leads to it."""
+        if self._direct_edges is None:
+            self._direct_edges = {}
             for edge in self.of():
                 if edge.display == "direct":
-                    self._direct_parents.setdefault(id(edge.child), edge.parent)
-        return self._direct_parents.get(id(child))
+                    self._direct_edges.setdefault(id(edge.child), edge)
+        return self._direct_edges.get(id(child))
 
     def clear(self) -> None:
         """Forget every edge and every kind offered."""
@@ -253,4 +259,4 @@ class EdgeIndex:
         self._edges = {}
         self._pairs = {}
         self._from_parent = {}
-        self._direct_parents = None
+        self._direct_edges = None
