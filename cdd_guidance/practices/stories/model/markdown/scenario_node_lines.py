@@ -10,7 +10,7 @@ from harness.graph.node_lines import NodeLines
 from harness.markdown.identity_mark import IdentityMark
 
 from cdd_guidance.practices.stories.model.markdown.map_reading import described
-from cdd_guidance.practices.stories.model.markdown.markup import STEP_LINE, step_line
+from cdd_guidance.practices.stories.model.markdown.markup import _CONTINUATION_INDENT, _LINE_BREAK, STEP_LINE, step_line
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.story_map import Scenario, Step
@@ -53,6 +53,40 @@ class ScenarioNodeLines(NodeLines):
             self._replace(at + 1, at, [step_line(step)])
             return
         self._replace(start + 1, start, ["", step_line(step)])
+
+    def step_said(self, at: int, step: Step) -> bool:
+        """Write step's line in place of its at-th step line, counting each And and But, keeping the line's indent and
+        its line break; whether it has so many step lines, and so was written."""
+        line = self._step_line(at)
+        if line is None:
+            return False
+        held = self._stripped[line - 1]
+        indent = held[: len(held) - len(held.lstrip())]
+        self._replace(line, line, [indent + step_line(step) + (_LINE_BREAK if held.endswith(_LINE_BREAK) else "")])
+        return True
+
+    def continuation_put_after(self, at: int, step: Step) -> bool:
+        """Put in step, an And or But, indented under the step it continues, just after its at-th step line, ending in
+        a line break when a step line follows it, as the scenarios template writes it, the line above given one when it
+        had none; whether it has so many step lines, and so was written."""
+        line = self._step_line(at)
+        if line is None:
+            return False
+        lines = self._stripped
+        follows = line < len(lines) and bool(STEP_LINE.match(lines[line]))
+        continued = _CONTINUATION_INDENT + step_line(step) + (_LINE_BREAK if follows else "")
+        held = lines[line - 1]
+        if held.endswith(_LINE_BREAK):
+            self._replace(line + 1, line, [continued])
+            return True
+        self._replace(line, line, [held + _LINE_BREAK, continued])
+        return True
+
+    def _step_line(self, at: int) -> int | None:
+        """The line of the file its at-th step line is on, counting each And and But; none past its last."""
+        start, _ = self._span
+        steps = [start + offset for offset, line in enumerate(self.text) if offset and STEP_LINE.match(line)]
+        return steps[at] if 0 <= at < len(steps) else None
 
     def scenario_put_after(self, scenario: Scenario) -> None:
         """Put in scenario's heading, at the level of its own heading, just after its lines and the blank line that

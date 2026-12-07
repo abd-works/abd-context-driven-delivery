@@ -666,7 +666,7 @@ class Step(CodeHeld):  # id:cl-minexu
         """Change what this step says, save its story map, and return it."""
         self.text = text
         self.name = text.strip()[:_STEP_NAME_LENGTH] or self.name
-        return self.story_map.opened.save()
+        return self.story_map.opened.save_step_said(self)
 
     @property
     def body_text(self) -> str:
@@ -727,8 +727,8 @@ class Step(CodeHeld):  # id:cl-minexu
     def new_continuation(self, keyword: str, text: str) -> "StoryMap":
         """Chain an And or But line (keyword) saying text onto this step, after the lines chained onto it already; save
         its story map and return it."""
-        self.continue_with(keyword, text)
-        return self.story_map.opened.save()
+        continued = self.continue_with(keyword, text)
+        return self.story_map.opened.save_continued(continued)
 
     @property
     def continuation(self) -> bool:

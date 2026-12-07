@@ -136,6 +136,36 @@ class MovedInGraph:
             found.steps[place].record(StoryRecording(read, practice, None), self._file, scenario_node)
         return self._took(scenario_node)
 
+    def step_read_again(self, scenario: str, place: int, whole: bool, practice: PracticeGuidance) -> bool:
+        """Take the step at place among the steps of the scenario carrying scenario as its lines now read: when whole,
+        the step and the steps chained onto it, recorded again where it was among the scenario's steps; else only the
+        steps chained onto it. Whether the graph held the scenario read from this file, the file writes a step there,
+        and no other step of the scenario is called as the step was or now is, since a step's id counts the steps of
+        its name before it; and so the graph took the edit."""
+        read, scenario_node = self._file_read(), self._read_here(scenario)
+        found = self._part_of(read, scenario)
+        held = self._nodes.edge_index.from_parent("steps", scenario_node) if scenario_node is not None else []
+        if found is None or place >= len(found.steps) or place >= len(held):
+            return False
+        step, node = found.steps[place], held[place].child
+        others = [each.recorded_name for top in found.steps for each in (top, *top.ands) if top is not step]
+        if whole and (node.name in others or step.recorded_name in others):
+            return False
+        dropped = {id(each) for each in self._read_here_under(node) if whole or each is not node}
+        for practice_opened in self._nodes.graph.practices.opened.values():
+            practice_opened.reading.in_graph.edge_index.drop(lambda edge: id(edge.parent) in dropped or id(edge.child) in dropped)
+        self._nodes.drop(dropped)
+        recording = StoryRecording(read, practice, None)
+        with read.batch_schema_sync():
+            if whole:
+                step.record(recording, self._file, scenario_node)
+            else:
+                for continuation in step.ands:
+                    continuation.record(recording, self._file, node)
+        if whole and place + 1 < len(held):
+            self._nodes.edge_index.move_before("steps", recording.node_of(step), held[place + 1].child)
+        return self._took(scenario_node)
+
     def _file_read(self) -> StoryMap:
         """The file read as it is now, by itself."""
         # The markdown story map imports the story map's module, which imports this one.

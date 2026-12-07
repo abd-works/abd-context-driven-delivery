@@ -567,6 +567,40 @@ class OpenedStoryMap:
 
         return self._save_on_own_lines(added, nodes, put, lambda in_graph: in_graph.added(added.identity, under, self._stories))
 
+    def save_step_said(self, step: StoryNode) -> StoryMap:
+        """Save what step now says, made on the map last shown, by writing its line in its scenario's lines in its
+        scenarios file (*ScenarioNodeLines* ``step_said``), every other line left as it was, and having the knowledge
+        graph take the step as its lines now read (*MovedInGraph* ``step_read_again``). Saved as any other edit
+        (``save``) when the step is not a scenario's, or the graph holds no node of its scenario read from this
+        file."""
+        return self._save_step_lines(step, lambda lines, at: lines.step_said(at, step), True)
+
+    def save_continued(self, continued: StoryNode) -> StoryMap:
+        """Save continued, an And or But chained onto a step, made on the map last shown, by putting in its line after
+        the line above it (*ScenarioNodeLines* ``continuation_put_after``) and having the graph take the steps chained
+        onto that step as they now read, as ``save_step_said`` saves a step."""
+        return self._save_step_lines(continued, lambda lines, at: lines.continuation_put_after(at - 1, continued), False)
+
+    def _save_step_lines(self, step: StoryNode, write: Callable[[ScenarioNodeLines, int], bool], whole: bool) -> StoryMap:
+        """Write step's lines in its scenario's, as write writes them at step's place among the scenario's step lines,
+        and have the graph read the step it is, or continues, again, whole or only what is chained onto it."""
+        # The story map's module imports this one.
+        from cdd_guidance.practices.stories.model.story_map import Scenario, Step
+
+        if self.refusal:
+            raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+        top = step
+        while isinstance(top.parent, Step):
+            top = top.parent
+        scenario = top.parent
+        nodes = self._nodes_read_here(scenario) if isinstance(scenario, Scenario) and self._is_scenario_here(scenario) else []
+        if not nodes:
+            return self.save()
+        flat = [each for first in scenario.steps for each in (first, *first.ands)]
+        at = next(index for index, each in enumerate(flat) if each is step)
+        place = next(index for index, each in enumerate(scenario.steps) if each is top)
+        return self._save_on_own_lines(step, nodes, lambda lines, node: write(lines, at), lambda in_graph: in_graph.step_read_again(scenario.identity, place, whole and step is top, self._stories))
+
     def _save_added_to_scenarios(self, added: StoryNode, parent: StoryNode) -> StoryMap:
         """Save a scenario added to a story, given an identity first, by putting in its heading after the story's scenario
         before it (*ScenarioNodeLines* ``scenario_put_after``), or a step added to a scenario by putting in its line after
@@ -1124,6 +1158,12 @@ class UnopenedStoryMap:
         raise StoryMapEditRefused(self._story_map, "save", self.refusal)
 
     def save_undelivered(self, story: StoryNode, increment: Increment) -> StoryMap:
+        raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+
+    def save_step_said(self, step: StoryNode) -> StoryMap:
+        raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+
+    def save_continued(self, continued: StoryNode) -> StoryMap:
         raise StoryMapEditRefused(self._story_map, "save", self.refusal)
 
     def save_identities(self) -> StoryMap:

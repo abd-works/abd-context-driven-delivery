@@ -1770,6 +1770,50 @@ with description("a story map edited through its tools") as self:
                 removed, added = _changed(self.project.scenarios_given, self.project.text(SCENARIO_FILE))
                 expect((removed, [line.rstrip() for line in added])).to(equal(([], ["*Then* the app status row says what failed"])))
 
+        with context("with its scenarios file given identities, then a step's text edited"):
+            with before.all:
+                self.project = _scenarios_snapshot_project()
+                shown = self.project.call("story-map.show", file=SCENARIO_FILE)
+                step = _part_named(shown, "An install that fails says what failed and how to fix it")["steps"][1]
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.editing = _failure(lambda: setattr(self, "edited", self.project.call("step.edit_text", **_subject(step), text="the Person clicks the app status row")))
+
+            with it("should save the step"):
+                _again(self.editing)
+
+            with it("should take it onto the knowledge graph without reading the files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should write only the step's line"):
+                removed, added = _changed(self.project.scenarios_given, self.project.text(SCENARIO_FILE))
+                expect(([line.rstrip() for line in removed], [line.rstrip() for line in added])).to(equal((["*When* the Person opens the ++Story UI editor++ from the app status row"], ["*When* the Person clicks the app status row"])))
+
+            with it("should answer the scenario with the step as it now says"):
+                scenario = _part_named(self.edited, "An install that fails says what failed and how to fix it")
+                expect(scenario["steps"][1]["text"]).to(equal("the Person clicks the app status row"))
+
+        with context("with its scenarios file given identities, then an And chained onto a step"):
+            with before.all:
+                self.project = _scenarios_snapshot_project()
+                shown = self.project.call("story-map.show", file=SCENARIO_FILE)
+                step = _part_named(shown, "An install that fails says what failed and how to fix it")["steps"][1]
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.chaining = _failure(lambda: setattr(self, "chained", self.project.call("step.new_continuation", **_subject(step), keyword="and", text="the chat bar shows the install")))
+
+            with it("should save the And"):
+                _again(self.chaining)
+
+            with it("should take it onto the knowledge graph without reading the files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should write only the And's line, indented under the step"):
+                removed, added = _changed(self.project.scenarios_given, self.project.text(SCENARIO_FILE))
+                expect((removed, added)).to(equal(([], ["  *And* the chat bar shows the install  "])))
+
+            with it("should answer the step with the And chained onto it"):
+                scenario = _part_named(self.chained, "An install that fails says what failed and how to fix it")
+                expect([chained["text"] for chained in scenario["steps"][1]["ands"]]).to(equal(["the chat bar shows the install"]))
+
         with context("with its scenarios file given identities, then a scenario added to a story"):
             with before.all:
                 self.project = _scenarios_snapshot_project()
