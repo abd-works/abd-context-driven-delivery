@@ -6,12 +6,15 @@ identity, whatever either is named, so a node renamed or moved in another format
 identity, or one the file wrote before it carried identities, is found by its place instead: the file's node at the same
 place under the same parent, which it then takes the identity of, so every format writes it as the one node. A node is
 never found by its name, since two nodes may share a name and one node may be renamed. A node carrying no identity that
-no node of the file stands at the place of is joined to nothing, and is kept as unjoined so the caller can report it.
+no node of the file stands at the place of is joined to nothing: it is kept as unjoined, and noted for the render
+running (``UnjoinedNodes``), whose result names it.
 """
 
 from __future__ import annotations
 
 from typing import Generic, Hashable, Iterable, Protocol, Sequence, TypeVar
+
+from harness.guidance.unjoined_nodes import UnjoinedNodes
 
 
 class WrittenNode(Protocol):
@@ -49,6 +52,7 @@ class SameNodes(Generic[Held]):
         if found is None:
             if not node.identity:
                 self.unjoined.append(node)
+                UnjoinedNodes.note(node.name)
             return None
         self._waiting.remove(found)
         if not node.identity:

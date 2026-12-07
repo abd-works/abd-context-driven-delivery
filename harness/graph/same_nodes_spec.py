@@ -5,6 +5,7 @@ from expects import be, be_none, equal, expect
 from mamba import before, context, description, it
 
 from harness.graph.same_nodes import SameNodes, same_node
+from harness.guidance.unjoined_nodes import UnjoinedNodes
 
 
 class _Written:
@@ -75,3 +76,18 @@ with description("the nodes a file held before a render") as self:
 
         with it("should be two nodes when both have one name and carry two identities"):
             expect(same_node(_Written("Cart", "ag-c4rt01"), _Written("Cart", "ag-0th3r1"))).to(equal(False))
+
+    with context("while a render runs"):
+        with before.all:
+            held = SameNodes([_Written("Cart", "ag-c4rt01")])
+            with UnjoinedNodes.gathering() as self.gathered:
+                held.of(_Written("Basket", "ag-c4rt01"), 0)
+                held.of(_Written("Wishlist"), 3)
+            self.after = SameNodes([])
+            self.after.of(_Written("Voucher"), 0)
+
+        with it("should note for the render the node it joined to nothing, and not the one it found"):
+            expect(self.gathered).to(equal(["Wishlist"]))
+
+        with it("should still keep a node it joined to nothing once no render runs"):
+            expect([node.name for node in self.after.unjoined]).to(equal(["Voucher"]))
