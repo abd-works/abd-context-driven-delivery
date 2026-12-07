@@ -18,6 +18,7 @@ from harness.markdown.identity_mark import IdentityMark
 from cdd_guidance.practices.stories.model.node_changes import FilesWritten, NodeChanges, said
 from cdd_guidance.practices.stories.model.merged_line_edits import MergedLineEdits
 from cdd_guidance.practices.stories.model.moved_lines import MovedLines
+from cdd_guidance.practices.stories.model.moved_in_graph import MovedInGraph
 from cdd_guidance.practices.stories.model.node_line_edits import NodeLineEdits
 from cdd_guidance.practices.stories.model.story_map_files import THIN_SLICING_FILES, StoryMapFiles, is_story_map_file
 
@@ -190,8 +191,9 @@ class OpenedStoryMap:
         (outputs.<practice>.root) puts the file under that root, so a fidelity whose files the session lists there
         declares it too. A file the session's knowledge graph read the map from is at the fidelity the graph placed it
         at, wherever it lies."""
-        placed = self._placed_at
-        return next(fidelity for fidelity in self._stories.fidelities if fidelity.name == placed or fidelity.declared.includes(self.file) or self._lists(fidelity))
+        # The graph's placement is worked out only when a fidelity's own declaration does not name the file first, as
+        # the story map's names story-map.md: working it out reads every node of the practice.
+        return next(fidelity for fidelity in self._stories.fidelities if fidelity.declared.includes(self.file) or self._lists(fidelity) or fidelity.name == self._placed_at)
 
     @property
     def _placed_at(self) -> str:
@@ -278,7 +280,8 @@ class OpenedStoryMap:
     def save_moved(self, moved: StoryNode, before: StoryNode) -> StoryMap:
         """Save the move of moved to just before before, made on the map last shown, by moving the lines moved is written
         on in the file (*MovedLines*), every other line left as it was, and drawing the drawings chosen beside it again;
-        answer the map as edited, which the knowledge graph reads from the file the next time it is read. A move leaves
+        the knowledge graph takes the move on the nodes it read from the file (``_read_moved``) rather than reading the
+        map and every story file with it again, and answers the map as it then holds it. A move leaves
         every increment as it was, so the thin slice is not written. Saved as any other edit (``save``) when the file is
         not markdown, a part of the map carries no identity yet, or the file with the lines moved does not read as the
         map edited."""
@@ -286,19 +289,35 @@ class OpenedStoryMap:
             raise StoryMapEditRefused(self._story_map, "save", self.refusal)
         with self._edits:
             self._refuse_when_changed_since_shown()
-            text = self._text_now()
-            moved_text = MovedLines(text).moved(moved.identity, before.identity) if self.own_format == Format("markdown") and not self._unsaved else None
+            lines = MovedLines(self._text_now())
+            moved_text = lines.moved(moved.identity, before.identity) if self.own_format == Format("markdown") and not self._unsaved else None
             if moved_text is None or _headed_names(self._stories.formats.parse(self.own_format, moved_text)) != _headed_names(self._story_map):
                 return self.save()
             written = FilesWritten()
             try:
                 written.save(self._path, self.own_format, Rendered(self.own_format, moved_text), as_read=True)
                 self._drawn(self._as_read(self._story_map), NodeChanges(self._parts_shown, self._story_map), written)
+                self._read_moved(written, lines, moved, before)
             except StoryMapEditRefused:
                 written.put_back()
                 raise
-            self._shown_text = moved_text
             return self._story_map
+
+    def _read_moved(self, written: FilesWritten, lines: MovedLines, moved: StoryNode, before: StoryNode) -> None:
+        """Have the session's knowledge graph hold the files written for the move of moved before before: the move made
+        on the nodes it read from this file (*MovedInGraph*), or, when it cannot make it there or the map it then shows
+        does not read back as edited, the files read again; refused when even that does not read the edit back."""
+        file = self._path.relative_to(Path(self._stories.reading.in_graph.source_root).resolve()).as_posix()
+        graph, edited = self._session.session_graph, self._story_map
+        in_place = graph.changed_in_place(written.paths, lambda: MovedInGraph(self._stories.reading.in_graph, file, lines).made(moved.identity, before.identity))
+        if in_place:
+            try:
+                self._refuse_unless_read_back()
+                return
+            except StoryMapEditRefused:
+                self._story_map = edited
+        graph.read_again(written.paths)
+        self._refuse_unless_read_back()
 
     def save_delivered(self, story: StoryNode, increment: Increment) -> StoryMap:
         """Save story delivered by increment and by no other increment, made on the map last shown, by writing only the

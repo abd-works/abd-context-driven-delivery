@@ -210,6 +210,21 @@ class EdgeIndex:
             self._direct_parents = None
         return removed
 
+    def move_before(self, kind: str, child: Node, other: Node) -> bool:
+        """Move the edge of kind leading to child to just before the edge of kind leading to other, under other's
+        parent, keeping its facts, as a node moved before another in its file is read; whether either edge was there."""
+        edges = self._edges.get(kind, [])
+        moved = next((edge for edge in edges if edge.child is child), None)
+        before = next((edge for edge in edges if edge.child is other), None)
+        if moved is None or before is None or moved is before:
+            return False
+        kept = [edge for edge in edges if edge is not moved]
+        kept.insert(kept.index(before), Edge(moved.type, before.parent, child, moved.facts))
+        self._index(kind, kept)
+        self._direct_parents = None
+        self._changed()
+        return True
+
     def _index(self, kind: str, edges: list[Edge]) -> None:
         """Hold exactly edges of kind, with the pairs they join and the edges leaving each parent."""
         self._edges[kind] = edges

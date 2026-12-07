@@ -17,8 +17,11 @@ import type { Locator, Page } from '../../../space/kanban/app/tests/story-ui'
 
 const MAP_FILE = '.context/story-map.md'
 const THIN_SLICE_FILE = '.context/thin-slice.md'
-// The longest a save may take to reach the file: the first one after the page opens waits for the graph to read the map.
-const SAVED_MILLISECONDS = 60_000
+// The longest the page may take to open: the first show reads the whole working copy into the session's graph.
+const OPENED_MILLISECONDS = 60_000
+// The longest a save may take to reach the file once the page shows the map: a move writes only the moved node's lines
+// and moves it on the graph the server holds, so it saves in seconds, the second of two as fast as the first.
+const SAVED_MILLISECONDS = 10_000
 const SCENARIO_MILLISECONDS = 240_000
 const DRAG_STEPS = 12
 
@@ -130,7 +133,7 @@ async function dropOnIncrement(page: Page, story: string, increment: string): Pr
 
 async function openStoryUi(page: Page): Promise<void> {
   await page.goto(`/story-map?project=${encodeURIComponent(fixtureRoot)}&file=${encodeURIComponent(MAP_FILE)}`)
-  await expect(storyCard(page, 'Print Receipt')).toBeVisible({ timeout: SAVED_MILLISECONDS })
+  await expect(storyCard(page, 'Print Receipt')).toBeVisible({ timeout: OPENED_MILLISECONDS })
 }
 
 // Wide enough to show every story of the bookshop map side by side, so each card a drag reaches is on the screen.

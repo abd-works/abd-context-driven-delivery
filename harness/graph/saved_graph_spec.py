@@ -311,3 +311,67 @@ with description("a saved graph scoping a practice to the work some story identi
 
     with it("should leave nodes of other types to be scoped some other way"):
         expect(self.outside).not_to(contain("f"))
+
+
+def _practice_holding(stories: list[str]) -> object:
+    """The Stories practice saved holding an epic with stories in the order given, and an epic of its own beside it."""
+    from harness.graph.saved_graph import SAVED_SHAPE_VERSION
+    nodes = [_node("e", "Shop For Books", "Epic"), _node("other", "Buy Books", "Epic"), _node("cart", "Fill Cart", "Story"),
+             *[_node(story, story, "Story") for story in stories]]
+    edges = [*[_edge("e", story) for story in stories], _edge("other", "cart")]
+    document = {"version": SAVED_SHAPE_VERSION, "practices": {"stories": {"nodes": nodes, "edges": edges}}}
+    return SavedGraph.from_document(document).practices["stories"]
+
+
+with description("a practice's changes between two builds"):
+    with context("that put the stories under an epic in another order, with the same nodes and edges"):
+        with before.all:
+            from harness.graph.saved_graph import PracticeChanges
+            self.changes = PracticeChanges.between(_practice_holding(["search", "view", "filter"]), _practice_holding(["filter", "search", "view"]))
+
+        with it("should hold the epic's edges again in their new order, so a graph taking the changes lists its stories so"):
+            expect([edge.key for edge in self.changes.edges]).to(equal([("decomposedInto", "e", "filter"), ("decomposedInto", "e", "search"), ("decomposedInto", "e", "view")]))
+
+        with it("should drop the epic's edges it held in the old order first"):
+            expect(sorted(self.changes.dropped_edges)).to(equal([("decomposedInto", "e", "filter"), ("decomposedInto", "e", "search"), ("decomposedInto", "e", "view")]))
+
+    with context("that put a story under the epic before the stories it held, as a story moved from another epic"):
+        with before.all:
+            from harness.graph.saved_graph import PracticeChanges
+            self.changes = PracticeChanges.between(_practice_holding(["search", "view"]), _practice_holding(["share", "search", "view"]))
+
+        with it("should hold the epic's edges again with the new one first, where a graph appending it would put it last"):
+            expect([edge.key for edge in self.changes.edges]).to(equal([("decomposedInto", "e", "share"), ("decomposedInto", "e", "search"), ("decomposedInto", "e", "view")]))
+
+    with context("that put a story under the epic after the stories it held"):
+        with before.all:
+            from harness.graph.saved_graph import PracticeChanges
+            self.changes = PracticeChanges.between(_practice_holding(["search", "view"]), _practice_holding(["search", "view", "share"]))
+
+        with it("should hold only the new edge, which a graph appending it puts last"):
+            expect([edge.key for edge in self.changes.edges]).to(equal([("decomposedInto", "e", "share")]))
+
+
+def _saved_with(identity: str) -> SavedGraph:
+    """The Stories practice saved holding one story, written with identity, or none when empty."""
+    from harness.graph.saved_graph import SAVED_SHAPE_VERSION
+    nodes = [_node("e", "Shop For Books", "Epic"), _node("search", "Search Books", "Story", identity)]
+    document = {"version": SAVED_SHAPE_VERSION, "practices": {"stories": {"nodes": nodes, "edges": [_edge("e", "search")]}}}
+    return SavedGraph.from_document(document)
+
+
+with description("a graph taking a practice's changes between two builds"):
+    with context("that gave a node it holds an identity, as a story map given identities is read again"):
+        with before.all:
+            from harness.graph.saved_graph import GraphChanges
+            before_save, after_save = _saved_with(""), _saved_with("st-4k2p9x")
+            self.graph = Graph()
+            self.graph.practices.restore(before_save)
+            self.stories = self.graph.practices.named("stories").reading.in_graph
+            self.stories.restore.changes(GraphChanges.between(before_save, after_save).practices["stories"])
+
+        with it("should hold the node with that identity"):
+            expect(self.stories.node("search").identity).to(equal("st-4k2p9x"))
+
+        with it("should find the node by that identity"):
+            expect(self.stories.node_with_identity("st-4k2p9x").name).to(equal("Search Books"))

@@ -5,6 +5,7 @@ from mamba import before, context, description, it
 
 from cdd_guidance.practices.stories.model.moved_lines import MovedLines
 
+NL = chr(10)
 MAP = """# Bookshop
 
 # (E) Shop For Books <!-- id:ep-shop01 -->
@@ -43,6 +44,33 @@ with description("a story map's markdown with one node moved by the lines it is 
                 "### (S) Shopper --> Search Books <!-- id:st-sear01 -->\n\nObserved: a search lists the books whose titles hold the words.\n\n### (S) Shopper --> View Book <!-- id:st-view01 -->\n\n",
                 "### (S) Shopper --> View Book <!-- id:st-view01 -->\n\n### (S) Shopper --> Search Books <!-- id:st-sear01 -->\n\nObserved: a search lists the books whose titles hold the words.\n\n",
             )))
+
+    with context("asked where a line is once a story is moved before its sibling"):
+
+        with before.all:
+            self.lines = MovedLines(MAP)
+            self.moved = self.lines.moved("st-view01", "st-sear01").split(NL)
+            self.before = MAP.split(NL)
+
+        with it("should answer the line the moved story's heading is at now"):
+            expect(self.moved[self.lines.line_after(self.before.index("### (S) Shopper --> View Book <!-- id:st-view01 -->") + 1) - 1]).to(equal("### (S) Shopper --> View Book <!-- id:st-view01 -->"))
+
+        with it("should answer the line the sibling it passed is at now"):
+            expect(self.moved[self.lines.line_after(self.before.index("### (S) Shopper --> Search Books <!-- id:st-sear01 -->") + 1) - 1]).to(equal("### (S) Shopper --> Search Books <!-- id:st-sear01 -->"))
+
+        with it("should answer a line after both where it was"):
+            expect(self.moved[self.lines.line_after(self.before.index("# (E) Buy Books <!-- id:ep-buyb01 -->") + 1) - 1]).to(equal("# (E) Buy Books <!-- id:ep-buyb01 -->"))
+
+    with context("asked where a line is once an epic is moved before another"):
+
+        with before.all:
+            self.lines = MovedLines(MAP)
+            self.moved = self.lines.moved("ep-buyb01", "ep-shop01").split(NL)
+            self.before = MAP.split(NL)
+
+        with it("should answer the line each heading is at now"):
+            headings = [line for line in self.before if line.startswith("#") and "<!-- id:" in line]
+            expect([self.moved[self.lines.line_after(self.before.index(line) + 1) - 1] for line in headings]).to(equal(headings))
 
     with context("with a story moved under an epic a level higher"):
 

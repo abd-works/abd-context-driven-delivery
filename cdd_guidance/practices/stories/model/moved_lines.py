@@ -18,6 +18,10 @@ class MovedLines:
 
     def __init__(self, text: str) -> None:
         self._lines = text.splitlines(keepends=True)
+        # Where the last move took its lines from and put them, once moved: the first line taken, the line after the
+        # last, how many lines it put back (one more when it ended them with a blank line), and where among the lines
+        # left it put them.
+        self._span: tuple[int, int, int, int] | None = None
 
     def moved(self, identity: str, before: str) -> str | None:
         """The text with the node identity moved to just before the node before; none when either is not written in it
@@ -35,7 +39,20 @@ class MovedLines:
         block = self._ended([self._shifted(self._lines[at], shift) if at in headed else self._lines[at] for at in range(start, end)])
         rest = self._lines[:start] + self._lines[end:]
         at = target if target < start else target - (end - start)
+        self._span = (start, end, len(block), at)
         return "".join(rest[:at] + block + rest[at:])
+
+    def line_after(self, line: int) -> int:
+        """The line, counted from 1, that line of the text is at once the last node was moved: a line moved goes with
+        its node, and a line between where the node was and where it went moves up or down past it."""
+        if self._span is None:
+            return line
+        start, end, put, at = self._span
+        index = line - 1
+        if start <= index < end:
+            return at + (index - start) + 1
+        left = index if index < start else index - (end - start)
+        return (left if left < at else left + put) + 1
 
     def _headings(self) -> dict[str, int]:
         """The line each identity's heading is written at."""

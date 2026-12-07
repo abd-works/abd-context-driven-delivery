@@ -304,6 +304,18 @@ class GraphReads:
         project = check.manifest.project
         self._refresh([str(project / name) for name in files], BuildTask(BuildStep.REFRESH, saves=True, apart=apart), check.manifest)
 
+    def changed_in_place(self, files: list[Path], change: Callable[[], bool]) -> bool:
+        """Make change on what the graph holds, waiting while another call changes it, and when change says it made
+        it, keep files, just written, as read as they are now, so the next current reads none of them again: change
+        made on the graph what reading them would. Whether change was made; when it was not, files are left to be read."""
+        with self.changing:
+            if not change():
+                return False
+            manifest = self._graph.manifest
+            if manifest is not None:
+                self._graph.manifest = manifest.read_again(files)
+            return True
+
     def refresh(self, paths: list[str], apart: bool) -> GraphLoaded:
         """Read again exactly the files at paths into the graph held in memory."""
         with self.changing:

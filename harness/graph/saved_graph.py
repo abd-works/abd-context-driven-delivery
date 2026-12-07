@@ -660,11 +660,13 @@ class PracticeChanges:
     def between(cls, before: SavedPractice, after: SavedPractice) -> PracticeChanges:
         nodes = RecordChanges({node.node_id: node for node in before.nodes}, {node.node_id: node for node in after.nodes})
         edges = RecordChanges({edge.key: edge for edge in before.edges}, {edge.key: edge for edge in after.edges})
+        changed = {edge.key for edge in edges.changed}
+        reordered = EdgeOrder(before.edges).reordered_in(after.edges) - changed
         return cls.from_fields(
             nodes.gone,
             nodes.changed,
-            [*edges.gone, *edges.replaced],
-            edges.changed,
+            [*edges.gone, *edges.replaced, *[edge.key for edge in after.edges if edge.key in reordered]],
+            [edge for edge in after.edges if edge.key in reordered or edge.key in changed],
             after.violations_changed_since(before, nodes),
             after.root_facts if after.root_facts != before.root_facts else None,
         )
@@ -715,6 +717,34 @@ class RecordChanges:
     @property
     def replaced(self) -> list[Any]:
         return [key for key, item in self.after.items() if key in self._before and self._before[key] != item.record]
+
+
+class EdgeOrder:
+    """The order a build holds a practice's edges in under each parent, kind by kind: what a reader such as the story
+    map reads an epic's stories in. A refresh that only moves a node, such as a story dragged before another, changes
+    no edge, only their order, so a graph taking the changes must be told the edges whose order changed."""
+
+    def __init__(self, edges: list[Edge[str]]) -> None:
+        self._order = self._grouped(edges)
+
+    def reordered_in(self, edges: list[Edge[str]]) -> set[tuple[str, str, str]]:
+        """The keys of every edge of edges under a parent whose edges of one kind sit in another order than a graph
+        holding this order would hold them once it took the changes: the edges it keeps, in this order, then the new
+        ones after them, as it records them."""
+        reordered: set[tuple[str, str, str]] = set()
+        for group, keys in self._grouped(edges).items():
+            held = self._order.get(group, [])
+            wanted, kept = set(keys), set(held)
+            if keys != [key for key in held if key in wanted] + [key for key in keys if key not in kept]:
+                reordered.update(keys)
+        return reordered
+
+    @staticmethod
+    def _grouped(edges: list[Edge[str]]) -> dict[tuple[str, str], list[tuple[str, str, str]]]:
+        grouped: dict[tuple[str, str], list[tuple[str, str, str]]] = {}
+        for edge in edges:
+            grouped.setdefault((edge.key[0], edge.key[1]), []).append(edge.key)
+        return grouped
 
 
 class GraphChanges:

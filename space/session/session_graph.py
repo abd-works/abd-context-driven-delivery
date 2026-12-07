@@ -8,7 +8,7 @@ import shutil
 import tempfile
 import threading
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 from harness.graph.graph import Graph
 from harness.graph.lines_reached import LinesReached, ReachedOn
@@ -173,6 +173,12 @@ class SessionGraph:
         if rebuilt is not None:
             self._session.log.by(call.request.chat if call is not None else None).graph_rebuilt(rebuilt)
         return rebuilt
+
+    def changed_in_place(self, files: list[Path], change: Callable[[], bool]) -> bool:
+        """Make change on the session's graph in place of reading again files, which the call has just written, as a
+        story map move moves the nodes it read from them (``GraphReads.changed_in_place``); whether change was made. Each
+        file stays placed at the fidelity it was, since change moves what the files hold, not the files."""
+        return self.graph.reads.changed_in_place(files, change)
 
     def read_again(self, files: list[Path]) -> None:
         """Read again exactly files, which the call has just written, into the session's graph (``Graph.refresh``),

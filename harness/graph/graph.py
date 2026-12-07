@@ -1392,9 +1392,10 @@ class PracticeRestore:
         if node is None:
             node = Node(part.practice, kept.record, Source.from_root(part.source_root, kept.location))
             part.hold(node)
-        elif node.type != kept.type:
+        elif node.type != kept.type or node.identity != kept.identity:
             part.release(node)
             node.type = kept.type
+            node.identity = kept.identity
             part.hold(node)
         node.name = kept.name
         node.source = Source.from_root(part.source_root, kept.location)
