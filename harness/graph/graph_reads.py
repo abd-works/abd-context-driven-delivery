@@ -325,6 +325,7 @@ class GraphReads:
         it, keep files, just written, as read as they are now, so the next current reads none of them again: change
         made on the graph what reading them would. Whether change was made; when it was not, files are left to be read."""
         with self.changing:
+            self._graph.practices.place_trees()
             if not change():
                 return False
             manifest = self._graph.manifest

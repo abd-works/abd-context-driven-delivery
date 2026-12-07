@@ -8,7 +8,7 @@ from pathlib import Path
 from expects import be_none, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
-from harness.graph.graph import Graph
+from harness.graph.graph import Graph, NodeTree
 from harness.graph.spec_support import GraphsMade
 from harness.installation.data_class import data_of
 from harness.graph.graph_manifest import GraphKey, GraphManifest, GraphManifestUnreadable
@@ -31,6 +31,13 @@ def _nodes(graph: Graph) -> list[tuple]:
 def _edges(graph: Graph) -> list[tuple]:
     practice = graph.practices.named("clean_engineering")
     return sorted((edge.parent.node_id, edge.child.node_id, edge.kind, edge.type.order, edge.display) for edge in practice.reading.in_graph.edge_index.of())
+
+
+def _parents(graph: Graph) -> list[tuple]:
+    """Each node of Clean Engineering with the node its explorer tree places it under, and the nodes under it."""
+    practice = graph.practices.named("clean_engineering")
+    found = practice.reading.in_graph.nodes()
+    return sorted((node.node_id, node.parent.node_id if node.parent else "", tuple(child.node_id for child in node.children)) for node in found)
 
 
 def _dependency_facts(graph: Graph) -> dict:
@@ -77,6 +84,31 @@ with description("a saved graph"):
             expect(self.restored.practices.named("clean_engineering").reading.in_graph.root.data).to(
                 equal(self.graph.practices.named("clean_engineering").reading.in_graph.root.facts)
             )
+
+    # A cdd server restarted holds its graph from the file before it answers the first show, which reads no explorer
+    # tree: each practice's tree is placed the first time a node's place in it is read, not while the file is held.
+    with context("that is read back and not yet asked where any node sits in its explorer tree"):
+        with before.all:
+            self.placed = []
+            populate = NodeTree.populate
+
+            def recorded(tree, parent=None):
+                self.placed.append(tree)
+                populate(tree, parent)
+
+            NodeTree.populate = recorded
+            try:
+                self.held = Graph()
+                self.held.practices.restore(SavedGraph.from_text(self.text))
+                self.placed_while_held = list(self.placed)
+            finally:
+                NodeTree.populate = populate
+
+        with it("should have placed no node in its explorer tree"):
+            expect(self.placed_while_held).to(equal([]))
+
+        with it("should place each node under the parent the graph it was saved from places it under, once asked"):
+            expect(_parents(self.held)).to(equal(_parents(self.graph)))
 
     with context("as its document"):
         with it("should name each node's fields"):

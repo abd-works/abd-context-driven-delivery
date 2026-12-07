@@ -332,10 +332,36 @@ class Node:
         self.source = source
         self.stage = ""
         self.data: NodeFacts = {}
-        self.children: list[Node] = []
-        self.parent: Node | None = None
+        # The node's place in its practice's explorer tree, placed when it is first read (``children``, ``parent``).
+        self._children: list[Node] = []
+        self._parent: Node | None = None
         self._rules = None
         self.tree = NodeTree(self)
+
+    @property
+    def children(self) -> list[Node]:
+        """The nodes the explorer tree places under the node, its practice's tree placed first when it is still to be."""
+        self._trees_placed()
+        return self._children
+
+    @children.setter
+    def children(self, children: list[Node]) -> None:
+        self._children = children
+
+    @property
+    def parent(self) -> Node | None:
+        """The node the explorer tree places the node under, its practice's tree placed first when it is still to be."""
+        self._trees_placed()
+        return self._parent
+
+    @parent.setter
+    def parent(self, parent: Node | None) -> None:
+        self._parent = parent
+
+    def _trees_placed(self) -> None:
+        graph = self.practice.reading.graph if self.practice is not None else None
+        if graph is not None:
+            graph.practices.place_trees()
 
     @property
     @data_field
@@ -574,8 +600,8 @@ class NodeTree:
 
     def leave(self) -> None:
         """Take the node out of the explorer tree, so the next populate places it again from its practice's edges."""
-        self._node.children = []
-        self._node.parent = None
+        self._node._children = []
+        self._node._parent = None
         self._populated = False
 
     def rebuild(self) -> None:
@@ -609,9 +635,9 @@ class NodeTree:
         children are still to place, which is true only the first time."""
         node = self._node
         if parent is not None:
-            parent.children.append(node)
-            if node.parent is None or (node.parent.is_group and not parent.is_group):
-                node.parent = parent
+            parent._children.append(node)
+            if node._parent is None or (node._parent.is_group and not parent.is_group):
+                node._parent = parent
         if self._populated:
             return False
         self._populated = True
@@ -664,8 +690,8 @@ class NodeTree:
         holder = self._holder_named(kind)
         if holder is None:
             holder = RelationshipGroup(node.practice, NodeIdentity(type=kind, node_id=f"{node.practice.key}:{kind}:{node.node_id}", name=kind), node.source)
-            holder.parent = node
-            node.children.append(holder)
+            holder._parent = node
+            node._children.append(holder)
             node.practice.reading.in_graph.hold_group(holder)
         return holder
 

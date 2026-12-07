@@ -426,6 +426,8 @@ class GraphBuild:
         self._run_in_process(task, state)
 
     def _run_apart(self, task: BuildTask, state: SavedGraph | None) -> None:
+        # The worker's answer is taken into the graph's nodes, which then stand in the trees placed before it.
+        self.graph.practices.place_trees()
         answer = self._answer.next_file()
         WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
         self._answer.keep(answer)
@@ -485,7 +487,9 @@ class GraphBuild:
         and a rule over a whole practice everywhere when the change reaches the facts it reads, since such a rule can
         change its finding on a node no file in scope holds. A read rebuilds each practice's tree, a refresh only the
         trees of the practices its change reached. A working copy's edges are the ones its practices read; its parsed
-        objects never add schema edges of their own. A check only runs the rules on what the graph holds."""
+        objects never add schema edges of their own. A check only runs the rules on what the graph holds. The trees still
+        to place are placed first, since a reader may set or read a node's place while it reads."""
+        self.graph.practices.place_trees()
         self.changed()
         if step is BuildStep.CHECK:
             self._check()
