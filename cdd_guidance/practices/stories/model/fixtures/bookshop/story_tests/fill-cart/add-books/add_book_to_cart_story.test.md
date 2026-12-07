@@ -56,5 +56,5 @@ Cart.addBook(book, 1)
 
 *Given* the Bookshop sells ++[Book](../../../.context/domain-model.md#book-aggregate-root-entity)++ ++Grand Atlas++ with no stock  
 *When* the Customer adds ++[Book](../../../.context/domain-model.md#book-aggregate-root-entity)++ ++Grand Atlas++ to the ++[Cart](../../../.context/domain-model.md#cart-aggregate-root-entity)++  
-*Then* the Bookshop refuses with "Grand Atlas is out of stock"  
+*Then* the Bookshop refuses ++[Book](../../../.context/domain-model.md#book-aggregate-root-entity)++ ++Grand Atlas++ as out of stock  
   *But* no ++[Cart Line](../../../.context/domain-model.md#cartline-entity)++ is added

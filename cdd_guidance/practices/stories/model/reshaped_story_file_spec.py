@@ -8,7 +8,7 @@ and the render is written onto the file. No example names a language."""
 from expects import be_empty, contain, equal, expect
 from mamba import before, context, description, included_context, it, shared_context
 
-from cdd_guidance.practices.stories.model.fixtures.pack_orders_project import PACK_ORDERS_FILES, TESTS_ROOT
+from cdd_guidance.practices.stories.model.fixtures.pack_orders_project import ORDER_LINK, PACK_ORDERS_FILES, TESTS_ROOT
 from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step, StepType, Story, StoryMap
 from cdd_guidance.practices.stories.stories import Stories
 
@@ -17,7 +17,7 @@ _REFUSE = "Refuse to pack an unpaid order"
 _TWICE = "Pack an order twice"
 _PACKS = "the Shop Clerk packs the Order"
 _PACKS_RENAMED = "the Shop Clerk packs the paid Order"
-_KEEPS = "the Order unpaid order keeps status submitted"
+_KEEPS = f"the {ORDER_LINK} unpaid order keeps status submitted"
 _LISTED = "the Shop Clerk sees the Order in the packed list"
 _NO_LONGER = "no longer in the model"
 
@@ -41,17 +41,17 @@ def _pack_order(*, packs: str = _PACKS, listed: bool = False, keeps: bool = True
     story = Story("Pack Order", 1)
     story.actors = ["Shop Clerk"]
     story.scenarios.append(_scenario(_PACK, 1, [
-        (StepType.GIVEN, "the Shop keeps Order paid order", []),
+        (StepType.GIVEN, f"the Shop keeps {ORDER_LINK} paid order", []),
         (StepType.WHEN, packs, []),
-        (StepType.THEN, "the Order paid order has status packed", [_LISTED] if listed else []),
+        (StepType.THEN, f"the {ORDER_LINK} paid order has status packed", [_LISTED] if listed else []),
     ]))
     story.scenarios.append(_scenario(_REFUSE, 2, [
-        (StepType.GIVEN, "the Shop keeps Order unpaid order", []),
+        (StepType.GIVEN, f"the Shop keeps {ORDER_LINK} unpaid order", []),
         (StepType.WHEN, _PACKS, []),
         (StepType.THEN, 'the Shop refuses with "order 1002 is not paid"', [_KEEPS] if keeps else []),
     ]))
     if twice:
-        story.scenarios.append(_scenario(_TWICE, 3, [(StepType.GIVEN, "the Shop keeps Order paid order", []), (StepType.WHEN, _PACKS, [])]))
+        story.scenarios.append(_scenario(_TWICE, 3, [(StepType.GIVEN, f"the Shop keeps {ORDER_LINK} paid order", []), (StepType.WHEN, _PACKS, [])]))
     sub_epic = Epic("Pack Orders", 1)
     sub_epic.stories.append(story)
     epic = Epic("Fulfil Order", 1)

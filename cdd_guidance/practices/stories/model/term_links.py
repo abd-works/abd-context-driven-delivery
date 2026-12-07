@@ -31,6 +31,8 @@ HEADINGS_FACT = "headings"
 _NOTED_TERM = re.compile(r"\+\+\[([^\]\n]+)\]\(([^)\n]*)\)\+\+")
 # What stands between a linked term and the example named after it: the underline marks around each, and spaces.
 _BEFORE_EXAMPLE = "+ "
+# Where a name written in code breaks into words: at an underscore, and before a capital that follows a small letter.
+_WORD_BREAK = re.compile(r"_+|(?<=[a-z0-9])(?=[A-Z])")
 
 
 def term_targets(notes: str) -> dict[str, str]:
@@ -38,6 +40,29 @@ def term_targets(notes: str) -> dict[str, str]:
     (``../.context/domain-model.md#cart-entity``): what a story is read with, from whichever format holds its notes, so
     a step that names the term underlined is written with the same link."""
     return {label.strip(): target for label, target in _NOTED_TERM.findall(notes)}
+
+
+def written_by(step: "Node") -> str:
+    """What a step writes its domain terms in: its words with the links they carry (``written_text``), which every
+    step saves with the graph; its name for a step read with none. Never the lines around it, which may hold the steps
+    after it."""
+    return step.get_fact("written_text") or step.name
+
+
+def examples_named_after_links(written: str, examples: list["Node"]) -> list["Node"]:
+    """The examples among examples that written names straight after a domain term it links to a model heading, in
+    the order it links them: the example a step shows of the class its link names. Words that spell an example's name
+    with no link before them name none."""
+    return [example for found in _TERM_LINK.finditer(written) for example in _named_after(found.group("after"), examples)]
+
+
+def _named_after(after: str, examples: list["Node"]) -> list["Node"]:
+    """The examples among examples whose name is written straight after a linked term, as words or as the name code
+    gives it (``paid order`` for ``paid_order`` or ``paidOrder``), ending where a word ends, so ``paid order 10`` does
+    not name ``paid order 1``."""
+    spoken = lambda name: _WORD_BREAK.sub(" ", name).casefold()  # noqa: E731
+    words = spoken(after.lstrip(_BEFORE_EXAMPLE))
+    return [example for example in examples if re.match(rf"{re.escape(spoken(example.name))}(?!\w)", words)]
 
 
 class TermLink(NamedTuple):
@@ -64,7 +89,7 @@ class ModelHeadings:
 
     def links_of(self, step: "Node") -> Iterator[TermLink]:
         """Each domain term step links to a heading of a model document, in the order it writes them."""
-        return self.links_in(step, f"{step.name}\n{step.source.text}")
+        return self.links_in(step, written_by(step))
 
     def links_in(self, node: "Node", written: str) -> Iterator[TermLink]:
         """Each domain term written, text of node's file, links to a heading of a model document, in its order."""
@@ -142,14 +167,8 @@ class TermLinks:
             for named in self.headings.nodes_at(link):
                 self.graph.edges.relate("names", step, named, {NAMED_TERMS: [link.term.strip()]})
                 self.graph.edges.relate("namedBy", named, step)
-                for example in self._named_after(link.after, examples):
+                for example in _named_after(link.after, examples):
                     self._demonstrate(example, named)
-
-    def _named_after(self, after: str, examples: list["Node"]) -> list["Node"]:
-        """The examples among examples whose name is written straight after a linked term, as words or as the name
-        code gives it (``paid order`` for ``paid_order``)."""
-        words = after.lstrip(_BEFORE_EXAMPLE).casefold()
-        return [example for example in examples if words.startswith(example.name.replace("_", " ").casefold())]
 
     @cached_property
     def _examples_by_file(self) -> dict[str, list["Node"]]:

@@ -32,6 +32,8 @@ CART_CARD = "ddd:EntityRoot:.context/domain-model.md:Cart"
 LINE_CARD = "ddd:Entity:.context/domain-model.md:Line"
 # The id of Cart's operation add, which a spec has a step invoke.
 ADD_OPERATION = "ddd:Operation:.context/domain-model.md:add:Cart"
+# The id of Cart's property lines, typed by Line, which a spec has the cart examples read.
+LINES_PROPERTY = "ddd:Property:.context/domain-model.md:lines:Cart"
 
 DOMAIN_MODEL = f"""# Domain Model - Plans
 
@@ -102,7 +104,7 @@ Catalog.open()
 
 *Then* the {_CART} holds a {_LINE} and no carts
 *Then* the {_LINE_AS_CART} is still empty
-*Then* the {_CART} is no longer an ++empty cart++
+*Then* the {_CART} ++empty cart++ is no longer empty
 
 #### Scenario Outline: {OUTLINE}
 
@@ -138,6 +140,20 @@ class LinkedTermsProject:
         self._write("ux/ux.json", json.dumps(UX_MAP, indent=2))
         self.graph = Graph()
         self.graph.load_working_copy(str(self.root), {key: str(self.root) for key in PRACTICES}, force=True)
+
+    def relate_members(self) -> "LinkedTermsProject":
+        """Record the edges to Cart's members that a reader of the model and of its realizations records, which the DDD
+        reader of a markdown model does not record yet: lines typed by Line (``hasType``), the When that fills the cart
+        invoking add (``invokes``), and the cart examples reading lines (``retrievedUsing``). Call it before the canvas is
+        drawn; this project."""
+        edges, node = self.graph.edges, self.graph.node
+        edges.relate("hasType", node(LINES_PROPERTY), node(LINE_CARD))
+        stories = self.graph.practices.named("stories").reading.in_graph
+        when = next(step for step in stories.nodes("When") if "fill the Cart" in step.name)
+        edges.relate("invokes", when, node(ADD_OPERATION))
+        for edge in edges.from_parent("demonstratedThrough", node(CART_CARD)):
+            edges.relate("retrievedUsing", edge.child, node(LINES_PROPERTY))
+        return self
 
     def remove(self) -> None:
         self._folder.cleanup()

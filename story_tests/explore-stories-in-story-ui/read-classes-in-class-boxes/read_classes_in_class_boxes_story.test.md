@@ -167,7 +167,7 @@ Found in exploratory testing (pike-04, 2026-12-05): once the dock was full, a ne
 | --- | --- | --- | --- |
 | the story Choose Plan | empty cart, one line and two lines | in Choose Plan | Pick a cart |
 | the outline's example two lines | two lines only | for two lines | Pick a cart |
-| the step that says it is no longer an empty cart | empty cart only | in this step | Pick a cart |
+| the step that links Cart before empty cart | empty cart only | in this step | Pick a cart |
 
 #### Scenario: A step that names no example shows its story's, saying so <!-- id:sc-6bk3lr -->
 
@@ -201,6 +201,7 @@ Found in exploratory testing (pike-07, 2026-12-05): after Reset the boxes still 
 |--------|------|
 | the pml-web chat's request (2026-12-01) | a filter toggle: when on, each class box shows only the data and operations the story or step clicked uses; when off, everything |
 | `cdd_guidance/practices/ux/model/claude_design/story_explorer_heavy_spec.py` | the filter on and off (observed) |
+| defect 8b, card 79c88855a67f (2026-12-06) | the 1.3.0 requirement that no link is made by matching names or words: the filter keeps the members the steps in scope invoke or read, the examples in scope read, and those typed by a class a heading of those examples links, from the graph's edges, never a member's name found in a step's words |
 
 #### Scenario: With the filter on, a class box shows only the members the picked step uses <!-- id:sc-eg5902 -->
 
