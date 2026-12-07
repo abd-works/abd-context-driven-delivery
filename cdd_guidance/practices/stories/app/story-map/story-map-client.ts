@@ -19,6 +19,9 @@ export class StoryMapClient extends StoryMapClientGenerated {
   private readonly delivering = new Map<string, string | null>()
   // The identity of each node a Delete's save is removing, shown off the page until the save answers.
   private readonly removing = new Set<string>()
+  // The name and the description each node renamed or described is shown with while its save runs, by its identity.
+  private readonly naming = new Map<string, string>()
+  private readonly describing = new Map<string, string>()
   // The order increments are shown in while a drop's save moves one, each by its identity; null while none moves.
   private incrementsMoving: string[] | null = null
   // Each epic, sub-epic or story an add's save is making, shown where it was added until the save answers.
@@ -60,6 +63,35 @@ export class StoryMapClient extends StoryMapClientGenerated {
     } finally {
       this.removing.delete(identity)
       this.made = null
+    }
+  }
+
+  // The name the node carrying identity is shown with while its rename saves; undefined for a node none renames.
+  nameWhileSaving(identity: string): string | undefined {
+    return this.naming.get(identity)
+  }
+
+  // The description the node carrying identity is shown with while its edit saves; undefined for a node none edits.
+  descriptionWhileSaving(identity: string): string | undefined {
+    return this.describing.get(identity)
+  }
+
+  // A node renamed, shown under name until edit answers; a failed edit shows it under its old name again.
+  renamed(identity: string, name: string, edit: Edit): Answer {
+    return this.shownWhileSaving(this.naming, identity, name, edit)
+  }
+
+  // A node described, shown with description until edit answers; a failed edit shows its old description again.
+  described(identity: string, description: string, edit: Edit): Answer {
+    return this.shownWhileSaving(this.describing, identity, description, edit)
+  }
+
+  private async shownWhileSaving(shown: Map<string, string>, identity: string, value: string, edit: Edit): Answer {
+    shown.set(identity, value)
+    try {
+      return await this.answerTo(edit)
+    } finally {
+      shown.delete(identity)
     }
   }
 

@@ -95,6 +95,18 @@ function serverAnswering(answers: Record<string, unknown>, posted: Posted[] = []
   }
 }
 
+// A server that answers every call only once the spec lets it, as a save reading the map back does; null answers a
+// refusal.
+function savingUntilAnswered(answer: unknown) {
+  let answerNow: () => void = () => {}
+  const answered = new Promise<void>(resolve => { answerNow = resolve })
+  const send = async (): Promise<Response> => {
+    await answered
+    return new Response(JSON.stringify(answer), { status: answer === null ? 500 : 200, headers: { 'content-type': 'application/json' } })
+  }
+  return { send, answerNow }
+}
+
 afterEach(() => {
   cleanup()
   vi.unstubAllGlobals()
@@ -192,16 +204,6 @@ describe('an edit through the story map tools', () => {
   })
 
   describe('that a drop on an increment is still saving', () => {
-    // A server that answers the add-story call only once the spec lets it, as a save reading the map back does.
-    function savingUntilAnswered(answer: unknown) {
-      let answerNow: () => void = () => {}
-      const answered = new Promise<void>(resolve => { answerNow = resolve })
-      const send = async (): Promise<Response> => {
-        await answered
-        return new Response(JSON.stringify(answer), { status: answer === null ? 500 : 200, headers: { 'content-type': 'application/json' } })
-      }
-      return { send, answerNow }
-    }
 
     it('should show the story in the increment it was dropped on before the save answers', () => {
       const server = savingUntilAnswered(CHECKOUT_FLOW)
@@ -1334,15 +1336,6 @@ describe('a node deleted on the page', () => {
   })
 
   describe('that is still saving', () => {
-    function savingUntilAnswered(answer: unknown) {
-      let answerNow: () => void = () => {}
-      const answered = new Promise<void>(resolve => { answerNow = resolve })
-      const send = async (): Promise<Response> => {
-        await answered
-        return new Response(JSON.stringify(answer), { status: answer === null ? 500 : 200, headers: { 'content-type': 'application/json' } })
-      }
-      return { send, answerNow }
-    }
 
     it('should no longer show the story before its save answers', () => {
       const server = savingUntilAnswered(CHECKOUT_FLOW)
@@ -1402,15 +1395,6 @@ describe('a node deleted on the page', () => {
 // Card 359712e8a55f: a node added on the page shows where it was added the moment it is made, as a dropped node shows
 // where it was dropped, and goes again only when its save is refused.
 describe('a node added on the page that is still saving', () => {
-  function savingUntilAnswered(answer: unknown) {
-    let answerNow: () => void = () => {}
-    const answered = new Promise<void>(resolve => { answerNow = resolve })
-    const send = async (): Promise<Response> => {
-      await answered
-      return new Response(JSON.stringify(answer), { status: answer === null ? 500 : 200, headers: { 'content-type': 'application/json' } })
-    }
-    return { send, answerNow }
-  }
   const savingClient = (answer: unknown) => {
     const server = savingUntilAnswered(answer)
     return { server, client: new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW) }
@@ -1525,5 +1509,49 @@ describe('increments reordered on the page that are still saving', () => {
     answerNow()
     await saved.catch(() => null)
     expect(incrementsOf(client)).toEqual(['Integrate Practice Content Editor Apps', 'Maybe Later'])
+  })
+})
+
+// Card c2d99a0ce156: a rename or a description edit shows on the page the moment it is made, while its save runs, and
+// the node is shown as it was again only when the save is refused.
+describe('a node renamed or described on the page that is still saving', () => {
+  const savingClient = (answer: unknown) => {
+    const server = savingUntilAnswered(answer)
+    return { server, client: new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW) }
+  }
+
+  it('should show the story under its new name before its save answers', () => {
+    const { client } = savingClient(CHECKOUT_FLOW)
+    void storyNamed(client, 'Trace Story Through Artifacts').rename('Trace Story Across Artifacts')
+    expect(rowsOf(client)[0]!.stories.map(each => each.name)).toContain('Trace Story Across Artifacts')
+  })
+
+  it('should show the story under its old name again when its save fails', async () => {
+    const { server, client } = savingClient(null)
+    const saved = storyNamed(client, 'Trace Story Through Artifacts').rename('Trace Story Across Artifacts')
+    server.answerNow()
+    await saved
+    expect(rowsOf(client)[0]!.stories.map(each => each.name)).toContain('Trace Story Through Artifacts')
+  })
+
+  it('should show the epic under its new name before its save answers', () => {
+    const { client } = savingClient(CHECKOUT_FLOW)
+    void client.epicsOnPage[0]!.rename('Advance Work From Chat Bar')
+    expect(client.epicsOnPage[0]!.name).toBe('Advance Work From Chat Bar')
+  })
+
+  it("should show the story's new description before its save answers", () => {
+    const { client } = savingClient(CHECKOUT_FLOW)
+    void storyNamed(client, 'Trace Story Through Artifacts').describe('Requested: one trace view.')
+    expect(storyNamed(client, 'Trace Story Through Artifacts').description).toBe('Requested: one trace view.')
+  })
+
+  it("should show the story's old description again when its save fails", async () => {
+    const { server, client } = savingClient(null)
+    const was = storyNamed(client, 'Trace Story Through Artifacts').description
+    const saved = storyNamed(client, 'Trace Story Through Artifacts').describe('Requested: one trace view.')
+    server.answerNow()
+    await saved
+    expect(storyNamed(client, 'Trace Story Through Artifacts').description).toBe(was)
   })
 })

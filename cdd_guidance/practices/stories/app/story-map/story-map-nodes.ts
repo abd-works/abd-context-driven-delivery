@@ -90,21 +90,25 @@ export abstract class StoryNodeOnPage {
     return { file: this.sentNode.file, identity: this.sentNode.identity }
   }
 
+  // Its name: the one a rename still saving gives it, else the one the map answered.
   get name(): string {
-    return this.sentNode.name
+    return this.map.nameWhileSaving(this.id) ?? this.sentNode.name
   }
 
-  // What the story map says about the node, under its heading in the map's file.
+  // What the story map says about the node, under its heading in the map's file: what an edit still saving says, else
+  // what the map answered.
   get description(): string {
-    return this.sentNode.description_text
+    return this.map.descriptionWhileSaving(this.id) ?? this.sentNode.description_text
   }
 
+  // Shown under name at once, and under its old name again when its save fails.
   rename(name: string): Answer {
-    return this.map.answerTo(this.tools.rename(name))
+    return this.map.renamed(this.id, name, this.tools.rename(name))
   }
 
+  // Shown with description at once, and with its old description again when its save fails.
   describe(description: string): Answer {
-    return this.map.answerTo(this.tools.editDescription(description))
+    return this.map.described(this.id, description, this.tools.editDescription(description))
   }
 
   // Taken off the page at once, and shown again when its save fails.
