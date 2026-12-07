@@ -571,6 +571,9 @@ const table = examples[key] || [];
 const named = (groups) => groups.reduce((all, tp) => all.concat((tp.e && tp.e[key]) || []), []);
 const inStory = () => named(story.c.reduce((all, sc) => all.concat(sc.t), []));
 const rowLabel = (c, x) => { const row = x ? this.outlineRows(story.n, (story.c[c] || { n: '' }).n).find((r) => r.name === x) : null; return row ? row.label : null; };
+// An outline's own rows among the box's examples, by their places: the row a label names, and every row of the outline.
+const ownPlace = (c, label) => (((story.c[c] && story.c[c].o) || {})[label] || {})[key];
+const outlinePlaces = (c) => Object.values((story.c[c] && story.c[c].o) || {}).map((row) => row[key]);
 let places = [];
 let where = 'in ' + story.n;
 // The step groups in scope, whose words and realizations name the members the scope uses.
@@ -583,14 +586,15 @@ groups = story.c[scope.c].t;
 usedWhere = where;
 } else if (scope.kind === 'example' && story.c[scope.c]) {
 const label = rowLabel(scope.c, scope.x);
-places = named(story.c[scope.c].t).filter((i) => table[i] && table[i].t === story.c[scope.c].n && table[i].n === label);
+places = named(story.c[scope.c].t).filter((i) => i === ownPlace(scope.c, label));
 where = 'for ' + (label || scope.x);
 groups = story.c[scope.c].t;
 usedWhere = where;
 } else if (scope.kind === 'step' && story.c[scope.c] && story.c[scope.c].t[scope.t]) {
 // A step that fills an outline's placeholders names the outline's row on show, not all of its rows.
 const label = rowLabel(scope.c, scope.g === st.g && scope.c === st.c ? exampleOf(scope.g, scope.c) : null);
-places = named([story.c[scope.c].t[scope.t]]).filter((i) => !table[i] || table[i].t !== story.c[scope.c].n || label === null || table[i].n === label);
+const outline = outlinePlaces(scope.c);
+places = named([story.c[scope.c].t[scope.t]]).filter((i) => outline.indexOf(i) < 0 || label === null || i === ownPlace(scope.c, label));
 where = 'in this step';
 groups = [story.c[scope.c].t[scope.t]];
 usedWhere = where;

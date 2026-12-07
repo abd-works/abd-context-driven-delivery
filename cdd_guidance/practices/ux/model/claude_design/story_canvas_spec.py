@@ -333,6 +333,9 @@ with description("a Claude Design story map") as self:
         with it("gives that outline's step group its rows for the class it links"):
             expect(self.outline[0]["e"]).to(equal({CART_CARD: [2, 3]}))
 
+        with it("gives the outline each of its rows' place among the examples of each class it links, by the row's name"):
+            expect(self.story["c"][1]["o"]).to(equal({"one line": {CART_CARD: 2}, "two lines": {CART_CARD: 3}}))
+
         with it("gives a group whose steps are realized their realizations, each under its line"):
             expect(self.groups[0]["z"]).to(equal(
                 "Given the Customer has a cart\nCart.create()\n\nWhen the Customer opens My Paradise to fill the Cart\nCatalog.open()\n  -> Plan.list()\n  -> Cart.add(line)"))
