@@ -158,18 +158,6 @@ class StoryNode(ModelNode, ABC):  # id:cl-xeda9l
     written = True
 
     @property
-    def tree_path(self) -> str:
-        """The path the graph gives this node (``Node.path``), worked out from the tree it was parsed into before any
-        graph holds it: the kebab case of the name of each epic above it, then its own, joined by slashes. A scenarios
-        file's section names the story at this path by the folder it sits in and its heading (``StorySection.path``)."""
-        names: list[str] = []
-        node = self
-        while isinstance(node, StoryNode) and not isinstance(node, StoryMap):
-            names.append(Name(node.name).kebab)
-            node = node.parent
-        return "/".join(reversed(names))
-
-    @property
     def slug(self) -> str:
         """The node's name as a cell id or a folder spells it, `place-order`; `node` for a node whose name has no
         letters."""

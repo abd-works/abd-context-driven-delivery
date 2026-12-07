@@ -78,7 +78,7 @@ class StorySection:
         section's heading, its own place; never its words alone. Two marks that differ keep the two apart until the marks
         come out of the files."""
         read_at = story.source
-        if self.path and self.path == story.tree_path and not (self.identity and story.identity):
+        if self.path and self.path == story.path_by(None) and not (self.identity and story.identity):
             return True
         return same_node(self, story) or (read_at is not None and (read_at.file, read_at.start_line) == (self.file, self.line))
 
