@@ -103,6 +103,9 @@ class GraphReads:
         # A call waiting here for another call's build holds no interpreter, so the slow-call watch does not count it.
         self.changing = WaitedLock()
         self._stale_because: GraphRebuilt | None = None
+        # Whether the whole working copy is being read: the practices are opened empty before the read, so the graph
+        # holds nothing whole to be read from until it ends.
+        self._reading_whole = False
         self._joining = threading.Lock()
         self._waiting: dict[bool, JoinedRefresh] = {}
         self._refreshed = RefreshedFiles()
@@ -184,9 +187,13 @@ class GraphReads:
         before the read; the graph is then no longer stale. A read that fails leaves the graph stale, since it forgot
         every node before it read."""
         graph = self._graph
-        graph.practices.open_chosen()
-        graph.manifest = manifest
-        self._build_or_mark_stale(BuildTask(BuildStep.READ, saves=True, apart=apart))
+        self._reading_whole = True
+        try:
+            graph.practices.open_chosen()
+            graph.manifest = manifest
+            self._build_or_mark_stale(BuildTask(BuildStep.READ, saves=True, apart=apart))
+        finally:
+            self._reading_whole = False
         self._stale_because = None
         return GraphLoaded("Loaded the working copies.", rebuilt)
 
@@ -223,8 +230,8 @@ class GraphReads:
 
         While another call is changing a graph that already holds the whole working copy, such as a refresh an
         after-edit check started, the graph is read as last held and nothing is read again: that change may run for
-        minutes, and the files changed since are read by the next current once it ends (#121). A graph holding less
-        waits for the change, since it has nothing whole to be read from yet."""
+        minutes, and the files changed since are read by the next current once it ends (#121). A graph holding less,
+        or being read whole again, waits for the change, since it has nothing whole to be read from yet."""
         graph = self._graph
         if self.changing.is_held_elsewhere and self._holds_whole_read():
             report_progress("Reading the graph as last held, while another call changes it")
@@ -247,9 +254,10 @@ class GraphReads:
 
     def _holds_whole_read(self) -> bool:
         """Whether the graph holds the whole working copy as some current read it, with the manifest of that read and
-        no failed refresh since."""
+        no failed refresh since; never while the whole working copy is read again, which opens every practice empty
+        before it reads, so a call reading it then would find none of its nodes."""
         graph = self._graph
-        return graph.manifest is not None and graph.scope.over_whole and self._stale_because is None
+        return graph.manifest is not None and graph.scope.over_whole and self._stale_because is None and not self._reading_whole
 
     def _choose_every_practice(self, folder: Path) -> None:
         """Choose every practice the graph holds on folder, as a current graph reads them; a graph that held others, or

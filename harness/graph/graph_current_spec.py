@@ -322,6 +322,22 @@ class _ChangingElsewhere:
         self._thread.join()
 
 
+class _ReadingWholeElsewhere(_ChangingElsewhere):
+    """Another call reading the whole working copy again, as one does after the code changed: it holds the graph's
+    changing lock, and the practices it opened empty hold nothing, until it is let go."""
+
+    def __init__(self, graph: Graph) -> None:
+        self._reads = graph.reads
+        super().__init__(graph)
+
+    def _hold(self, changing) -> None:
+        with changing:
+            self._reads._reading_whole = True
+            self._held.set()
+            self._let_go.wait()
+            self._reads._reading_whole = False
+
+
 # Defect #121: a read that is no after-edit check, such as the story map giving its nodes identities, waited minutes on
 # the graph's changing lock behind a refresh the after-edit checks had started.
 with description("a graph read while another call is changing it"):
@@ -359,6 +375,23 @@ with description("a graph read while another call is changing it"):
 
             with it("should run one refresh naming the file changed since"):
                 expect([(run.step, run.named) for run in self.build.runs]).to(equal([(BuildStep.REFRESH, ["src/item_3.py"])]))
+
+    # A Story UI move made while the graph was read whole again, after the code changed, found no node of the story it
+    # named: the read had opened the practices empty, and the move was answered from them.
+    with context("that is being read whole again"):
+
+        with before.each:
+            self.graph, self.build = _read_whole(self.folder)
+            changing = _ReadingWholeElsewhere(self.graph)
+            reading = threading.Thread(target=self.graph.current, daemon=True)
+            reading.start()
+            reading.join(0.05)
+            self.waited = reading.is_alive()
+            changing.let_go()
+            reading.join()
+
+        with it("should wait for the read, since it has nothing whole to be read from"):
+            expect(self.waited).to(equal(True))
 
     with context("that holds nothing read whole yet"):
 
