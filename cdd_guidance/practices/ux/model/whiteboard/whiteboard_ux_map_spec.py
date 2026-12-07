@@ -22,7 +22,7 @@ from harness.guidance.practice_formats import Written
 _STORY_FILE = "story_tests/shop/fill-cart/fill_cart_story.test.md"
 _STORY_LINK = f"[Add Book To Cart]({_STORY_FILE}#story-add-book-to-cart)"
 _SCENARIO_LINK = f"[Add Book To Cart › Add one book]({_STORY_FILE}#scenario-add-one-book)"
-_STEP_LINK = f"[Add Book To Cart › Add one book › the Customer adds 2 copies]({_STORY_FILE}#scenario-add-one-book)"
+_STEP_LINK = f"[Add Book To Cart › Add one book › the Customer adds 2 copies]({_STORY_FILE}#scenario-add-one-book/step-1)"
 _VIEW_BOOK = f"[View Book]({_STORY_FILE}#story-view-book)"
 _SECOND_BOOK = f"[Add Book To Cart › Add a second book]({_STORY_FILE}#scenario-add-a-second-book)"
 

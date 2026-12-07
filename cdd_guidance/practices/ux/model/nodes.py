@@ -99,7 +99,8 @@ class ServesStories(UxNode):
     def show_step(self, step: Node | str, state: Optional[Mapping[str, Any]] = None,
                   example_states: Optional[Mapping[str, Mapping[str, Any]]] = None) -> None:
         """A step this node serves: the Step, or the link a format writes to it, ``[Story › Scenario › Step]`` to
-        its scenario's ``(file#heading)`` or ``(#identity)``, with the state the node is in for
+        the step's own ``(#identity)``, or to its scenario's ``(file#heading)`` or ``(#identity)`` with its place
+        there, ``/step-2``, with the state the node is in for
         the step group that ends on it, when it keeps one, and the state of each example row of an outline that keeps
         its own, by the row's node id."""
         self.show("Step", step, state, example_states)

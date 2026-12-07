@@ -153,12 +153,13 @@ def _two_actions_map() -> StoryMap:
     return story_map
 
 
-def _ux_map(*shown_steps: str) -> UxMap:
+def _ux_map(*shown_steps: tuple[str, int]) -> UxMap:
+    """The Cart screen showing Add Line To Cart and each of shown_steps, a step's key with its place in its scenario."""
     screen = Screen("Cart", 1)
     screen.prototype = "screens/cart.dc.html"
     screen.show_story(by_key("Story", "Add Line To Cart"))
-    for step in shown_steps:
-        screen.show_step(by_key("Step", step))
+    for step, place in shown_steps:
+        screen.show_step(by_key("Step", step, place))
     ux_map = UxMap.create()
     ux_map.append_screen(screen)
     return ux_map
@@ -166,8 +167,8 @@ def _ux_map(*shown_steps: str) -> UxMap:
 
 def _two_actions_ux_map() -> UxMap:
     """The screen shows the step before each Then and the last step, so each action and its outcome is a group."""
-    return _ux_map(*(f"Add Line To Cart › Add a line, then remove one › {step}" for step in
-                     ('the Customer adds a line', 'the Customer removes a line', 'the cart holds only "Ace" at $153/mo')))
+    return _ux_map(*((f"Add Line To Cart › Add a line, then remove one › {step}", place) for step, place in
+                     (('the Customer adds a line', 2), ('the Customer removes a line', 4), ('the cart holds only "Ace" at $153/mo', 5))))
 
 
 def _named_after_its_value_map() -> StoryMap:

@@ -53,7 +53,7 @@ Story map: [Read Practice Trees From Source](../../../../.context/story-map.md#e
 | scenario | `[Browse Book List › List every book](../story_tests/sell-books/browse-books/browse_books_story.test.md#scenario-list-every-book)` | the scenario's heading |
 | scenario | `[Browse Book List › List every book](../story_tests/sell-books/none_story.test.md#scenario-list-every-book)` | a file that is not there |
 | scenario | `[Browse Book List › List every book](../story_tests/sell-books/browse-books/browse_books_story.test.md#scenario-list-no-book)` | a heading the file does not have |
-| step | `[Browse Book List › List every book › every book is listed](../story_tests/sell-books/browse-books/browse_books_story.test.md#scenario-list-every-book)` | the heading of the step's scenario |
+| step | `[Browse Book List › List every book › every book is listed](../story_tests/sell-books/browse-books/browse_books_story.test.md#scenario-list-every-book/step-3)` | the heading of the step's scenario and the step's place there |
 
 ## Story: Read UX Maps <!-- id:st-mvf8uc -->
 

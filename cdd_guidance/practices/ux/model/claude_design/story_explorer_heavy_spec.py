@@ -69,8 +69,8 @@ def _two_actions_ux_map() -> UxMap:
     screen = Screen("Cart", 1)
     screen.prototype = "screens/add-line-to-cart.dc.html"
     screen.show_story(by_key("Story", "Add Line To Cart"))
-    for step in ("the Customer adds a line on plan Ace", "the Customer removes the Atlas line", "the cart holds only Ace"):
-        screen.show_step(by_key("Step", f"Add Line To Cart › Add a line, then remove one › {step}"))
+    for place, step in ((2, "the Customer adds a line on plan Ace"), (4, "the Customer removes the Atlas line"), (5, "the cart holds only Ace")):
+        screen.show_step(by_key("Step", f"Add Line To Cart › Add a line, then remove one › {step}", place))
     ux_map = UxMap.create()
     ux_map.append_screen(screen)
     return ux_map
@@ -112,8 +112,8 @@ def _ux_map() -> UxMap:
     screen = Screen("Cart", 1)
     screen.prototype = "screens/add-line-to-cart.dc.html"
     screen.show_story(by_key("Story", "Add Line To Cart"))
-    screen.show_step(by_key("Step", "Add Line To Cart › Add one more line › the Customer adds one more line on plan Ace"))
-    screen.show_step(by_key("Step", "Add Line To Cart › Add one more line › the cart holds Atlas and Ace"))
+    screen.show_step(by_key("Step", "Add Line To Cart › Add one more line › the Customer adds one more line on plan Ace", 2))
+    screen.show_step(by_key("Step", "Add Line To Cart › Add one more line › the cart holds Atlas and Ace", 3))
     ux_map = UxMap.create()
     ux_map.append_screen(screen)
     return ux_map

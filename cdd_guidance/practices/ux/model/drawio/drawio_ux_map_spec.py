@@ -23,7 +23,7 @@ _STRIP = "fillColor=#f0f0f0;strokeColor=#000000;strokeWidth=1;"
 _STORY_FILE = "story_tests/shop/fill-cart/fill_cart_story.test.md"
 _STORY_LINK = f"[Add Book To Cart]({_STORY_FILE}#story-add-book-to-cart)"
 _SCENARIO_LINK = f"[Add Book To Cart › Add one book]({_STORY_FILE}#scenario-add-one-book)"
-_STEP_LINK = f"[Add Book To Cart › Add one book › the Customer adds 2 copies]({_STORY_FILE}#scenario-add-one-book)"
+_STEP_LINK = f"[Add Book To Cart › Add one book › the Customer adds 2 copies]({_STORY_FILE}#scenario-add-one-book/step-1)"
 
 _VIEW_BOOK = f"[View Book]({_STORY_FILE}#story-view-book)"
 _PAY_FOR_ORDER = f"[Pay For Order]({_STORY_FILE}#story-pay-for-order)"
@@ -348,7 +348,7 @@ with description("a screen of a UX map drawn as draw.io"):
         with it("should draw what each control serves under the control's region and name, and nothing for a control that serves nothing"):
             expect(self.record["served"]).to(equal([{
                 "by": "Add To Cart › Quantity", "kind": "steps",
-                "items": [f'<a href="{_STORY_FILE}#scenario-add-one-book">Add Book To Cart › Add one book › the Customer adds 2 copies</a>'],
+                "items": [f'<a href="{_STORY_FILE}#scenario-add-one-book/step-1">Add Book To Cart › Add one book › the Customer adds 2 copies</a>'],
             }]))
 
 

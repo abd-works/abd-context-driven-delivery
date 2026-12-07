@@ -32,7 +32,7 @@ UxMap
          show_scenario scenario
               // the Scenario, or a link to it carrying its target: [Story › Scenario](file#heading) or (#identity)
          show_step step
-              // the Step, or a link to its scenario's heading or identity, [Story › Scenario › Step](...) — each becomes a StoryLink and a shownOn edge on the graph
+              // the Step, or a link to its own identity or to its scenario's heading or identity and its place, [Story › Scenario › Step](...#.../step-2) — each becomes a StoryLink and a shownOn edge on the graph
          shows
               // the Stories nodes on the screen's graph it shows
          attach_domain_term term
