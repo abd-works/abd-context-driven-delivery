@@ -255,19 +255,26 @@ class OoadClass(OoadNode):  # id:cl-nwyp7l
 
     def take_words_from(self, earlier: "OoadClass") -> None:
         """Keep the intent, the invariants no single member governs, and the member words it has, and take earlier's
-        where it has none, member by member; a constructor is one member whatever its format calls it."""
+        where it has none, member by member. Each member is found in earlier by the identity it carries, else by its
+        place in the class (``SameNodes``), never by its name, so a member renamed in one format keeps its words; a
+        constructor stands at one place whatever its format calls it."""
         self.intent = self.intent or earlier.intent
         self.invariants = self.invariants or list(earlier.invariants)
         for members, earlier_members in ((self.operations, earlier.operations), (self.properties, earlier.properties)):
-            had = {earlier.member_key(member): member for member in earlier_members}
-            for member in members:
-                kept = had.get(self.member_key(member))
+            same = SameNodes(earlier_members, earlier.member_places(earlier_members))
+            for member, place in zip(members, self.member_places(members)):
+                kept = same.of(member, place)
                 if kept is not None:
                     member.take_words_from(kept)
 
-    def member_key(self, member: "Operation | Property") -> str:
-        """The member's name; a constructor is one member whatever its format calls it."""
-        return "constructor" if member.name in {self.name, *CONSTRUCTOR_NAMES} else member.name
+    def is_constructor(self, member: "Operation | Property") -> bool:
+        """Whether member is the class's constructor, whatever its format calls it."""
+        return member.name in {self.name, *CONSTRUCTOR_NAMES}
+
+    def member_places(self, members: "list[Operation] | list[Property]") -> list[tuple]:
+        """The place of each of members in the class: the constructor's own, else its index among the others."""
+        others = iter(range(len(members)))
+        return [("constructor",) if self.is_constructor(member) else ("member", next(others)) for member in members]
 
     def clone(self) -> "OoadClass":
         cloned = type(self)(self.name, self.sequential_order)

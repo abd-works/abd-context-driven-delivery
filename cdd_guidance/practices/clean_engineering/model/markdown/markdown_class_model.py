@@ -156,7 +156,7 @@ class MarkdownOoadClass(OoadClass):  # id:cl-xz9o6r
         writes its heading as the card did, with a constructor line only when the card wrote one."""
         self._card = card
         self._card_heading = heading
-        self._writes_constructor = any(self.member_key(operation) == "constructor" for operation in self.operations)
+        self._writes_constructor = any(self.is_constructor(operation) for operation in self.operations)
         self._card_model = self.render()
 
     @property

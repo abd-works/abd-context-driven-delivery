@@ -79,3 +79,61 @@ with description("a class model given the words of the document it is written ov
 
         with it("should give the module the constraint of the document's module at its place"):
             expect(self.model.modules[0].constraint).to(equal("Records only what the till takes."))
+
+
+_MEMBERS = (
+    "# shop/ledger\n"
+    "\n"
+    "## Ledger <!-- id:cl-4k2p9x -->\n"
+    "\n"
+    "+ Ledger(owner: str)\n"
+    "------\n"
+    "+ balance: int\n"
+    "  // never negative\n"
+    "----\n"
+    "+ record(entry: str): str\n"
+    "  // appends the entry\n"
+    "+ close(): None\n"
+    "  // seals the ledger\n"
+)
+
+
+def _bare(document: str) -> MarkdownCleanEngineeringModel:
+    """The model document as a drawing writes it: the same members, with none of their `//` lines."""
+    model = MarkdownCleanEngineeringModel().parse(document)
+    for member in [*model.modules[0].classes[0].operations, *model.modules[0].classes[0].properties]:
+        member.invariants = []
+        member.description = ""
+    return model
+
+
+def _words(model: MarkdownCleanEngineeringModel) -> dict:
+    ledger = model.modules[0].classes[0]
+    return {member.name: member.description for member in [*ledger.operations, *ledger.properties]}
+
+
+with description("a class whose members are given the words of the document it is written over"):
+    with context("whose operation and property are renamed at their places, carrying no identity"):
+        with before.all:
+            self.model = _bare(_MEMBERS)
+            ledger = self.model.modules[0].classes[0]
+            ledger.operations[1].name = "append"
+            ledger.properties[0].name = "total"
+            self.model.take_words_from(MarkdownCleanEngineeringModel().parse(_MEMBERS))
+
+        with it("should give each member the words of the document's member at its place"):
+            expect(_words(self.model)).to(equal({"Ledger": "", "append": "appends the entry", "close": "seals the ledger", "total": "never negative"}))
+
+    with context("whose operations carry the identities of the document's operations at each other's places"):
+        with before.all:
+            earlier = MarkdownCleanEngineeringModel().parse(_MEMBERS)
+            earlier.modules[0].classes[0].operations[1].identity = "op-r3c0rd"
+            earlier.modules[0].classes[0].operations[2].identity = "op-cl0se1"
+            self.model = _bare(_MEMBERS)
+            ledger = self.model.modules[0].classes[0]
+            ledger.operations[1].identity, ledger.operations[1].name = "op-cl0se1", "seal"
+            ledger.operations[2].identity = "op-r3c0rd"
+            self.model.take_words_from(earlier)
+
+        with it("should give each operation the words of the document's operation carrying its identity, whatever its name or place"):
+            expect(_words(self.model)).to(equal({"Ledger": "", "seal": "seals the ledger", "close": "appends the entry", "balance": "never negative"}))
