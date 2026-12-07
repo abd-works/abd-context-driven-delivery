@@ -54,3 +54,10 @@
 - **Tried:** ran `.venv\Scripts\python.exe scripts\install-latest.py`, the interpreter `runtime.json` pins.
   Cleared: all script steps passed, diagnose_install green, every channel delta 0.
 - **Diagnostics:** `/harness-diagnostics-agent-tools-diagnostics` not run: the traceback showed the cause, the shell's interpreter. The cdd server and this chat's MCP connection stayed healthy throughout.
+
+## 2026-12-07 — stable pin left the server down: the launcher did not start it
+
+- `install.py --ide Claude --pin-runtime` at 4cd604e92 built and checked `runtime-4cd604e92b72`, switched `~/.cdd/runtime.json` to it, stopped the old server, then failed: `OutsideJobStartFailed: could not start pythonw.exe -m harness.mcp --port 47800 outside the caller's Windows job: Task Scheduler did not run the launcher in 10 seconds`. The install still exited 0.
+- Every chat lost stable (plugin:cdd:cdd ECONNREFUSED). `schtasks /query /tn "CDD Launcher"` itself hung over 2 minutes; six small pythonw.exe processes were left running.
+- Repaired by hand: started `pythonw -m harness.mcp --port 47800` from the build with CREATE_BREAKAWAY_FROM_JOB | DETACHED_PROCESS (breakaway was allowed); it answered /ping at once.
+- Theme 2 (launcher). Two causes to fix: a pin must not stop the running server until the new one is started and answers (or must start the old one again when the start fails), and a failed start must fail the install, not exit 0. The launcher's 10-second wait on Task Scheduler is not reliable; a direct breakaway start, tried first, worked here.
