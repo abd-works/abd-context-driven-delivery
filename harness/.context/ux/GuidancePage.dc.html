@@ -50,6 +50,7 @@ button{font:inherit;cursor:pointer}
 <div style="display: flex; align-items: center; gap: 8px; border-top: 1px solid #2A2A2A; padding-top: 6px">
 <span style="color: #9B9BA8">chat</span>
 <span style="flex-grow: 1; background: #0B0B0B; border: 1px solid #2A2A2A; border-radius: 3px; padding: 3px 8px; color: #6B6B78">Ask the graph-fixes chat…</span>
+<button type="button" title="{{sendTip}}" onClick="{{flipSend}}" style="{{sendStyle}}">{{sendLabel}}</button>
 </div>
 </div>
 
@@ -227,6 +228,7 @@ class Component extends DCLogic {
       notice: '',
       selection: 'Toggle Stages',
       practices: { Stories: true, UX: false, 'Clean Engineering': true, DDD: false, BDD: false },
+      sendsDirectly: false,
       practiceOn: { Stories: true, UX: true, 'Clean Engineering': true, DDD: true, BDD: true },
       panes: [
         { kind: 'board', title: 'Board', app: 'kanban app · every practice', practices: [], on: true, byHand: false, width: 0.4, stackedOn: null, parent: false, synced: false, changed: 0 },
@@ -430,6 +432,11 @@ class Component extends DCLogic {
         handStyle: 'color: #6B6B78; font-weight: 400;',
         style: chip + 'background: ' + (p.on ? '#1B1B20' : 'transparent') + '; border: 1px solid ' + paneColor(p) + '; color: ' + (p.on ? '#E8E8ED' : '#6B6B78') + ';',
       })),
+      // Board.set_sends_fixes_directly: work goes into the chat box for the person to send, or straight to the chat
+      sendLabel: s.sendsDirectly ? '⇢ direct to chat' : '✎ through you',
+      sendTip: s.sendsDirectly ? 'Work goes straight to the chat: click to put it in the chat box for you to send instead' : 'Work goes into the chat box for you to send: click to send it straight to the chat',
+      sendStyle: 'border-radius: 3px; padding: 2px 8px; white-space: nowrap; ' + (s.sendsDirectly ? 'color: #0B0B0B; background: #5BD08A; border: 1px solid #5BD08A; font-weight: 700;' : 'color: #E8E8ED; background: #1B1B20; border: 1px solid #3A3A44;'),
+      flipSend: () => this.setState({ sendsDirectly: !this.state.sendsDirectly }),
       hasParent: !!parent,
       parentTitle: parent ? parent.title : '',
       syncAll: () => this.syncAll(),
