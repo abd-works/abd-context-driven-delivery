@@ -420,6 +420,13 @@ class StoriesReading(PracticeReading):
         return [path for path in found if path in edited or any(story in path.parents for story in stories)]
 
 
+def _code_text(node: "Node | None") -> str:
+    """The text node was read with in a story test in code; none for a node read from markdown or from no file."""
+    if node is None or node.source is None or is_markdown(node.source.file or ""):
+        return ""
+    return node.source.text or ""
+
+
 def story_file_of(step: "Node") -> str:
     """The story file whose code step's body is: the story test that gives a step markdown writes its body, else the file
     the step was read from."""
@@ -518,14 +525,25 @@ class StoryLinks:
 
     def _code_before(self, step: "Node") -> str:
         """The code that runs before step's body: that of the steps before it in its scenario, its story's Background
-        first, then the scenario's own code in a story test in code, which makes the locals its steps share."""
+        first, then, in a story test in code, the story's own code, which makes the locals every scenario shares
+        (``const orders = new OrderRepository()``), and the scenario's, which makes the locals its steps share."""
         scenario = self.tree.scenario_of(step)
         if scenario is None:
             return ""
-        lines = [*self.tree.background_steps(self.tree.story_of(scenario)), *self.tree.step_lines(scenario)]
+        story = self.tree.story_of(scenario)
+        lines = [*self.tree.background_steps(story), *self.tree.step_lines(scenario)]
         earlier = [line.get_fact("body_text") or "" for line in lines[: next((index for index, line in enumerate(lines) if line is step), len(lines))]]
-        own = scenario.source.text if scenario.source is not None and not is_markdown(scenario.source.file or "") else ""
-        return "\n".join(CodeSpan.code_of(text) for text in [*earlier, own])
+        return "\n".join(CodeSpan.code_of(text) for text in [*earlier, self._story_code(scenario), _code_text(scenario)])
+
+    def _story_code(self, scenario: "Node") -> str:
+        """The code of scenario's story test above the scenario, the story's own lines among them, which make the
+        locals every scenario of the story shares; none when scenario was read from markdown."""
+        source = scenario.source
+        if source is None or not source.file or is_markdown(source.file) or not source.start_line:
+            return ""
+        file = self._code_file(source.file)
+        text = self.clean.code_index.answers.text_of(file.relative) or ""
+        return "\n".join(text.splitlines()[: source.start_line - 1])
 
     def _code_file(self, file: str) -> "CodeFile":
         """The file Stories read at file, named from its root, as Clean Engineering's code index reads it: the classes
