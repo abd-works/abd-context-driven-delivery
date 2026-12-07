@@ -7,6 +7,7 @@ from typing import Iterable, List, Optional
 
 from harness.graph.minted_identities import MintedIdentities
 from harness.graph.model_node import ModelChildren
+from harness.graph.same_nodes import SameNodes, tree_places
 from harness.graph.graph import Graph
 from harness.guidance.link_target import LinkTarget
 from harness.guidance.practice_formats import FormatAdapter
@@ -672,17 +673,25 @@ class CleanEngineeringModel(OoadNode, MintedIdentities, FormatAdapter):  # id:cl
     def take_words_from(self, earlier: "CleanEngineeringModel") -> None:
         """Give each module and class this model still holds the words earlier held for it, where this model has none,
         and each module its dependencies on modules this model does not hold: a render from a drawing, which writes no
-        prose and draws no arrow to a module it does not show, keeps them from the document it is written onto."""
-        modules = {module.name: module for module in earlier.modules}
+        prose and draws no arrow to a module it does not show, keeps them from the document it is written onto. Each
+        module and class is found in earlier by the identity it carries, else by its place under the same parent
+        (``SameNodes``), never by its name, so a module or class renamed in one format still keeps its words."""
         shown = {module.name for module in self.modules}
-        for module in self.modules:
-            if module.name in modules:
-                module.take_words_from(modules[module.name])
-                module.take_dependencies_off(modules[module.name], shown)
-        classes = {oclass.name: oclass for oclass in earlier.every_class()}
-        for oclass in self.every_class():
-            if oclass.name in classes:
-                oclass.take_words_from(classes[oclass.name])
+        earlier_modules, earlier_places = tree_places(earlier.modules, lambda module: module.modules)
+        same_modules = SameNodes(earlier_modules, earlier_places)
+        mine, places = tree_places(self.modules, lambda module: module.modules)
+        earlier_classes = [(oclass, (place, index)) for module, place in zip(earlier_modules, earlier_places) for index, oclass in enumerate(module.classes)]
+        same_classes = SameNodes([oclass for oclass, _place in earlier_classes], [place for _oclass, place in earlier_classes])
+        for module, place in zip(mine, places):
+            found = same_modules.of(module, place)
+            if found is not None:
+                module.take_words_from(found)
+                module.take_dependencies_off(found, shown)
+        for module, place in zip(mine, places):
+            for index, oclass in enumerate(module.classes):
+                found = same_classes.of(oclass, (place, index))
+                if found is not None:
+                    oclass.take_words_from(found)
 
     def clone(self) -> "CleanEngineeringModel":
         cloned = type(self)(self.name, self.sequential_order)
