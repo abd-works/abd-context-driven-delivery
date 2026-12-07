@@ -23,6 +23,8 @@ _STORY_FILE = "story_tests/shop/fill-cart/fill_cart_story.test.md"
 _STORY_LINK = f"[Add Book To Cart]({_STORY_FILE}#story-add-book-to-cart)"
 _SCENARIO_LINK = f"[Add Book To Cart › Add one book]({_STORY_FILE}#scenario-add-one-book)"
 _STEP_LINK = f"[Add Book To Cart › Add one book › the Customer adds 2 copies]({_STORY_FILE}#scenario-add-one-book)"
+_VIEW_BOOK = f"[View Book]({_STORY_FILE}#story-view-book)"
+_SECOND_BOOK = f"[Add Book To Cart › Add a second book]({_STORY_FILE}#scenario-add-a-second-book)"
 
 
 def mockup() -> UxMap:
@@ -32,7 +34,7 @@ def mockup() -> UxMap:
     ux_map = UxMap.create("Bookshop")
     details = made(Screen, "Book Details", 0, layout="split-screen")
     details.show_story(_STORY_LINK)
-    details.show_story("View Book")
+    details.show_story(_VIEW_BOOK)
     details.show_scenario(_SCENARIO_LINK)
     details.show_step(_STEP_LINK)
     details.attach_domain_term("Book")
@@ -44,7 +46,7 @@ def mockup() -> UxMap:
     add_to_cart = made(Control, "Add to cart", 1, control_type="button")
     add_to_cart.show_story(_STORY_LINK)
     add_to_cart.show_scenario(_SCENARIO_LINK)
-    add_to_cart.show_scenario("Add Book To Cart › Add a second book")
+    add_to_cart.show_scenario(_SECOND_BOOK)
     for control in (quantity, add_to_cart, made(Control, "Back to list", 2, control_type="button")):
         add.append_control(control)
     details.append_region(add)
@@ -80,7 +82,7 @@ with description("a mockup drawn as a Claude Whiteboard board"):
         )
 
     with it("should show under a screen the stories it serves, a linked one as a markdown link"):
-        expect(text_of(self.board, "serves", "**Serves**")).to(contain(f"Stories: {_STORY_LINK} · View Book"))
+        expect(text_of(self.board, "serves", "**Serves**")).to(contain(f"Stories: {_STORY_LINK} · {_VIEW_BOOK}"))
 
     with it("should show under a screen the scenarios and the steps it serves"):
         expect(text_of(self.board, "serves", "**Serves**")).to(contain(f"Scenarios: {_SCENARIO_LINK}\nSteps: {_STEP_LINK}"))
@@ -118,7 +120,7 @@ with description("a mockup drawn as a Claude Whiteboard board"):
             )
 
         with it("should read back what the screen serves, each linked one with its target"):
-            expect(served_by(self.details)).to(equal(([_STORY_LINK, "View Book"], [_SCENARIO_LINK], [_STEP_LINK])))
+            expect(served_by(self.details)).to(equal(([_STORY_LINK, _VIEW_BOOK], [_SCENARIO_LINK], [_STEP_LINK])))
 
         with it("should read back the domain terms the screen names"):
             expect(self.details.domain_terms).to(equal(["Book", "Cart Line"]))
@@ -128,7 +130,7 @@ with description("a mockup drawn as a Claude Whiteboard board"):
 
         with it("should read back the story and the scenarios another control serves"):
             expect(served_by(self.controls["Add to cart"])).to(
-                equal(([_STORY_LINK], [_SCENARIO_LINK, "Add Book To Cart › Add a second book"], []))
+                equal(([_STORY_LINK], [_SCENARIO_LINK, _SECOND_BOOK], []))
             )
 
         with it("should give a control that serves nothing no story, scenario or step"):

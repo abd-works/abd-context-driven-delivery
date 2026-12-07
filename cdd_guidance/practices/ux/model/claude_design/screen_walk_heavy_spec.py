@@ -13,6 +13,7 @@ from cdd_guidance.practices.ux.model.claude_design.screen_walk import STILL, Sto
 from cdd_guidance.practices.ux.model.claude_design.fixtures.graph_canvas import GraphCanvas
 from cdd_guidance.practices.ux.model.nodes import Screen
 from cdd_guidance.practices.ux.model.ux_map import UxMap
+from cdd_guidance.practices.ux.model.ux_map_spec_fixture import by_key, identified
 from harness.design_canvas.versions import CanvasVersions
 
 # A component the screen imports from the global scope, as a design system's bundle defines one: it uses hooks.
@@ -155,9 +156,9 @@ def _two_actions_map() -> StoryMap:
 def _ux_map(*shown_steps: str) -> UxMap:
     screen = Screen("Cart", 1)
     screen.prototype = "screens/cart.dc.html"
-    screen.show_story("Add Line To Cart")
+    screen.show_story(by_key("Story", "Add Line To Cart"))
     for step in shown_steps:
-        screen.show_step(step)
+        screen.show_step(by_key("Step", step))
     ux_map = UxMap.create()
     ux_map.append_screen(screen)
     return ux_map
@@ -231,7 +232,7 @@ def _walk(root: Path, logic: str, story_map: StoryMap = None, ux_map: UxMap = No
     version = CanvasVersions(root).start_next()
     project = version.folder / "project"
     # The walk is handed the story map drawn from the graph, as a render hands it, whose scenarios carry their nodes' ids.
-    drawn = GraphCanvas.of(story_map, ux_map or _ux_map()).canvas()
+    drawn = GraphCanvas.of(identified(story_map), ux_map or _ux_map()).canvas()
     for name, text in drawn.files().items():
         (version.folder / name).parent.mkdir(parents=True, exist_ok=True)
         (version.folder / name).write_text(text, encoding="utf-8")

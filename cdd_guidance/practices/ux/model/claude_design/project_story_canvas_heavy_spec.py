@@ -18,6 +18,7 @@ from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import P
 from cdd_guidance.practices.ux.model.claude_design.story_screen import StoryScreen, WrittenMarkup
 from cdd_guidance.practices.ux.model.claude_design.borrowed_node_modules import node_modules_with_esbuild
 from harness.graph.graph import Graph
+from harness.markdown.markdown import heading_anchor
 
 _REPO = Path(__file__).resolve().parents[5]
 # An esbuild the repository already installs for one of its apps; the throwaway project borrows its node_modules.
@@ -59,7 +60,7 @@ shareStory('Order Plan', () => {
 """
 
 UX_MAP = {"name": "Shop screens", "screens": [
-    {"name": "order-plan", "slug": "order-plan", "story_keys": ["Order Plan"], "image": "", "prototype": ""}]}
+    {"name": "order-plan", "slug": "order-plan", "story_keys": [f"[Order Plan](tests/.context/story-map.md#{heading_anchor(STORY_MAP.splitlines()[1].lstrip('# '))})"], "image": "", "prototype": ""}]}
 
 
 def link_folder(link: Path, target: Path) -> None:

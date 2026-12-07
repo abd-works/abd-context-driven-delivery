@@ -84,13 +84,13 @@ Every node of the map. Each child belongs to its owner on the graph: a screen, t
 + shows_scenarios: list[Scenario]
 + shows_steps: list[Step]
 + story_keys: list[str]
-	// the stories it shows as the formats write them, by name
+	// the stories it shows as the formats write them, each a link carrying its target: [Story](file#heading) or [Story](#identity)
 + story_links: list[StoryLink]
 	// the stories it shows, in order: each link holds its Story once the screen's graph has it, else only its name
 + scenario_keys: list[str]
-	// as Story › Scenario
+	// as [Story › Scenario](file#heading) or [Story › Scenario](#identity)
 + step_keys: list[str]
-	// as Story › Scenario › Step
+	// as [Story › Scenario › Step] to its scenario's (file#heading) or (#identity)
 + domain_terms: list[str]
 + domain_concepts: list[str]
 + image: str
@@ -106,24 +106,30 @@ Every node of the map. Each child belongs to its owner on the graph: a screen, t
 + show_story(story: Story | str): None
 + show_scenario(scenario: Scenario | str): None
 + show_step(step: Step | str): None
-	// the node, or its key; each is held once as a StoryLink, and the graph's shows and shownOn edges follow it
+	// the node, or a link carrying its target; a bare key is refused (StoryLinkWithoutTarget); each is held once as a StoryLink, and the graph's shows and shownOn edges follow it
 + attach_domain_term(term: str): None
 
 ## StoryLink
 
-A story, scenario, or step a screen shows: the Stories node once it is on the screen's graph, so a renamed story keeps its screens; until then the key the formats store.
+A story, scenario, or step a screen shows: the Stories node once it is on the screen's graph, so a renamed story keeps its screens; until then the link the formats store, which always carries its target: a file and heading, or an identity.
 
 + kind: str
 	// Story, Scenario, or Step
 + node: Story | Scenario | Step | None
 + key: str
 	// the node's key once it holds the node, else the key it was given
++ target: str
+	// the file and #heading, or #identity, the link names; a step's is its scenario's
 ----
 + from_item(kind: str, item: Story | Scenario | Step | str): StoryLink
 + resolved_in(story_tree: StoryTree | None, written_in): Story | Scenario | Step | None
 	// finds the node its target or key names in Stories' StoryTree and holds it from then on
-+ found_in(written: WrittenStoryNodes, story_tree: StoryTree, written_in): Story | Scenario | Step | None
-	// the node it names, through the nodes by file a run of links shares
++ found_in(written: WrittenStoryNodes, written_in): Story | Scenario | Step | None
+	// the node carrying its identity, else the node written at its heading, through the nodes by file a run of links shares
+
+## StoryLinkWithoutTarget : ValueError
+
+A link that names neither a file and heading nor an identity, such as a bare name or key: refused, naming the link, so no story is joined by matching its words.
 
 ## Region : UxNode
 

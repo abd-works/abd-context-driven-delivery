@@ -16,7 +16,7 @@ VIEWS = {"entry": "src/canvas-views.tsx", "folder": "pml", "namespace": "Pml"}
 
 
 def configuration(prototype_screen=None, production_views=None, view="") -> CanvasConfiguration:
-    screen = {"name": "view-cart", "slug": "view-cart", "story_keys": ["View Cart"], **({"view": view} if view else {})}
+    screen = {"name": "view-cart", "slug": "view-cart", "story_keys": ["[View Cart](story_tests/shop/view_cart_story.test.md#story-view-cart)"], **({"view": view} if view else {})}
     document = {"name": "Shop screens", "prototype_screen": prototype_screen or {}, "production_views": production_views or {},
                 "screens": [screen]}
     return CanvasConfiguration(ROOT, JsonUxMap().parse(document))
