@@ -342,10 +342,14 @@ class ClassNodes:
 
     def _link_property(self, cls: "Node", prop: "Node") -> None:
         """The class depends on each other class its property's type names, which the property has as its type. A
-        property whose type names no class the graph holds, such as one whose class's file was deleted since a read
-        linked it, keeps no relative edge from its class, as a fresh build of the files leaves it."""
-        named = self._classes_named_in(prop.get_fact("value_type"), cls.source.file)
-        if not named:
+        property whose type names a class only an import from a file the read left out names keeps its relative edge,
+        as the read of every file links it. A property whose type names no class the graph holds and no file holds,
+        such as one whose class's file was deleted since a read linked it, keeps no relative edge from its class, as a
+        fresh build of the files leaves it."""
+        hint = prop.get_fact("value_type")
+        named = self._classes_named_in(hint, cls.source.file)
+        imported = any(self._index.file(cls.source.file).imports_class_from_a_file_left_unread(name) for name in _HINT_NAME.findall(hint or ""))
+        if not named and not imported:
             self._unrelate(cls, prop)
             return
         self._graph.edges.link("relative", cls, prop)

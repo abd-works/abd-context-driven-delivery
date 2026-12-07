@@ -493,6 +493,13 @@ class CodeFile:
             None,
         )
 
+    def imports_class_from_a_file_left_unread(self, name: str) -> bool:
+        """Whether an import of this file names name from a file the read left out, whose text declares a class of that
+        name: a read of some files follows such an import to the class it names without holding the class's node."""
+        declared = re.compile(rf"\bclass\s+{re.escape(name)}\b")
+        unread = (path for path in self.imported_files_of(name) if not self._index.has_imports(path))
+        return any(declared.search(self._index.answers.text_of(path) or "") for path in unread)
+
     def imported_files_of(self, name: str | None = None) -> set[str]:
         """The files this file's imports name, those naming name alone when given, in this file's own language; an
         import of a generated language adapter names the Python module it is generated from."""

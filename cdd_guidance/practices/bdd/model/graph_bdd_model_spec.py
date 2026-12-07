@@ -29,6 +29,8 @@ import { beforeEach, describe, it } from 'vitest'
 import { Cart } from './cart'
 
 describe('a cart', () => {
+  const cart = new Cart()
+
   it('should start empty', () => {})
 
   describe('with an item added', () => {

@@ -223,9 +223,10 @@ toolkit folder whose `MarkdownRepository` or `AgentOperation` only ends like a b
 Each aggregate keeps the production classes in its folder that are no building block as its `bare_classes` fact,
 leaving out test code, React screen modules, classes marked as another system's, and classes whose name says they are no
 building block (a tier's `VoucherNode` or `VoucherClient`, a view, routes, an error);
-`every-class-carries-ddd-stereotype` reports them. Each repository accesses the root its name says it keeps, and each
-root associates with every other root its lines name with `// foreign Name`. Each *ContextMapping* a bounded context's
-file lists sits under that context and is linked to the aggregates its sides name.
+`every-class-carries-ddd-stereotype` reports them. Each repository accesses the root its operations return, and each
+root associates with every other root whose file its code links to, `// foreign [Name](../name/name.ts)` or an
+integration's `--> [Name](...)`. Each *ContextMapping* a bounded context's file lists sits under that context and is
+linked to the aggregates its sides link to, a folder or a domain model's heading; a side in plain words links to none.
 
 ## ContextMapping : DomainNode
 
