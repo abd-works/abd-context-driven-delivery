@@ -32,11 +32,11 @@ class StoryLinkWithoutTarget(ValueError):  # id:cl-hvs6fs
 
 
 class StepPlaceOutOfRange(ValueError):  # id:cl-stp9lc
-    """A link to a step whose place is past the last step of the scenario its path names: it reaches no step, and is
-    refused, naming it."""
+    """A link to a step at a place the scenario its path names holds no step at: it reaches no step, and is refused,
+    naming it."""
 
     def __init__(self, written: str, steps: int) -> None:
-        super().__init__(f"The step link {written!r} names a place past its scenario's last step: the scenario has {steps}")
+        super().__init__(f"The step link {written!r} names no step of its scenario, which has {steps}")
         self.written = written
 
 
@@ -47,8 +47,8 @@ class StoryLink:  # id:cl-71g3kv
     after it is linked keeps its screens and the formats write its new path. Until then the link holds what the formats
     store: a markdown link whose text is the key (a story by its name, a scenario as ``Story › Scenario``, a step as
     ``Story › Scenario › Step``) and whose target is ``#`` and the node's path (``Node.path``), a step's ending with its
-    place in its scenario, ``/step-2``. A link is followed to that exact path, never matched by its key or its words: one
-    that names no path is refused (*StoryLinkWithoutTarget*), and one whose place is past its scenario's last step
+    place in its scenario, ``/step-2``, and an And or But with its place under the step it continues, ``/step-1/step-1``. A link is followed to that exact path, never matched by its key or its words: one
+    that names no path is refused (*StoryLinkWithoutTarget*), and one that names no step of the scenario its path names
     (*StepPlaceOutOfRange*).
     """
 
@@ -118,11 +118,10 @@ class StoryLink:  # id:cl-71g3kv
 
     def found_in(self, story_tree: StoryTree) -> Optional[Node]:
         """The node of this link's kind at its exact path in story_tree; none when no node is there. A step whose
-        scenario is there but whose place is past the scenario's last step is refused (*StepPlaceOutOfRange*)."""
+        scenario is there but which names no step of it is refused (*StepPlaceOutOfRange*)."""
         found = story_tree.linked_at(self.kind, self.path)
         placed = _STEP_PLACE.match(self.path) if found is None and self.kind == "Step" else None
         scenario = story_tree.linked_at("Scenario", placed.group("scenario")) if placed is not None else None
-        steps = story_tree.written_steps(scenario) if scenario is not None else []
-        if scenario is not None and int(placed.group("place")) > len(steps):
-            raise StepPlaceOutOfRange(self.written, len(steps))
+        if scenario is not None:
+            raise StepPlaceOutOfRange(self.written, len(story_tree.written_steps(scenario)))
         return found

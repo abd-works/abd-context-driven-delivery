@@ -338,9 +338,9 @@ class ClaudeDesignStoryMap(DiagramStoryMap):  # id:cl-fmwk92
         shown.sort(key=lambda found: listed.get(id(found[2]), len(listed)))
         cells = []
         for row, (scenario, step, screen) in enumerate(shown[: self.screens_per_story]):
-            place = {"story": story.identity}
+            place = {"story": self.story_graph.path_of(story)}
             if scenario is not None and scenario in story.scenarios:
-                place.update({"scenario": scenario.identity, **({"step": _place_of(step, scenario)} if step is not None else {})})
+                place.update({"scenario": self.story_graph.path_of(scenario), **({"step": _place_of(step, scenario)} if step is not None else {})})
             caption = KEY_SEPARATOR.join(part for part in (scenario.name, step.text if step is not None else "") if part) if scenario is not None else story.name
             top = self.thumbs_top + row * (ClaudeDesignStory.thumb_px + ClaudeDesignStory.thumb_gap_px)
             href = f"{self.explorer_href}#{urlencode(place, quote_via=quote)}"
@@ -367,12 +367,12 @@ class ClaudeDesignStoryMap(DiagramStoryMap):  # id:cl-fmwk92
     def _epic_entry(self, epic: ClaudeDesignEpic) -> dict:
         """An epic as the explorer lists it: its sub-epics (``e``), each listed the same way, as deep as the story map
         nests them, and the stories directly under it (``s``)."""
-        return {"n": epic.name, "a": epic.identity, "e": [self._epic_entry(sub) for sub in epic.epics],
+        return {"n": epic.name, "a": self.story_graph.path_of(epic), "e": [self._epic_entry(sub) for sub in epic.epics],
                 "s": [self._story_entry(story) for story in epic.stories]}
 
     def _story_entry(self, story: ClaudeDesignStory) -> dict:
         scenarios = [self._scenario_entry(story, scenario) for scenario in [*story.backgrounds, *story.scenarios]]
-        return {"n": story.name, "a": story.identity, "f": self.sources.get(story.name, ""), "c": scenarios}
+        return {"n": story.name, "a": self.story_graph.path_of(story), "f": self.sources.get(story.name, ""), "c": scenarios}
 
     def _scenario_entry(self, story: ClaudeDesignStory, scenario: "Scenario | Background") -> dict:
         """A scenario as the explorer lists it: its steps grouped by the screen each group ends on, and the prototype
@@ -384,12 +384,12 @@ class ClaudeDesignStoryMap(DiagramStoryMap):  # id:cl-fmwk92
             if image and not any(group["i"] for group in groups):
                 groups[0]["i"] = [f"../{image}"]
         background = scenario in story.backgrounds
-        entry = {"n": "Background" if background else scenario.name, "id": scenario.node_id, "a": scenario.identity, "b": background, "p": prototype, "t": groups,
+        entry = {"n": "Background" if background else scenario.name, "id": scenario.node_id, "a": self.story_graph.path_of(scenario), "b": background, "p": prototype, "t": groups,
                  "f": self.sources.get(source_key(story, scenario), "")}
         rows = _outline_rows(scenario, groups)
         if rows:
             entry["r"] = rows
-            entry["ri"] = {plain_words(example.name): example.identity for example in scenario.examples.values()}
+            entry["ri"] = {plain_words(example.name): self.story_graph.path_of(example) for example in scenario.examples.values()}
             places = _name_outline_rows(groups, scenario, self.story_graph.example_tables)
             if places:
                 entry["o"] = places
@@ -434,11 +434,12 @@ class ClaudeDesignStoryMap(DiagramStoryMap):  # id:cl-fmwk92
         return groups, prototype
 
     def _group_entry(self, group: "_StepGroup") -> dict:
-        """The group as the explorer's tree holds it, with the terms each of its lines links to a class, each with the
+        """The group as the explorer's tree holds it, with the path of each of its steps (``a``), with the terms each of its lines links to a class, each with the
         key of the card its own edge names (``l``, line for line), the example rows its steps observe, by the key of
         their class and their places among its rows (``e``), and the node ids of the members its steps invoke or read
         (``u``), when it has any."""
         entry = group.entry()
+        entry["a"] = [self.story_graph.path_of(step) for step in group.steps]
         links = [self._links_of(step) for step in group.steps]
         if any(links):
             entry["l"] = links
@@ -570,7 +571,7 @@ class _StepGroup:
     def entry(self) -> dict:
         """The group as the explorer's tree holds it: its text (``x``), images (``i``) and kind (``k``), and its
         realizations (``z``), when it has any."""
-        entry = {"x": "\n".join(self.lines), "i": self.images, "k": _kind_of(self.phases), "a": [step.identity for step in self.steps]}
+        entry = {"x": "\n".join(self.lines), "i": self.images, "k": _kind_of(self.phases)}
         if self.realized:
             entry["z"] = "\n\n".join(self.realized)
         return entry

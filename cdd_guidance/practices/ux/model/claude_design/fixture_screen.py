@@ -4,9 +4,9 @@ The bar holds one list: the story's scenarios, plus dev mode's seed paste for th
 a scenario loads its fixture and types the values it enters (``fromFixture(...).entered`` or its state), so one choice
 both seeds the data and fills the form. Opened on its own the list starts on *Load a scenario…* and nothing loads until one is picked; inside the story
 explorer it loads the explorer's scenario, and picking another moves the explorer's tree to it. Every scenario is
-loaded and moved to by identity: the story's, the scenario's, and an outline row's place among its rows, as the explorer
+loaded and moved to by path: the story's, the scenario's, and an outline row's place among its rows, as the explorer
 hands them (``storyId``, ``scenarioId``, ``row``) and the fixtures bundle lists them. ``follow(event, story)``, story the
-next story's identity, moves the explorer to the next story, or lets the link open the next screen when the screen stands alone. See
+next story's path, moves the explorer to the next story, or lets the link open the next screen when the screen stands alone. See
 ``story_canvas.md``, the UX practice's Claude Design recipe, which builds each prototype screen as a
 *FixtureScreen*. Inside the explorer, on a step group where the Customer acts, the screen types its filled fields
 back in a character at a time, so the reader sees what the Customer enters."""
@@ -238,18 +238,18 @@ def _methods(source: "ScenarioSource") -> str:
              .replace("__SETTLE__", str(ENTRY_SETTLE_MILLISECONDS)).replace("__CHARACTER__", str(ENTRY_CHARACTER_MILLISECONDS))
              .replace("__PAUSE__", str(ENTRY_FIELD_PAUSE_MILLISECONDS)).replace("__ENTRY_FIELDS__", ENTRY_FIELDS)
              .replace("__NOT_LOADED__", SCENARIO_NOT_LOADED))
-    return (named.replace("__STORY_ID__", source.story_identity).replace("__STORY__", source.story)
+    return (named.replace("__STORY_ID__", source.story_path).replace("__STORY__", source.story)
             .replace("__SCENARIO__", source.scenario).replace("__PATH__", source.path))
 
 
 @dataclass(frozen=True)
 class ScenarioSource:
-    """Where a screen's fixtures come from: its *story*, by name for what the screen reports, and by the identity the
-    fixtures bundle loads its scenarios by (*story_identity*), the *scenario* it opens on, and the screen *path* its dev
+    """Where a screen's fixtures come from: its *story*, by name for what the screen reports, and by the path the
+    fixtures bundle loads its scenarios by (*story_path*), the *scenario* it opens on, and the screen *path* its dev
     seed paste is for."""
 
     story: str
-    story_identity: str
+    story_path: str
     scenario: str
     path: str
 

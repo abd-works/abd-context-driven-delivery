@@ -193,8 +193,8 @@ with description("a project's story canvas rendered in one call") as self:
             expect(self.rendered.version.folder).to(equal(self.root / "ux" / "design-canvas" / "version-1"))
             expect((self.project / "canvas.json").is_file()).to(be_true)
 
-        with it("should build the fixtures bundle for every story on the map, by its identity"):
-            expect(self.fixtures.stories).to(equal(["st-ordpln"]))
+        with it("should build the fixtures bundle for every story on the map, by its path"):
+            expect(self.fixtures.stories).to(equal(["place-order/order-plan"]))
             expect((self.project / "fixtures" / "canvas-fixtures.js").is_file()).to(be_true)
 
         with it("should write each story's prototype screen and name it on the UX map, keeping the map's other fields"):
@@ -483,16 +483,16 @@ with description("a project's story screens, placed from the UX map on the knowl
         expect(self.screens["order-plan"].story_position).to(equal({"page": "plans"}))
 
     with it("should place each step group at the state its step's edge keeps, a group with none at the group before it"):
-        expect(self.screens["order-plan"].positions["sc-twopln"]).to(equal([
+        expect(self.screens["order-plan"].positions["place-order/order-plan/customer-orders-two-plans"]).to(equal([
             {"page": "plans", "sheet": "ace"}, {"page": "plans", "sheet": "ace"}, {"page": "order", "cartOpen": True}]))
 
-    with it("should place an outline at the state its step keeps under its identity, and a row that keeps its own under the outline's identity and the row's place"):
+    with it("should place an outline at the state its step keeps under its path, and a row that keeps its own under the outline's path and the row's place"):
         positions = self.screens["order-plan"].positions
-        expect((positions["sc-aplan1"], positions["sc-aplan1/1"])).to(equal((
+        expect((positions["place-order/order-plan/customer-orders-a-plan"], positions["place-order/order-plan/customer-orders-a-plan/1"])).to(equal((
             [{"page": "plans"}, {"page": "order"}], [{"page": "plans"}, {"page": "plans", "error": "unsold"}])))
 
     with it("should give a row that keeps no state of its own no positions of its own"):
-        expect(self.screens["order-plan"].positions).not_to(have_key("sc-aplan1/0"))
+        expect(self.screens["order-plan"].positions).not_to(have_key("place-order/order-plan/customer-orders-a-plan/0"))
 
     with it("should show the first story the screen shows, at its own artboard"):
         screen = self.screens["order-plan"]

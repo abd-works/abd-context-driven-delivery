@@ -4,6 +4,7 @@ import json
 import shutil
 import tempfile
 from pathlib import Path
+from urllib.parse import quote
 
 from mamba import after, description, context, it, before
 from expects import be, contain, equal, expect, match
@@ -25,7 +26,7 @@ from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step,
 from cdd_guidance.practices.ux.model.nodes import Screen
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from harness.graph.graph import Graph
-from cdd_guidance.practices.ux.model.ux_map_spec_fixture import identified, keyed_identity, linked
+from cdd_guidance.practices.ux.model.ux_map_spec_fixture import linked, path_of
 
 
 # The path of the epics the spec's stories are under.
@@ -84,6 +85,9 @@ def _tree_of(explorer: str) -> list:
     return json.loads(explorer.split("tree() {\nreturn ", 1)[1].split(";\n}", 1)[0])
 
 
+# The path of each example row of the outline Order a number of copies, which the explorer's rows write.
+_EXAMPLE_PATHS = {"one copy": "sell-books/browse-book-list/order-a-number-of-copies/one-copy",
+                  "three copies": "sell-books/browse-book-list/order-a-number-of-copies/three-copies"}
 # A story map and its scenarios file, each part marked with its identity, as give_identities writes them.
 _MARKED_FILES = {
     "story-map.md": "# (E) Sell Books <!-- id:ep-mrk001 -->\n## (S) Customer --> [Browse Book List](story_tests/sell-books/browse_book_list_story.test.md) <!-- id:st-mrk001 -->\n",
@@ -117,10 +121,10 @@ with description("a Claude Design story map") as self:
     # The first canvas a process draws reads the canvas's templates and imports its writers, which later draws use as
     # they are; draw one here, so the first example does not pay for that.
     with before.all:
-        GraphCanvas.of(identified(_story_map()), _ux_map(_catalog_screen())).files()
+        GraphCanvas.of(_story_map(), _ux_map(_catalog_screen())).files()
 
     with before.each:
-        self.files = GraphCanvas.of(identified(_story_map()), _ux_map(_catalog_screen())).files()
+        self.files = GraphCanvas.of(_story_map(), _ux_map(_catalog_screen())).files()
         self.canvas = json.loads(self.files["project/canvas.json"])
 
     with context("rendered from a story map whose step is shown on a screen"):
@@ -141,7 +145,7 @@ with description("a Claude Design story map") as self:
 
         with it("puts the screen a story's step is shown on under the story, opening the explorer at that step"):
             story_map = self.files["project/Main.dc.html"]
-            story, scenario = keyed_identity("Story", "Choose Plan"), keyed_identity("Scenario", "Choose Plan › See the plan catalog")
+            story, scenario = (quote(path_of(_PLAN_EPICS, key), safe="") for key in ("Choose Plan", "Choose Plan › See the plan catalog"))
             expect(story_map).to(contain(f'href="/screens/explorer.dc.html#story={story}&scenario={scenario}&step='))
 
         with it("draws the thumbnail as No screenshot while the canvas's project does not hold the screen's image"):
@@ -153,7 +157,7 @@ with description("a Claude Design story map") as self:
             try:
                 (workspace / "project" / "shots").mkdir(parents=True)
                 (workspace / "project" / "shots" / "plan-catalog.png").write_bytes(bytes(20000))
-                story_map = GraphCanvas.of(identified(_story_map()), _ux_map(_catalog_screen())).files(workspace)["project/Main.dc.html"]
+                story_map = GraphCanvas.of(_story_map(), _ux_map(_catalog_screen())).files(workspace)["project/Main.dc.html"]
             finally:
                 shutil.rmtree(workspace, ignore_errors=True)
             expect(story_map).to(contain('src="shots/plan-catalog.png"'))
@@ -198,7 +202,7 @@ with description("a Claude Design story map") as self:
             screen = Screen("Plan catalog", 1)
             screen.prototype = "plan-catalog.dc.html"
             screen.show_story(linked(_PLAN_EPICS, "Choose Plan"))
-            files = GraphCanvas.of(identified(story_map), _ux_map(screen)).files()
+            files = GraphCanvas.of(story_map, _ux_map(screen)).files()
             self.explorer = files["project/screens/explorer.dc.html"]
 
         with it("derives one step group per action: what leads to each action, its outcome, and the last outcome"):
@@ -220,7 +224,7 @@ with description("a Claude Design story map") as self:
             screen.image = ""
             screen.show_step(linked(_PLAN_EPICS, "Choose Plan \u203a See the plan catalog \u203a the cart holds Atlas", 5))
             screen.show_story(linked(_PLAN_EPICS, "Choose Plan"))
-            files = GraphCanvas.of(identified(story_map), _ux_map(screen)).files()
+            files = GraphCanvas.of(story_map, _ux_map(screen)).files()
             self.explorer = files["project/screens/explorer.dc.html"]
 
         with it("groups the steps at the step the UX map names, not at each action"):
@@ -236,7 +240,7 @@ with description("a Claude Design story map") as self:
             epic = Epic("Choose Lines", 1)
             epic.stories.append(Story("Add Line To Cart", 1))
             story_map.epics.append(epic)
-            explorer = GraphCanvas.of(identified(story_map), _ux_map()).files()["project/screens/explorer.dc.html"]
+            explorer = GraphCanvas.of(story_map, _ux_map()).files()["project/screens/explorer.dc.html"]
             self.tree = json.loads(explorer.split("tree() {\nreturn ", 1)[1].split(";\n}", 1)[0])
 
         with it("lists the stories under the epic itself, with no sub-epic named after it"):
@@ -251,7 +255,7 @@ with description("a Claude Design story map") as self:
             sub_epic.stories.append(Story("View Cart", 2))
             epic.epics.append(sub_epic)
             story_map.epics.append(epic)
-            explorer = GraphCanvas.of(identified(story_map), _ux_map()).files()["project/screens/explorer.dc.html"]
+            explorer = GraphCanvas.of(story_map, _ux_map()).files()["project/screens/explorer.dc.html"]
             self.tree = json.loads(explorer.split("tree() {\nreturn ", 1)[1].split(";\n}", 1)[0])
 
         with it("nests each epic under the one that holds it, as deep as the story map does"):
@@ -264,14 +268,14 @@ with description("a Claude Design story map") as self:
 
     with context("rendered from an outline whose steps name its Examples columns"):
         with it("writes each row's values by its name, in plain words, so a picked row can fill the steps"):
-            explorer = GraphCanvas.of(identified(_outline_map()), _ux_map()).files()["project/screens/explorer.dc.html"]
+            explorer = GraphCanvas.of(_outline_map(), _ux_map()).files()["project/screens/explorer.dc.html"]
             tree = json.loads(explorer.split("tree() {\nreturn ", 1)[1].split(";\n}", 1)[0])
             expect(tree[0]["s"][0]["c"][0]["r"]).to(equal({
                 "missing email": {"example": "missing email", "message": "email required"},
                 "password missing letters": {"example": "password missing letters", "message": "password rule"},
             }))
 
-    with context("rendered from a story map whose parts carry identities"):
+    with context("rendered from a story map and its scenarios file"):
         with before.all:
             self.root = Path(tempfile.mkdtemp(prefix="cdd-marked-canvas-"))
             for file, text in _MARKED_FILES.items():
@@ -285,19 +289,21 @@ with description("a Claude Design story map") as self:
         with after.all:
             shutil.rmtree(self.root, ignore_errors=True)
 
-        with it("gives each epic, story and scenario of the explorer the identity its node carries, for its row to write"):
+        with it("gives each epic, story and scenario of the explorer its path on the story map, for its row to write"):
             story = self.tree[0]["s"][0]
             expect((self.tree[0]["a"], story["a"], [scenario["a"] for scenario in story["c"]])).to(equal(
-                ("ep-mrk001", "st-mrk001", ["sc-mrk001", "sc-mrk002"])))
+                ("sell-books", "sell-books/browse-book-list",
+                 ["sell-books/browse-book-list/list-every-book", "sell-books/browse-book-list/order-a-number-of-copies"])))
 
-        with it("gives each step group the identities of the steps it shows"):
+        with it("gives each step group the paths of the steps it shows, its scenario's path and its place there"):
             groups = self.tree[0]["s"][0]["c"][0]["t"]
-            expect([identity for group in groups for identity in group["a"]]).to(equal(["gi-mrk001", "wh-mrk001"]))
+            expect([path for group in groups for path in group["a"]]).to(equal(
+                ["sell-books/browse-book-list/list-every-book/step-1", "sell-books/browse-book-list/list-every-book/step-2"]))
 
-        with it("gives each outline row the identity its example carries"):
-            expect(self.tree[0]["s"][0]["c"][1]["ri"]).to(equal({"one copy": "ex-mrk001", "three copies": "ex-mrk002"}))
+        with it("gives each outline row the path of its example"):
+            expect(self.tree[0]["s"][0]["c"][1]["ri"]).to(equal(_EXAMPLE_PATHS))
 
-        with it("writes at the end of each row the identities of the nodes it shows, for a comment on the row to carry"):
+        with it("writes at the end of each row the paths of the nodes it shows, for a comment on the row to carry"):
             expect(self.explorer).to(contain('<span class="sm-id">{{row.anchor}}</span>', "const ids = (a) =>"))
 
     with context("rendered from steps that mark their terms"):
@@ -305,7 +311,7 @@ with description("a Claude Design story map") as self:
             story_map = _story_map()
             scenario = story_map.epics[0].epics[0].stories[0].scenarios[0]
             scenario.steps.append(Step("the ++[cart](../cart.md)++ holds **Line 1** · ++Atlas++", StepType.THEN, 3))
-            self.explorer = GraphCanvas.of(identified(story_map), _ux_map(_catalog_screen())).files()["project/screens/explorer.dc.html"]
+            self.explorer = GraphCanvas.of(story_map, _ux_map(_catalog_screen())).files()["project/screens/explorer.dc.html"]
 
         with it("writes each step in the explorer as plain words, without its term marks"):
             expect(self.explorer).to(contain("Then the cart holds Line 1 · Atlas"))
@@ -477,7 +483,7 @@ with description("a Claude Design story map") as self:
             shown, other = Screen("Plan catalog", 1), Screen("Plan catalog", 2)
             shown.slug, other.slug = "shown-catalog", "other-catalog"
             shown.show_story(linked(_PLAN_EPICS, "Choose Plan"))
-            self.same_named = GraphCanvas.of(identified(_story_map()), _ux_map(shown, other)).canvas()
+            self.same_named = GraphCanvas.of(_story_map(), _ux_map(shown, other)).canvas()
 
         with it("shows the story on the screen its shownOn edge reaches, by that screen's node, never by its name"):
             story = next(story for story in self.same_named.descendants.stories() if story.name == "Choose Plan")
@@ -489,7 +495,7 @@ with description("a Claude Design story map") as self:
             catalog.prototype, archived.prototype = "screens/plan-catalog.dc.html", "screens/archive/plan-catalog.dc.html"
             catalog.show_story(linked(_PLAN_EPICS, "Choose Plan"))
             archived.show_story(linked(_PLAN_EPICS, "Create Credentials"))
-            self.prototyped = GraphCanvas.of(identified(_story_map()), _ux_map(catalog, archived)).canvas()
+            self.prototyped = GraphCanvas.of(_story_map(), _ux_map(catalog, archived)).canvas()
 
         with it("gives an artboard's story panel the stories of the screen whose whole prototype path is the artboard"):
             stories = self.prototyped._stories_shown_on("screens/plan-catalog.dc.html")
@@ -503,7 +509,7 @@ with description("a Claude Design story map") as self:
                 screen.prototype = f"screens/screen-{number}.dc.html"
                 screen.show_story(linked(_PLAN_EPICS, "Choose Plan"))
                 screens.append(screen)
-            files = GraphCanvas.of(identified(_story_map()), _ux_map(*screens)).files()
+            files = GraphCanvas.of(_story_map(), _ux_map(*screens)).files()
             self.canvas = json.loads(files["project/canvas.json"])
 
         with it("keeps within the 40 pages a canvas holds"):
@@ -531,7 +537,7 @@ with description("a Claude Design story map") as self:
             )
             screen = _catalog_screen()
             screen.prototype = "screens/plan-catalog.dc.html"
-            files = GraphCanvas.of(identified(_story_map()), _ux_map(screen)).files(workspace)
+            files = GraphCanvas.of(_story_map(), _ux_map(screen)).files(workspace)
             self.explorer = files["project/screens/explorer.dc.html"]
 
         with it("loads the scripts the screen loads, so the screen's components draw inside the explorer"):
@@ -551,7 +557,7 @@ with description("a Claude Design story map") as self:
             (screens / "plan-catalog.dc.html").write_text(phone.html, encoding="utf-8")
             screen = _catalog_screen()
             screen.prototype = "screens/plan-catalog.dc.html"
-            files = GraphCanvas.of(identified(_story_map()), _ux_map(screen)).files(self.workspace)
+            files = GraphCanvas.of(_story_map(), _ux_map(screen)).files(self.workspace)
             self.sized_canvas = json.loads(files["project/canvas.json"])
             self.sized_explorer = files["project/screens/explorer.dc.html"]
 
@@ -591,7 +597,7 @@ with description("a Claude Design story map") as self:
             shot = Screen("an account exists", 4)
             shot.image = "shots/email-already-registered.png"
             shot.show_step(linked(_PLAN_EPICS, "Create Credentials › Email already registered › an account exists", 1))
-            files = GraphCanvas.of(identified(story_map), _ux_map(_catalog_screen(), select_plan, credentials, shot)).files()
+            files = GraphCanvas.of(story_map, _ux_map(_catalog_screen(), select_plan, credentials, shot)).files()
             self.explorer = files["project/screens/explorer.dc.html"]
 
         with it("shows a scenario whose steps show no screen on its own shownOn screen"):
@@ -607,7 +613,7 @@ with description("a Claude Design story map") as self:
         with before.each:
             sources = {"Choose Plan": "tests/select_plan.story.shared.ts:69",
                        "Choose Plan \u203a See the plan catalog": "tests/select_plan.story.shared.ts:73"}
-            files = GraphCanvas.of(identified(_story_map()), _ux_map(_catalog_screen())).files(sources=sources)
+            files = GraphCanvas.of(_story_map(), _ux_map(_catalog_screen())).files(sources=sources)
             self.explorer = files["project/screens/explorer.dc.html"]
 
         with it("gives the explorer each story's and scenario's location, for the copy-to-open request"):
@@ -619,7 +625,7 @@ with description("a Claude Design story map") as self:
         with before.each:
             screen = _catalog_screen()
             screen.show_story(linked(_PLAN_EPICS, "Choose Plan"))
-            files = GraphCanvas.of(identified(_story_map()), _ux_map(screen)).files()
+            files = GraphCanvas.of(_story_map(), _ux_map(screen)).files()
             self.canvas = json.loads(files["project/canvas.json"])
             self.panel = files["project/context/plan-catalog.dc.html"]
 
@@ -640,7 +646,7 @@ with description("a Claude Design story map") as self:
             screen.image = "shots/select-plan.png"
             screen.prototype = "select-plan.dc.html"
             screen.show_scenario(linked(_PLAN_EPICS, "Choose Plan › See the plan catalog"))
-            files = GraphCanvas.of(identified(_story_map()), _ux_map(screen)).files()
+            files = GraphCanvas.of(_story_map(), _ux_map(screen)).files()
             self.files = files
 
         with it("puts the story panel beside the screen, opened to the scenario's story"):
@@ -656,7 +662,7 @@ with description("a Claude Design story map") as self:
             screen = Screen("Plan catalog", 1)
             screen.prototype = "plan-catalog.dc.html"
             screen.show_story(linked(_PLAN_EPICS, "Show {{Product}}"))
-            self.files = GraphCanvas.of(identified(story_map), _ux_map(screen)).files()
+            self.files = GraphCanvas.of(story_map, _ux_map(screen)).files()
 
         with it("draws the story's card with the braces kept apart, so the template shows them as written"):
             expect(self.files["project/Main.dc.html"]).to(contain("<span>Show {<template></template>{Product}}</span>"))

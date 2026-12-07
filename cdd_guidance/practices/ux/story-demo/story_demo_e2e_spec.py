@@ -1,8 +1,8 @@
 """The Story Demo of an HTML mockup in a real browser: the mockup HtmlUxMap renders, its Story Demo scripts served from
-/practices/ux/story-demo and its story module beside it, carrying each story's and scenario's identity in its
-`// id:` comments. The explorer plays a story and a scenario by identity, marks the running step, and shows the screens
+/practices/ux/story-demo and its story module beside it, carrying each story's and scenario's path in its
+`// id:` comments. The explorer plays a story and a scenario by path, marks the running step, and shows the screens
 the tree shows the story on; story-demo.spec.js and screen-tree.spec.js prove the same logic in Node, and this proves
-that the page reads the identities from the module's source and plays by them.
+that the page reads the paths from the module's source and plays by them.
 
 Card ff7965954e8a (8b: no link by matching names or words)."""
 
@@ -17,19 +17,22 @@ from expects import equal, expect
 from mamba import after, before, description, it
 from playwright.sync_api import sync_playwright
 
+from cdd_guidance.practices.stories.model.story_tree import KEY_SEPARATOR
 from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step, StepType, Story, StoryMap
 from cdd_guidance.practices.ux.model.html.nodes import HtmlUxMap
 from cdd_guidance.practices.ux.model.nodes import Region, Screen, StoryDemoControl, StoryStep
 from cdd_guidance.practices.ux.model.ux_map import UxMap
-from cdd_guidance.practices.ux.model.ux_map_spec_fixture import made
+from cdd_guidance.practices.ux.model.ux_map_spec_fixture import made, path_of
 from harness.graph.graph import Graph
 
 SHOWN_MILLISECONDS = 5000
 _PRACTICES = Path(__file__).resolve().parents[2]
 _STORY_MODULE = "stories/shop.js"
 # The names the story module's code gives two of the map's nodes, which it was written with before they were renamed on
-# the story map: only their identities join them, so a Story Demo that matched names would play neither.
+# the story map: only their paths join them, so a Story Demo that matched names would play neither.
 _CODE_NAMES = {"Pay For Cart": "Pay The Cart", "Pay in cash": "Pay with cash"}
+# The path of the story map's one epic, under which each story and scenario is found by its kebab name.
+_EPIC = "shop"
 
 
 def _story_map(graph: Graph) -> StoryMap:
@@ -49,19 +52,18 @@ def _story_map(graph: Graph) -> StoryMap:
         pay.scenarios.append(scenario)
     shop.stories.extend((browse, pay))
     story_map.epics.append(shop)
-    story_map.mint_identities()
     return story_map
 
 
 def _module(story_map: StoryMap) -> str:
-    """The story module as Stories writes JavaScript: each story and scenario line carries its identity; two carry the
+    """The story module as Stories writes JavaScript: each story and scenario line carries its path; two carry the
     names the code was written with (*_CODE_NAMES*)."""
     lines = ['import { scenario, story } from "/practices/ux/story-demo/play-dual-runner/story-test-core.js";']
     for story in story_map.epics[0].stories:
         lines.append(f"export function create{story.name.replace(' ', '')}Story(_mode) {{")
-        lines.append(f"  story({_CODE_NAMES.get(story.name, story.name)!r}, () => {{  // id:{story.identity}")
+        lines.append(f"  story({_CODE_NAMES.get(story.name, story.name)!r}, () => {{  // id:{path_of(_EPIC, story.name)}")
         for scenario in story.scenarios:
-            lines.append(f"    scenario({_CODE_NAMES.get(scenario.name, scenario.name)!r}, ({{ given, when, then, expose }}) => {{  // id:{scenario.identity}")
+            lines.append(f"    scenario({_CODE_NAMES.get(scenario.name, scenario.name)!r}, ({{ given, when, then, expose }}) => {{  // id:{path_of(_EPIC, KEY_SEPARATOR.join((story.name, scenario.name)))}")
             for step in scenario.steps:
                 lines.append(f"      {step.step_type.value.lower()}({step.text!r}, () => {{}});")
             lines.append("      expose(() => ({}));")
@@ -84,7 +86,7 @@ def _mockup(story_map: StoryMap, graph: Graph) -> str:
     card = pay.scenarios[0]
     region = made(Region, "payment", 0, area="body")
     region.append_control(made(StoryDemoControl, "Pay", 0, control_type="button", label="Pay", bound_field="", story_steps=StoryStep.from_values([
-        {"kind": "when", "label": card.steps[1].text, "step": f"[Pay For Cart › Pay by card › {card.steps[1].text}](#{card.identity}/step-2)"}])))
+        {"kind": "when", "label": card.steps[1].text, "step": f"[Pay For Cart › Pay by card › {card.steps[1].text}](#{path_of(_EPIC, KEY_SEPARATOR.join((pay.name, card.name)))}/step-2)"}])))
     cart.append_region(region)
     for screen in (catalog, cart):
         ux_map.append_screen(screen)
@@ -153,15 +155,15 @@ with description("the Story Demo of an HTML mockup, in a real browser") as self:
     with it("should open on the first story of the module, showing only the screen the tree shows it on"):
         expect(self.mockup.shown_screens()).to(equal(["catalog"]))
 
-    with it("should mark the story it plays as current by its identity"):
+    with it("should mark the story it plays as current by its path"):
         expect(self.mockup.current("story")).to(equal(["Browse Catalog"]))
 
-    with it("should play the story the explorer opens, by its identity though its code names it otherwise, and show the screen the tree shows it on"):
+    with it("should play the story the explorer opens, by its path though its code names it otherwise, and show the screen the tree shows it on"):
         self.mockup.click_label("Screen", "cart")
         self.mockup.click_label("Story", "Pay For Cart")
         expect((self.mockup.current("story"), self.mockup.shown_screens())).to(equal((["Pay For Cart"], ["cart"])))
 
-    with it("should play the scenario the explorer opens, by its identity though its code names it otherwise, and mark it current"):
+    with it("should play the scenario the explorer opens, by its path though its code names it otherwise, and mark it current"):
         self.mockup.click_label("Scenario", "Pay in cash")
         expect(self.mockup.current("scenario")).to(equal(["Pay in cash"]))
 

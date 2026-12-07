@@ -63,9 +63,8 @@ class CanvasFixtures(Protocol):
         """Stop with *FixturesNotBuilt*, saying what is missing, when the bundle cannot be built; nothing otherwise. It
         reads no story and no graph, so a render that is going to stop stops before it reads them."""
 
-    def build(self, story_identities: Sequence[str], out_file: Path) -> Path:
-        """Write the bundle to out_file holding the stories whose identities are story_identities, each scenario known
-        by the identity its call carries."""
+    def build(self, story_paths: Sequence[str], out_file: Path) -> Path:
+        """Write the bundle to out_file holding the stories at story_paths, each scenario known by its path."""
 
 
 class FixturesNotBuilt(RuntimeError):
@@ -108,7 +107,7 @@ class NoCanvasFixtures:
             f"No pattern the session overlays builds canvas fixtures (overlays: {chosen}). Overlay the project's stack "
             "pattern, such as lern_domain_driven, so the screens draw each scenario's fixture through the real domain.")
 
-    def build(self, story_identities: Sequence[str], out_file: Path) -> Path:
+    def build(self, story_paths: Sequence[str], out_file: Path) -> Path:
         self.check()
         return out_file
 
@@ -301,7 +300,7 @@ class ProjectStoryCanvas:
             stories = [edge.child for edge in self.graph.edges.from_parent("shows", node)]
             found[slug] = dataclasses.replace(
                 screen, title=slug.replace("-", " ").title(), story=stories[0].name if stories else slug,
-                story_identity=stories[0].identity if stories else "",
+                story_path=stories[0].path if stories else "",
                 positions=positions, story_position=own, artboard=f"/{SCREENS_FOLDER}/{slug}.dc.html")
         return found
 
@@ -309,23 +308,23 @@ class ProjectStoryCanvas:
         """For each scenario that keeps a state on screen at one of its steps, one position per step group the explorer
         lists (``ClaudeDesignStoryMap.step_groups_of``): the state the edge between screen and a step of the group keeps
         (``ShownPlaces.state_at``), the group's last such step; a group with none keeps the state of the group before
-        it, the first such group the screen's own state. Each is kept by the scenario's identity, and an outline's
-        example row whose states differ from the outline's by the outline's identity and the row's place among its
-        examples, "<identity>/<place>"; a scenario with no identity has none, since no screen can name it."""
+        it, the first such group the screen's own state. Each is kept by the scenario's path, and an outline's
+        example row whose states differ from the outline's by the outline's path and the row's place among its
+        examples, "<path>/<place>"."""
         places = ShownPlaces(self.graph)
         own = places.state_of_screen(screen)
         positions: Dict[str, List[dict]] = {}
         for story in canvas.descendants.stories():
-            for scenario in (one for one in story.scenarios if one.identity):
+            for scenario in story.scenarios:
                 groups = canvas.step_groups_of(story, scenario)
                 outline = self._filled([self._state_of_group(places, canvas, group, screen) for group in groups], own)
                 if outline is not None:
-                    positions[scenario.identity] = outline
+                    positions[canvas.story_graph.path_of(scenario)] = outline
                 for place, row in enumerate(scenario.examples.values()):
                     node = canvas.story_graph.node_of(row)
                     kept = self._filled([self._state_of_group(places, canvas, group, screen, node) for group in groups], own)
                     if kept is not None and kept != outline:
-                        positions[f"{scenario.identity}/{place}"] = kept
+                        positions[f"{canvas.story_graph.path_of(scenario)}/{place}"] = kept
         return positions
 
     @staticmethod
@@ -396,7 +395,7 @@ class ProjectStoryCanvas:
         return found
 
     def _build_fixtures(self, story_map: StoryMap, out_file: Path) -> None:
-        stories = [story.identity for story in story_map.descendants.stories() if story.identity]
+        stories = [self.story_graph.path_of(story) for story in story_map.descendants.stories()]
         try:
             self.fixtures.build(stories, out_file)
         except FixturesNotBuilt:

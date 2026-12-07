@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 from typing import Any
 
 from cdd_guidance.practices.stories.model.story_tree import KEY_SEPARATOR
@@ -30,35 +29,18 @@ BROWSE_SCENARIO = f"[Browse Product Catalog › Products are listed](#{BROWSE_PA
 BROWSE_STEP = f"[Browse Product Catalog › Products are listed › the Customer opens the catalog](#{BROWSE_PATH}/products-are-listed/step-1)"
 
 
-# The first letters of the identity a spec's story map gives each story and scenario the canvas draws (*identified*).
-_KIND_MARKS = {"Story": "st", "Scenario": "sc"}
-
-
-def keyed_identity(kind: str, key: str) -> str:
-    """The identity a spec's story map gives the story or scenario (kind) of key, ``Story`` or ``Story › Scenario``:
-    made from the key so a spec can name what the canvas draws before the story map is built."""
-    return f"{_KIND_MARKS[kind]}-{hashlib.sha1(key.encode('utf-8')).hexdigest()[:6]}"
+def path_of(epics: str, key: str) -> str:
+    """The path of the story or scenario of key, ``Story`` or ``Story › Scenario``, under the epics at path epics in a
+    spec's story map: each part of key's kebab name under epics."""
+    return "/".join([epics, *(Name(part).kebab for part in key.split(KEY_SEPARATOR))])
 
 
 def linked(epics: str, key: str, place: int = 0) -> str:
     """The link a format writes to the story, scenario or step of key, ``Story``, ``Story › Scenario`` or
     ``Story › Scenario › Step``, under the epics at path epics in a spec's story map: a markdown link to its path, each
     part of key's kebab name under epics, a step's being its scenario's and its place there, ``…/step-2``."""
-    parts = key.split(KEY_SEPARATOR)
-    named = [Name(part).kebab for part in (parts[:2] if place else parts)]
-    return f"[{key}](#{'/'.join([epics, *named])}{f'/step-{place}' if place else ''})"
-
-
-def identified(story_map: Any) -> Any:
-    """story_map, each story and scenario of it carrying the identity made from its key (*keyed_identity*), as a story
-    map whose formats carry identities does, so a screen links to each by identity, never by its name."""
-    from cdd_guidance.practices.stories.model.story_map import Story
-
-    for story in (part for part in story_map.written_parts if isinstance(part, Story)):
-        story.identity = keyed_identity("Story", story.name)
-        for scenario in story.scenarios:
-            scenario.identity = keyed_identity("Scenario", f"{story.name}{KEY_SEPARATOR}{scenario.name}")
-    return story_map
+    named = KEY_SEPARATOR.join(key.split(KEY_SEPARATOR)[:2]) if place else key
+    return f"[{key}](#{path_of(epics, named)}{f'/step-{place}' if place else ''})"
 
 
 def made(node_type: type, name: str, sequential_order: int, graph: Any = None, **fields: Any) -> Any:

@@ -69,8 +69,8 @@ function entryAt(path) {
   return [path, bare, `${bare}/`].find((key) => navigation[key]) || null;
 }
 
-// canvasNavigation names each story by its identity; the explorer refuses one named otherwise, such as by its name,
-// and the refusal names the entry and the identity to write in its place.
+// canvasNavigation names each story by its path on the story map; the explorer refuses one named otherwise, such as by its name,
+// and the refusal names the entry and the path to write in its place.
 function navigate(address) {
   const path = pathOf(address);
   const entry = entryAt(path);

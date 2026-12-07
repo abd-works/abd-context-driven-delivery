@@ -31,6 +31,8 @@ _UX = "ux"
 # The edges that hold a reached node's own parts and examples, which the canvas keeps with it.
 _PARTS = ("direct", "grouped")
 CARD_FACT = "card"
+# The path each Stories node was at when the canvas was rendered, which a comment's anchor names it by.
+PATH_FACT = "path"
 EXAMPLES_FACT = "examples"
 
 
@@ -51,7 +53,7 @@ class CanvasGraph:
         by_practice: dict[str, dict] = {}
         for node in sorted(kept.values(), key=lambda node: node.node_id):
             record = SavedNode.from_node(node).record
-            record["facts"] = {**record["facts"], **self._shown_on(node.node_id)}
+            record["facts"] = {**record["facts"], **self._shown_on(node.node_id), **self._path_of(node)}
             by_practice.setdefault(node.practice.key, {"source_root": "", "root_facts": {}, "nodes": [], "edges": []})["nodes"].append(record)
         for edge in edges:
             if edge.parent.node_id in kept and edge.child.node_id in kept:
@@ -61,6 +63,10 @@ class CanvasGraph:
     def script(self) -> str:
         """The script that hands a canvas page the graph: ``window.CanvasGraph`` set to its JSON document."""
         return _GLOBAL + json.dumps(self.document(), separators=(",", ":"), ensure_ascii=False) + ";\n"
+
+    def _path_of(self, node: Node) -> dict:
+        """The path a Stories node is at, which the explorer's rows write and a comment's anchor names it by."""
+        return {PATH_FACT: node.path} if node.practice.key == _STORIES else {}
 
     def _shown_on(self, node_id: str) -> dict:
         found = {}

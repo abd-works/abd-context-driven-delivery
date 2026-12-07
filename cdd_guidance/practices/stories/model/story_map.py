@@ -1934,10 +1934,10 @@ def _same_scenario(own: "Scenario", written_again: "Scenario") -> bool:
     """Whether written_again, a story test's scenario, writes own again: it has own's name under the same story, its
     local name in the story's path (``Node.local_name``), however either writes its words' case, and an outline's
     name without the row placeholder either writes after it (``: ${example}``)."""
-    return _scenario_name(own.name) == _scenario_name(written_again.name)
+    return scenario_local_name(own.name) == scenario_local_name(written_again.name)
 
 
-def _scenario_name(written: str) -> str:
+def scenario_local_name(written: str) -> str:
     """The kebab name of a scenario written as written, with the row placeholder an outline's name may end with left
     out: ``Port the number: ${example}`` is ``port-the-number``."""
     return Name(_ROW_PLACEHOLDER.sub("", written)).kebab
