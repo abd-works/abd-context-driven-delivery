@@ -263,6 +263,16 @@ with description("a story explorer that a screen moves") as self:
             answer = subprocess.run(["node", "-e", run, json.dumps([[_ADD_LINE, _ONE_MORE, 1]])], input=code, capture_output=True, text=True, check=True)
             expect(json.loads(answer.stdout)).to(equal("Add one more line: Atlas"))
 
+    with context("whose outline ran two rows under one name"):
+        with it("should keep the row a screen picks by its place, not by the name it ran under"):
+            run = _RUN.replace("const explorer = new Component();", "globalThis.CanvasFixtures = { scenarios: () => " + _rows_of(_ONE_MORE, "Add one more line", "Add one more line") + " };\nconst explorer = new Component();").replace(
+                "console.log(JSON.stringify({ step: shown.stepText, index: shown.stepIndex }));",
+                "console.log(JSON.stringify({ row: shown.row, on: shown.rows.filter((row) => row.is_example).map((row) => / sm-step-on/.test(row.cls)) }));")
+            files = GraphCanvas.of(identified(_story_map()), _ux_map()).files()
+            code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
+            answer = subprocess.run(["node", "-e", run, json.dumps([[_ADD_LINE, _ONE_MORE, 1]])], input=code, capture_output=True, text=True, check=True)
+            expect(json.loads(answer.stdout)).to(equal({"row": 1, "on": [False, True]}))
+
     with context("whose scenario has two actions, each with its outcome"):
         with before.each:
             self.scenario = [_ADD_LINE, _TWO_ACTIONS]
