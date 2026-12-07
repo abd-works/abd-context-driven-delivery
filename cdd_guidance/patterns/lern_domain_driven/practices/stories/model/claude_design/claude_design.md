@@ -29,7 +29,7 @@ Every story and scenario is named by the identity its call carries in the shared
 
 `build` bundles the same entry a second time, to `canvas-tests.js` beside `canvas-fixtures.js`, as `CanvasTests`: vitest resolves there to `canvas-expect.mjs`, a real `expect` made from `@vitest/expect` and chai, with spies and a faked `Date` on `vi` (any other `vi` call fails by name). It adds about half again to the bundle, so the screens' bundle keeps the no-op `expect` and the story explorer loads the test build only when a reader presses Test.
 
-- **`test(story, scenario, row)`** — By identities and the row's place, as `load`: runs the scenario's Thens as vitest runs them, through a second story host that runs each `beforeEach` and `it` body instead of recording it: each Then from empty stores, after the Givens and the Whens before it. Resolves to each Then, `{ step, passed, message }`, the message the failing assertion's own. The screens' bundle refuses with `CanvasBuiltWithoutExpect`, since its `expect` would pass every Then.
+- **`test(story, scenario, row)`** — By identities and the row's place, as `load`: runs the scenario's Thens as vitest runs them, through a second story host that runs each `beforeEach` and `it` body instead of recording it: each Then from empty stores, after the Givens and the Whens before it. Resolves to each Then, `{ step, place, passed, message }`, place being its place among the scenario's steps, counted from 1, by which the explorer finds the step it checks, the message the failing assertion's own. The screens' bundle refuses with `CanvasBuiltWithoutExpect`, since its `expect` would pass every Then.
 - **`canTest`** — True in the test build only.
 
 ## Rules

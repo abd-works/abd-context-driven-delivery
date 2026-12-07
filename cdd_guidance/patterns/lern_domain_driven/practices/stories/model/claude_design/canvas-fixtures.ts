@@ -140,11 +140,12 @@ declare const __CANVAS_TEST_BUILD__: boolean;
 /** Whether test() can run the Thens: only a test build carries a real expect, so the normal bundle would pass them all. */
 export const canTest: boolean = typeof __CANVAS_TEST_BUILD__ !== 'undefined' && __CANVAS_TEST_BUILD__;
 
-/** A Then, or an And after it, run on the canvas: whether it passed, and the failing assertion's message when it did not. */
-export type ThenResult = { step: string; passed: boolean; message: string };
+/** A Then, or an And after it, run on the canvas: its place among the scenario's steps, counted from 1, whether it
+ * passed, and the failing assertion's message when it did not. */
+export type ThenResult = { step: string; place: number; passed: boolean; message: string };
 
 /** A describe the running host was given: its hooks, its tests, and the describes inside it, in order. */
-type Suite = { name: string; place?: ScenarioPlace; beforeEach: Step[]; beforeAll: Step[]; afterAll: Step[]; suites: Suite[]; tests: Array<{ name: string; fn: Step }> };
+type Suite = { name: string; place?: ScenarioPlace; beforeEach: Step[]; beforeAll: Step[]; afterAll: Step[]; suites: Suite[]; tests: Array<{ name: string; place: number; fn: Step }> };
 
 class CanvasBuiltWithoutExpect extends Error {
   constructor() {
@@ -173,7 +174,7 @@ function storySuites(story: string): Suite {
         open.pop();
       }
     },
-    it(name, fn) { current().tests.push({ name, fn }); },
+    it(name, fn, steps) { current().tests.push({ name, place: steps?.place ?? 0, fn }); },
     beforeEach(step) { current().beforeEach.push(step); },
     beforeAll(step) { current().beforeAll.push(step); },
     afterAll(step) { current().afterAll.push(step); },
@@ -210,9 +211,9 @@ async function runTests(suite: Suite, hooks: Step[], results: ThenResult[]): Pro
       emptyStores();
       for (const step of each) await step();
       await test.fn();
-      results.push({ step: test.name, passed: true, message: '' });
+      results.push({ step: test.name, place: test.place, passed: true, message: '' });
     } catch (problem) {
-      results.push({ step: test.name, passed: false, message: messageOf(problem) });
+      results.push({ step: test.name, place: test.place, passed: false, message: messageOf(problem) });
     }
   }
   for (const inner of suite.suites) await runTests(inner, each, results);
@@ -234,7 +235,7 @@ export async function test(story: string, scenario: string, row = -1): Promise<T
     for (const suite of path) for (const step of suite.beforeAll) await step();
     await runTests(scenarioSuite, hooks, results);
   } catch (problem) {
-    return scenarioSuite.tests.map(each => ({ step: each.name, passed: false, message: messageOf(problem) }));
+    return scenarioSuite.tests.map(each => ({ step: each.name, place: each.place, passed: false, message: messageOf(problem) }));
   }
   for (const suite of [...path].reverse()) for (const step of suite.afterAll) await step();
   return results;

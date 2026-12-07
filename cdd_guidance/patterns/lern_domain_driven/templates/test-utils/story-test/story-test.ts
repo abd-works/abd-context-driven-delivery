@@ -42,9 +42,10 @@ type StoryHost = {
   describe(name: string, fn: () => void, place?: ScenarioPlace): void;
   /**
    * whens: the When steps this Then runs before its own body, in order, so a host can replay a scenario's actions;
-   * entries: what each of those Whens enters, where it names it, so a host can show it before the When acts.
+   * entries: what each of those Whens enters, where it names it, so a host can show it before the When acts;
+   * place: the Then's place among the scenario's own steps, counted from 1, which finds its step whatever its words.
    */
-  it(name: string, fn: () => void | Promise<void>, steps?: { whens: Array<() => void | Promise<void>>; entries: Array<Entered | undefined> }): void;
+  it(name: string, fn: () => void | Promise<void>, steps?: { whens: Array<() => void | Promise<void>>; entries: Array<Entered | undefined>; place: number }): void;
   beforeEach(fn: () => void | Promise<void>): void;
   beforeAll(fn: () => void | Promise<void>): void;
   afterAll(fn: () => void | Promise<void>): void;
@@ -220,19 +221,23 @@ function executeScenario(
       fn: () => void | Promise<void>;
       whens: Array<() => void | Promise<void>>;
       entries: Array<Entered | undefined>;
+      place: number;
     }> = [];
+    // Each step's place among the scenario's own steps, counted from 1, as its scenarios file writes them.
+    let steps = 0;
 
     build({
-      given: makeStep((_label, fn) => givens.push(fn)),
+      given: makeStep((_label, fn) => { steps++; givens.push(fn); }),
       when: makeStep((_label, fn, enters) => {
+        steps++;
         whens.push(async () => {
           bindEntered(enters);
           await fn();
         });
         entries.push(enters);
       }),
-      then: makeThenStep((entry) => thens.push({ ...entry, whens: [...whens], entries: [...entries] })),
-      and: makeAndStep((entry) => thens.push({ ...entry, whens: [...whens], entries: [...entries] })),
+      then: makeThenStep((entry) => thens.push({ ...entry, whens: [...whens], entries: [...entries], place: ++steps })),
+      and: makeAndStep((entry) => thens.push({ ...entry, whens: [...whens], entries: [...entries], place: ++steps })),
     });
 
     host.beforeEach(async () => {
@@ -243,11 +248,11 @@ function executeScenario(
       for (const g of givens) await g();
     });
 
-    thens.forEach(({ step, fn, whens: precedingWhens, entries: precedingEntries }) => {
+    thens.forEach(({ step, fn, whens: precedingWhens, entries: precedingEntries, place }) => {
       host.it(step, async () => {
         for (const when of precedingWhens) await when();
         await fn();
-      }, { whens: precedingWhens, entries: precedingEntries });
+      }, { whens: precedingWhens, entries: precedingEntries, place });
     });
   }, place);
 }

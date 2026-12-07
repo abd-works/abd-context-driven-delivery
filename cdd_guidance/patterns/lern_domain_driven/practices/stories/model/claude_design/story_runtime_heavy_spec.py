@@ -261,13 +261,16 @@ with description("the LERN story runtime bundled into canvas fixtures") as self:
 
     with context("a scenario's Thens run by the test build, with a real expect"):
         with it("passes a Then whose assertion holds"):
-            expect(self.tests["thens"][0]).to(equal({"step": "Then the order holds the Ace plan", "passed": True, "message": ""}))
+            expect(self.tests["thens"][0]).to(equal({"step": "Then the order holds the Ace plan", "place": 3, "passed": True, "message": ""}))
+
+        with it("answers each Then with its place among the scenario's steps, counted from 1, which finds its step"):
+            expect([then["place"] for then in self.tests["thens"]]).to(equal([3, 4, 5]))
 
         with it("runs each Then from empty repositories, after the Givens and the Whens before it"):
             expect(self.tests["thens"][1]["passed"]).to(equal(True))
 
         with it("fails a Then whose assertion does not hold, with the assertion's own message"):
-            expect(self.tests["thens"][2]).to(equal({"step": "And the order holds the Atlas plan", "passed": False,
+            expect(self.tests["thens"][2]).to(equal({"step": "And the order holds the Atlas plan", "place": 5, "passed": False,
                                                      "message": "expected { plan: 'Ace' } to deeply equal { plan: 'Atlas' }"}))
 
     with context("the screens' bundle, built with the no-op expect"):

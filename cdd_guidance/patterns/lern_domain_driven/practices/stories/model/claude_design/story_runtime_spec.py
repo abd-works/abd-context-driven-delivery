@@ -126,7 +126,7 @@ with description("the story runtime contract of the LERN canvas fixtures") as se
     with context("the template the pattern ships"):
         with it("lets a When name what it enters and hands the host each When's entry"):
             template = StoryRuntimeContract.template().read_text(encoding="utf-8")
-            expect(("export function bindEntered" in template, "{ whens: precedingWhens, entries: precedingEntries }" in template)).to(equal((True, True)))
+            expect(("export function bindEntered" in template, "{ whens: precedingWhens, entries: precedingEntries, place }" in template)).to(equal((True, True)))
 
         with it("sits in the LERN pattern's templates, at the step library folder"):
             expect(StoryRuntimeContract.template().as_posix().endswith(

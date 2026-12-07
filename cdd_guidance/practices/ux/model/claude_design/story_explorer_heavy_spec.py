@@ -538,7 +538,9 @@ const code = require('fs').readFileSync(0, 'utf8');
 const mode = process.argv[1];
 const document = { createElement() { return {}; }, head: { appendChild(script) { setTimeout(() => script.onerror(), 0); } } };
 const window = { location: { hash: '' }, localStorage: { getItem() { return null; } } };
-const then = { step: 'Then the cart holds Atlas and Ace', passed: mode === 'pass', message: mode === 'pass' ? '' : 'expected [ Atlas ] to deeply equal [ Atlas, Ace ]' };
+// The Then is the scenario's third step; the test build words it as the Given is worded, so only its place finds its
+// step group.
+const then = { step: 'Then the Customer has a cart with one Atlas line', place: 3, passed: mode === 'pass', message: mode === 'pass' ? '' : 'expected [ Atlas ] to deeply equal [ Atlas, Ace ]' };
 if (mode !== 'none') globalThis.CanvasTests = { test: async () => [then] };
 class DCLogic { constructor() { this.props = {}; this.state = null; } setState(next) { this.state = Object.assign({}, this.state || {}, next); } }
 const Component = new Function('DCLogic', 'window', 'document', code + '; return Component;')(DCLogic, window, document);
@@ -580,8 +582,8 @@ with description("a story explorer whose scenarios a reader tests") as self:
         with it("should mark its story passed"):
             expect(self.tested["story"]).to(equal("✓"))
 
-        with it("should show each Then passed under the step group that holds it"):
-            expect(self.tested["checks"]).to(equal([["Then the cart holds Atlas and Ace", ["✓ Then the cart holds Atlas and Ace"]]]))
+        with it("should show each Then passed under the step group that holds the step at its place, whatever its words"):
+            expect(self.tested["checks"]).to(equal([["Then the cart holds Atlas and Ace", ["✓ Then the Customer has a cart with one Atlas line"]]]))
 
         with it("should keep the scenario's result by the scenario's identity"):
             expect(self.tested["kept"]).to(equal([_ONE_MORE]))
@@ -595,7 +597,7 @@ with description("a story explorer whose scenarios a reader tests") as self:
 
         with it("should show the failing Then with its assertion's message under its step group"):
             expect(self.tested["checks"]).to(equal([["Then the cart holds Atlas and Ace",
-                                                     ["✗ Then the cart holds Atlas and Ace: expected [ Atlas ] to deeply equal [ Atlas, Ace ]"]]]))
+                                                     ["✗ Then the Customer has a cart with one Atlas line: expected [ Atlas ] to deeply equal [ Atlas, Ace ]"]]]))
 
     with context("that a reader tests on a canvas with no test build"):
         with before.all:

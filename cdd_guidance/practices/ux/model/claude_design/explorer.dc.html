@@ -420,9 +420,9 @@ const cls = shown.mark === '✓' ? 'sm-result sm-result-pass' : shown.mark === '
 return { canTest: true, resultMark: shown.mark, resultTitle: shown.title, resultCls: cls, testTitle: 'Run the Thens of ' + label + ' on this canvas', test: run };
 }
 checksOf(scenario, at) {
-// Each Then a test ran, under the step group that holds its line (keywords aside), or under the last group when none does.
-const said = (line) => line.replace(/^\s*(Given|When|Then|And|But)\s+/, '').trim();
-const groupOf = (then) => { const found = scenario.t.findIndex((group) => group.x.split('\n').some((line) => said(line) === said(then.step))); return found >= 0 ? found : scenario.t.length - 1; };
+// Each Then a test ran, under the step group holding the step at the Then's place in the scenario, counted from 1: each
+// group holds as many steps as it carries identities. A Then the test build gives no place goes under the last group.
+const groupOf = (then) => { let passed = 0; const found = scenario.t.findIndex((group) => (passed += group.a.length) >= then.place); return then.place > 0 && found >= 0 ? found : scenario.t.length - 1; };
 return this.testOf(scenario).thens.filter((then) => groupOf(then) === at).map((then) => ({
 cls: 'sm-check ' + (then.passed ? 'sm-check-pass' : 'sm-check-fail'),
 text: (then.passed ? '✓ ' : '✗ ') + (then.example ? then.example + ' › ' : '') + then.step + (then.passed ? '' : ': ' + then.message)
