@@ -1496,3 +1496,34 @@ describe('a sub-epic holding sub-epics on the page', () => {
     })
   })
 })
+
+// Card 37b1f6022747: an increment dragged before another shows there the moment it is dropped, as a dropped epic or story
+// does, while its save runs, and goes back only when the save is refused.
+describe('increments reordered on the page that are still saving', () => {
+  const LATER = 'in-later1'
+  const TWO_INCREMENTS: StoryMapData = { ...CHECKOUT_FLOW, increments: [...CHECKOUT_FLOW.increments, { ...node(LATER, 'Maybe Later', 'Increment'), stories: [] }] }
+  const savingClient = (answer: unknown) => {
+    let answerNow: () => void = () => {}
+    const answered = new Promise<void>(resolve => { answerNow = resolve })
+    const send = async (): Promise<Response> => {
+      await answered
+      return new Response(JSON.stringify(answer), { status: answer === null ? 500 : 200, headers: { 'content-type': 'application/json' } })
+    }
+    return { answerNow, client: new StoryMapClient(new StoryMapApi(() => {}, send), TWO_INCREMENTS) }
+  }
+  const incrementsOf = (client: StoryMapClient) => client.incrementsOnPage.map(each => each.name)
+
+  it('should show the increment before the other before its save answers', () => {
+    const { client } = savingClient(TWO_INCREMENTS)
+    void client.reorder(client.incrementsOnPage, [LATER, INCREMENT])
+    expect(incrementsOf(client)).toEqual(['Maybe Later', 'Integrate Practice Content Editor Apps'])
+  })
+
+  it('should show the increments as they were when its save fails', async () => {
+    const { answerNow, client } = savingClient(null)
+    const saved = client.reorder(client.incrementsOnPage, [LATER, INCREMENT])
+    answerNow()
+    await saved.catch(() => null)
+    expect(incrementsOf(client)).toEqual(['Integrate Practice Content Editor Apps', 'Maybe Later'])
+  })
+})
