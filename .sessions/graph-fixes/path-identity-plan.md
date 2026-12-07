@@ -1,0 +1,86 @@
+# Path identities: plan
+
+Written for the card agreed in chat on 2026-12-07, put ahead of the rest of card d18804959547 because every edit, read
+and link depends on how a node is found. Nothing is changed yet: this is the plan to approve first.
+
+## The design
+
+- **Story map and scenarios files hold names only.** No `<!-- id: -->` marks. A node's parent is given by where it is
+  written: a story under its epic's heading, a scenario under its story's heading, a story's scenarios file under its
+  epic's folder.
+- **Each graph node keeps its local name**, the kebab case of its name, which must be unique among its siblings. Its
+  parent is the node it hangs under by its edge.
+- **The full identity is worked out on demand**: the parent's full identity, a slash, the local name, such as
+  `author-story-maps/view-story-map/open-ai-chat-panel`. Nothing stores it except the files that point in from outside.
+- **A step is named by its place in its scenario**, `…/open-ai-chat-panel/happy-path/step-3`, because a step's words
+  change far more often than it moves, and two steps of one scenario can say the same words.
+- **A rename is a move to a new full path.** Every node under it follows on its own, since its place under its parent
+  is all it holds. Nothing inside the moved branch is written again.
+- **Files that point in hold the full path**: `ux.json` screen links, story-test `# id:` and `// id:` comments, canvas
+  positions, test results, board comments. A rename or move made through a CDD tool rewrites those references in the
+  same change; the graph has every edge, so it knows which files. A rename made by hand in the markdown reads as a
+  removal and an addition, and the next read names every reference left pointing at nothing, never drops it silently.
+
+The full path is an exact key. It is never matched loosely against words, so the rule that graph nodes link only
+through explicit links still holds.
+
+## Where identities live today
+
+Marks are written and read in more places than Stories:
+
+| Area | What it does with identities now |
+|---|---|
+| `harness/markdown/identity_mark.py`, `harness/graph/minted_identities.py`, `saved_graph.minted_identity` | Write the `<!-- id: -->` mark and mint random identities for new parts. |
+| `harness/graph/graph.py` (`nodes_with_identity`, `node_with_identity`) and `formats_share_identity.py` | Find a node by its identity, and the rule that nodes carrying one identity are one node across formats. |
+| `harness/graph/node_lines.py` | Keeps a heading's mark when renaming. |
+| Stories markdown: `map_reading`, `read_lines`, `scenario_file`, `markup`, `nodes`, `thin_slice`, `row_anchor`, `example_links`, the node-lines classes | Read each node's mark, write it back, write example rows with marks. |
+| Stories edits: `opened_story_map.py`, `moved_in_graph.py`, `story_tree.py`, `test_runs.py` | Find the node to edit by its identity, mint identities for new nodes, record test results by step identity. |
+| `source_code/identity_comment.py`, `stories/model/python/shared_story_file.py` | The `# id:` and `// id:` comments in story tests. |
+| UX: `story_link.py`, `slice_links.py` | Screen links name a story or scenario by identity, a step by identity or by scenario and place. |
+| DDD (`building_blocks`, `class_cards`, `graph_domain_map`), Clean Engineering (`markdown_class_model`, `code_read`, `graph_class_model`), BDD (`bdd_model`) | Classes, aggregates and contexts carry marks too. |
+| `harness/whiteboard/whiteboard.py`, `harness/guidance/kept_document.py`, `space/session/idea_file.py` | Boards, kept documents and idea files carry marks. |
+
+## How it would be done, one card at a time
+
+Each card is a part that can be finished, tested and shipped by itself.
+
+1. **The graph works out full paths.** Add the local name and the full path to `Node` (`local_name`, `path`), worked
+   out from the parent edge, and a lookup by path (`node_at_path`). A sibling with the same local name is a violation
+   the graph reports, never a guess. Nothing stops using marks yet.
+2. **Stories finds nodes by path.** Every edit and lookup that goes by identity today (`_nodes_read_here`,
+   `nodes_with_identity` in `opened_story_map`, `moved_in_graph`, `story_tree`, `test_runs`, example rows) goes by path.
+   `MovedInGraph.renamed` and `moved_under` stop working out new ids by hand: the id follows from the parent and the
+   name. New nodes stop being minted identities.
+3. **Links from outside hold paths, and moves rewrite them.** UX screen links, story-test comments, canvas positions,
+   test results and board comments store the full path. A rename or move through a tool rewrites every reference the
+   graph's edges name, in the same change. A read that finds a reference to a path nobody holds reports it by file and
+   line.
+4. **The marks come out of the files.** A migration turns each stored identity into its path in every referencing file
+   first (this repository's `ux.json` and story tests, then pml's), then strips the marks from the story map, thin
+   slice and scenarios files. `give_identities` is deleted, with the rule that every node carries a mark.
+5. **The other practices** move to paths on the core node: DDD contexts and aggregates, Clean Engineering classes,
+   BDD, boards, ideas. A class is already named uniquely by its module and name, so this may be smaller than it looks.
+
+## What happens to the work already done
+
+- Step 4 of card d18804959547, each edit writing only its own lines, stays as it is. The node-lines writers work from
+  where a node is written, not from its mark. Only how they find the node changes, in card 2 above.
+- Card 916c80a21834, two same-named stories under two sub-epics, is the sibling-uniqueness rule in another form: two
+  stories of one name under different parents have different paths, so they no longer collide.
+- Awl's work making `give_identities` mark scenarios files, and copying scenario identities into pml's story-test
+  comments, would be replaced by card 4. Awl's fix keeping the story canvas render from stopping on a step with no
+  identity is still needed.
+
+## Decided (2026-12-07)
+
+1. **Every practice moves to paths.** No identity clutters any markdown file, and all the logic that connects nodes
+   lives in the core knowledge-graph node (`harness/graph`), not in each practice: the local name, the path worked out
+   from the parent, the lookup by path, the sibling-uniqueness check, and the rewrite of references on a move. Card 5
+   is no longer optional: each practice gives up its own marks and minting for the core's.
+2. **Slashes separate the levels**: `register-and-install-toolsets/register-agent-toolsets/register-agent-toolsets/happy-path/step-3`.
+   It reads like a file path to someone who does not program, and a path can be used as it stands in a REST-style call
+   (`/stories/register-and-install-toolsets/...`).
+3. **An increment is a top-level node of the model**, beside the epics, not under any epic: `increments/maybe-later`
+   under the story map's root, the way `epics` are.
+4. **A path goes through every level**: every sub-epic above a story is in its path. A shortened path lets two nodes of
+   one name collide, and a duplicate name would break the identity.
