@@ -6,6 +6,7 @@ import type { CddConnection, ProjectConnections } from '@cdd/cdd-connection'
 import { CddRequestError, PROJECT_HEADER, cddProgressRoutes, type CddRoute } from '@cdd/cdd-shared'
 import { ChatAdapter, chatRoutes } from '@cdd/harness/chat/chat'
 import { failureRoutes, type FailureData } from '@cdd/tools/error_display/failure'
+import { failureFixRoutes } from '@cdd/tools/error_display/failure-fix'
 import { formatAlignmentRoutes } from '@cdd/align/format-alignment'
 import { fidelityProgressRoutes } from '@cdd/space/kanban/fidelity-progress'
 import { boardRoutes } from '@cdd/space/kanban/board'
@@ -39,7 +40,7 @@ const TICKET_ROUTES = ['/ticket/:ticket/fidelity-files', '/ticket/:ticket/root-f
 
 // The Files app reads a session's files, a fidelity's files, and the comments on them, follows the cdd server's progress
 // while its graph view reads the graph, turns the session's practices on or off, tells the chat that opened it, and
-// and asks for the most common causes of a failure its Fix button sends that chat (failure.describe); of the CDD Kanban
+// and asks for the most common causes of a failure its Fix button sends that chat (failure.describe) and how far that chat's fix has come (failure-fix.of); of the CDD Kanban
 // board it reads and turns only Send fixes directly (board.show, board.set_sends_fixes_directly), the repository's one
 // switch for how fixes and comments reach a chat, and it never reads a whiteboard file, which only points at its board in
 // Claude.
@@ -51,6 +52,7 @@ export const filesRoutes: CddRoute[] = [
   ...fidelityProgressRoutes,
   ...practiceSessionOutputRoutes,
   ...failureRoutes,
+  ...failureFixRoutes,
   ...chatRoutes.filter(route => CHAT_ROUTES.includes(route.path)),
   ...ticketRoutes.filter(route => TICKET_ROUTES.includes(route.path)),
   ...boardRoutes.filter(route => BOARD_ROUTES.includes(route.path)),

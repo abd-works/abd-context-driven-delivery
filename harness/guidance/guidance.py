@@ -984,6 +984,12 @@ class FidelityGuidance(Guidance):
         return self.section_text("scaffold").strip()
 
     @property
+    def scope(self) -> str:
+        """This fidelity's Scope subsection: the questions that find what the work is for, where it starts and what it
+        touches, asked and confirmed before any shell is written; empty when the fidelity has none."""
+        return self.section_text("scope").strip()
+
+    @property
     def section(self) -> str:
         """This fidelity's whole ``### {name}`` block in its practice's document: overview, sketch, guidance, and
         rules."""

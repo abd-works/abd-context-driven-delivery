@@ -113,13 +113,12 @@ Convert a corpus to markdown, split it into an index and verbatim segments, and 
 
 ## Iterate : GuidanceAction
 
-Grill, then generate and validate one small slice at a time.
+Run the sketch's process on the formal artifacts: a Scaffold shell, then one theme at a time, written in each fidelity's own format.
 
 ------
 ----
-+ mark_iterate_round(): str
 + iterate(guidance: GuidanceArg): str
----<<grills with>>--> GrillContext
+---<<follows>>--> Sketch
 
 ## GrillContext : GuidanceAction
 

@@ -3,7 +3,7 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
 import { commandOf, filledPrompt, REFUSED_WITHIN_MILLISECONDS } from '../shared/chat-command'
-import { showFailure, shownAsFailure } from '../error-display/failure-client'
+import { currentFailure, fixFailure, showFailure, shownAsFailure } from '../error-display/failure-client'
 import { reasonOf } from '../shared/reason'
 import { chatTool, post } from '../board-chat/board'
 import { CddNotAnswering, CddToolFailed, CddToolStillRunning, listReplyOf } from '../shared/cdd-tool'
@@ -106,12 +106,14 @@ async function refreshed($: EngineInterface, chat: string, command: ChatCommandD
   await post($, { chat, operation: 'confirm', body: { message: command.message, is_shown: !reason, reason } })
 }
 
-// A page the chat opened, such as the Files app, failed: its failure shows on the chat bar as the bar's own do, where
-// the person can have the chat fix it.
+// A page the chat opened, such as the Files app, failed: its failure shows on the chat bar as the bar's own do, and goes
+// to the chat to fix at once, as Fix sends it, so the person never has to report it; the line turns yellow, then green.
 async function failed($: EngineInterface, chat: string, command: ChatCommandData): Promise<void> {
   const { failure, context } = failureSentIn(command)
   await showFailure($, failure, context)
   await post($, { chat, operation: 'confirm', body: { message: command.message, is_shown: true, reason: '' } })
+  const shown = await currentFailure($)
+  if (shown && shown.failure === failure) await fixFailure($, shown)
 }
 
 // The failure and its context a page sent, as the text of its failure command.

@@ -2,8 +2,10 @@ import { atom, read, update } from 'claude-code'
 import type { EngineInterface } from 'claude-code'
 
 import type { FailureData } from '@cdd/tools/error_display/failure'
+import type { FailureFixData } from '@cdd/tools/error_display/failure-fix'
 
 import type { FailureJson, QueueFailureJson } from '../../types'
+import { callTool } from '../shared/cdd-tool'
 import { commandOf, filledPrompt } from '../shared/chat-command'
 import { debugCommandOf } from '../shared/debug-command'
 import { reasonOf } from '../shared/reason'
@@ -20,7 +22,21 @@ const handledQueueFailure = atom({ plugin: 'cdd-board', key: 'handledQueueFailur
 
 // The chat bar shows what failed and its context; the causes of a failure's kind and its fix command are for a page
 // that asks failure.describe, such as the Files app.
-type ShownFailureData = Pick<FailureData, 'failure' | 'context'> & { is_fixing?: boolean; queue_failure_id?: number }
+type ShownFailureData = Pick<FailureData, 'failure' | 'context'> & { is_fixing?: boolean; queue_failure_id?: number; fix?: FixStage }
+type FixStage = Pick<FailureFixData, 'state' | 'root_cause' | 'note'>
+
+// How often the line reads the stage the chat reports its fix at, through failure-fix.of, as the pages do.
+export const FIX_READ_MILLISECONDS = 2_000
+// The stages after which the chat reports nothing more.
+const FINAL_STAGES = new Set(['fixed', 'reload', 'reinstall'])
+
+// What the line says at each stage the chat reports its fix at, the words the pages show.
+export const FIX_STAGES_SAID: Record<string, string> = {
+  fixing: 'The chat is fixing this.',
+  fixed: 'Fixed by the chat.',
+  reload: 'Fixed by the chat: reload the page to get the fix.',
+  reinstall: 'Fixed by the chat: reinstall CDD to get the fix.',
+}
 
 export class FailureClient {
   constructor(private readonly json: ShownFailureData) {}
@@ -36,6 +52,17 @@ export class FailureClient {
   // Whether Fix was pressed and its prompt is on its way into the chat: the line shows Claude working instead of Fix.
   get isFixing(): boolean {
     return Boolean(this.json.is_fixing)
+  }
+
+  // The stage the chat reports its fix at, once Fix sent it: fixing while it works, with the root cause once found,
+  // then fixed, reload or reinstall; undefined before Fix.
+  get fix(): FixStage | undefined {
+    return this.json.fix
+  }
+
+  // Whether the chat reported the fix done, so the line shows it fixed.
+  get isFixed(): boolean {
+    return this.json.fix !== undefined && FINAL_STAGES.has(this.json.fix.state)
   }
 
   // The id of the prompt queue's failure this is, which Fix and ✕ hide; undefined for the board's own.
@@ -86,11 +113,12 @@ export async function dismissFailure($: EngineInterface, failure: FailureClient)
   await update($, handledQueueFailure, () => queueFailureId)
 }
 
-// Fix sends the failure and its context to this chat's agent and clears it from the line.
-// Until the prompt is in the chat the line shows Claude working in place of Fix, so a second press cannot send it twice;
-// a prompt the chat did not take is a failure of its own, shown in place of the one it was fixing.
+// Fix sends the failure and its context to this chat's agent. Until the prompt is in the chat the line shows Claude
+// working in place of Fix, so a second press cannot send it twice; a prompt the chat did not take is a failure of its
+// own, shown in place of the one it was fixing. Once it is in, the line stays, yellow while the chat reports it fixing
+// it, with the root cause once the chat finds it, and green once the chat reports it fixed, until ✕ dismisses it.
 export async function fixFailure($: EngineInterface, failure: FailureClient): Promise<void> {
-  if (failure.isFixing) return
+  if (failure.isFixing || failure.fix) return
   if (failure.queueFailureId !== undefined) return fixQueueFailure($, failure)
   await update($, shownFailure, json => (json ? { ...json, is_fixing: true } : json))
   try {
@@ -98,7 +126,29 @@ export async function fixFailure($: EngineInterface, failure: FailureClient): Pr
   } catch (thrown) {
     return shownAsFailure($, 'The fix did not reach the chat', `Pressing Fix on: ${failure.failure}`)(thrown)
   }
-  await dismissFailure($, failure)
+  await showFixStage($, failure.failure, { state: 'fixing', root_cause: '', note: '' })
+  watchFix($, failure.failure)
+}
+
+// Reads the stage the chat reports its fix of failure at every FIX_READ_MILLISECONDS, while the line still shows that
+// failure and the chat has not reported it done; a read the server does not answer is tried again at the next.
+export function watchFix($: EngineInterface, failure: string): void {
+  $.clock.after(FIX_READ_MILLISECONDS, () => void readFixStage($, failure))
+}
+
+async function readFixStage($: EngineInterface, failure: string): Promise<void> {
+  const shown = (await read($, shownFailure)) as ShownFailureData | null
+  if (!shown || shown.failure !== failure) return
+  const reported = await callTool<FailureFixData | null>($, 'failure-fix.of', { failure }).catch(() => null)
+  if (reported) await showFixStage($, failure, { state: reported.state, root_cause: reported.root_cause, note: reported.note })
+  if (!reported || !FINAL_STAGES.has(reported.state)) watchFix($, failure)
+}
+
+async function showFixStage($: EngineInterface, failure: string, fix: FixStage): Promise<void> {
+  await update($, shownFailure, json => {
+    const shown = json as ShownFailureData | null
+    return shown && shown.failure === failure ? { ...shown, is_fixing: false, fix } : json
+  })
 }
 
 // Fix on the prompt queue's failure hides it first, since the queue's value cannot show the fix on its way; a prompt

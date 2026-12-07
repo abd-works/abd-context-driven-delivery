@@ -1,0 +1,95 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "c536b1b314ab",
+      "text": "[decision required] Story map v2: which epic keeps the stories for filtering and grouping graph elements in a file or folder: File Explorer (List Files In File Explorer, which already holds List Nodes By Folder) or Content Viewer (Read Files In Content Viewer, which holds Filter And Fold Graph In File Viewer and the Filter Callouts stories)? Recommendation: Content Viewer. Filtering and folding the graph happens while reading a file's content, and the Filter Callouts stories already live there; leave List Nodes By Folder in File Explorer, since it lists a folder rather than filtering what is shown. Once decided: move the stories in story-map-v2.md, re-render and re-outline both v2 drawings, commit and push.",
+      "steps": [
+        {
+          "text": "Confirm the reading with the person",
+          "state": "pending"
+        },
+        {
+          "text": "Move the stories in story-map-v2.md",
+          "state": "pending"
+        },
+        {
+          "text": "Re-render and re-outline both v2 drawings",
+          "state": "pending"
+        },
+        {
+          "text": "Commit and push",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "8b1bb8632ddb",
+      "text": "Story map v2 review done: copy v2 over the originals (story-map and thin-slice, md and drawio), remove the v2 files",
+      "steps": [
+        {
+          "text": "Copy v2 over the originals",
+          "state": "done"
+        },
+        {
+          "text": "Point links back, remove version notes",
+          "state": "done"
+        },
+        {
+          "text": "Remove the v2 files",
+          "state": "done"
+        },
+        {
+          "text": "Check Story UI, commit and push",
+          "state": "in_progress"
+        }
+      ]
+    },
+    {
+      "id": "738671b1bdac",
+      "text": "Failure bands show the AI's fix as it happens: yellow while the AI diagnoses and fixes, with the root cause it found; green once working, or a message to reload or reinstall when needed; in the Story UI and the Files app",
+      "steps": [
+        {
+          "text": "Record the chat's fix stages through failure-fix.report",
+          "state": "done"
+        },
+        {
+          "text": "Yellow fixing band with the root cause",
+          "state": "done"
+        },
+        {
+          "text": "Green fixed band, with reload or reinstall",
+          "state": "done"
+        },
+        {
+          "text": "Same states on the Files app page",
+          "state": "done"
+        },
+        {
+          "text": "Specs, browser check, commit, push, repin dev",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "790277b8f5f4",
+      "text": "Story UI: increment names stay at the left edge while scrolling sideways, shown whole",
+      "steps": [
+        {
+          "text": "Keep increment names sticky at the left edge",
+          "state": "done"
+        },
+        {
+          "text": "Show each increment name whole",
+          "state": "done"
+        },
+        {
+          "text": "Specs, browser check, commit, push, repin",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    }
+  ]
+}

@@ -1,0 +1,186 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "8b1bb8632ddb",
+      "text": "Story map v2 review done: copy v2 over the originals (story-map and thin-slice, md and drawio), remove the v2 files",
+      "steps": [
+        {
+          "text": "Copy v2 over the originals",
+          "state": "done"
+        },
+        {
+          "text": "Point links back, remove version notes",
+          "state": "done"
+        },
+        {
+          "text": "Remove the v2 files",
+          "state": "done"
+        },
+        {
+          "text": "Check Story UI, commit and push",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "fc96d615525f",
+      "text": "Story UI: dragging a story from Unassigned onto an increment adds it to that increment on release",
+      "steps": [
+        {
+          "text": "Reproduce the drop doing nothing",
+          "state": "done"
+        },
+        {
+          "text": "Find the slow-save cause and fix",
+          "state": "done"
+        },
+        {
+          "text": "Spec, commit, push, repin",
+          "state": "done"
+        },
+        {
+          "text": "Check the drop in the browser",
+          "state": "done"
+        },
+        {
+          "text": "Chat bar failure line goes yellow and green",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "23f3d91c4a2e",
+      "text": "Story UI: moving a story to an increment fails with StoryMapEditRefused (\"saving would rewrite .context/story-map.md beyond the edit: the edit changes more than its nodes' own lines\", shown after epic.remove); make the edit save.",
+      "steps": [
+        {
+          "text": "Reproduce the refused save",
+          "state": "pending"
+        },
+        {
+          "text": "Find why the save rewrites more lines",
+          "state": "pending"
+        },
+        {
+          "text": "Fix with a spec",
+          "state": "pending"
+        },
+        {
+          "text": "Commit, push, repin",
+          "state": "pending"
+        },
+        {
+          "text": "Check the move in the browser",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Story UI failures reach this chat and are fixed automatically, without the person reporting them",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Save the person's refused edits again: the three stories dropped on Graph And Model Shaped UI Components, and the epic remove",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Delete the story List Nodes By Folder from the story map",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] An edit saved right after another keeps the other's change: today the second save writes the thin slice from a map read before the first, so the first story added drops out",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Moving an epic saves: epic.move_before is refused with \"story-map.md would not keep the edit: markdown does not read it back\"",
+          "state": "pending"
+        }
+      ],
+      "is_done": false
+    },
+    {
+      "id": "c536b1b314ab",
+      "text": "Story map: move the stories for filtering and grouping graph elements in a file into Content Viewer (Read Files In Content Viewer); List Nodes By Folder stays in File Explorer. Move them in .context/story-map.md, re-render and re-outline story-map.drawio and thin-slice.drawio, commit and push.",
+      "steps": [
+        {
+          "text": "Get the person's choice of epic",
+          "state": "done"
+        },
+        {
+          "text": "Move the stories in story-map.md",
+          "state": "pending"
+        },
+        {
+          "text": "Re-render and re-outline both drawings",
+          "state": "pending"
+        },
+        {
+          "text": "Commit and push",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "781b570148b4",
+      "text": "Story UI saves fast: a thin-slice-only edit (increment add/remove story) refreshes only the increments, not every Stories file; a story-map edit only that map's nodes after. Today each edit takes about 60 s because the save reads the map back through the graph and StoriesReading.read_with re-reads every Stories file, plus the TDD overlay and rule checks.",
+      "steps": [
+        {
+          "text": "Profile a thin-slice edit refresh",
+          "state": "pending"
+        },
+        {
+          "text": "Refresh only the increments for a thin-slice edit",
+          "state": "pending"
+        },
+        {
+          "text": "Spec, commit, push, repin",
+          "state": "pending"
+        },
+        {
+          "text": "Time add-story again",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "e36b6ff8c69b",
+      "text": "Story UI: a story width box sets the width of every story card, and the width shown now becomes the default",
+      "steps": [
+        {
+          "text": "Find the story card's width now",
+          "state": "pending"
+        },
+        {
+          "text": "Make it the default width",
+          "state": "pending"
+        },
+        {
+          "text": "Add a story width box that sets every card",
+          "state": "pending"
+        },
+        {
+          "text": "Spec, commit, push, repin",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "b519bfcd0175",
+      "text": "Story UI: buttons at the left of each row of epics or sub-epics fold, unfold, expand and collapse that whole row",
+      "steps": [
+        {
+          "text": "Find how a row of epics is drawn and folded",
+          "state": "pending"
+        },
+        {
+          "text": "Add the row buttons at its left",
+          "state": "pending"
+        },
+        {
+          "text": "Spec, commit, push, repin",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

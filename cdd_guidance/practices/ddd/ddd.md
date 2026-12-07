@@ -85,6 +85,15 @@ Draw where language changes — at the level of **business areas, organizational
 
 **Produce:** `bounded-context-map.md` from `templates/bounded-context.md`; render it to `drawio` or `whiteboard` for the drawn map. Call clean_engineering at **modules**.
 
+#### Scope
+
+Ask these before writing anything at this fidelity, then say back in plain English what you understood and wait for the person's yes, because work started without its context is work thrown away.
+
+- Ask what the work is trying to accomplish for the business, in a sentence.
+- Ask which business areas and systems it touches, and which language each of them uses.
+- Ask which bounded contexts and aggregates already exist for it, so they are extended rather than drawn again.
+- Ask where a term means different things to different areas.
+
 #### Sketch
 
 When **Domain Driven Design** is active, module seams and aggregate-root operations live in `domain driven design:` — not in a separate `clean engineering:` section. Each custom-owned aggregate is also a clean-engineering module: `// seam:` and `// constraint:` on the aggregate card; each entity's operations and properties in that entity's fence. Ask the DDD questions below; read Clean Engineering's **Guidance** and **Rules** for the mapped fidelity (`modules` at **bounded_context**, `model` at **model**) in `practices/clean_engineering/clean_engineering.md` while you sketch; do not ask Clean Engineering Sketch questions. Use `practices/ddd/templates/ddd-sketch.md` for notation. When **Clean Engineering** is active **without** Domain Driven Design, use `clean engineering:` and `practices/clean_engineering/templates/clean_engineering-sketch.md` instead.
@@ -193,6 +202,14 @@ The notation is Clean Engineering's class model. DDD adds three things to it: bo
 
 **Produce:** `domain-model.md` (artifact `ce-domain-model`) from `templates/model.md`, which extends `practices/clean_engineering/templates/class-model.md`; render to `drawio` for the aggregate view. Keep `bounded-context-map.md` contexts, aggregates, and integrations in step. Call clean_engineering at **model**.
 
+#### Scope
+
+Ask these before writing anything at this fidelity, then say back in plain English what you understood and wait for the person's yes, because work started without its context is work thrown away.
+
+- Ask which contexts and aggregates the work changes.
+- Ask which domain operations and rules already exist for them.
+- Ask which stories and examples the model must serve.
+
 #### Sketch
 
 Start from the aggregates already named at **bounded_context**. Read Clean Engineering's **Guidance** and **Rules** for **model** while you sketch; do not ask Clean Engineering Sketch questions.
@@ -284,6 +301,14 @@ leaves_out:
 Classify the remaining DDD building blocks the model needs — factories, specifications, domain services, domain events, interfaces to other systems — decide one implementation pattern for each block, then implement the domain against it, preserving every name and boundary from the map and the model.
 
 **Produce:** Implementation under the project layout, using `templates/tactics.md` for the building-block operations; call clean_engineering at **code**. When that build creates folders for bounded contexts and aggregates, write `.context/bounded-context.md` in each context folder.
+
+#### Scope
+
+Ask these before writing anything at this fidelity, then say back in plain English what you understood and wait for the person's yes, because work started without its context is work thrown away.
+
+- Ask which aggregates, repositories and services the change touches.
+- Ask which of them already exist in code, so they are extended rather than copied.
+- Ask which outside systems the change reaches.
 
 #### Sketch
 

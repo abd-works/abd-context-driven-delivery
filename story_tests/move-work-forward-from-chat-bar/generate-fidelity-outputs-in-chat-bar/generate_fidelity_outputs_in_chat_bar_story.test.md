@@ -100,11 +100,11 @@ Evidence still missing: the chat bar's TypeScript story tests were removed in co
 
 Intended (pip-2, 2026-11-26): as `ticket.choose_formats` refuses a label no chip has; a stage pressed by its title (Discovery) or a practice by any name but its key (Stories) is refused the same way.
 
-#### Scenario: Refuse a format press that would leave a fidelity no format <!-- id:sc-ttb5iw -->
+#### Scenario: Turn off a format chip that holds a fidelity's only format <!-- id:sc-ttb5iw -->
 
 *Given* checkout-flow's session works on Stories in Discovery, with markdown the only format chosen for the story map <!-- id:st-aptyks -->  
 *When* the Person presses the markdown chip off on the chat bar <!-- id:st-xuu9ts -->  
-*Then* the press is refused, saying markdown is the only format chosen for the story map <!-- id:st-kv98vv -->  
-  *But* the story map keeps markdown chosen, and the markdown chip stays chosen <!-- id:st-7skr24 -->
+*Then* the markdown chip shows not chosen, and the story map has no format chosen <!-- id:st-kv98vv -->  
+  *And* pressing the markdown chip again shows it chosen, with markdown chosen for the story map again <!-- id:st-7skr24 -->
 
-Intended (pip-4, 2026-11-26): as `FidelitySessionOutput.choose_format` refuses leaving out a fidelity's last format (*LastFormatLeftOut*), so a fidelity writes in at least one format whichever control the person presses.
+Intended (issue #144, 2026-12-06): a chat bar chip is a filter, and pressing it always flips it. Whether each fidelity still has a format chosen is a check of its own and never refuses the press. Leaving out one fidelity's last format by itself, through `FidelitySessionOutput.choose_format` or a board tile's chip, is still refused (*LastFormatLeftOut*).

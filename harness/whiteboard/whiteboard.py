@@ -597,6 +597,33 @@ class Whiteboard:
             loaded._elements[key] = BoardElement.from_record(key, records[key])
         return loaded
 
+    @classmethod
+    def from_store_read(cls, text: str) -> "Whiteboard":
+        """The board as it is in Claude, from a read of its store: the documents db_list answers for the ``board`` and
+        ``elements`` collections, one JSON object a line as db_list writes them (``{"data", "id", "version"}``), any other
+        line skipped. ``board/meta`` gives the title and order, ``board/document-<n>`` the kept document's parts, each
+        element its record, and every document the version a write to it is pinned to."""
+        meta: Dict[str, object] = {}
+        parts: Dict[int, str] = {}
+        records: Dict[str, object] = {}
+        versions: Dict[str, int] = {}
+        for line in text.splitlines():
+            read = _store_document(line)
+            if read is None:
+                continue
+            key, data, version = read
+            versions[key] = version
+            if key == "meta":
+                meta = data
+            elif key.startswith(DOCUMENT_PART.format("")) and key[len(DOCUMENT_PART.format("")):].isdigit():
+                parts[int(key[len(DOCUMENT_PART.format("")):])] = str(data.get("text", ""))
+            else:
+                records[key] = data
+        board = {**meta, "elements": records, "versions": versions}
+        if parts:
+            board["document_parts"] = [parts[number] for number in sorted(parts)]
+        return cls.from_text(json.dumps(board, ensure_ascii=False))
+
     def keep_places(self, previous: Optional["Whiteboard"]) -> "Whiteboard":
         """This board with every element previous also held put back where it was on previous, so a place a person
         moved an element to survives the next render; new elements stay where the render put them."""
@@ -667,6 +694,20 @@ class Whiteboard:
             StoreWrite("delete", "elements", element.id, None, before._versions.get(element.id)) for element in before.elements
             if self.element(element.id) is None and not isinstance(element, OtherElement)
         ]
+
+
+def _store_document(line: str) -> Optional[tuple[str, Dict[str, object], int]]:
+    """One document of a db_list answer, its id, data and version; none for a line that holds no document."""
+    line = line.strip()
+    if not line.startswith("{"):
+        return None
+    try:
+        read = json.loads(line)
+    except ValueError as error:
+        raise UnreadableBoard(f"Not a store read: a line of it is not a db_list document: {error}") from error
+    if not isinstance(read, dict) or not isinstance(read.get("data"), dict) or "id" not in read or "version" not in read:
+        return None
+    return str(read["id"]), read["data"], int(read["version"])
 
 
 def _kept_document_in(board: Dict[str, object]) -> Optional[SourceDocument]:

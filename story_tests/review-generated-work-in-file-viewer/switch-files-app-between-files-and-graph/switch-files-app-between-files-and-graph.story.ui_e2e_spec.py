@@ -62,7 +62,7 @@ OBSERVED_EXAMPLES = ["closed ticket", "open ticket"]
 
 def show_every_format(page) -> None:
     """Turns on each format not selected beside code, which the seed's session selects, so every format shows, the
-    markdown scenarios beside the code: pressing off a fidelity's only chosen format is refused (LastFormatLeftOut)."""
+    markdown scenarios beside the code. It turns formats on and never off, so each fidelity keeps the formats it had."""
     page.locator(".format-toggle").first.wait_for(timeout=SHOWN_MILLISECONDS)
     titles = page.locator('.format-toggle:not([aria-pressed="true"])').evaluate_all("chips => chips.map(chip => chip.title.split(':')[0])")
     for name in titles:

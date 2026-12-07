@@ -3,9 +3,10 @@
 // cdd_guidance/practices/stories/model/story_map_edits_spec.py; here the page's server is the only seam, answered as
 // the board's server answers.
 // Stories: Refactor Story UI App To Web Domain Access; Open Story UI On Ticket Scope.
-import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { FIX_READ_MS } from '@cdd/cdd-page-failures'
 import { PROJECT_HEADER } from '@cdd/cdd-shared'
 import type { StepData } from '@cdd/practices/stories/model/step'
 import type { StoryMapData } from '@cdd/practices/stories/model/story-map'
@@ -189,6 +190,53 @@ describe('an edit through the story map tools', () => {
     expect(posted).toEqual([{ path: toolPath('increment', INCREMENT, 'add-story'), body: { story: { file: FILE, identity: TRACE_STORY } } }])
   })
 
+  describe('that a drop on an increment is still saving', () => {
+    // A server that answers the add-story call only once the spec lets it, as a save reading the map back does.
+    function savingUntilAnswered(answer: unknown) {
+      let answerNow: () => void = () => {}
+      const answered = new Promise<void>(resolve => { answerNow = resolve })
+      const send = async (): Promise<Response> => {
+        await answered
+        return new Response(JSON.stringify(answer), { status: answer === null ? 500 : 200, headers: { 'content-type': 'application/json' } })
+      }
+      return { send, answerNow }
+    }
+
+    it('should show the story in the increment it was dropped on before the save answers', () => {
+      const server = savingUntilAnswered(CHECKOUT_FLOW)
+      const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
+      void client.incrementsOnPage[0]!.deliver(storyNamed(client, 'Trace Story Through Artifacts'))
+      expect(storyNamed(client, 'Trace Story Through Artifacts').increment?.id).toBe(INCREMENT)
+    })
+
+    it('should mark the story as saving until the save answers', async () => {
+      const server = savingUntilAnswered(CHECKOUT_FLOW)
+      const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
+      const saved = client.incrementsOnPage[0]!.deliver(storyNamed(client, 'Trace Story Through Artifacts'))
+      const whileSaving = storyNamed(client, 'Trace Story Through Artifacts').isSavingDelivery
+      server.answerNow()
+      await saved
+      expect([whileSaving, storyNamed(client, 'Trace Story Through Artifacts').isSavingDelivery]).toEqual([true, false])
+    })
+
+    it('should show the story where it was again when the save fails', async () => {
+      const server = savingUntilAnswered(null)
+      const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
+      const saved = client.incrementsOnPage[0]!.deliver(storyNamed(client, 'Trace Story Through Artifacts'))
+      server.answerNow()
+      await saved
+      expect(storyNamed(client, 'Trace Story Through Artifacts').increment).toBeUndefined()
+    })
+
+    it('should show a story taken out of its increment as delivered by none before the save answers', () => {
+      const server = savingUntilAnswered(CHECKOUT_FLOW)
+      const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
+      const story = rowsOf(client)[0]!.stories.find(each => each.id === OPEN_STORY_UI)!
+      void client.incrementsOnPage[0]!.stopDelivering(story)
+      expect(story.increment).toBeUndefined()
+    })
+  })
+
   it('should rename the story through its own tool', async () => {
     const posted: Posted[] = []
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/rename': CHECKOUT_FLOW }, posted)), CHECKOUT_FLOW)
@@ -369,6 +417,262 @@ describe('a story card double-clicked on the page', () => {
   })
 })
 
+// A big map is read by folding what the person is not looking at: an increment folds up to its name bar, and an epic or
+// sub-epic folds sideways to the width of its name, its stories hidden. Folding changes the page only, never the map.
+describe('a story map folded on the page', () => {
+  const STORY = 'Open Story UI Side Panel From Chat Bar'
+  const opened = async () => { await openedPage({}, CHAT) }
+  const openedOnIncrements = async () => {
+    await opened()
+    fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
+  }
+  // The checkout flow, one of whose stories no increment delivers, shown by increments.
+  const openedWithUnassigned = async () => {
+    await openedPage({ '/show': CHECKOUT_FLOW }, CHAT)
+    fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
+  }
+
+  describe('with an increment folded up', () => {
+    it('should hide the stories the increment delivers', async () => {
+      await openedOnIncrements()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold increment Integrate Practice Content Editor Apps' }))
+      expect(screen.queryAllByText('Open Story UI Side Panel From Chat Bar')).toEqual([])
+    })
+
+    it('should show them again when the increment is unfolded', async () => {
+      await openedOnIncrements()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold increment Integrate Practice Content Editor Apps' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Unfold increment Integrate Practice Content Editor Apps' }))
+      expect(screen.getAllByText('Open Story UI Side Panel From Chat Bar').length).toBe(1)
+    })
+
+    it('should leave the other increments unfolded', async () => {
+      await openedWithUnassigned()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold increment Integrate Practice Content Editor Apps' }))
+      expect(screen.queryAllByText('Trace Story Through Artifacts').length).toBe(1)
+    })
+  })
+
+  // The checkout flow with a second epic none of whose stories the increment delivers.
+  const VERSION_EPIC = 'Keep CDD Version Current In Chat Bar'
+  const openedToFocus = async () => {
+    const withVersions: StoryMapData = { ...CHECKOUT_FLOW, epics: [...CHECKOUT_FLOW.epics, {
+      ...node('ep-epic02', VERSION_EPIC, 'Epic'), stories: [],
+      epics: [{ ...node('ep-subep2', 'Show CDD Version In Chat Bar', 'Epic'), epics: [], stories: [story('st-badge1', 'Display CDD Version Badge')] }],
+    }] }
+    await openedPage({ '/show': withVersions }, CHAT)
+    fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
+  }
+
+  describe('with an increment focused', () => {
+    it('should fold the epics that hold no story the increment delivers', async () => {
+      await openedToFocus()
+      fireEvent.click(screen.getByRole('button', { name: 'Focus increment Integrate Practice Content Editor Apps' }))
+      expect(screen.getAllByRole('button', { name: `Unfold epic ${VERSION_EPIC}` }).length).toBe(1)
+    })
+
+    it('should fold the sub-epics that hold no story the increment delivers', async () => {
+      await openedToFocus()
+      fireEvent.click(screen.getByRole('button', { name: 'Focus increment Integrate Practice Content Editor Apps' }))
+      expect(screen.queryAllByText('Display CDD Version Badge')).toEqual([])
+    })
+
+    it('should leave unfolded the epics that hold its stories', async () => {
+      await openedToFocus()
+      fireEvent.click(screen.getByRole('button', { name: 'Focus increment Integrate Practice Content Editor Apps' }))
+      expect(screen.getAllByRole('button', { name: 'Fold epic Move Work Forward From Chat Bar' }).length).toBe(1)
+    })
+
+    it('should fold every other increment, Unassigned among them', async () => {
+      await openedToFocus()
+      fireEvent.click(screen.getByRole('button', { name: 'Focus increment Integrate Practice Content Editor Apps' }))
+      expect(screen.getAllByRole('button', { name: 'Unfold increment Unassigned' }).length).toBe(1)
+    })
+
+    it('should unfold the increment when it was folded', async () => {
+      await openedToFocus()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold increment Integrate Practice Content Editor Apps' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Focus increment Integrate Practice Content Editor Apps' }))
+      expect(screen.getAllByText('Open Story UI Side Panel From Chat Bar').length).toBe(1)
+    })
+  })
+
+  describe('with an increment unfolded again', () => {
+    it('should show its stories when unfolded under a folded epic', async () => {
+      await openedToFocus()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold increment Integrate Practice Content Editor Apps' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Fold epic Move Work Forward From Chat Bar' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Unfold increment Integrate Practice Content Editor Apps' }))
+      expect(screen.getAllByText('Open Story UI Side Panel From Chat Bar').length).toBe(1)
+    })
+
+    it('should show its stories when unfolded under a folded sub-epic', async () => {
+      await openedToFocus()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold increment Integrate Practice Content Editor Apps' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Fold sub-epic Integrate Practice Content Editor Apps In Chat Bar' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Unfold increment Integrate Practice Content Editor Apps' }))
+      expect(screen.getAllByText('Open Story UI Side Panel From Chat Bar').length).toBe(1)
+    })
+  })
+
+  describe('with stories no increment delivers', () => {
+    it('should show them as the Unassigned increment, its name bar above them', async () => {
+      await openedWithUnassigned()
+      const bar = screen.getByRole('button', { name: 'Fold increment Unassigned' }).closest('.increment-row') as HTMLElement
+      const card = screen.getByText('Trace Story Through Artifacts').closest('[style*="grid-row"]') as HTMLElement
+      expect(Number(bar.style.gridRow) < Number(card.style.gridRow)).toBe(true)
+    })
+  })
+
+  describe('with the unassigned stories folded up', () => {
+    it('should hide the stories no increment delivers', async () => {
+      await openedWithUnassigned()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold increment Unassigned' }))
+      expect(screen.queryAllByText('Trace Story Through Artifacts')).toEqual([])
+    })
+
+    it('should keep showing the stories an increment delivers', async () => {
+      await openedWithUnassigned()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold increment Unassigned' }))
+      expect(screen.getAllByText('Open Story UI Side Panel From Chat Bar').length).toBe(1)
+    })
+
+    it('should show them again when unfolded', async () => {
+      await openedWithUnassigned()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold increment Unassigned' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Unfold increment Unassigned' }))
+      expect(screen.getAllByText('Trace Story Through Artifacts').length).toBe(1)
+    })
+  })
+
+  describe('with an epic folded sideways', () => {
+    it('should hide the stories under it', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold epic Move Work Forward From Chat Bar' }))
+      expect(screen.queryAllByText(STORY)).toEqual([])
+    })
+
+    it('should hide the sub-epics under it', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold epic Move Work Forward From Chat Bar' }))
+      expect(screen.queryAllByDisplayValue('Integrate Practice Content Editor Apps In Chat Bar')).toEqual([])
+    })
+
+    it('should still show its name', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold epic Move Work Forward From Chat Bar' }))
+      expect(screen.getAllByDisplayValue('Move Work Forward From Chat Bar').length).toBe(1)
+    })
+  })
+
+  describe('with a sub-epic folded sideways', () => {
+    it('should hide the stories under it and keep its name', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold sub-epic Integrate Practice Content Editor Apps In Chat Bar' }))
+      expect([screen.queryAllByText(STORY), screen.getAllByDisplayValue('Integrate Practice Content Editor Apps In Chat Bar').length]).toEqual([[], 1])
+    })
+  })
+
+  // The buttons at the left of the epic row and of the sub-epic row act on every card in that row at once, as each
+  // card's own fold and expand buttons act on that card.
+  const SUB_EPIC = 'Integrate Practice Content Editor Apps In Chat Bar'
+  describe('with the epic row folded', () => {
+    it('should fold every epic in the row', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold every epic' }))
+      expect([screen.queryAllByText(STORY), screen.getAllByRole('button', { name: 'Unfold epic Move Work Forward From Chat Bar' }).length]).toEqual([[], 1])
+    })
+
+    it('should show every epic again when the row is unfolded', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold every epic' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Unfold every epic' }))
+      expect(screen.getAllByText(STORY).length).toBe(1)
+    })
+  })
+
+  describe('with the sub-epic row folded', () => {
+    it('should fold every sub-epic in the row, keeping its name', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold every sub-epic' }))
+      expect([screen.queryAllByText(STORY), screen.getAllByRole('button', { name: `Unfold sub-epic ${SUB_EPIC}` }).length]).toEqual([[], 1])
+    })
+
+    it('should show every sub-epic again when the row is unfolded', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold every sub-epic' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Unfold every sub-epic' }))
+      expect(screen.getAllByText(STORY).length).toBe(1)
+    })
+  })
+
+  describe('with the epic row expanded', () => {
+    it('should open every epic in the row', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Expand every epic' }))
+      expect(screen.getAllByRole('textbox', { name: 'Description of Move Work Forward From Chat Bar' }).length).toBe(1)
+    })
+
+    it('should close every epic again when the row is collapsed', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Expand every epic' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Collapse every epic' }))
+      expect(screen.queryAllByRole('textbox', { name: 'Description of Move Work Forward From Chat Bar' })).toEqual([])
+    })
+  })
+
+  describe('with the sub-epic row expanded', () => {
+    it('should open every sub-epic in the row', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Expand every sub-epic' }))
+      expect(screen.getAllByRole('textbox', { name: `Description of ${SUB_EPIC}` }).length).toBe(1)
+    })
+
+    it('should close every sub-epic again when the row is collapsed', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Expand every sub-epic' }))
+      fireEvent.click(screen.getByRole('button', { name: 'Collapse every sub-epic' }))
+      expect(screen.queryAllByRole('textbox', { name: `Description of ${SUB_EPIC}` })).toEqual([])
+    })
+  })
+
+  describe('with titles hugged', () => {
+    it('should size the columns to the epic and sub-epic names, cutting the story cards off', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Hug Titles' }))
+      expect(document.querySelector('.story-hierarchy-view')!.classList.contains('hug-titles')).toBe(true)
+    })
+  })
+
+  // The story width box in the header sets the width of every story card at once, starting from the widest a card's
+  // name wrapped at before the box was there.
+  describe('with the story width set', () => {
+    const storyWidthOnCards = () => (document.querySelector('.story-hierarchy-view') as HTMLElement).style.getPropertyValue('--story-width')
+
+    it('should start every story card at 280 pixels', async () => {
+      await opened()
+      expect([(screen.getByRole('spinbutton', { name: 'Story width' }) as HTMLInputElement).value, storyWidthOnCards()]).toEqual(['280', '280px'])
+    })
+
+    it('should set every story card to the width typed', async () => {
+      await opened()
+      fireEvent.change(screen.getByRole('spinbutton', { name: 'Story width' }), { target: { value: '200' } })
+      expect(storyWidthOnCards()).toBe('200px')
+    })
+  })
+
+  describe("with a story's column dragged wider", () => {
+    it('should set that column to the width it was dragged to', async () => {
+      await opened()
+      const handle = screen.getByRole('separator', { name: `Resize ${STORY}` })
+      fireEvent.mouseDown(handle, { clientX: 100 })
+      fireEvent.mouseMove(window, { clientX: 260 })
+      fireEvent.mouseUp(window, { clientX: 260 })
+      expect((document.querySelector('.story-hierarchy-view') as HTMLElement).style.gridTemplateColumns.split(' ')).toContain('160px')
+    })
+  })
+})
+
 describe('with the cdd server not answering', () => {
   it('should say the cdd server is not answering and how to start it', async () => {
     const failures: string[] = []
@@ -394,6 +698,18 @@ describe('with the cdd server not answering', () => {
     expect([screen.getByRole('alert').textContent, screen.getAllByText('Trace Story Through Artifacts').length > 0]).toEqual([`${SERVER_DOWN}Dismiss`, true])
     vi.useRealTimers()
   })
+
+  it('should ask for the map again only once the last read has answered', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const asked: string[] = []
+    vi.stubGlobal('fetch', (path: string) => { asked.push(path); return new Promise<Response>(() => {}) })
+    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10_000)
+    })
+    expect(asked.filter(path => path.endsWith('/show'))).toHaveLength(1)
+    vi.useRealTimers()
+  })
 })
 
 // Every failure the page meets goes to the chat that opened it, as the Files app sends its own.
@@ -411,6 +727,64 @@ describe('a failure on a Story UI page a chat opened', () => {
     const failures = new StoryMapFailures(CHAT, apiSending(serverAnswering({ '/send': { id: CHAT, name: 'checkout-flow', is_busy: false, folder: '' } })))
     await new StoryMapApi(failures.fail, serverAnswering({})).post('/story/x/rename', { name: 'Trace' })
     expect(failures.shown).toBe(SERVER_DOWN)
+  })
+
+  describe('that the chat reports fixing', () => {
+    const FIXING = { failure: SERVER_DOWN, state: 'fixing', root_cause: 'The board server stopped after the repin', note: '' }
+
+    async function bandOnceChatReports(fix: Record<string, string>): Promise<HTMLElement> {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      const failures = new StoryMapFailures(CHAT, apiSending(serverAnswering({ '/send': { id: CHAT, name: 'checkout-flow', is_busy: false, folder: '' }, '/failure-fix/of': fix })))
+      vi.stubGlobal('fetch', serverAnswering({ '/show': CHECKOUT_FLOW }))
+      render(<StoryMapWorkspaceView file={FILE} failures={failures} />)
+      await screen.findAllByText('Trace Story Through Artifacts')
+      await new StoryMapApi(failures.fail, serverAnswering({})).post('/story/x/rename', { name: 'Trace' })
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(FIX_READ_MS + 100)
+      })
+      vi.useRealTimers()
+      return screen.getByRole('alert')
+    }
+
+    it('should turn the failure band yellow', async () => {
+      expect((await bandOnceChatReports(FIXING)).className).toContain('fixing')
+    })
+
+    it('should say the chat is fixing it', async () => {
+      expect((await bandOnceChatReports(FIXING)).textContent).toContain('The chat is fixing this.')
+    })
+
+    it('should show the root cause the chat found', async () => {
+      expect((await bandOnceChatReports(FIXING)).textContent).toContain('Root cause: The board server stopped after the repin')
+    })
+
+    describe('and then reports it fixed', () => {
+      it('should turn the failure band green', async () => {
+        expect((await bandOnceChatReports({ ...FIXING, state: 'fixed' })).className).toContain('fixed')
+      })
+    })
+
+    describe('and then reports the page must be reloaded', () => {
+      it('should say to reload the page to get the fix', async () => {
+        expect((await bandOnceChatReports({ ...FIXING, state: 'reload' })).textContent).toContain('reload the page to get the fix')
+      })
+
+      it('should offer to reload the page', async () => {
+        expect(within(await bandOnceChatReports({ ...FIXING, state: 'reload' })).getByRole('button', { name: 'Reload' })).toBeTruthy()
+      })
+    })
+
+    describe('and then reports CDD must be installed again', () => {
+      const REINSTALL = { ...FIXING, state: 'reinstall', note: 'Run python scripts/install.py --ide Claude' }
+
+      it('should say to install CDD again to get the fix', async () => {
+        expect((await bandOnceChatReports(REINSTALL)).textContent).toContain('install CDD again to get the fix.')
+      })
+
+      it('should show the command the chat gave', async () => {
+        expect((await bandOnceChatReports(REINSTALL)).textContent).toContain('Run python scripts/install.py --ide Claude')
+      })
+    })
   })
 
   describe('that the read every two seconds meets again', () => {

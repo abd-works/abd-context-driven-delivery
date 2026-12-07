@@ -20,11 +20,12 @@ class StoryCopies:
 
     def copy_increments(self, copy_increment: Callable[["Increment"], "Increment"]) -> None:
         """Give the copy each increment of the original, as copy_increment copies it, delivering the copies of the
-        stories the original's increment delivers."""
+        stories the original's increment delivers and of those it retires."""
         for increment in self._increments:
             copied = copy_increment(increment)
-            copied.stories = self._delivered_by(increment)
+            copied.stories = self._copies_of(increment.stories)
+            copied.retires = self._copies_of(increment.retires)
             self._copy.increments.append(copied)
 
-    def _delivered_by(self, increment: "Increment") -> List["Story"]:
-        return [self._copies[id(story)] for story in increment.stories if id(story) in self._copies]
+    def _copies_of(self, stories: List["Story"]) -> List["Story"]:
+        return [self._copies[id(story)] for story in stories if id(story) in self._copies]

@@ -15,6 +15,8 @@ section: body
 
 # Story Map — Context-Driven Delivery Framework
 
+**The windows vision (2026-12-06):** applied from `.sessions/graph-fixes/story-map-redundancy-analysis.md`. A person has practice, file, knowledge graph and violations windows open; an edge link opens a new window; the parent window drives its children; filtering, comments and violations are global functions over every open window. Per-app copies of those behaviours are removed, and each generic story says which ones it replaces.
+
 **Sources / context:** `harness/.context/module-context.md`; `harness/agent_tools/.context/module-context.md`; `harness/agent_tools/.context/agent-tools-model.md`; `harness/markdown/.context/module-context.md`; `installation/.context/installer-deployed-model.md`; `harness/hooks/.context/module-context.md`; `harness/guidance/guidance.py`; `harness/.context/context-tool-resource-model-om-bdd.md`; `harness/mcp/.context/module-context.md`; `actions/.context/module-context.md`; `practices/.context/module-context.md`; user spine: register agent toolsets → install markdown files (skill, slash command, rules) and MCP → invoke those → use context guidance (install skills and .mdc, invoke instructions, generate under rules) → use practice guidance (register guidance and fidelities, invoke practice and fidelity, shared and fidelity rules constrain output) → hook dispatch → extract markdown → lifecycle actions. CDD Kanban and Chat Bar: the CDD Kanban map, once `space/kanban/.context/story-map.md`, now kept here; `harness/chat-ui/.context/story-map.md` and `story-map.drawio`; the ticket enhancements on the session-board branch (`.sessions/session-board/ticket-enhancements.md`, removed with that session in commit 8483f7a40 and read from commit b08bfe47e; its `space/kanban/.context/story-map.md`); `harness/chat-ui/.context/cdr/0001-stage-strip-band.md`; `space/kanban/app/src/session-board/board-update.ts`; the ticket drawing `harness/.context/ux/ticket-ui.drawio` (2026-11-11), which supplements the design canvas for parent and child tickets; `harness/chat-ui/pane/hooks/register.ts`. The map also takes in the backlog items `.sessions/_backlog/maintain-tickets-on-board.md`, `.sessions/_backlog/guard-work-and-recover-fast.md` and `.sessions/_backlog/guard-work-and-recover-fast.md` as Intended stories. The prompt queue epic: the simple-queue chat of 2026-11-16 and the `prompt-queue` mod. The Review End-To-End Screens epic: the e2e-testing ticket (`.sessions/_complete/e2e-testing/e2e-testing.md`), `cdd_guidance/practices/tdd/tdd.md` (Flow A, Cadence), `harness/release/test_runs.py`, and pml-web's `test-utils/legacy-compare/` (`report.ts`, `story-legacy-compare.ts`, `release-baseline.ts`, `end-to-end-paths.ts`).
 
 **Evidence:** Observed behaviour is cited from those files. Intended: practice guidance and fidelity guidance declare real `@hook` events from `CURSOR_EVENTS`, and lifecycle actions use the same mark-and-install path as practice guidance. For the CDD Kanban and Chat Bar epics: **Observed** means the code and its specs or tests do it today, **Inferred** means the code does it but nothing presses it, **Intended** means a source asks for it and the code does not do it yet, and **Requested** means the person asked on 2026-11-06 for each channel to do what the other does. In `story-map.drawio`, a story whose evidence is only Intended or Requested is filled a lighter yellow than one the code does today.
@@ -23,31 +25,118 @@ section: body
 
 The map reads in the order the work happens: authors register and install toolsets, guidance and actions; people deliver work with context guidance through slash commands, skills and MCP; then people move work forward through two channels, the CDD Kanban and the Chat Bar. Each channel has its own epic and its own stories, because the two surfaces draw and behave differently even when they call the same `ticket.*`, `board.*`, `fidelity-progress.*` and `session.*` tools.
 
+# (E) Build Guideline <!-- id:ep-igxppg -->
+
+None of it is built yet: an interactive guideline builder that people do not have today. A person builds a practice's guideline (its content, schema, fidelities, rules and examples) through the builder, converts the existing practices to the new guideline structure, generates each practice's UI components from it, and improves it from the corrections people make.
+
+## (E) Define Guideline Content <!-- id:ep-mjgdpo -->
+
+### (S) Person --> Organise Context Into Guideline <!-- id:st-s4b1ao -->
+
+### (S) Person --> Define Guideline Schema <!-- id:st-97funi -->
+
+### (S) Person --> Generate Rule Markdown <!-- id:st-jujggh -->
+
+### (S) Person --> Declare Guideline Formats <!-- id:st-euhw4j -->
+
+## (E) Convert Practices To New Guideline Structure <!-- id:ep-3gwhdj -->
+
+### (S:technical) Person --> Convert Stories Practice Guideline To New Architecture <!-- id:st-8wa87b -->
+
+### (S:technical) Person --> Convert DDD Practice Guideline To New Architecture <!-- id:st-01ktdw -->
+
+### (S:technical) Person --> Convert UX Practice Guideline To New Architecture <!-- id:st-ssdmbf -->
+
+### (S:technical) Person --> Convert Clean Engineering Practice Guideline To New Architecture <!-- id:st-nmyy4f -->
+
+### (S:technical) Person --> Convert BDD Practice Guideline To New Architecture <!-- id:st-tlavwt -->
+
+## (E) Write Guideline Code <!-- id:ep-a4tcfu -->
+
+### (S) Person --> Write Rule Code <!-- id:st-3v6spv -->
+
+### (S) Person --> Write Guideline Code <!-- id:st-tabifz -->
+
+### (S) Person --> Write Model Code <!-- id:st-d146wr -->
+
+## (E) Define Practice Guideline Content <!-- id:ep-8q5ejt -->
+
+### (S) Person --> Define Practice Guideline Schema <!-- id:st-vh6t55 -->
+
+### (S) Person --> Add Fidelities To Practice <!-- id:st-boykxt -->
+
+### (S) Person --> Nest Rules And Guidelines Under Fidelity <!-- id:st-f4qi96 -->
+
+## (E) Generate UI Components <!-- id:ep-quy8z7 -->
+
+### (S) Installer --> Generate Base UI Components For Stories Practice <!-- id:st-atdupz -->
+
+### (S) Installer --> Generate Base UI Components For DDD Practice <!-- id:st-u1tmtf -->
+
+### (S) Installer --> Generate Base UI Components For UX Practice <!-- id:st-swm7e5 -->
+
+### (S) Installer --> Generate Base UI Components For Clean Engineering Practice <!-- id:st-6eumid -->
+
+### (S) Installer --> Generate Base UI Components For BDD Practice <!-- id:st-ywkiqd -->
+
+## (E) Improve Practice Based On Corrections <!-- id:ep-suqeq9 -->
+
+### (S) Agent --> Repair Guidance Behind Violation <!-- id:st-abwddz -->
+
+Intended (the Repair Guidance From Mistakes increment; the person, 2026-11-11: not built yet): `/repair` fixes why the practice produced the violation, in its context, example, template or scanner, rather than the artifact alone, and waits for approval (`actions/improvement`).
+
+### (S) Agent --> Improve Guidance From Mistake <!-- id:st-vrpo57 -->
+
+Intended (the Repair Guidance From Mistakes increment; the person, 2026-11-11: not built yet): `/improve` logs the mistake and the correction, runs repair, and captures a regression example so the same failure does not come back (`catalog/workflow.md` Scenario 4).
+
+### (S) Agent --> Add Rule From Failed Example <!-- id:st-y1xo0a -->
+
+Intended (the Repair Guidance From Mistakes increment; the person, 2026-11-11: not built yet): validate adds a named rule from an example that failed, so the next validation catches the same mistake (`actions/validate` purpose).
+
+### (S) Person --> Generate Guideline Examples <!-- id:st-d3pb5i -->
+
+### (S) Person --> Add Examples From Existing Work <!-- id:st-lex0tu -->
+
+### (S) Person --> Correct Guideline From Identified Errors <!-- id:st-a00q2n -->
+
 # (E) Register And Install Toolsets <!-- id:ep-jyprz5 -->
 
 ## (E) Register Agent Toolsets <!-- id:ep-jzs6x4 -->
 
 ### (S) Author --> Register Agent Toolsets <!-- id:st-0rq88f -->
+
 ### (S) Author --> Register Agent Operations <!-- id:st-68g903 -->
+
 ### (S) Author --> Register Agent Tools <!-- id:st-l85dyb -->
+
 ### (S) Author --> Register Agent Instructions <!-- id:st-il5sql -->
+
 ### (S) Agent Toolset --> Validate Instruction Body <!-- id:st-ku0hcd -->
 
 ## (E) Register Guidance And Actions <!-- id:ep-k149d6 -->
 
 ### (S) Author --> Register Guidance <!-- id:st-plaj72 -->
+
 ### (S) Author --> Register Fidelities <!-- id:st-1zdzrc -->
+
 ### (S) Author --> Register Action Tools <!-- id:st-hwgesi -->
+
 ### (S) Author --> Register Action Prompt <!-- id:st-v420bu -->
+
 ### (S) Agent Instructions --> Build Instruction Expansion <!-- id:st-ucpgki -->
+
 ### (S) Agent Instructions --> Collect Deferred Tools <!-- id:st-svx37j -->
 
 ## (E) Install Markdown Files <!-- id:ep-r6rcwx -->
 
 ### (S) File Installation --> Publish Markdown Files <!-- id:st-1v13v4 -->
+
 ### (S) File Installation --> Publish Guidance Files <!-- id:st-zsb8j6 -->
+
 ### (S) Installer --> Publish Action Command <!-- id:st-7d8tqg -->
+
 ### (S) Installer --> [Store Install State](../story_tests/register-and-install-toolsets/install-markdown-files/install_markdown_files_story.test.md#story-store-install-state) <!-- id:st-1o224q -->
+
 ### (S) Person --> [Choose Where To Install](../story_tests/register-and-install-toolsets/install-markdown-files/install_markdown_files_story.test.md#story-choose-where-to-install) <!-- id:st-r7z67e -->
 
 Observed (2026-11-19, `scripts/install.py`, `harness/installation/ide_layout.py`, `install_target.py`): the IDE is named in any case; a name that is no IDE is refused with the names it can be (`UnknownIde`), and a path that is a file, is empty, or is a chat's unknown folder is refused before anything is written (`NotAnInstallFolder`).
@@ -66,11 +155,16 @@ Observed (2026-11-19, `harness/mcp/claude_marketplace.py` `ClaudeMarketplace.pub
 
 Built (2026-11-24, commits b123d6925, fa6062c9b; `installer_heavy_spec.py` "installing a cdd plugin", `cdd_home_lanes_heavy_spec.py` "should have Claude Code load the mods of the code the dev lane serves"), not seen: Claude Code loads every cdd plugin from the cdd home's fixed folder, `~/.cdd/chat-plugins/{name}`, which `CLAUDE_CODE_PLUGIN_DIRS` names once; each install and repin points that folder at the folder the approved lane publishes the mod into (a junction on Windows), so the settings never change after the first time and a repin and a reload of the plugins reach every chat. Every cached copy Claude Code holds of a cdd plugin is uninstalled, as a cached copy keeps the version it was installed at (a chat kept a queue bar with no Flush after the mod gained one). An install that serves a feature on the dev lane loads that lane's mods. Scenarios: Load Each Cdd Plugin From The Cdd Home's Fixed Folder, Follow The Approved Lane On A Repin Without Changing The Settings, Take Away A Cached Copy Of A Cdd Plugin, Load The Mods Of The Code The Dev Lane Serves.
 
+### (S:technical) Installer --> Refactor Install To Use New Format <!-- id:st-bzvzkd -->
+
 ## (E) Install MCP And Hook Manifests <!-- id:ep-8sf08u -->
 
 ### (S) Mcp Installation --> Record Mcp Operation <!-- id:st-0yu9aq -->
+
 ### (S) Mcp Installation --> Publish Mcp Manifest <!-- id:st-45ndb8 -->
+
 ### (S) Author --> Register Hook Event <!-- id:st-ctsyzu -->
+
 ### (S) Hook Installation --> Publish Hooks Manifest <!-- id:st-l7fnln -->
 
 ## (E) Serve CDD Code In Lanes <!-- id:ep-slyrvj -->
@@ -78,252 +172,18 @@ Built (2026-11-24, commits b123d6925, fa6062c9b; `installer_heavy_spec.py` "inst
 Intended (requested 2026-11-16; `harness/mcp/.context/cdr/0003-two-lanes-main-stable-features-dev.md`): the stable lane runs main for chats in a main checkout, and every other session is in the dev lane by default, which runs the one served feature pinned straight from its branch.
 
 ### (S:system) CDD Server --> [Choose The Lane For A Project](../story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/choose-the-lane-for-a-project/choose_the_lane_for_a_project_story.test.py) <!-- id:st-6jv5dz -->
+
 ### (S) Person --> [Install Into The Lane Of The Checkout](../story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/install-into-the-lane-of-the-checkout/install_into_the_lane_of_the_checkout_story.test.py) <!-- id:st-0gy61k -->
+
 ### (S) Person --> [Serve A Feature Branch On The Dev Lane](../story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/serve-a-feature-branch-on-the-dev-lane/serve_a_feature_branch_on_the_dev_lane_story.test.py) <!-- id:st-qt617r -->
+
 ### (S:system) CDD Server --> [Send A Dev-Lane Chat's Calls To The Dev Lane](../story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/send-a-dev-lane-chats-calls-to-the-dev-lane/send_a_dev_lane_chats_calls_to_the_dev_lane_story.test.py) <!-- id:st-8vs76o -->
+
 ### (S) Person --> Switch The Served Feature After Other Chats Agree <!-- id:st-g9h70z -->
+
 ### (S:system) CDD Server --> [Serve Dev Lane Apps On Their Own Ports](../story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/serve-dev-lane-apps-on-their-own-ports/serve_dev_lane_apps_on_their_own_ports_story.test.py) <!-- id:st-oo5zf4 -->
+
 ### (S:system) CDD Server --> [Keep A Lane's Server Running After Its Chat Ends](../story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/keep-a-lanes-server-running-after-its-chat-ends/keep_a_lanes_server_running_after_its_chat_ends_story.test.py) <!-- id:st-b5poiw -->
-
-# (E) Deliver Work With Context Guidance <!-- id:ep-02mja7 -->
-
-A practice is a lens on the work (Stories, DDD, UX, Clean Engineering, BDD), a fidelity is how deep that lens goes, and an action is what you do with it. A person composes the three into one command; the agent loads that practice's guidance at that fidelity and uses it to turn source material into context, shape the solution, produce the formal artifacts, and check them against the same rules. Sources: `catalog/workflow.md`, `cdd_guidance/actions/.context/module-context.md`, `.context/cdd-approach.md`.
-
-## (E) Invoke Guidance Through Slash Commands <!-- id:ep-usaauu -->
-
-### (S) Person --> Compose Practice Action Fidelity Command <!-- id:st-4mrw1y -->
-
-Observed: `/{practice} /{action} /{fidelity}`, such as `/stories /sketch /discovery`, or the fidelity's own skill such as `/practices-stories-stories-story-map` (`catalog/workflow.md` "How to use them").
-
-### (S) Agent --> Load Practice Fidelity Instructions <!-- id:st-u983p4 -->
-
-Observed: the skill or MCP tool returns the practice's overview and guidance, its shared rules, the fidelity's rules, template and examples, all read from the markdown kept beside the practice's class, so a practice is one class plus the words the agent follows (`harness/.context/module-context.md`; `harness/markdown`).
-
-### (S) Agent --> [Call CDD Tool Through MCP](../story_tests/deliver-work-with-context-guidance/invoke-guidance-through-slash-commands/invoke_guidance_through_slash_commands_story.test.md#story-call-cdd-tool-through-mcp) <!-- id:st-8umkh7 -->
-
-Observed: a skill or slash command that says "Use MCP tool" runs that operation on the cdd server, and a failed call stops the work and says what failed rather than falling back to a shell (`.claude/rules/mcp-fail-loud.md`). Observed (2026-11-23, commit b609c986e, `harness/mcp/tool_calls.py`): a call still running at its time limit keeps running and its caller is told so; the same call made again, however late, is answered with that run's result or its failure, never "still running" again (`harness/mcp/tool_calls_spec.py`).
-
-### (S) Agent --> Guide Output With Matching Rules <!-- id:st-2tpv80 -->
-
-Observed: installed rule files steer what the agent writes while it writes: always-apply rules such as `coding.md` on every turn, a practice's shared rules and a fidelity's rules whenever the agent touches a file their `paths` match, such as `stories-story-map.md` for `*story-map*` (`harness/installation/files.py`). Validate later checks the output against the same rules.
-
-## (E) Turn Source Material Into Context <!-- id:ep-5460iw -->
-
-### (S) Agent --> Index Source Into Lens Segments <!-- id:st-rpzr18 -->
-
-Observed: `/partition` splits handbooks, specs or code into an index plus verbatim segments for one practice's lens, and fails a chunk that drops a named entry the index requires (`actions/partition`).
-
-### (S) Agent --> Add Lens To Existing Index <!-- id:st-1tj3yg -->
-
-Observed: partitioning the same source through another practice adds that lens's columns and segments to the existing index; nothing already there is wiped (`catalog/workflow.md` Scenario 1).
-
-### (S) Agent --> [Describe Existing Artifacts](../story_tests/deliver-work-with-context-guidance/turn-source-material-into-context/turn_source_material_into_context_story.test.md#story-describe-existing-artifacts) <!-- id:st-xgvzyk -->
-
-Observed: `/document` records what code, tests or docs already do for the listed guidance, flagging violations without correcting them, so context for an existing system is not an invented design (`actions/document`).
-
-### (S) Agent --> Capture Documents Into Searchable Context <!-- id:st-hx6xfa -->
-
-Observed: `partition.partition` converts a folder of documents to markdown with `context-setup.convert`, partitions them through the practices it is given, and embeds the segments into one index that `context-index.ask` answers from with citations.
-
-### (S) Agent --> Capture Live App Context <!-- id:st-wsai2h -->
-
-Observed: `context-setup.capture_from_live_app` scouts a running web, desktop or API application and saves each page's screenshot and accessibility tree as context.
-
-## (E) Shape The Solution With Context <!-- id:ep-fdikog -->
-
-### (S) Agent --> Grill Plan Against Context <!-- id:st-p3no42 -->
-
-Observed: `/grill` asks one framed question at a time, grounded in files the agent has read, and writes each resolved answer to `grill-answers.md` (`actions/grill_context`).
-
-### (S) Agent --> Sketch Rough Draft <!-- id:st-81hace -->
-
-Observed: `/sketch` grills the open decisions and saves a rough draft to a sketch file after each refinement, so the shape is agreed before the formal artifact exists (`actions/sketch`).
-
-### (S) Agent --> Iterate One Slice At A Time <!-- id:st-a0g0hg -->
-
-Observed: `/iterate` grills, generates one small slice, validates and fixes it, and asks for feedback before the next slice, instead of producing the whole artifact at once (`actions/iterate`).
-
-### (S) Agent --> Record Context Decision <!-- id:st-2phvso -->
-
-Observed: `record-decisions.write_cdr` writes a decision record under the session workpath's `.context/cdr/`, so why the solution took its shape stays with the context.
-
-## (E) Produce Formal Artifacts <!-- id:ep-y61g6m -->
-
-Grouped on 2026-11-24 into four sub-epics, as splitting its stories into stories of seven scenarios or fewer took it past nine: Generate Fidelity Artifacts, Render Artifacts Into Other Formats, Take Practice Artifacts To Other Formats And Back, and Take UX Artifacts To Other Formats And Back.
-
-### (E) Generate Fidelity Artifacts <!-- id:ep-g6kbrf -->
-
-The agent writes each listed guidance's artifact at its fidelity, from the fidelity before it, and records the test tiers of the modules it writes tests for. Grouped on 2026-11-24 from Produce Formal Artifacts.
-
-#### (S) Agent --> [Generate Fidelity Artifact](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/generate-fidelity-artifacts/generate_fidelity_artifacts_story.test.md#story-generate-fidelity-artifact) <!-- id:st-jmvgla -->
-
-Observed: `/generate` writes each listed guidance's artifact at its fidelity, such as a story map, a class model or acceptance tests, into the session workpath's `.context/` or code folder, then validates what it wrote (`actions/generate`).
-
-#### (S) Agent --> Generate From Previous Fidelity <!-- id:st-jtwvdd -->
-
-Observed: generating a fidelity reads the artifact of the fidelity before it, such as scenarios from the story map, and when the two use different formats the earlier one is rendered into the new format first (`Ticket.generate_commands`; `catalog/workflow.md` Scenario 1).
-
-#### (S) Agent --> Generate Several Practices In One Command <!-- id:st-gz8b3c -->
-
-Observed: one action with several guidance names produces every practice's artifact at the same depth, such as Stories, Clean Engineering, UX and DDD at specification (`catalog/workflow.md` Scenario 3).
-
-#### (S) Agent --> [Record Test Tiers Of Module](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/generate-fidelity-artifacts/record_test_tiers_of_module_story.test.md#story-record-test-tiers-of-module) <!-- id:st-2w25me -->
-
-Requested (2026-11-22, change 6 of the defect analysis: "the tiers in use are tracked in session.json, for each module", filled by "the appropriate generate or render command"); Built (2026-11-22): a generate or a render at Stories acceptance tests or BDD development records in the session's `session.json` the test tiers of the module it writes tests for, each with its test tool: unit by default, server and web once a test file of that tier is there. Where it cannot tell the module, the tool, or whether the module needs the server or web tier, its reply asks the agent to decide and record it with `session.record_test_tier` (`space/session/test_tiers.py`, `cdd_guidance/practices/tdd/module_tiers.py`).
-
-#### (S) Agent --> [Record Decided Test Tier](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/generate-fidelity-artifacts/record_test_tiers_of_module_story.test.md#story-record-decided-test-tier) <!-- id:st-etoqtt -->
-
-Built (2026-11-22): the agent records the tier it decided with `session.record_test_tier`, which refuses a tier that is none of unit, server and web, a tier with no test tool and a record that is wrongly shaped, keeps the tool the agent recorded when a later render looks again, and reports a recorded module whose folder is gone (`space/session/test_tiers.py`). Split from Record Test Tiers Of Module on 2026-11-24.
-
-### (E) Render Artifacts Into Other Formats <!-- id:ep-8l2qs1 -->
-
-The agent turns an artifact already generated into another format on the same guidance and saves it where the fidelity declares it, without losing what a file already there holds. Grouped on 2026-11-24 from Produce Formal Artifacts.
-
-#### (S) Agent --> [Render Artifact Into Another Format](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/render-artifacts-into-other-formats/render_artifacts_into_other_formats_story.test.md#story-render-artifact-into-another-format) <!-- id:st-6a28ca -->
-
-Observed: `/render` turns an artifact already generated into another format on the same guidance, such as a markdown story map into drawio, reading the source's format from its name, and refuses an empty file, a path outside the session's root, and a format the fidelity declares no file in (`actions/render`).
-
-#### (S) Agent --> [Save Rendered Artifact Where Its Fidelity Declares It](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/render-artifacts-into-other-formats/render_artifacts_into_other_formats_story.test.md#story-save-rendered-artifact-where-its-fidelity-declares-it) <!-- id:st-raa2ru -->
-
-Observed (`cdd_guidance/actions/render/render.py`): a render is saved beside its source under the name the fidelity writes that format to, or the source's own name, and a render that saves nothing answers with its content and where the fidelity declares it. Split from Render Artifact Into Another Format on 2026-11-24.
-
-#### (S) Agent --> [Render Story Tests For Each Story](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/render-artifacts-into-other-formats/render_artifacts_into_other_formats_story.test.md#story-render-story-tests-for-each-story) <!-- id:st-bkws19 -->
-
-Observed: a render of scenarios to code saves one story test for each story the named file holds, where the fidelity declares it, importing the step library by its path from the story test's folder, and a folder of story tests renders back to a scenarios file for each story. Split from Render Artifact Into Another Format on 2026-11-24.
-
-#### (S) Agent --> [Render Onto File Already There](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/render-artifacts-into-other-formats/render_artifacts_into_other_formats_story.test.md#story-render-onto-file-already-there) <!-- id:st-mz5hkg -->
-
-Observed: a render onto a story test or a document already there writes the changed scenarios and loses nothing, changes nothing when rendered again, leaves a step library a person changed as it is, and hands what the source no longer holds to the agent to decide. Split from Render Artifact Into Another Format on 2026-11-24.
-
-### (E) Take Practice Artifacts To Other Formats And Back <!-- id:ep-y8ib9t -->
-
-An artifact of Stories, Clean Engineering, BDD or DDD rendered to another format and rendered back keeps what a person wrote. Grouped on 2026-11-24 from Produce Formal Artifacts.
-
-#### (S) Agent --> [Take Artifact To Another Format And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back/take_artifact_to_another_format_and_back_story.test.md#story-take-artifact-to-another-format-and-back) <!-- id:st-2sv8du -->
-
-Observed (2026-11-19, the practices' format adapters under `cdd_guidance/practices/stories/model`, `clean_engineering/model` and `ddd/model`): an artifact rendered to another format and rendered back keeps what a person wrote: a story comes back under the sub-epic its cell names, and the prose a drawing cannot show is kept in the drawing. Split from Render Artifact Into Another Format, whose scenarios say where a render is saved. Intended: the scenarios in the story's file that name the evidence still missing.
-
-#### (S) Agent --> [Take Class Model To Another Format And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back/take_artifact_to_another_format_and_back_story.test.md#story-take-class-model-to-another-format-and-back) <!-- id:st-2z9x9y -->
-
-Observed (`cdd_guidance/practices/clean_engineering/model`): a class model taken through draw.io or code and back gains no relationship nobody wrote, keeps its classes' notes and calls, spells types in the language it is rendered to, and is saved in each module's own file. Split from Take Artifact To Another Format And Back on 2026-11-24.
-
-#### (S) Agent --> [Take Module Cards To Another Format And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back/take_artifact_to_another_format_and_back_story.test.md#story-take-module-cards-to-another-format-and-back) <!-- id:st-lcnt0m -->
-
-Observed: module cards come back from their drawing as the person wrote them, and a modules whiteboard is read back with only the modules a person wrote. Split from Take Artifact To Another Format And Back on 2026-11-24.
-
-#### (S) Agent --> [Take BDD Specs To Another Format And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back/take_artifact_to_another_format_and_back_story.test.md#story-take-bdd-specs-to-another-format-and-back) <!-- id:st-gy42cx -->
-
-Observed (`cdd_guidance/practices/bdd`): a finished spec comes back from another language as it was written, keeping its observations' order, nested states and call graphs; a realization sketch is read and written in the sketch template's notation; and BDD offers only the formats it reads, renders and checks. Split from Take Artifact To Another Format And Back on 2026-11-24.
-
-#### (S) Agent --> [Take Domain Documents To Another Format And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back/take_domain_documents_to_another_format_and_back_story.test.md#story-take-domain-documents-to-another-format-and-back) <!-- id:st-m94z8f -->
-
-Observed (`cdd_guidance/practices/ddd/model`; exploratory-testing defects widget-20, r3-bolt-03): a bounded-context map and a domain model keep every line a person wrote when read and written again, and when a drawing is written back over them or with no markdown beside it; a domain model rendered to code is saved in each aggregate's own file. Its scenarios were written before the story was on the map; it was put on the map on 2026-11-24, with the two scenarios about domain models from Take Artifact To Another Format And Back.
-
-#### (S) Agent --> [Keep Aggregate Links Through Another Format](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back/take_domain_documents_to_another_format_and_back_story.test.md#story-keep-aggregate-links-through-another-format) <!-- id:st-3egbbf -->
-
-Observed: the arrows between aggregates are read back from a domain model's drawing and drawn again from the markdown, an integration whose arrow a person removed is left out, and a bounded context's file names each aggregate as a link to the domain model, keeping what a person wrote. Split from Take Domain Documents To Another Format And Back on 2026-11-24.
-
-### (E) Take UX Artifacts To Other Formats And Back <!-- id:ep-4dmed8 -->
-
-A UX map, a mockup and a view rendered to another format and rendered back keep what a person wrote. Grouped on 2026-11-24 from Produce Formal Artifacts; its scenarios were headed under Take Artifact To Another Format And Back.
-
-#### (S) Agent --> [Take UX Map To Another Format And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-ux-artifacts-to-other-formats-and-back/take_ux_map_to_another_format_and_back_story.test.md#story-take-ux-map-to-another-format-and-back) <!-- id:st-mem811 -->
-
-Observed (`cdd_guidance/practices/ux/model`; exploratory-testing defects r3-gizmo-01, 02): the UX context and the UX map's drawing each keep what the other cannot hold, and a drawing is read back with its stories, domain terms, layouts, areas and kinds of navigation. Split from Take Artifact To Another Format And Back on 2026-11-24.
-
-#### (S) Agent --> [Take Mockup Drawing To Another Format And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-ux-artifacts-to-other-formats-and-back/take_ux_map_to_another_format_and_back_story.test.md#story-take-mockup-drawing-to-another-format-and-back) <!-- id:st-j65tu8 -->
-
-Observed: a mockup's drawing is saved beside its board, shows what each screen and control serves, and is read back with its controls in their own regions. Split from Take Artifact To Another Format And Back on 2026-11-24.
-
-#### (S) Agent --> [Take Mockup To Claude Whiteboard And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-ux-artifacts-to-other-formats-and-back/take_ux_map_to_another_format_and_back_story.test.md#story-take-mockup-to-claude-whiteboard-and-back) <!-- id:st-7xnnq7 -->
-
-Observed: a mockup's board shows what each screen and control serves and is read back with it, reading a control where a person moved its card and keeping where a person put a screen. Split from Take Artifact To Another Format And Back on 2026-11-24.
-
-#### (S) Agent --> [Take Mockup To Claude Design Canvas And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-ux-artifacts-to-other-formats-and-back/take_ux_map_to_another_format_and_back_story.test.md#story-take-mockup-to-claude-design-canvas-and-back) <!-- id:st-xtmqp5 -->
-
-Observed: a mockup goes to a Claude Design canvas and back, a canvas missing a screen's prototype page is refused, and a published canvas and a screen people ported are left as they are. Split from Take Artifact To Another Format And Back on 2026-11-24.
-
-#### (S) Agent --> [Take View Code To Another Language And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-ux-artifacts-to-other-formats-and-back/take_ux_map_to_another_format_and_back_story.test.md#story-take-view-code-to-another-language-and-back) <!-- id:st-r4fovi -->
-
-Observed: the front-end code fidelity starts in a format it writes, a view renders between TypeScript and JavaScript both ways onto the file a person wrote into, losing nothing, and a render that cannot hold the view, or between a view and a UX map, is refused. Split from Take Artifact To Another Format And Back on 2026-11-24.
-
-## (E) Check Artifacts Against Rules <!-- id:ep-xujzey -->
-
-### (S) Agent --> [Validate Artifact Against Rules](../story_tests/deliver-work-with-context-guidance/check-artifacts-against-rules/check_artifacts_against_rules_story.test.md#story-validate-artifact-against-rules) <!-- id:st-dsc1xs -->
-
-Observed: `/validate` runs the practice's graph rules over the files and judges every rule Pass or Fail without editing, then saves the report, which the board and chat bar read (`actions/validate`).
-
-### (S) Agent --> [Read Validated Files As Their Practice Writes Them](../story_tests/deliver-work-with-context-guidance/check-artifacts-against-rules/check_artifacts_against_rules_story.test.md#story-read-validated-files-as-their-practice-writes-them) <!-- id:st-vm6fob -->
-
-Observed (exploratory-testing round 3, defects r3-rivet-10, r3-sparky-10, r3-sparky-04): validate reads each file as its practice writes it: a spec's describes however it quotes them, a story test validated alone at the place its story map gives it, and a markdown scenarios file's examples without asking for an examples file. Split from Validate Artifact Against Rules on 2026-11-24.
-
-### (S) Agent --> Satisfy Violations Until Clean <!-- id:st-u622ly -->
-
-Observed: `/satisfy` validates, fixes every reported violation in the artifact, and validates again until it passes (`actions/satisfy`).
-
-### (S) Agent --> Repair Guidance Behind Violation <!-- id:st-abwddz -->
-
-Intended (increment 5, Repair Guidance From Mistakes; the person, 2026-11-11: not built yet): `/repair` fixes why the practice produced the violation, in its context, example, template or scanner, rather than the artifact alone, and waits for approval (`actions/improvement`).
-
-### (S) Agent --> Improve Guidance From Mistake <!-- id:st-vrpo57 -->
-
-Intended (increment 5, Repair Guidance From Mistakes; the person, 2026-11-11: not built yet): `/improve` logs the mistake and the correction, runs repair, and captures a regression example so the same failure does not come back (`catalog/workflow.md` Scenario 4).
-
-### (S) Agent --> Add Rule From Failed Example <!-- id:st-y1xo0a -->
-
-Intended (increment 5, Repair Guidance From Mistakes; the person, 2026-11-11: not built yet): validate adds a named rule from an example that failed, so the next validation catches the same mistake (`actions/validate` purpose).
-
-### (S) Agent --> Check A Class's Members Are Gathered By Concept <!-- id:st-hgosw3 -->
-
-Requested (2026-12-02, (group-members-by-concept-in-the-knowledge-graph, Discovery decision in `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md`)): a Clean Engineering model rule, working name `gather-members-by-concept`: the graph finds a class with exactly one concept heading and a concept with no members; a judge checks each concept's name against the class's responsibility bullets. Today grouping by concept is guidance only (`clean_engineering.md`, model Guidance).
-
-## (E) Deliver Work With Overlays <!-- id:ep-7vcaxr -->
-
-An overlay is guidance laid on top of the practices rather than a practice of its own. Today every overlay is a stack pattern under `cdd_guidance/patterns/`, such as lern_domain_driven, registered with `PatternOverlays` (`harness/graph/pattern_overlays.py`): it holds `practices/<practice>/` folders whose schema and rules the graph adds, and shared rules that Generate and Validate add on top of the practices' rules. The person asked on 2026-11-14 for overlays in general, such as a TDD overlay that adds one common test-first guideline to Clean Engineering `code`, Stories `acceptance_tests` and BDD `development`, at those fidelities only. Today that testing advice is spread over `cdd_guidance/practices/clean_engineering/rules/testing-approach.md` (the test shape ladder, not installed), `cdd_guidance/rules/test-timing.md`, `cdd_guidance/references/language-tools.md`, and red-green-refactor and boundary-stub rules restated in `bdd.md` and `stories.md` (session tdd-practice).
-
-### (S) Person --> [Select Pattern Overlays For Session](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/deliver_work_with_overlays_story.test.md#story-select-pattern-overlays-for-session) <!-- id:st-ty5z4s -->
-
-Observed: an action run with an `overlays=` word, such as `overlays=lern_domain_driven,mern_domain_driven`, chooses those overlays on the session first, and the session keeps them in its `session.json`; a word with nothing after it clears them (`guidance_actions.py` `GuidanceCommand.from_guidance`, `ticket.choose_overlays`). Requested (2026-11-14, "select pattern overlay(s) for session"): one or more overlays chosen for the session, whatever kind of overlay each is. The chat bar's + button is Choose Graph Overlays in Move Work Forward From Chat Bar.
-
-### (S:system) CDD Server --> [Decorate Practice Fidelity With Overlay Guidance](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/deliver_work_with_overlays_story.test.md#story-decorate-practice-fidelity-with-overlay-guidance) <!-- id:st-ktwtb7 -->
-
-Requested (2026-11-14, "decorate guidelines with overlay guideline (eg TDD is added to CE, Stories, BDD at right fidelities)"): an overlay names the practices and fidelities its guidance decorates, such as a TDD overlay on Clean Engineering `code`, Stories `acceptance_tests` and BDD `development`, and adds its guidance and rules to those fidelities and no others. Observed today: a pattern decorates a practice only through its `practices/<practice>/model` schema and `rules` folders, which the graph reads (`GraphOverlay`, `pattern_overlays.py`); its shared rules are not tied to any fidelity.
-
-### (S) Agent --> [Inject Overlay Guidance Into Fidelity Instructions](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/deliver_work_with_overlays_story.test.md#story-inject-overlay-guidance-into-fidelity-instructions) <!-- id:st-1bgd7b -->
-
-Requested (2026-11-14, "inject overlay guidance"): loading a fidelity's instructions, through its skill or MCP tool, includes the guidance of each chosen overlay that decorates that fidelity, so the agent follows it while it writes, not only when Generate or Validate runs. Observed today: the fidelity instructions hold the practice's words only, and the hook that injects rules after an action (`GuidanceAction.inject_rules`) injects the listed guidance's rules, not an overlay's.
-
-### (S) Agent --> [Generate With Overlay Rules](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/deliver_work_with_overlays_story.test.md#story-generate-with-overlay-rules) <!-- id:st-0iyg12 -->
-
-Observed: Generate adds each chosen overlay's shared rules on top of the practices' rules, under `## Pattern overlay: {name}` (`cdd_guidance/actions/generate/generate.py`, `SessionBrief.overlay_rules`). Requested (2026-11-14, "generate with overlay rules"): only the overlays that decorate the fidelity being generated add their rules.
-
-### (S) Agent --> [Validate With Overlay Rules](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/deliver_work_with_overlays_story.test.md#story-validate-with-overlay-rules) <!-- id:st-4rz5dg -->
-
-Observed: Validate judges the work against the overlaid patterns' shared rules too, for content paths name the patterns the work was generated with, and the graph adds each overlay's rules to the node types it names (`cdd_guidance/actions/validate/validate.py`, `practice_rules_registry.py` `pattern_rules_for_practice`). Requested (2026-11-14, "validate with overlay rules"): only the overlays that decorate the fidelity being validated are judged.
-
-## (E) Inject Guidance Into Chat Lifecycle <!-- id:ep-6ly7qs -->
-
-Hooks run Python at named Cursor events, so CDD can act at key moments of a chat without anyone calling a tool. Cursor starts `harness/hooks/hook_daemon.py` for each event, which runs every enabled hook for that event and returns one merged answer. The Claude install registers no hooks; in Claude Code, the cdd-board mod does this work (Move Work Forward From Chat Bar).
-
-### (S) Cursor --> Start CDD Server On Session Start <!-- id:st-0lcdvb -->
-
-Observed: `Installer.ensure_mcp_server_on_session_start` and `ensure_mcp_server_after_agent_response` (`harness/installation/installer.py`) start the one cdd server when none answers, because Cursor and VS Code can connect to it but cannot start it.
-
-### (S) Cursor --> Inject Action Rules After Action Call <!-- id:st-fe1728 -->
-
-Observed: after a guidance action such as generate or validate returns, `GuidanceAction.inject_rules` on `postToolUse` (`harness/guidance_actions/guidance_actions.py`) adds the rules of the guidance it named to the chat.
-
-### (S) Cursor --> Inject Practice Rules After File Edit <!-- id:st-p04m4a -->
-
-Observed, turned off: after the agent edits a file, `inject_rules` on `postToolUse` (`harness/guidance/rule.py`) adds the practice rules whose globs match that file; `@Hook(..., disabled=True)` keeps it from installing today.
-
-### (S) Cursor --> Announce Running Action In Toast <!-- id:st-7a214u -->
-
-Observed: `PromptNotify.on_pre_tool_use` on `preToolUse` (`tools/prompt_notify/prompt_notify.py`) shows an IDE toast naming the toolset or action about to run.
-
-### (S) Cursor --> Log Prompts And Tool Calls <!-- id:st-tnksqe -->
-
-Observed, turned off: `PromptLog` hooks `beforeSubmitPrompt`, `beforeReadFile`, `preToolUse`, `subagentStart` and `afterAgentResponse` to record what Cursor sends the model; `@Hooks(disabled=True)` keeps it from installing today (`tools/prompt_log/prompt_log.py`).
 
 # (E) Move Work Forward On Session Board <!-- id:ep-lwsoya -->
 
@@ -339,9 +199,19 @@ Observed: a band across the page says the cdd server is not connected and how to
 
 Requested (2026-11-06, as the Chat Bar does): a panel listing MCP host, Tools, Kanban app and Graph app, or what is wrong.
 
+**Partly built** (checked 2026-12-06):
+
+- Built: the board's server band shows a failure headline (`board-page-view.tsx`); the full health panel exists only on the chat bar (`server-health-view.tsx`).
+- Missing: a board panel listing MCP host, Tools, Kanban app and Graph app.
+
 ### (S) Person --> Reconnect CDD Server From Board <!-- id:st-j17bi5 -->
 
 Requested (2026-11-06, as the Chat Bar does): the board retries `cdd` and reads the board again. Built today (checked 2026-11-10): the board reads itself again every 2 s while cdd is down (`board-page-view.tsx:22`) and the board server opens a new session on the next call after a restart (`cdd-connection.ts:125`). Missing: a Reconnect button.
+
+**Partly built** (checked 2026-12-06):
+
+- Built: the board reads itself again while cdd is down, and its server opens a new session after a restart.
+- Missing: a Reconnect button.
 
 ### (S) Person --> Reinstall CDD Tools From Board <!-- id:st-y7fs38 -->
 
@@ -354,6 +224,11 @@ Observed (2026-11-12): Update in the header installs the Kanban app again throug
 ### (S) Person --> Reload Everything With One Button <!-- id:st-85tj0z -->
 
 Intended (`.sessions/_backlog/guard-work-and-recover-fast.md` "restart refresh -> one button reloads plugins mcp everything"): Update also reloads the Claude Code plugins and the cdd server, so one press brings every part to the new code. Built today (checked 2026-11-10): Update pulls the code, pins and restarts the cdd server, reinstalls the cdd-board plugin, rebuilds the page and restarts the board server (`board-update.ts:59-62`). Missing: reloading the plugins in open chats, and reinstalling skills, rules and commands.
+
+**Partly built** (checked 2026-12-06):
+
+- Built: Update pulls the code and restarts the cdd and board servers; the chat bar asks a chat to run `/reload-plugins`.
+- Missing: reloading plugins in every open chat and reinstalling skills, rules and commands from one button.
 
 ## (E) See Work On Session Board <!-- id:ep-my6vxg -->
 
@@ -789,33 +664,9 @@ Observed: Validate sends `/actions-validate`; a validate line counts as done onl
 
 Observed: `Validate` saves `.sessions/<session>/validation-reports/<practice>-<fidelity>-<date>.md` and the graph it checked beside it in `.json`.
 
-#### (S) Person --> [Open Validation Report](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate_fidelity_outputs_on_board_story.test.md#story-open-validation-report) <!-- id:st-opv2dr -->
-
-Observed: `fidelity-progress.report` opens the latest report in a side panel.
-
-#### (S) Person --> [Fix Report Violations](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate_fidelity_outputs_on_board_story.test.md#story-fix-report-violations) <!-- id:st-tu5l3v -->
-
-Observed: Fix sends the chat the rule, the error at its file and line, and the content that failed; Fix all sends every violation of the rule in one message.
-
-#### (S) Person --> [Accept Report Violation](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate_fidelity_outputs_on_board_story.test.md#story-accept-report-violation) <!-- id:st-y9g849 -->
-
-Requested (2026-11-21, "we need a way to accept violations so we dont see them again if we click accept; a simple violations accepted json which match acceptances to node id; ignore these exact same on subsequent passes"). Built (2026-11-21): Accept beside Fix and False on the board's report keeps the acceptance in the project's `.context/violations-accepted.json` by the violation's rule, the id of its node and its message (`space/session/validation/accepted_violations.py` *AcceptedViolations*); that violation is left out of every later report, count and validation while it stays the same, and Take back shows it again. The Files app and the Graph app still mark an accepted violation.
-
-#### (S) Person --> [Comment On Report Violation](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate_fidelity_outputs_on_board_story.test.md#story-comment-on-report-violation) <!-- id:st-8bx29q -->
-
-Requested (2026-12-01; corrected the same day to work as the Files app does): a right-click on a violation of the board's report offers Add comment, which sends the person's comment to the chat with the violation and its context: the rule, the fidelity, the report, the file and line with the content that failed, and the session. The comment box is the one the Files app comments on lines with (shared from `harness/chat/app/comment-box/`), and the comment is kept in the ticket's session with the file comments (`file-comments.add_about`), so it is sent, queued, edited and cleared as they are.
-
 #### (S) Board App --> [Display Violations Band](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate_fidelity_outputs_on_board_story.test.md#story-display-violations-band) <!-- id:st-udj91m -->
 
 Observed: the band shows the active ticket's violations, only when it has some, and sends them to satisfy.
-
-#### (S) Board App --> Display Report Without Header Noise <!-- id:st-5efzy6 -->
-
-Observed (checked 2026-11-10; commits 93eb442e7, e502c9963): the raw report text shows only when the report has no saved graph and no rules could be read from it; otherwise the panel opens on the rules (`report-panel-view.tsx:48-61`). Was: Intended (`.sessions/_backlog/review-work-in-board-files.md` "kill weird MD area at top of violation report"): the report panel opens on the findings, without the markdown block that sits above them today.
-
-#### (S) Board App --> Display Report Errors In Code Fences <!-- id:st-5ibye0 -->
-
-Observed (checked 2026-11-10): each violation that names a file and line shows a block of source lines headed by its location, with the failing line marked (`report-rule-view.tsx:10-43`, `harness/graph/violation.py:128-164`); a violation with no file and line shows only its message. Was: Intended (`.sessions/_backlog/review-work-in-board-files.md` "violation report not showing code fences for errors"): each error's content shows in a code fence.
 
 ### (E) Review Fidelity Outputs On Board <!-- id:ep-x9xck6 -->
 
@@ -846,18 +697,6 @@ Intended (`.sessions/_backlog/review-work-in-board-files.md` "session informatio
 #### (S) Person --> [Open Story UI On Ticket Scope](../story_tests/move-work-forward-on-session-board/integrate-practice-content-editor-apps-on-board/integrate_practice_content_editor_apps_on_board_story.test.md#story-open-story-ui-on-ticket-scope) <!-- id:st-cszqbp -->
 
 Requested (2026-11-06, "board --> story ui for ticket's scope"): the board opens the Story UI editor on the part of the story map the ticket covers, from its session folder. Also Intended (`.sessions/_backlog/integrate-practice-content-editor-apps.md` "view story map / ux design canvas for a session"). Requested (2026-11-12): a small editor widget on the ticket's Stories story-map row opens it.
-
-#### (S) Person --> Filter Graph To Ticket Scope <!-- id:st-dpi1fp -->
-
-Requested (2026-11-06, "filter to scope of ticket"): opening the Graph app from the board or the chat bar loads only the ticket's session folders. Also Intended (`.sessions/_backlog/integrate-practice-content-editor-apps.md` "view knowledge graph from here"). Requested (2026-11-12): a graph widget on the ticket, beside its folder and file icons, opens the graph on the ticket's scope.
-
-#### (S) Person --> Filter Graph To Ticket Practices <!-- id:st-qtkvse -->
-
-Requested (2026-11-06, "practices loaded for ticket / board"): the Graph app opens with its practice filter set to the practices the ticket has turned on, or every practice on the board when opened from the board header.
-
-#### (S) Graph App --> Show Board's Active Ticket In Graph <!-- id:st-mg5ujz -->
-
-Requested (2026-11-06, non-functional): the Graph app runs on the same app server and instance as the board's state, so the graph and the board share one state for the active ticket. The repeatable behaviour: the Graph app shows the ticket the board has active, from the board's own state.
 
 #### (S) Board App --> Show Agent's Ticket Changes On Board <!-- id:st-2q0sgu -->
 
@@ -913,6 +752,11 @@ Observed: pressing the Kanban app or the Graph app on the server health panel op
 
 Observed: an app opened from the chat bar names the checkout the chat works in, so a ticket's worktree is answered by the dev lane and the main checkout by the stable lane; the Kanban app opens with the chat's ticket selected and the Graph app on the chat's session path (`health/open-app-client.ts`). Split from Open App From Health Panel on 2026-11-24.
 
+**Partly built** (checked 2026-12-06):
+
+- Built: the app opens from the chat bar (`app-client.ts`).
+- Missing: opening it on the chat's own ticket, session and lane is not confirmed.
+
 #### (S) Chat Bar --> [Say Why App Did Not Open](../story_tests/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/check_cdd_server_and_apps_in_chat_bar_story.test.md#story-say-why-app-did-not-open) <!-- id:st-a49ic9 -->
 
 Observed: when the Graph app's start script fails, the chat has no browser pane, or the app's page does not load in the pane, nothing opens elsewhere and the Person is told why, naming the failing script and its log or in the pane's own words (`health/open-app-client.ts`). Split from Open App From Health Panel on 2026-11-24.
@@ -920,6 +764,11 @@ Observed: when the Graph app's start script fails, the chat has no browser pane,
 #### (S) Person --> Restart Parts From Chat Bar <!-- id:st-lniapt -->
 
 Intended (`.sessions/_backlog/guard-work-and-recover-fast.md` "restart buttons not on panel"): the restart controls sit on the chat bar itself, not only inside the server health panel.
+
+**Partly built** (checked 2026-12-06):
+
+- Built: the chat bar restarts the cdd server.
+- Missing: restart buttons for the other parts, on the chat bar itself.
 
 ### (E) Keep CDD Version Current In Chat Bar <!-- id:ep-vebhdj -->
 
@@ -993,6 +842,11 @@ Requested (2026-11-25, the person: "Add a section to the session choices for bac
 
 Requested (2026-11-25, the person: "If a backlog ticket is started, that is identical to moving a ticket out of the backlog ... the parent or the child can be started"): a start on a Backlog item in the session list goes down the board's own path out of the Backlog (`root-choice-client.ts` `start`: `backlog-item.start` on the folder chosen, then `ticket.activate`, then a chat started in the ticket's worktree), the folder being the one chosen beside the new session's name, or the whole repository; a parent starts with its children as its child tickets (`BacklogItem.start`), and a child starts alone, its parent staying in the Backlog.
 
+**Partly built** (checked 2026-12-06):
+
+- Built: the session list shows backlog items, and the server has `backlog-item.start`.
+- Missing: a start control on the list's items, with a test.
+
 ### (S) Person --> Close Session From Chat Bar <!-- id:st-guj8gt -->
 
 Observed: the ✕ icon opens a dialog saying the session's work is committed and pushed first when it has a branch, then Close session calls `ticket.close` (`session-dialogs-view.tsx` `CloseView`).
@@ -1043,9 +897,19 @@ From the chat bar's own map, folded in 2026-11-16. Mirrors Choose Action And For
 
 Requested (2026-11-06, as the CDD Kanban does): the chat bar moves the session back a stage through `ticket.move_previous`.
 
+**Partly built** (checked 2026-12-06):
+
+- Built: the server moves a ticket back (`Ticket.move_previous`, specs in `kanban_tools_spec.py`).
+- Missing: a back control on the chat bar, which calls only `ticket.move_next`.
+
 ### (S) Person --> Mark Session Done In Stage <!-- id:st-ymers1 -->
 
 Requested (2026-11-06, as the CDD Kanban does): the chat bar marks the active session Done in its stage and back to In progress.
+
+**Partly built** (checked 2026-12-06):
+
+- Built: the server marks a ticket done in its stage; the chat bar reads `is_done`.
+- Missing: a mark-done toggle on the chat bar.
 
 ### (S) Person --> Open Fidelity Help <!-- id:st-z0dna8 -->
 
@@ -1062,6 +926,11 @@ Requested (2026-11-06, as the CDD Kanban does): the chat bar turns the active se
 ### (S) Person --> Choose Session Folders From Chat Bar <!-- id:st-0jdfil -->
 
 Requested (2026-11-10, "new session or session where folders aren't set on switch --> probably one dialog box, eg expand above chat bar"): when the chat bar creates a session that does not come from a backlog item, or switches to a session whose workpath and practice roots are not set, one dialog opens above the chat bar to choose the workpath and each practice's root, as the board's Choose Where A Backlog Item Works and Choose Session And Practice Roots do.
+
+**Partly built** (checked 2026-12-06):
+
+- Built: the server sets the workpath and practice roots (`session.set_up_roots`, `session.choose_workpath`); the chat bar reads the workpath.
+- Missing: a chat bar dialog to choose them.
 
 ### (S:system) Ticket --> [List Available Patterns](../story_tests/move-work-forward-from-chat-bar/choose-session-practices-and-overlays-in-chat-bar/choose_session_practices_and_overlays_in_chat_bar_story.test.md#story-list-available-patterns) <!-- id:st-6few8s -->
 
@@ -1111,7 +980,6 @@ Observed: `Generate` and `Session.fidelity_outputs` take the outputs the fidelit
 
 Observed: pressing the button on validate, render, iterate, sketch or document puts `/actions-<action> <guidance>` in the prompt box for the person to send (`fidelity-client.ts` `runAction`).
 
-
 #### (S) Person --> [Apply Chosen Overlays To Fidelity Action](../story_tests/move-work-forward-from-chat-bar/generate-fidelity-outputs-in-chat-bar/generate_fidelity_outputs_in_chat_bar_story.test.md#story-apply-chosen-overlays-to-fidelity-action) <!-- id:st-r4a2ap -->
 
 Requested (2026-11-11, "doesnt result in LERN being passed in as a param? shouldnt it?"): the command the action button puts in the prompt names the session's chosen overlays in an `overlays=` word beside `format=` (`overlay-choices-client.ts` `overlayArgumentOf`); an action run with that word chooses those overlays on the session first (`WorkList.take`), and Generate adds each overlay's shared rules on top of the practices' rules (`Generate._overlay_rules`).
@@ -1129,6 +997,11 @@ Observed (chat-ui story map, View Fidelity Files): pressing a fidelity's red vio
 
 Requested (2026-11-06, as the CDD Kanban does): the chat bar sends Fix and Fix all for the report it opens.
 
+**Partly built** (checked 2026-12-06):
+
+- Built: the chat bar opens a violation report (`openReport`); the server writes fix prompts (`session.graph_fix_prompt`, `file-comments.fix`).
+- Missing: Fix and Fix All buttons on the chat bar.
+
 ### (E) Integrate Practice Content Editor Apps In Chat Bar <!-- id:ep-9gilgf -->
 
 #### (S) Person --> Open Editor App From App Status Row <!-- id:st-04mcld -->
@@ -1139,29 +1012,13 @@ Requested (2026-11-06, "chat band -> story UI side panel"; 2026-11-12, "same but
 
 Requested (2026-11-12): the file viewer shows a story-map editor tile for every Stories file, which opens that file in the Story UI editor on the active session's story map.
 
-#### (S) Graph App --> Load Session Folders In Graph <!-- id:st-3dtn7t -->
-
-Requested (2026-11-12, "same but for KG"): the Graph app opened from the chat bar loads the folders the session's practice roots name.
-
-#### (S) Graph App --> Follow Last Activated Session <!-- id:st-qab3an -->
-
-Requested (2026-11-12, "same but for KG"): the open Graph app follows the session activated last.
-
 #### (S) Person --> [Invoke Claude Design Story Explorer From Chat Bar](../story_tests/move-work-forward-from-chat-bar/integrate-practice-content-editor-apps-in-chat-bar/integrate_practice_content_editor_apps_in_chat_bar_story.test.md#story-invoke-claude-design-story-explorer-from-chat-bar) <!-- id:st-ysi68n -->
 
 Intended (requested on 2026-11-06, as the CDD Kanban): the chat bar opens the Claude Design story explorer the design canvas draws today (`explorer.dc.html`) on the active session's story map and screens. Requested (2026-11-12, for now): the file viewer has a link that opens the design view attached to the session.
 
-#### (S) Story UI App --> Show Board's Active Ticket In Story UI <!-- id:st-p8fngy -->
-
-Requested (2026-11-06, non-functional): the Story UI app runs on the same app server and instance as the board's state, so the story map, the explorer and the board share one state for the active ticket. Requested (2026-11-12): built with the cdd_architecture and lern_domain_driven patterns. The repeatable behaviour: the board's server serves the Story UI editor, which shows the ticket activated on the board.
-
 #### (S) Person --> [Open UX Design In Claude Design](../story_tests/move-work-forward-from-chat-bar/integrate-practice-content-editor-apps-in-chat-bar/integrate_practice_content_editor_apps_in_chat_bar_story.test.md#story-open-ux-design-in-claude-design) <!-- id:st-wuslct -->
 
 Intended (`.sessions/_backlog/fully-integrated-app-flow.md` "claude design integration with ux tool"): the UX practice's design opens in Claude Design from the chat.
-
-#### (S) Person --> [Trace Story Through Artifacts](../story_tests/move-work-forward-from-chat-bar/integrate-practice-content-editor-apps-in-chat-bar/integrate_practice_content_editor_apps_in_chat_bar_story.test.md#story-trace-story-through-artifacts) <!-- id:st-jfr48f -->
-
-Intended (`.sessions/_backlog/integrate-practice-content-editor-apps.md` "Trace pane"): picking a story shows its scenarios, tests and code from `harness/graph`, with the domain, class and bounded-context diagrams. Built today (checked 2026-11-10): the Graph app folds story, scenario and step and shows a step's invokes, observes and demonstrates with its source (`harness/graph/app/app.test.tsx:429,746`). Missing: one trace view of a picked story's scenarios, tests and code, and the diagrams.
 
 ### (E) [Edit Story Map Files In Story UI](../story_tests/move-work-forward-from-chat-bar/edit-story-map-files-in-story-ui/edit_story_map_files_in_story_ui_story.test.md) <!-- id:ep-v39w37 -->
 
@@ -1175,13 +1032,28 @@ Requested (2026-11-06, non-functional): the Story UI app reaches the CDD domain 
 
 Requested (2026-11-12, `harness/.context/grill-answers.md`): a story's, an epic's and a sub-epic's description is the paragraph under its heading and is edited there, and increments are edited through the story map and kept in its thin slice, every other line staying as written. Split from Refactor Story UI App To Web Domain Access on 2026-11-24.
 
+**Partly built** (checked 2026-12-06):
+
+- Built: the server tools (`story-map.edit_description`, `increment.*`, `epic.*`) and the Story UI's increment editing.
+- Missing: description editing traced end to end in the Story UI's specs.
+
 #### (S) Person --> [Edit Scenario Files Through Story Model](../story_tests/move-work-forward-from-chat-bar/edit-story-map-files-in-story-ui/edit_story_map_files_in_story_ui_story.test.md#story-edit-scenario-files-through-story-model) <!-- id:st-sjtiey -->
 
 Requested (2026-11-12, `harness/.context/grill-answers.md`): a scenario file is edited in the Story UI editor through the story model, and an example's cell is written back in its row, an example keeping the place its table gives it. Split from Refactor Story UI App To Web Domain Access on 2026-11-24.
 
+**Partly built** (checked 2026-12-06):
+
+- Built: the server tools `scenario.*`, `step.*` and `example.*`, called from the Story UI.
+- Missing: an end-to-end check that an edit lands in the scenarios file.
+
 #### (S) Story UI App --> [Link Story To Its Acceptance Tests](../story_tests/move-work-forward-from-chat-bar/edit-story-map-files-in-story-ui/edit_story_map_files_in_story_ui_story.test.md#story-link-story-to-its-acceptance-tests) <!-- id:st-dzmlsg -->
 
 Decided (2026-11-12, `harness/.context/grill-answers.md`): a story's acceptance tests are links that open in the file viewer of the chat that opened the editor, never edited; an editor no chat opened names the file and says where to read it. Split from Refactor Story UI App To Web Domain Access on 2026-11-24.
+
+**Partly built** (checked 2026-12-06):
+
+- Built: the Story UI shows a story's acceptance tests.
+- Missing: opening the test in the chat's file viewer is not confirmed.
 
 ### (E) Capture Session Knowledge <!-- id:ep-303uje -->
 
@@ -1355,6 +1227,11 @@ Built (2026-11-17), not seen (the person: "i want to add steps sometimes ... 2/5
 
 Built (2026-11-17), not seen (commit 3d19477a7, the person: a step has all of a card's buttons): ↵ on a step sends that step of its prompt to the chat at once, as "Take step 2 of prompt [a] on the queue now: …", and its prompt becomes the one being worked (`sendStepNow`).
 
+**Partly built** (checked 2026-12-06):
+
+- Built: a whole prompt is sent now (`send_to_chat`), and steps are moved on (`step_on`).
+- Missing: sending a single step now.
+
 ### (S) Person --> [Move Step Pointer](../story_tests/queue-prompts-for-later/nest-prompt-steps-in-queue/nest_prompt_steps_in_queue_story.test.md#story-move-step-pointer) <!-- id:st-fx2qe4 -->
 
 Built (2026-11-17, commit c2cff7454): a card's open steps have a pointer of their own at the left of the first step not done (`QueuedPrompt.step_pointer`, which the server answers). ▲ works the done step above it again and puts every step after it back to not started (`prompt-queue.step_back`); ▼ marks its step done and starts the next (`prompt-queue.step_on`). A step's ↑, ↓ and ✕ each call one tool too (`prompt-queue.move_step`, `prompt-queue.remove_step`), so the mod and the agent follow the server's one rule.
@@ -1415,6 +1292,11 @@ Built (2026-11-24, commit b123d6925; `register.test.tsx` "a sub-agent started fo
 
 Removed for now (2026-11-17, the person: "remove the edit bot name button for now, its distracting"); the robot shows its name only. Was built, not seen (the person: "allow naming, its fun!"): ✎ beside a robot's name renames it from the prompt box's draft, gives each of its cards the new name (`renameAgent`, `prompt-queue.assign`) and empties the box; the sub-agent starts with that name in its description.
 
+**Partly built** (checked 2026-12-06):
+
+- Built: a robot's theme is named (`set_theme`).
+- Missing: renaming the robot itself.
+
 ### (S) Person --> [Collapse Robot Queue](../story_tests/queue-prompts-for-later/share-queue-among-robots/share_queue_among_robots_story.test.md#story-collapse-robot-queue) <!-- id:st-ul09br -->
 
 Built (2026-11-17, commits 3320efd56, 8594772f9): pressing a robot collapses its queue to the robot alone, showing under it how many of its items are done, such as 3/5, and the other robots' queues widen to take the room; pressing it again expands it (`toggleCollapsedAgent`).
@@ -1425,7 +1307,423 @@ Built (2026-11-24, commit b123d6925; `register.test.tsx` "pressing a closed robo
 
 Built (2026-11-26, commit 019bbd4a4), not seen: the person selects cards in the queue band, done or not, and sends them to another chat picked from the list of chats (`prompt-queue.send_to_chat`); the other chat files each under its robot or on its own main queue, and the sent cards leave this queue, a copy kept in the queue archive. Hardened (2026-11-26, exploratory-testing defects rivet-1, 4, 5): the cards leave this queue before the message is sent and come back if the send fails, a card of several lines reads as one card, and a robot's theme goes with it whatever its spelling.
 
-# (E) Review Generated Work In File Viewer <!-- id:ep-cetvsv -->
+# (E) Deliver Work With Context Guidance <!-- id:ep-02mja7 -->
+
+A practice is a lens on the work (Stories, DDD, UX, Clean Engineering, BDD), a fidelity is how deep that lens goes, and an action is what you do with it. A person composes the three into one command; the agent loads that practice's guidance at that fidelity and uses it to turn source material into context, shape the solution, produce the formal artifacts, and check them against the same rules. Sources: `catalog/workflow.md`, `cdd_guidance/actions/.context/module-context.md`, `.context/cdd-approach.md`.
+
+## (E) Invoke Guidance Through Slash Commands <!-- id:ep-usaauu -->
+
+### (S) Person --> Compose Practice Action Fidelity Command <!-- id:st-4mrw1y -->
+
+Observed: `/{practice} /{action} /{fidelity}`, such as `/stories /sketch /discovery`, or the fidelity's own skill such as `/practices-stories-stories-story-map` (`catalog/workflow.md` "How to use them").
+
+### (S) Agent --> Load Practice Fidelity Instructions <!-- id:st-u983p4 -->
+
+Observed: the skill or MCP tool returns the practice's overview and guidance, its shared rules, the fidelity's rules, template and examples, all read from the markdown kept beside the practice's class, so a practice is one class plus the words the agent follows (`harness/.context/module-context.md`; `harness/markdown`).
+
+### (S) Agent --> [Call CDD Tool Through MCP](../story_tests/deliver-work-with-context-guidance/invoke-guidance-through-slash-commands/invoke_guidance_through_slash_commands_story.test.md#story-call-cdd-tool-through-mcp) <!-- id:st-8umkh7 -->
+
+Observed: a skill or slash command that says "Use MCP tool" runs that operation on the cdd server, and a failed call stops the work and says what failed rather than falling back to a shell (`.claude/rules/mcp-fail-loud.md`). Observed (2026-11-23, commit b609c986e, `harness/mcp/tool_calls.py`): a call still running at its time limit keeps running and its caller is told so; the same call made again, however late, is answered with that run's result or its failure, never "still running" again (`harness/mcp/tool_calls_spec.py`).
+
+### (S) Agent --> Guide Output With Matching Rules <!-- id:st-2tpv80 -->
+
+Observed: installed rule files steer what the agent writes while it writes: always-apply rules such as `coding.md` on every turn, a practice's shared rules and a fidelity's rules whenever the agent touches a file their `paths` match, such as `stories-story-map.md` for `*story-map*` (`harness/installation/files.py`). Validate later checks the output against the same rules.
+
+## (E) Turn Source Material Into Context <!-- id:ep-5460iw -->
+
+### (S) Agent --> Index Source Into Lens Segments <!-- id:st-rpzr18 -->
+
+Observed: `/partition` splits handbooks, specs or code into an index plus verbatim segments for one practice's lens, and fails a chunk that drops a named entry the index requires (`actions/partition`).
+
+### (S) Agent --> Add Lens To Existing Index <!-- id:st-1tj3yg -->
+
+Observed: partitioning the same source through another practice adds that lens's columns and segments to the existing index; nothing already there is wiped (`catalog/workflow.md` Scenario 1).
+
+### (S) Agent --> [Describe Existing Artifacts](../story_tests/deliver-work-with-context-guidance/turn-source-material-into-context/turn_source_material_into_context_story.test.md#story-describe-existing-artifacts) <!-- id:st-xgvzyk -->
+
+Observed: `/document` records what code, tests or docs already do for the listed guidance, flagging violations without correcting them, so context for an existing system is not an invented design (`actions/document`).
+
+### (S) Agent --> Capture Documents Into Searchable Context <!-- id:st-hx6xfa -->
+
+Observed: `partition.partition` converts a folder of documents to markdown with `context-setup.convert`, partitions them through the practices it is given, and embeds the segments into one index that `context-index.ask` answers from with citations.
+
+### (S) Agent --> Capture Live App Context <!-- id:st-wsai2h -->
+
+Observed: `context-setup.capture_from_live_app` scouts a running web, desktop or API application and saves each page's screenshot and accessibility tree as context.
+
+## (E) Shape The Solution With Context <!-- id:ep-fdikog -->
+
+### (S) Agent --> Grill Plan Against Context <!-- id:st-p3no42 -->
+
+Observed: `/grill` asks one framed question at a time, grounded in files the agent has read, and writes each resolved answer to `grill-answers.md` (`actions/grill_context`).
+
+### (S) Agent --> Sketch Rough Draft <!-- id:st-81hace -->
+
+Observed: `/sketch` grills the open decisions and saves a rough draft to a sketch file after each refinement, so the shape is agreed before the formal artifact exists (`actions/sketch`).
+
+### (S) Agent --> Iterate One Slice At A Time <!-- id:st-a0g0hg -->
+
+Observed: `/iterate` grills, generates one small slice, validates and fixes it, and asks for feedback before the next slice, instead of producing the whole artifact at once (`actions/iterate`).
+
+### (S) Agent --> Record Context Decision <!-- id:st-2phvso -->
+
+Observed: `record-decisions.write_cdr` writes a decision record under the session workpath's `.context/cdr/`, so why the solution took its shape stays with the context.
+
+## (E) Produce Formal Artifacts <!-- id:ep-y61g6m -->
+
+Grouped on 2026-11-24 into four sub-epics, as splitting its stories into stories of seven scenarios or fewer took it past nine: Generate Fidelity Artifacts, Render Artifacts Into Other Formats, Take Practice Artifacts To Other Formats And Back, and Take UX Artifacts To Other Formats And Back.
+
+### (S) Agent --> Fill Scaffold Nodes With AI <!-- id:st-0q11ps -->
+
+### (S) User --> Generate Code From Nodes <!-- id:st-b6xz4g -->
+
+### (S) User --> Generate Documents From Nodes <!-- id:st-9z1prp -->
+
+### (S) User --> Generate Typescript Components From Nodes <!-- id:st-qlel62 -->
+
+### (E) Generate Fidelity Artifacts <!-- id:ep-g6kbrf -->
+
+The agent writes each listed guidance's artifact at its fidelity, from the fidelity before it, and records the test tiers of the modules it writes tests for. Grouped on 2026-11-24 from Produce Formal Artifacts.
+
+#### (S) Agent --> [Generate Fidelity Artifact](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/generate-fidelity-artifacts/generate_fidelity_artifacts_story.test.md#story-generate-fidelity-artifact) <!-- id:st-jmvgla -->
+
+Observed: `/generate` writes each listed guidance's artifact at its fidelity, such as a story map, a class model or acceptance tests, into the session workpath's `.context/` or code folder, then validates what it wrote (`actions/generate`).
+
+#### (S) Agent --> Generate From Previous Fidelity <!-- id:st-jtwvdd -->
+
+Observed: generating a fidelity reads the artifact of the fidelity before it, such as scenarios from the story map, and when the two use different formats the earlier one is rendered into the new format first (`Ticket.generate_commands`; `catalog/workflow.md` Scenario 1).
+
+#### (S) Agent --> Generate Several Practices In One Command <!-- id:st-gz8b3c -->
+
+Observed: one action with several guidance names produces every practice's artifact at the same depth, such as Stories, Clean Engineering, UX and DDD at specification (`catalog/workflow.md` Scenario 3).
+
+#### (S) Agent --> [Record Test Tiers Of Module](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/generate-fidelity-artifacts/record_test_tiers_of_module_story.test.md#story-record-test-tiers-of-module) <!-- id:st-2w25me -->
+
+Requested (2026-11-22, change 6 of the defect analysis: "the tiers in use are tracked in session.json, for each module", filled by "the appropriate generate or render command"); Built (2026-11-22): a generate or a render at Stories acceptance tests or BDD development records in the session's `session.json` the test tiers of the module it writes tests for, each with its test tool: unit by default, server and web once a test file of that tier is there. Where it cannot tell the module, the tool, or whether the module needs the server or web tier, its reply asks the agent to decide and record it with `session.record_test_tier` (`space/session/test_tiers.py`, `cdd_guidance/practices/tdd/module_tiers.py`).
+
+#### (S) Agent --> [Record Decided Test Tier](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/generate-fidelity-artifacts/record_test_tiers_of_module_story.test.md#story-record-decided-test-tier) <!-- id:st-etoqtt -->
+
+Built (2026-11-22): the agent records the tier it decided with `session.record_test_tier`, which refuses a tier that is none of unit, server and web, a tier with no test tool and a record that is wrongly shaped, keeps the tool the agent recorded when a later render looks again, and reports a recorded module whose folder is gone (`space/session/test_tiers.py`). Split from Record Test Tiers Of Module on 2026-11-24.
+
+### (E) Render Artifacts Into Other Formats <!-- id:ep-8l2qs1 -->
+
+The agent turns an artifact already generated into another format on the same guidance and saves it where the fidelity declares it, without losing what a file already there holds. Grouped on 2026-11-24 from Produce Formal Artifacts.
+
+#### (S) Agent --> [Render Artifact Into Another Format](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/render-artifacts-into-other-formats/render_artifacts_into_other_formats_story.test.md#story-render-artifact-into-another-format) <!-- id:st-6a28ca -->
+
+Observed: `/render` turns an artifact already generated into another format on the same guidance, such as a markdown story map into drawio, reading the source's format from its name, and refuses an empty file, a path outside the session's root, and a format the fidelity declares no file in (`actions/render`).
+
+#### (S) Agent --> [Save Rendered Artifact Where Its Fidelity Declares It](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/render-artifacts-into-other-formats/render_artifacts_into_other_formats_story.test.md#story-save-rendered-artifact-where-its-fidelity-declares-it) <!-- id:st-raa2ru -->
+
+Observed (`cdd_guidance/actions/render/render.py`): a render is saved beside its source under the name the fidelity writes that format to, or the source's own name, and a render that saves nothing answers with its content and where the fidelity declares it. Split from Render Artifact Into Another Format on 2026-11-24.
+
+#### (S) Agent --> [Render Story Tests For Each Story](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/render-artifacts-into-other-formats/render_artifacts_into_other_formats_story.test.md#story-render-story-tests-for-each-story) <!-- id:st-bkws19 -->
+
+Observed: a render of scenarios to code saves one story test for each story the named file holds, where the fidelity declares it, importing the step library by its path from the story test's folder, and a folder of story tests renders back to a scenarios file for each story. Split from Render Artifact Into Another Format on 2026-11-24.
+
+#### (S) Agent --> [Render Onto File Already There](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/render-artifacts-into-other-formats/render_artifacts_into_other_formats_story.test.md#story-render-onto-file-already-there) <!-- id:st-mz5hkg -->
+
+Observed: a render onto a story test or a document already there writes the changed scenarios and loses nothing, changes nothing when rendered again, leaves a step library a person changed as it is, and hands what the source no longer holds to the agent to decide. Split from Render Artifact Into Another Format on 2026-11-24.
+
+### (E) Take Practice Artifacts To Other Formats And Back <!-- id:ep-y8ib9t -->
+
+An artifact of Stories, Clean Engineering, BDD or DDD rendered to another format and rendered back keeps what a person wrote. Grouped on 2026-11-24 from Produce Formal Artifacts.
+
+#### (S) Agent --> [Take Artifact To Another Format And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back/take_artifact_to_another_format_and_back_story.test.md#story-take-artifact-to-another-format-and-back) <!-- id:st-2sv8du -->
+
+Observed (2026-11-19, the practices' format adapters under `cdd_guidance/practices/stories/model`, `clean_engineering/model` and `ddd/model`): an artifact rendered to another format and rendered back keeps what a person wrote: a story comes back under the sub-epic its cell names, and the prose a drawing cannot show is kept in the drawing. Split from Render Artifact Into Another Format, whose scenarios say where a render is saved. Intended: the scenarios in the story's file that name the evidence still missing.
+
+#### (S) Agent --> [Take Class Model To Another Format And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back/take_artifact_to_another_format_and_back_story.test.md#story-take-class-model-to-another-format-and-back) <!-- id:st-2z9x9y -->
+
+Observed (`cdd_guidance/practices/clean_engineering/model`): a class model taken through draw.io or code and back gains no relationship nobody wrote, keeps its classes' notes and calls, spells types in the language it is rendered to, and is saved in each module's own file. Split from Take Artifact To Another Format And Back on 2026-11-24.
+
+#### (S) Agent --> [Take Module Cards To Another Format And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back/take_artifact_to_another_format_and_back_story.test.md#story-take-module-cards-to-another-format-and-back) <!-- id:st-lcnt0m -->
+
+Observed: module cards come back from their drawing as the person wrote them, and a modules whiteboard is read back with only the modules a person wrote. Split from Take Artifact To Another Format And Back on 2026-11-24.
+
+#### (S) Agent --> [Take BDD Specs To Another Format And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back/take_artifact_to_another_format_and_back_story.test.md#story-take-bdd-specs-to-another-format-and-back) <!-- id:st-gy42cx -->
+
+Observed (`cdd_guidance/practices/bdd`): a finished spec comes back from another language as it was written, keeping its observations' order, nested states and call graphs; a realization sketch is read and written in the sketch template's notation; and BDD offers only the formats it reads, renders and checks. Split from Take Artifact To Another Format And Back on 2026-11-24.
+
+#### (S) Agent --> [Take Domain Documents To Another Format And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back/take_domain_documents_to_another_format_and_back_story.test.md#story-take-domain-documents-to-another-format-and-back) <!-- id:st-m94z8f -->
+
+Observed (`cdd_guidance/practices/ddd/model`; exploratory-testing defects widget-20, r3-bolt-03): a bounded-context map and a domain model keep every line a person wrote when read and written again, and when a drawing is written back over them or with no markdown beside it; a domain model rendered to code is saved in each aggregate's own file. Its scenarios were written before the story was on the map; it was put on the map on 2026-11-24, with the two scenarios about domain models from Take Artifact To Another Format And Back.
+
+#### (S) Agent --> [Keep Aggregate Links Through Another Format](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-practice-artifacts-to-other-formats-and-back/take_domain_documents_to_another_format_and_back_story.test.md#story-keep-aggregate-links-through-another-format) <!-- id:st-3egbbf -->
+
+Observed: the arrows between aggregates are read back from a domain model's drawing and drawn again from the markdown, an integration whose arrow a person removed is left out, and a bounded context's file names each aggregate as a link to the domain model, keeping what a person wrote. Split from Take Domain Documents To Another Format And Back on 2026-11-24.
+
+### (E) Take UX Artifacts To Other Formats And Back <!-- id:ep-4dmed8 -->
+
+A UX map, a mockup and a view rendered to another format and rendered back keep what a person wrote. Grouped on 2026-11-24 from Produce Formal Artifacts; its scenarios were headed under Take Artifact To Another Format And Back.
+
+#### (S) Agent --> [Take UX Map To Another Format And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-ux-artifacts-to-other-formats-and-back/take_ux_map_to_another_format_and_back_story.test.md#story-take-ux-map-to-another-format-and-back) <!-- id:st-mem811 -->
+
+Observed (`cdd_guidance/practices/ux/model`; exploratory-testing defects r3-gizmo-01, 02): the UX context and the UX map's drawing each keep what the other cannot hold, and a drawing is read back with its stories, domain terms, layouts, areas and kinds of navigation. Split from Take Artifact To Another Format And Back on 2026-11-24.
+
+#### (S) Agent --> [Take Mockup Drawing To Another Format And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-ux-artifacts-to-other-formats-and-back/take_ux_map_to_another_format_and_back_story.test.md#story-take-mockup-drawing-to-another-format-and-back) <!-- id:st-j65tu8 -->
+
+Observed: a mockup's drawing is saved beside its board, shows what each screen and control serves, and is read back with its controls in their own regions. Split from Take Artifact To Another Format And Back on 2026-11-24.
+
+#### (S) Agent --> [Take Mockup To Claude Whiteboard And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-ux-artifacts-to-other-formats-and-back/take_ux_map_to_another_format_and_back_story.test.md#story-take-mockup-to-claude-whiteboard-and-back) <!-- id:st-7xnnq7 -->
+
+Observed: a mockup's board shows what each screen and control serves and is read back with it, reading a control where a person moved its card and keeping where a person put a screen. Split from Take Artifact To Another Format And Back on 2026-11-24.
+
+#### (S) Agent --> [Take Mockup To Claude Design Canvas And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-ux-artifacts-to-other-formats-and-back/take_ux_map_to_another_format_and_back_story.test.md#story-take-mockup-to-claude-design-canvas-and-back) <!-- id:st-xtmqp5 -->
+
+Observed: a mockup goes to a Claude Design canvas and back, a canvas missing a screen's prototype page is refused, and a published canvas and a screen people ported are left as they are. Split from Take Artifact To Another Format And Back on 2026-11-24.
+
+#### (S) Agent --> [Take View Code To Another Language And Back](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/take-ux-artifacts-to-other-formats-and-back/take_ux_map_to_another_format_and_back_story.test.md#story-take-view-code-to-another-language-and-back) <!-- id:st-r4fovi -->
+
+Observed: the front-end code fidelity starts in a format it writes, a view renders between TypeScript and JavaScript both ways onto the file a person wrote into, losing nothing, and a render that cannot hold the view, or between a view and a UX map, is refused. Split from Take Artifact To Another Format And Back on 2026-11-24.
+
+## (E) Check Artifacts Against Rules <!-- id:ep-xujzey -->
+
+### (S) Agent --> [Validate Artifact Against Rules](../story_tests/deliver-work-with-context-guidance/check-artifacts-against-rules/check_artifacts_against_rules_story.test.md#story-validate-artifact-against-rules) <!-- id:st-dsc1xs -->
+
+Observed: `/validate` runs the practice's graph rules over the files and judges every rule Pass or Fail without editing, then saves the report, which the board and chat bar read (`actions/validate`).
+
+### (S) Agent --> [Read Validated Files As Their Practice Writes Them](../story_tests/deliver-work-with-context-guidance/check-artifacts-against-rules/check_artifacts_against_rules_story.test.md#story-read-validated-files-as-their-practice-writes-them) <!-- id:st-vm6fob -->
+
+Observed (exploratory-testing round 3, defects r3-rivet-10, r3-sparky-10, r3-sparky-04): validate reads each file as its practice writes it: a spec's describes however it quotes them, a story test validated alone at the place its story map gives it, and a markdown scenarios file's examples without asking for an examples file. Split from Validate Artifact Against Rules on 2026-11-24.
+
+### (S) Agent --> Satisfy Violations Until Clean <!-- id:st-u622ly -->
+
+Observed: `/satisfy` validates, fixes every reported violation in the artifact, and validates again until it passes (`actions/satisfy`).
+
+### (S) Agent --> Check A Class's Members Are Gathered By Concept <!-- id:st-hgosw3 -->
+
+Requested (2026-12-02, (group-members-by-concept-in-the-knowledge-graph, Discovery decision in `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md`)): a Clean Engineering model rule, working name `gather-members-by-concept`: the graph finds a class with exactly one concept heading and a concept with no members; a judge checks each concept's name against the class's responsibility bullets. Today grouping by concept is guidance only (`clean_engineering.md`, model Guidance).
+
+## (E) Deliver Work With Overlays <!-- id:ep-7vcaxr -->
+
+An overlay is guidance laid on top of the practices rather than a practice of its own. Today every overlay is a stack pattern under `cdd_guidance/patterns/`, such as lern_domain_driven, registered with `PatternOverlays` (`harness/graph/pattern_overlays.py`): it holds `practices/<practice>/` folders whose schema and rules the graph adds, and shared rules that Generate and Validate add on top of the practices' rules. The person asked on 2026-11-14 for overlays in general, such as a TDD overlay that adds one common test-first guideline to Clean Engineering `code`, Stories `acceptance_tests` and BDD `development`, at those fidelities only. Today that testing advice is spread over `cdd_guidance/practices/clean_engineering/rules/testing-approach.md` (the test shape ladder, not installed), `cdd_guidance/rules/test-timing.md`, `cdd_guidance/references/language-tools.md`, and red-green-refactor and boundary-stub rules restated in `bdd.md` and `stories.md` (session tdd-practice).
+
+### (S) Person --> [Select Pattern Overlays For Session](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/deliver_work_with_overlays_story.test.md#story-select-pattern-overlays-for-session) <!-- id:st-ty5z4s -->
+
+Observed: an action run with an `overlays=` word, such as `overlays=lern_domain_driven,mern_domain_driven`, chooses those overlays on the session first, and the session keeps them in its `session.json`; a word with nothing after it clears them (`guidance_actions.py` `GuidanceCommand.from_guidance`, `ticket.choose_overlays`). Requested (2026-11-14, "select pattern overlay(s) for session"): one or more overlays chosen for the session, whatever kind of overlay each is. The chat bar's + button is Choose Graph Overlays in Move Work Forward From Chat Bar.
+
+### (S:system) CDD Server --> [Decorate Practice Fidelity With Overlay Guidance](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/deliver_work_with_overlays_story.test.md#story-decorate-practice-fidelity-with-overlay-guidance) <!-- id:st-ktwtb7 -->
+
+Requested (2026-11-14, "decorate guidelines with overlay guideline (eg TDD is added to CE, Stories, BDD at right fidelities)"): an overlay names the practices and fidelities its guidance decorates, such as a TDD overlay on Clean Engineering `code`, Stories `acceptance_tests` and BDD `development`, and adds its guidance and rules to those fidelities and no others. Observed today: a pattern decorates a practice only through its `practices/<practice>/model` schema and `rules` folders, which the graph reads (`GraphOverlay`, `pattern_overlays.py`); its shared rules are not tied to any fidelity.
+
+### (S) Agent --> [Inject Overlay Guidance Into Fidelity Instructions](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/deliver_work_with_overlays_story.test.md#story-inject-overlay-guidance-into-fidelity-instructions) <!-- id:st-1bgd7b -->
+
+Requested (2026-11-14, "inject overlay guidance"): loading a fidelity's instructions, through its skill or MCP tool, includes the guidance of each chosen overlay that decorates that fidelity, so the agent follows it while it writes, not only when Generate or Validate runs. Observed today: the fidelity instructions hold the practice's words only, and the hook that injects rules after an action (`GuidanceAction.inject_rules`) injects the listed guidance's rules, not an overlay's.
+
+### (S) Agent --> [Generate With Overlay Rules](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/deliver_work_with_overlays_story.test.md#story-generate-with-overlay-rules) <!-- id:st-0iyg12 -->
+
+Observed: Generate adds each chosen overlay's shared rules on top of the practices' rules, under `## Pattern overlay: {name}` (`cdd_guidance/actions/generate/generate.py`, `SessionBrief.overlay_rules`). Requested (2026-11-14, "generate with overlay rules"): only the overlays that decorate the fidelity being generated add their rules.
+
+### (S) Agent --> [Validate With Overlay Rules](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/deliver_work_with_overlays_story.test.md#story-validate-with-overlay-rules) <!-- id:st-4rz5dg -->
+
+Observed: Validate judges the work against the overlaid patterns' shared rules too, for content paths name the patterns the work was generated with, and the graph adds each overlay's rules to the node types it names (`cdd_guidance/actions/validate/validate.py`, `practice_rules_registry.py` `pattern_rules_for_practice`). Requested (2026-11-14, "validate with overlay rules"): only the overlays that decorate the fidelity being validated are judged.
+
+## (E) Inject Guidance Into Chat Lifecycle <!-- id:ep-6ly7qs -->
+
+Hooks run Python at named Cursor events, so CDD can act at key moments of a chat without anyone calling a tool. Cursor starts `harness/hooks/hook_daemon.py` for each event, which runs every enabled hook for that event and returns one merged answer. The Claude install registers no hooks; in Claude Code, the cdd-board mod does this work (Move Work Forward From Chat Bar).
+
+### (S) Cursor --> Start CDD Server On Session Start <!-- id:st-0lcdvb -->
+
+Observed: `Installer.ensure_mcp_server_on_session_start` and `ensure_mcp_server_after_agent_response` (`harness/installation/installer.py`) start the one cdd server when none answers, because Cursor and VS Code can connect to it but cannot start it.
+
+### (S) Cursor --> Inject Action Rules After Action Call <!-- id:st-fe1728 -->
+
+Observed: after a guidance action such as generate or validate returns, `GuidanceAction.inject_rules` on `postToolUse` (`harness/guidance_actions/guidance_actions.py`) adds the rules of the guidance it named to the chat.
+
+### (S) Cursor --> Inject Practice Rules After File Edit <!-- id:st-p04m4a -->
+
+Observed, turned off: after the agent edits a file, `inject_rules` on `postToolUse` (`harness/guidance/rule.py`) adds the practice rules whose globs match that file; `@Hook(..., disabled=True)` keeps it from installing today.
+
+### (S) Cursor --> Announce Running Action In Toast <!-- id:st-7a214u -->
+
+Observed: `PromptNotify.on_pre_tool_use` on `preToolUse` (`tools/prompt_notify/prompt_notify.py`) shows an IDE toast naming the toolset or action about to run.
+
+### (S) Cursor --> Log Prompts And Tool Calls <!-- id:st-tnksqe -->
+
+Observed, turned off: `PromptLog` hooks `beforeSubmitPrompt`, `beforeReadFile`, `preToolUse`, `subagentStart` and `afterAgentResponse` to record what Cursor sends the model; `@Hooks(disabled=True)` keeps it from installing today (`tools/prompt_log/prompt_log.py`).
+
+# (E) Interact With Knowledge Graph Using UI Components <!-- id:ep-8zpnxp -->
+
+## (E) Open Practice, File And Graph Windows <!-- id:ep-eru8wy -->
+
+A person opens a window of each kind: a practice window, a file window or a knowledge graph window. Clicking an edge link in any window opens a new window on the node at the other end (2026-12-06).
+
+### (S) Person --> Render Practice Graph In Practice Explorer <!-- id:st-x0lhgw -->
+
+Replaces the Graph App and Files App trees (2026-12-06): Expand Practice Tree, Follow Relationships Under Node, Expand Practice Tree In Files App, Follow Relationships Under Node In Files App, Switch Files App To Graph View, Read Story Map Into Stories Tree.
+
+### (S) Person --> Link To Other Nodes In Open Practice Explorer <!-- id:st-gvv1yc -->
+
+Replaces the class boxes and the app-specific links (2026-12-06): the Read Classes In Class Boxes stories, Trace Story Through Artifacts, Follow Links From A Context To Its Models, Follow Story Steps To Code, Open Story Test Lines From Graph Nodes.
+
+### (S) Person --> Display Node In Practice Explorer From Explorer Selection <!-- id:st-1bqps8 -->
+
+Replaces See Node Edges And Facts (2026-12-06).
+
+### (S) Person --> Open Node Source <!-- id:st-ordz1r -->
+
+Observed: selecting a node shows its file, lines and text in a read-only editor, numbered from the file's own lines (`graph.py` `Graph.source`, `SourceView.tsx`, `app.test.tsx` "should number a step from its line in the file", `app_smoke_spec.py` "with an operation opened").
+
+### (S) Person --> [Open Several Files From Graph Nodes](../story_tests/review-generated-work-in-file-viewer/open-graph-nodes-in-files-app/open_graph_nodes_in_files_app_story.test.md#story-open-several-files-from-graph-nodes) <!-- id:st-fofrnf -->
+
+Requested (2026-11-15, "except for you're now selecting file(s), eg more than one file opens"): selecting a node in the graph view opens its file in the source view; selecting nodes in more than one file opens each of those files, where the Files app opens one file today and the Graph app shows one node's source.
+
+Built (2026-11-15), not walked: selecting a node opens its file at its lines (`Session.graph_node_ranges`); a node no file's lines hold, such as a package that is a folder or a practice's root, opens each listed file below it, spanning the lines its nodes cover there ("module would show multiple files"); Ctrl, Cmd or Shift with the press selects it beside the others, and each other file opens below the first (`FilesPage.showNodes`).
+
+Changed (2026-11-16): each open file collapses to its name and expands on its own, with Collapse all and Expand all above several (`OpenFiles`).
+
+## (E) Drive Child Windows From A Parent <!-- id:ep-pb3td3 -->
+
+The person names one window as the parent; navigating the parent navigates or filters every child window, whatever kind it is (2026-12-06).
+
+### (S) Person --> Enable Or Disable Synchronization Across UIs <!-- id:st-lvsxbi -->
+
+### (S) Person --> Select Parent UI To Drive Synchronization <!-- id:st-01apm0 -->
+
+Replaces the board and chat bar driving other apps (2026-12-06): Follow Chat Bar Selection In Files App, Filter Graph To Ticket Scope, Filter Graph To Ticket Practices, Show Board's Active Ticket In Graph, Load Session Folders In Graph, Follow Last Activated Session, Show Board's Active Ticket In Story UI.
+
+### (S) Person --> Filter Node Children To Edges From Selected Node In Explorer UI <!-- id:st-otdys9 -->
+
+### (S) Person --> Filter Other Practice Node Children To Items Linked To Parent UI Selected Node <!-- id:st-2g2wjw -->
+
+### (S) Person --> Sync And Filter Across Stories UX And Clean Engineering Practice Views <!-- id:st-8jpvy8 -->
+
+## (E) Filter Every Open Window <!-- id:ep-5ujz6t -->
+
+Filtering is a global function: one choice of fidelity, format and practice applies to every open window (2026-12-06).
+
+### (S) Person --> Filter Fidelity Format And Practice Across All UIs <!-- id:st-jbpppw -->
+
+Replaces the per-app filters (2026-12-06): Filter Files By Format In Files App, Toggle Practice In Files App, Keep Chat Bar Practices In Sync, Show Stages In Files App And Chat Bar, Filter Graph Like The File List, Filter Graph By Node Type And Connector In Files App, and the Graph App filters Filter By Practice, Filter By Node Type, Filter By Connector, Select All Or No Filter Choices.
+
+### (S) Person --> Sync Filters With Practice Explorer And Other Open UIs <!-- id:st-jlji3g -->
+
+## (E) Comment On Any Window <!-- id:ep-znnker -->
+
+Comments are a global function: a comment goes on any node, edge or part of any open window and is sent to the chat (2026-12-06).
+
+### (S) Person --> [Add Comment To Node Or Edge In Any Window](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-add-comment-to-file-selection) <!-- id:st-fpcp4a -->
+
+Was Add Comment To File Selection; replaces Comment On A Story Card and Comment On A Story In Story UI (2026-12-06).
+
+Increment Decoupled And Synchronized UIs (Add Comment To Node Or Edge In Any UI): extends this from a file selection to a node, an edge or any other part of any UI.
+
+Observed (2026-11-14): select lines, right-click, Add comment; Enter adds the comment and sends it, Add keeps it unsent; a marker shows beside the selection's first line (`comment-box-view.tsx`, `file-comments.add`). The menu opened from the keyboard (Shift+F10); a right-click from the browser tool closed it at once, not yet checked by hand.
+
+### (S) Person --> [Edit And Delete Comment On Node Or Edge](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-open-edit-and-delete-file-comment) <!-- id:st-filwwe -->
+
+Increment Decoupled And Synchronized UIs (Edit Comment On Node Or Edge, Delete Comment On Node Or Edge): extends this from a file selection to a node, an edge or any other part of any UI.
+
+Observed (2026-11-14): a press on the marker opens the comment under its lines with its state; Save keeps an edited comment, not sent again; Delete removes it.
+
+### (S) Person --> [Send Comments To Chat As Draft](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-send-file-comments-to-chat) <!-- id:st-f36j3p -->
+
+Increment Decoupled And Synchronized UIs (Send Comments To Chat As Draft): extends this from a file selection to a node, an edge or any other part of any UI.
+
+Observed (2026-11-14): a sent comment lands in the prompt box of the chat that opened the page, with its file, lines and session (`file-comments.send`, a fill); Send all open comments sends every comment not yet sent in one message.
+
+### (S) Chat --> [Mark Comment Processed](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-mark-file-comment-processed) <!-- id:st-wrldrn -->
+
+Built: a sent comment is processed once the chat's turn that worked on it has ended; the page reads the open file again every two seconds while a comment on it is sent (`SENT_REFRESH_MILLISECONDS`).
+
+### (S) Person --> [Clear Processed Comments](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-clear-processed-file-comments) <!-- id:st-y2fzxj -->
+
+Built: Clear processed removes the processed comments and keeps the ones not sent or still sent. Not walked: no comment was processed on 2026-11-14.
+
+### (S) Files App --> [Show Changed File After Comment](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-show-changed-file-after-comment) <!-- id:st-atlvbw -->
+
+Built: when a comment on the open file is processed, the page shows the file as the chat changed it.
+
+### (S) Files App --> [Show AI Changes As Diff](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-show-ai-changes-as-diff) <!-- id:st-rcbyo1 -->
+
+Intended: the page marks what the chat changed in the file, as VS Code and Cursor do (`SessionFile.changes`); the board's panel draws it, the Files app does not yet.
+
+## (E) Review Violations In A Violations Window <!-- id:ep-iyw7a4 -->
+
+The violations report is a window of its own: it lists the violations of what the parent shows and follows the global filter; every other window only marks the nodes that fail (2026-12-06).
+
+### (E) Read Violations In The Violations Window <!-- id:ep-bolr66 -->
+
+#### (S) Person --> [Open Validation Report](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate_fidelity_outputs_on_board_story.test.md#story-open-validation-report) <!-- id:st-opv2dr -->
+
+Observed: `fidelity-progress.report` opens the latest report in a side panel.
+
+#### (S) Board App --> Display Report Without Header Noise <!-- id:st-5efzy6 -->
+
+Observed (checked 2026-11-10; commits 93eb442e7, e502c9963): the raw report text shows only when the report has no saved graph and no rules could be read from it; otherwise the panel opens on the rules (`report-panel-view.tsx:48-61`). Was: Intended (`.sessions/_backlog/review-work-in-board-files.md` "kill weird MD area at top of violation report"): the report panel opens on the findings, without the markdown block that sits above them today.
+
+#### (S) Board App --> Display Report Errors In Code Fences <!-- id:st-5ibye0 -->
+
+Observed (checked 2026-11-10): each violation that names a file and line shows a block of source lines headed by its location, with the failing line marked (`report-rule-view.tsx:10-43`, `harness/graph/violation.py:128-164`); a violation with no file and line shows only its message. Was: Intended (`.sessions/_backlog/review-work-in-board-files.md` "violation report not showing code fences for errors"): each error's content shows in a code fence.
+
+#### (S) Person --> Open Violation In Source <!-- id:st-x02aqa -->
+
+Replaces Open Violation In Files App Source (2026-12-06).
+
+Observed: selecting a violating rule opens the node's source with a banner naming the rule and message and highlights the lines the hit names (`SourceView.tsx`, `graph/graph-selection.ts` `selectionForRule`, `app.test.tsx` "should show the violation banner, highlight the source").
+
+#### (S) Person --> Copy Correct Prompt <!-- id:st-48l2y2 -->
+
+Observed: the Correct button copies a prompt holding the node, file and lines, rule, code excerpt and violation, asking for a test-driven fix (`source/violation-prompt.ts`, `app.test.tsx` "should build a Correct prompt with the rule, excerpt, and violation message").
+
+### (E) Act On Violations In The Violations Window <!-- id:ep-68ms7e -->
+
+#### (S) Person --> [Fix Report Violations](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate_fidelity_outputs_on_board_story.test.md#story-fix-report-violations) <!-- id:st-tu5l3v -->
+
+Observed: Fix sends the chat the rule, the error at its file and line, and the content that failed; Fix all sends every violation of the rule in one message.
+
+#### (S) Person --> [Accept Report Violation](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate_fidelity_outputs_on_board_story.test.md#story-accept-report-violation) <!-- id:st-y9g849 -->
+
+Requested (2026-11-21, "we need a way to accept violations so we dont see them again if we click accept; a simple violations accepted json which match acceptances to node id; ignore these exact same on subsequent passes"). Built (2026-11-21): Accept beside Fix and False on the board's report keeps the acceptance in the project's `.context/violations-accepted.json` by the violation's rule, the id of its node and its message (`space/session/validation/accepted_violations.py` *AcceptedViolations*); that violation is left out of every later report, count and validation while it stays the same, and Take back shows it again. The Files app and the Graph app still mark an accepted violation.
+
+#### (S) Person --> [Comment On Report Violation](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate_fidelity_outputs_on_board_story.test.md#story-comment-on-report-violation) <!-- id:st-8bx29q -->
+
+Requested (2026-12-01; corrected the same day to work as the Files app does): a right-click on a violation of the board's report offers Add comment, which sends the person's comment to the chat with the violation and its context: the rule, the fidelity, the report, the file and line with the content that failed, and the session. The comment box is the one the Files app comments on lines with (shared from `harness/chat/app/comment-box/`), and the comment is kept in the ticket's session with the file comments (`file-comments.add_about`), so it is sent, queued, edited and cleared as they are.
+
+## (E) Mark Failing Nodes In Every Window <!-- id:ep-m4e9fh -->
+
+### (S) Person --> See Rules Under Node <!-- id:st-j6sq1x -->
+
+Replaces See Rules Under Node In Files App; Show Only Violations, Filter Violations By Rule and Show Only Violating Nodes In Files App are the global filter (2026-12-06).
+
+Observed: each node has a rules entry listing its passing, violating and prompt rules, and a violating node is marked in the tree (`graph.py` `Node.rule_category`, `GraphView.tsx`, `app.test.tsx` "should show a passing rule and a violating rule under the operation").
+
+### (S) Person --> Hover Violating Rule For Message <!-- id:st-u4hxge -->
+
+Observed: hovering a violating rule shows its violation messages (`GraphView.tsx` `violationHint`, `app.test.tsx` "should expose the violation message when hovering a violating rule").
+
+## (E) Edit Nodes In Practice Windows <!-- id:ep-vzi9lw -->
+
+### (S) Person --> Edit Node In Practice Explorer <!-- id:st-6081iw -->
+
+### (S) Person --> Edit Stories Graph In Practice Explorer <!-- id:st-taaji9 -->
+
+### (S) Person --> Edit DDD Node In Practice Explorer <!-- id:st-40ry1d -->
+
+### (S) Person --> Edit UX Node In Practice Explorer <!-- id:st-kvsf8m -->
+
+### (S) Person --> Edit Clean Engineering Graph In Practice Explorer <!-- id:st-0mmf4h -->
+
+### (S) Person --> Edit BDD Node In Practice Explorer <!-- id:st-sgsvf6 -->
+
+## (E) Decouple UIs <!-- id:ep-yvkxyp -->
+
+### (S:technical) Files App --> Refactor File Explorer To Be Independent And Synchronized <!-- id:st-bo44tr -->
+
+### (S:technical) Files App --> Refactor Content Viewer To Be Independent And Synchronized <!-- id:st-109219 -->
+
+### (S:technical) Graph App --> Refactor KG App To Be Independent And Synchronized <!-- id:st-18iejn -->
+
+### (S:technical) Files App --> Refactor File Explorer To Use Practice Model Shaped UI Components <!-- id:st-bkyozt -->
+
+### (S:technical) Files App --> Refactor Content Viewer To Use Practice Model Shaped UI Components <!-- id:st-nk2d2v -->
+
+### (S:technical) Graph App --> Refactor KG App To Use Practice Model Shaped UI Components <!-- id:st-prvlb5 -->
+
+Replaces Render Node With Its Kind Component (2026-12-06).
+
+# (E) Review Generated Work In File Windows <!-- id:ep-cetvsv -->
 
 The file viewer is the Files app (`harness/files_app/`): a page of its own, opened beside the chat, where a person reads, filters and comments on the files a session generated, and, once its graph view is built, works the session's graph on those same files. Moved back (2026-11-15) from the Files app's own map, where release-2 had gathered every story about viewing a session's files on 2026-11-14 (commit 5aa8569f3); the person: "move the file viewer stories back to the main map under its own epic". Scenarios: [review_files_in_files_app_story.test.md](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md). Evidence words as there: **Observed** walked in the browser pane on 2026-11-14, **Built** in code and specs but not walked, **Intended** asked for and not done yet. The board's Review Files In Viewer sub-epic moved here on 2026-11-15; on 2026-11-21 (design proposal 24) the board's own files panel and its UI spec were removed, and the board opens the Files app instead.
 
@@ -1469,22 +1767,13 @@ A right-click on a file or folder in the file bar acts on it through the session
 
 Requested (2026-11-26): Delete deletes the file or folder after a confirmation that says it cannot be undone (`session.delete_file`, `SessionFiles.delete`). Refused: a path outside the session's roots, a root itself, the session's session.json or a folder holding it, and anything inside a .git folder.
 
-### (S) Person --> [Validate File Or Folder From File Menu](../story_tests/review-generated-work-in-file-viewer/act-on-files-from-file-menu/act_on_files_from_file_menu_story.test.md#story-validate-file-or-folder-from-file-menu) <!-- id:st-q2ybob -->
-
-Requested (2026-11-26): Validate runs the graph rules of each fidelity the session shows that declares the file, or any file in the folder (`session.check_changed_artifact`, *ChangedArtifact*), saving a report as Validate does.
-
-### (S) Person --> [Display Violations Of File Or Folder](../story_tests/review-generated-work-in-file-viewer/act-on-files-from-file-menu/act_on_files_from_file_menu_story.test.md#story-display-violations-of-file-or-folder) <!-- id:st-y6ue7g -->
-
-Requested (2026-11-26): Display violations shows the rules the latest reports find broken in the file or folder, each violation at its line (`ticket.violations_of`, `Report.within`); a press on one opens its file at that line.
-
 ### (S) Person --> [Add File Or Folder To Practice](../story_tests/review-generated-work-in-file-viewer/act-on-files-from-file-menu/act_on_files_from_file_menu_story.test.md#story-add-file-or-folder-to-practice) <!-- id:st-rcbfkr -->
 
 Requested (2026-11-26): Add to practice ▸ lists the session's practices; choosing one adds the file or folder as a root of every fidelity of that practice, kept in session.json (`practice-session-output.add_root`, through `FidelitySessionOutput.add_root`), and the file bar shows it at its top under its own name (`added_roots`). The person: "practice roots can take multiple folders and files; all folders and files get added to the whole of the practice at the point where added."
 
-## (E) Filter Files In Files App <!-- id:ep-zw4tie -->
+## (E) List Files In File Explorer <!-- id:ep-zw4tie -->
 
 What the file list shows follows the session's guidance selection and the chat bar's dots, so the same filter holds wherever the session is worked.
-
 
 ### (S) Person --> [Resize File Bar](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-resize-file-bar) <!-- id:st-af425p -->
 
@@ -1501,115 +1790,11 @@ Requested (2026-11-26): an All files button before the file bar's ▤ and Δ sco
 
 Requested (the person, 2026-12-02, from the pml-web chat): "we should only open top level folders by default - and remember open and closed state of folders when changing the filter"; "when you open a folder reveal its immediate children not the whole tree expanded". Built (2026-12-02): the file bar keeps each folder the person opened or closed, by every path its row stands for, and opens only the top folders of a folder it was never given (`file-bar.ts` *FileBar* `isOpen`, `toggleFolder`, `openFolders`).
 
-### (S) Person --> Follow Chat Bar Selection In Files App <!-- id:st-jdkrfr -->
-
-Built (2026-11-15): the chat bar sends its selected fidelity dots at check-in (`Chat.check_in` `selected_fidelities`, `Chat.show`); the Files app reads them every second and, while any it lists are selected, shows only their files, its practice toggles following the dots (`files-page.ts` `filesShown`, `isShown`). Requested (the person, 2026-11-15): "make sure that the filter in the Files window is inherited from the filter in the chatbar", pointing at the chat bar's fidelity dots.
-
 ### (S) Person --> Select Guidance On The Session <!-- id:st-lnnmas -->
 
 Built (2026-11-15): the stages, practices and format groups selected are one guidance selection the session holds (`Session.guidance_selection`, `toggle_guidance`, and the waiting read `guidance_selection_after`), with a version every change raises. Changed (2026-11-21, design proposal 14): a press names one stage, practice, or format group (`session.toggle_guidance`) and the session works out the selection, applying the ticket's stage first while nobody chose stages; the selection writes each action's command (`commands`), with the formats chosen. The chat bar and the Files app each follow it with one waiting read and draw a press at once; a practice's dot is the practice on or off for the session, all its fidelities of the stages selected. The chat's own selection, stage list, chip cache and refresh messages are gone. Requested (the person, 2026-11-15): "the CDD session object should already have this; it needs to follow the domain model: session.updateGuidanceSelection({stage, practice, format}) ... subscriber.notify()".
 
-### (S) Person --> Show Stages In Files App And Chat Bar <!-- id:st-iqxm61 -->
-
-Built (2026-11-15): the chat bar's single stage chip and its list become a button per stage, toggled on together; the dots show, and the action runs on, the fidelities of every stage shown. The Files app has the same buttons first in its header. The stages shown are the chat's, one choice held by cdd (`Chat.show_stages`), with each stage's fidelities listed by the chat bar from the board (`Chat.list_stages`). Requested (the person, 2026-11-15): "we don't have a sync for stages", "toggles to select one or more stage, default stage from chat bar", "a collection of buttons so you can toggle and generate across multiple stages; the action would then submit fidelities of all toggled-on stages", "and we have exact same thing on top of file viewer".
-
-### (S) Person --> [Filter Files By Format In Files App](../story_tests/review-generated-work-in-file-viewer/filter-files-in-files-app/filter_files_in_files_app_story.test.md#story-filter-files-by-format-in-files-app) <!-- id:st-5j3s6b -->
-
-Built (2026-11-15): format chips after the practice toggles, with the chat bar's glyphs (M↓, ◇, </>, ▦) and colours; a press chooses the format in the session (`ticket.choose_formats`), the same choice as the chat bar's chips, which read again on the refresh the page sends; while any is chosen the list shows only those formats' files (`format-chips.ts`, `filesShown`). Requested (the person, 2026-11-15): "we want formats to be a filter as well ... same exact functionality as practice filter; place buttons after practices; use same images as chat bar".
-
-### (S) Person --> [Toggle Practice In Files App](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-toggle-practice-in-files-app) <!-- id:st-zhhv0i -->
-
-Built (2026-11-14): the session's practices sit along the top as toggles, each in its practice colour, filled while on and an outline while off; a press turns the practice on or off for the session and the list shows only the files of the practices turned on (`files-page.ts` `togglePractice`, `practice_session_output.enable`). Requested (the person, 2026-11-14): "the patterns should be toggles at the top; be the practice color; and allow us to toggle the practice filter here". Builds on the board's Browse Ticket Files By Practice (2026-11-12): "put the filter toggles on the top".
-
-### (S) Files App --> [Keep Chat Bar Practices In Sync](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-keep-chat-bar-practices-in-sync) <!-- id:st-tm21rz -->
-
-Built (2026-11-14): a practice turned on or off in the Files app sends the chat that opened it a `refresh`, and its chat bar reads the board again, so its fidelity dots show the same practices (`chat.send` kind `refresh`, `harness/chat-ui/pane/hooks/chat-bar/check-in-client.ts` `refreshed`); the page reads the practices again every three seconds while it shows (and when the person comes back to it), so a practice turned off on the chat bar or the board hides its files there with no press: a page in a side pane is never focused again (fixed 2026-11-14, the person: "the file filter needs to respect the practice that is toggled"). Requested (the person, 2026-11-14): "also toggles the command bar so they stay in sync".
-
-## (E) View Files In Source View <!-- id:ep-ggfakx -->
-
-The open file shows in the Files app's view, rendered or as source, and its code folds and carries the marks of the rules it breaks. Grouped on 2026-11-24 into two sub-epics, as it had grown to ten stories.
-
-### (E) Read Files In Source View <!-- id:ep-6ey2lz -->
-
-The file opens rendered or as source, its links and callouts open in place, and its lines lay out for reading. Grouped on 2026-11-24 from View Files In Source View.
-
-#### (S) Person --> [View File In Source View](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-view-file-in-source-view) <!-- id:st-8smllw -->
-
-Observed (2026-11-14): the open file shows in the graph explorer's Monaco source view, read-only, its lines numbered and coloured by language (`file-source-view.tsx`, `@source-view/SourceView`). Was the board's View Files In Rich Viewer and the graph's Open Node Source.
-
-Built (2026-11-19, requested: scenarios, story maps and domain models read as pages, their text a press away): a markdown, HTML, SVG or JSON file opens rendered, with Rendered and Source toggles leading the file's bar (`files/file-view.tsx`, `files/file-rendering.ts`); a file opened at lines asked for, such as a node selected in the graph view, opens in the source view. Markdown and SVG are cleaned with DOMPurify, markdown rendered with marked, both the versions Monaco already loads; an HTML page shows in a sandboxed frame that runs no script.
-
-#### (S) Person --> [Render File As A Page](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-render-file-as-a-page) <!-- id:st-zygydm -->
-
-Built (2026-11-19): a markdown, HTML, SVG or JSON file opens rendered as the page it describes, each format the page can draw, a generated UX mockup walked in its frame, front matter shown as the file's facts, a scenario's domain terms and examples underlined and an indented tree keeping its levels (`files/file-view.tsx`, `files/file-rendering.ts`). Split from View File In Source View on 2026-11-24.
-
-#### (S) Person --> [Follow Links And Callouts In A File](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-follow-links-and-callouts-in-a-file) <!-- id:st-u8qmhg -->
-
-Built: a link or a callout on a rendered page or in the source view opens what it names in place, or the file it names, and says what is not there for a heading or a file that is missing; the file view's filters choose which callouts show. Split from View File In Source View on 2026-11-24.
-
-#### (S) Person --> [Lay Out Lines In Source View](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-lay-out-lines-in-source-view) <!-- id:st-aalcem -->
-
-Built: the source view scrolls a long line sideways or wraps it, in Cursor's default colours with an orange cursor. Split from View File In Source View on 2026-11-24.
-
-#### (S) Person --> Browse Files Without Reading Rules <!-- id:st-7aa4oe -->
-
-Built (2026-11-15): Rules and Cross-file toggles at the top of the Files app, both off by default. With Rules on, `Session.file(rules=True)` reads the open file into the session's live graph when it changed (about 1.5 s) and answers its folds and broken rules, with the last validate's saved findings beside them, as the Graph app's source view shows them; Cross-file has the graph hold the whole working copy first (`Graph.hold_whole`). Fixed (2026-11-15): the two toggles are independent; Rules reads the file alone (`SessionGraph.alone`, a *DocumentGraph*, about 0.8 s), Cross-file adds only what the whole working copy finds. The person: "when loading files don't use cross file unless cross file is toggled, and vice versa". Requested (the person, 2026-11-15): "I don't see code folding in here I don't see any of the violations", then "toggle at top and have it off by default; for rules; same with cross file that way we don't incur a performance penalty when we just want to browse files".
-
-#### (S) Person --> [Save Edited File](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-save-edited-file) <!-- id:st-t4zgvp -->
-
-Intended: Edit turns the file editable and Save writes it through the file manager (`session.write_file`). The board's panel does it; the Files app is read-only today.
-
-### (E) Fold And Mark Code In Source View <!-- id:ep-3wz8t2 -->
-
-The source view folds a file's classes, operations and headings, opens the calls and classes the code reaches in place, and marks the lines a broken rule names. Grouped on 2026-11-24 from View Files In Source View.
-
-#### (S) Person --> [Fold Classes And Operations](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-fold-classes-and-operations) <!-- id:st-xxle47 -->
-
-Built: the session's graph places each class and operation, and the source view folds each one as a block (`session.file` folds). Was the graph's Unfold Calls And Classes In Source.
-
-Changed (2026-11-16, "native expand collapse for class functions, heading levels in markdown etc like a real IDE"): the source view folds with Monaco's own folding, classes, functions and blocks as Monaco reads the language, and markdown by its headings (`source/source-folding.ts` `foldMarkdownHeadings`), with or without Rules; the session's folds stay for the board's files panel.
-
-#### (S) Person --> [Fold With Keyboard Shortcuts](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-fold-with-keyboard-shortcuts) <!-- id:st-srgt5q -->
-
-Requested (2026-11-16, "Cursor-equivalent keyboard shortcuts (or VS Code, configurable in a context config json), e.g. Ctrl+K Ctrl+0, Ctrl+M etc."). Built: VS Code's fold chords, which `.context/files-app-keybindings.json`, written as VS Code's keybindings.json, overrides command by command; a wrong file keeps VS Code's and a toast says why (`FoldKeys`, `FilesFoldKeys`).
-
-#### (S) Person --> [Open Calls And Classes In Place](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-open-calls-and-classes-in-place) <!-- id:st-qxs0rw -->
-
-Requested (2026-11-16, "too aggressive on the shading and double shading ... on expand, hide the callout label and show the content; on collapse, bring it back; only shade once"). Built: a call or class the code reaches is a callout like a markdown link's: a label after its line while closed; open, its lines alone in a view zone under the line, shaded once, a call inside it one shade deeper; never from a comment, a docstring or a string, each where the graph's edges reach it (`harness/graph/lines_reached.py` *LinesReached*, drawn by `source/reached-members.ts` and `source/source-callouts.ts`).
-
-#### (S) Person --> [Mark Lines A Broken Rule Names](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-mark-lines-a-broken-rule-names) <!-- id:st-821nrl -->
-
-Built: the rules the session's saved graph found broken in the file mark their lines with a rule chip (`session.file` violations). Was the graph's Open Violation In Source.
-
-## (E) Review Files With Comments <!-- id:ep-ln2foq -->
-
-### (S) Person --> [Add Comment To File Selection](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-add-comment-to-file-selection) <!-- id:st-fpcp4a -->
-
-Observed (2026-11-14): select lines, right-click, Add comment; Enter adds the comment and sends it, Add keeps it unsent; a marker shows beside the selection's first line (`comment-box-view.tsx`, `file-comments.add`). The menu opened from the keyboard (Shift+F10); a right-click from the browser tool closed it at once, not yet checked by hand.
-
-### (S) Person --> [Open Edit And Delete File Comment](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-open-edit-and-delete-file-comment) <!-- id:st-filwwe -->
-
-Observed (2026-11-14): a press on the marker opens the comment under its lines with its state; Save keeps an edited comment, not sent again; Delete removes it.
-
-### (S) Person --> [Send File Comments To Chat](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-send-file-comments-to-chat) <!-- id:st-f36j3p -->
-
-Observed (2026-11-14): a sent comment lands in the prompt box of the chat that opened the page, with its file, lines and session (`file-comments.send`, a fill); Send all open comments sends every comment not yet sent in one message.
-
-### (S) Chat --> [Mark File Comment Processed](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-mark-file-comment-processed) <!-- id:st-wrldrn -->
-
-Built: a sent comment is processed once the chat's turn that worked on it has ended; the page reads the open file again every two seconds while a comment on it is sent (`SENT_REFRESH_MILLISECONDS`).
-
-### (S) Files App --> [Show Changed File After Comment](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-show-changed-file-after-comment) <!-- id:st-atlvbw -->
-
-Built: when a comment on the open file is processed, the page shows the file as the chat changed it.
-
-### (S) Person --> [Clear Processed File Comments](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-clear-processed-file-comments) <!-- id:st-y2fzxj -->
-
-Built: Clear processed removes the processed comments and keeps the ones not sent or still sent. Not walked: no comment was processed on 2026-11-14.
-
-### (S) Files App --> [Show AI Changes As Diff](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-show-ai-changes-as-diff) <!-- id:st-rcbyo1 -->
-
-Intended: the page marks what the chat changed in the file, as VS Code and Cursor do (`SessionFile.changes`); the board's panel draws it, the Files app does not yet.
+## (E) Send Files And Failures To Chat <!-- id:ep-ln2foq -->
 
 ### (S) Person --> [Add File Or Selection To Chat Context](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-add-file-or-selection-to-chat-context) <!-- id:st-a2t9nc -->
 
@@ -1621,131 +1806,9 @@ Built (2026-11-15): Add to context on a file's or folder's right-click menu in t
 
 Requested (2026-11-20, "error in display or rendering / generation action or session roots --> fix button with most common causes listed to send to ai to fix"). Built (2026-11-20): a failure the Files app shows stays in its failure band with a Fix button; Fix lists the most common causes of that kind of failure, which Python holds (`tools/error_display/failure.py` *FailureKinds*), and sends the failure with those causes to the chat that opened the page (`FailureFixes`). The board's fidelity outputs do not raise these failures yet.
 
-## (E) Switch Files App Between Files And Graph <!-- id:ep-ufp2tl -->
-
-[Scenarios](../story_tests/review-generated-work-in-file-viewer/switch-files-app-between-files-and-graph/switch_files_app_between_files_and_graph_story.test.md).
-
-### (S) Person --> [Switch Files App To Graph View](../story_tests/review-generated-work-in-file-viewer/switch-files-app-between-files-and-graph/switch_files_app_between_files_and_graph_story.test.md#story-switch-files-app-to-graph-view) <!-- id:st-7jtwfl -->
-
-Requested (2026-11-15, "the actual file viewer is going to have a toggle that can switch from folder files and graph"): a toggle at the top of the Files app switches its file bar between the files it lists, as a list or in folders (`file-bar.ts` *FileBar*), and the practice trees of the session's graph, as the Graph app's tree shows them. Switching back shows the files again.
-
-Built (2026-11-15), not walked: the file bar's Graph button beside List and Folders (`files-graph-view.tsx` *FilesGraphView*), reading `session.graph_trees` for the files the bar lists; each practice tree starts collapsed and the open file stays open. Fixed (2026-11-15, "why is story graph empty"; 2026-11-16, "the graph needs to have the same file filtering that vanilla session files does"): the graph view's graph is read from exactly the files the page lists, each named from the project, its story tests in markdown and code alike, and keeps only what they hold, so the page's file filters are the one filter (`Session.graph_trees`, `Graph.load_files`). Tests: `harness/files_app/app/files/files-graph.spec.ts`, `space/session/session_graph_spec.py`.
-
-### (S) Files App --> [Read Story Map Into Stories Tree](../story_tests/review-generated-work-in-file-viewer/switch-files-app-between-files-and-graph/switch_files_app_between_files_and_graph_story.test.md#story-read-story-map-into-stories-tree) <!-- id:st-a3qaea -->
-
-Built (2026-11-15, "why is story graph empty"): the graph view's Stories tree holds the project's story map, a story listed only by its story test in code or by its scenarios in markdown, and every epic of a map listed beside a code story test; a map listed in markdown and drawio is read once, from its markdown, and a story listed only by its map holds its scenarios (`Session.graph_trees`). Split from Switch Files App To Graph View on 2026-11-24.
-
-### (S) Files App --> [Filter Graph Like The File List](../story_tests/review-generated-work-in-file-viewer/switch-files-app-between-files-and-graph/switch_files_app_between_files_and_graph_story.test.md#story-filter-graph-like-the-file-list) <!-- id:st-vy5r3e -->
-
-Requested (2026-11-15, "graph filtered like file filter is"): the graph view holds only the nodes of the files the file list would show: the stages, practices and format groups of the session's guidance selection, the chat bar's selected fidelity dots while any are selected, and the Changed button's branch changes while it is on (`files-page.ts` `filesShown`, `file-bar.ts` `entries`). A filter changed in either view shows in both.
-
-Built (2026-11-15), not walked: the graph is read again whenever the bar lists other files (`FilesGraph.follow`), so a practice turned off here or on the chat bar, and the Changed button, narrow it as they narrow the list; the session keeps only the nodes read from those files (`Session.graph_trees`, the graph filter's `paths`).
-
-### (S) Files App --> [Filter Callouts Like The Graph](../story_tests/review-generated-work-in-file-viewer/switch-files-app-between-files-and-graph/switch_files_app_between_files_and_graph_story.test.md#story-filter-callouts-like-the-graph) <!-- id:st-fszg88 -->
-
-Requested (2026-11-20, "callout filtering should be done exactly the same way knowledge graph filtering is done"). Built (2026-11-20): the session answers only the callouts the file view's filters show: the files listed for the stages, practices and formats chosen, and the graph view's node filter, decided in Python by the graph's own filter (`space/session/files/file_view_filter.py` *FileViewFilter*); the page sends its filters with `session.file` and draws what comes back.
-
-### (S) Files App --> [Filter Step Callouts By Node Filter](../story_tests/review-generated-work-in-file-viewer/switch-files-app-between-files-and-graph/switch_files_app_between_files_and_graph_story.test.md#story-filter-step-callouts-by-node-filter) <!-- id:st-gkfpsy -->
-
-Built (2026-11-20): a connector or a node type left out of the graph view's node filter leaves out what a step reaches by it, while a step keeps what it reaches in the files listed with it (*FileViewFilter*). Split from Filter Callouts Like The Graph on 2026-11-24.
-
-## (E) Open Graph Nodes In Files App <!-- id:ep-6pat6b -->
-
-[Scenarios](../story_tests/review-generated-work-in-file-viewer/open-graph-nodes-in-files-app/open_graph_nodes_in_files_app_story.test.md). A node selected in the graph view opens the files and lines it covers in the file view, a story's scenarios and the code its steps reach included. Grouped on 2026-11-24 from Switch Files App Between Files And Graph, as it had grown to twelve stories; the steps stay in `switch-files-app-between-files-and-graph.story.shared.py`.
-
-### (S) Person --> [Open Several Files From Graph Nodes](../story_tests/review-generated-work-in-file-viewer/open-graph-nodes-in-files-app/open_graph_nodes_in_files_app_story.test.md#story-open-several-files-from-graph-nodes) <!-- id:st-fofrnf -->
-
-Requested (2026-11-15, "except for you're now selecting file(s), eg more than one file opens"): selecting a node in the graph view opens its file in the source view; selecting nodes in more than one file opens each of those files, where the Files app opens one file today and the Graph app shows one node's source.
-
-Built (2026-11-15), not walked: selecting a node opens its file at its lines (`Session.graph_node_ranges`); a node no file's lines hold, such as a package that is a folder or a practice's root, opens each listed file below it, spanning the lines its nodes cover there ("module would show multiple files"); Ctrl, Cmd or Shift with the press selects it beside the others, and each other file opens below the first (`FilesPage.showNodes`).
-
-Changed (2026-11-16): each open file collapses to its name and expands on its own, with Collapse all and Expand all above several (`OpenFiles`).
-
-### (S) Person --> [Open Story Test Lines From Graph Nodes](../story_tests/review-generated-work-in-file-viewer/open-graph-nodes-in-files-app/open_graph_nodes_in_files_app_story.test.md#story-open-story-test-lines-from-graph-nodes) <!-- id:st-ya7ijb -->
-
-Built (2026-11-15): selecting a step opens its scenarios file at the step's line, and a scenario, a step or a story of a Python story test opens the lines of its whole function or its scenarios, never the examples module an example comes from (`Session.graph_node_ranges`). Split from Open Several Files From Graph Nodes on 2026-11-24.
-
-### (S) Files App --> [Fold Open Files To Selected Nodes](../story_tests/review-generated-work-in-file-viewer/open-graph-nodes-in-files-app/open_graph_nodes_in_files_app_story.test.md#story-fold-open-files-to-selected-nodes) <!-- id:st-gq5fd8 -->
-
-Requested (2026-11-15, "expand and collapse in file viewer based on the nodes in the graph"): each open file unfolds the blocks of the nodes selected in the graph and folds its other classes and operations, from the folds the session's graph places (`session.file` folds); selecting another node unfolds it and leaves the rest folded. Builds on the Files app's Fold Classes And Operations and the Graph app's Unfold Calls And Classes In Source.
-
-Built (2026-11-15), not walked: an open file opens only the folds holding a selected node, its class too, and closes the rest (`SourceView` `openAround`, Monaco's Fold All then Unfold up from the node since 2026-11-16), and the page scrolls the first a third of the way down the window: the editor is as tall as its file, so the page scrolls, not the editor ("we should scroll to line of member if it's below the fold"). Changed (2026-11-16, "make that line be near the top of the screen so it's obvious we are there; select the lines of the clicked node in a file if it's not the whole file"): the first selected line scrolls near the top and the selected lines are marked.
-
-### (S) Person --> [Open Story Scenarios Across Files](../story_tests/review-generated-work-in-file-viewer/open-graph-nodes-in-files-app/open_graph_nodes_in_files_app_story.test.md#story-open-story-scenarios-across-files) <!-- id:st-uedp4x -->
-
-Requested (2026-11-16, "story map md story has scenario file"): selecting a story the markdown story map holds opens its scenarios, which live in another file, beside the story map's line; a markdown scenario spans its heading through its last step.
-
-### (S) Files App --> [Show Rules Story Tests Break](../story_tests/review-generated-work-in-file-viewer/open-graph-nodes-in-files-app/open_graph_nodes_in_files_app_story.test.md#story-show-rules-story-tests-break) <!-- id:st-lyld5w -->
-
-Built (2026-11-16): the file view shows the rules a story test breaks: a When in a story test that calls none of the code it tests is flagged, a markdown When is not asked to invoke code before a realization names it, and a story test outside the session's folder shows its rules too. Split from Open Story Scenarios Across Files on 2026-11-24.
-
-### (S) Person --> [Open Linked Sections In Place](../story_tests/review-generated-work-in-file-viewer/open-graph-nodes-in-files-app/open_graph_nodes_in_files_app_story.test.md#story-open-linked-sections-in-place) <!-- id:st-ht4x9d -->
-
-Requested (2026-11-16, "should have callout to expand and see story scenarios; scenario has domain references in its terms, callout to markdown class model if it exists"): a markdown line that links to a heading in another file carries a callout that opens that heading's section in place, as a call opens in place in code: a story map story opens its scenarios, and a scenario's domain term opens its class in the markdown model (`SessionFile.callouts`).
-
-### (S) Person --> [Follow Story Steps To Code](../story_tests/review-generated-work-in-file-viewer/open-graph-nodes-in-files-app/open_graph_nodes_in_files_app_story.test.md#story-follow-story-steps-to-code) <!-- id:st-ckycct -->
-
-Requested (2026-11-16, "observes and invokes do not reach the Python code; tested for TypeScript but not Python"; "class callouts in tests should be placed next to steps if they are step relationships"): a Python story test's step invokes the functions it calls by name as well as the operations it calls on an object (`StoryLinks._functions_called`), and in the source view a story test's callouts sit on the step whose invokes and observes they are, never on a line that only names a class in prose.
-
-## (E) Explore Graph In Files App <!-- id:ep-i33ekp -->
-
-[Scenarios](../story_tests/review-generated-work-in-file-viewer/explore-graph-in-files-app/explore_graph_in_files_app_story.test.md). Requested (2026-11-15, "we basically ingest all of the stories and functionality that the Graph application can do"): each story brings one of the Graph app's into the Files app's graph view, working on the files it lists rather than on a folder chosen in the app.
-
-### (S) Person --> [Expand Practice Tree In Files App](../story_tests/review-generated-work-in-file-viewer/explore-graph-in-files-app/explore_graph_in_files_app_story.test.md#story-expand-practice-tree-in-files-app) <!-- id:st-7vjd68 -->
-
-Brings in the Graph app's Expand Practice Tree: each practice starts collapsed, and the person opens nodes one level at a time (`GraphView.tsx` `TreeNode`).
-
-Built (2026-11-15), not walked ("the viewer graph needs to borrow much more from original graph tree"): the graph view draws each row as the Graph app does, a twist, then the Graph app's mark for the node's kind (`labels/kind-mark.tsx` *KindMark*) and its name.
-
-### (S) Person --> [Follow Relationships Under Node In Files App](../story_tests/review-generated-work-in-file-viewer/explore-graph-in-files-app/explore_graph_in_files_app_story.test.md#story-follow-relationships-under-node-in-files-app) <!-- id:st-rjajgp -->
-
-Brings in the Graph app's Follow Relationships Under Node: a node shows its relationship groups as children, such as the invokes under an operation, and selecting a related node opens its file beside the files already open.
-
-### (S) Person --> [Filter Graph By Node Type And Connector In Files App](../story_tests/review-generated-work-in-file-viewer/explore-graph-in-files-app/explore_graph_in_files_app_story.test.md#story-filter-graph-by-node-type-and-connector-in-files-app) <!-- id:st-pupww7 -->
-
-Brings in the Graph app's Filter By Node Type, Filter By Connector and Select All Or No Filter Choices, on top of the file list's filters: choosing node types keeps only those nodes and narrows the connectors and rules offered (`Graph.filter_choices`). The Graph app's Filter By Practice is the Files app's practice toggles already.
-
-### (S) Person --> [Apply Pattern Overlays In Files App](../story_tests/review-generated-work-in-file-viewer/explore-graph-in-files-app/explore_graph_in_files_app_story.test.md#story-apply-pattern-overlays-in-files-app) <!-- id:st-kdfgq4 -->
-
-Brings in the graph's Apply Pattern Overlays: the graph view shows the overlays the session has chosen, the same choice as the chat bar's overlay chips (`ticket.choose_overlays`), with each overlay's nodes and rules in the tree.
-
-### (S) Files App --> [Show Graph Load Steps In Files App](../story_tests/review-generated-work-in-file-viewer/explore-graph-in-files-app/explore_graph_in_files_app_story.test.md#story-show-graph-load-steps-in-files-app) <!-- id:st-y4mpbb -->
-
-Brings in the Graph app's Show Load Steps While Loading and Copy Load Failure For Agent: while the session's graph loads, the graph view shows the step it is on and how long it has run (`graph/query-progress.ts`); a failed load shows the server's reason, with a copy for the chat, instead of loading forever.
-
-Built (2026-11-15), not walked, the load steps only: while `session.graph_trees` runs, the page reads the cdd server's progress reports (`/cdd/progress`) into the graph state and shows them with the Graph app's own view, moved out of `GraphView` (`graph/LoadProgressView.tsx`). A failed load shows its reason but not yet the copy for the chat.
-
-### (S) Person --> [Open Calls Across Files In Files App](../story_tests/review-generated-work-in-file-viewer/explore-graph-in-files-app/explore_graph_in_files_app_story.test.md#story-open-calls-across-files-in-files-app) <!-- id:st-9gxd7y -->
-
-Requested (2026-11-15, "inner cross file code folding doesn't seem to be working; in original graph explorer folding expansion across files"): brings in the Graph app's Unfold Calls And Classes In Source across files: a call in the open file to an operation in another file opens that operation's lines in place.
-
-Built (2026-11-15), not walked: once the graph view read the trees, the page reads every member the graph holds (`Session.graph_members`, the explorer's `source_members`) and hands them to the source view with each open file (`sourceOf`), which the Graph app's call layout opens calls from.
-
-### (S) Person --> Expand A Class's Concepts In Files App <!-- id:st-gchpu1 -->
-
-Requested (2026-12-02, (group-members-by-concept-in-the-knowledge-graph, Discovery decision in `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md`)): the graph view's tree opens a class to its Concept nodes, each to the properties and operations that serve it, with members under no concept first; the Graph app shows the same, since both read the tree from `harness/graph/explorer.py`. Today every member sits straight under its class.
-
-## (E) Review Graph Violations In Files App <!-- id:ep-yworcu -->
+## (E) Count And Fix Violations From Chat Bar And Board <!-- id:ep-yworcu -->
 
 [Scenarios](../story_tests/review-generated-work-in-file-viewer/review-graph-violations-in-files-app/review_graph_violations_in_files_app_story.test.md). These take in the board's and the chat bar's Read Graph Violations sub-epics (2026-11-06): a violation is read from the session's live graph wherever it shows, and fixed from where it is read.
-
-### (S) Person --> [Show Only Violating Nodes In Files App](../story_tests/review-generated-work-in-file-viewer/review-graph-violations-in-files-app/review_graph_violations_in_files_app_story.test.md#story-show-only-violating-nodes-in-files-app) <!-- id:st-34pt6z -->
-
-Brings in the Graph app's Show Only Violations and Filter Violations By Rule: the Violations switch keeps only the nodes that break a rule, and with rules chosen, only those that break a chosen one (`Filter._fails_selected_rule`).
-
-### (S) Person --> [See Rules Under Node In Files App](../story_tests/review-generated-work-in-file-viewer/review-graph-violations-in-files-app/review_graph_violations_in_files_app_story.test.md#story-see-rules-under-node-in-files-app) <!-- id:st-jb8cfv -->
-
-Brings in the Graph app's See Rules Under Node and Hover Violating Rule For Message: each node lists its passing, broken and prompt rules, a node that breaks one is marked in the tree, and hovering a broken rule shows its messages.
-
-### (S) Person --> [Open Violation In Files App Source](../story_tests/review-generated-work-in-file-viewer/review-graph-violations-in-files-app/review_graph_violations_in_files_app_story.test.md#story-open-violation-in-files-app-source) <!-- id:st-dud5w5 -->
-
-Brings in the Graph app's Open Violation In Source: selecting a broken rule opens its node's file with the rule and its message above the lines it names, unfolded, as the Files app's Mark Lines A Broken Rule Names marks them.
-
-### (S) Person --> [Fix Graph Violations From Files App](../story_tests/review-generated-work-in-file-viewer/review-graph-violations-in-files-app/review_graph_violations_in_files_app_story.test.md#story-fix-graph-violations-from-files-app) <!-- id:st-oa4l20 -->
-
-Requested (2026-11-06, "board and chat ... fix"; "/fix is a first class action; fix rule; file; default across all rules / files"): Fix this one on a violation, Fix rule on a rule and Fix all on the view send the Fix action to the chat that opened the page, for that violation, rule, or every violation the graph view shows. Takes in the board's Fix Graph Violations From Board and the Graph app's Copy Correct Prompt, whose prompt names the node, file and lines, rule, excerpt and message (`source/violation-prompt.ts`).
-
-Built (2026-11-23): in the graph view, a broken rule under a node offers Fix this one, for the rule on that node, and Fix rule, for every node the view shows breaking it, and the view offers Fix all; each fills the prompt of the chat that opened the page with the fix Python writes for what the view shows (`session.graph_fix_prompt`, `Graph.fix_prompt`, `ViolationCorrections`). In the file view, the broken rule's banner lists every place the rule is broken, each with Fix this one, and offers Fix rule, and the file's bar offers Fix all; each puts the fix comment on the lines of each broken place and sends them to the chat in one prompt (`file_comments.fix`). The Graph app's banner says Fix this one in place of Correct.
 
 ### (S) Person --> [Fix Graph Violations From Chat Bar](../story_tests/review-generated-work-in-file-viewer/review-graph-violations-in-files-app/review_graph_violations_in_files_app_story.test.md#story-fix-graph-violations-from-chat-bar) <!-- id:st-1uq958 -->
 
@@ -1775,11 +1838,141 @@ Built (2026-11-20, the person: "all renders should result in the final output ->
 
 Built (2026-11-20): the diagnosis reports a drawing that cannot be read, a callout whose target is missing, and callouts and edges that do not match. Split from Diagnose And Align Session Formats on 2026-11-24.
 
+# (E) Read Files In Content Viewer <!-- id:ep-ggfakx -->
+
+The Content Viewer is a window of its own, apart from the File Explorer: it shows a file's content with its folds, its links opened in place and its callouts (2026-12-06).
+
+The open file shows in the Files app's view, rendered or as source, and its code folds and carries the marks of the rules it breaks. Grouped on 2026-11-24 into two sub-epics, as it had grown to ten stories.
+
+## (E) Read Files In Source View <!-- id:ep-6ey2lz -->
+
+The file opens rendered or as source, its links and callouts open in place, and its lines lay out for reading. Grouped on 2026-11-24 from View Files In Source View.
+
+### (S) Person --> [View File In Source View](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-view-file-in-source-view) <!-- id:st-8smllw -->
+
+Observed (2026-11-14): the open file shows in the graph explorer's Monaco source view, read-only, its lines numbered and coloured by language (`file-source-view.tsx`, `@source-view/SourceView`). Was the board's View Files In Rich Viewer and the graph's Open Node Source.
+
+Built (2026-11-19, requested: scenarios, story maps and domain models read as pages, their text a press away): a markdown, HTML, SVG or JSON file opens rendered, with Rendered and Source toggles leading the file's bar (`files/file-view.tsx`, `files/file-rendering.ts`); a file opened at lines asked for, such as a node selected in the graph view, opens in the source view. Markdown and SVG are cleaned with DOMPurify, markdown rendered with marked, both the versions Monaco already loads; an HTML page shows in a sandboxed frame that runs no script.
+
+### (S) Person --> [Render File As A Page](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-render-file-as-a-page) <!-- id:st-zygydm -->
+
+Built (2026-11-19): a markdown, HTML, SVG or JSON file opens rendered as the page it describes, each format the page can draw, a generated UX mockup walked in its frame, front matter shown as the file's facts, a scenario's domain terms and examples underlined and an indented tree keeping its levels (`files/file-view.tsx`, `files/file-rendering.ts`). Split from View File In Source View on 2026-11-24.
+
+### (S) Person --> [Lay Out Lines In Source View](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-lay-out-lines-in-source-view) <!-- id:st-aalcem -->
+
+Built: the source view scrolls a long line sideways or wraps it, in Cursor's default colours with an orange cursor. Split from View File In Source View on 2026-11-24.
+
+### (S) Person --> Browse Files Without Reading Rules <!-- id:st-7aa4oe -->
+
+Built (2026-11-15): Rules and Cross-file toggles at the top of the Files app, both off by default. With Rules on, `Session.file(rules=True)` reads the open file into the session's live graph when it changed (about 1.5 s) and answers its folds and broken rules, with the last validate's saved findings beside them, as the Graph app's source view shows them; Cross-file has the graph hold the whole working copy first (`Graph.hold_whole`). Fixed (2026-11-15): the two toggles are independent; Rules reads the file alone (`SessionGraph.alone`, a *DocumentGraph*, about 0.8 s), Cross-file adds only what the whole working copy finds. The person: "when loading files don't use cross file unless cross file is toggled, and vice versa". Requested (the person, 2026-11-15): "I don't see code folding in here I don't see any of the violations", then "toggle at top and have it off by default; for rules; same with cross file that way we don't incur a performance penalty when we just want to browse files".
+
+### (S) Person --> [Save Edited File](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-save-edited-file) <!-- id:st-t4zgvp -->
+
+Intended: Edit turns the file editable and Save writes it through the file manager (`session.write_file`). The board's panel does it; the Files app is read-only today.
+
+## (E) Fold And Mark Code In Source View <!-- id:ep-3wz8t2 -->
+
+The source view folds a file's classes, operations and headings, opens the calls and classes the code reaches in place, and marks the lines a broken rule names. Grouped on 2026-11-24 from View Files In Source View.
+
+### (S) Person --> [Fold Classes And Operations](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-fold-classes-and-operations) <!-- id:st-xxle47 -->
+
+Built: the session's graph places each class and operation, and the source view folds each one as a block (`session.file` folds). Was the graph's Unfold Calls And Classes In Source.
+
+Changed (2026-11-16, "native expand collapse for class functions, heading levels in markdown etc like a real IDE"): the source view folds with Monaco's own folding, classes, functions and blocks as Monaco reads the language, and markdown by its headings (`source/source-folding.ts` `foldMarkdownHeadings`), with or without Rules; the session's folds stay for the board's files panel.
+
+### (S) Person --> [Fold With Keyboard Shortcuts](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-fold-with-keyboard-shortcuts) <!-- id:st-srgt5q -->
+
+Requested (2026-11-16, "Cursor-equivalent keyboard shortcuts (or VS Code, configurable in a context config json), e.g. Ctrl+K Ctrl+0, Ctrl+M etc."). Built: VS Code's fold chords, which `.context/files-app-keybindings.json`, written as VS Code's keybindings.json, overrides command by command; a wrong file keeps VS Code's and a toast says why (`FoldKeys`, `FilesFoldKeys`).
+
+### (S) Person --> [Mark Lines A Broken Rule Names](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-mark-lines-a-broken-rule-names) <!-- id:st-821nrl -->
+
+Built: the rules the session's saved graph found broken in the file mark their lines with a rule chip (`session.file` violations). Was the graph's Open Violation In Source.
+
+### (S) Person --> Filter And Fold Graph In File Viewer <!-- id:st-qpxavh -->
+
+**Partly built** (checked 2026-12-06):
+
+- Built: the graph filter by node type, connector, rules and violations, with a folding Filters panel (`files-graph.spec.ts`).
+- Missing: folding the graph's trees; only the open file folds.
+
+### (S) Files App --> [Fold Open Files To Selected Nodes](../story_tests/review-generated-work-in-file-viewer/open-graph-nodes-in-files-app/open_graph_nodes_in_files_app_story.test.md#story-fold-open-files-to-selected-nodes) <!-- id:st-gq5fd8 -->
+
+Requested (2026-11-15, "expand and collapse in file viewer based on the nodes in the graph"): each open file unfolds the blocks of the nodes selected in the graph and folds its other classes and operations, from the folds the session's graph places (`session.file` folds); selecting another node unfolds it and leaves the rest folded. Builds on the Files app's Fold Classes And Operations and the Graph app's Unfold Calls And Classes In Source.
+
+Built (2026-11-15), not walked: an open file opens only the folds holding a selected node, its class too, and closes the rest (`SourceView` `openAround`, Monaco's Fold All then Unfold up from the node since 2026-11-16), and the page scrolls the first a third of the way down the window: the editor is as tall as its file, so the page scrolls, not the editor ("we should scroll to line of member if it's below the fold"). Changed (2026-11-16, "make that line be near the top of the screen so it's obvious we are there; select the lines of the clicked node in a file if it's not the whole file"): the first selected line scrolls near the top and the selected lines are marked.
+
+## (E) Open Links In Place In Content Viewer <!-- id:ep-1gt4z2 -->
+
+### (S) Person --> [Open Calls And Classes In Place](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-open-calls-and-classes-in-place) <!-- id:st-qxs0rw -->
+
+Requested (2026-11-16, "too aggressive on the shading and double shading ... on expand, hide the callout label and show the content; on collapse, bring it back; only shade once"). Built: a call or class the code reaches is a callout like a markdown link's: a label after its line while closed; open, its lines alone in a view zone under the line, shaded once, a call inside it one shade deeper; never from a comment, a docstring or a string, each where the graph's edges reach it (`harness/graph/lines_reached.py` *LinesReached*, drawn by `source/reached-members.ts` and `source/source-callouts.ts`).
+
+### (S) Person --> [Open Linked Sections In Place](../story_tests/review-generated-work-in-file-viewer/open-graph-nodes-in-files-app/open_graph_nodes_in_files_app_story.test.md#story-open-linked-sections-in-place) <!-- id:st-ht4x9d -->
+
+Requested (2026-11-16, "should have callout to expand and see story scenarios; scenario has domain references in its terms, callout to markdown class model if it exists"): a markdown line that links to a heading in another file carries a callout that opens that heading's section in place, as a call opens in place in code: a story map story opens its scenarios, and a scenario's domain term opens its class in the markdown model (`SessionFile.callouts`).
+
+### (S) Person --> [Open Calls Across Files In Files App](../story_tests/review-generated-work-in-file-viewer/explore-graph-in-files-app/explore_graph_in_files_app_story.test.md#story-open-calls-across-files-in-files-app) <!-- id:st-9gxd7y -->
+
+Requested (2026-11-15, "inner cross file code folding doesn't seem to be working; in original graph explorer folding expansion across files"): brings in the Graph app's Unfold Calls And Classes In Source across files: a call in the open file to an operation in another file opens that operation's lines in place.
+
+Built (2026-11-15), not walked: once the graph view read the trees, the page reads every member the graph holds (`Session.graph_members`, the explorer's `source_members`) and hands them to the source view with each open file (`sourceOf`), which the Graph app's call layout opens calls from.
+
+### (S) Person --> Expand A Class's Concepts In Files App <!-- id:st-gchpu1 -->
+
+Requested (2026-12-02, (group-members-by-concept-in-the-knowledge-graph, Discovery decision in `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md`)): the graph view's tree opens a class to its Concept nodes, each to the properties and operations that serve it, with members under no concept first; the Graph app shows the same, since both read the tree from `harness/graph/explorer.py`. Today every member sits straight under its class.
+
+### (S) Person --> [Follow Links And Callouts In A File](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-follow-links-and-callouts-in-a-file) <!-- id:st-u8qmhg -->
+
+Built: a link or a callout on a rendered page or in the source view opens what it names in place, or the file it names, and says what is not there for a heading or a file that is missing; the file view's filters choose which callouts show. Split from View File In Source View on 2026-11-24.
+
+### (S) Person --> [Open Story Scenarios Across Files](../story_tests/review-generated-work-in-file-viewer/open-graph-nodes-in-files-app/open_graph_nodes_in_files_app_story.test.md#story-open-story-scenarios-across-files) <!-- id:st-uedp4x -->
+
+Requested (2026-11-16, "story map md story has scenario file"): selecting a story the markdown story map holds opens its scenarios, which live in another file, beside the story map's line; a markdown scenario spans its heading through its last step.
+
+**Partly built** (checked 2026-12-06):
+
+- Built: graph nodes open their files at their lines (`open-files.spec.ts`).
+- Missing: a story opening its scenarios across files, with its own spec.
+
+### (S) Files App --> [Show Rules Story Tests Break](../story_tests/review-generated-work-in-file-viewer/open-graph-nodes-in-files-app/open_graph_nodes_in_files_app_story.test.md#story-show-rules-story-tests-break) <!-- id:st-lyld5w -->
+
+Built (2026-11-16): the file view shows the rules a story test breaks: a When in a story test that calls none of the code it tests is flagged, a markdown When is not asked to invoke code before a realization names it, and a story test outside the session's folder shows its rules too. Split from Open Story Scenarios Across Files on 2026-11-24.
+
+**Partly built** (checked 2026-12-06):
+
+- Built: broken-rule banners and Fix buttons in the Files app, and a Violations filter on the graph.
+- Missing: a view of the rules a story test breaks.
+
+## (E) Show Callouts Beside Content <!-- id:ep-ylbbjb -->
+
+### (S) User --> See Edge Callouts Beside Node Content <!-- id:st-chkxcw -->
+
+**Partly built** (checked 2026-12-06):
+
+- Built: callouts drawn beside a file's content from the session (`file-callouts.spec.ts`).
+- Missing: edge callouts as their own kind.
+
+### (S) User --> See Stories And Classes Beside Content <!-- id:st-o5ur50 -->
+
+**Partly built** (checked 2026-12-06):
+
+- Built: the same callouts beside content.
+- Missing: stories and classes shown in them is not confirmed.
+
+### (S) Files App --> [Filter Callouts Like The Graph](../story_tests/review-generated-work-in-file-viewer/switch-files-app-between-files-and-graph/switch_files_app_between_files_and_graph_story.test.md#story-filter-callouts-like-the-graph) <!-- id:st-fszg88 -->
+
+Requested (2026-11-20, "callout filtering should be done exactly the same way knowledge graph filtering is done"). Built (2026-11-20): the session answers only the callouts the file view's filters show: the files listed for the stages, practices and formats chosen, and the graph view's node filter, decided in Python by the graph's own filter (`space/session/files/file_view_filter.py` *FileViewFilter*); the page sends its filters with `session.file` and draws what comes back.
+
+### (S) Files App --> [Filter Step Callouts By Node Filter](../story_tests/review-generated-work-in-file-viewer/switch-files-app-between-files-and-graph/switch_files_app_between_files_and_graph_story.test.md#story-filter-step-callouts-by-node-filter) <!-- id:st-gkfpsy -->
+
+Built (2026-11-20): a connector or a node type left out of the graph view's node filter leaves out what a step reaches by it, while a step keeps what it reaches in the files listed with it (*FileViewFilter*). Split from Filter Callouts Like The Graph on 2026-11-24.
+
 # (E) Author Story Maps <!-- id:ep-fe2905 -->
 
 This epic is the app's own story map, `C:/dev/story-ui/.context/story-map.md`; its evidence lines name the app's files. Condensed on 2026-11-16 at the person's request on the story map whiteboard: stories that were one interaction each became one story with acceptance criteria, which stay here in the source until they become scenarios.
 
 ## (E) View Story Map <!-- id:ep-pnfbcs -->
+
 ### (S) Story Designer --> Browse Story Hierarchy <!-- id:st-acvim5 -->
 
 **Acceptance criteria:**
@@ -1796,6 +1989,7 @@ This epic is the app's own story map, `C:/dev/story-ui/.context/story-map.md`; i
 - Observed: the Executive / Engineering switch changes the theme and logo and remembers the choice in browser storage (`THEME_STORAGE_KEY`; workspace.css `data-theme`).
 
 ## (E) Build, Expand, Rearrange And Plan Story Map <!-- id:ep-i7k4s8 -->
+
 ### (S) Story Designer --> Expand And Collapse Story Cards <!-- id:st-3gt5ex -->
 
 **Acceptance criteria:**
@@ -1842,6 +2036,7 @@ This epic is the app's own story map, `C:/dev/story-ui/.context/story-map.md`; i
 - Moved on 2026-11-24 from the sub-epic Author Story Changes With AI, which held only this story, into this sub-epic, whose outcome it serves.
 
 ## (E) Author Scenarios And Steps <!-- id:ep-704jmh -->
+
 ### (S) Story Designer --> Add Scenario To Story <!-- id:st-ai6dy2 -->
 
 **Acceptance criteria:**
@@ -1883,6 +2078,7 @@ This epic is the app's own story map, `C:/dev/story-ui/.context/story-map.md`; i
 - Observed: dragging a Step by its handle saves the new order (stories.ts `reorderSteps`).
 
 ## (E) Author Examples <!-- id:ep-nuuy0u -->
+
 ### (S) Story Designer --> Add And Remove Examples On Scenario <!-- id:st-qq1sjr -->
 
 **Acceptance criteria:**
@@ -1904,6 +2100,7 @@ This epic is the app's own story map, `C:/dev/story-ui/.context/story-map.md`; i
 - Observed: dragging a line by its handle saves the new order (stories.ts `reorderExampleRows`).
 
 ## (E) Save And Share Changes <!-- id:ep-q3vya8 -->
+
 ### (S) Story UI --> Save Valid Edits And Keep Their History <!-- id:st-s2hh7c -->
 
 **Acceptance criteria:**
@@ -1947,10 +2144,6 @@ Requested (2026-11-06): each frame is the story's main design canvas screen, dra
 
 Requested (2026-11-06): a story with no screen gets an empty frame saying so. It replaces the design canvas, where today the artboard shows "No screenshot" in place of the picture (`thumbnail` in `canvas.py`).
 
-### (S) Person --> [Open Story Explorer From Screen Frame](../story_tests/explore-stories-in-story-ui/show-screen-frames-in-story-ui/show_screen_frames_in_story_ui_story.test.md#story-open-story-explorer-from-screen-frame) <!-- id:st-jlqbk2 -->
-
-Requested (2026-11-06): pressing a frame opens the browser story explorer at that story, scenario and step. It replaces the design canvas, where today only the artboard's thumbnails link, each opening `explorer.dc.html` at its story (`claude_design_story_map_spec.py`).
-
 ## (E) Navigate The Story Tree <!-- id:ep-2xaxty -->
 
 ### (S) Person --> [Open The Explorer At A Story, Scenario And Step](../story_tests/explore-stories-in-story-ui/navigate-the-story-tree/navigate_the_story_tree_story.test.md#story-open-the-explorer-at-a-story-scenario-and-step) <!-- id:st-15gcjm -->
@@ -1973,41 +2166,9 @@ Requested (2026-11-06): new in the Story UI app; replaces what the design canvas
 
 Built in the design canvas explorer (checked 2026-11-10): `explorer.dc.html` lists an outline scenario's examples from the fixtures bundle and picking one calls `go(..., ex.name)` (`outlineRows`). Intended: the Story UI explorer does the same. Was: Intended (`claude_design.md` outline-rows): an outline scenario lists its examples from the fixtures bundle and picking one loads it on the screen; the explorer does not list them yet.
 
-## (E) Read Classes In Class Boxes <!-- id:ep-8id69f -->
-
-### (S) Person --> [Open A Step's Domain Term As Its Class Card](../story_tests/explore-stories-in-story-ui/read-classes-in-class-boxes/read_classes_in_class_boxes_story.test.md#story-open-a-steps-domain-term-as-its-class-card) <!-- id:st-bpy11z -->
-
-Built (2026-11-26, commit 9a3cd7d28): a domain term in a story explorer step opens its class card below the list, read from the class model or domain model the term links to (`class_cards.py`, `explorer.dc.html`). Hardened (2026-11-26, exploratory-testing defect widget-7, commit 865e408ef): the card shows the class's name and lines as plain words, without the model's markdown marks. Requested (2026-11-29, [story-explorer-class-boxes-docked-below-with-examples](../.sessions/story-explorer-class-boxes-docked-below-with-examples/story-explorer-class-boxes-docked-below-with-examples.md)); Built (2026-11-29): the card opens as a class box docked at the bottom of the story explorer, below the screen and the story tree rather than among the stories, as wide as a card, and the divider above the dock still drags its height.
-
-### (S) Person --> [Open More Class Boxes To The Right](../story_tests/explore-stories-in-story-ui/read-classes-in-class-boxes/read_classes_in_class_boxes_story.test.md#story-open-more-class-boxes-to-the-right) <!-- id:st-ahghqt -->
-
-Requested (2026-11-29, story-explorer-class-boxes-docked-below-with-examples); Built (2026-11-29): another term, or a class a box names, opens the next box to the right of the last, as many as are opened; the boxes scroll inside the dock, so none goes past the story explorer's right-hand edge, and each closes with its × (`explorer.dc.html` `openBox`, `pickInDock`; `ClassCard.linking` in `class_cards.py`).
-
-### (S) Person --> [Read A Class Box's Language, Examples And Model](../story_tests/explore-stories-in-story-ui/read-classes-in-class-boxes/read_classes_in_class_boxes_story.test.md#story-read-a-class-boxs-language-examples-and-model) <!-- id:st-2af32g -->
-
-Requested (2026-11-29, story-explorer-class-boxes-docked-below-with-examples); Built (2026-11-29): a class box has three sections, in this order: Language, the class's lines above its first rule; Examples, the rows of the example tables that link the class, read from the scenario files and the markdown files they link; and Model, as the card showed it before (`ClassCard.from_section`, `example_tables.py` `ExampleTables`).
-
-### (S) Person --> [Narrow A Class Box's Examples To What Was Picked](../story_tests/explore-stories-in-story-ui/read-classes-in-class-boxes/read_classes_in_class_boxes_story.test.md#story-narrow-a-class-boxs-examples-to-what-was-picked) <!-- id:st-rb14se -->
-
-Requested (2026-11-29, story-explorer-class-boxes-docked-below-with-examples); Built (2026-11-29): the examples a box shows follow what was picked in the story tree: a story shows every example its steps name, a scenario outline's example shows only that row, and a step shows the examples it names, or its story's when it names none, saying so (`explorer.dc.html` `examplesOf`; each step group's `e` in `story_canvas.py`).
-
-### (S) Person --> [Narrow A Class Box's Model To What Was Picked](../story_tests/explore-stories-in-story-ui/read-classes-in-class-boxes/read_classes_in_class_boxes_story.test.md#story-narrow-a-class-boxs-model-to-what-was-picked) <!-- id:st-5l5vku -->
-
-Requested (2026-12-01, from the pml-web chat); Built (2026-12-01): a filter in the story explorer's header; when on, each class box's model shows only the members the story, scenario, outline row or step picked names in its steps' words or realizations, or as a column of its examples, and says so when it uses none; when off, every member.
-
-### (S) Person --> [Fold A Class Box's Sections, Concepts And Members](../story_tests/explore-stories-in-story-ui/read-classes-in-class-boxes/read_classes_in_class_boxes_story.test.md#story-fold-a-class-boxs-sections-concepts-and-members) <!-- id:st-91exwz -->
-
-Requested (2026-11-29, story-explorer-class-boxes-docked-below-with-examples); Built (2026-11-29): each of a box's sections, each concept of its model and each member fold by their heading or line; concepts start open, members start folded to their line, and a member with nothing set in under it has no mark (`explorer.dc.html` `foldSection`).
-
-### (S) Person --> [Drag A Class Box Wider Or Narrower](../story_tests/explore-stories-in-story-ui/read-classes-in-class-boxes/read_classes_in_class_boxes_story.test.md#story-drag-a-class-box-wider-or-narrower) <!-- id:st-upl5yh -->
-
-Requested (2026-11-29, story-explorer-class-boxes-docked-below-with-examples); Built (2026-11-29): a handle on a box's right-hand edge drags its width, no narrower than 240px (`explorer.dc.html` `startBoxResize`).
-
-### (S) Person --> [Read A Class's Model In One Section For Each Concept](../story_tests/explore-stories-in-story-ui/read-classes-in-class-boxes/read_classes_in_class_boxes_story.test.md#story-read-a-classs-model-in-one-section-for-each-concept) <!-- id:st-uz3x9i -->
-
-Requested (2026-11-29, story-explorer-class-boxes-docked-below-with-examples); Built (2026-11-29, commits 99ed0c724, 3b39cb08c, 38f71fe72): a class card gathers its members under a `// Lines` line for each concept, its properties then its operations, with a blank line before each; a class serving one concept writes no heading. Every format keeps the concepts (`class_card.py`, `concepts.py`), and the box shows one section per concept (`ClassCard.sections`). Requested change (2026-12-02, (group-members-by-concept-in-the-knowledge-graph, Discovery decision in `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md`)): the box reads the class's Concept nodes from the graph rather than each member's `concept` fact.
-
 ## (E) Play Stories In The Explorer <!-- id:ep-xwj8z2 -->
+
+Refactored heavily: playing stories is part of the practice explorer UI, not an element of the design canvas (2026-12-06).
 
 ### (S) Person --> [Play The Next Story](../story_tests/explore-stories-in-story-ui/play-stories-in-the-explorer/play_stories_in_the_explorer_story.test.md#story-play-the-next-story) <!-- id:st-makgct -->
 
@@ -2025,31 +2186,67 @@ Requested (2026-11-06): new in the Story UI app; replaces what the design canvas
 
 Requested on 2026-11-06: the browser story explorer plays a CDD session's story map on its design canvas screens, and its specs run against that map. Each gap a test finds becomes an Intended story in this app's map, fixed before the board or chat bar invokes the app.
 
-## (E) Frame Design Canvas Screens In Explorer <!-- id:ep-0ttylo -->
-### (S) Story UI --> [Show Design Canvas Screen As Explorer Frame](../story_tests/explore-stories-in-story-ui/frame-design-canvas-screens-in-explorer/frame_design_canvas_screens_in_explorer_story.test.md#story-show-design-canvas-screen-as-explorer-frame) <!-- id:st-q05igl -->
+## (E) Integrate Story Explorer With UX Canvas Explorer <!-- id:ep-jgjjvt -->
+
+New: the story explorer and the UX canvas explorer are separate apps, and these stories are where the two meet. The story explorer shows the UX screens for the story it is on, and the screen it shows follows the explorer and moves it back (2026-12-06).
+
+### (E) Show UX Screens In The Story Explorer <!-- id:ep-0ttylo -->
+
+Refactored heavily: the story explorer is a separate app, so it shows the UX canvas explorer's screens instead of drawing them itself (2026-12-06).
+
+#### (S) Story UI --> [Show Design Canvas Screen As Explorer Frame](../story_tests/explore-stories-in-story-ui/frame-design-canvas-screens-in-explorer/frame_design_canvas_screens_in_explorer_story.test.md#story-show-design-canvas-screen-as-explorer-frame) <!-- id:st-q05igl -->
 
 Requested (2026-11-06): new in the Story UI app; replaces what the design canvas does today, where observed, `_imports` in `nodes.py` imports each prototype screen into the explorer with the story, scenario and a `go` call, so the selected scenario runs on the real screen (`claude_design_story_map_spec.py`).
 
-### (S) Story UI --> [Choose The Screen For A Step](../story_tests/explore-stories-in-story-ui/frame-design-canvas-screens-in-explorer/frame_design_canvas_screens_in_explorer_story.test.md#story-choose-the-screen-for-a-step) <!-- id:st-qj98x5 -->
+#### (S) Story UI --> [Choose The Screen For A Step](../story_tests/explore-stories-in-story-ui/frame-design-canvas-screens-in-explorer/frame_design_canvas_screens_in_explorer_story.test.md#story-choose-the-screen-for-a-step) <!-- id:st-qj98x5 -->
 
 Requested (2026-11-06): new in the Story UI app; replaces what the design canvas does today, where observed, a step shows the screen it is shown on, else its scenario's screen, else its story's screen (`_story_entry` and `_screen_of` in `nodes.py`, `claude_design_story_map_spec.py`).
 
-### (S) Story UI --> [Join A Step Without A Screen To The Next Step](../story_tests/explore-stories-in-story-ui/frame-design-canvas-screens-in-explorer/frame_design_canvas_screens_in_explorer_story.test.md#story-join-a-step-without-a-screen-to-the-next-step) <!-- id:st-cmaj86 -->
+#### (S) Story UI --> [Join A Step Without A Screen To The Next Step](../story_tests/explore-stories-in-story-ui/frame-design-canvas-screens-in-explorer/frame_design_canvas_screens_in_explorer_story.test.md#story-join-a-step-without-a-screen-to-the-next-step) <!-- id:st-cmaj86 -->
 
 Requested (2026-11-06): new in the Story UI app; replaces what the design canvas does today, where inferred, `_story_entry` in `nodes.py` groups a step with no screen of its own with the next step that has one, so every entry the person picks shows a screen.
 
-### (S) Story UI --> [Show A Screenshot When No Screen Runs](../story_tests/explore-stories-in-story-ui/frame-design-canvas-screens-in-explorer/frame_design_canvas_screens_in_explorer_story.test.md#story-show-a-screenshot-when-no-screen-runs) <!-- id:st-zc7b8d -->
+#### (S) Story UI --> [Show A Screenshot When No Screen Runs](../story_tests/explore-stories-in-story-ui/frame-design-canvas-screens-in-explorer/frame_design_canvas_screens_in_explorer_story.test.md#story-show-a-screenshot-when-no-screen-runs) <!-- id:st-zc7b8d -->
 
 Requested (2026-11-06): new in the Story UI app; replaces what the design canvas does today, where inferred, when no prototype applies, the explorer shows the step's screenshot, skipping blank captures (`_blank` in `nodes.py`).
 
-### (S) Story UI --> [Keep Each Screen's Own Stylesheets](../story_tests/explore-stories-in-story-ui/frame-design-canvas-screens-in-explorer/frame_design_canvas_screens_in_explorer_story.test.md#story-keep-each-screens-own-stylesheets) <!-- id:st-icq6m8 -->
+#### (S) Story UI --> [Keep Each Screen's Own Stylesheets](../story_tests/explore-stories-in-story-ui/frame-design-canvas-screens-in-explorer/frame_design_canvas_screens_in_explorer_story.test.md#story-keep-each-screens-own-stylesheets) <!-- id:st-icq6m8 -->
 
 Requested (2026-11-06): new in the Story UI app; replaces what the design canvas does today, where inferred, `_stylesheets` in `nodes.py` links every stylesheet the prototype screens use, so a screen drawn inside the explorer keeps its own look.
+
+#### (S) Person --> [Open Story Explorer From Screen Frame](../story_tests/explore-stories-in-story-ui/show-screen-frames-in-story-ui/show_screen_frames_in_story_ui_story.test.md#story-open-story-explorer-from-screen-frame) <!-- id:st-jlqbk2 -->
+
+Requested (2026-11-06): pressing a frame opens the browser story explorer at that story, scenario and step. It replaces the design canvas, where today only the artboard's thumbnails link, each opening `explorer.dc.html` at its story (`claude_design_story_map_spec.py`).
+
+### (E) Drive UX Screens From The Story Explorer <!-- id:ep-tfbfuj -->
+
+Moving in the story explorer loads its scenario into the UX screen it shows, and acting in the screen moves the story explorer (2026-12-06).
+
+#### (S) Design Canvas --> Load The Explorer's Scenario Into The Screen <!-- id:st-jo3dvm -->
+
+Inferred: inside the explorer the screen loads the explorer's scenario as soon as the fixtures bundle is there, and again whenever the explorer moves (`fixture_screen.py` `followExplorer`).
+
+#### (S) Person --> Pick Another Scenario From Inside The Explorer <!-- id:st-b2wnkp -->
+
+Inferred: picking a scenario on the bar inside the explorer loads it and moves the explorer's tree to it (`fixture_screen.py` `pickScenario`).
+
+#### (S) Person --> Follow A Screen Link To The Next Story <!-- id:st-3ugjqk -->
+
+Inferred: a link to the next screen moves the explorer to that story, or opens the next screen when the screen stands alone (`fixture_screen.py` `follow`).
+
+#### (S) Person --> Edit A Screen On Its Own Artboard <!-- id:st-ot114g -->
+
+Inferred: inside the explorer the bar ends with **Edit**, a link to the screen's own artboard, because an edit inside the explorer would change the explorer (`fixture_screen.py` `bar`).
+
+#### (S) Design Canvas --> Keep A Clicked Link's Place For The Linked Artboard <!-- id:st-wtfd3v -->
+
+Inferred: the zoomable artboard in `canvas.py` stores a clicked link's `#` part in local storage under `design-canvas.link:`, because the canvas opens a linked artboard without it, and the explorer reads it back (`explorer.dc.html`).
 
 # (E) Build Design Canvas Screens <!-- id:ep-7cnldi -->
 
 This epic holds the design canvas app's stories; its own map, harness/design_canvas/.context/story-map.md, was folded in here on 2026-11-16. Its evidence lines name the app's files.
 ## (E) Lay Out The Canvas Files <!-- id:ep-suqgvn -->
+
 ### (S) Design Canvas --> Place Pages On The Canvas <!-- id:st-r2qop6 -->
 
 Observed: `DesignCanvas.add_page` lists each page in `canvas.json` in the order added, and the canvas launches on the first page (`design_canvas_spec.py`).
@@ -2075,35 +2272,24 @@ Observed: `ClaudeDesignStoryMap.canvas` puts the story map, the story explorer, 
 Observed: `_context_panel` in `nodes.py` draws a Stories board to the right of a screen, with the screen's own stories opened to their scenarios and steps and every other story greyed out (`claude_design_story_map_spec.py`).
 
 ## (E) Load Scenario Fixtures With The Fixture Bar <!-- id:ep-z1i5uj -->
+
+Refactored heavily: part of the UX practice explorer, a practice window of its own; the stories where it meets the story explorer moved to Integrate Story Explorer With UX Canvas Explorer (2026-12-06).
+
 ### (S) Person --> Load A Scenario Into A Standalone Screen <!-- id:st-8xj58h -->
 
 Inferred: opened on its own, a screen's fixture bar starts on *Load a scenario…* and loads nothing until the person picks a scenario, which loads its fixture and types the values it enters (`fixture_screen.py` `loadFromFixture`).
 
-### (S) Design Canvas --> Load The Explorer's Scenario Into The Screen <!-- id:st-jo3dvm -->
-
-Inferred: inside the explorer the screen loads the explorer's scenario as soon as the fixtures bundle is there, and again whenever the explorer moves (`fixture_screen.py` `followExplorer`).
-
-### (S) Person --> Pick Another Scenario From Inside The Explorer <!-- id:st-b2wnkp -->
-
-Inferred: picking a scenario on the bar inside the explorer loads it and moves the explorer's tree to it (`fixture_screen.py` `pickScenario`).
-
 ### (S) Person --> Paste Dev Seed Data Into A Screen <!-- id:st-qmwgn7 -->
 
 Inferred: the bar lists dev mode's seed paste for the screen's path, and picking it types each pasted field into the screen (`fixture_screen.py` `pasteSeedData`).
-
-### (S) Person --> Follow A Screen Link To The Next Story <!-- id:st-3ugjqk -->
-
-Inferred: a link to the next screen moves the explorer to that story, or opens the next screen when the screen stands alone (`fixture_screen.py` `follow`).
-
-### (S) Person --> Edit A Screen On Its Own Artboard <!-- id:st-ot114g -->
-
-Inferred: inside the explorer the bar ends with **Edit**, a link to the screen's own artboard, because an edit inside the explorer would change the explorer (`fixture_screen.py` `bar`).
 
 ### (S) Design Canvas --> Report Where The Screen's Data Came From <!-- id:st-dgfx5k -->
 
 Inferred: the bar's values carry the loaded story and scenario, the pasted seed, or the loading problem (`fixture_screen.py` `barVals`).
 
 ## (E) Browse The Story Map Artboard <!-- id:ep-j6ryf7 -->
+
+Refactored heavily: part of the UX practice explorer, a practice window of its own; the stories where it meets the story explorer moved to Integrate Story Explorer With UX Canvas Explorer (2026-12-06).
 
 From the design canvas's own map (harness/design_canvas/.context/story-map.md, folded in 2026-11-16): the artboard stories Explore Stories In Story UI does not hold. Its thumbnail stories are Show Screen Frames In Story UI there.
 
@@ -2123,11 +2309,13 @@ Observed: `LOOK` in `look.py` gives epics, sub-epics, actors and stories their d
 
 Inferred: a zoomable `artboard` in `canvas.py` lets the person zoom the map with a trackpad pinch or ctrl + wheel and its − / % / + buttons, without shrinking the frame.
 
-### (S) Design Canvas --> Keep A Clicked Link's Place For The Linked Artboard <!-- id:st-wtfd3v -->
+**Partly built** (checked 2026-12-06):
 
-Inferred: the zoomable artboard in `canvas.py` stores a clicked link's `#` part in local storage under `design-canvas.link:`, because the canvas opens a linked artboard without it, and the explorer reads it back (`explorer.dc.html`).
+- Built: the design canvas artboard zooms, with its − / % / + buttons (`canvas.py`).
+- Missing: a spec for zooming the story map artboard.
 
 ## (E) Start A Canvas Version <!-- id:ep-8g1ine -->
+
 ### (S) Agent --> Start The First Version <!-- id:st-g6win4 -->
 
 Observed: `CanvasVersions.start_next` begins at `version-1` when there are no versions yet (`versions_spec.py`).
@@ -2145,6 +2333,7 @@ Observed: `working` keeps returning the latest version while it has no published
 Observed: `unpublished` raises `PublishedVersion` when the latest version is already published, so a screen generator never writes over people's edits (`versions_spec.py`).
 
 ## (E) Publish And Release A Canvas Version <!-- id:ep-q9xvi3 -->
+
 ### (S) Agent --> Title A Published Canvas By Its Version <!-- id:st-5pp5ks -->
 
 Observed: `CanvasVersions.title` names the canvas `<name> — version-N` (`versions_spec.py`).
@@ -2285,6 +2474,11 @@ Intended (integrate-stories-with-the-canvas-explorer.md slice A and "Done means"
 
 Intended (integrate-stories-with-the-canvas-explorer.md slice B): a Test button per scenario and per story runs the `beforeEach` and `it` bodies through a second story host with a real `expect` in a test build, and shows passed or failed for each step with the failing assertion's message.
 
+**Partly built** (checked 2026-12-06):
+
+- Built: the story canvas builds the fixtures' test build and the explorer has a Test hook (`story_explorer_heavy_spec.py`).
+- Missing: showing each Then's pass or fail on the canvas.
+
 ### (S) Person --> Play A Story's UI Steps On A Screen <!-- id:st-85ww3c -->
 
 Intended (integrate-stories-with-the-canvas-explorer.md slice C): the story's Playwright steps run against the screen through a small `page` facade over the DOM, so a detached screen is tested against the same story as production.
@@ -2313,18 +2507,6 @@ Intended (draw-linked-models-on-the-canvas.md slice 3): the domain model gets it
 
 Intended (draw-linked-models-on-the-canvas.md slice 3): a `claude_design` format for clean engineering draws one artboard per module class model, sharing the layout code with the ddd format.
 
-### (S) Person --> Follow Links From A Context To Its Models <!-- id:st-btmu1d -->
-
-Intended (draw-linked-models-on-the-canvas.md slice 4): context → domain model → module class model through `<a href>` kept by `LINK_KEY`; arriving selects the target node.
-
-### (S) Person --> See The Classes A Scenario Touches <!-- id:st-tdher4 -->
-
-Intended (draw-linked-models-on-the-canvas.md slice 5): from a scenario in the explorer, the classes it reaches through `specifiedBy` and `invokes`, exported from the graph without the whole 19.7 MB.
-
-### (S) Person --> See The Stories That Exercise A Class <!-- id:st-xdm2lm -->
-
-Intended (draw-linked-models-on-the-canvas.md slice 5): from a class, the stories whose scenarios reach it.
-
 ### (S:system) Design Canvas --> Mark Model Nodes That Fail Rules <!-- id:st-sxllld -->
 
 Intended (draw-linked-models-on-the-canvas.md slice 6, optional): nodes the graph's `violations: true` filter returns carry a rule mark.
@@ -2333,6 +2515,7 @@ Intended (draw-linked-models-on-the-canvas.md slice 6, optional): nodes the grap
 
 This epic holds the Graph app's stories; its own map, harness/graph/.context/story-map.md, was folded in here on 2026-11-16. Its evidence lines name the app's files.
 ## (E) Load And Save Graph <!-- id:ep-zmwzvs -->
+
 ### (S) Agent --> Load Working Copy Into Graph <!-- id:st-tvxjsj -->
 
 Observed: `graph.load_working_copy` opens each practice on its source root in a repo folder and builds the explorer tree for every practice asked for (`graph.py` `Graph.load_working_copy`, `graph_spec.py` "loaded from the account credentials working copy").
@@ -2369,11 +2552,78 @@ Observed: `graph.save_json` writes the serialized graph to the loaded folder's `
 
 Observed: saving merges into the existing `graph.json`, so practices already saved that this load did not include stay in the file (`graph.py` `_merged_graph_document`, `graph_json_spec.py` "should keep other practices when saving a different load").
 
+## (E) Edit And Validate Graph Using Agentic Operations <!-- id:ep-v0hijz -->
+
+### (S:technical) Guidance --> Refactor All Actions To Use Graph Editing Tools Rather Than Templates <!-- id:st-1jcgws -->
+
+### (S) Guidance --> Add Edit Delete And Move Practice Graph Node <!-- id:st-ltbayd -->
+
+Replaces Create Node Through Graph Tools and Edit Node Live Through Graph Tools (2026-12-06).
+
+### (S) Guidance --> Browse Search And Filter Nodes <!-- id:st-74imnn -->
+
+### (S) Guidance --> Get Rule Violations <!-- id:st-lcthnl -->
+
+### (S) Guidance --> Correct Violations <!-- id:st-bquikn -->
+
+Replaces Fix Graph Violations From Files App (2026-12-06).
+
+### (S) Action --> Generate Structure Using Node Tools <!-- id:st-6hn3dg -->
+
+## (E) Edit Each Practice Graph Using Agentic Operations <!-- id:ep-drmh4u -->
+
+### (S) Person --> Edit And Validate Stories Nodes <!-- id:st-yn77m1 -->
+
+### (S) Person --> Edit DDD Graph <!-- id:st-vp0q6u -->
+
+### (S) Person --> Edit UX Graph <!-- id:st-ijzezs -->
+
+### (S) Person --> Edit Clean Engineering Graph <!-- id:st-gu4x5t -->
+
+### (S) Person --> Edit BDD Graph <!-- id:st-bltk68 -->
+
+## (E) Find Nodes For Agent <!-- id:ep-4r96uv -->
+
+### (S) Agent --> Return Matching Nodes With Relationships <!-- id:st-1gheed -->
+
+Observed: `graph.return_nodes` (the read-graph skill) returns each node matching practice, type, name, relationship and source path with its practice, ancestors, children and rules (`graph.py` `Graph.return_nodes`, `explorer.py` `FilteredNode`, `app_smoke_spec.py` "with operations selected", `working_copy_scan_spec.py` "should keep only nodes under the given path").
+
+### (S) Agent --> Return Only Failing Nodes And Rules <!-- id:st-e00hhj -->
+
+Observed: `violations: true` returns only nodes that fail a rule, each with only its failing rule entries and their hits (`graph.py` `Node.rule_rows`, `working_copy_scan_spec.py` "returning violations", `rule_category_spec.py`).
+
+### (S) Agent --> List Practice Inventory <!-- id:st-imml5g -->
+
+Observed: `graph.inventory` returns each loaded practice's node counts, edge count, node types, edge kinds, rules and explorer tree, with the overlays applied and available, and the app shows the same counts (`graph.py` `Graph.inventory`, `app_smoke_spec.py` "should count the same nodes as the graph").
+
+### (S) Agent --> List Filter Choices <!-- id:st-ym215g -->
+
+Observed: `graph.filter_choices` returns the node types, relationships and rules a filter offers once practices and node types are chosen, and clears the graph's own filter (`graph.py` `Graph.filter_choices`, `app_smoke_spec.py` "with clean engineering chosen in the filter").
+
+### (S) Agent --> Read Node Source With Members <!-- id:st-6jpsne -->
+
+Observed: `graph.source` returns a node's file, lines and text with every class, operation and property the graph holds so calls in it can be opened, and nothing for an id with no node such as a rule entry (`graph.py` `Graph.source`, `explorer.py` `NodeSource`, `app_smoke_spec.py` "with an id the graph holds no node for").
+
+## (E) Record Graph Changes <!-- id:ep-0kna5g -->
+
+### (S:system) Knowledge Graph --> Compute Delta Of Graph Change <!-- id:st-6g2ctj -->
+
+### (S) Person --> Review Proposed Graph Change <!-- id:st-bctosj -->
+
+### (S:system) Knowledge Graph --> Record Applied Graph Change <!-- id:st-4jqo1t -->
+
+### (S:system) Knowledge Graph --> Save Change Into Split Saved Graph <!-- id:st-yde3eo -->
+
+### (S) Person --> Scan Graph Changes Over Commits <!-- id:st-6cauno -->
+
+### (S:system) Knowledge Graph --> Report Often-Changed Modules Many Import <!-- id:st-ah6fv9 -->
+
 ## (E) Build Practice Trees From Source <!-- id:ep-n1hh3t -->
 
 The knowledge graph reads each practice's files into a tree of its own, then links the trees: a step to the operations it invokes, an example to the classes it shows.
 
 ### (E) Read Practice Trees From Source <!-- id:ep-9phg8j -->
+
 #### (S) Knowledge Graph --> [Read Modules Classes And Operations](../story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/read-practice-trees-from-source/read_practice_trees_from_source_story.test.md#story-read-modules-classes-and-operations) <!-- id:st-0j43ec -->
 
 Observed: Clean Engineering reads modules (folders with a module card), packages, classes, operations, properties and parameters, keeps each file's top-level functions in a `_module` class, and orders their groups under each node (`working_copy.py` `_record_clean`, `graph_spec.py` "with clean engineering", `working_copy_scan_spec.py` "over module cards").
@@ -2435,6 +2685,7 @@ Observed: BDD reads each spec file's describe tree into spec, description, conte
 Observed: scenarios and steps sit in source-line order, a step opens on the call holding its label, a scenario runs through its closing brace, and an imported example sits in its examples file (`graph.py` `Node._edges_in_source_order`, `Source.align_to_label`, `align_to_example_export`, `graph_spec.py` "a scenario", "a step", "an example a story test imports"); `defects.md` still lists scenario and step order under Not fixed.
 
 ### (E) Link Practice Trees Across Practices <!-- id:ep-us9ewl -->
+
 #### (S) Knowledge Graph --> [Link Steps And Observations To Operations](../story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/link-practice-trees-across-practices/link_steps_and_observations_to_operations_story.test.md#story-link-steps-and-observations-to-operations) <!-- id:st-r1vf5g -->
 
 Observed: a story step and a BDD observation each get an `invokes` edge to the operations their code calls, with `invokedBy` back on the operation and setup calls of the enclosing context first (`working_copy.py` `_record_story_edges`, `_record_bdd_edges`, `graph_spec.py` "with a step that invokes an operation", `bdd_invokes_spec.py`).
@@ -2452,6 +2703,7 @@ Observed: a When in a markdown scenarios file with a realization gets an `invoke
 Observed: an example that demonstrates a class, a then step that observes an example, and an example retrieved using a property each get their relationship edge in both directions (`schema_edges.py` `SchemaEdges.sync`, `graph_spec.py` "with an example that demonstrates a class", "with a then step that observes an example").
 
 ## (E) Apply Pattern Overlays <!-- id:ep-echmp2 -->
+
 ### (S) Person --> Add Named Overlay From Catalog <!-- id:st-w29bd3 -->
 
 Observed: the Graph app lists the pattern overlays under `cdd_guidance/patterns` that hold practices, such as Lern domain driven, and applying one rebuilds the graph (`FilterView.tsx`, `graph.py` `available_pattern_overlays`, `app.test.tsx` "should offer built-in overlay names from the catalog").
@@ -2472,7 +2724,11 @@ Observed: `graph.set_overlays` applies the overlays, reloads the open folder, an
 
 Inferred: the app stores the applied overlays in browser storage and sends them with the next load (`App.tsx` `LAST_OVERLAYS`, `readSavedOverlays`).
 
-## (E) Explore Graph In Graph App <!-- id:ep-pg4nfq -->
+### (S) Person --> [Apply Pattern Overlays In Files App](../story_tests/review-generated-work-in-file-viewer/explore-graph-in-files-app/explore_graph_in_files_app_story.test.md#story-apply-pattern-overlays-in-files-app) <!-- id:st-kdfgq4 -->
+
+Brings in the graph's Apply Pattern Overlays: the graph view shows the overlays the session has chosen, the same choice as the chat bar's overlay chips (`ticket.choose_overlays`), with each overlay's nodes and rules in the tree.
+
+## (E) Set Up Graph App <!-- id:ep-pg4nfq -->
 
 Retires (2026-11-15) into [Explore Graph In Files App](#e-explore-graph-in-files-app) once the Files app's graph view works.
 
@@ -2483,18 +2739,6 @@ Observed: the Repo folder button opens a folder dialog on the server's machine, 
 ### (S) Graph App --> Reopen Last Folder <!-- id:st-dhyvnz -->
 
 Observed: the app reloads the last loaded folder when it opens (`App.tsx` `cdd-graph-folder`, `app.test.tsx` "should reload the last folder when the app opens", `defects.md`).
-
-### (S) Person --> Expand Practice Tree <!-- id:st-nh5njt -->
-
-Observed: each practice starts collapsed and the person opens nodes one level at a time, such as a customer aggregate with its entity, repository and value objects (`GraphView.tsx` `TreeNode`, `app.test.tsx` "should leave every practice collapsed until it is opened", `defects.md`).
-
-### (S) Person --> Follow Relationships Under Node <!-- id:st-sbit2u -->
-
-Observed: a node shows its relationship groups as children, such as every invoke under an operation and invokes, observes and demonstrates on a step, and a module copy shown under a class appears without its own children (`graph.py` `Node.serialize`, `app.test.tsx` "should list every invoke under an operation", "should show invokes, observes, and demonstrates on a step", "should show a module without its children and a class with its module").
-
-### (S) Person --> Open Node Source <!-- id:st-ordz1r -->
-
-Observed: selecting a node shows its file, lines and text in a read-only editor, numbered from the file's own lines (`graph.py` `Graph.source`, `SourceView.tsx`, `app.test.tsx` "should number a step from its line in the file", `app_smoke_spec.py` "with an operation opened").
 
 ### (S) Person --> Unfold Calls And Classes In Source <!-- id:st-hjmyyg -->
 
@@ -2512,56 +2756,16 @@ Observed: a failed call shows the server's diagnosis and traceback instead of lo
 
 Inferred: the Executive and Engineering buttons switch the page and editor between light and dark themes and remember the choice (`App.tsx` `applyTheme`, `main.tsx`).
 
-## (E) Filter Graph In Graph App <!-- id:ep-wmgfh3 -->
+### (S) Person --> [Display Drawio File As Diagram](../story_tests/map-work-into-knowledge-graph/review-violations-in-graph-app/review_violations_in_graph_app_story.test.md#story-display-drawio-file-as-diagram) <!-- id:st-g9d8mq -->
 
-Retires (2026-11-15) into [Filter Graph Like The File List](#s-files-app----filter-graph-like-the-file-list) and [Filter Graph By Node Type And Connector In Files App](#s-person----filter-graph-by-node-type-and-connector-in-files-app) once the Files app's graph view works.
+Requested on 2026-11-06: a `.drawio` file opens as its diagram, with a Source tab for the XML. A violation marks the shape it names in red, and pressing a shape opens its lines in the source. Built today (checked 2026-11-10): the chat bar's files view offers Open in draw.io, which opens the file in the draw.io editor through `tools/drawio_viewer` (`drawio-viewer-client.ts:44`). Missing: a Source tab, marking the shape a violation names, and opening a pressed shape's lines.
 
-### (S) Person --> Filter By Practice <!-- id:st-hljxo1 -->
+### (S) Agent --> [Test Knowledge Graph Explorer On Session Files](../story_tests/map-work-into-knowledge-graph/review-violations-in-graph-app/review_violations_in_graph_app_story.test.md#story-test-knowledge-graph-explorer-on-session-files) <!-- id:st-jp9l9n -->
 
-Observed: choosing practices selects every node type, connector and rule those practices hold, and adding another practice keeps the first practice's choices (`Graph.filter_choices`, which `App.tsx` `offerChoices` asks, `app.test.tsx` "should select every node, connector, and rule for the practice", "should keep the first practice filters when another practice is added").
-
-### (S) Person --> Filter By Node Type <!-- id:st-arvny4 -->
-
-Observed: choosing node types keeps only those nodes in the tree and narrows the connectors and rules offered to the ones those types carry (`App.tsx` `applyFilter`, `graph.py` `Graph.filter_choices`, `app.test.tsx` "should keep the selected node type and drop the other class", `graph_spec.py` "with operations selected").
-
-### (S) Person --> Filter By Connector <!-- id:st-zmynbl -->
-
-Observed: choosing a connector keeps the nodes that sit on that kind of edge (`graph.py` `Filter._on_relationship`, `graph_view_spec.py` "should return the nodes on the selected edge").
-
-### (S) Person --> Show Only Violations <!-- id:st-gcn2ge -->
-
-Observed: the Violations switch sends `violations: true`, and the tree keeps only failing nodes with their violations attached (`FilterView.tsx`, `filter/filter-selection.ts`, `app.test.tsx` "should send violations when the switch is turned on", "should keep the violation attached when violations are filtered", `defects.md`).
-
-### (S) Person --> Filter Violations By Rule <!-- id:st-70kifv -->
-
-Observed: with violations on, the chosen rules decide which failures count, so a node that passes the chosen rule is left out (`graph.py` `Filter._fails_selected_rule`, `graph_spec.py` "with violations of the parameter rule").
-
-### (S) Person --> Select All Or No Filter Choices <!-- id:st-owzq8s -->
-
-Inferred: each filter list has All and None buttons that choose every option or clear the list (`FilterView.tsx` `FilterSelect`).
-
-## (E) Find Nodes For Agent <!-- id:ep-4r96uv -->
-### (S) Agent --> Return Matching Nodes With Relationships <!-- id:st-1gheed -->
-
-Observed: `graph.return_nodes` (the read-graph skill) returns each node matching practice, type, name, relationship and source path with its practice, ancestors, children and rules (`graph.py` `Graph.return_nodes`, `explorer.py` `FilteredNode`, `app_smoke_spec.py` "with operations selected", `working_copy_scan_spec.py` "should keep only nodes under the given path").
-
-### (S) Agent --> Return Only Failing Nodes And Rules <!-- id:st-e00hhj -->
-
-Observed: `violations: true` returns only nodes that fail a rule, each with only its failing rule entries and their hits (`graph.py` `Node.rule_rows`, `working_copy_scan_spec.py` "returning violations", `rule_category_spec.py`).
-
-### (S) Agent --> List Practice Inventory <!-- id:st-imml5g -->
-
-Observed: `graph.inventory` returns each loaded practice's node counts, edge count, node types, edge kinds, rules and explorer tree, with the overlays applied and available, and the app shows the same counts (`graph.py` `Graph.inventory`, `app_smoke_spec.py` "should count the same nodes as the graph").
-
-### (S) Agent --> List Filter Choices <!-- id:st-ym215g -->
-
-Observed: `graph.filter_choices` returns the node types, relationships and rules a filter offers once practices and node types are chosen, and clears the graph's own filter (`graph.py` `Graph.filter_choices`, `app_smoke_spec.py` "with clean engineering chosen in the filter").
-
-### (S) Agent --> Read Node Source With Members <!-- id:st-6jpsne -->
-
-Observed: `graph.source` returns a node's file, lines and text with every class, operation and property the graph holds so calls in it can be opened, and nothing for an id with no node such as a rule entry (`graph.py` `Graph.source`, `explorer.py` `NodeSource`, `app_smoke_spec.py` "with an id the graph holds no node for").
+Requested on 2026-11-06: the Graph app loads a CDD session's files and shows their nodes and violations, and its specs run against those files. Each gap a test finds becomes an Intended story in this app's map, fixed before the board or chat bar invokes the app.
 
 ## (E) Check Nodes Against Graph Rules <!-- id:ep-2g044l -->
+
 ### (S) Knowledge Graph --> Attach Schema Rules To Nodes <!-- id:st-t8n902 -->
 
 Observed: each node gets the rules its practice's `schema.yaml` lists for its type, with the rule's prose and whether it has an executable check (`node_rules.py`, `schema_rules.py` `slugs_for_type`, `schema_rules_spec.py` "schema rules on a node", `rule_category_spec.py`).
@@ -2646,35 +2850,8 @@ Requested (`.sessions/_backlog/check-clean-engineering-across-files.md` "Disconn
 
 Requested (`.sessions/_backlog/check-clean-engineering-across-files.md` "One-class packages"); Built (2026-11-22; [scenarios](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/report-unused-and-poorly-connected-code/report_unused_and_disconnected_code_story.test.md)): a package, a folder with no module card, holding one class and no folder is listed for a reading as unused (delete), part of a bigger package (merge), or not fully modelled (`merge-one-class-packages`).
 
-## (E) Review Violations In Graph App <!-- id:ep-7duaqg -->
-
-Retires (2026-11-15) into [Review Graph Violations In Files App](#e-review-graph-violations-in-files-app) once the Files app's graph view works.
-
-### (S) Person --> See Rules Under Node <!-- id:st-j6sq1x -->
-
-Observed: each node has a rules entry listing its passing, violating and prompt rules, and a violating node is marked in the tree (`graph.py` `Node.rule_category`, `GraphView.tsx`, `app.test.tsx` "should show a passing rule and a violating rule under the operation").
-
-### (S) Person --> Hover Violating Rule For Message <!-- id:st-u4hxge -->
-
-Observed: hovering a violating rule shows its violation messages (`GraphView.tsx` `violationHint`, `app.test.tsx` "should expose the violation message when hovering a violating rule").
-
-### (S) Person --> Open Violation In Source <!-- id:st-x02aqa -->
-
-Observed: selecting a violating rule opens the node's source with a banner naming the rule and message and highlights the lines the hit names (`SourceView.tsx`, `graph/graph-selection.ts` `selectionForRule`, `app.test.tsx` "should show the violation banner, highlight the source").
-
-### (S) Person --> [Display Drawio File As Diagram](../story_tests/map-work-into-knowledge-graph/review-violations-in-graph-app/review_violations_in_graph_app_story.test.md#story-display-drawio-file-as-diagram) <!-- id:st-g9d8mq -->
-
-Requested on 2026-11-06: a `.drawio` file opens as its diagram, with a Source tab for the XML. A violation marks the shape it names in red, and pressing a shape opens its lines in the source. Built today (checked 2026-11-10): the chat bar's files view offers Open in draw.io, which opens the file in the draw.io editor through `tools/drawio_viewer` (`drawio-viewer-client.ts:44`). Missing: a Source tab, marking the shape a violation names, and opening a pressed shape's lines.
-
-### (S) Person --> Copy Correct Prompt <!-- id:st-48l2y2 -->
-
-Observed: the Correct button copies a prompt holding the node, file and lines, rule, code excerpt and violation, asking for a test-driven fix (`source/violation-prompt.ts`, `app.test.tsx` "should build a Correct prompt with the rule, excerpt, and violation message").
-
-### (S) Agent --> [Test Knowledge Graph Explorer On Session Files](../story_tests/map-work-into-knowledge-graph/review-violations-in-graph-app/review_violations_in_graph_app_story.test.md#story-test-knowledge-graph-explorer-on-session-files) <!-- id:st-jp9l9n -->
-
-Requested on 2026-11-06: the Graph app loads a CDD session's files and shows their nodes and violations, and its specs run against those files. Each gap a test finds becomes an Intended story in this app's map, fixed before the board or chat bar invokes the app.
-
 ## (E) Report Graph Rules In Validate <!-- id:ep-tgrxd4 -->
+
 ### (S) Validate --> Build Graph From Edited Files <!-- id:st-z1hev3 -->
 
 Observed: Validate given edited paths loads every graph practice from just those files and writes `edited-graph.json` beside the session, without touching the workspace graph (`validate.py` `_edited_graph_json`, `validate_spec.py` "should write the edited graph beside the session", "should not write the workspace graph").
@@ -2755,6 +2932,11 @@ Requested (DDD draws its bounded context map in drawio today, `ddd/model/drawio/
 
 Requested (UX draws its information architecture in drawio today, `ux/model/drawio/nodes.py` `DrawioUxMap`): the same screens and the moves between them drawn on a whiteboard.
 
+**Partly built** (checked 2026-12-06):
+
+- Built: the UX map is drawn on a whiteboard (`whiteboard_ux_map_spec.py`).
+- Missing: navigation arrows between screens are not confirmed.
+
 ## (E) Publish Board To Claude <!-- id:ep-b3g5zv -->
 
 Requested (2026-11-15, "the only difference you are creating whiteboard artifacts in claude"): what a render wrote reaches a Whiteboard artifact in Claude.
@@ -2803,6 +2985,11 @@ Requested (2026-11-15, "add claude whiteboard as a channel"): the whiteboard for
 
 Requested: the whiteboard is offered in the diagram format group (`Format.GROUPS`, `harness/markdown/format.py`), so its chip shows on the board ticket and in the chat bar for each fidelity that offers it.
 
+**Partly built** (checked 2026-12-06):
+
+- Built: the Files app's format chips (`format-chips.ts`), and whiteboard is a declared format.
+- Missing: a spec for the whiteboard chip.
+
 ### (S) Agent --> Generate Fidelity Into Whiteboard <!-- id:st-0gbmlr -->
 
 Requested: `/actions-generate` with `format=whiteboard` writes the fidelity's whiteboard and publishes it, and `/actions-render` turns an artifact already written into one.
@@ -2814,6 +3001,11 @@ Requested: the story channel spec (`stories/model/story_channel.feature.py`) sav
 ### (S) Agent --> Scan Whiteboard Layout Rules <!-- id:st-p31a6s -->
 
 Requested (as `Drawio.scan` runs drawio's layout scanners): the whiteboard's own layout rules, such as no overlapping elements and no arrow crossing a shape, are scanned on its file, and a definitive failure sends the generator to repair.
+
+**Partly built** (checked 2026-12-06):
+
+- Built: the renderer keeps cards from overlapping (`Box.overlaps` in `whiteboard.py`).
+- Missing: a validate rule that scans a whiteboard's layout, as the drawio scanners do.
 
 # (E) Connect Sessions Across Channels And Apps <!-- id:ep-d5l1n1 -->
 
@@ -2875,10 +3067,6 @@ Intended ([integrate-stories-with-the-canvas-explorer.md](../.sessions/_backlog/
 
 Intended (integrate-stories-with-the-canvas-explorer.md slice 2): each card drawn by `Place.card()` and each explorer entry carries a `data-node` derived from the story path, which every comment and command below names.
 
-### (S) Person --> Comment On A Story Card <!-- id:st-416v6m -->
-
-Intended (integrate-stories-with-the-canvas-explorer.md slice 3): the canvas declares `comments` with `composer_only: true, customAnchors: true` and opens a composer anchored to the card's node id.
-
 ### (S) Agent --> Change Story Code From A Canvas Comment <!-- id:st-dbk7gc -->
 
 Intended (integrate-stories-with-the-canvas-explorer.md slice 3): the agent reads the comment through `ArtifactComments`, changes the story code, replies on the thread and regenerates the map.
@@ -2890,10 +3078,6 @@ Intended (integrate-stories-with-the-canvas-explorer.md slice 4): `Main.dc.html`
 ### (S:system) Story UI --> Save Story Map To Story Files <!-- id:st-j4m9i8 -->
 
 Intended (integrate-stories-with-the-canvas-explorer.md slice 5): a `StoryMapRepository` adapter over the CDD story graph takes the place of MongoDB, so a story added in story-ui appears on the next map refresh.
-
-### (S) Person --> Comment On A Story In Story UI <!-- id:st-ziw08u -->
-
-Intended (integrate-stories-with-the-canvas-explorer.md slice 5): story-ui gains comments, keyed by the same node ids as the canvas. Requested (2026-11-10, "native claude markup panel": "annotate on the story editor app with notes and have a canvas like experience"): a comment goes straight to Claude for processing, as a canvas comment does.
 
 ### (S) Person --> Rearrange Stories Inside The Canvas <!-- id:st-b76e2o -->
 
@@ -3002,6 +3186,11 @@ Observed (`writeStoryMapReport` in `harness/e2e_review/report/report.ts`, tested
 ### (S) Person --> Read Earlier E2E Runs <!-- id:st-x8qc3k -->
 
 Intended (ticket, "Report"): each run also writes a page without images and a `summary.md` section into the run history, which is never cleared. Partly built: `writeHistoryReport` in `harness/e2e_review/report/report.ts`, tested by `report.spec.ts` writes both, but no run calls it, so no history is kept yet.
+
+**Partly built** (checked 2026-12-06):
+
+- Built: a run is compared with the previous run (`report.spec.ts`).
+- Missing: a list of earlier runs to open.
 
 ### (S) Chat Bar --> Show The Latest E2E Review In Server Health <!-- id:st-16bkdd -->
 

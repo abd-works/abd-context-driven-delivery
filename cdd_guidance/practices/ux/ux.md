@@ -88,6 +88,15 @@ leaves_out:
 
 Decide what screens exist and how users move between them.
 
+#### Scope
+
+Ask these before writing anything at this fidelity, then say back in plain English what you understood and wait for the person's yes, because work started without its context is work thrown away.
+
+- Ask what the work is trying to accomplish for the person using the screens, in a sentence.
+- Ask where their journey starts and ends, and whose journey it is.
+- Ask which screens already exist and which are new, so existing screens are extended rather than drawn again.
+- Ask which other screens or apps the change touches.
+
 #### Sketch
 
 - Ask what journey this person is on, from the moment they start until the outcome is done.
@@ -157,6 +166,14 @@ Lock screens as runnable greybox — typed controls and key interactions.
 **In Claude Design, the canvas is the default.** When the session runs in Claude Design, generate this fidelity with `format=claude_design` unless the person names another format: the screens become prototype screens on a Claude Design canvas with the story explorer (step 10), not greybox html, which a Claude Design session cannot show. Before designing a canvas, look for an existing one in context (the UX root's `design-canvas/`, and `.dc.html` artboards and canvas links in the `.context/` of the modules the work touches) and update it; design a new canvas only when none exists or the person asks for one.
 
 Rendering the html mockup to `claude_design` writes one prototype page for each screen, `screens/<slug>.dc.html`, each a mockup page of that screen, and `canvas.json` placing each on a canvas page of its own, into the canvas version being prepared in the UX practice's root (`<ux root>/design-canvas/version-N/project/`): the latest while it is unpublished, the first when there is none. A published version is refused, because people edit it; ask the person, then start the next version. Rendering `canvas.json` back to html answers the same mockup, so the html and the canvas stay one map.
+
+#### Scope
+
+Ask these before writing anything at this fidelity, then say back in plain English what you understood and wait for the person's yes, because work started without its context is work thrown away.
+
+- Ask which screens and stories the mockup is for.
+- Ask which screens, controls and components already exist, so the mockup reuses them.
+- Ask which other screens show the same information.
 
 #### Sketch
 
@@ -243,6 +260,14 @@ leaves_out:
 #### Overview
 
 Ship the product UI — production frontend talking to a real backend.
+
+#### Scope
+
+Ask these before writing anything at this fidelity, then say back in plain English what you understood and wait for the person's yes, because work started without its context is work thrown away.
+
+- Ask which screens and stories the code is for.
+- Ask which views, components and adapters already exist for them, so they are reused.
+- Ask which server operations the screens call.
 
 #### Sketch
 

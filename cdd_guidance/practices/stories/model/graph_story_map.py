@@ -186,7 +186,7 @@ class GraphStoryMap:
 
     def _increments(self) -> list[Increment]:
         """The increments read from the thin slice beside each story map held, each delivering the stories made for the
-        map."""
+        map and retiring those it names."""
         folders = {PurePosixPath(file).parent for file in self._held if is_story_map_file(file)}
         made = []
         for edge in self._edges.from_parent("increments", self._tree.stories.in_graph.root):
@@ -194,9 +194,14 @@ class GraphStoryMap:
             if PurePosixPath(_posix(node.source.file)).parent not in folders:
                 continue
             increment = self._parts.made(Increment(node.name), node)
-            increment.stories = [self._stories[delivered.child.node_id] for delivered in self._edges.from_parent("stories", node) if delivered.child.node_id in self._stories]
+            increment.stories = self._related(node, "stories")
+            increment.retires = self._related(node, "retires")
             made.append(increment)
         return made
+
+    def _related(self, increment: "Node", edge: str) -> list:
+        """The stories made for the map that the increment's node relates to by edge."""
+        return [self._stories[related.child.node_id] for related in self._edges.from_parent(edge, increment) if related.child.node_id in self._stories]
 
     def _from_project(self, file: str) -> str:
         """file, named as the graph names it, named from the project."""

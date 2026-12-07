@@ -161,6 +161,19 @@ with description("a story map's thin slice drawn on a Claude whiteboard") as sel
         cards = [element for element in self.board.elements if element.role == "story"]
         expect(sorted(sum(1 for card in cards if lane.holds(card)) for lane in self.lanes)).to(equal([2, 2]))
 
+    with context("whose later increment retires a story the first one delivers"):
+        with before.each:
+            self.story_map.increments[1].retires = [self.story_map.descendants.stories()[0]]
+            board = Whiteboard.from_text(self.story_map.save_thin_slice())
+            self.colors = {(card.text.splitlines()[-1], card.color) for card in board.elements if card.role == "story"}
+            self.retired = self.story_map.descendants.stories()[0].name
+
+        with it("should draw the retired story's card in the retired colour"):
+            expect({color for text, color in self.colors if text == self.retired}).to(equal({"red"}))
+
+        with it("should draw every other card yellow"):
+            expect({color for text, color in self.colors if text != self.retired}).to(equal({"yellow"}))
+
     with it("should read back each increment with the stories its lane holds"):
         read = WhiteboardStoryMap().copy_of(round_trip_story_map()).load_thin_slice(self.board.save())
         expect([(increment.name, [story.name for story in increment.stories]) for increment in read.increments]).to(equal(

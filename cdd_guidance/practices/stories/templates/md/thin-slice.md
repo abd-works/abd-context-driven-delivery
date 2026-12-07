@@ -39,3 +39,17 @@ section: body
 
 - *`<Story verb-noun>`*
 - *`<Story verb-noun>`*
+
+### Increment 3: `<Change to existing behaviour>`
+
+**Outcome:** `<what works differently after this change>`
+
+**Slicing notes:** `<which existing sub-epics it changes, and why the retired stories go>`
+
+**Stories in this increment:**
+
+- *`<New story, under the existing sub-epic it changes>`*
+
+**Stories this increment retires:**
+
+- *`<Existing story the new ones replace>`*

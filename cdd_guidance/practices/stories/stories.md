@@ -48,6 +48,18 @@ example: "_examples/manage-customer-orders/md/story-map.md"
 Scope the solution using a hierarchy of business goals, user interactions, and system behaviors.  
 *a simple graph is easier to change, compare, and reorganize. Humans catch AI Order-of-Magnitude sizing errors.*
 
+#### Scope
+
+Ask these before writing anything at this fidelity, then say back in plain English what you understood and wait for the person's yes, because work started without its context is work thrown away.
+
+- Ask what the work is trying to accomplish, and for whom: the outcome in a sentence, so every story can be checked against it.
+- Ask where the scope starts and stops: the part of the product it covers, and what is left out.
+- Ask how the flow runs from the first thing someone does to the outcome, so the epics follow the order people work in.
+- Ask whose point of view the map is told from: the person, a system, or both, since the vantage point decides which stories are user stories and which are system stories.
+- Ask what is new and what already exists on the story map, so existing epics and stories are extended rather than written twice.
+- Ask which areas of the map the work changes or depends on, so those areas are read before anything is written.
+- Read the existing map and the code before asking, and propose the answers you can see there (what exists, which areas the work changes, which stories it would retire) for the person to confirm, so the questions are about what only the person knows.
+
 #### Sketch
 
 Ask who is trying to reach this outcome, what they need in front of them before they act, what a successful result looks like for them, and what stops them. Ask how that differs for each person who touches the outcome. Write the epic, the people, and the stories from those answers. Do not ask the user to choose one story or a story per system. Decide each epic's shape from those answers: give it sub-epics when its stories fall into separate outcomes, such as placing, tracking, and cancelling an order, and keep it flat when they are one outcome. The sketch fixes the shape generate fills, so a shape decided here by habit is the shape the map keeps.
@@ -64,11 +76,13 @@ Ask who is trying to reach this outcome, what they need in front of them before 
 
 **Treat a system hop as a boundary interaction.** A hop is an observable request and response across a named system boundary, not every internal function call. Keep internal fan-out within the boundary Story unless another system exposes its own observable interaction. Give an intermediary its own Story when it validates, decides, or translates; keep simple forwarding or display as an outcome on the caller's Story.
 
+**Change an existing system on its own spine.** When the work changes a system the map already describes, keep the existing epics, sub-epics, and stories as the spine and write the change into it, because the person reads a change against what is there today. Put each new story under the existing sub-epic whose behaviour it changes, and add a new epic or sub-epic only for an outcome no existing one holds. Write the change as its own increment in the thin slice, listing the new stories under **Stories in this increment:**. When the change replaces existing behaviour, or refactors a large part of it, retire the old story rather than keeping it beside its replacement: name it under **Stories this increment retires:** in the same increment, and read the code to decide which stories go, since the code shows which behaviours the new ones replace. Every drawn thin slice puts the increment's lane directly under the stories it changes and colours the retired stories, so the change shows on the spine without anyone asking. Render the thin slice to the board the person already looks at after every change.
+
 **Play the map in Claude Design.** For a stakeholder session, render the map as the UX practice's Claude Design story canvas: one story-map artboard laid out like the drawio, one screen thumbnail per story, and a story explorer that runs each story's screen on its scenarios' fixtures. The canvas shows the stories on their screens, so the UX practice draws it; follow `practices/ux/model/claude_design/story_canvas.md`.
 
 #### Scaffold
 
-**When scaffolding only** (`/partition` or a names only first cut), follow this subsection. Write only verb-noun Epic, Sub-Epic, and Story names. Carry the actor on every Story — `{Actor} --> {Verb Noun}` — because the actor is part of the Story's name at every depth. Read the source material in full, split distinct mechanics, and apply `verb-noun-format`, `branch-on-mechanical-uniqueness`, and `do-not-invent-requirements`. Do not write Scenarios, increments, or explanatory prose. Do not read or apply the Rules below. **Stop reading this skill when scaffolding.**
+**When scaffolding only** (`/partition` or a names only first cut), follow this subsection. Write only verb-noun Epic, Sub-Epic, and Story names. Carry the actor on every Story — `{Actor} --> {Verb Noun}` — because the actor is part of the Story's name at every depth. Read the source material in full, split distinct mechanics, and apply `verb-noun-format`, `branch-on-mechanical-uniqueness`, and `do-not-invent-requirements`. When the work changes an existing map, scaffold its stories under the existing sub-epics they change, as **Change an existing system on its own spine** says, never as a separate tree beside the map. Do not write Scenarios, increments, or explanatory prose. Do not read or apply the Rules below. **Stop reading this skill when scaffolding.**
 
 #### Rules
 
@@ -121,6 +135,15 @@ example: "_examples/telco-website/onboard-a-customer"
 
 Define system behavior by taking concrete examples through scenarios; include preconditions, triggers, and outcomes.  
 *testable specifications ensure both humans are aligned on exactly what to build and limits AI hallucination*
+
+#### Scope
+
+Ask these before writing anything at this fidelity, then say back in plain English what you understood and wait for the person's yes, because work started without its context is work thrown away.
+
+- Ask which stories the scenarios are for and what each story is meant to prove.
+- Ask what already exists: scenarios, story tests or examples for these stories, so they are extended rather than written again.
+- Ask whose point of view the steps are told from, and which system boundary the story crosses.
+- Ask which other stories or areas share these steps or examples.
 
 #### Sketch
 
@@ -285,6 +308,14 @@ example: "_examples/telco-website/onboard-a-customer"
 
 Make specifications executable by transforming them into automated tests that validate production code.  
 *Context graduates from being merely machine readable to machine executable. AI is allergic to causing tests to fail.*
+
+#### Scope
+
+Ask these before writing anything at this fidelity, then say back in plain English what you understood and wait for the person's yes, because work started without its context is work thrown away.
+
+- Ask which stories and scenarios the tests are for, and which tier each must run at.
+- Ask which tests, fixtures and helpers already exist for them, so they are reused rather than copied.
+- Ask which code the tests reach and which systems they stand in for.
 
 #### Sketch
 

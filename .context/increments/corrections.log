@@ -1,0 +1,29 @@
+2026-12-05 complete-graph-first-architecture.md (iterate on stories-story-map, clean-engineering-modules)
+  Mistake: wrote the whole increment at once, with full descriptions and ids for every story, and no grill questions, after the person said placement is what iterating is for; read that as "ask nothing". The module map was only two "Proposed" paragraphs in module-context.md files, not a module map grown alongside the story map.
+  Correction: iterate is the same process as sketch. Start with the shell at each fidelity's Scaffold detail (names only) in every listed guidance together, the story map and the module map, written in the fidelity's own format; ask which theme to start; ask three or four questions; write those answers in; validate with one fix pass; review before the next theme.
+  Fixed where it comes from: cdd_guidance/actions/iterate/iterate.py now runs Sketch's recipe (instructions(self._sketch().sketch)), writing each round in the fidelity's own format; mark_iterate_round removed.
+2026-12-05 complete-graph-first-architecture.md shell (iterate on stories-story-map, clean-engineering-modules)
+  Mistake: wrote a Scaffold shell (a generic Change Work Through The Graph epic, a module shell) and asked theme and design questions, without first finding out what the work is trying to accomplish. The person said the questions showed no idea of the purpose.
+  Correction: ask scoping questions first, context-oriented and per practice: stories (scope, flow, point of view, new against existing, areas touched), modules (what is touched most, new against existing, what is the same thing). Say back in plain English what was understood and wait for a yes before any shell.
+  Fixed where it comes from: every fidelity with a Sketch section, and BDD behavior, now has a Scope section; Sketch (and so Iterate) asks it first and confirms in plain English (cdd_guidance/actions/sketch/sketch.py, harness/guidance/guidance.py FidelityGuidance.scope).
+
+2026-12-05 — iterate round 2 (complete-graph-first-architecture.md)
+Mistake: put refactor and mechanism items on the story map as sub-epics (Remove Practice Workarounds, Subtype Or Decorate Node Kinds, Join Models From Structure Definitions), and named sub-epics the person had not described as behaviour, without asking.
+Correction: a story map holds future system behaviour only; refactors and analysis go in a Planned tasks list beside it. Name only sub-epics that trace to the person's words, and ask before adding more.
+
+2026-12-05 — iterate round 2 (complete-graph-first-architecture.md)
+Mistake: the increment's story map did not follow the markdown story map template (templates/md/story-map.md): it had prose under epics, an Outcome / Point of view / Slicing notes block, a Planned tasks section, an "Existing areas" heading with map links, and no Scope boundary.
+Correction: the file holds the template's title, Sources line, epic / sub-epic / story headings and Scope boundary only; planning notes and planned tasks live in the session's increment plan.
+
+2026-12-05 — Iterate scaffold not shown on the whole story map's board
+Mistake: the iterate shell was written to an increment file and its own board, and the grill questions began before the person saw it on the Story Map board they were viewing.
+Correction: the iterate is of the entire story map; the shell goes into .context/story-map.md and is published to its board (RBc7) before any grill question. Iterate guidance (cdd_guidance/actions/iterate/iterate.py) now says so.
+2026-12-05 — Mistake: drew the Complete Graph-First Architecture change as the whole project's thin slice (11 lanes, ~77,000 px wide) on the whiteboard, which nobody could read. Correction: an increment that changes existing behaviour gets its own normal story map holding only the epics and sub-epics it touches, an "Existing" lane with the stories already there (retired ones coloured), and a second lane with the new stories under the same sub-epics as the stories they retire; draw it in drawio when speed matters.
+
+2026-12-06 — Complete Graph-First Architecture map, install stories
+Mistake: named the install stories from the person's words (Write Skills And Markdown, Register MCP Tools, Generate Typesafe Wrappers) without reading the installer code or the main story map, which already name these behaviours.
+Correction: names taken from the code and the main map: Publish Guidance Files (FileInstallation), Publish MCP Manifest (McpInstallation), Write Language Adapters (Installer.write_language_adapters).
+
+2026-12-06 — Complete Graph-First Architecture map, Prove Install With Examples
+Mistake: wrote installing a dummy example and a real example as stories under Install Guideline; those are tasks, and the example work belongs with building the guideline.
+Correction: Improve Guideline With Examples under Build Guideline: Generate Guideline Examples, Add Examples From Existing Work, Correct Guideline From Identified Errors. Install Guideline now holds its four stories directly.

@@ -20,13 +20,6 @@ from harness.agent_tools.agent_tools import AgentToolSet, ToolsetReference
 
 
 with description("Iterate toolset"):
-    with context("that marks an iterate cycle due"):
-        with it("should return the iterate-round marker"):
-            # Arrange / Act
-            result = Iterate().mark_iterate_round()
-            # Assert
-            expect(result).to(equal("iterate-round"))
-
     with context("with iterate in its manifest"):
         with it("should expose iterate as an action with no decorator chain"):
             entry = Iterate().tools["iterate"]
@@ -41,19 +34,26 @@ with description("Iterate toolset"):
         with it("should forbid dumping the whole artifact in one cycle"):
             prose = Iterate.iterate.__doc__ or ""
             expect(prose).to(contain("Do not dump the whole product"))
-            expect(prose).to(contain("do not sketch"))
 
-        with it("should include the iterate session body in iterate"):
+        with it("should run the sketch's process"):
+            prose = Iterate.iterate.__doc__ or ""
+            expect(prose).to(contain("the same process as sketch"))
+
+        with it("should write in the fidelity's own format, not a sketch file"):
+            prose = Iterate.iterate.__doc__ or ""
+            expect(prose).to(contain("in the fidelity's own format"))
+
+        with it("should keep no round tool of its own, since the sketch's review gate ends each round"):
             iterator = Iterate()
-            expect("mark_iterate_round" in iterator.tools).to(equal(True))
+            expect("mark_iterate_round" in iterator.tools).to(equal(False))
             expect("grill_with_context" in GrillContext().tools).to(equal(True))
 
 
 with description("an iterate action"):
     with context("that expands"):
-        with it("should include the iterate session body in iterate"):
+        with it("should keep no round tool of its own, since the sketch's review gate ends each round"):
             iterator = Iterate()
-            expect("mark_iterate_round" in iterator.tools).to(equal(True))
+            expect("mark_iterate_round" in iterator.tools).to(equal(False))
             expect("grill_with_context" in GrillContext().tools).to(equal(True))
 
 
