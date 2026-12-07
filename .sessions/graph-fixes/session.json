@@ -74,7 +74,8 @@
           ],
           "formats": [
             "drawio",
-            "whiteboard"
+            "whiteboard",
+            "markdown"
           ]
         },
         "code": {
@@ -127,7 +128,7 @@
     }
   },
   "guidance": {
-    "version": 48,
+    "version": 49,
     "stages": [
       "specification"
     ]
