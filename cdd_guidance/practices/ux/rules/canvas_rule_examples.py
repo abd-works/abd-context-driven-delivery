@@ -8,7 +8,7 @@ import json
 from typing import Optional
 
 from harness.graph.rule_fixture import RuleFixture
-from harness.markdown.markdown import heading_anchor
+from harness.annotations.name import Name
 
 from cdd_guidance.practices.stories.stories import Stories
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
@@ -19,6 +19,8 @@ from cdd_guidance.practices.ux.ux import Ux
 # The story carries one identity in the story map and in its story file, which joins the two, never its name.
 _STORY_MAP = "# (E) Choose Lines\n## (E) Choose Lines\n### (S) Customer --> Add Line To Cart <!-- id:st-addlin -->\n"
 _STORY_FILE = "story_tests/choose-lines/add-line-to-cart/add_line_to_cart_story.test.md"
+# The path of Add Line To Cart on the story map, which a screen's link names.
+_ADD_LINE = "choose-lines/choose-lines/add-line-to-cart"
 _STORIES = (
     "# Sub-epic: Choose Lines\n\n## Story: Add Line To Cart <!-- id:st-addlin -->\n\n"
     "#### Scenario: Add the first line\n\n*Given* the Customer has an empty cart\n*When* the Customer adds a line\n"
@@ -88,9 +90,9 @@ def ux_map_json(prototype: str = "screens/cart.dc.html", image: str = "shots/car
     screen.prototype = prototype
     screen.image = image
     if scenario:
-        screen.show_scenario(f"[Add Line To Cart › {scenario}]({_STORY_FILE}#{heading_anchor('Scenario: ' + scenario)})")
+        screen.show_scenario(f"[Add Line To Cart › {scenario}](#{_ADD_LINE}/{Name(scenario).kebab})")
     else:
-        screen.show_story(f"[Add Line To Cart](story-map.md#{heading_anchor('(S) Customer --> Add Line To Cart')})")
+        screen.show_story(f"[Add Line To Cart](#{_ADD_LINE})")
     ux_map = UxMap.create(name="shop")
     ux_map.position_settings = list(position_settings)
     ux_map.append_screen(screen)

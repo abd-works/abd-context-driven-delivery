@@ -28,7 +28,7 @@ from cdd_guidance.practices.ux.model.claude_design.story_screen import PortedCan
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
 from harness.design_canvas.versions import UnshownStepValues
 from harness.graph.graph import Graph
-from harness.markdown.markdown import heading_anchor
+from harness.annotations.name import Name
 
 STORY_MAP = """# (E) Place Order <!-- id:ep-plcord -->
 ## (S) Customer --> [Order Plan](../story_tests/place-order/order-plan/order_plan_story.test.md#story-order-plan) <!-- id:st-ordpln -->
@@ -43,8 +43,8 @@ SCENARIOS = """# Story: Order Plan <!-- id:st-ordpln -->
 *Then* the order holds the "Ace" plan
 """
 
-# The screen's link to Order Plan, a markdown link to the story map heading the story is written at.
-ORDER_PLAN = f"[Order Plan](tests/.context/story-map.md#{heading_anchor(STORY_MAP.splitlines()[1].lstrip('# '))})"
+# The screen's link to Order Plan, a markdown link to the story's path.
+ORDER_PLAN = "[Order Plan](#place-order/order-plan)"
 _SCENARIOS_FILE = "tests/story_tests/place-order/order-plan/order_plan_story.test.md"
 
 UX_MAP = {"name": "Shop screens", "screens": [
@@ -442,10 +442,10 @@ _A_PLAN = "Order Plan › Customer orders a plan › "
 
 
 def _step_link(key: str, place: int) -> str:
-    """A screen's link to the step of key, a markdown link to the heading of the scenario it is written under and the
+    """A screen's link to the step of key, a markdown link to the path of the scenario it is written under and the
     step's place there."""
     scenario = key.split(" › ")[1]
-    return f"[{key}]({_SCENARIOS_FILE}#{heading_anchor('Scenario: ' + scenario)}/step-{place})"
+    return f"[{key}](#place-order/order-plan/{Name(scenario).kebab}/step-{place})"
 
 
 # An outline row's own state is kept by the row's node id, never by its name.
@@ -560,7 +560,7 @@ with description("a project's story canvas whose ux.json links steps reworded, o
         old_edge = next(edge for edge in edges if edge["child"] == self.old)
         self.gone = self.old.replace("place-order/order-plan/order_plan_story.test.md", "place-order/gone/gone_story.test.md")
         # A link to a step of a story deleted since, whose step carried no identity another step carries.
-        edges.append(dict(old_edge, child=self.gone, facts={key: fact for key, fact in old_edge.get("facts", {}).items() if key != "step_identity"}))
+        edges.append(dict(old_edge, child=self.gone, facts={key: fact for key, fact in old_edge.get("facts", {}).items() if key != "step_path"}))
         write(self.root, "ux/ux.json", json.dumps(sliced, indent=2) + "\n")
         write(self.root, scenarios, _IDENTIFIED_SCENARIOS.replace(_ORDERS_ACE, _PICKS_ACE, 1))
         graph = graph_of(self.root)

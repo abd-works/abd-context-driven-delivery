@@ -13,7 +13,7 @@ from cdd_guidance.practices.ux.model.claude_design.screen_walk import STILL, Sto
 from cdd_guidance.practices.ux.model.claude_design.fixtures.graph_canvas import GraphCanvas
 from cdd_guidance.practices.ux.model.nodes import Screen
 from cdd_guidance.practices.ux.model.ux_map import UxMap
-from cdd_guidance.practices.ux.model.ux_map_spec_fixture import by_key, identified, keyed_identity
+from cdd_guidance.practices.ux.model.ux_map_spec_fixture import identified, keyed_identity, linked
 from harness.design_canvas.versions import CanvasVersions
 
 # A component the screen imports from the global scope, as a design system's bundle defines one: it uses hooks.
@@ -80,6 +80,9 @@ _BEFORE_AND_AFTER_ONLY = """class Component extends DCLogic {
   }
 }"""
 
+
+# The path of the epics the spec's stories are under.
+_LINE_EPICS = "choose-lines/choose-lines"
 
 def _artboard(logic: str) -> str:
     return f"""<!doctype html>
@@ -157,9 +160,9 @@ def _ux_map(*shown_steps: tuple[str, int]) -> UxMap:
     """The Cart screen showing Add Line To Cart and each of shown_steps, a step's key with its place in its scenario."""
     screen = Screen("Cart", 1)
     screen.prototype = "screens/cart.dc.html"
-    screen.show_story(by_key("Story", "Add Line To Cart"))
+    screen.show_story(linked(_LINE_EPICS, "Add Line To Cart"))
     for step, place in shown_steps:
-        screen.show_step(by_key("Step", step, place))
+        screen.show_step(linked(_LINE_EPICS, step, place))
     ux_map = UxMap.create()
     ux_map.append_screen(screen)
     return ux_map

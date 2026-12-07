@@ -45,7 +45,6 @@ from space.session import Sessions
 from space.session.files.session_files import NamedPathNotFoundError
 from space.session.spec_support.throwaway_project import ThrowawayProject
 from harness.whiteboard import UnreadableBoard, Whiteboard
-from harness.markdown.markdown import heading_anchor
 
 _REF = "cdd_guidance.practices.clean_engineering.clean_engineering:CleanEngineering"
 _STORIES = "cdd_guidance.practices.stories.stories:Stories"
@@ -1621,8 +1620,8 @@ _CANVAS_SUB_EPIC_SCENARIOS = """# Sub-epic: Browse Books
 _CANVAS_UX_MAP = {
     "name": "Bookshop",
     "screens": [
-        {"name": "Book List", "story_keys": [f"[Browse Book List](.context/story-map.md#{heading_anchor('(S) Customer --> Browse Book List')})"], "prototype": "screens/book-list.dc.html", "regions": []},
-        {"name": "Search", "story_keys": [f"[Find Book](.context/story-map.md#{heading_anchor('(S) Customer --> Find Book')})"], "regions": []},
+        {"name": "Book List", "story_keys": ["[Browse Book List](#sell-books/browse-books/browse-book-list)"], "prototype": "screens/book-list.dc.html", "regions": []},
+        {"name": "Search", "story_keys": ["[Find Book](#sell-books/browse-books/find-book)"], "regions": []},
     ],
 }
 

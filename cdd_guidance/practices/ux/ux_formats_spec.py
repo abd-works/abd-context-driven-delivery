@@ -23,7 +23,7 @@ from harness.markdown.format import Format
 _CONTEXT = "ux/.context/ux-context.md"
 _BOARD = "ux/.context/ux-map.whiteboard"
 _UX_CONTEXT = "# UX context\n\nScope: Browse Books\n\n## Invariants\n- A Book has one price.\n\n## Notes\n- Checkout is one page.\n"
-_PERSONS_LINK = "[View Book](story_tests/shop/view_book_story.test.md#story-view-book)"
+_PERSONS_LINK = "[View Book](#shop/view-book)"
 
 
 def bookshop() -> UxMap:

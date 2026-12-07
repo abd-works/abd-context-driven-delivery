@@ -143,7 +143,7 @@ with description("Ux transform tool"):
 
 with description("a mockup rendered to its board and back"):
     with before.each:
-        self.link = "[Browse Product Catalog › Products are listed](story_tests/order/browse_story.test.md#scenario-products-are-listed)"
+        self.link = "[Browse Product Catalog › Products are listed](#order/browse-product-catalog/products-are-listed)"
         ux_map = UxMap.create(name="demo")
         screen = Screen("Catalog", 0)
         region = Region("product list", 0)

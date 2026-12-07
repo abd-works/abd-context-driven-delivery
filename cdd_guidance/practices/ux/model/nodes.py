@@ -24,9 +24,9 @@ from .ux_node import UxNode
 class StoryStep:  # id:cl-x9hceh
     """A story step a control runs in the mockup: its kind (given, when, then), the step text Stories wrote, and the step
     itself (``step``), a markdown link whose text is the step's key and whose target names the step as a screen's step
-    link does: the step's own identity, ``#st-k2p9x4``, or its scenario's heading or identity with the step's place,
-    ``#sc-4r82ex/step-2``. The graph follows ``step`` to the Stories step. The Story Demo runs the step by identity
-    (*run_target*), the identity the story map gives each running step, never by its kind and words."""
+    link does: the step's path, its scenario's path and its place there, ``#shop/browse-books/list-books/step-2``. The
+    graph follows ``step`` to the Stories step at that path. The Story Demo runs the step by that path (*run_target*),
+    never by its kind and words."""
 
     kind: str = ""
     label: str = ""
@@ -46,9 +46,9 @@ class StoryStep:  # id:cl-x9hceh
 
     @property
     def run_target(self) -> str:
-        """The step as the Story Demo names it: its own identity, or its scenario's identity and its place there,
-        ``sc-4r82ex/step-2``; empty for a step named through a file's heading, which no running step carries."""
-        return StoryLink.from_shown("Step", self.step).identity_target if self.step else ""
+        """The step as the Story Demo names it: its path, its scenario's path and its place there,
+        ``sell-books/take-orders/gift-order/gift-an-order/step-2``; empty for none."""
+        return StoryLink.from_shown("Step", self.step).path if self.step else ""
 
     def as_dict(self) -> dict:
         """The step as a UX file writes it; ``step`` only when it names one."""
@@ -103,20 +103,17 @@ class ServesStories(UxNode):
         self.served = Served(self)
 
     def show_story(self, story: Node | str) -> None:
-        """A story this node serves: the Story, or the link a format writes to it, ``[Story](file#heading)`` or
-        ``[Story](#identity)``."""
+        """A story this node serves: the Story, or the link a format writes to it, ``[Story](#epic/story)``."""
         self.show("Story", story)
 
     def show_scenario(self, scenario: Node | str) -> None:
-        """A scenario this node serves: the Scenario, or the link a format writes to it, ``[Story › Scenario](file#heading)``
-        or ``[Story › Scenario](#identity)``."""
+        """A scenario this node serves: the Scenario, or the link a format writes to it, ``[Story › Scenario](#epic/story/scenario)``."""
         self.show("Scenario", scenario)
 
     def show_step(self, step: Node | str, state: Optional[Mapping[str, Any]] = None,
                   example_states: Optional[Mapping[str, Mapping[str, Any]]] = None) -> None:
         """A step this node serves: the Step, or the link a format writes to it, ``[Story › Scenario › Step]`` to
-        the step's own ``(#identity)``, or to its scenario's ``(file#heading)`` or ``(#identity)`` with its place
-        there, ``/step-2``, with the state the node is in for
+        the step's path, its scenario's with its place there, ``(#epic/story/scenario/step-2)``, with the state the node is in for
         the step group that ends on it, when it keeps one, and the state of each example row of an outline that keeps
         its own, by the row's node id."""
         self.show("Step", step, state, example_states)
@@ -142,8 +139,8 @@ class ServesStories(UxNode):
 
     @property
     def story_keys(self) -> List[str]:
-        """The stories this node serves, as the formats write them: each a markdown link to the file and heading the story
-        is written at when the link names one, ``[Browse Books](story-map.md#story-browse-books)``, else its name."""
+        """The stories this node serves, as the formats write them: each a markdown link to the story's path,
+        ``[Browse Books](#shop/browse-books)``."""
         return self._keys("Story")
 
     @property
@@ -164,7 +161,7 @@ class ServesStories(UxNode):
     def show(self, kind: str, shown: Node | str, state: Optional[Mapping[str, Any]] = None,
              example_states: Optional[Mapping[str, Mapping[str, Any]]] = None) -> None:
         link = StoryLink.from_shown(kind, shown)
-        if not link.key or any(held.key == link.key and held.target == link.target for held in self.links_of(kind)):
+        if not link.key or any(held.key == link.key and held.path == link.path for held in self.links_of(kind)):
             return
         link.state = dict(state) if state is not None else None
         link.example_states = {row: dict(kept) for row, kept in (example_states or {}).items()}

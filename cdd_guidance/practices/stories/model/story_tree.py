@@ -1,15 +1,13 @@
 """StoryTree. The story map as the graph holds it, which every reader of Stories' nodes asks, in this practice or another:
-the one definition of which node types are steps and epics, how a node is keyed, and which node a file's heading names."""
+the one definition of which node types are steps and epics, how a node is keyed, and which node a path names."""
 
 from __future__ import annotations
 
 import zlib
 from dataclasses import dataclass
-from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Optional, Sequence
 
-from harness.markdown.markdown import MarkdownText
 
 from cdd_guidance.practices.stories.model.story_map_files import is_story_map_file
 
@@ -31,7 +29,6 @@ LINKED_TYPES = {"Story": ("Story",), "Scenario": ("Scenario", "Background"), "St
 """The Stories node types a link of each kind can name; a background is a scenario a story runs first."""
 STORY_MAP_TYPES = frozenset({*EPIC_TYPES, "Story", "Scenario", "Background", EXAMPLE_TYPE, *STEP_TYPES})
 """Every node type of the story map itself, as opposed to the test files a pattern reads into the practice."""
-_ANCHOR_MARK = "#"
 # A step's graph id ends in a 24-bit checksum of its name: short enough to read in an id, long enough that two steps
 # on one line of one file do not share it.
 _STEP_CHECKSUM_MASK = 0xFFFFFF
@@ -271,10 +268,11 @@ class StoryTree:  # id:cl-m57mya
         """The Stories nodes of a link of kind whose key is key."""
         return [node for node_type in LINKED_TYPES[kind] for node in self.stories.in_graph.nodes(node_type) if self.key_of(node) == key]
 
-    def written_nodes(self) -> "WrittenStoryNodes":
-        """The Stories nodes by the file each was read from, read now, for a run of links that each name a file and a
-        heading: keep it for the run, since the map does not change during it."""
-        return WrittenStoryNodes(self)
+    def linked_at(self, kind: str, path: str) -> Optional[Node]:
+        """The story, scenario or step (kind) at path (``Node.path``), matched exactly; none when no node of kind is
+        there. A link from another practice names its node so, never by its key or its words."""
+        found = self.stories.in_graph.node_at_path(path) if path else None
+        return found if found is not None and found.type in LINKED_TYPES[kind] else None
 
     def _below(self, parent: Node, kind: str, node_types: Sequence[str]) -> list[Node]:
         return [edge.child for edge in self._edges.from_parent(kind, parent) if edge.child.type in node_types]
@@ -286,103 +284,9 @@ class StoryTree:  # id:cl-m57mya
         return above
 
 
-class WrittenStoryNodes:  # id:cl-c67vzh
-    """The Stories nodes of one graph by the file each was read from, so a link written as a file and a heading leads to
-    the node written there: the node read from the heading the link names (for a story read from the story map, the
-    heading of its story file names it too, through the scenarios read under that heading). A file Stories did not read
-    and a heading no node was read from lead to no node; neither is an error. A link that names no heading leads to no
-    node: no node is found by its key. A step has no heading of its own: it is its scenario's step at a place, counted
-    from 1 in the order the scenario writes its steps (*steps_of*, *place_of*)."""
-
-    def __init__(self, tree: StoryTree) -> None:
-        self._tree = tree
-        self._documents: dict[Path, MarkdownText] = {}
-
-    def node_written_at(self, kind: str, target: str, written_in: Sequence[Path] = ()) -> Optional[Node]:
-        """The one story or scenario (kind) that target, a file and a ``#heading``, names, its path taken from each
-        folder of written_in in turn, then from the folders the graph reads; none when it names no node, names no
-        heading, or names more than one node."""
-        path, _mark, heading = target.partition(_ANCHOR_MARK)
-        file = self._file_named(path, written_in)
-        lines = self._document(file).anchored_lines(heading) if file is not None and heading else None
-        found = self._under_heading(kind, self._nodes_by_file[file], lines) if lines is not None else []
-        return found[0] if len(found) == 1 else None
-
-    def node_with_identity(self, kind: str, identity: str) -> Optional[Node]:
-        """The one story, scenario or step (kind) carrying identity; none when no node of kind carries it."""
-        found = [node for node_type in LINKED_TYPES[kind] for node in self._tree.stories.in_graph.nodes(node_type) if node.identity == identity]
-        return found[0] if len(found) == 1 else None
-
-    def steps_of(self, scenario: Node) -> list[Node]:
-        """The scenario's steps, each at its place: in the order the scenario writes them, a step chained onto another
-        just after it."""
-        return self._tree.written_steps(scenario)
-
-    def place_of(self, step: Node) -> int:
-        """The step's place in its scenario, counted from 1 (*steps_of*)."""
-        return self.steps_of(linked_node(step)).index(step) + 1
-
-    def target_of(self, node: Node) -> str:
-        """The file and ``#heading`` a link to node names, the file's path from the folder the graph reads: the heading
-        node is read from, a step's being its scenario's; empty for a node read from no heading of a markdown file,
-        such as a story test written in code or a story made on the graph, which no link can reach."""
-        headed = linked_node(node)
-        if headed is None or headed.source is None or not headed.source.file:
-            return ""
-        file = (Path(self._tree.stories.in_graph.source_root).resolve() / headed.source.file).resolve()
-        if file not in self._nodes_by_file or file.suffix != ".md":
-            return ""
-        section = next((found for found in self._document(file).sections() if found.start_line == headed.source.start_line), None)
-        return f"{Path(headed.source.file).as_posix()}{_ANCHOR_MARK}{section.anchor}" if section is not None else ""
-
-    def _file_named(self, path: str, written_in: Sequence[Path]) -> Optional[Path]:
-        named = ((folder / path).resolve() for folder in [*written_in, *self._read_folders])
-        return next((file for file in named if file in self._nodes_by_file), None)
-
-    def _under_heading(self, kind: str, nodes: list[Node], lines: tuple[int, int]) -> list[Node]:
-        """The story or scenario (kind) read from the heading whose section is on lines."""
-        headed = [node for node in nodes if node.source.start_line == lines[0]]
-        if kind == "Story":
-            return [node for node in headed if node.type == "Story"] or self._stories_written_in(nodes, lines)
-        return [node for node in headed if node.type in LINKED_TYPES[kind]]
-
-    def _stories_written_in(self, nodes: list[Node], lines: tuple[int, int]) -> list[Node]:
-        """The stories whose scenarios are read from the section on lines: a story is read from the story map, and the
-        heading of its story file holds its scenarios, so a link to that heading names the story they belong to."""
-        within = [node for node in nodes if lines[0] <= node.source.start_line <= lines[1]]
-        stories = {id(story): story for story in (_ancestor(node, ("Story",)) for node in within) if story is not None}
-        return list(stories.values())
-
-    def _document(self, file: Path) -> MarkdownText:
-        if file not in self._documents:
-            self._documents[file] = MarkdownText(file.read_text(encoding="utf-8"))
-        return self._documents[file]
-
-    @cached_property
-    def _read_folders(self) -> list[Path]:
-        """The folders a link's path is taken from when the file it is written in gives none: the folder the graph
-        reads, the folder Stories reads, then each folder its session names for it (``StoryTree.folders_read``)."""
-        return self._tree.folders_read
-
-    @cached_property
-    def _nodes_by_file(self) -> dict[Path, list[Node]]:
-        root = Path(self._tree.stories.in_graph.source_root).resolve()
-        by_file: dict[Path, list[Node]] = {}
-        for node in self._tree.stories.in_graph.nodes():
-            if node.source is not None and node.source.file:
-                by_file.setdefault((root / node.source.file).resolve(), []).append(node)
-        return by_file
-
-
 def _story_name(node: Optional[Node]) -> str:
     story = _ancestor(node, ("Story",)) if node is not None else None
     return story.name if story is not None else ""
-
-
-def linked_node(node: Node) -> Optional[Node]:
-    """The node a link to node names by its heading or its identity: a step's scenario, as no format writes a step
-    with a heading or an identity of its own, else node itself."""
-    return _ancestor(node, LINKED_TYPES["Scenario"]) if node.type in STEP_TYPES else node
 
 
 def _ancestor(node: Node, kinds: Sequence[str]) -> Optional[Node]:

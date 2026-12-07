@@ -13,7 +13,6 @@ from cdd_guidance.practices.stories.model.row_anchor import RowAnchor
 from cdd_guidance.practices.stories.model.story_tree import EPIC_TYPES, EXAMPLE_TYPE, STEP_TYPES, StepId, StoryTree
 from cdd_guidance.practices.ux.model.claude_design.canvas_graph import GRAPH_SCRIPT
 from cdd_guidance.practices.ux.model.shown_places import ShownPlaces
-from cdd_guidance.practices.ux.model.slice_links import StepMatch
 from harness.design_canvas.versions import DESIGN_CANVAS_FOLDER, CanvasVersion, CanvasVersions
 from harness.graph.graph import MARKDOWN_SUFFIXES
 from harness.graph.saved_graph import SavedGraph, SavedNode
@@ -132,14 +131,14 @@ class CanvasComment:
     @cached_property
     def reworded(self) -> dict["Node", str]:
         """Each step the anchor names whose words differ from those the canvas was published with, which the canvas still
-        shows, matched as a link of the UX map is (*StepMatch*: by the identity it carries, never by its words or its
+        shows, matched as the anchor's row is (*RowAnchor*: by the identity it carries, never by its words or its
         place), with the words the canvas shows and how it was matched."""
         if self._tree is None:
             return {}
-        match = StepMatch(self._tree)
         found: dict["Node", str] = {}
         for step in PublishedSteps(self.version).named_by(RowAnchor(self.anchor)):
-            now, matched_by = match.step_for(step.identity)
+            now = self._tree.stories.in_graph.node_with_identity(step.identity)
+            matched_by = f"the identity {step.identity} it carries"
             shown_words = plain_words(str(step.facts.get("text") or step.name))
             if now is not None and now not in found and plain_words(self._tree.step_text(now)) != shown_words:
                 shown = f"{step.facts.get('keyword') or step.type} {shown_words}"

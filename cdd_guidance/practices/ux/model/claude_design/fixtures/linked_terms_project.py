@@ -19,7 +19,6 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices a graph ho
 from cdd_guidance.practices.ux.model.claude_design.fixtures.graph_canvas import GraphCanvas
 from cdd_guidance.practices.ux.model.claude_design.story_canvas import ClaudeDesignStoryMap
 from harness.graph.graph import Graph
-from harness.markdown.markdown import heading_anchor
 
 CART_LANGUAGE = "A cart holds the lines a Customer picks."
 LINE_LANGUAGE = "A line on a plan."
@@ -125,8 +124,8 @@ Catalog.open()
 *Given* the Customer keeps a {_CART} ++[empty cart](#ex-emptyc)++ and a {_CART} ++[one Atlas line](#ex-oneatl)++
 """
 
-# The screen's link to Choose Plan, a markdown link to the story map heading the story is written at.
-CHOOSE_PLAN = f"[Choose Plan](.context/story-map.md#{heading_anchor(f'(S) Customer --> [Choose Plan](../{SCENARIOS_FILE})')})"
+# The screen's link to Choose Plan, a markdown link to the story's path.
+CHOOSE_PLAN = "[Choose Plan](#onboard-a-customer/select-plan/choose-plan)"
 
 UX_MAP = {"name": "Plan screens", "screens": [
     {"name": SCREEN, "slug": "plan-catalog", "story_keys": [CHOOSE_PLAN], "image": "", "prototype": "plan-catalog.dc.html"}]}

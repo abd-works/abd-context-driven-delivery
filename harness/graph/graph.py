@@ -457,8 +457,14 @@ class Node:  # id:cl-kzcc2q
         return edge.parent, [held.child for held in self.graph.edges.from_parent(edge.kind, edge.parent)]
 
     def _is_top_of_tree(self, asked: bool) -> bool:
-        """Whether the node is the top its path starts under, naming no level: its practice's root."""
-        return self.practice is not None and self is self.practice.reading.in_graph.root
+        """Whether the node is the top its path starts under, naming no level: its practice's root, or a model's own
+        top node made on the graph, such as a story map, which hangs under nothing and is no type of the practice's
+        schema, so its epics are at the paths a read of its files gives them."""
+        if self.practice is None:
+            return False
+        if self is self.practice.reading.in_graph.root:
+            return True
+        return not asked and self.graph.edges.direct_edge(self) is None and self.type not in self.schema.types
 
 
     def set_fact(self, key: str, fact: FactValue) -> None:

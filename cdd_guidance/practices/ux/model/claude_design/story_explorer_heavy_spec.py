@@ -14,7 +14,7 @@ from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step,
 from cdd_guidance.practices.ux.model.claude_design.fixtures.graph_canvas import GraphCanvas
 from cdd_guidance.practices.ux.model.nodes import Screen
 from cdd_guidance.practices.ux.model.ux_map import UxMap
-from cdd_guidance.practices.ux.model.ux_map_spec_fixture import by_key, identified, keyed_identity
+from cdd_guidance.practices.ux.model.ux_map_spec_fixture import identified, keyed_identity, linked
 
 # The identities the explorer and the fixtures bundle know Add Line To Cart and its scenarios by.
 _ADD_LINE = keyed_identity("Story", "Add Line To Cart")
@@ -23,6 +23,9 @@ _TWO_ACTIONS = keyed_identity("Scenario", "Add Line To Cart › Add a line, then
 _CREDENTIALS = keyed_identity("Story", "Create Credentials")
 _INVALID = keyed_identity("Scenario", "Create Credentials › Enter Invalid credentials")
 
+
+# The path of the epics the spec's stories are under.
+_LINE_EPICS = "choose-lines/choose-lines"
 
 def _rows_of(scenario: str, *names: str) -> str:
     """The fixtures bundle's scenarios(story) for one outline: each row it ran, under the outline's identity, by place."""
@@ -82,9 +85,9 @@ def _two_actions_ux_map() -> UxMap:
     """The screen shows the step before each Then and the last step, so each action and its outcome is a group."""
     screen = Screen("Cart", 1)
     screen.prototype = "screens/add-line-to-cart.dc.html"
-    screen.show_story(by_key("Story", "Add Line To Cart"))
+    screen.show_story(linked(_LINE_EPICS, "Add Line To Cart"))
     for place, step in ((2, "the Customer adds a line on plan Ace"), (4, "the Customer removes the Atlas line"), (5, "the cart holds only Ace")):
-        screen.show_step(by_key("Step", f"Add Line To Cart › Add a line, then remove one › {step}", place))
+        screen.show_step(linked(_LINE_EPICS, f"Add Line To Cart › Add a line, then remove one › {step}", place))
     ux_map = UxMap.create()
     ux_map.append_screen(screen)
     return ux_map
@@ -125,9 +128,9 @@ def _story_with_a_scenario(name: str) -> Story:
 def _ux_map() -> UxMap:
     screen = Screen("Cart", 1)
     screen.prototype = "screens/add-line-to-cart.dc.html"
-    screen.show_story(by_key("Story", "Add Line To Cart"))
-    screen.show_step(by_key("Step", "Add Line To Cart › Add one more line › the Customer adds one more line on plan Ace", 2))
-    screen.show_step(by_key("Step", "Add Line To Cart › Add one more line › the cart holds Atlas and Ace", 3))
+    screen.show_story(linked(_LINE_EPICS, "Add Line To Cart"))
+    screen.show_step(linked(_LINE_EPICS, "Add Line To Cart › Add one more line › the Customer adds one more line on plan Ace", 2))
+    screen.show_step(linked(_LINE_EPICS, "Add Line To Cart › Add one more line › the cart holds Atlas and Ace", 3))
     ux_map = UxMap.create()
     ux_map.append_screen(screen)
     return ux_map

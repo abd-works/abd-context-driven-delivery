@@ -1,15 +1,15 @@
 """SliceLinks. The links of a UX map kept as the knowledge graph's slice whose other end the graph no longer holds, as one
 read of the slice settles each, so none leaves ``ux.json`` without being named.
 
-A step is reworded or moved more often than it is deleted, and its node id names a checksum of its words, so a
-``showsSteps`` edge written before the change names an id the graph no longer holds. Each such edge is matched again to
-the step carrying the identity the edge recorded (``STEP_IDENTITY_FACT``), and **re-linked** to it: an identity is the one
-thing a reworded step, or a step whose story file moved, keeps, and a step is never matched by its words or its place,
-which another step can share. A link naming a Stories node's own id with its file named from another folder Stories
+A step is reworded more often than it is deleted, and its node id names a checksum of its words, so a ``showsSteps``
+edge written before the change names an id the graph no longer holds. Each such edge is matched again to the step at
+the path the edge recorded (``STEP_PATH_FACT``), and **re-linked** to it: a step's path, its scenario's and its place
+there, is what a reworded step keeps, and a step is never matched by its words. A step moved by hand to another place
+is at another path, so its link is stale until a person mends it, as a rename by hand reads as removal and addition. A link naming a Stories node's own id with its file named from another folder Stories
 reads, such as the scenarios fidelity's root where the graph names files from the project's root, is **re-linked** to
 the node with that id once its file is named as the graph names it. A link to a step whose story file is deleted, so
 that the graph holds nothing read from it and no folder Stories reads holds it, is **dropped**. Any other link, such as one
-to a step that carries no identity, is **stale**: kept in the slice under its old id with every fact it keeps, so the
+to a step no node is at the path of, is **stale**: kept in the slice under its old id with every fact it keeps, so the
 next write of the slice holds it still and a person can mend it, and reported with the reason no step matched it, such
 as a story the graph did not load. The practice's root keeps what each read settled, by file, and
 ``SliceLinks.of_file`` reads it back for whoever writes or renders the map."""
@@ -25,17 +25,17 @@ from harness.graph.edge import Edge
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node
 
-STEP_IDENTITY_FACT = "step_identity"
-"""The fact a ``showsSteps`` edge keeps of the identity its step carries, which a reworded step keeps."""
+STEP_PATH_FACT = "step_path"
+"""The fact a ``showsSteps`` edge keeps of its step's path, which a reworded step keeps."""
 SLICE_LINKS_FACT = "slice_links"
 """The fact the UX practice's root keeps of the links each read of a slice re-linked, kept stale or dropped, by file."""
 _SHOWS_STEPS = "showsSteps"
 
 
 def step_address(step: "Node") -> dict[str, list[str]]:
-    """The facts a ``showsSteps`` edge keeps of its step, so a read after the step is reworded or moved matches it
-    again: the identity it carries; none for a step that carries none."""
-    return {STEP_IDENTITY_FACT: [step.identity]} if step.identity else {}
+    """The facts a ``showsSteps`` edge keeps of its step, so a read after the step is reworded matches it again: its
+    path."""
+    return {STEP_PATH_FACT: [step.path]}
 
 
 @dataclass
@@ -73,19 +73,16 @@ class SliceLinks:
 
 
 class StepMatch:
-    """The step the graph holds now for a step it held once: the step carrying the identity it carried, never one
-    matched by its words or its place. A link of the UX map kept under an old id, and the anchor of a comment on a design
-    canvas published before its step was reworded, are both matched so."""
+    """The step the graph holds now for a step it held once: the step at the path it was at, never one matched by its
+    words. A link of the UX map kept under an old id is matched so."""
 
     def __init__(self, tree: StoryTree) -> None:
         self.tree = tree
 
-    def step_for(self, identity: str) -> tuple[Optional["Node"], str]:
-        """The step carrying identity, with how it was matched; none, with no reason, when no step carries it."""
-        same = self.tree.stories.in_graph.node_with_identity(identity) if identity else None
-        if same is None or same not in self.tree.every_step():
-            return None, ""
-        return same, f"the identity {identity} it carries"
+    def step_for(self, path: str) -> tuple[Optional["Node"], str]:
+        """The step at path, with how it was matched; none, with no reason, when no step is there."""
+        same = self.tree.linked_at("Step", path)
+        return (same, f"its path {path}") if same is not None else (None, "")
 
 
 class SliceLinkRead:
@@ -120,7 +117,7 @@ class SliceLinkRead:
         address = StepId.parse(kept.child)
         if kept.type.kind != _SHOWS_STEPS or self.tree is None or address is None:
             return None, ""
-        return StepMatch(self.tree).step_for((kept.facts.get(STEP_IDENTITY_FACT) or [""])[0])
+        return StepMatch(self.tree).step_for((kept.facts.get(STEP_PATH_FACT) or [""])[0])
 
     def _rerooted(self, child: str) -> tuple[Optional["Node"], str]:
         """The Stories node whose own id child is, its file named from another folder Stories reads (*StoryTree.folders_read*),
@@ -153,4 +150,4 @@ class SliceLinkRead:
             return "the graph holds no such node"
         if not any(self.tree.holds_file(file) for file in [address.file, *self.tree.files_named(address.file)]):
             return f"story not loaded: the graph holds nothing read from {address.file}"
-        return f"no step of scenario {address.scenario!r} in {address.file} carries its identity"
+        return f"no step of scenario {address.scenario!r} in {address.file} is at the path the link kept"

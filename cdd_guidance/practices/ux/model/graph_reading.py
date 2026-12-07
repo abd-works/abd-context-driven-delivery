@@ -29,7 +29,7 @@ from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngi
 
 from cdd_guidance.practices.ux.model.nodes import Interaction, NavComponent, Screen, Transition
 from cdd_guidance.practices.stories.model.term_links import ModelHeadings, TermLink
-from cdd_guidance.practices.stories.model.story_tree import StoryTree, WrittenStoryNodes
+from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice, is_graph_slice
 from cdd_guidance.practices.ux.model.shown_places import RUN_BY, step_state_facts
 from cdd_guidance.practices.ux.model.story_link import StepPlaceOutOfRange, StoryLink, StoryLinkWithoutTarget
@@ -43,6 +43,9 @@ if TYPE_CHECKING:
 _CONTEXT_FOLDER = ".context"
 # The fact the practice's root keeps of each UX file it could not read as a map, with the reason.
 UNREAD_FILES_FACT = "unread_files"
+# The fact the practice's root keeps of each link to a story, scenario or step whose path no node is at, by the file and
+# line of the screen or control that writes it.
+UNREACHED_LINKS_FACT = "unreached_story_links"
 # How a file writes a node's own name: a JSON record's name field, the text of a drawing's cell, plain or bold, or the
 # words of a board's section or the first line of its card.
 _NAME_MARKS = ('"name": "{}"', 'value="{}"', 'value="&lt;b&gt;{}&lt;/b&gt;"', '"text": "{}"', '"text": "**{}**')
@@ -158,6 +161,7 @@ class UxReading(PracticeReading):  # id:cl-63opam
         self._restore_slices(map_files.slices())
         if unread:
             self.in_graph.root.set_fact(UNREAD_FILES_FACT, unread)
+        self.in_graph.root.set_fact(UNREACHED_LINKS_FACT, [])
         _ServedStoryLinks(self).link()
         _DomainTermLinks(self).link()
         _StoryDemoControlLinks(self).link()
@@ -408,17 +412,12 @@ class _LinksAcrossPractices:
 
 class _ServedStoryLinks(_LinksAcrossPractices):
     """The edges from UX's screens and controls to the stories, scenarios, and steps each serves, each of which is
-    shown on that screen or control. An association written as a link is followed to the file its target names, the
-    path taken from the folder of the UX file it is written in (and, for a file in a `.context`, the folder that `.context` belongs to), then from the folders the graph reads, and to the node
-    read from the heading the target names; one written as a key alone leads to the node with that key. A graph that
-    reads no Stories, or not the file a link names, gets no edge. They are read from the facts every screen and control
-    saves with the graph, so a node kept from an earlier read, a plain node in a worker process, links the same way as
-    one just parsed."""
-
-    @cached_property
-    def _written(self) -> WrittenStoryNodes | None:
-        """Where each link's target leads on this graph, read once for every screen and control."""
-        return self._story_tree.written_nodes() if self._story_tree is not None else None
+    shown on that screen or control. An association is written as a link to the node's path (*StoryLink*), followed to
+    the node at that exact path. A link whose path no node is at gets no edge, and is kept on the practice's root
+    (``UNREACHED_LINKS_FACT``) with the file and line of the screen or control that writes it, so the read names every
+    reference left pointing at nothing, such as one a rename made by hand left behind. A graph that reads no Stories
+    gets no edge and keeps none. They are read from the facts every screen and control saves with the graph, so a node
+    kept from an earlier read, a plain node in a worker process, links the same way as one just parsed."""
 
     def link(self) -> None:
         for node_type in _SERVING_TYPES:
@@ -426,16 +425,33 @@ class _ServedStoryLinks(_LinksAcrossPractices):
                 self._link_served(node)
 
     def _link_served(self, node: Node) -> None:
-        folders = self._folders_written_from(node)
         states = {kept["step"]: kept for kept in node.get_fact(_STEP_STATES_FACT) or []}
         for kind, edge, fact in _SHOWN:
             for written in node.get_fact(fact) or []:
-                link = StoryLink.from_shown(kind, written)
-                shown = link.found_in(self._written, folders) if self._story_tree is not None else None
+                shown = self._followed(node, StoryLink.from_shown(kind, written), written)
                 if shown is not None:
                     facts = self._state_facts(shown, states[written]) if kind == "Step" and written in states else None
                     self._graph.edges.relate(edge, node, shown, facts)
                     self._graph.edges.relate("shownOn", shown, node, facts)
+
+    def _followed(self, node: Node, link: StoryLink, written: str) -> Node | None:
+        """The node link's path names, else none, with written kept on the root as a link that reaches nothing."""
+        if self._story_tree is None:
+            return None
+        found = link.found_in(self._story_tree)
+        if found is None:
+            self._unreached(node, written)
+        return found
+
+    def _unreached(self, node: Node, written: str) -> None:
+        """Keep written, a link on node whose path no node is at, on the practice's root with node's file and line."""
+        root = self._reading.in_graph.root
+        file = node.source.file if node.source is not None else ""
+        line = node.source.start_line if node.source is not None else 0
+        held = list(root.get_fact(UNREACHED_LINKS_FACT) or [])
+        entry = {"file": file, "line": line, "link": written}
+        if entry not in held:
+            root.set_fact(UNREACHED_LINKS_FACT, [*held, entry])
 
     def _state_facts(self, step: Node, kept: dict) -> dict:
         """The facts a step's edges keep of the state kept for it: its own, and each example row's, kept by the row's node
@@ -444,16 +460,6 @@ class _ServedStoryLinks(_LinksAcrossPractices):
         rows = {edge.child.node_id for edge in self._graph.edges.from_parent("examples", scenario)} if scenario is not None else set()
         examples = {row: state for row, state in (kept.get("examples") or {}).items() if row in rows}
         return step_state_facts(kept.get("state"), examples)
-
-
-    def _folders_written_from(self, node: Node) -> list[Path]:
-        """The folders a link on node may be written from: the folder of node's file, and, for a file in a `.context`,
-        the folder that `.context` belongs to, since a drawing or a board saved there keeps the links of the mockup
-        beside it, which were written from that folder."""
-        if node.source is None or not node.source.file:
-            return []
-        folder = (self._reading.root / node.source.file).parent
-        return [folder, folder.parent] if folder.name == _CONTEXT_FOLDER else [folder]
 
 
 class _LinksToModelHeadings(_LinksAcrossPractices):
@@ -495,7 +501,7 @@ class _DomainTermLinks(_LinksToModelHeadings):
 
 class _StoryDemoControlLinks(_ServedStoryLinks, _LinksToModelHeadings):
     """The edges from UX's Story Demo controls to the other practices: a control runs each story step its file writes
-    (``StoryStep.step``, a link to the step's identity or its place in its scenario, followed as a step a screen shows is), each of which records ``runBy`` the
+    (``StoryStep.step``, a link to the step's path, followed as a step a screen shows is), each of which records ``runBy`` the
     control back, never a step found by its words; and it shows the property its bound property links: the property,
     named by the link's term, of the class read from the heading the link names. The bound field is only the expose()
     path the Story Demo reads and links nothing. They are read from the facts every control saves with the graph, as a
@@ -503,9 +509,8 @@ class _StoryDemoControlLinks(_ServedStoryLinks, _LinksToModelHeadings):
 
     def link(self) -> None:
         for control in self._reading.in_graph.nodes("StoryDemoControl"):
-            folders = self._folders_written_from(control)
             for written in control.get_fact("story_step_links") or []:
-                step = StoryLink.from_shown("Step", written).found_in(self._written, folders) if self._story_tree is not None else None
+                step = self._followed(control, StoryLink.from_shown("Step", written), written)
                 if step is not None:
                     self._graph.edges.relate("storySteps", control, step)
                     self._graph.edges.relate(RUN_BY, step, control)

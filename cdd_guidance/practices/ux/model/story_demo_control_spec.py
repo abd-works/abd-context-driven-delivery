@@ -48,20 +48,10 @@ with description("StoryDemoControl"):
         expect("data-story-steps=" in html).to(equal(True))
         expect("the Player creates a Character" in html).to(equal(True))
 
-    with it("should write in data-story-steps a step its link names by its scenario's identity and its place there"):
+    with it("should write in data-story-steps a step its link names by its scenario's path and its place there"):
         control = made(HtmlStoryDemoControl, "Pay", 0, control_type="button", label="Pay", bound_field="", story_steps=StoryStep.from_values([
-            {"kind": "when", "label": "the Customer pays", "step": "[Pay › Pay by card › the Customer pays](#sc-pay001/step-2)"}]))
-        expect(control.html()).to(contain('&quot;step&quot;:&quot;sc-pay001/step-2&quot;'))
-
-    with it("should write in data-story-steps a step its link names by its own identity"):
-        control = made(HtmlStoryDemoControl, "Pay", 0, control_type="button", label="Pay", bound_field="", story_steps=StoryStep.from_values([
-            {"kind": "when", "label": "the Customer pays", "step": "[Pay › Pay by card › the Customer pays](#st-pay001)"}]))
-        expect(control.html()).to(contain('&quot;step&quot;:&quot;st-pay001&quot;'))
-
-    with it("should write in data-story-steps no step for a link through a heading, which carries no identity to run"):
-        control = made(HtmlStoryDemoControl, "Pay", 0, control_type="button", label="Pay", bound_field="", story_steps=StoryStep.from_values([
-            {"kind": "when", "label": "the Customer pays", "step": "[Pay › Pay by card › the Customer pays](../pay_story.test.md#scenario-pay-by-card/step-2)"}]))
-        expect(control.html()).to(contain('&quot;step&quot;:&quot;&quot;'))
+            {"kind": "when", "label": "the Customer pays", "step": "[Pay › Pay by card › the Customer pays](#check-out/pay/pay-by-card/step-2)"}]))
+        expect(control.html()).to(contain('&quot;step&quot;:&quot;check-out/pay/pay-by-card/step-2&quot;'))
 
     with it("should omit data-story-steps for vanilla Control"):
         control = made(HtmlControl, "Done", 0, control_type="button", label="Done", bound_field="")
