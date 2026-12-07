@@ -298,9 +298,10 @@ class DiagramStoryMap(StoryMap):
                 found.setdefault(id(below), actor)
         return found
 
-    # Whether its thin slice places the cells of the file it is drawn over itself, so the save leaves each where it
-    # put it (``Rendered.layout_kept``); a format that draws it afresh leaves their places to the save.
-    keeps_thin_slice_layout = False
+    # Whether its story map and thin slice place the cells of the file they are drawn over themselves, so the save
+    # leaves each where the render put it (``Rendered.layout_kept``); a format that draws them afresh leaves their
+    # places to the save.
+    keeps_layout = False
 
     def render_thin_slice(self, written: Written = Written()) -> str:
         """This map's increments drawn as the format's thin slice over the file written holds. A format that keeps no

@@ -222,10 +222,11 @@ class FilesStack:
         self.top = Path(tempfile.mkdtemp(prefix="cdd-files-e2e-")).resolve()
         self.project = self.top / "project"
         self.project.mkdir()
-        seed(self.project)
-        self._build_page()
+        # The server's throwaway home first, so a whiteboard the seed publishes belongs to the home the server reads it under.
         self.cdd = SpecServer()
         self.cdd.start()
+        seed(self.project)
+        self._build_page()
         self.drawio_root = self.top / "drawio-viewer"
         self.drawio_root.mkdir()
         self.drawio_port = _free_port()

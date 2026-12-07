@@ -77,6 +77,11 @@ class CddHome:
         return self.folder.name == DEV_LANE_FOLDER
 
     @property
+    def lanes_folder(self) -> Path:
+        """The stable lane's home, which holds the dev lane's: one person's cdd, whichever lane runs."""
+        return self.folder.parent if self.is_dev_lane else self.folder
+
+    @property
     def state_path(self) -> Path:
         """Where the running server publishes its address and pid."""
         return self.state_file.path

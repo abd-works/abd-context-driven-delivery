@@ -6,7 +6,7 @@ from expects import contain, equal, expect, raise_error
 from mamba import before, context, description, it
 
 from harness.installation.json_file import JsonFile
-from harness.installation.published_links import PublishedLinks, PublishedLinksUnreadable
+from harness.installation.published_links import ArtifactAddress, PublishedLinks, PublishedLinksUnreadable
 
 
 with description("the addresses a folder's design canvas versions were published to") as self:
@@ -73,3 +73,37 @@ with description("the addresses a folder's design canvas versions were published
     with context("with no record kept yet"):
         with it("should keep no address"):
             expect(PublishedLinks(JsonFile(Path(tempfile.mkdtemp()) / "versions.json")).all()).to(equal({}))
+
+
+# Exploratory testing, ember-05: Claude gives one artifact two addresses, and a comment arrives with the one the person
+# opened the board from, so a board published at one form was answered as not CDD's when its comment came at the other.
+with description("an address in Claude of a published artifact") as self:
+    with before.each:
+        self.address = ArtifactAddress("https://claude.ai/code/artifact/ember-board-1")
+
+    with it("should name the same artifact as its address outside Claude Code"):
+        expect(self.address.names_same_artifact("https://claude.ai/artifact/ember-board-1")).to(equal(True))
+
+    with it("should name the same artifact as itself with a trailing slash"):
+        expect(self.address.names_same_artifact("https://claude.ai/code/artifact/ember-board-1/")).to(equal(True))
+
+    with it("should name the same artifact as itself with a query"):
+        expect(self.address.names_same_artifact("https://claude.ai/code/artifact/ember-board-1?version=3")).to(equal(True))
+
+    with it("should not name another artifact"):
+        expect(self.address.names_same_artifact("https://claude.ai/artifact/ember-board-2")).to(equal(False))
+
+    with it("should not name an artifact whose id only starts with its own"):
+        expect(self.address.names_same_artifact("https://claude.ai/artifact/ember-board-10")).to(equal(False))
+
+    with context("that is empty, as a file never published keeps it"):
+        with it("should name no artifact, not even another empty address"):
+            expect(ArtifactAddress("").names_same_artifact("")).to(equal(False))
+
+    with context("recorded alone, as record_board keeps it"):
+        with it("should be alone"):
+            expect(self.address.is_alone).to(equal(True))
+
+    with context("given with more text around it"):
+        with it("should not be alone"):
+            expect(ArtifactAddress("see https://claude.ai/artifact/x").is_alone).to(equal(False))

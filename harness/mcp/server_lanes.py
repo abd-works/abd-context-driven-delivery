@@ -145,10 +145,10 @@ class ServerLanes:
     def from_serving(cls, home: CddHome, address: McpAddress | None = None) -> ServerLanes:
         """The lanes as the server running from home on address sees them, whichever of the two it is; with no address,
         on the lanes' own ports."""
-        if home.folder.name != DEV_LANE_FOLDER:
+        if not home.is_dev_lane:
             return cls(home, address)
         stable_address = McpAddress(address.port - DEV_PORT_AFTER_STABLE) if address is not None else None
-        return cls(CddHome(home.folder.parent), stable_address)
+        return cls(CddHome(home.lanes_folder), stable_address)
 
     def for_project(self, project: Path) -> ServerLane:
         if Checkout.holding(project).is_main:

@@ -1,6 +1,7 @@
 """BDD spec for the Render action — Guidance refs, fidelity, and source format."""
 
 import json
+import shutil
 import sys
 import tempfile
 import xml.etree.ElementTree as ET
@@ -37,6 +38,7 @@ from harness.agent_tools.tool_call import ToolCall
 from harness.graph.graph import Graph
 from harness.graph.saved_graph import SavedGraph
 from harness.installation.data_class import data_of
+from harness.mcp.spec_support import UserHome
 from harness.guidance.practice_formats import UNLINKED
 from space.session import Sessions
 from space.session.files.session_files import NamedPathNotFoundError
@@ -623,6 +625,49 @@ with description("Render saving what it makes beside its source") as self:
 
         with it("should write none of the elements the render left as they were"):
             expect(_written_ids(self.results[0])).to(equal(["meta"]))
+
+    # Exploratory testing, quill-05: a sandbox or clone holding a copy of a published whiteboard file answered with the
+    # real board's address, so an agent publishing the render would have overwritten the person's real board.
+    with context("a story map whose published whiteboard file is in another checkout under the same CDD home"):
+        with before.all:
+            published = Path(tempfile.mkdtemp(prefix="render-real-board-")) / ".context"
+            published.mkdir()
+            (published / "story-map.md").write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
+            Render().render(_STORIES, format="whiteboard", paths=[str(published / "story-map.md")], source="markdown")
+            Render().record_board(str(published / "story-map.whiteboard"), "https://claude.ai/artifact/RealBoard")
+            worktree = Path(tempfile.mkdtemp(prefix="render-worktree-board-")) / ".context"
+            shutil.copytree(published, worktree)
+            self.results = Render().render(_STORIES, format="whiteboard", paths=[str(worktree / "story-map.md")], source="markdown")
+
+        with it("should answer with the board, so the worktree updates the board its checkout published"):
+            expect(self.results[0].board).to(equal("https://claude.ai/artifact/RealBoard"))
+
+    # Exploratory testing, quill-05: "we never want test to overwrite real boards".
+    with context("a story map whose published whiteboard file was copied into a sandbox with its own CDD home"):
+        with before.all:
+            published = Path(tempfile.mkdtemp(prefix="render-real-board-")) / ".context"
+            published.mkdir()
+            (published / "story-map.md").write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
+            Render().render(_STORIES, format="whiteboard", paths=[str(published / "story-map.md")], source="markdown")
+            Render().record_board(str(published / "story-map.whiteboard"), "https://claude.ai/artifact/RealBoard")
+            copied = Path(tempfile.mkdtemp(prefix="render-copied-board-")) / ".context"
+            shutil.copytree(published, copied)
+            self.copied_file = copied / "story-map.whiteboard"
+            sandbox = UserHome()
+            sandbox.enter()
+            try:
+                self.results = Render().render(_STORIES, format="whiteboard", paths=[str(copied / "story-map.md")], source="markdown")
+            finally:
+                sandbox.leave()
+
+        with it("should answer with no board, so the copy is published as a new board"):
+            expect(self.results[0].board).to(equal(""))
+
+        with it("should keep no address of the real board in the copy"):
+            expect("RealBoard" in self.copied_file.read_text(encoding="utf-8")).to(equal(False))
+
+        with it("should tell the agent to create a board for the copy"):
+            expect(self.results[0].publish).to(contain("record_board"))
 
     with context("a story map's whiteboard file rendered to drawio with no source named"):
         with before.each:
@@ -1365,6 +1410,21 @@ with description("A comment a person left on a board in Claude") as self:
         with it("should name the story map file to change, which the board is drawn from"):
             expect(self.text).to(contain(".context/story-map.md"))
 
+    # Exploratory testing, ember-05: the address a comment arrives with depends on where the person opened the board.
+    with context("on the board the story map's whiteboard was published to, given in another form of its address"):
+        with before.each:
+            self.action.record_board(str(self.board_file), "https://claude.ai/code/artifact/ember-board-1")
+            self.answer = AgentInstructions.for_callable(Render.answer_board_comment, self.action)
+
+        with it("should name the story map file to change for the address outside Claude Code"):
+            expect(self.answer.expand({"board": "https://claude.ai/artifact/ember-board-1"}).instructions).to(contain(".context/story-map.md"))
+
+        with it("should name the story map file to change for the address with a trailing slash"):
+            expect(self.answer.expand({"board": "https://claude.ai/code/artifact/ember-board-1/"}).instructions).to(contain(".context/story-map.md"))
+
+        with it("should name the story map file to change for the address with a query"):
+            expect(self.answer.expand({"board": "https://claude.ai/code/artifact/ember-board-1?version=3"}).instructions).to(contain(".context/story-map.md"))
+
     with context("on a board no whiteboard file in the project was published to"):
         with it("should refuse, naming the board, rather than let the agent answer without the guidance"):
             answer = AgentInstructions.for_callable(Render.answer_board_comment, self.action)
@@ -1427,22 +1487,27 @@ _CANVAS_UX_MAP = {
 }
 
 
+def _canvas_project() -> ThrowawayProject:
+    """A throwaway project holding the story map, the scenarios files, the UX map and the published canvas version."""
+    project = ThrowawayProject()
+    files = {
+        ".context/story-map.md": _CANVAS_STORY_MAP,
+        _CANVAS_STORY_FILE: _CANVAS_SCENARIOS,
+        _CANVAS_SUB_EPIC_FILE: _CANVAS_SUB_EPIC_SCENARIOS,
+        "ux/ux.json": json.dumps(_CANVAS_UX_MAP, indent=2),
+        "ux/design-canvas/versions.json": json.dumps({"version-1": _CANVAS_LINK}),
+        "ux/design-canvas/version-1/project/canvas.json": "{}",
+    }
+    for relative, text in files.items():
+        (project.root / relative).parent.mkdir(parents=True, exist_ok=True)
+        (project.root / relative).write_text(text, encoding="utf-8")
+    return project
+
+
 with description("A comment a person left on a published design canvas") as self:
     with before.all:
-        self.project = ThrowawayProject()
-        root = self.project.root
-        files = {
-            ".context/story-map.md": _CANVAS_STORY_MAP,
-            _CANVAS_STORY_FILE: _CANVAS_SCENARIOS,
-            _CANVAS_SUB_EPIC_FILE: _CANVAS_SUB_EPIC_SCENARIOS,
-            "ux/ux.json": json.dumps(_CANVAS_UX_MAP, indent=2),
-            "ux/design-canvas/versions.json": json.dumps({"version-1": _CANVAS_LINK}),
-            "ux/design-canvas/version-1/project/canvas.json": "{}",
-        }
-        for relative, text in files.items():
-            (root / relative).parent.mkdir(parents=True, exist_ok=True)
-            (root / relative).write_text(text, encoding="utf-8")
-        self.action = Render().for_call(ToolCall({}, root))
+        self.project = _canvas_project()
+        self.action = Render().for_call(ToolCall({}, self.project.root))
         self.answer = lambda anchor: AgentInstructions.for_callable(Render.answer_board_comment, self.action).expand(
             {"board": _CANVAS_LINK, "anchor": anchor}).instructions
 
@@ -1492,6 +1557,38 @@ with description("A comment a person left on a published design canvas") as self
         with it("should refuse, naming the anchor"):
             expect(lambda: self.answer("Given a step nobody wrote")).to(raise_error(RecipeLineFailed, contain("AnchorNamesNoStory", "a step nobody wrote")))
 
+    # Exploratory testing, ember-05: a canvas published at one form of its address is commented on at the other.
+    with context("given in Claude Code's form of the address the canvas was published at"):
+        with it("should name the scenario and the line of its heading"):
+            answer = AgentInstructions.for_callable(Render.answer_board_comment, self.action).expand(
+                {"board": _CANVAS_LINK.replace("claude.ai/artifact", "claude.ai/code/artifact"), "anchor": "List every book"}).instructions
+            expect(answer).to(contain(f"{_CANVAS_STORY_FILE}#L3"))
+
     with context("with no anchor"):
         with it("should refuse, asking for the row the comment sits on"):
             expect(lambda: self.answer("")).to(raise_error(RecipeLineFailed, contain("CanvasCommentNeedsAnchor", "pass anchor")))
+
+
+# Exploratory testing, wren-06: a comment answered once, then answered again after the scenarios file changed on disk,
+# was answered from the graph as it was first read: it named a line that no longer held the step, and refused the step's
+# new wording.
+with description("A comment on a published design canvas, after the scenarios file it names changed on disk") as self:
+    with before.all:
+        self.project = _canvas_project()
+        self.action = Render().for_call(ToolCall({}, self.project.root))
+        self.answer = lambda anchor: AgentInstructions.for_callable(Render.answer_board_comment, self.action).expand(
+            {"board": _CANVAS_LINK, "anchor": anchor}).instructions
+        self.answer("List every book")
+        scenarios = self.project.root / _CANVAS_STORY_FILE
+        scenarios.write_text(scenarios.read_text(encoding="utf-8").replace(
+            "*Given* the ++shelf++ holds ++two books++",
+            "*Given* the **Customer** is signed in\n*And* the ++shelf++ holds ++three books++"), encoding="utf-8")
+
+    with after.all:
+        self.project.close()
+
+    with it("should name the step by its new wording, at the line that holds it now"):
+        expect(self.answer("Given the shelf holds three books")).to(contain(f"change {_CANVAS_STORY_FILE}#L6"))
+
+    with it("should name a step added above it at its own line"):
+        expect(self.answer("Given the Customer is signed in")).to(contain(f"change {_CANVAS_STORY_FILE}#L5"))

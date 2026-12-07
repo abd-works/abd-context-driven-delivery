@@ -20,6 +20,7 @@ RepositoryToolsets(Path(__file__).resolve().parents[2]).ensure_import_path()
 from harness.agent_tools.agent_tools import ToolsetReference, AgentToolSet  # noqa: E402
 from harness.catalog_generator.catalog_practice import CatalogSkills  # noqa: E402
 from harness.installation.files import CommandInstallation  # noqa: E402
+from harness.whiteboard import Whiteboard  # noqa: E402
 from harness.installation.ide_layout import IdeLayout  # noqa: E402
 from harness.installation.install_target import InstallTarget  # noqa: E402
 from harness.installation.data_class import DataClass  # noqa: E402
@@ -1011,7 +1012,7 @@ with description("the board tools") as self:
                         "lib/billing/billing.py": "class Billing:\n    pass\n",
                         "old/design-canvas/version-1/project/canvas.json": "{}\n",
                         "old/design-canvas/versions.json": '{"version-1": "https://claude.ai/artifact/old-canvas"}\n',
-                        "notes/flow.whiteboard": '{"board": "https://claude.ai/artifact/flow-board", "title": "Flow", "elements": {}}\n',
+                        "notes/flow.whiteboard": Whiteboard.published_to('{"title": "Flow", "elements": {}}', "https://claude.ai/artifact/flow-board"),
                     }
                     for path, text in written.items():
                         (project.root / path).parent.mkdir(parents=True, exist_ok=True)
