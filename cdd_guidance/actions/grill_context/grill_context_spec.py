@@ -239,21 +239,7 @@ with description("GrillContext toolset"):
                 expect(content).to(contain("Exploration precedes questions."))
                 expect(content).to(contain("Answers are accumulated incrementally."))
 
-        # Issue #140 (card d774c781981d): an answer written while the session's graph held the whole working copy waited
-        # on a refresh of grill-answers.md, a file no practice reads, behind other calls' whole builds.
-        with context("in a session whose graph holds the whole working copy"):
-            with it("should not refresh the graph with grill-answers.md, which no practice reads"):
-                from unittest.mock import patch
-
-                from harness.graph.graph import Graph
-
-                (Path(self.root) / ".context").mkdir()
-                (Path(self.root) / ".context" / "story-map.md").write_text("# (E) Place Order\n\n### (S) Customer --> Browse Catalog\n", encoding="utf-8")
-                self.gc.session.graph.current()
-                refreshed = []
-                with patch.object(Graph, "refresh", lambda graph, paths, call=None: refreshed.append(paths)):
-                    self.gc.write_grill_answer(heading="Why", body="Because the graph reads it whole.")
-                expect(refreshed).to(equal([]))
+        # A session whose graph holds the whole working copy is in grill_context_heavy_spec.py: it builds the graph.
 
     with context("grill action body"):
         with before.each:
