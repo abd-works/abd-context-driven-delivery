@@ -55,7 +55,7 @@ def _used_members(page: str, group_at: int, card: str = CART_CARD) -> list:
 with story("Narrow A Class Box's Model To What Was Picked"):  # id:st-5l5vku
     with scenario("With the filter on, a class box shows only the members the picked step uses"):  # id:sc-eg5902
         with given("Choose Plan's first step group is realized as Catalog.open, Plan.list and Cart.add"):
-            self.project = LinkedTermsProject().relate_members()
+            self.project = LinkedTermsProject()
             self.page = _explorer(self.project)
         with when("the Person picks that step, opens the term Cart and switches the filter to in scope only"):
             self.used = _used_members(self.page, 0)
@@ -64,7 +64,7 @@ with story("Narrow A Class Box's Model To What Was Picked"):  # id:st-5l5vku
             self.project.remove()
     with scenario("With the filter on, a step that uses none of a class's members says so"):  # id:sc-xvzsna
         with given("Choose Plan's Then steps name the line but call none of its members"):
-            self.project = LinkedTermsProject().relate_members()
+            self.project = LinkedTermsProject()
             self.page = _explorer(self.project)
         with when("the Person picks those steps with the filter on"):
             self.used = _used_members(self.page, 1, LINE_CARD)
@@ -73,7 +73,7 @@ with story("Narrow A Class Box's Model To What Was Picked"):  # id:st-5l5vku
             self.project.remove()
     with scenario("With the filter off, a class box shows every member"):  # id:sc-ghtn10
         with given("the filter was switched to in scope only"):
-            self.project = LinkedTermsProject().relate_members()
+            self.project = LinkedTermsProject()
             self.page = _explorer(self.project)
         with when("the Person switches it off again"):
             self.members = [member["x"] for section in _data_of(self.page, "classCards")[CART_CARD]["sections"] for member in section["m"]]

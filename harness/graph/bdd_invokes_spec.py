@@ -30,6 +30,8 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { Cart } from './cart'
 
 describe('a cart', () => {
+  const cart = new Cart()
+
   describe('with an item added', () => {
     beforeEach(() => cart.add('apple'))
 

@@ -27,7 +27,7 @@ from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from harness.installation.json_file import JsonFile, JsonFileUnreadable
 from harness.hooks.hook_server import HOOK_TOASTS, TOAST_ARROW, HookPayload, rules_toast
 from harness.hooks.hooks import Toast, hook
-from harness.installation.ide_layout import installed_guidance_kind
+from harness.installation.ide_layout import installed_guidance_kind, installed_guidance_part
 from harness.installation.repository_toolsets import RUNNING_CHECKOUT, RepositoryToolsets
 from harness.process.log_timestamp import LogTimestamp
 
@@ -205,11 +205,11 @@ class PromptNotify:
         return Name(text).kebab
 
     def _haystacks(self, payload: HookPayload) -> list[str]:
-        """The tool the call invokes, and each installed skill or rule its input names: a path the call names
-        (``ToolCall.named_paths``), or a shell command that reads one."""
+        """The tool the call invokes, and each installed skill or rule its input names, from the IDE's folder on: a path
+        the call names (``ToolCall.named_paths``), or a shell command that reads one."""
         command = payload.tool_input.get("command")
         named = [*payload.call.named_paths, *([command] if isinstance(command, str) else [])]
-        installed = [path for path in named if installed_guidance_kind(path) in _TOASTED_KINDS]
+        installed = [installed_guidance_part(path) for path in named if installed_guidance_kind(path) in _TOASTED_KINDS]
         return [item for item in (payload.invoked_tool, payload.tool_name, *installed) if item]
 
     def _token_in(self, hay: str, token: str) -> bool:

@@ -48,6 +48,14 @@ class IdeLayout:
         posix = str(path).replace("\\", "/").lower()
         return next((kind for name, kind in self._GUIDANCE_FOLDERS.items() if f"/{self.folder_name}/{name}/" in posix), "")
 
+    def installed_part_of(self, path: str) -> str:
+        """The path from this IDE's folder on, ``/.claude/rules/practices/bdd.md``, with forward slashes, when the path
+        is inside a folder an install writes guidance into; empty for any other path. The folders above it, such as a
+        worktree's, name nothing the install wrote."""
+        posix = str(path).replace("\\", "/")
+        at = posix.lower().rfind(f"/{self.folder_name}/")
+        return posix[at:] if at >= 0 and self.guidance_kind_of(path) else ""
+
     @property
     def folder_name(self) -> str:
         """The folder in a project the IDE reads, such as ``.cursor``."""
@@ -125,3 +133,10 @@ def installed_guidance_kind(path: str) -> str:
     or ``.claude/skills/``, in any IDE's folder; empty for any other path. A hook that logs or toasts a file asks this,
     so every IDE's folders are known in one place."""
     return next((kind for kind in (layout.guidance_kind_of(path) for layout in IdeLayout.every()) if kind), "")
+
+
+def installed_guidance_part(path: str) -> str:
+    """The part of a path inside a folder an install writes guidance into, from the IDE's folder on, in any IDE's
+    folder; empty for any other path. A hook that names the guidance a path holds reads only this part, so a folder
+    above it whose name spells a practice, such as a worktree called ``ddd-and-code-readings``, names nothing."""
+    return next((part for part in (layout.installed_part_of(path) for layout in IdeLayout.every()) if part), "")

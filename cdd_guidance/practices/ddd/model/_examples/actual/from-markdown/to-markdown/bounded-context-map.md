@@ -9,7 +9,7 @@ ShoppingCart - the cart
   Discount
 
 Integrations:
-  - Product (by ProductId)
+  - [Product](#product) (by ProductId)
     pattern: Customer/Supplier
     direction: downstream
     crosses: unit price

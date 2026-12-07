@@ -616,8 +616,8 @@ EntityRoot | Entity | ValueObject | Repository
 owns        direct        Practice|BoundedContext -> BoundedContext, BoundedContext -> Aggregate, Aggregate -> member
 root        direct        Aggregate -> EntityRoot
 belongsTo   relationship  BoundedContext -> outer context, Aggregate -> BoundedContext, member -> Aggregate
-accesses    relationship  {Root}Repository -> {Root}
-associates  relationship  EntityRoot -> EntityRoot it names with a `// foreign Name` comment
+accesses    relationship  Repository -> the EntityRoot its operations return
+associates  relationship  EntityRoot -> EntityRoot whose file it links, `// foreign [Name](path)`
 ```
 
 ## Rules

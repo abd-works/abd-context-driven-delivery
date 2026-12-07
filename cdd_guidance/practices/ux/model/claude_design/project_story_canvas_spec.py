@@ -28,6 +28,7 @@ from cdd_guidance.practices.ux.model.claude_design.story_screen import PortedCan
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
 from harness.design_canvas.versions import UnshownStepValues
 from harness.graph.graph import Graph
+from harness.markdown.markdown import heading_anchor
 
 STORY_MAP = """# (E) Place Order <!-- id:ep-plcord -->
 ## (S) Customer --> [Order Plan](../story_tests/place-order/order-plan/order_plan_story.test.md#story-order-plan) <!-- id:st-ordpln -->
@@ -42,8 +43,12 @@ SCENARIOS = """# Story: Order Plan <!-- id:st-ordpln -->
 *Then* the order holds the "Ace" plan
 """
 
+# The screen's link to Order Plan, a markdown link to the story map heading the story is written at.
+ORDER_PLAN = f"[Order Plan](tests/.context/story-map.md#{heading_anchor(STORY_MAP.splitlines()[1].lstrip('# '))})"
+_SCENARIOS_FILE = "tests/story_tests/place-order/order-plan/order_plan_story.test.md"
+
 UX_MAP = {"name": "Shop screens", "screens": [
-    {"name": "order-plan", "slug": "order-plan", "story_keys": ["Order Plan"], "image": "", "prototype": "",
+    {"name": "order-plan", "slug": "order-plan", "story_keys": [ORDER_PLAN], "image": "", "prototype": "",
      "domain_terms": ["Order.plan"]}]}
 
 
@@ -433,19 +438,28 @@ PLACED_SCENARIOS = """# Story: Order Plan <!-- id:st-ordpln -->
 """
 
 _TWO_PLANS = "Order Plan › Customer orders two plans › "
+_A_PLAN = "Order Plan › Customer orders a plan › "
+
+
+def _step_link(key: str) -> str:
+    """A screen's link to the step of key, a markdown link to the heading of the scenario it is written under."""
+    scenario = key.split(" › ")[1]
+    return f"[{key}]({_SCENARIOS_FILE}#{heading_anchor('Scenario: ' + scenario)})"
+
+
 # An outline row's own state is kept by the row's node id, never by its name.
 _UNSOLD_ROW = "stories:Example:story_tests/place-order/order-plan/order_plan_story.test.md:a plan no longer sold"
 # The screen opens on the plans; the first order is placed on the plans page, its outcome keeps no state of its own, and
 # the second order's outcome opens the order with its cart. The scenario that names no step keeps no positions.
 PLACED_UX_MAP = {"name": "Shop screens", "screens": [
-    {"name": "order-plan", "slug": "order-plan", "story_keys": ["Order Plan"], "state": {"page": "plans"},
-     "step_keys": [_TWO_PLANS + 'the **Customer** orders the "Ace" plan', _TWO_PLANS + 'the order holds the "Ace" plan',
-                   _TWO_PLANS + 'the order holds the "Ace" and "Atlas" plans',
-                   "Order Plan › Customer orders a plan › the **Customer** orders {example}",
-                   "Order Plan › Customer orders a plan › the cart shows {outcome}"],
-     "step_states": [{"step": _TWO_PLANS + 'the **Customer** orders the "Ace" plan', "state": {"page": "plans", "sheet": "ace"}},
-                     {"step": _TWO_PLANS + 'the order holds the "Ace" and "Atlas" plans', "state": {"page": "order", "cartOpen": True}},
-                     {"step": "Order Plan › Customer orders a plan › the cart shows {outcome}", "state": {"page": "order"},
+    {"name": "order-plan", "slug": "order-plan", "story_keys": [ORDER_PLAN], "state": {"page": "plans"},
+     "step_keys": [_step_link(_TWO_PLANS + 'the **Customer** orders the "Ace" plan'), _step_link(_TWO_PLANS + 'the order holds the "Ace" plan'),
+                   _step_link(_TWO_PLANS + 'the order holds the "Ace" and "Atlas" plans'),
+                   _step_link(_A_PLAN + "the **Customer** orders {example}"),
+                   _step_link(_A_PLAN + "the cart shows {outcome}")],
+     "step_states": [{"step": _step_link(_TWO_PLANS + 'the **Customer** orders the "Ace" plan'), "state": {"page": "plans", "sheet": "ace"}},
+                     {"step": _step_link(_TWO_PLANS + 'the order holds the "Ace" and "Atlas" plans'), "state": {"page": "order", "cartOpen": True}},
+                     {"step": _step_link(_A_PLAN + "the cart shows {outcome}"), "state": {"page": "order"},
                       "examples": {_UNSOLD_ROW: {"page": "plans", "error": "unsold"}}}]},
     {"name": "browse-plans", "slug": "browse-plans", "story_keys": []}]}
 
@@ -580,7 +594,7 @@ CONFIGURED_UX_MAP = {"name": "Shop screens", "theme": "dark",
                                           "root_class": "shop-screen", "size": "100%,844px"},
                      "production_views": {"entry": "src/canvas-views.tsx", "folder": "shop", "namespace": "Shop"},
                      "screens": [{**PLACED_UX_MAP["screens"][0]},
-                                 {"name": "check-out", "slug": "check-out", "story_keys": ["Order Plan"], "state": {"page": "pay"},
+                                 {"name": "check-out", "slug": "check-out", "story_keys": [ORDER_PLAN], "state": {"page": "pay"},
                                   "view": "CheckOutScreen"}]}
 
 

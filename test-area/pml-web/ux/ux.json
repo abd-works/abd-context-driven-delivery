@@ -25,7 +25,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Display Plans"
+        "[Display Plans](tests/.context/story-map.md#s-customer----display-plans)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -53,7 +53,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Add Line To Cart"
+        "[Add Line To Cart](tests/.context/story-map.md#s-customer----add-line-to-cart)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -80,7 +80,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "View Cart"
+        "[View Cart](tests/.context/story-map.md#s-customer----view-cart)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -105,7 +105,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Remove Line From Cart"
+        "[Remove Line From Cart](tests/.context/story-map.md#s-customer----remove-line-from-cart)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -133,7 +133,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Apply Family Discount"
+        "[Apply Family Discount](tests/.context/story-map.md#ssystem-my-paradise----apply-family-discount)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -159,7 +159,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Apply Voucher"
+        "[Apply Voucher](tests/.context/story-map.md#s-customer----apply-voucher)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -185,7 +185,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Unlock Promo Plan"
+        "[Unlock Promo Plan](tests/.context/story-map.md#s-customer----unlock-promo-plan)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -213,7 +213,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Create Credentials"
+        "[Create Credentials](tests/.context/story-map.md#s-customer----create-credentials)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -238,7 +238,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Enter Validation Code"
+        "[Enter Validation Code](tests/.context/story-map.md#s-customer----enter-validation-code)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -264,7 +264,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Resend Validation Code"
+        "[Resend Validation Code](tests/.context/story-map.md#s-customer----resend-validation-code)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -289,7 +289,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Create Customer"
+        "[Create Customer](tests/.context/story-map.md#ssystem-my-paradise----create-customer)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -318,7 +318,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Check Order"
+        "[Check Order](tests/.context/story-map.md#s-customer----check-order)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -346,7 +346,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Change Line Plan"
+        "[Change Line Plan](tests/.context/story-map.md#s-customer----change-line-plan)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -372,7 +372,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Return To Order Review"
+        "[Return To Order Review](tests/.context/story-map.md#s-customer----return-to-order-review)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -399,7 +399,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Save And Exit Order"
+        "[Save And Exit Order](tests/.context/story-map.md#s-customer----save-and-exit-order)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -425,7 +425,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Name Line"
+        "[Name Line](tests/.context/story-map.md#s-customer----name-line)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -451,7 +451,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Pick Number"
+        "[Pick Number](tests/.context/story-map.md#s-customer----pick-number)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -479,7 +479,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Enter Porting Number"
+        "[Enter Porting Number](tests/.context/story-map.md#s-customer----enter-porting-number)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -505,7 +505,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Verify Ported Number"
+        "[Verify Ported Number](tests/.context/story-map.md#s-customer----verify-ported-number)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -530,7 +530,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Defer Port Verification"
+        "[Defer Port Verification](tests/.context/story-map.md#s-customer----defer-port-verification)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -555,7 +555,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Select Sim"
+        "[Select Sim](tests/.context/story-map.md#s-customer----select-sim)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -581,7 +581,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Enter Existing Sim"
+        "[Enter Existing Sim](tests/.context/story-map.md#s-customer----enter-existing-sim)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -608,7 +608,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Request Paradise Sim Card"
+        "[Request Paradise Sim Card](tests/.context/story-map.md#s-customer----request-paradise-sim-card)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -634,7 +634,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Activate Sim"
+        "[Activate Sim](tests/.context/story-map.md#s-customer----activate-sim)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -661,7 +661,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Verify Id With Persona"
+        "[Verify Id With Persona](tests/.context/story-map.md#s-customer----verify-id-with-persona)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -687,7 +687,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Enter Id Details Manually"
+        "[Enter Id Details Manually](tests/.context/story-map.md#s-customer----enter-id-details-manually)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -713,7 +713,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Confirm Details"
+        "[Confirm Details](tests/.context/story-map.md#s-customer----confirm-details)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -740,7 +740,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Record Kyc Inquiry"
+        "[Record Kyc Inquiry](tests/.context/story-map.md#ssystem-my-paradise----record-kyc-inquiry)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -766,7 +766,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Reload Card Form"
+        "[Reload Card Form](tests/.context/story-map.md#ssystem-my-paradise----reload-card-form)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -794,7 +794,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Enter Payment"
+        "[Enter Payment](tests/.context/story-map.md#s-customer----enter-payment)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -820,7 +820,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Authorize Card"
+        "[Authorize Card](tests/.context/story-map.md#ssystem-my-paradise----authorize-card)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -847,7 +847,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Create Billing Account"
+        "[Create Billing Account](tests/.context/story-map.md#ssystem-my-paradise----create-billing-account)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -873,7 +873,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Pay And Subscribe"
+        "[Pay And Subscribe](tests/.context/story-map.md#s-customer----pay-and-subscribe)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -903,7 +903,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Create Order Ticket"
+        "[Create Order Ticket](tests/.context/story-map.md#ssystem-my-paradise----create-order-ticket)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -930,7 +930,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "View Order Result"
+        "[View Order Result](tests/.context/story-map.md#s-customer----view-order-result)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -956,7 +956,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Sign In With Existing Account"
+        "[Sign In With Existing Account](tests/.context/story-map.md#s-customer----sign-in-with-existing-account)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -984,7 +984,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Reset Password"
+        "[Reset Password](tests/.context/story-map.md#s-customer----reset-password)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -1011,7 +1011,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Set New Password"
+        "[Set New Password](tests/.context/story-map.md#s-customer----set-new-password)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -1037,7 +1037,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Sign Out"
+        "[Sign Out](tests/.context/story-map.md#s-customer----sign-out)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -1062,7 +1062,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Create Customer With Temporary Password"
+        "[Create Customer With Temporary Password](tests/.context/story-map.md#ssystem-crm----create-customer-with-temporary-password)"
       ],
       "scenario_keys": [],
       "step_keys": [],
@@ -1085,7 +1085,7 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Force Password Reset"
+        "[Force Password Reset](tests/.context/story-map.md#s-administrator----force-password-reset)"
       ],
       "scenario_keys": [],
       "step_keys": [],

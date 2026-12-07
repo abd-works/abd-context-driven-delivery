@@ -954,7 +954,7 @@ with description("a story map on a graph") as self:
         module.classes.append(account)
         account.properties.append(Property("token", 0))
         account.operations.append(Operation("register", 0))
-        Screen("Create Account", 0, graph=self.graph).show_story("Create Account")
+        Screen("Create Account", 0, graph=self.graph).show_story(self.story)
         Observation("Create account", graph=self.graph)
         edges = self.graph.practices.named("stories").reading.in_graph.edge_index
         kinds = ("invokes", "observes", "demonstrates", "retrievedUsing", "uses", "specifiedBy")
@@ -963,7 +963,7 @@ with description("a story map on a graph") as self:
     with it("should still record the screen a story is shown on, which the screen holds"):
         from cdd_guidance.practices.ux.model.nodes import Screen
 
-        Screen("Create Account", 0, graph=self.graph).show_story("Create Account")
+        Screen("Create Account", 0, graph=self.graph).show_story(self.story)
         shown = [(edge.parent.name, edge.child.name) for edge in self.graph.practices.named("stories").reading.in_graph.edge_index.of("shownOn")]
         expect(shown).to(contain(("Create Account", "Create Account")))
 

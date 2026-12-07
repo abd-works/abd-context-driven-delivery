@@ -2,7 +2,10 @@
 
 from __future__ import annotations
 
+import hashlib
 from typing import Any
+
+from cdd_guidance.practices.stories.model.story_tree import KEY_SEPARATOR
 
 from cdd_guidance.practices.ux.model.nodes import (
     ContentType,
@@ -16,6 +19,45 @@ from cdd_guidance.practices.ux.model.nodes import (
     Transition,
 )
 from cdd_guidance.practices.ux.model.ux_map import UxMap
+
+
+# The story the Catalog shows, its scenario and its step, each a markdown link to the heading it is written at, as
+# every format writes a link to a story.
+BROWSE_FILE = "story_tests/place-new-order/browse_product_catalog_story.test.md"
+BROWSE_STORY = f"[Browse Product Catalog]({BROWSE_FILE}#story-browse-product-catalog)"
+BROWSE_SCENARIO = f"[Browse Product Catalog › Products are listed]({BROWSE_FILE}#scenario-products-are-listed)"
+BROWSE_STEP = f"[Browse Product Catalog › Products are listed › the Customer opens the catalog]({BROWSE_FILE}#scenario-products-are-listed)"
+
+
+# The first letters of the identity a spec's story map gives each story and scenario a screen links to (*identified*).
+_KIND_MARKS = {"Story": "st", "Scenario": "sc"}
+
+
+def keyed_identity(kind: str, key: str) -> str:
+    """The identity a spec's story map gives the story or scenario (kind) of key, ``Story`` or ``Story › Scenario``:
+    made from the key so a spec can write a screen's link to it before the story map is built (*by_key*)."""
+    return f"{_KIND_MARKS[kind]}-{hashlib.sha1(key.encode('utf-8')).hexdigest()[:6]}"
+
+
+def by_key(kind: str, key: str) -> str:
+    """The link a format writes to the story, scenario or step (kind) of key in a spec's story map: a markdown link to
+    the identity the map gives it (*identified*), a step's being its scenario's, as no format marks a step with an
+    identity of its own."""
+    if kind == "Step":
+        return f"[{key}](#{keyed_identity('Scenario', key.rsplit(KEY_SEPARATOR, 1)[0])})"
+    return f"[{key}](#{keyed_identity(kind, key)})"
+
+
+def identified(story_map: Any) -> Any:
+    """story_map, each story and scenario of it carrying the identity made from its key (*keyed_identity*), as a story
+    map whose formats carry identities does, so a screen links to each by identity, never by its name."""
+    from cdd_guidance.practices.stories.model.story_map import Story
+
+    for story in (part for part in story_map.written_parts if isinstance(part, Story)):
+        story.identity = keyed_identity("Story", story.name)
+        for scenario in story.scenarios:
+            scenario.identity = keyed_identity("Scenario", f"{story.name}{KEY_SEPARATOR}{scenario.name}")
+    return story_map
 
 
 def made(node_type: type, name: str, sequential_order: int, graph: Any = None, **fields: Any) -> Any:
@@ -50,9 +92,9 @@ class OrderingMap:
 
     def _screens(self, ux_map: UxMap) -> tuple[Screen, Screen, Screen]:
         catalog = made(Screen, "Catalog", 0, slug="catalog", layout="stack", description="Browse products")
-        catalog.show_story("Browse Product Catalog")
-        catalog.show_scenario("Browse Product Catalog › Products are listed")
-        catalog.show_step("Browse Product Catalog › Products are listed › the Customer opens the catalog")
+        catalog.show_story(BROWSE_STORY)
+        catalog.show_scenario(BROWSE_SCENARIO)
+        catalog.show_step(BROWSE_STEP)
         catalog.attach_domain_term("Product")
         catalog.domain_concepts = ["Catalog"]
         catalog.image = "screens/catalog.png"

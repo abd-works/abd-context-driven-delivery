@@ -20,7 +20,7 @@ from cdd_guidance.practices.ddd.ddd import Ddd
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 
 from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES
-from cdd_guidance.practices.clean_engineering.reading.code_file import JOINED_BY_A_GUESS, JOINED_FACT, CodeSpan, SpanReach
+from cdd_guidance.practices.clean_engineering.reading.code_file import CodeSpan, SpanReach
 from cdd_guidance.practices.stories.model.maps_as_read import MapsAsRead
 from cdd_guidance.practices.stories.model.modelled_areas import ExampleObservations, ModelledAreas
 from cdd_guidance.practices.stories.model.script_story_map import ScriptStoryMap
@@ -499,8 +499,7 @@ class StoryLinks:
         matched = [member for member in called if self._is_tested_code(member)]
         epic = self.tree.epic_of(step) if matched else None
         for operation in matched:
-            guessed = {JOINED_FACT: [JOINED_BY_A_GUESS]} if reach.joined_only_by_a_guess(operation) else {}
-            self.graph.edges.relate("invokes", step, operation, {**self.lines.named_on(step, operation), **guessed})
+            self.graph.edges.relate("invokes", step, operation, self.lines.named_on(step, operation))
             self.graph.edges.relate("invokedBy", operation, step)
             module = self._module_of(operation)
             if module is not None and epic is not None:

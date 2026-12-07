@@ -32,6 +32,11 @@ _SHOP_MODEL = (
     "+ record(entry: str): str\n"
 )
 
+# The same model, its card carrying the identity the ledger's code carries on its declaration, which joins the two.
+_LEDGER_IDENTITY = "cl-1edger"
+_SHOP_MODEL_IDENTIFIED = _SHOP_MODEL.replace("## Ledger <<Entity>>", f"## Ledger <<Entity>> <!-- id:{_LEDGER_IDENTITY} -->")
+_LEDGER_CODE_IDENTIFIED = f"class Ledger:  # id:{_LEDGER_IDENTITY}\n    def record(self, entry: str) -> str:\n        return entry\n"
+
 # A DDD domain model of the shop folder, which DDD reads in its own format and Clean Engineering leaves to it.
 _SHOP_DOMAIN_MODEL = (
     "# Domain Model — Shop\n"
@@ -106,6 +111,18 @@ with description("Clean Engineering reading code into its graph"):
 
         with it("should give the getter's property node no hasType edge"):
             expect(_targets(self.fixture, "hasType", "cart")).to(equal([]))
+
+    with context("with a script property whose type writes a name that holds a class's name inside it"):
+        with before.all:
+            self.fixture = practice_from_files(
+                {
+                    "app/store.ts": "export class Store {\n  count(): number { return 1 }\n}\n",
+                    "app/shelf.ts": "import { $Store } from './outside'\n\nexport class Shelf {\n  constructor(public kept: $Store) {}\n}\n",
+                }
+            )
+
+        with it("should give the property no hasType edge to the class whose name is only part of the name written"):
+            expect(_targets(self.fixture, "hasType", "kept")).to(equal([]))
 
     with context("with an operation that takes parameters"):
         with before.all:
@@ -394,12 +411,24 @@ with description("Clean Engineering reading the classes its model documents desc
         with it("should mark the class as one a model document describes, not one code declares"):
             expect(self.ledger and self.ledger.get_fact(DESCRIBED_FACT)).to(be_true)
 
-    with context("with code that declares the class the model document describes"):
+    with context("with code that declares a class of the card's name, neither carrying an identity"):
         with before.all:
             self.fixture = practice_from_files(
                 {
-                    "shop/.context/shop-model.md": _SHOP_MODEL + "+ close(): None\n",
+                    "shop/.context/shop-model.md": _SHOP_MODEL,
                     "shop/ledger.py": "class Ledger:\n    def record(self, entry: str) -> str:\n        return entry\n",
+                }
+            )
+
+        with it("should keep the document's class a node of its own, since a name alone never joins a card to code"):
+            expect(sorted(node.source.file for node in _classes(self.fixture))).to(equal(["shop/.context/shop-model.md", "shop/ledger.py"]))
+
+    with context("with code that carries the identity the model document's card carries"):
+        with before.all:
+            self.fixture = practice_from_files(
+                {
+                    "shop/.context/shop-model.md": _SHOP_MODEL_IDENTIFIED + "+ close(): None\n",
+                    "shop/ledger.py": _LEDGER_CODE_IDENTIFIED,
                 }
             )
             self.ledger = next(iter(_classes(self.fixture)), None)
@@ -435,12 +464,12 @@ with description("Clean Engineering reading the classes its model documents desc
 
     # Hardening regression run (graph_incremental_heavy_spec): a refresh of another file of the folder read the document
     # again and gave each member only the document writes its own file as a second place, which a fresh build never does.
-    with context("with code that declares the class the model document describes, refreshed with another file of its folder"):
+    with context("with code that carries the identity the model document's card carries, refreshed with another file of its folder"):
         with before.all:
             self.fixture = practice_from_files(
                 {
-                    "shop/.context/shop-model.md": _SHOP_MODEL + "+ close(): None\n",
-                    "shop/ledger.py": "class Ledger:\n    def record(self, entry: str) -> str:\n        return entry\n",
+                    "shop/.context/shop-model.md": _SHOP_MODEL_IDENTIFIED + "+ close(): None\n",
+                    "shop/ledger.py": _LEDGER_CODE_IDENTIFIED,
                     "shop/till.py": "class Till:\n    pass\n",
                 }
             )
@@ -452,12 +481,12 @@ with description("Clean Engineering reading the classes its model documents desc
 
     # Hardening regression run (graph_incremental_heavy_spec): a document that no longer describes a class left the
     # class its code declares holding the document's place and stereotypes until a full load.
-    with context("with code that declares the class the model document describes, whose document is changed to describe another class"):
+    with context("with code that carries the identity the model document's card carries, whose document is changed to describe another class"):
         with before.all:
             self.fixture = practice_from_files(
                 {
-                    "shop/.context/shop-model.md": _SHOP_MODEL,
-                    "shop/ledger.py": "class Ledger:\n    def record(self, entry: str) -> str:\n        return entry\n",
+                    "shop/.context/shop-model.md": _SHOP_MODEL_IDENTIFIED,
+                    "shop/ledger.py": _LEDGER_CODE_IDENTIFIED,
                 }
             )
             document = self.fixture.root / "shop/.context/shop-model.md"
@@ -471,7 +500,7 @@ with description("Clean Engineering reading the classes its model documents desc
         with it("should keep none of the document's stereotypes on it"):
             expect(self.ledger.get_fact("stereotypes") or []).to(equal([]))
 
-    with context("with code that declares the class in two files of the module the document describes"):
+    with context("with code that declares the class in two files of the module the document describes, carrying no identity"):
         with before.all:
             self.fixture = practice_from_files(
                 {
@@ -481,7 +510,7 @@ with description("Clean Engineering reading the classes its model documents desc
                 }
             )
 
-        with it("should keep the document's class a node of its own, since the document names no file to tell them by"):
+        with it("should keep the document's class a node of its own, since a name alone never joins a card to code"):
             expect(sorted(node.source.file for node in _classes(self.fixture))).to(
                 equal(["shop/.context/shop-model.md", "shop/ledger.py", "shop/old/ledger.py"])
             )
@@ -490,8 +519,8 @@ with description("Clean Engineering reading the classes its model documents desc
         with before.all:
             self.fixture = practice_from_files(
                 {
-                    "shop/.context/shop-model.md": _SHOP_MODEL,
-                    "shop/ledger_fixture.py": "class Ledger:\n    def record(self, entry: str) -> str:\n        return entry\n",
+                    "shop/.context/shop-model.md": _SHOP_MODEL_IDENTIFIED,
+                    "shop/ledger_fixture.py": _LEDGER_CODE_IDENTIFIED,
                 }
             )
 
@@ -507,7 +536,7 @@ with description("Clean Engineering reading the classes its model documents desc
                 }
             )
 
-        with it("should keep the two classes apart, since the module decides which class a document means"):
+        with it("should keep the two classes apart, since the card carries no identity the code carries"):
             expect(sorted(node.source.file for node in _classes(self.fixture))).to(equal(["shop/ledger.py", "till/.context/till-model.md"]))
 
     with context("with a folder whose only file is a DDD domain model"):
@@ -592,8 +621,8 @@ with description("Clean Engineering linking a call on a receiver whose class its
             expect(_invoked_by(self.fixture, "delete")).to(equal(["space/kanban/board.py:Board.reread"]))
 
     with context("with a parameter that has no annotation, and one class of the file's package that declares the operation"):
-        with it("should invoke that class's operation"):
-            expect(_invoked_by(self.fixture, "close")).to(equal(["space/kanban/board.py:Board.reread"]))
+        with it("should invoke no operation, since the name alone does not say the class"):
+            expect(_invoked_by(self.fixture, "close")).to(equal([]))
 
     with context("with a parameter that has no annotation, and two classes of the file's package that declare the operation"):
         with it("should invoke neither"):

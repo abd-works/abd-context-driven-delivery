@@ -13,10 +13,10 @@
   },
   "production_views": {"entry": "{{view entry, such as packages/app/canvas-views.tsx}}", "folder": "{{design-system folder}}", "namespace": "{{global name}}"},
   "screens": [
-    {"type": "Screen", "name": "{{screen slug}}", "slug": "{{screen slug}}", "story_keys": ["{{Story}}"], "state": {"page": "{{page the screen opens on}}"},
-     "step_keys": ["{{Story}} › {{Scenario}} › {{step}}"],
-     "step_states": [{"step": "{{Story}} › {{Scenario}} › {{step}}", "state": {"page": "{{page after the step}}"}}]},
-    {"type": "Screen", "name": "{{mounted screen slug}}", "slug": "{{mounted screen slug}}", "story_keys": ["{{Story}}"], "state": {"page": "{{page}}"},
+    {"type": "Screen", "name": "{{screen slug}}", "slug": "{{screen slug}}", "story_keys": ["[{{Story}}]({{story map file}}#{{story heading anchor}})"], "state": {"page": "{{page the screen opens on}}"},
+     "step_keys": ["[{{Story}} › {{Scenario}} › {{step}}]({{scenarios file}}#{{scenario heading anchor}})"],
+     "step_states": [{"step": "[{{Story}} › {{Scenario}} › {{step}}]({{scenarios file}}#{{scenario heading anchor}})", "state": {"page": "{{page after the step}}"}}]},
+    {"type": "Screen", "name": "{{mounted screen slug}}", "slug": "{{mounted screen slug}}", "story_keys": ["[{{Story}}]({{story map file}}#{{story heading anchor}})"], "state": {"page": "{{page}}"},
      "view": "{{production view the entry exports}}"}
   ]
 }
