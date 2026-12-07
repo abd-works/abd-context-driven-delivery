@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import threading
+import time
 from functools import cached_property
 from pathlib import Path
 
@@ -27,6 +28,8 @@ from space.work_state import COMPLETE_FOLDER, SESSIONS_FOLDER
 BACKLOG_FOLDER = "_backlog"
 # Folders in `.sessions` whose names start with this are the ones the sessions share, such as the backlog.
 _SHARED_FOLDER_MARK = "_"
+# How often the held sessions are checked for a graph nobody asks for any more.
+SECONDS_BETWEEN_IDLE_SWEEPS = 60
 @agent_toolset
 class Sessions:  # id:cl-q5zt0y
     """The work sessions of one checkout: open ones in ``.sessions/{name}/``, closed ones in ``.sessions/_complete/``.
@@ -275,6 +278,8 @@ class HeldSessions:  # id:cl-5x82in
         self._sessions = sessions
         self._held: dict[Path, Session] = {}
         self._held_lock = threading.Lock()
+        # When the held sessions' idle graphs were last let go of.
+        self._swept_at = time.monotonic()
 
     def load(self, folder: Path) -> Session:
         """The session whose record folder is folder, read without opening it: the one object these sessions hold for
@@ -289,7 +294,19 @@ class HeldSessions:  # id:cl-5x82in
             held = self._held.get(key)
             if held is None:
                 held = self._held[key] = Session(self._sessions, folder)
-            return held
+            others = [session for path, session in self._held.items() if path != key]
+        self._let_go_of_idle_graphs(others)
+        return held
+
+    def _let_go_of_idle_graphs(self, sessions: list[Session]) -> None:
+        """Let go of the graph of each of sessions nobody has asked for in a while, at most once a minute, so a server
+        that has worked in many sessions holds only the graphs still in use."""
+        now = time.monotonic()
+        if now - self._swept_at < SECONDS_BETWEEN_IDLE_SWEEPS:
+            return
+        self._swept_at = now
+        for session in sessions:
+            session.session_graph.let_go_when_idle(now)
 
     def moved(self, session: Session, moved_from: Path) -> None:
         """Hold session under the record folder it moved to, such as ``.sessions/_complete/alpha``, so reading it there
