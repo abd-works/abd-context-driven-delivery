@@ -1,6 +1,6 @@
 """BDD spec for JsonUxMap - the whole map round-trips through JSON, a straight port of the model: each node's record
 names its type and carries the model's own field names, the map's context is one record, and a link to a screen names
-the screen by its identity, or by its name while it carries none."""
+the screen by its identity alone: a link that names a screen only by its name reaches no screen."""
 
 import json
 import sys
@@ -117,3 +117,12 @@ with description("a UX map written as JSON"):
 
         with it("should refuse it as a screen not on the map"):
             expect(lambda: JsonUxMap.create().parse(self.broken)).to(raise_error(ScreenNotOnMap))
+
+    with context("that names a screen of the map by its name alone"):
+        with before.each:
+            data = json.loads(self.rendered)
+            data["transitions"][0]["to_screen"] = {"name": "Cart"}
+            self.named = json.dumps(data)
+
+        with it("should refuse it as a link to a screen not on the map, though a screen of the map bears the name"):
+            expect(lambda: JsonUxMap.create().parse(self.named)).to(raise_error(ScreenNotOnMap))
