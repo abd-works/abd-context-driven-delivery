@@ -3,7 +3,7 @@ import { EpicClientGenerated } from '@cdd/practices/stories/model/epic'
 import { StoryMapClientGenerated, type StoryMapData } from '@cdd/practices/stories/model/story-map'
 import { FidelitySessionOutputClientGenerated } from '@cdd/space/session/practices/fidelity-session-output'
 
-import { EpicOnPage, IncrementOnPage, addedBefore, withAdding, type Adding, type Answer, type StoryNodeOnPage } from './story-map-nodes'
+import { EpicOnPage, IncrementOnPage, addedBefore, addedIn, withAdding, type Adding, type Answer, type StoryNodeOnPage } from './story-map-nodes'
 
 type Edit = Promise<StoryMapData | null>
 
@@ -27,6 +27,9 @@ export class StoryMapClient extends StoryMapClientGenerated {
   // Each epic, sub-epic or story an add's save is making, shown where it was added until the save answers.
   private readonly adding: Adding[] = []
   private addedSoFar = 0
+  // The identity the file gives each node an add's save makes, by the identity the page shows it with until the add
+  // answers: null once the add is refused. An edit made on a node still being added waits on it.
+  private readonly addedAs = new Map<string, Promise<string | null>>()
 
   // The increment a story is shown in while a drop's save runs: its identity, null for none, undefined for a story
   // no save is moving.
@@ -55,15 +58,8 @@ export class StoryMapClient extends StoryMapClientGenerated {
   }
 
   // A node removed, taken off the page until edit answers; a failed edit shows it again.
-  async removed(identity: string, edit: Edit): Answer {
-    this.removing.add(identity)
-    this.made = null
-    try {
-      return await this.answerTo(edit)
-    } finally {
-      this.removing.delete(identity)
-      this.made = null
-    }
+  removed(identity: string, edit: Edit): Answer {
+    return this.heldWhileSaving(identity, each => { this.removing.add(each); this.made = null }, each => { this.removing.delete(each); this.made = null }, edit)
   }
 
   // The name the node carrying identity is shown with while its rename saves; undefined for a node none renames.
@@ -86,13 +82,33 @@ export class StoryMapClient extends StoryMapClientGenerated {
     return this.shownWhileSaving(this.describing, identity, description, edit)
   }
 
-  private async shownWhileSaving(shown: Map<string, string>, identity: string, value: string, edit: Edit): Answer {
-    shown.set(identity, value)
+  private shownWhileSaving(shown: Map<string, string>, identity: string, value: string, edit: Edit): Answer {
+    return this.heldWhileSaving(identity, each => shown.set(each, value), each => shown.delete(each), edit)
+  }
+
+  // An edit on the node shown as identity, held by hold until edit answers and then released: under identity, and for
+  // a node still being added under the identity its file gave it too, once its add answers, so the page keeps showing
+  // the edit on the node the answered map holds.
+  private async heldWhileSaving(identity: string, hold: (held: string) => void, release: (held: string) => void, edit: Edit): Answer {
+    const held = [identity]
+    hold(identity)
+    void this.addedAs.get(identity)?.then(saved => {
+      if (saved) held.push(saved)
+      if (saved) hold(saved)
+    })
     try {
       return await this.answerTo(edit)
     } finally {
-      shown.delete(identity)
+      held.forEach(release)
     }
+  }
+
+  // made on the node the page shows as identity: at once for a node saved, and for one still being added once its add
+  // answers, under the identity its file gave it; an edit on a node whose add was refused goes with the add, answering
+  // null.
+  afterAdded<Made>(identity: string, made: (saved: string) => Promise<Made | null>): Promise<Made | null> {
+    const adding = this.addedAs.get(identity)
+    return adding ? adding.then(saved => (saved ? made(saved) : null)) : made(identity)
   }
 
   // The epics or the stories being added under the epic carrying parent, or at the top of the map for null.
@@ -102,16 +118,30 @@ export class StoryMapClient extends StoryMapClientGenerated {
 
   // A node added, shown where it was added until save answers; a failed save takes it off again. The node shown
   // carries an identity of the page's own until the map answered names the one its file gives it.
+  // An edit made on it before then waits for the answer and goes out under the identity its file gave it.
   async added(added: Omit<Adding, 'identity'>, save: () => Answer): Answer {
     const shown: Adding = { ...added, identity: `adding-${++this.addedSoFar}` }
+    const shownBefore = this.toJSON()
+    let identified: (saved: string | null) => void = () => {}
+    this.addedAs.set(shown.identity, new Promise(resolve => { identified = resolve }))
     this.adding.push(shown)
     this.made = null
+    let answered: StoryMapClient | null = null
     try {
-      return await save()
+      answered = await save()
+      return answered
     } finally {
-      this.adding.splice(this.adding.indexOf(shown), 1)
-      this.made = null
+      this.identify(shown, answered ? addedIn(answered.toJSON(), shown, shownBefore) : null, identified)
     }
+  }
+
+  // The node shown being added named by saved, the identity its file gave it, or null when its add was refused: the
+  // edits waiting on it go out, a node added under it is shown under it still, and it is shown as the map answered it.
+  private identify(shown: Adding, saved: string | null, identified: (saved: string | null) => void): void {
+    identified(saved)
+    for (const child of this.adding) if (child.parent === shown.identity && saved) child.parent = saved
+    this.adding.splice(this.adding.indexOf(shown), 1)
+    this.made = null
   }
 
   // The story map of the session open in the project: the page with no file to open follows it, so a ticket activated

@@ -56,6 +56,19 @@ export function withAdding(epics: EpicData[], adding: Adding[], file: string): E
   return placed(epics, adding, added => ({ ...addedNode(added, file), type: added.parent ? 'SubEpic' : 'Epic', epics: [], stories: [] }))
 }
 
+// The identity the file gave the node added, read from the map its add answered: the node of its kind under its parent
+// that the map shown before held no node of, the one carrying its name when several are new; null when none is.
+export function addedIn(answered: StoryMapData, added: Adding, shownBefore: StoryMapData): string | null {
+  const under = (map: StoryMapData): { identity: string; name: string }[] => {
+    const parent = added.parent === null ? undefined : epicIn(map.epics, added.parent)
+    if (added.parent === null) return map.epics
+    return (added.kind === 'epic' ? parent?.epics : parent?.stories) ?? []
+  }
+  const held = new Set(under(shownBefore).map(each => each.identity))
+  const made = under(answered).filter(each => !held.has(each.identity))
+  return (made.find(each => each.name === added.name) ?? made[0])?.identity ?? null
+}
+
 // A node is added last under its parent; one asked for before another is then moved before it. created reads the
 // node added from the map the addition answered, and moved is that node's own tools.
 export async function addedBefore(map: StoryMapClient, addition: Edit, created: (answered: StoryMapData) => NodeReference | undefined, before: StoryNodeOnPage | undefined, moved: (added: NodeReference) => NodeTools): Answer {
@@ -103,17 +116,17 @@ export abstract class StoryNodeOnPage {
 
   // Shown under name at once, and under its old name again when its save fails.
   rename(name: string): Answer {
-    return this.map.renamed(this.id, name, this.tools.rename(name))
+    return this.map.renamed(this.id, name, this.map.afterAdded(this.id, saved => this.tools(saved).rename(name)))
   }
 
   // Shown with description at once, and with its old description again when its save fails.
   describe(description: string): Answer {
-    return this.map.described(this.id, description, this.tools.editDescription(description))
+    return this.map.described(this.id, description, this.map.afterAdded(this.id, saved => this.tools(saved).editDescription(description)))
   }
 
   // Taken off the page at once, and shown again when its save fails.
   remove(): Answer {
-    return this.map.removed(this.id, this.tools.remove())
+    return this.map.removed(this.id, this.map.afterAdded(this.id, saved => this.tools(saved).remove()))
   }
 
   // What Delete asks before it removes the node: its kind, its name, and what goes with it.
@@ -131,10 +144,12 @@ export abstract class StoryNodeOnPage {
 
   // Moving a node under another parent drops it before the node that follows it there.
   moveBefore(other: StoryNodeOnPage): Answer {
-    return this.map.answerTo(this.tools.moveBefore(other.reference))
+    return this.map.answerTo(this.map.afterAdded(this.id, saved => this.tools(saved).moveBefore(other.reference)))
   }
 
-  protected abstract get tools(): NodeTools
+  // The node's own tools, naming it by identity: the one it is shown with, else the one its file gave it once its add
+  // answered.
+  protected abstract tools(identity?: string): NodeTools
 }
 
 // An epic, holding the epics nested under it and its own stories at the depth the story map holds them.
@@ -190,12 +205,12 @@ export class EpicOnPage extends StoryNodeOnPage {
 
   // A new sub-epic, placed before the sub-epic before names, else last.
   newSubEpic(name: string, before?: EpicOnPage): Answer {
-    return this.map.added({ parent: this.id, kind: 'epic', name, before: before?.id }, () => addedBefore(this.map, this.tools.newEpic(name), answered => epicIn(answered.epics, this.id)?.epics.at(-1), before, added => EpicClientGenerated.named(this.map.api, added.file, added.identity)))
+    return this.map.added({ parent: this.id, kind: 'epic', name, before: before?.id }, () => addedBefore(this.map, this.map.afterAdded(this.id, saved => this.tools(saved).newEpic(name)), answered => epicIn(answered.epics, this.id)?.epics.at(-1), before, added => EpicClientGenerated.named(this.map.api, added.file, added.identity)))
   }
 
   // A new story of this epic's own, placed before the story before names, else last.
   newStory(name: string, before?: StoryOnPage): Answer {
-    return this.map.added({ parent: this.id, kind: 'story', name, before: before?.id }, () => addedBefore(this.map, this.tools.newStory(name), answered => epicIn(answered.epics, this.id)?.stories.at(-1), before, added => StoryClientGenerated.named(this.map.api, added.file, added.identity)))
+    return this.map.added({ parent: this.id, kind: 'story', name, before: before?.id }, () => addedBefore(this.map, this.map.afterAdded(this.id, saved => this.tools(saved).newStory(name)), answered => epicIn(answered.epics, this.id)?.stories.at(-1), before, added => StoryClientGenerated.named(this.map.api, added.file, added.identity)))
   }
 
   // Every story the epic holds, its own and those of every epic nested under it, which opening the epic opens.
@@ -203,8 +218,8 @@ export class EpicOnPage extends StoryNodeOnPage {
     return [...this.stories, ...this.epics.flatMap(nested => nested.storiesShown)]
   }
 
-  protected get tools(): EpicClientGenerated {
-    return EpicClientGenerated.named(this.map.api, this.sentNode.file, this.sentNode.identity)
+  protected tools(identity = this.sentNode.identity): EpicClientGenerated {
+    return EpicClientGenerated.named(this.map.api, this.sentNode.file, identity)
   }
 }
 
@@ -249,7 +264,7 @@ export class StoryOnPage extends StoryNodeOnPage {
   }
 
   newScenario(name: string): Answer {
-    return this.map.answerTo(this.tools.newScenario(name))
+    return this.map.answerTo(this.map.afterAdded(this.id, saved => this.tools(saved).newScenario(name)))
   }
 
   // The story's scenarios in the order a drag left them.
@@ -257,8 +272,8 @@ export class StoryOnPage extends StoryNodeOnPage {
     return this.map.reorder(this.scenarios, order)
   }
 
-  protected get tools(): StoryClientGenerated {
-    return StoryClientGenerated.named(this.map.api, this.sentNode.file, this.sentNode.identity)
+  protected tools(identity = this.sentNode.identity): StoryClientGenerated {
+    return StoryClientGenerated.named(this.map.api, this.sentNode.file, identity)
   }
 }
 
@@ -294,7 +309,7 @@ export class ScenarioOnPage extends StoryNodeOnPage {
   newStep(keyword: StepKeyword, text: string): Answer {
     const last = this.steps.at(-1)
     if ((keyword === 'and' || keyword === 'but') && last) return last.continueWith(keyword, text)
-    return this.map.answerTo(this.tools.newStep(keyword === 'and' || keyword === 'but' ? 'given' : keyword, text))
+    return this.map.answerTo(this.tools().newStep(keyword === 'and' || keyword === 'but' ? 'given' : keyword, text))
   }
 
   // The scenario's steps in the order a drag left them.
@@ -302,8 +317,8 @@ export class ScenarioOnPage extends StoryNodeOnPage {
     return this.map.reorder(this.steps, order)
   }
 
-  protected get tools(): ScenarioClientGenerated {
-    return ScenarioClientGenerated.named(this.map.api, this.sentNode.file, this.sentNode.identity)
+  protected tools(identity = this.sentNode.identity): ScenarioClientGenerated {
+    return ScenarioClientGenerated.named(this.map.api, this.sentNode.file, identity)
   }
 }
 
@@ -330,7 +345,7 @@ export class StepOnPage extends StoryNodeOnPage {
 
   // An And or But line chained onto this step, after the ones chained onto it already.
   continueWith(keyword: 'and' | 'but', text: string): Answer {
-    return this.map.answerTo(this.tools.newContinuation(keyword, text))
+    return this.map.answerTo(this.tools().newContinuation(keyword, text))
   }
 
   // The And and But steps chained onto this step in the order a drag left them.
@@ -349,11 +364,11 @@ export class StepOnPage extends StoryNodeOnPage {
   }
 
   editText(text: string): Answer {
-    return this.map.answerTo(this.tools.editText(text))
+    return this.map.answerTo(this.tools().editText(text))
   }
 
-  protected get tools(): StepClientGenerated {
-    return StepClientGenerated.named(this.map.api, this.sentNode.file, this.sentNode.identity)
+  protected tools(identity = this.sentNode.identity): StepClientGenerated {
+    return StepClientGenerated.named(this.map.api, this.sentNode.file, identity)
   }
 }
 
@@ -422,14 +437,14 @@ export class IncrementOnPage extends StoryNodeOnPage {
 
   // A story given to an increment leaves the increment that delivered it, as the story model keeps it in one at most.
   deliver(story: StoryOnPage): Answer {
-    return this.map.delivered(story.id, this.id, this.tools.addStory(story.reference))
+    return this.map.delivered(story.id, this.id, this.tools().addStory(story.reference))
   }
 
   stopDelivering(story: StoryOnPage): Answer {
-    return this.map.delivered(story.id, null, this.tools.removeStory(story.reference))
+    return this.map.delivered(story.id, null, this.tools().removeStory(story.reference))
   }
 
-  protected get tools(): IncrementClientGenerated {
-    return IncrementClientGenerated.named(this.map.api, this.sentNode.file, this.sentNode.identity)
+  protected tools(identity = this.sentNode.identity): IncrementClientGenerated {
+    return IncrementClientGenerated.named(this.map.api, this.sentNode.file, identity)
   }
 }

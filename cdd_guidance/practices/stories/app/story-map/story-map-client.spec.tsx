@@ -1427,6 +1427,64 @@ describe('a node added on the page that is still saving', () => {
     await saved
     expect(rowsOf(client)[0]!.stories.map(each => each.name)).toEqual(['Open Story UI Side Panel From Chat Bar', 'Trace Story Through Artifacts'])
   })
+
+  // The person renames or deletes a sub-epic the page shows while its add still saves: the edit waits for the add's
+  // answer and goes out under the identity the file gave the sub-epic, since the page's own identity names nothing.
+  describe('with the node edited before its add answers', () => {
+    const ADDED = 'ep-new001'
+    const WITH_ADDED: StoryMapData = { ...CHECKOUT_FLOW, epics: [{ ...CHECKOUT_FLOW.epics[0]!, epics: [...CHECKOUT_FLOW.epics[0]!.epics, { ...node(ADDED, 'New Sub-Epic', 'Epic'), epics: [], stories: [] }] }] }
+    // A server that answers the add only once the spec lets it, with the map holding the new sub-epic or a refusal,
+    // and every other call at once.
+    const addingClient = (added: StoryMapData | null) => {
+      const posted: Posted[] = []
+      const adding = savingUntilAnswered(added)
+      const send = async (path: string, init: RequestInit): Promise<Response> => {
+        posted.push({ path, body: JSON.parse(String(init.body)) })
+        if (path.endsWith('new-epic')) return adding.send()
+        return new Response(JSON.stringify(WITH_ADDED), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      const client = new StoryMapClient(new StoryMapApi(() => {}, send), CHECKOUT_FLOW)
+      const saved = client.epicsOnPage[0]!.newSubEpic('New Sub-Epic')
+      return { client, posted, saved, answerNow: adding.answerNow, added: () => rowsOf(client).at(-1)! }
+    }
+
+    it('should show the rename at once', () => {
+      const { client, added } = addingClient(WITH_ADDED)
+      void added().rename('Renamed Sub-Epic')
+      expect(rowsOf(client).map(each => each.name)).toEqual(['Integrate Practice Content Editor Apps In Chat Bar', 'Renamed Sub-Epic'])
+    })
+
+    it('should send nothing but the add before the add answers', async () => {
+      const { posted, added } = addingClient(WITH_ADDED)
+      void added().rename('Renamed Sub-Epic')
+      await new Promise(resolve => setTimeout(resolve, 0))
+      expect(posted.map(each => each.path)).toEqual([toolPath('epic', 'ep-epic01', 'new-epic')])
+    })
+
+    it('should send the rename once, under the identity the file gave the sub-epic', async () => {
+      const { posted, saved, answerNow, added } = addingClient(WITH_ADDED)
+      const renamed = added().rename('Renamed Sub-Epic')
+      answerNow()
+      await Promise.all([saved, renamed])
+      expect(posted.map(each => [each.path, each.body])).toEqual([[toolPath('epic', 'ep-epic01', 'new-epic'), { name: 'New Sub-Epic' }], [toolPath('epic', ADDED, 'rename'), { name: 'Renamed Sub-Epic' }]])
+    })
+
+    it('should send the removal under the identity the file gave the sub-epic', async () => {
+      const { posted, saved, answerNow, added } = addingClient(WITH_ADDED)
+      const removed = added().remove()
+      answerNow()
+      await Promise.all([saved, removed])
+      expect(posted.map(each => each.path)).toEqual([toolPath('epic', 'ep-epic01', 'new-epic'), toolPath('epic', ADDED, 'remove')])
+    })
+
+    it('should send no edit once the add is refused', async () => {
+      const { posted, saved, answerNow, added } = addingClient(null)
+      const renamed = added().rename('Renamed Sub-Epic')
+      answerNow()
+      await Promise.all([saved, renamed])
+      expect(posted.map(each => each.path)).toEqual([toolPath('epic', 'ep-epic01', 'new-epic')])
+    })
+  })
 })
 
 // A sub-epic can hold sub-epics of its own, as Steer Ticket Sessions holds Open Ticket Sessions and the rest: the page
