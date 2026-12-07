@@ -36,7 +36,7 @@ def private_probe_in_text(text: str, start_line: int) -> dict:
     return {}
 
 
-class BehaviorNode(ModelNode):
+class BehaviorNode(ModelNode):  # id:cl-nsdhwa
     """A describe-tree node read from spec code. Knows its own source lines and loads the facts BDD rules read.
 
     `written` is how the block was spelled in the language it was read from, and `setup` the code above its first
@@ -99,17 +99,17 @@ class DescribeBlock(BehaviorNode):
         return sorted(self.children_blocks(), key=lambda child: (child.sequential_order, isinstance(child, DescribeBlock)))
 
 
-class Description(DescribeBlock):
+class Description(DescribeBlock):  # id:cl-x06fg5
     _semantic_type_name = "Description"
     _belongs = {("Context", "Description"), ("Observation", "Description"), ("Description", "Spec")}
 
 
-class Context(DescribeBlock):
+class Context(DescribeBlock):  # id:cl-1f5uf0
     _semantic_type_name = "Context"
     _belongs = {("Observation", "Context"), ("Context", "Context"), ("Context", "Description")}
 
 
-class Observation(BehaviorNode):
+class Observation(BehaviorNode):  # id:cl-hjlmdg
     _semantic_type_name = "Observation"
 
     def __init__(self, name: str, sequential_order: int = 1, graph: Graph | None = None) -> None:

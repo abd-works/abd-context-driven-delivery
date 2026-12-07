@@ -202,46 +202,6 @@ function scenarioKey(screen, story, scenario) {
   return `scenario:${screen}/${story}/${scenario}`;
 }
 
-function storyNamesOnScreen(screenEl) {
-  const raw =
-    screenEl.getAttribute("data-stories") ||
-    screenEl.getAttribute("data-for-story") ||
-    "";
-  return raw
-    .split(",")
-    .map((name) => name.trim())
-    .filter(Boolean);
-}
-
-/**
- * @param {Element[]} screenEls
- * @param {{ title?: string, story?: { name?: string, scenarios?: object[] } }[]} catalog
- */
-function buildScreenNodes(screenEls, catalog) {
-  return screenEls.map((el) => {
-    const name =
-      el.getAttribute("data-slug") ||
-      el.querySelector("h2")?.textContent?.trim() ||
-      "";
-    const stories = storyNamesOnScreen(el).map((storyName) => {
-      const storyIndex = catalog.findIndex(
-        (entry) => entry.title === storyName || entry.story?.name === storyName,
-      );
-      const entry = storyIndex >= 0 ? catalog[storyIndex] : null;
-      const scenarios = (entry?.story?.scenarios ?? []).map((sc, scenarioIndex) => ({
-        name: sc.name,
-        scenarioIndex,
-        steps: (sc.steps ?? []).map((step) => ({
-          kind: step.kind,
-          label: step.label,
-        })),
-      }));
-      return { name: storyName, storyIndex, scenarios };
-    });
-    return { name, stories };
-  });
-}
-
 /**
  * Place screens under the story-map outline.
  * A group with a name is a sub-epic. A group without one hangs its screens on the epic.

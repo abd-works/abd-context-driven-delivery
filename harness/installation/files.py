@@ -11,11 +11,12 @@ from harness.agent_tools.agent_tools import AgentTool, AgentToolSet, InstalledNa
 from harness.annotations.name import Name
 from harness.installation.destination import Installation
 from harness.installation.home_path import HomePath
+from harness.installation.install_mark import InstallMark
 from harness.markdown.front_matter import FrontMatter
 from harness.annotations.annotation import Annotatable, Destination, annotation_kinds
 
 
-class NamedDestination(Destination):
+class NamedDestination(Destination):  # id:cl-h22t9w
     """A file destination whose annotation may name what it installs: ``@skill("name")``, ``@skill(name="name")``, or
     bare ``@skill`` for the operation's own name."""
 
@@ -30,7 +31,7 @@ class NamedDestination(Destination):
         return annotation
 
 
-class Command(NamedDestination):
+class Command(NamedDestination):  # id:cl-6b5h56
     """``@command``: install writes the operation as a slash command. Defined before *Skill*, so a command's name is
     the name an operation annotated as both is installed under."""
 
@@ -38,14 +39,14 @@ class Command(NamedDestination):
     channel = "command"
 
 
-class Skill(NamedDestination):
+class Skill(NamedDestination):  # id:cl-m80a0n
     """``@skill``: install writes the operation as a skill."""
 
     flag = "_skill"
     channel = "skill"
 
 
-class Rules(Destination):
+class Rules(Destination):  # id:cl-l0h4ul
     """``@rules``: install writes what the member answers as a rules file; the member holds a collection of its
     toolset's tools, such as a practice's rules."""
 
@@ -95,7 +96,7 @@ class InstructionsUnreadableAtInstall(Exception):
         )
 
 
-class FileInstallation(Installation):
+class FileInstallation(Installation):  # id:cl-yp6zps
     """Write the markdown files of one file channel where the IDE reads them: *SkillInstallation*,
     *CommandInstallation*, and *RulesInstallation* each say where a tool's file goes (`relative_path`), the front
     matter that opens it (`front_matter`), and its body (`body`). A tool also published where a server answers an
@@ -148,7 +149,7 @@ class FileInstallation(Installation):
 
     def _write_file(self, dest: Path, text: str) -> None:
         dest.parent.mkdir(parents=True, exist_ok=True)
-        dest.write_text(self._with_installed_references(text, dest), encoding="utf-8")
+        dest.write_text(InstallMark.on(self._with_installed_references(text, dest)), encoding="utf-8")
         self.wrote(dest)
 
     def _installed_as(self, tool: AgentTool) -> InstalledName:
@@ -200,15 +201,25 @@ class FileInstallation(Installation):
         """The command a slash command or skill without MCP runs: the repository's own script for the operation, or a
         Python one-liner that makes the toolset and calls it. A script under the person's home folder, as the cdd
         runtime under ``~/.cdd`` is, is named from $HOME, so a project that commits the command reads the same on every
-        machine it is installed on."""
+        machine it is installed on. A script run for another project is told that project's IDE and folder
+        (``_script_target``): with none named, it would install into the checkout it belongs to."""
         python = self._python()
         script = self.repo / "scripts" / f"{tool.deploy_name}.py" if self.repo is not None else None
         if script is not None and script.is_file():
-            return f"{python} {HomePath(script).shell_argument}"
+            return f"{python} {HomePath(script).shell_argument}{self._script_target()}"
         call = f'ToolsetReference.parsed("{tool.toolset.reference}").made().{tool.name}()'
         code = f"from harness.agent_tools.agent_tools import ToolsetReference; print({call})"
         escaped = code.replace("\\", "\\\\").replace('"', '\\"')
         return f'{python} -c "{escaped}"'
+
+    def _script_target(self) -> str:
+        """The arguments that name the IDE and the folder this install writes into, for the repository's own install
+        script run from another project; none for the checkout's own folder, where a plain install goes already."""
+        if not self.installs_another_project:
+            return ""
+        ide = self.layout.ide
+        quoted_ide = f'"{ide}"' if " " in ide else ide
+        return f" --ide {quoted_ide} --path {HomePath(self.path).shell_argument}"
 
     def _python(self) -> str:
         """The Python running this install, which is one CDD supports. A bare ``python`` runs whatever comes first on
@@ -265,7 +276,7 @@ class FileInstallation(Installation):
         return "\n".join(lines) + "\n\n"
 
 
-class SkillInstallation(FileInstallation):
+class SkillInstallation(FileInstallation):  # id:cl-smkz86
     """Write each ``@skill`` operation as a skill, ``skills/<name>/SKILL.md``, opened by its name and the first
     paragraph of its toolset's overview."""
 
@@ -327,7 +338,7 @@ class SkillInstallation(FileInstallation):
         return "\n".join(lines).strip()
 
 
-class CommandInstallation(FileInstallation):
+class CommandInstallation(FileInstallation):  # id:cl-cgafug
     """Write each ``@command`` operation as a slash command in the IDE's commands folder."""
 
     destination = Command
@@ -338,7 +349,7 @@ class CommandInstallation(FileInstallation):
         return Path(self.layout.commands_folder) / self._installed_folder(name) / f"{stem}.md"
 
 
-class RulesInstallation(FileInstallation):
+class RulesInstallation(FileInstallation):  # id:cl-bbwboy
     """Write what each ``@rules`` member answers as a rules file, and the always-on rules of ``cdd_guidance/rules``,
     each opened by front matter that says which files it applies to."""
 

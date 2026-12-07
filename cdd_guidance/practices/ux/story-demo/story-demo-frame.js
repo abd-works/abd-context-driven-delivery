@@ -23,10 +23,9 @@ export class StoryDemoFrame {
     return this;
   }
 
-  controlFor(whenLabel) {
-    return this.controls.find((c) =>
-      c.storySteps?.some((s) => s.kind === "when" && s.label === whenLabel),
-    );
+  /** The control whose story steps name step, the target a UX map writes for it: `sc-…/step-2` or the step's identity. */
+  controlFor(step) {
+    return this.controls.find((c) => c.storySteps?.some((s) => s.step === step));
   }
 
   bind(snapshot) {

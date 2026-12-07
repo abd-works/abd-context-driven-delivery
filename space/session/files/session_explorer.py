@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 
 
 @hosted_only
-class SessionExplorer:
+class SessionExplorer:  # id:cl-tngttl
     """*SessionExplorer* answers a page browsing one session's files from the session's graph, as the session's tools:
     the practice trees kept to the files the page lists, one node's entry, the lines a node covers, and every member the
     graph holds. Each makes the session's whole graph current, then narrows it with the filter of its view

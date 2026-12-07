@@ -15,7 +15,7 @@ frame, and the stand-ins a canvas needs (``mounted_view/``):
 The view entry is the project's seam: it exports each screen by name, as a component that takes ``bound`` (every object
 the scenario bound, under its own name), ``repositories`` (what its Givens filled) and ``position`` (where the step
 group places the screen), and makes the view's clients from them; ``canvasRoutes`` (``METHOD /path`` → answer); and
-``canvasNavigation`` (path → story). *MountedViewMarkup* draws one of those screens through ``x-import``.
+``canvasNavigation`` (path → the story's identity). *MountedViewMarkup* draws one of those screens through ``x-import``.
 
 See ``story_canvas.md`` beside this file, *Prototype screens*."""
 
@@ -54,6 +54,14 @@ class MountedViewBundle:
     namespace: str = "Paradise"
     tsconfig: str = "tsconfig.json"
     _built: set = field(default_factory=set, compare=False, hash=False, repr=False)
+    # The project's own modules the last build was built from (*built_from*).
+    _inputs: list = field(default_factory=list, compare=False, hash=False, repr=False)
+
+    @property
+    def built_from(self) -> list[Path]:
+        """Each module of the project the bundle was built from, by its absolute path: the entry and every file it
+        imports, outside the project's installed packages and the build's own generated entry; empty before a build."""
+        return list(self._inputs)
 
     @property
     def head(self) -> str:
@@ -84,11 +92,23 @@ class MountedViewBundle:
         config = work / "config.json"
         config.write_text(json.dumps(self._config(work, outdir)), encoding="utf-8")
         try:
-            subprocess.run(["node", str(script), str(config)], cwd=root, check=True, capture_output=True, text=True,
-                           encoding="utf-8", shell=os.name == "nt")
+            run = subprocess.run(["node", str(script), str(config)], cwd=root, check=True, capture_output=True, text=True,
+                                 encoding="utf-8", shell=os.name == "nt")
         except subprocess.CalledProcessError as failed:
             raise MountedViewsNotBuilt(f"The project's views ({self.entry}) could not be bundled for the canvas:\n"
                                        f"{(failed.stderr or failed.stdout or '').strip()}") from failed
+        answered = json.loads(run.stdout.strip().splitlines()[-1])
+        self._inputs[:] = sorted(path for path in (Path(input).resolve() for input in answered.get("inputs", []))
+                                 if path.is_file() and self._project_module(path, root))
+
+    @staticmethod
+    def _project_module(path: Path, root: Path) -> bool:
+        """Whether path is the project's own code: inside it, and outside its installed packages and the build's
+        generated entry."""
+        if not path.is_relative_to(root):
+            return False
+        within = path.relative_to(root).as_posix()
+        return "node_modules" not in within.split("/") and not within.startswith(WORK_FOLDER + "/")
 
     def _config(self, work: Path, outdir: Path) -> dict:
         root = Path(self.project_root).resolve()
@@ -127,3 +147,8 @@ class MountedViewMarkup(ScreenMarkup):
     def sources(self) -> dict[str, Path]:
         """The bundle's folder in the version comes from the project's view entry, its production code."""
         return {f"{DESIGN_SYSTEMS_FOLDER}/{self.bundle.folder}": Path(self.bundle.project_root) / self.bundle.entry}
+
+    def bundled(self) -> dict[str, list[Path]]:
+        """The bundle's folder in the version, with every module of the project the bundle was built from, so a module
+        the entry takes from the UX folder is traced to the prototype, not to production."""
+        return {f"{DESIGN_SYSTEMS_FOLDER}/{self.bundle.folder}": self.bundle.built_from}

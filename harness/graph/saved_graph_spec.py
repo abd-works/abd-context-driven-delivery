@@ -12,7 +12,8 @@ from harness.graph.graph import Graph, NodeTree
 from harness.graph.spec_support import GraphsMade
 from harness.installation.data_class import data_of
 from harness.graph.graph_manifest import GraphKey, GraphManifest, GraphManifestUnreadable
-from harness.graph.saved_graph import SAVED_SHAPE_VERSION, SavedGraph, SavedGraphFile, SavedGraphOutdated, SavedGraphUnusable
+from harness.graph.edge import Edge, EdgeType
+from harness.graph.saved_graph import SAVED_SHAPE_VERSION, PracticeChanges, SavedGraph, SavedGraphFile, SavedGraphOutdated, SavedGraphUnusable, SavedPractice
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 from harness.graph.pattern_overlays import PatternOverlays
@@ -415,3 +416,31 @@ with description("a graph taking a practice's changes between two builds"):
 
         with it("should find the node by that identity"):
             expect(self.stories.node_with_identity("st-4k2p9x").name).to(equal("Search Books"))
+
+
+def _sub_epic_with(*stories: str) -> SavedPractice:
+    """A stories practice holding the sub-epic Place Orders with stories as its parts, in that order."""
+    decomposed = EdgeType("decomposedInto", 1, "direct")
+    return SavedPractice.from_fields("stories", ".", {}, [], [Edge(decomposed, "Place Orders", story) for story in stories], [])
+
+
+# Exploratory testing, quill-01: a graph taking a worker's changes adds each new edge after those it kept, so a story
+# renamed between two others moved below its sibling, and the next story map save wrote it there.
+with description("the changes a build made to a practice, whose sub-epic's story between two others was renamed"):
+    with before.all:
+        before_rename = _sub_epic_with("Place Order", "Cancel Order", "Follow Order")
+        after_rename = _sub_epic_with("Place Order", "Cancel Order By Hand", "Follow Order")
+        self.changes = PracticeChanges.between(before_rename, after_rename)
+
+    with it("should drop every edge the sub-epic kept"):
+        expect(sorted(child for _kind, _parent, child in self.changes.dropped_edges)).to(equal(["Cancel Order", "Follow Order", "Place Order"]))
+
+    with it("should hold every edge of the sub-epic again, in the order the build holds them"):
+        expect([edge.child for edge in self.changes.edges]).to(equal(["Place Order", "Cancel Order By Hand", "Follow Order"]))
+
+    with context("whose other nodes' edges did not change"):
+        with it("should hold no edge of theirs"):
+            unchanged = SavedPractice.from_fields("stories", ".", {}, [], [Edge(EdgeType("decomposedInto", 1, "direct"), "Pay For Orders", "Pay By Card")], [])
+            both = lambda practice: SavedPractice.from_fields("stories", ".", {}, [], [*practice.edges, *unchanged.edges], [])
+            changes = PracticeChanges.between(both(_sub_epic_with("Place Order")), both(_sub_epic_with("Place Order", "Cancel Order")))
+            expect([edge.parent for edge in changes.edges]).to(equal(["Place Orders", "Place Orders"]))

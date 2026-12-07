@@ -5,8 +5,9 @@ The document is a straight port of the model. Each JSON node writes its own reco
 model's own names, such as ``story_keys``, ``scenario_keys``, ``step_keys`` and ``step_states`` for what a screen or a
 control shows. The map's context is one record (``context``). A link to a screen (a transition's ``from_screen`` and
 ``to_screen``, a tab's ``chrome_of``, an interaction's ``destination``, a navigation component's ``destinations``) names
-the screen by its identity, ``{"identity": "..."}``, or by its name, ``{"name": "..."}``, while the screen carries no
-identity, so renaming a screen keeps every link to it. Every screen is on the map before any link to a screen is read,
+the screen by its identity alone, ``{"identity": "..."}``, so renaming a screen keeps every link to it; a link that
+names a screen only by its name, as a ux.json written before the map carried identities does, reaches no screen and is
+refused, because no link between nodes is made by matching names. Every screen is on the map before any link to a screen is read,
 so a link names a screen that is already there."""
 
 from __future__ import annotations
@@ -28,7 +29,7 @@ from cdd_guidance.practices.ux.model.nodes import (
     Transition,
     screen_reference,
 )
-from cdd_guidance.practices.ux.model.ux_map import UxMap
+from cdd_guidance.practices.ux.model.ux_map import ScreenNotOnMap, UxMap
 from harness.graph.graph import Node
 from harness.guidance.practice_formats import Written
 
@@ -63,7 +64,7 @@ class JsonServesStories(ServesStories):
     scenarios, and steps (``story_keys``, ``scenario_keys``, ``step_keys``), each a name or a markdown link, and each
     state it keeps at a step (``step_states``), ``{"step": key, "state": {...}}``, the settings that place the screen
     for the step group ending on that step, so the state stays with the step it belongs to however the scenario's other
-    steps change; ``"examples"`` gives an outline row's own state, by the row's name."""
+    steps change; ``"examples"`` gives an outline row's own state, by the row's node id."""
 
     def read_served(self, record: dict[str, Any]) -> None:
         for story in record.get("story_keys", []):
@@ -90,7 +91,7 @@ class JsonControl(Control, JsonServesStories):
         demo = record.get("type") == StoryDemoControl._semantic_type_name
         control = (ux_map.story_demo_control_type if demo else cls)(record.get("name", f"Control {index}"), index)
         control.control_type, control.label = record.get("control_type", ""), record.get("label", "")
-        control.bound_field = record.get("bound_field", "")
+        control.bound_field, control.bound_property = record.get("bound_field", ""), record.get("bound_property", "")
         control.read_served(record)
         if demo:
             control.read_story_fields(record)
@@ -111,6 +112,7 @@ class JsonControl(Control, JsonServesStories):
             "control_type": self.control_type,
             "label": self.label,
             "bound_field": self.bound_field,
+            "bound_property": self.bound_property,
             "states": list(self.states),
             **self.served_record(),
             "interactions": [
@@ -250,7 +252,7 @@ class JsonNavComponent(NavComponent):
         return _identified({"ux_type": self.ux_type, "destinations": [screen_reference(screen) for screen in self.destinations]}, self)
 
 
-class JsonUxMap(UxMap):
+class JsonUxMap(UxMap):  # id:cl-ijb75k
     map_file_suffixes = (".json",)
     not_a_map_failures = (json.JSONDecodeError,)
 
@@ -310,19 +312,30 @@ class JsonUxMap(UxMap):
                 self.nav_components.append(self.nav_component_type.from_record(record, index, self))
 
     def screen_referenced(self, reference: Optional[dict[str, str]]) -> Optional[Screen]:
-        """The screen a record's reference names, by its identity, else by its name; none for a record that names
-        none. A reference to a screen the map does not hold is refused (*ScreenNotOnMap*)."""
+        """The screen a record's reference names by its identity; none for a record that names none. A reference to a
+        screen the map does not hold, or one that names a screen by its name alone, is refused (*ScreenNotOnMap*)."""
         if not reference:
             return None
-        if reference.get("identity"):
-            return self.screen_with_identity(reference["identity"])
-        return self.find_screen(reference["name"])
+        if not reference.get("identity"):
+            raise ScreenNotOnMap(f"{reference.get('name', '')} (named without an identity)")
+        return self.screen_with_identity(reference["identity"])
 
     def render(self, canonical: UxMap, written: Written = Written()) -> str:
-        """canonical in this format: copied into a map of this format, which writes itself."""
-        return self.copy_of(canonical).save()
+        """canonical in this format: copied into a map of this format, which writes itself. Written over a ux.json
+        already there, the copy keeps from it what canonical's format leaves out (``UxMap.keep_left_out_by``), such as
+        the theme and each screen's state a drawing does not show, so editing the map in a drawing and rendering it
+        back loses none of them. What the file holds is the map the knowledge graph holds of it
+        (``Written.model_written_over``)."""
+        written_map = self.copy_of(canonical)
+        if written.previous or written.held is not None:
+            written_map.keep_left_out_by(canonical, written.model_written_over(self))
+        return written_map.save()
 
     def save(self) -> str:
+        """This map as ux.json's text. Every part that carries no identity is given one minted for it as it is written
+        (``mint_identities``), so the first write of ux.json marks the map and every format after carries the same
+        identities."""
+        self.mint_identities()
         return json.dumps(self.document(), indent=2) + "\n"
 
     def document(self) -> dict[str, Any]:

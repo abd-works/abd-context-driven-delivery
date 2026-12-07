@@ -369,3 +369,29 @@ with description("a session's graph"):
 
         with it("should never make the session's whole graph current"):
             expect(self.times_made_current).to(equal(0))
+
+    # ryder-04 (card b8576717bdd3): the folds of a file made the session's whole graph current, which read the whole
+    # working copy again (fifteen minutes and more on this repository) once the Graph app had narrowed the graph to its
+    # practice roots, and held the Graph app's next open behind it. A file's folds come from that one file.
+    with context("asked, as the viewer asks, for the folds of a code file and what its lines open, with no rules"):
+        with before.all:
+            def read(session):
+                (Path(session.work_root) / DESK_FILE.removeprefix("work/")).write_text(DESK_TEXT, encoding="utf-8")
+                made_current = []
+                current = session.session_graph.current
+                session.session_graph.current = lambda call=None: made_current.append(call) or current(call)
+                opened = session.file(DESK_FILE, folds=True)
+                folds = [(fold.range.start_line, fold.name) for fold in opened.folds]
+                reaches = [(reach.line, reach.node.name, reach.kind) for reach in opened.reaches]
+                return folds, reaches, len(made_current)
+
+            self.folds, self.reaches, self.times_made_current = _read_once(read)
+
+        with it("should answer a fold for the class and each of its operations"):
+            expect(self.folds).to(equal([(1, "Desk"), (2, "open"), (5, "close")]))
+
+        with it("should answer the operation each line calls"):
+            expect(self.reaches).to(equal([(3, "close", "call")]))
+
+        with it("should never make the session's whole graph current"):
+            expect(self.times_made_current).to(equal(0))

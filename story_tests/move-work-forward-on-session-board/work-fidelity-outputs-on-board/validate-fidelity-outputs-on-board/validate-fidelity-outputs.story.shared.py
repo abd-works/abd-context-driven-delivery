@@ -84,7 +84,7 @@ def seed_checkout_flow_with_outdated_report(project) -> None:
     project.seed_report(CHECKOUT_FLOW, REPORT_WITH_OUTDATED_GRAPH)
 
 
-@shared_stories.scenario("Validate Fidelity", "Count Validate done only with no graph-rule violations")
+@shared_stories.scenario("Validate Fidelity", "Count Validate done only with no graph-rule violations")  # id:st-uspxr3 id:sc-ujdy7t
 def _(s):
     @s.given("pet-visits' story map is generated")
     def _(world):
@@ -120,7 +120,7 @@ def _(s):
         expect_held_on_violations(world.data_of(world.Ticket.load(PET_VISITS.name)), STORY_MAP)
 
 
-@shared_stories.scenario("Validate Fidelity", "Allow Validate again on the same output")
+@shared_stories.scenario("Validate Fidelity", "Allow Validate again on the same output")  # id:st-uspxr3 id:sc-sivgi8
 def _(s):
     @s.given("checkout-flow's story map has violations")
     def _(world):
@@ -135,7 +135,7 @@ def _(s):
         expect(progress_in(world.read, STORY_MAP)["allowed_actions"]).to(contain("validate"))
 
 
-@shared_stories.scenario("Save Validation Report", "Save the report and the graph it checked")
+@shared_stories.scenario("Save Validation Report", "Save the report and the graph it checked")  # id:st-jdzczx id:sc-sbau7x
 def _(s):
     @s.given("the session checkout-flow has an entity root with a private-method-naming violation")
     def _(world):
@@ -162,7 +162,7 @@ def _(s):
         expect(str(world.reply)).to(contain(str(world.reports[0])))
 
 
-@shared_stories.scenario("Save Validation Report", "Save one report for each listed guidance")
+@shared_stories.scenario("Save Validation Report", "Save one report for each listed guidance")  # id:st-jdzczx id:sc-xr6jdg
 def _(s):
     @s.given("the session checkout-flow has edited files for ddd-tactics and stories-scenarios")
     def _(world):
@@ -180,7 +180,7 @@ def _(s):
         expect((len(list(reports.glob("stories-scenarios-*.md"))), len(list(reports.glob("ddd-tactics-*.md"))))).to(equal((1, 1)))
 
 
-@shared_stories.scenario("Save Validation Report", "Leave an earlier report's graph as it was")
+@shared_stories.scenario("Save Validation Report", "Leave an earlier report's graph as it was")  # id:st-jdzczx id:sc-4cltbl
 def _(s):
     @s.given("validation-reports holds ddd-tactics-20200101T000000.json")
     def _(world):
@@ -197,7 +197,7 @@ def _(s):
         expect((world.project.root / EARLIER_TACTICS_GRAPH).read_text(encoding="utf-8")).to(equal(EARLIER_TACTICS_GRAPH_TEXT))
 
 
-@shared_stories.scenario("Open Validation Report", "Open a fidelity's latest report")
+@shared_stories.scenario("Open Validation Report", "Open a fidelity's latest report")  # id:st-opv2dr id:sc-4intbk
 def _(s):
     @s.given("checkout-flow's story map has the validation report stories-story-map-20261101T100000.md with its saved graph")
     def _(world):
@@ -222,7 +222,7 @@ def _(s):
         expect(listed).to(equal([("verb-noun-format", [(STORY_MAP_FILE, 6, True)])]))
 
 
-@shared_stories.scenario("Open Validation Report", "Show every fidelity's violations at once")
+@shared_stories.scenario("Open Validation Report", "Show every fidelity's violations at once")  # id:st-opv2dr id:sc-px9rnd
 def _(s):
     @s.given("checkout-flow has violations")
     def _(world):
@@ -237,7 +237,7 @@ def _(s):
         expect((world.report["path"], [(rule["fidelity"]["slug"], rule["rule"]["slug"]) for rule in world.report["rules"]])).to(equal((REPORTS, [(STORY_MAP, "verb-noun-format")])))
 
 
-@shared_stories.scenario("Open Validation Report", "Say a report has no saved graph")
+@shared_stories.scenario("Open Validation Report", "Say a report has no saved graph")  # id:st-opv2dr id:sc-nipkho
 def _(s):
     @s.given("the ticket's latest story_map report has no graph saved beside it")
     def _(world):
@@ -257,7 +257,7 @@ def _(s):
         expect((world.report["has_saved_graph"], world.report["rules"])).to(equal((False, [])))
 
 
-@shared_stories.scenario("Open Validation Report", "Say a report's saved graph is out of date")
+@shared_stories.scenario("Open Validation Report", "Say a report's saved graph is out of date")  # id:st-opv2dr id:sc-rrg2xn
 def _(s):
     @s.given("checkout-flow's latest story_map report has a graph saved in a shape the graph no longer writes")
     def _(world):
@@ -276,7 +276,7 @@ def _(s):
         expect((world.report["is_out_of_date"], world.report["rules"])).to(equal((True, [])))
 
 
-@shared_stories.scenario("Open Validation Report", "Say a validate did not finish")
+@shared_stories.scenario("Open Validation Report", "Say a validate did not finish")  # id:st-opv2dr id:sc-y5xhao
 def _(s):
     @s.given("checkout-flow's latest story_map report was left by a validate cut off before it saved its result")
     def _(world):
@@ -297,7 +297,7 @@ def _(s):
         expect(world.progress.next_action).to(equal("validate"))
 
 
-@shared_stories.scenario("Open Validation Report", "Read the board with an out-of-date report")
+@shared_stories.scenario("Open Validation Report", "Read the board with an out-of-date report")  # id:st-opv2dr id:sc-mtfikw
 def _(s):
     @s.given("checkout-flow's latest story_map report has a graph saved in a shape the graph no longer writes")
     def _(world):
@@ -312,7 +312,7 @@ def _(s):
         expect(progress_in(world.read, STORY_MAP)["report_file"]).to(equal(f"{REPORTS}/{STORY_MAP_REPORT}.md"))
 
 
-@shared_stories.scenario("Open Validation Report", "Say there is no report")
+@shared_stories.scenario("Open Validation Report", "Say there is no report")  # id:st-opv2dr id:sc-2spnrg
 def _(s):
     @s.given("billing-report has no validation report")
     def _(world):
@@ -348,7 +348,7 @@ def seed_story_map_hit_accepted(world) -> None:
     world.Ticket.load(CHECKOUT_FLOW.name).work.progress_of(STORY_MAP).accept_violation(**STORY_MAP_HIT)
 
 
-@shared_stories.scenario("Accept Report Violation", "Accept a violation as it is")
+@shared_stories.scenario("Accept Report Violation", "Accept a violation as it is")  # id:st-y9g849 id:sc-3ap8iu
 def _(s):
     @s.given("checkout-flow's story_map report lists verb-noun-format at .context/story-map.md line 6, on the story node-1, saying Name the story with a verb")
     def _(world):
@@ -376,7 +376,7 @@ def _(s):
         expect((progress["actions"]["validate"], progress["state"], progress["has_violations"], progress["violation_count"])).to(equal(("done", "done", False, 0)))
 
 
-@shared_stories.scenario("Accept Report Violation", "Leave an accepted violation out of the next validation")
+@shared_stories.scenario("Accept Report Violation", "Leave an accepted violation out of the next validation")  # id:st-y9g849 id:sc-rgojor
 def _(s):
     @s.given("the session checkout-flow has an entity root with a private-method-naming violation")
     def _(world):
@@ -416,7 +416,7 @@ def _(s):
         expect("graph-rule private-method-naming" in last).to(equal(False))
 
 
-@shared_stories.scenario("Accept Report Violation", "Show an accepted violation again once its finding changes")
+@shared_stories.scenario("Accept Report Violation", "Show an accepted violation again once its finding changes")  # id:st-y9g849 id:sc-ism4aq
 def _(s):
     @s.given("the Person accepted verb-noun-format on node-1 saying Name the story with a verb")
     def _(world):
@@ -436,7 +436,7 @@ def _(s):
         expect_held_on_violations(world.data_of(world.Ticket.load(CHECKOUT_FLOW.name)), STORY_MAP)
 
 
-@shared_stories.scenario("Accept Report Violation", "Accept a judged finding on a line of a file")
+@shared_stories.scenario("Accept Report Violation", "Accept a judged finding on a line of a file")  # id:st-y9g849 id:sc-11an95
 def _(s):
     @s.given("checkout-flow's story_map report's judgment fails do-not-invent-requirements at story-map.md line 7, which reads - Confirm Order")
     def _(world):
@@ -459,7 +459,7 @@ def _(s):
         expect((report["rules"], report["accepted_count"])).to(equal(([], 1)))
 
 
-@shared_stories.scenario("Accept Report Violation", "Take an acceptance back")
+@shared_stories.scenario("Accept Report Violation", "Take an acceptance back")  # id:st-y9g849 id:sc-1puaea
 def _(s):
     @s.given("the Person accepted verb-noun-format on node-1 saying Name the story with a verb")
     def _(world):
@@ -485,7 +485,7 @@ def _(s):
         expect(accepted_in(world.project)).to(equal([]))
 
 
-@shared_stories.scenario("Accept Report Violation", "Refuse accepted violations that are not readable JSON")
+@shared_stories.scenario("Accept Report Violation", "Refuse accepted violations that are not readable JSON")  # id:st-y9g849 id:sc-pr7n0j
 def _(s):
     @s.given("checkout-flow's story map has violations")
     def _(world):
@@ -538,7 +538,7 @@ def fills_to(world, chat: str) -> list[str]:
     return [message["text"] for message in reversed(newest_first) if message["kind"] == "fill"]
 
 
-@shared_stories.scenario("Comment On Report Violation", "Comment on a violation and send it to the chat")
+@shared_stories.scenario("Comment On Report Violation", "Comment on a violation and send it to the chat")  # id:st-8bx29q id:sc-1rrxuf
 def _(s):
     @s.given("checkout-flow's story_map report lists verb-noun-format at .context/story-map.md line 6, on the story node-1, saying Name the story with a verb")
     def _(world):
@@ -569,7 +569,7 @@ def _(s):
         expect([comment["state"] for comment in comments_on(world, world.subject["anchor"])]).to(equal(["sent"]))
 
 
-@shared_stories.scenario("Comment On Report Violation", "Keep a comment on a violation without sending it")
+@shared_stories.scenario("Comment On Report Violation", "Keep a comment on a violation without sending it")  # id:st-8bx29q id:sc-w32u5n
 def _(s):
     @s.given("checkout-flow's story_map report lists verb-noun-format at .context/story-map.md line 6")
     def _(world):
@@ -589,7 +589,7 @@ def _(s):
         expect(fills_to(world, CHECKOUT_CHAT)).to(equal([]))
 
 
-@shared_stories.scenario("Comment On Report Violation", "Comment again on the same violation")
+@shared_stories.scenario("Comment On Report Violation", "Comment again on the same violation")  # id:st-8bx29q id:sc-mzp2ta
 def _(s):
     @s.given("the Person commented Rename it to Place Order on verb-noun-format at .context/story-map.md line 6, not sent")
     def _(world):

@@ -18,7 +18,7 @@ _DETAIL_LINE = re.compile(r"^\s*(?P<key>[A-Za-z][\w ]*?)\s*:\s*(?P<value>.*?)\s*
 
 
 @dataclass
-class Relationship:
+class Relationship:  # id:cl-m470tc
     target: str
     kind: str = ""
     cardinality: str = ""

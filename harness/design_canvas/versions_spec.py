@@ -7,7 +7,7 @@ from pathlib import Path
 from mamba import description, context, it, before, after
 from expects import contain, equal, expect, be_none, raise_error
 
-from harness.design_canvas.versions import CanvasVersions, PublishedVersion, UnshownStepValues
+from harness.design_canvas.versions import CanvasVersions, PublishedVersion, StaleWalk, UnshownStepValues
 
 
 class _Walk:
@@ -88,6 +88,27 @@ with description("Canvas versions") as self:
         with it("should still refuse while only some of the values left out are accepted"):
             expect(lambda: self.version.publish_at("https://claude.ai/artifact/one", self.walk, accepted_misses=[self.walk.misses[0]])).to(
                 raise_error(UnshownStepValues, contain("Invalid password")))
+
+        with context("when its own walk was recorded and another, clean walk is handed to the publish"):
+            with before.each:
+                self.version.record_walk(self.walk)
+
+            with it("should refuse, naming the values its own walk found left out"):
+                expect(lambda: self.version.publish_at("https://claude.ai/artifact/one", _CLEAN)).to(
+                    raise_error(UnshownStepValues, contain('Apply Voucher › Apply a voucher › "ALL10"')))
+
+            with it("should record the link once the person accepts what its own walk found"):
+                self.version.publish_at("https://claude.ai/artifact/one", _CLEAN, accepted_misses=self.walk.misses)
+                expect((self.version.link, self.version.accepted_misses)).to(equal(("https://claude.ai/artifact/one", self.walk.misses)))
+
+        with context("when its files changed after its walk was recorded"):
+            with before.each:
+                self.version.record_walk(_CLEAN)
+                (self.version.folder / "project" / "Main.dc.html").write_text("changed after the walk", encoding="utf-8")
+
+            with it("should refuse, saying the walk is of other files and to walk the version again"):
+                expect(lambda: self.version.publish_at("https://claude.ai/artifact/one", _CLEAN)).to(
+                    raise_error(StaleWalk, contain("version-1", "walk")))
 
         with context("when the person accepts every value left out"):
             with before.each:

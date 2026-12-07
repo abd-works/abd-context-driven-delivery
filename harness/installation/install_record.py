@@ -11,7 +11,8 @@ from typing import Any
 
 from harness.installation.ide_layout import IdeLayout
 from harness.installation.install_diagnostics import InstallDiagnostics
-from harness.installation.install_target import InstallTarget
+from harness.installation.install_mark import EarlierCatalogues
+from harness.installation.install_target import InstallTarget, is_temporary
 from harness.installation.json_file import JsonFile, JsonFileUnreadable
 
 # The folders a skill, rule, command, prompt, or agent file sits under; cleaning stops emptying parents at them.
@@ -19,6 +20,7 @@ _CHANNEL_FOLDERS = ("skills", "rules", "commands", "prompts", "agents")
 # Files an install updates in place and keeps across a clean: the MCP config and the diagnostics history.
 _KEPT_FILES = frozenset({IdeLayout.MCP_CONFIG_NAME, InstallDiagnostics.NAME})
 _INSTALLED_FILES = "installed_files"
+_COMMIT = "commit"
 
 
 class InstallRecordUnreadable(JsonFileUnreadable):
@@ -32,7 +34,7 @@ class InstallRecordUnreadable(JsonFileUnreadable):
         )
 
 
-class InstallRecord:
+class InstallRecord:  # id:cl-j7hbjv
     """``.install-state.json`` in the IDE folder an install writes into: the IDE, the folder's whole path, and every
     file the install wrote, relative to the folder. Each folder keeps its own, so an install into another folder leaves
     this one's files known. It is saved as each file is written, so an install stopped halfway still lists what it
@@ -46,11 +48,22 @@ class InstallRecord:
         self.path = self.folder / self.NAME
         self._file = JsonFile(self.path, InstallRecordUnreadable)
         self.installed_files: list[str] = []
+        self.commit = ""
+        """The commit of the repository the last full install into the folder wrote its files from; empty before one."""
 
     @property
     def saved(self) -> dict[str, Any]:
         """What the file holds; empty before the first install into the folder."""
         return self._file.read()
+
+    def written_from_another_commit_than(self, commit: str) -> str | None:
+        """The commit the folder's files were written from, empty when the record keeps none, if it is not commit;
+        none when it is, or when nothing was installed into the folder."""
+        saved = self.saved
+        if not saved:
+            return None
+        written_from = saved.get(_COMMIT, "")
+        return None if written_from == commit else written_from
 
     def track(self, written: Path) -> None:
         """Add written, a file the install wrote under the folder, and save, so the file is known from now on."""
@@ -70,7 +83,9 @@ class InstallRecord:
 
     def keep_existing(self) -> None:
         """Start from the files the saved record lists that are still in the folder, for an install that adds to it."""
-        self.installed_files = [relative for relative in self.saved.get(_INSTALLED_FILES, []) if (self.folder / relative).is_file()]
+        saved = self.saved
+        self.installed_files = [relative for relative in saved.get(_INSTALLED_FILES, []) if (self.folder / relative).is_file()]
+        self.commit = saved.get(_COMMIT, "")
 
     def adopt(self, installed_files: list[str]) -> None:
         """Take installed_files as what the last install into the folder wrote, and save: the list an earlier CDD kept
@@ -79,7 +94,7 @@ class InstallRecord:
         self.save()
 
     def save(self) -> None:
-        self._file.write({"ide": self.ide, "path": str(self.folder), _INSTALLED_FILES: self.installed_files})
+        self._file.write({"ide": self.ide, "path": str(self.folder), _COMMIT: self.commit, _INSTALLED_FILES: self.installed_files})
 
     def remove_installed(self) -> list[str]:
         """Remove every file the saved record lists, and the folders that leaves empty; answer what was removed. A
@@ -87,6 +102,24 @@ class InstallRecord:
         set_aside = self.set_aside()
         set_aside.discard()
         return set_aside.files
+
+    def remove_strays(self, earlier: EarlierCatalogues) -> list[str]:
+        """Remove every file in a channel folder that the saved record does not list and that CDD can be proved to have
+        written, by its mark or by where earlier catalogues put the files this one publishes, and the folders that
+        leaves empty; answer what was removed. An install before the record kept every file, or one whose toolset moved
+        to another module, left such files behind, and the IDE still offers them beside the ones that replaced them. A
+        person's own file is kept wherever it sits."""
+        listed = list(self.saved.get(_INSTALLED_FILES, []))
+        kept = set(listed)
+        removed = []
+        for channel in _CHANNEL_FOLDERS:
+            for file in sorted((self.folder / channel).rglob("*")):
+                relative = file.relative_to(self.folder).as_posix()
+                if file.is_file() and relative not in kept and earlier.proves_written_by_cdd(file, relative, listed):
+                    file.unlink()
+                    self.prune_empty_parents(file)
+                    removed.append(relative)
+        return removed
 
     def set_aside(self) -> SetAside:
         """Move every file the saved record lists out of the folder, into a holding folder of its own, and empty the
@@ -182,7 +215,7 @@ class SetAside:
             self._holding = None
 
 
-class LastInstall:
+class LastInstall:  # id:cl-p57i5h
     """The IDE and folder a checkout last installed into, kept in one file beside the installer: an install or a clean
     that names neither goes there. It lists no files; each folder's *InstallRecord* does. An install into a temporary
     folder is not remembered, so a spec's install never replaces the person's."""
@@ -204,6 +237,19 @@ class LastInstall:
     def folder(self) -> str | None:
         """The folder the last install wrote into, as it was saved; none before the first."""
         return self.saved.get("path")
+
+    def target_in(self, repo: Path, dev_lane: bool = False) -> InstallTarget:
+        """Where a plain install of repo goes: the folder last installed into, while it is there, not a temporary one,
+        and in repo's own project; else repo's own IDE folder that keeps an install record, the one installed into
+        last; else repo's folder for the default IDE. A chat in another project installs into that project's folder for
+        that project's IDE, and neither says anything about the checkout's own."""
+        folder = Path(self.folder) if self.folder else None
+        if folder is not None and folder.exists() and not is_temporary(folder) and folder.resolve().parent == repo.resolve():
+            return InstallTarget(IdeLayout(self.ide or IdeLayout.DEFAULT_IDE), folder, dev_lane)
+        recorded = [layout for layout in IdeLayout.every() if (repo / layout.folder_name / InstallRecord.NAME).is_file()]
+        layout = max(recorded, key=lambda each: (repo / each.folder_name / InstallRecord.NAME).stat().st_mtime, default=None)
+        layout = layout or IdeLayout(IdeLayout.DEFAULT_IDE)
+        return InstallTarget(layout, repo / layout.folder_name, dev_lane)
 
     def remember(self, target: InstallTarget) -> None:
         """Keep target as the folder last installed into, unless it is a temporary one."""

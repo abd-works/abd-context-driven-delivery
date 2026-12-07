@@ -1,7 +1,7 @@
 """Mamba spec for the story explorer drawn from a real project's scenario files: pml-web's Choose Lines sub-epic, copied
 into ``test-area/pml-web`` with its story map, domain model and UX map. The expected tree beside this spec is the Choose
 Lines part of pml-web's published explorer (``ux/design-canvas/version-7``), each scenario file named from the
-project's root, with the domain terms (``m``), each keyed by its class's node on the knowledge graph, and the Given and
+project's root, with the terms each step links (``l``, line for line), each keyed by the class its own link names on the knowledge graph, and the Given and
 When realizations (``z``) each step group carries. The example rows each group names (``e``), the examples its steps
 observe on the graph, are new since that version, so the tree is compared without them and they are checked on their
 own. The graph holds the examples a scenarios file writes, such as an outline's rows; the sub-epic's shared examples
@@ -19,6 +19,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices a graph re
 from cdd_guidance.practices.ux.model.claude_design.canvas_explorer import EXPLORER_FILE, CanvasExplorer
 from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import NoCanvasFixtures, ProjectStoryCanvas
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
+from harness.design_canvas.versions import CanvasVersions
 from harness.graph.graph import Graph
 
 _PROJECT = Path(__file__).resolve().parents[5] / "test-area" / "pml-web"
@@ -54,8 +55,14 @@ def _drawn_tree() -> tuple:
         graph = Graph()
         graph.load_working_copy(str(root), {key: str(root) for key in ("stories", "ddd", "ux")}, force=True)
         canvas = ProjectStoryCanvas(root, root / "ux", root / "tests", graph, NoCanvasFixtures([]))
-        ux_map = JsonUxMap().parse(json.loads((root / "ux" / "ux.json").read_text(encoding="utf-8")))
-        files = canvas.drawn(ux_map).files()
+        ux_map = canvas.ux_map()
+        # pml-web's published version carried each screen's screenshot, which the explorer's step groups show.
+        version = CanvasVersions.in_practice_root(root / "ux").working()
+        for screen in ux_map.screens:
+            if screen.image:
+                (version.folder / "project" / screen.image).parent.mkdir(parents=True, exist_ok=True)
+                (version.folder / "project" / screen.image).write_bytes(bytes(20000))
+        files = canvas.drawn(ux_map, version).files()
         page = files[f"project/{EXPLORER_FILE}"]
         explorer = Path(folder) / "explorer"
         written = explorer / EXPLORER_FILE
@@ -86,4 +93,4 @@ with description("the story explorer drawn from pml-web's Choose Lines scenario 
         named = voucher["c"][0]["t"][0]["e"]
         expect({key.rsplit(":", 1)[1]: [(self.examples[key][place]["t"], self.examples[key][place]["n"]) for place in places]
                 for key, places in named.items()}).to(equal({
-                    name: [(voucher["c"][0]["n"], row) for row in ("ALL10", "CART10", "TRAVEL25")] for name in ("Cart", "Line", "AppliedVoucher")}))
+                    name: [(voucher["c"][0]["n"], row) for row in ("ALL10", "CART10", "TRAVEL25")] for name in ("Cart", "AppliedVoucher")}))

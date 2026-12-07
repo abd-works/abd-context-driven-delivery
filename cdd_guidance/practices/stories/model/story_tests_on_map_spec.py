@@ -69,7 +69,7 @@ with description("a story map read into the graph with the story tests in code o
 
 
 _SUBMIT_ORDER = "story_tests/check-out/place-order/submit-order/submit_order_story.test.py"
-_SUBMIT_ORDER_ENTRY = "### (S) Customer --> Submit Order\n\nThe Cart becomes an Order the moment the Customer submits it.\n"
+_SUBMIT_ORDER_ENTRY = "### (S) Customer --> Submit Order <!-- id:st-he5vcx -->\n\nThe Cart becomes an Order the moment the Customer submits it.\n"
 
 
 def _without_submit_order() -> BookshopProject:

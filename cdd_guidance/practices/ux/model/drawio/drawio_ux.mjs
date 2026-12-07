@@ -409,9 +409,15 @@ function keepEach(key, values) {
   return `${key}=${esc(values.map(value => String(value || '').replace(/[;=,]/g, ' ')).join(','))};`
 }
 
-// What a row or an action strip keeps of the controls it shows: their types and their names.
-function keepControls(kinds, names) {
-  return keepEach('uxControls', kinds) + keepEach('uxNames', names)
+// What a row or an action strip keeps of the controls it shows: their types, their names and their identities, so a
+// control relabelled in draw.io is still the one node every other format writes it as.
+function keepControls(kinds, names, ids) {
+  return keepEach('uxControls', kinds) + keepEach('uxNames', names) + keepEach('uxIds', ids)
+}
+
+// What a region's frame keeps for its reader: its area and its identity.
+function keepRegion(r) {
+  return keep('uxArea', r.uxArea) + keep('uxId', r.uxId)
 }
 
 function mkCell(counter, { value, style, vertex, edge, source, target, parent, x, y, w, h, waypoints }) {
@@ -450,7 +456,7 @@ function renderRegion(r, cells, counter, sid, rx, ry, rw) {
   if (r.type === 'chrome') {
     cells.push(mkCell(counter, {
       value: r.name,
-      style: (r.dimmed ? S.chromeDimmed : S.chrome) + keep('uxArea', r.uxArea),
+      style: (r.dimmed ? S.chromeDimmed : S.chrome) + keepRegion(r),
       vertex: true, parent: sid,
       x: rx, y: ry, w: rw, h: CHROME_H,
     }).xml)
@@ -461,14 +467,14 @@ function renderRegion(r, cells, counter, sid, rx, ry, rw) {
     const vH  = verbRowH(r.actions, rw - 8)
     const rh  = LIST_HDR_H + vH + ROW_H * ROW_COUNT
     cells.push(mkCell(counter, {
-      value: `<b>${r.name}</b>`, style: S.listRegion + keep('uxArea', r.uxArea),
+      value: `<b>${r.name}</b>`, style: S.listRegion + keepRegion(r),
       vertex: true, parent: sid,
       x: rx, y: ry, w: rw, h: rh,
     }).xml)
     // Actions strip immediately below region header label (wraps as needed)
     const actions = (r.actions || []).join(' · ')
     cells.push(mkCell(counter, {
-      value: actions, style: S.verbRow + keepControls((r.actions || []).map(() => 'button'), r.actionNames),
+      value: actions, style: S.verbRow + keepControls((r.actions || []).map(() => 'button'), r.actionNames, r.actionIds),
       vertex: true, parent: sid,
       x: rx + 4, y: ry + LIST_HDR_H, w: rw - 8, h: vH,
     }).xml)
@@ -476,7 +482,7 @@ function renderRegion(r, cells, counter, sid, rx, ry, rw) {
     const fields = (r.fields || []).join(' · ')
     for (let i = 0; i < ROW_COUNT; i++) {
       cells.push(mkCell(counter, {
-        value: fields, style: S.row + keepControls(r.fieldKinds, r.fieldNames),
+        value: fields, style: S.row + keepControls(r.fieldKinds, r.fieldNames, r.fieldIds),
         vertex: true, parent: sid,
         x: rx + 4, y: ry + LIST_HDR_H + vH + i * ROW_H, w: rw - 8, h: ROW_H,
       }).xml)
@@ -488,14 +494,15 @@ function renderRegion(r, cells, counter, sid, rx, ry, rw) {
     const fieldCount = r.fields?.length || 3
     const rh = LIST_HDR_H + FORM_ROW_H * fieldCount
     cells.push(mkCell(counter, {
-      value: `<b>${r.name}</b>`, style: S.formRegion + keep('uxArea', r.uxArea),
+      value: `<b>${r.name}</b>`, style: S.formRegion + keepRegion(r),
       vertex: true, parent: sid,
       x: rx, y: ry, w: rw, h: rh,
     }).xml)
     for (let i = 0; i < fieldCount; i++) {
       cells.push(mkCell(counter, {
         value: (r.fields || [])[i] || '', style: S.formRow + keepControls(r.fieldKinds && i < r.fieldKinds.length ? [r.fieldKinds[i]] : null,
-                                          r.fieldNames && i < r.fieldNames.length ? [r.fieldNames[i]] : null),
+                                          r.fieldNames && i < r.fieldNames.length ? [r.fieldNames[i]] : null,
+                                          r.fieldIds && i < r.fieldIds.length ? [r.fieldIds[i]] : null),
         vertex: true, parent: sid,
         x: rx + 4, y: ry + LIST_HDR_H + i * FORM_ROW_H, w: rw - 8, h: FORM_ROW_H,
       }).xml)
@@ -682,18 +689,27 @@ function noteLine(heading, value) {
   return value ? `<b>${heading}:</b> ${esc(value)}` : ''
 }
 
+// Each note the Site Map draws beside the screens: its lines, and what its style keeps for its reader. A nav
+// component's note keeps the identity of each screen it reaches (uxIds), which is how it reaches them when read back;
+// its Destinations line shows their names for a person to read.
 function sharedNotes(state) {
-  const contentTypes = (state.contentTypes || []).map(kind => [
-    noteLine('Content type', kind.name),
-    noteLine('Hierarchy', kind.hierarchy),
-    noteLine('Key actions', (kind.keyActions || []).join(' · ')),
-  ])
-  const navComponents = (state.navComponents || []).map(nav => [
-    noteLine('Nav component', nav.name),
-    noteLine('Kind', nav.uxType),
-    noteLine('Destinations', (nav.destinations || []).join(' · ')),
-  ])
-  return [...contentTypes, ...navComponents].map(lines => lines.filter(Boolean))
+  const contentTypes = (state.contentTypes || []).map(kind => ({
+    lines: [
+      noteLine('Content type', kind.name),
+      noteLine('Hierarchy', kind.hierarchy),
+      noteLine('Key actions', (kind.keyActions || []).join(' · ')),
+    ],
+    keeps: '',
+  }))
+  const navComponents = (state.navComponents || []).map(nav => ({
+    lines: [
+      noteLine('Nav component', nav.name),
+      noteLine('Kind', nav.uxType),
+      noteLine('Destinations', (nav.destinations || []).join(' · ')),
+    ],
+    keeps: keepEach('uxIds', nav.destinationIds),
+  }))
+  return [...contentTypes, ...navComponents].map(note => ({ ...note, lines: note.lines.filter(Boolean) }))
 }
 
 // ─── Site map page ─────────────────────────────────────────────────────────────
@@ -736,7 +752,7 @@ function generateSiteMapPage(state) {
       const id = String(++idCtr)
       nameToId[s.name] = id
       cells.push(
-        `                <mxCell id="${id}" value="${esc(s.name)}" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;strokeWidth=2;fontStyle=1;fontSize=12;verticalAlign=middle;align=center;" vertex="1" parent="1">`,
+        `                <mxCell id="${id}" value="${esc(s.name)}" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;strokeWidth=2;fontStyle=1;fontSize=12;verticalAlign=middle;align=center;${keep('uxId', s.uxId)}" vertex="1" parent="1">`,
         `                    <mxGeometry x="${x}" y="${y}" width="${BOX_W}" height="${BOX_H}" as="geometry"/>`,
         `                </mxCell>`
       )
@@ -747,10 +763,10 @@ function generateSiteMapPage(state) {
   // right of every screen, so no note lies over a screen or the lines between screens.
   const lastCol = Math.max(-1, ...screens.map(s => (s.col !== undefined ? s.col : 0)))
   let noteY = PAD_Y
-  for (const lines of sharedNotes(state)) {
+  for (const { lines, keeps } of sharedNotes(state)) {
     const h = lines.length * NOTE_LINE_H + NOTE_PAD
     cells.push(
-      `                <mxCell id="${++idCtr}" value="${esc(lines.join('<br>'))}" style="${S.sharedNote}" vertex="1" parent="1">`,
+      `                <mxCell id="${++idCtr}" value="${esc(lines.join('<br>'))}" style="${S.sharedNote}${keeps}" vertex="1" parent="1">`,
       `                    <mxGeometry x="${PAD_X + (lastCol + 1) * COL_W}" y="${noteY}" width="${NOTE_W}" height="${h}" as="geometry"/>`,
       `                </mxCell>`
     )

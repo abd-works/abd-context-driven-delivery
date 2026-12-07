@@ -14,7 +14,7 @@ from harness.mcp.mcp_annotations import mcp
 
 @language_adapter(language="typescript")
 @agent_toolset
-class ServerHealth:
+class ServerHealth:  # id:cl-r5z57v
     """Report the parts of CDD that run outside this MCP host, so a person can see what is up without opening a terminal."""
 
     # The server health band reads this after every cdd call and every prompt, so its tool stays out of the session log.
@@ -37,8 +37,9 @@ class ServerHealth:
     @noSessionLog
     def report(self) -> ServerHealth:
         """Return each registered app with its status and the port it answers on, and the latest heavy and e2e runs.
-        Reading it is the cadence's clock: a tier overdue on main starts in the background."""
-        self._cadence.start_due()
+        Reading it is the cadence's clock: a tier overdue on main starts in the background, on a thread of its own, so
+        the report answers without waiting for the start."""
+        self._cadence.start_due_in_background()
         return self
 
     @property

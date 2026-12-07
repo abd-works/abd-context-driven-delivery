@@ -116,20 +116,20 @@ class MarkdownScenario(Scenario):
 
 
 def _example_tables(examples: "Examples") -> List[tuple]:
-    """The examples as tables, in the order each first appears: (group, headers, each example's cells), one per group
-    and set of columns, each row's cells as its table writes them (``Example.table_cells``); its group is the heading
-    above its table, not a column."""
+    """The examples as tables, in the order each first appears: (group, headers, each example's cells and identity),
+    one per group and set of columns, each row's cells as its table writes them (``Example.table_cells``); its group is
+    the heading above its table, not a column."""
     tables: Dict[tuple, tuple] = {}
     for example in examples.values():
         cells = example.table_cells
         group = str(cells.pop("group", None) or "")
-        tables.setdefault((group, tuple(cells.keys())), (group, tuple(cells.keys()), []))[2].append(cells)
+        tables.setdefault((group, tuple(cells.keys())), (group, tuple(cells.keys()), []))[2].append((cells, example.identity))
     return list(tables.values())
 
 
 def example_table_lines(examples: "Examples", marks: str = "###") -> List[str]:
     """Examples as markdown tables under an Examples heading at the level marks gives: one table per group and set of
-    columns."""
+    columns, each row carrying its example's identity, which steps link it by."""
     if not examples:
         return []
     lines = [f"{marks} Examples", ""]
@@ -138,9 +138,9 @@ def example_table_lines(examples: "Examples", marks: str = "###") -> List[str]:
             lines.extend([f"#### {group}", ""])
         lines.append("| " + " | ".join(headers) + " |")
         lines.append("| " + " | ".join("---" for _ in headers) + " |")
-        for cells in entries:
+        for cells, identity in entries:
             values = [str(cells.get(header, "")).replace("|", "/") for header in headers]
-            lines.append("| " + " | ".join(values) + " |")
+            lines.append(IdentityMark("| " + " | ".join(values) + " |").on(identity))
         lines.append("")
     return lines
 
@@ -360,7 +360,7 @@ class MarkdownParseError(Exception):
     """Raised when a document is not a valid Markdown story map."""
 
 
-class MarkdownStoryMap(StoryMap):
+class MarkdownStoryMap(StoryMap):  # id:cl-svu2gx
     """Markdown story-map I/O. render writes a story map as story-map.md text; parse reads that text into a new map,
     each node naming the line it was read on when the text came from a file."""
 
@@ -449,13 +449,12 @@ class MarkdownStoryMap(StoryMap):
 
     def _keep_tree_headings(self, sections: List[StorySection]) -> None:
         """Keep on each epic or sub-epic of this map the heading a scenarios file is written under when that heading
-        writes it (``# Sub-epic: Pay``): carrying its identity, or, when either carries none, its name (``same_node``);
-        an epic carrying no identity takes the one the heading carries."""
+        writes it (``# Sub-epic: Pay``): carrying its identity (``same_node``), never its name; a heading carrying no
+        identity is kept on no epic."""
         epics = self.descendants.epics()
         for section in (section for section in sections if section.tree_heading is not None):
             for epic in (epic for epic in epics if same_node(epic, section.tree_heading)):
                 epic.headings.add(section.file, section.tree_heading.line)
-                epic.identity = epic.identity or section.tree_heading.identity
 
     def _keep_unplaced(self, sections: List[StorySection]) -> None:
         """Keep the story each of sections specifies as one this map does not hold, once for each name, with the
@@ -650,6 +649,7 @@ class MarkdownStoryMap(StoryMap):
             return
         section = line.node
         story = MarkdownStory(section.name, len(holder.stories) + 1, StoryType.USER)
+        story.identity = section.identity
         read_at(story, file, section.line)
         section.give_notes(story)
         if section.background.steps or section.background.examples:

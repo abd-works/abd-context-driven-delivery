@@ -8,6 +8,7 @@ import json
 from typing import Optional
 
 from harness.graph.rule_fixture import RuleFixture
+from harness.markdown.markdown import heading_anchor
 
 from cdd_guidance.practices.stories.stories import Stories
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
@@ -15,10 +16,11 @@ from cdd_guidance.practices.ux.model.nodes import Screen
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.ux import Ux
 
-_STORY_MAP = "# (E) Choose Lines\n## (E) Choose Lines\n### (S) Customer --> Add Line To Cart\n"
+# The story carries one identity in the story map and in its story file, which joins the two, never its name.
+_STORY_MAP = "# (E) Choose Lines\n## (E) Choose Lines\n### (S) Customer --> Add Line To Cart <!-- id:st-addlin -->\n"
 _STORY_FILE = "story_tests/choose-lines/add-line-to-cart/add_line_to_cart_story.test.md"
 _STORIES = (
-    "# Sub-epic: Choose Lines\n\n## Story: Add Line To Cart\n\n"
+    "# Sub-epic: Choose Lines\n\n## Story: Add Line To Cart <!-- id:st-addlin -->\n\n"
     "#### Scenario: Add the first line\n\n*Given* the Customer has an empty cart\n*When* the Customer adds a line\n"
     "*Then* the cart holds one line\n\n"
     "#### Scenario: Add one more line\n\n*Given* the Customer has a cart with one line\n*When* the Customer adds one more line\n"
@@ -86,9 +88,9 @@ def ux_map_json(prototype: str = "screens/cart.dc.html", image: str = "shots/car
     screen.prototype = prototype
     screen.image = image
     if scenario:
-        screen.show_scenario(f"Add Line To Cart › {scenario}")
+        screen.show_scenario(f"[Add Line To Cart › {scenario}]({_STORY_FILE}#{heading_anchor('Scenario: ' + scenario)})")
     else:
-        screen.show_story("Add Line To Cart")
+        screen.show_story(f"[Add Line To Cart](story-map.md#{heading_anchor('(S) Customer --> Add Line To Cart')})")
     ux_map = UxMap.create(name="shop")
     ux_map.position_settings = list(position_settings)
     ux_map.append_screen(screen)
@@ -145,6 +147,18 @@ def positioned_screen(positions: dict) -> str:
     logic = ("class Component extends DCLogic {\npositions() {\nreturn " + json.dumps(positions) + ";\n}\n"
              "renderVals() { return { shown: {} }; }\n}")
     return artboard(_CART, logic)
+
+
+# A screen that mounts the product's own CartScreen view, which takes its position whole.
+_MOUNTED = ('<div class="canvas-mount"><x-import component-from-global-scope="Paradise.CanvasMount" view="CartScreen" '
+            'bound="{{ bound }}" repositories="{{ repositories }}" position="{{ position }}" go="{{ go }}"></x-import></div>')
+
+
+def mounted_screen(positions: dict) -> str:
+    """The cart screen mounting the product's CartScreen view, keeping positions for its scenarios."""
+    logic = ("class Component extends DCLogic {\npositions() {\nreturn " + json.dumps(positions) + ";\n}\n"
+             "renderVals() { return {}; }\n}")
+    return artboard(_MOUNTED, logic)
 
 
 # The shop component, whose data-props offer page as a choice of two and demoCartOpen as true or false.

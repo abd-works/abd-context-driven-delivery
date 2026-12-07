@@ -131,7 +131,9 @@ class _PageKept:
         self._drawn = drawn
         self._layout_kept = layout_kept
         self._by_name = held.name_in(drawn, changed)
-        self._said = {_words_of(cell): name for name, cell in drawn.cells.items() if _words_of(cell)}
+        # A cell drawn again under another name is one of the cells the file does not hold: a cell the file holds is
+        # its own, never the redrawing of another that says the same words, such as one story's actor for another's.
+        self._said = {_words_of(cell): name for name, cell in drawn.cells.items() if _words_of(cell) and name not in self._by_name}
         self._keeps_names = held.mostly_drawn_by(drawn, changed)
         self.kept: List[str] = []
         self.dropped: List[str] = []

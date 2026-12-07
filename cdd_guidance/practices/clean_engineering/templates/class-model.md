@@ -38,12 +38,13 @@ The {{ClassName}} {{the states it moves through: what it is created from, its st
 // {{Responsibility, as its bullet names it}}
 + << {{composition | aggregation | association}} >> {{collaborator}}: {{Type}}
 + {{operationName}}({{parameters}}): {{ReturnType}}
-	-> {{Collaborator}}.{{operation}}
+	-> [{{Collaborator}}]({{model document}}#{{collaborator heading anchor}}).{{operation}}
+	// {{a call on another class links to that class's heading, which is how the graph knows the class; a call on its own class writes the operation alone}}
 	// {{constraint or outcome — use -> named failures when a rule rejects the act}}
 
 // {{Responsibility, as its bullet names it}}
 + {{stateChangingOperation}}({{parameters}}): {{ReturnType | DomainEvent}}
-	-> {{EventPublisher | Repository}}.{{publish | save | update}}
+	-> [{{EventPublisher | Repository}}]({{model document}}#{{its heading anchor}}).{{publish | save | update}}
 	// state change on this resource; submit the domain event when other aggregates or contexts must react
 
 **Invariants**

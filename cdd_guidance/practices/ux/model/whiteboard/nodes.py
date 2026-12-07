@@ -55,7 +55,8 @@ EMPTY_REGION_HEIGHT = 72
 
 
 class DrawnNode(UxNode, WhiteboardNode):
-    """A node of the map drawn on a board: keyed by its path from the map, and placed in the box the board's layout
+    """A node of the map drawn on a board: keyed by the identity it carries, else by its path from the map, so a node
+    renamed on the board is still the one node every other format writes it as; placed in the box the board's layout
     gave it."""
 
     box = Box(0, 0, 0, 0)
@@ -67,7 +68,7 @@ class DrawnNode(UxNode, WhiteboardNode):
         while node is not None and not isinstance(node, UxMap):
             names.append(f"{node.semantic_type()}:{node.name}")
             node = node.parent
-        return ElementId.of(role, *reversed(names), length=self.KEY_LENGTH, parts=parts)
+        return ElementId.of_node(role, self.identity, *reversed(names), length=self.KEY_LENGTH, parts=parts)
 
     def board_box(self) -> Box:
         return self.box
@@ -91,13 +92,14 @@ class WhiteboardControl(Control, DrawnNode):
     @classmethod
     def from_card(cls, card: BoardElement, order: int) -> "WhiteboardControl":
         """The control a card draws: named by its first line, typed by a line in italics, serving what its other
-        lines list."""
+        lines list, carrying the identity its element id keeps."""
         lines = _lines_of(card.text)
         name = _BOLD.match(lines[0]) if lines else None
         control = cls(name.group("words") if name else (lines[0] if lines else f"Control {order}"), order)
         kind = next((found for found in (_ITALIC.match(line) for line in lines[1:]) if found), None)
         control.control_type = kind.group("words").strip() if kind else ""
         control.served.read_lines(lines[1:])
+        control.identity = card.id.identity
         return control
 
 
@@ -133,6 +135,7 @@ class WhiteboardRegion(Region, DrawnNode):
         region = cls(section.text.strip() or f"Region {order}", order)
         area = section.id.parts[0] if len(section.id.parts) >= 2 else _NO_AREA
         region.area = "" if area == _NO_AREA else area
+        region.identity = section.id.identity
         return region
 
 
@@ -210,8 +213,12 @@ class WhiteboardUxMap(KeepsDocumentOnBoard, UxMap):
     story_demo_control_type = WhiteboardStoryDemoControl
     transition_type = WhiteboardTransition
     map_file_suffixes = (Whiteboard.SUFFIX,)
+    holds_whole_map = False
     first_left = 80
     first_top = 120
+    # The roles of the elements a screen, a region or a control draws: what a board made before the map carried
+    # identities draws again whole from the map.
+    node_roles = frozenset({"screen", "region", "control", "serves"})
 
     def reads_file(self, file: Path, text: str) -> bool:
         """A board that draws a UX screen; any other board is another practice's, such as a story map."""
@@ -222,16 +229,19 @@ class WhiteboardUxMap(KeepsDocumentOnBoard, UxMap):
         stays where people put it, a card keeps the stories, scenarios, and steps a person wrote on it beside what
         canonical's control serves, and every element canonical does not draw (a card or a screen a person added or
         canonical has since lost, a note stuck on the board) stays as it was. What the board serves is the map the
-        knowledge graph holds of it (``Written.model_written_over``)."""
+        knowledge graph holds of it (``Written.model_written_over``). A board made before the map carried identities
+        has its screens drawn again whole from canonical, each taking the identity canonical gives it, and keeps every
+        other element, such as a note: nothing in a UX map is found by its name."""
         drawn = self.copy_of(canonical)
         if not written.previous:
             return drawn.board().save()
         before = Whiteboard.from_text(written.previous)
-        if any(element.role == "screen" for element in before.sections):
-            drawn.keep_served_by(written.model_written_over(self))
+        held = written.model_written_over(self) if any(element.role == "screen" for element in before.sections) else None
+        if held is not None and held.carries_identities:
+            drawn.keep_served_by(held)
         board = drawn.board().keep_places(before)
         for element in before.elements:
-            if board.element(element.id) is None:
+            if board.element(element.id) is None and (held is None or held.carries_identities or element.role not in self.node_roles):
                 board.add(element)
         return board.save()
 
@@ -264,6 +274,7 @@ class WhiteboardUxMap(KeepsDocumentOnBoard, UxMap):
             screens: dict[str, WhiteboardScreen] = {}
             for section in drawn.sections("screen"):
                 screen = self.screen_type(section.text.strip() or f"Screen {len(self.screens)}", len(self.screens))
+                screen.identity = section.id.identity
                 self.append_screen(screen)
                 screens[section.id] = screen
                 self._read_screen(screen, section, drawn)

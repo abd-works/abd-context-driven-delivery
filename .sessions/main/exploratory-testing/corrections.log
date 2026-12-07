@@ -1,0 +1,3 @@
+2026-12-05 release analysis (step 1)
+Mistake: I judged sync-design-canvas-with-production "analysis only, no code" and ux-map-in-the-graph-s-json-format-rendered-whole-in-canvas-mode "implementation not started" from each ticket's description file and handoff, and proposed leaving both out of the release untested.
+Correction: about 100 commits since v1.2.1 carry those tickets' code (cdd_guidance/practices/ux/model/claude_design/ above all: fixtures bundle, mounted production views, screen walk, screen sources, canvas versions, UX map facts, render_story_canvas on MCP). A ticket's scope is read from the code its commits changed. Both are now in scope as themes 7 and 8, and release step 1 says to read the code.

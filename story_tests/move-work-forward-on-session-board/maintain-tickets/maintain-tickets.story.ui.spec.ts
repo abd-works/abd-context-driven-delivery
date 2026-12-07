@@ -43,8 +43,8 @@ const itemOrderOf = (page: Page, titles: string[]) => page.locator('.board-colum
 test.beforeEach(() => resetSessions(fixtureRoot))
 test.afterAll(() => resetSessions(fixtureRoot))
 
-test.describe('Edit Ticket Text', () => {
-  test("Show a ticket's text from its session file", async ({ page }) => {
+test.describe('Edit Ticket Text', () => {  // id:st-oxxuwr
+  test("Show a ticket's text from its session file", async ({ page }) => {  // id:sc-10oq1k
     await step(page, "Given the ticket checkout-flow's session folder holds checkout-flow.md with the text Pay for the basket.", () => {
       writeInto(sessionFile('checkout-flow', 'checkout-flow.md'), '# Checkout flow\n\nPay for the basket.\n')
     })
@@ -79,7 +79,7 @@ test.describe('Edit Ticket Text', () => {
     })
   })
 
-  test("Edit a ticket's text", async ({ page }) => {
+  test("Edit a ticket's text", async ({ page }) => {  // id:sc-cg440h
     await step(page, "Given the ticket checkout-flow's card shows Pay for the basket.", async () => {
       writeInto(sessionFile('checkout-flow', 'checkout-flow.md'), '# Checkout flow\n\nPay for the basket.\n')
       await openWholeBoard(page)
@@ -97,7 +97,7 @@ test.describe('Edit Ticket Text', () => {
     })
   })
 
-  test('Write the text file for a ticket that has none', async ({ page }) => {
+  test('Write the text file for a ticket that has none', async ({ page }) => {  // id:sc-9a0arx
     await step(page, 'Given the ticket pet-visits is on the board', async () => {
       writeSession(fixtureRoot, { name: 'pet-visits', title: 'Pet visits' })
       await openWholeBoard(page)
@@ -116,7 +116,7 @@ test.describe('Edit Ticket Text', () => {
     })
   })
 
-  test("Edit a backlog item's text", async ({ page }) => {
+  test("Edit a backlog item's text", async ({ page }) => {  // id:sc-octswq
     await step(page, 'Given the backlog item Gift cards has the text Sell gift cards.', async () => {
       writeInto(backlogFile('gift-cards'), '# Gift cards\n\nSell gift cards.\n')
       await openWholeBoard(page)
@@ -135,7 +135,7 @@ test.describe('Edit Ticket Text', () => {
     })
   })
 
-  test("Open a backlog item's text in the Files app", async ({ page }) => {
+  test("Open a backlog item's text in the Files app", async ({ page }) => {  // id:sc-mcx52b
     const links = await catchFilesAppLinks(page)
     await step(page, 'Given the backlog item Gift cards has the text Sell gift cards.', async () => {
       writeInto(backlogFile('gift-cards'), '# Gift cards\n\nSell gift cards.\n')
@@ -150,7 +150,7 @@ test.describe('Edit Ticket Text', () => {
     })
   })
 
-  test("Edit a child's text inside its parent", async ({ page }) => {
+  test("Edit a child's text inside its parent", async ({ page }) => {  // id:sc-cm4g46
     const row = card(page, 'checkout-flow').locator('[data-child="confirm-order"]').first()
     await step(page, 'Given the ticket checkout-flow holds its child ticket confirm-order', async () => {
       writeSession(fixtureRoot, { name: 'confirm-order', title: 'Confirm order', parent: 'checkout-flow' })
@@ -175,8 +175,8 @@ test.describe('Edit Ticket Text', () => {
   })
 })
 
-test.describe('Reorder Tickets In Column', () => {
-  test('Keep a ticket where it was moved in its column', async ({ page }) => {
+test.describe('Reorder Tickets In Column', () => {  // id:st-2buejm
+  test('Keep a ticket where it was moved in its column', async ({ page }) => {  // id:sc-n9vyo3
     const names = ['pet-visits', 'sign-up']
     await step(page, 'Given the Discovery column shows the ticket pet-visits above sign-up', async () => {
       writeSession(fixtureRoot, { name: 'pet-visits', title: 'Pet visits' })
@@ -196,7 +196,7 @@ test.describe('Reorder Tickets In Column', () => {
     })
   })
 
-  test('Keep a backlog item where it was moved', async ({ page }) => {
+  test('Keep a backlog item where it was moved', async ({ page }) => {  // id:sc-cie07p
     const titles = ['Gift cards', 'Returns and refunds']
     await step(page, 'Given the Backlog shows the backlog item Gift cards above Returns and refunds', async () => {
       writeInto(backlogFile('gift-cards'), '# Gift cards\n\nSell gift cards.\n')
@@ -275,8 +275,8 @@ test.describe('Nest Backlog Items', () => {
   })
 })
 
-test.describe('Delete Ticket', () => {
-  test('Delete a ticket and its session folder', async ({ page }) => {
+test.describe('Delete Ticket', () => {  // id:st-xjmcav
+  test('Delete a ticket and its session folder', async ({ page }) => {  // id:sc-6219ug
     await step(page, 'Given the ticket pet-visits is on the board', async () => {
       writeSession(fixtureRoot, { name: 'pet-visits', title: 'Pet visits' })
       await openWholeBoard(page)
@@ -296,7 +296,7 @@ test.describe('Delete Ticket', () => {
 
   // The board shows a ticket another chat has just deleted until it reads the board again; the page's own reads are held
   // still, so Delete is pressed on a ticket the board no longer has.
-  test('Refuse to delete a ticket the board does not have', async ({ page }) => {
+  test('Refuse to delete a ticket the board does not have', async ({ page }) => {  // id:sc-1ao1hc
     let opened: Locator
     await step(page, "Given the board still shows no-such-ticket's card, but its session folder is gone", async () => {
       writeSession(fixtureRoot, { name: 'no-such-ticket', title: 'No such ticket' })
@@ -323,7 +323,7 @@ test.describe('Delete Ticket', () => {
     writeInto(join(giftCardsFolder, 'returns-and-refunds.md'), '# Returns and refunds\n\nRefund an order.\n')
   }
 
-  test('Delete a backlog item and its file', async ({ page }) => {
+  test('Delete a backlog item and its file', async ({ page }) => {  // id:sc-6r8ng0
     await step(page, 'Given the Backlog shows the backlog items Gift cards and Returns and refunds', async () => {
       writeInto(backlogFile('gift-cards'), '# Gift cards\n\nSell gift cards.\n')
       writeInto(backlogFile('returns-and-refunds'), '# Returns and refunds\n\nRefund an order.\n')
@@ -344,7 +344,7 @@ test.describe('Delete Ticket', () => {
     })
   })
 
-  test('Delete a parent backlog item with its children', async ({ page }) => {
+  test('Delete a parent backlog item with its children', async ({ page }) => {  // id:sc-j87uod
     await step(page, 'Given the backlog item Gift cards holds its child Returns and refunds', async () => {
       seedGiftCardsWithChild()
       await openWholeBoard(page)
@@ -364,7 +364,7 @@ test.describe('Delete Ticket', () => {
     })
   })
 
-  test('Delete a child backlog item, keeping its parent', async ({ page }) => {
+  test('Delete a child backlog item, keeping its parent', async ({ page }) => {  // id:sc-qknrlt
     await step(page, 'Given the backlog item Gift cards holds its child Returns and refunds', async () => {
       seedGiftCardsWithChild()
       await openWholeBoard(page)
@@ -387,10 +387,10 @@ test.describe('Delete Ticket', () => {
   })
 })
 
-test.describe('Tag Ticket Session', () => {
+test.describe('Tag Ticket Session', () => {  // id:st-crwdyo
   const tagsOf = (page: Page, ticket: string) => card(page, ticket).locator(':scope > .commentable > .ticket-tags .ticket-tag')
 
-  test("Tag a ticket's session", async ({ page }) => {
+  test("Tag a ticket's session", async ({ page }) => {  // id:sc-xj9fag
     await step(page, 'Given the ticket pet-visits has no tags', async () => {
       writeSession(fixtureRoot, { name: 'pet-visits', title: 'Pet visits' })
       await openWholeBoard(page)
@@ -406,7 +406,7 @@ test.describe('Tag Ticket Session', () => {
     })
   })
 
-  test('Add a second tag', async ({ page }) => {
+  test('Add a second tag', async ({ page }) => {  // id:sc-9aby9x
     await step(page, 'Given the ticket pet-visits is tagged billing', async () => {
       writeSession(fixtureRoot, { name: 'pet-visits', title: 'Pet visits', tags: ['billing'] })
       await openWholeBoard(page)
@@ -423,7 +423,7 @@ test.describe('Tag Ticket Session', () => {
 
 // A right-click on the ticket's card offers Add comment, as the Files app does on lines; the box is the Files app's; the comment is kept in checkout-flow's
 // session and sent by Python (file-comments.add_about, file-comments.send) to the chat working on the ticket.
-test.describe('Comment On Ticket', () => {
+test.describe('Comment On Ticket', () => {  // id:st-cssxmb
   let chat: FakeChat
 
   test.beforeAll(async ({ playwright, baseURL }) => {
@@ -434,7 +434,7 @@ test.describe('Comment On Ticket', () => {
   test.afterAll(() => chat.close())
 
 
-  test('Comment on a ticket and send it to the chat', async ({ page }) => {
+  test('Comment on a ticket and send it to the chat', async ({ page }) => {  // id:sc-4c54sg
     let before = 0
     await step(page, "Given the ticket checkout-flow's session folder holds checkout-flow.md with the text Pay for the basket.", async () => {
       writeInto(sessionFile('checkout-flow', 'checkout-flow.md'), '# Checkout flow\n\nPay for the basket.\n')
@@ -466,7 +466,7 @@ test.describe('Comment On Ticket', () => {
     })
   })
 
-  test("Send a ticket's comment to the chat that has its session open", async ({ page, playwright, baseURL }) => {
+  test("Send a ticket's comment to the chat that has its session open", async ({ page, playwright, baseURL }) => {  // id:sc-9s27lz
     const sessionChat = new FakeChat(await playwright.request.newContext({ baseURL }), 'billing-session-chat', 'abd · first words', fixtureRoot)
     try {
       await step(page, 'Given the ticket billing-report', async () => {
@@ -493,7 +493,7 @@ test.describe('Comment On Ticket', () => {
     }
   })
 
-  test("Send a ticket's comment to its chat after the cdd server restarted", async ({ page }) => {
+  test("Send a ticket's comment to its chat after the cdd server restarted", async ({ page }) => {  // id:sc-g0az2f
     test.setTimeout(60_000)
     let before = 0
     await step(page, 'Given the ticket checkout-flow', async () => {
@@ -521,7 +521,7 @@ test.describe('Comment On Ticket', () => {
     })
   })
 
-  test("Ask for a chat when a ticket's comment has none to go to", async ({ page }) => {
+  test("Ask for a chat when a ticket's comment has none to go to", async ({ page }) => {  // id:sc-xilrgn
     let before = 0
     await step(page, 'Given the ticket checkout-flow', async () => {
       await openBoard(page)

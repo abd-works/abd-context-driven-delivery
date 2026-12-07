@@ -246,14 +246,25 @@ def _switch_server_only(args: argparse.Namespace, installer: Installer, server: 
             print(line)
     print(f"language adapters: {len(installer.write_language_adapters())} written")
     _write_runtime_adapters(installer, server)
+    # A switch writes no command, skill or rule, so those written from an earlier commit now differ from the tools served.
+    if installer.stale_guidance:
+        print(installer.stale_guidance)
     return 0
+
+
+def _report_folder(installer: Installer) -> None:
+    """Name the IDE and the folder the install wrote into, so an install that went to another project or IDE than the
+    person meant is seen in its output, not only in the install record."""
+    print(f"installed for {installer.ide} into {installer.path}")
 
 
 def _install_toolsets(args: argparse.Namespace, installer: Installer, server: McpInstallation) -> None:
     if args.self:
         installer.install_self()
+        _report_folder(installer)
         return
     installer.install(replace=not args.no_replace)
+    _report_folder(installer)
     # A plain install from the main checkout also moves the server onto the commit it just installed.
     restarted = server.served.keep_pinned_current()
     if restarted:

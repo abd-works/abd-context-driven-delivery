@@ -29,7 +29,6 @@ from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES, MO
 from cdd_guidance.practices.clean_engineering.reading.function_text import closing_bracket, declared_functions, python_function, script_function
 from cdd_guidance.practices.clean_engineering.reading.receiver_causes import (
     ON_OUTSIDE_OBJECTS,
-    ON_UNTYPED_VALUES,
     OTHERWISE,
     UNRESOLVED_CALLS_FACTS,
     ReceiverCauses,
@@ -61,9 +60,10 @@ _BARE_CALL = re.compile(r"(?:(?<![\w.$])|(?<=\.\.\.))([A-Za-z_$][\w$]*)\s*\(")
 # A script's element that renders a component, `<Boundary>` or `<Banner />`: a capitalised name after an opening angle
 # bracket no name comes before, which a generic's `Array<Line>` has.
 _ELEMENT = re.compile(r"(?<![\w$.])<([A-Z][\w$]*)(?=[\s/>])")
-# A local the code assigns: `order = `, `const order = `, `order: Order = `, `root, board = `, `(root, board) = `.
+# A local the code assigns: `order = `, `const order = `, `order: Order = `, `root, board = `, `(root, board) = `; and a
+# field it assigns on an object, `world.order = `, kept as a local by its holder's name and its own.
 _ASSIGNMENT = re.compile(
-    r"(?:^|(?<=[;{]))[ \t]*(?:(?:const|let|var)\s+)?(\(?[A-Za-z_$][\w$]*(?:[ \t]*,[ \t]*[A-Za-z_$][\w$]*)*\)?)"
+    r"(?:^|(?<=[;{]))[ \t]*(?:(?:const|let|var)\s+)?(\(?[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)?(?:[ \t]*,[ \t]*[A-Za-z_$][\w$]*)*\)?)"
     r"[ \t]*(?::[ \t]*([^=\n]+?))?[ \t]*=(?![=>])[ \t]*",
     re.MULTILINE,
 )
@@ -131,6 +131,8 @@ _INTERPOLATED = re.compile(r"(?<!\{)\{([^{}]+)\}(?!\})")
 # The parts of a union that say a value may be missing, which say nothing of its class.
 _NO_VALUE = frozenset({"None", "null", "undefined"})
 _OWN_OBJECT = frozenset({"self", "this", "cls"})
+# What joins a field's name to its holder's in the name a field assigned on an object of no known class is kept by.
+_FIELD_MARK = "."
 # The names that always mean the object itself; `cls` means its class only where no parameter's hint says otherwise.
 _THE_OBJECT = frozenset({"self", "this"})
 _BASE_OBJECT = frozenset({"super"})
@@ -174,11 +176,9 @@ _ITSELF = ""
 _THE_CLASS = "the class itself"
 _CREATED = frozenset({CREATED_ON_EACH_CALL, CREATED_IN_THE_CONSTRUCTOR, CREATED_WITH_THE_CLASS})
 # The facts a dependency edge keeps: how the class reaches the class it depends on, and the members it reaches it
-# through. The fact an invokes edge keeps when no call it records was joined by its receiver's class, only by a guess.
+# through.
 REACHED_FACT = "reached"
 THROUGH_FACT = "through"
-JOINED_FACT = "joined"
-JOINED_BY_A_GUESS = "by a guess: one class in reach declares the name"
 # Where a class named as a value is a type, or an element's tag, instead: after these, or as the subject of a generic or
 # a subscript.
 _TYPE_MARKS = ("->", "|", "&", "<", "</", "@")
@@ -246,25 +246,17 @@ class Typed(NamedTuple):
 
 class _Read(NamedTuple):
     """What an expression of the code is, where it ends, how the code reaches the object it is, when the read cannot
-    tell its class, why (a cause of ``receiver_causes``), and whether its class was found only through a guessed member,
-    as a chain from a local of no known class is."""
+    tell its class, why (a cause of ``receiver_causes``)."""
 
     value: "Typed | None"
     end: int
     reach: str = REACHED_THROUGH_ANOTHER_OBJECT
     cause: str = OTHERWISE
-    guessed: bool = False
-
-    @property
-    def said(self) -> "Typed | None":
-        """What the code says the expression is: its value, unless that was found only through a guess."""
-        return None if self.guessed else self.value
 
 
 class SpanReach:
-    """What one span of code reaches: each member it calls or reads, in the order its code names them, and those of them
-    joined by a guess, since one class in reach alone declares the name its receiver of no known class is called by;
-    each class of the code it creates, calls, reads, or names as a value, with how it reaches that class; and, by cause,
+    """What one span of code reaches: each member it calls or reads on a receiver whose class the code says, in the
+    order its code names them; each class of the code it creates, calls, reads, or names as a value, with how it reaches that class; and, by cause,
     how many of its calls name an operation some class of the code declares on a receiver whose class the read cannot
     tell, which are joined to nothing, so a rule can tell a call the read cannot see from one the code does not make.
     It keeps where its code names each member it reaches, so an edge to the member keeps the lines that call it
@@ -272,7 +264,6 @@ class SpanReach:
 
     def __init__(self, code: str = "") -> None:
         self.members: list["Node"] = []
-        self.guessed: list["Node"] = []
         self.classes: list[tuple["Node", str]] = []
         self.unresolved_calls: dict[str, int] = {cause: 0 for cause in UNRESOLVED_CALLS_FACTS}
         self._code = code
@@ -300,10 +291,6 @@ class SpanReach:
     def reach_class(self, reached: "Node", reach: str) -> None:
         """Keep that the span reaches the class reached the way reach says; a class named outright is looked up."""
         self.classes.append((reached, LOOKED_UP_BY_NAME if reach == _THE_CLASS else reach))
-
-    def joined_only_by_a_guess(self, member: "Node") -> bool:
-        """Whether every call of member the span makes was joined to it by a guess."""
-        return sum(1 for found in self.members if found is member) == sum(1 for found in self.guessed if found is member)
 
 
 class _HintTypes:
@@ -423,16 +410,15 @@ class _HintTypes:
 
 class CodeFile:
     """One file of the code read, as the code in it can name things: the classes and module functions it declares,
-    then those its imports name, then, with no import, the one declared beside it in its own folder and language. A
-    graph read over the whole working copy (whole) also lets a name its imports and folder declare once say which
-    member a receiver of no known class reaches."""
+    then those its imports name, then, with no import, the one declared beside it in its own folder and language."""
 
-    def __init__(self, index: "CodeIndex", relative: str, imports: list[ClassReference], whole: bool) -> None:
+    def __init__(self, index: "CodeIndex", relative: str, imports: list[ClassReference]) -> None:
         self._index = index
         self.relative = relative
         self._imports = imports
-        self._whole = whole
         self._causes: ReceiverCauses | None = None
+        # Each import with the names it may name and the files it leads to in this file's language, followed once.
+        self._followed: "list[tuple[frozenset[str], frozenset[str]]] | None" = None
         # What the type hints this file writes say a value is.
         self.hints = _HintTypes(self, index)
 
@@ -502,35 +488,6 @@ class CodeFile:
                 return found
         return None
 
-    def only_member_named(self, name: str, called: bool) -> "Node | None":
-        """The member called name a receiver of no known class can be: an operation when it is called, else a property,
-        or the getter that reads it. The one that exactly one class of this file declares; else the one that exactly
-        one class of the files its imports name declares; else, in a graph that holds the whole working copy, the one
-        that exactly one class of the files of its own folder in its own language declares. None when no class there
-        declares it or more than one does, since the name alone does not say which is meant. A load of some files
-        alone holds only some of the folder, so it looks no further than the file and its imports."""
-        members = [
-            member for member in self._index.members_named(name)
-            if member.get_fact("owner") != MODULE_FUNCTION_HOLDER and (member.type == "Operation") == called
-            and _language_of(member.source.file) == _language_of(self.relative)
-        ]
-        return self._read_as(self._only_in_reach(members))
-
-    def _only_in_reach(self, members: "list[Node]") -> "Node | None":
-        """The one of members a class of this file declares, else a class of the files its imports name, else, in a
-        graph of the whole working copy, a class of its own folder in its language; none where two classes do."""
-        own = self._in_files(members, {self.relative})
-        if own:
-            return self._only(own)
-        imported = self._in_files(members, self.imported_files_of())
-        if imported or not self._whole:
-            return self._only(imported)
-        return self._only([member for member in members if self._beside(member.source.file)])
-
-    def _in_files(self, members: "list[Node]", files: set[str]) -> "list[Node]":
-        """The members of members declared in one of files."""
-        return [member for member in members if member.source.file in files]
-
     def getter_of(self, prop: "Node") -> "Node | None":
         """The operation that reads prop, when its class declares it as a getter: the member that runs."""
         return next(
@@ -539,21 +496,29 @@ class CodeFile:
             None,
         )
 
-    def _read_as(self, member: "Node | None") -> "Node | None":
-        """A property a getter reads is reached through the getter, the member that runs."""
-        if member is None or member.type != "Property":
-            return member
-        return self.getter_of(member) or member
+    def imports_class_from_a_file_left_unread(self, name: str) -> bool:
+        """Whether an import of this file names name from a file the read left out, whose text declares a class of that
+        name: a read of some files follows such an import to the class it names without holding the class's node."""
+        declared = re.compile(rf"\bclass\s+{re.escape(name)}\b")
+        unread = (path for path in self.imported_files_of(name) if not self._index.has_imports(path))
+        return any(declared.search(self._index.answers.text_of(path) or "") for path in unread)
 
     def imported_files_of(self, name: str | None = None) -> set[str]:
         """The files this file's imports name, those naming name alone when given, in this file's own language; an
         import of a generated language adapter names the Python module it is generated from."""
-        return {
-            path
-            for reference in self._imports if name is None or name in reference.names()
-            for path in reference.files()
-            if reference.through_adapter() or _language_of(path) == _language_of(self.relative)
-        }
+        return {path for names, paths in self._followed_imports() if name is None or name in names for path in paths}
+
+    def _followed_imports(self) -> "list[tuple[frozenset[str], frozenset[str]]]":
+        """Each import of this file, as the names it may name and the files it leads to in this file's own language,
+        followed the first time it is asked: a file is asked which files it imports for each member it looks for, and
+        its imports do not change."""
+        if self._followed is None:
+            own = _language_of(self.relative)
+            self._followed = [
+                (frozenset(reference.names()), frozenset(path for path in reference.files() if reference.through_adapter() or _language_of(path) == own))
+                for reference in self._imports
+            ]
+        return self._followed
 
     def _in_reach(self, candidates: "list[Node]", name: str) -> "Node | None":
         own = next((node for node in candidates if node.source.file == self.relative), None)
@@ -583,10 +548,6 @@ class CodeFile:
         it, never a class of that name in another package."""
         beside = [node for node in candidates if self._beside(node.source.file)]
         return beside[0] if len(beside) == 1 else None
-
-    def _only(self, members: "list[Node]") -> "Node | None":
-        """The one of members, when one class alone declares them."""
-        return members[0] if len({(member.source.file, member.get_fact("owner")) for member in members}) == 1 else None
 
     def _beside(self, other: str) -> bool:
         """Whether other is another file of this file's folder written in its language."""
@@ -718,7 +679,7 @@ class MemberAnswers:
         """What every `return` operation writes that the code types answers, when they agree."""
         span = self._index.span_of(operation)
         calls = _SpanCalls(file, self._index, span).expressions
-        answers = [calls.typed_at(match.end()).said for match in _RETURN.finditer(span.text)]
+        answers = [calls.typed_at(match.end()).value for match in _RETURN.finditer(span.text)]
         typed = [answer for answer in answers if answer is not None]
         return typed[0] if typed and all(answer == typed[0] for answer in typed) else None
 
@@ -738,8 +699,8 @@ class MemberAnswers:
             if initialized is not None:
                 read = _SpanCalls(file, self._index, CodeSpan(code, holder)).expressions.typed_at(initialized.end())
                 self._field_causes.setdefault((holder.node_id, name), read.cause)
-                if read.said is not None:
-                    return read.said
+                if read.value is not None:
+                    return read.value
         return None
 
     def _assigned_in_operations(self, holder: "Node", name: str) -> "Typed | None":
@@ -753,7 +714,7 @@ class MemberAnswers:
                 read = _SpanCalls(file, self._index, span).expressions.typed_at(match.end()) if found is None else None
                 if read is not None:
                     self._field_causes.setdefault((holder.node_id, name), read.cause)
-                    found = read.said
+                    found = read.value
                 if found is not None:
                     return found
         return None
@@ -776,7 +737,7 @@ class MemberAnswers:
             return file.hints.typed(match.group("hint"))
         read = _SpanCalls(file, self._index, CodeSpan("")).expressions.typed_at(match.end(), declarations.code)
         self._module_causes[(relative, name)] = read.cause
-        return read.said
+        return read.value
 
     def _declared_function(self, relative: str, name: str) -> "Typed | None":
         file = self._index.file(relative)
@@ -788,7 +749,7 @@ class MemberAnswers:
             return file.hints.typed(hint)
         code = CodeSpan.code_of(body)
         calls = _SpanCalls(file, self._index, CodeSpan(code)).expressions
-        answers = [answer for answer in (calls.typed_at(match.end()).said for match in _RETURN.finditer(code)) if answer is not None]
+        answers = [answer for answer in (calls.typed_at(match.end()).value for match in _RETURN.finditer(code)) if answer is not None]
         return answers[0] if answers and all(answer == answers[0] for answer in answers) else None
 
     def declarations_of(self, relative: str) -> ModuleDeclarations:
@@ -1042,8 +1003,6 @@ class _Locals:
         self._unjoined = unjoined
         self._types: dict[str, Typed] = {}
         self._reaches: dict[str, str] = {}
-        # The locals typed only through a guessed member, whose members are joined by that guess too.
-        self._guessed: dict[str, bool] = {}
         # What a comprehension's own local is within its brackets, by where they open and close in the span's code.
         self._scoped: list[tuple[int, int, str, _Read]] = []
 
@@ -1066,12 +1025,13 @@ class _Locals:
         """Keep what read says the local name is, the first time the code types it."""
         if name in _THE_OBJECT or name in self._types:
             return
+        if read.value is None and _FIELD_MARK in name:
+            return
         if read.value is None:
             self._unjoined.keep_local(name, read.cause)
             return
         self._types[name] = read.value
         self._reaches[name] = read.reach
-        self._guessed[name] = read.guessed
 
     def narrow(self, name: str, read: _Read) -> None:
         """Keep what read says the local name is in place of what it was, as a check that it is of a class narrows it."""
@@ -1081,10 +1041,6 @@ class _Locals:
 
     def typed(self, name: str) -> "Typed | None":
         return self._types.get(name)
-
-    def typed_by_a_guess(self, name: str) -> bool:
-        """Whether the local name's class was found only through a guessed member, `till = fixture.till`."""
-        return self._guessed.get(name, False)
 
     def reach(self, name: str) -> str:
         return self._reaches[name]
@@ -1248,7 +1204,7 @@ class _Expressions:
                 break
             if named.group(2):
                 read = self._typed_chain_at(code, named.end())
-                value, end = read.said, read.end
+                value, end = read.value, read.end
             else:
                 value, end = self._locals.typed(named.group(1)), named.end()
             fields.append((named.group(1), value))
@@ -1355,6 +1311,10 @@ class _Heads:
         if scoped is not None:
             return scoped.value, 0, scoped.reach
         value, at, reach = self._typed(head, steps)
+        field = f"{head}{_FIELD_MARK}{steps[0].text}" if value is None and at == 0 and steps and steps[0].kind == "member" else ""
+        if field in self._locals:
+            # A field the code before assigned on an object of no class the code says, `world.order = Order()`.
+            return self._locals.typed(field), 1, self._locals.reach(field)
         if value is None and at == 0 and steps and steps[0].kind == "member" and head not in self._locals and head not in _OWN_OBJECT:
             return self._function_reached(head, steps, found) or self._through_module(head, steps, found)
         return value, at, reach
@@ -1455,15 +1415,9 @@ class _ChainWalk:
         self._cause = self._unjoined.of_head(chain.head, called) if self._value is None else OTHERWISE
 
     def run(self) -> _Read:
-        """What the chain is, where it ends, how the code reaches it, when the read cannot tell its class, why, and
-        whether its class was found only through a guess."""
-        if self._guessed():
-            guessed = self._span.guess(self._steps, self._value, self._found, self._cause)
-            if not self._go_on_from(guessed):
-                return _Read(None, self._end, self._reach, self._cause)
-            return self._walk_guessed()
-        if self._span.locals.typed_by_a_guess(self._head):
-            return self._walk_guessed()
+        """What the chain is, where it ends, how the code reaches it, and, when the read cannot tell its class, why. A
+        chain whose first name's class the code does not say reaches nothing, whatever class in reach declares the
+        member it names."""
         value = self._value
         if self._found is not None and value is not None and value.of is not None and self._reach in _CREATED:
             self._found.reach_class(value.of, self._reach)
@@ -1475,57 +1429,6 @@ class _ChainWalk:
             if not self._take(self._steps[self._at]):
                 return _Read(None, self._end, self._reach, self._cause)
         return _Read(self._value, self._end, self._reach, self._cause)
-
-    def _walk_guessed(self) -> _Read:
-        """Take each step left after a guessed member, the chain's first or the one a local typed by a guess was
-        assigned: each member reached is joined by that guess too, no class is kept as reached, since the code never
-        says which class the chain runs through, and what the chain ends on is known only through the guess."""
-        found = self._found or SpanReach()
-        members, classes = len(found.members), len(found.classes)
-        walked = self._walk()
-        found.guessed.extend(found.members[members:])
-        del found.classes[classes:]
-        return walked._replace(guessed=True)
-
-    def _guessed(self) -> bool:
-        """Whether the chain opens with a local of no known class, or of a class that neither declares nor inherits the
-        member it names, such as one a decorator gives its members: it reaches the one member of that name the file's
-        reach declares. A chain of three or more parts on a local of a known class goes on through that class."""
-        steps, value = self._steps, self._value
-        opens = self._at == 0 and _is_local_name(self._head) and bool(steps) and steps[0].kind == "member"
-        if not opens:
-            return False
-        if value is None and self._goes_on_past_a_guess():
-            return True
-        return not (len(steps) > 1 and steps[1].kind == "member") and (value is None or self._lacks_member(value, steps[0].text))
-
-    def _goes_on_past_a_guess(self) -> bool:
-        """Whether a chain goes on past its guessed first member: from a local of a class that lacks the member, or
-        one the code writes no type for, such as a spec's fixture; not from an object from outside the code read, such
-        as a path, nor from a value whose hint names a class the read does not hold, which the code says is another."""
-        return self._value is not None or self._cause == ON_UNTYPED_VALUES
-
-    def _go_on_from(self, guessed: "Node | None") -> bool:
-        """Go on along the chain from the member its first name was guessed to reach, as what that member answers or
-        holds, `fixture.board.column("Backlog").cards`, so a longer chain reaches its other members and a local assigned
-        the chain is typed; whether the walk goes on."""
-        steps = self._steps
-        holder = self._span.index.class_declaring(guessed) if guessed is not None else None
-        if holder is None or not self._goes_on_past_a_guess():
-            return False
-        name, calls = steps[0].text, len(steps) > 1 and steps[1].kind == "call"
-        self._at = 2 if calls else 1
-        answer = self._members.answer_of(Typed(holder), name, guessed, calls)
-        if answer is None:
-            self._cause = self._unjoined.of_member([holder, *self._members.bases_of(holder)], name, guessed, calls)
-        self._value = self._members.as_receiver(answer, holder, guessed)
-        self._reach = _reach_after(self._reach, steps[1].text if calls else None)
-        return True
-
-    def _lacks_member(self, value: Typed, name: str) -> bool:
-        """Whether value is of one class that neither declares nor inherits the member called name; a value that may
-        be any of several classes is not, since each of them is asked for it."""
-        return not (value.kinds or value.family) and value.of is not None and self._members.member_of(value.of, name) is None
 
     def _take(self, step: _Step) -> bool:
         """Take one step along the chain; whether the walk goes on."""
@@ -1661,21 +1564,6 @@ class _SpanCalls:
         """Whether a step reaches member: a call reaches an operation, and a read a property or the getter that reads it."""
         return called or member.type == "Property" or self.file.getter_of(member) is member
 
-    def guess(self, steps: list, value: "Typed | None", found: SpanReach | None, cause: str) -> "Node | None":
-        """The one member of the step's name the file's reach declares, for a receiver of no known class, joined by a
-        guess, and answered so a longer chain goes on from it; a call of a name more than one class declares, on a
-        receiver of no known class, is counted under cause as a call the read cannot join."""
-        called = len(steps) > 1 and steps[1].kind == "call"
-        only = self.file.only_member_named(steps[0].text, called)
-        if found is None:
-            return only
-        if only is not None:
-            found.members.append(only)
-            found.guessed.append(only)
-        elif value is None and called:
-            self.unjoined.count(found.unresolved_calls, steps[0].text, cause)
-        return only
-
     def _reach_through_receivers(self, found: SpanReach) -> None:
         """Each member a chain reaches: every member it names after its first name is a member of what the part before
         it is, and a call's answer or an item it takes is what the next member is found on. A member with a call after
@@ -1799,13 +1687,14 @@ def _lines_fact(code: str, positions: "Iterable[int]", first_line: int) -> EdgeF
 def _code_kept(found: re.Match) -> str:
     """What of a string or a comment is code: a string on one line, kept whole; each expression a triple-quoted
     f-string interpolates (`self.title` in a page's template); nothing of a doc string or a comment. Each line break
-    what is dropped held stays, so every line of the code stays the line of the text it was."""
+    what is dropped held stays, so every line of the code stays the line of the text it was. The expressions are kept
+    apart from the `f` before the string, so its `{self.title}` reads `self.title`, not a name `fself`."""
     if found.group(1):
         return found.group(1)
     text = found.group(0)
     breaks = "\n" * text.count("\n")
     if text[:3] in ('"' * 3, "'" * 3) and found.string[found.start() - 1:found.start()].lower() == "f":
-        return " ".join(_INTERPOLATED.findall(text)) + breaks
+        return " " + " ".join(_INTERPOLATED.findall(text)) + breaks
     return breaks
 
 
@@ -1950,11 +1839,6 @@ def _reach_after(reach: str, arguments: str | None) -> str:
     if reach == _ITSELF and arguments is None:
         return HELD_AS_A_FIELD
     return REACHED_THROUGH_ANOTHER_OBJECT
-
-
-def _is_local_name(head: str) -> bool:
-    """Whether a chain's head is a variable's name: a lower-case name that is neither the object itself nor its base."""
-    return head[:1].islower() and head not in _OWN_OBJECT and head not in _BASE_OBJECT
 
 
 def _language_of(file: str) -> str:

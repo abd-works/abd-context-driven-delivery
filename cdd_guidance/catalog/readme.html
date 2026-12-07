@@ -11,8 +11,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="commons/site.css?v=foundry-33">
-<link rel="stylesheet" href="commons/foundry-catalog.css?v=cdd-133">
-<link rel="stylesheet" href="commons/cdd-board.css?v=cdd-31">
+<link rel="stylesheet" href="commons/foundry-catalog.css?v=cdd-134">
+<link rel="stylesheet" href="commons/cdd-board.css?v=cdd-32">
 
 <script src="commons/catalog-nav.js?v=foundry-13"></script>
 </head>
@@ -40,7 +40,7 @@
 <h2>Install</h2>
 <ol>
 <li>Clone this repository into the project workspace, or as a sibling checkout the agent can see.</li>
-<li>In chat, run <code>/install</code>, or from the repo root: <code>python scripts/install.py</code>. That writes commands, skills, rules, MCP, and hooks into the IDE path (<code>.cursor</code> for Cursor).</li>
+<li>In chat, run <code>/install</code>, or from the repo root: <code>python scripts/install.py</code>. That writes commands, skills, rules, MCP, and hooks into the IDE path; harness is a param eg cursor vs claude vs vscode</li>
 </ol>
 <p>Open <code><a href="cdd_guidance/catalog/index.html">cdd_guidance/catalog/index.html</a></code> for the board of practices, stages, and actions.</p>
 <h2>Basic usage</h2>
@@ -67,7 +67,7 @@
 <li><a href="harness/catalog_generator/markdown/cdd-approach.md#implement">Implementation</a> — tests, touchpoints, and the solution on the target stack. </li>
 </ul>
 <p><em>Use the <a href="https://github.com/abd-works/abd-context-driven-delivery/blob/main/cdd_guidance/agents/implementation.md">Implementation</a> agent to run implementation.</em></p>
-<h2>Session board</h2>
+<h2>CDD Kanban</h2>
 <p>Every session in <code>.sessions/</code> is a ticket on a kanban: Backlog, Discovery, Specification, Implementation, Complete. Install the board pane for Claude Code after <code>scripts/install.py --ide Claude</code> has set up the <code>cdd</code> MCP server:</p>
 <pre><code>/plugin install cdd-board --marketplace abd-works/abd-context-driven-delivery</code></pre>
 <p>Or from a local checkout: <code>/plugin marketplace add &lt;path to this repo&gt;</code>, then <code>/plugin install cdd-board@abd-works</code>. See <code>space/kanban/.context/module-context.md</code>.</p>
@@ -81,6 +81,7 @@
 <li><a href="https://github.com/abd-works/abd-context-driven-delivery/blob/main/practices/ux/ux.md">User experience</a> — how people move through and act on the solution.<br><em>Use <a href="https://github.com/abd-works/abd-context-driven-delivery/blob/main/practices/ux/ux.md#ia">ia</a>, <a href="https://github.com/abd-works/abd-context-driven-delivery/blob/main/practices/ux/ux.md#mockup">mockup</a>, <a href="https://github.com/abd-works/abd-context-driven-delivery/blob/main/practices/ux/ux.md#front_end_code">front-end-code</a>.</em></li>
 </ul>
 <h2>Actions</h2>
+<p>itertate over cdd_guidance/actions/ for latest list...</p>
 <ul>
 <li><code><a href="actions/partition/partition.md">/partition</a></code> — split context into an index and verbatim segments for each practice.</li>
 <li><code><a href="actions/document/document.md">/document</a></code> — document current state, without adding best practices or correcting it.</li>

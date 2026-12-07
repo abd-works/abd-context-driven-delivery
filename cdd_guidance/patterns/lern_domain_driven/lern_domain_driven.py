@@ -18,7 +18,7 @@ if TYPE_CHECKING:
 
 
 @agent_toolset
-class LernDomainDriven(DomainDrivenStack):
+class LernDomainDriven(DomainDrivenStack):  # id:cl-nxuneh
     """The LERN stack: lowdb JSON files, Express, React, and Node, in TypeScript, organized by domain module."""
 
     # The shared step library (story-test.ts, story-playwright.ts, my-paradise.ts, repositories.ts) sits outside tests/,

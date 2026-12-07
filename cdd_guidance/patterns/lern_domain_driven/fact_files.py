@@ -46,7 +46,6 @@ _PATHS_MODULE_SUFFIX = "-paths.ts"
 
 
 # A describe block, `test.describe('Add Child Ticket', …)`: in a screen story file, the story it drives.
-_DESCRIBED = re.compile(r"""(?:test\.)?describe\(\s*(['"`])(.+?)\1""")
 
 class LernFile(FactFile):
     """One LERN TypeScript file read once, with what every kind of LERN file can say about itself: the errors it
@@ -245,7 +244,6 @@ class StoryTestFile(LernFile):
                 [self._source.line_of(match.start()), match.group("outline"), match.group("entry")]
                 for match in _HAND_WRITTEN_ENTRY.finditer(text)
             ],
-            fact_names.SCREEN_STORIES: [match.group(2) for match in _DESCRIBED.finditer(text)],
         }
 
     def _domain_wrapping_helpers(self) -> list[list]:

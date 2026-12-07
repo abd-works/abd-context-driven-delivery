@@ -227,11 +227,19 @@ class _RepinnedMcpInstallation:
 
 
 class _RecordingInstaller:
+    """An installer of the Claude folder of another project, recording what it was asked."""
+
+    ide = "Claude"
+    path = Path("C:/projects/other-project/.claude")
+
     def __init__(self, calls: list[str]) -> None:
         self._calls = calls
 
     def install(self, replace: bool = True) -> None:
         self._calls.append("install")
+
+    def install_self(self) -> None:
+        self._calls.append("install self")
 
 
 with description("a plain install that moves the server onto the checkout's commit"):
@@ -261,6 +269,9 @@ class FakeFullInstaller:
     """An installer that records how its Installer-only refresh was asked for, and has no whole install to run, which
     would replace the last one."""
 
+    ide = "Claude"
+    path = Path("C:/cdd/.claude")
+
     def __init__(self) -> None:
         self.self_installs = 0
 
@@ -282,3 +293,67 @@ with description("an Installer-only refresh asked of the install script"):
 
     with it("should refresh the Installer's own commands, leaving the rest of the last install in place"):
         expect(self.installer.self_installs).to(equal(1))
+
+
+class _PinnedServed:
+    """The code a lane serves, moved onto the checkout's current commit by a pin; it serves a checkout on disk after."""
+
+    def __init__(self) -> None:
+        self.home = type("Home", (), {"mode": "checkout", "PINNED": "pinned"})()
+
+    def pin(self) -> str:
+        return "running (pid 9, pinned C:/home/runtime)"
+
+
+class _PinnedServer:
+    def __init__(self) -> None:
+        self.served = _PinnedServed()
+
+
+class _StaleInstaller:
+    """The installer of a folder whose commands, skills and rules were written from an earlier commit than the pin's."""
+
+    def __init__(self, stale_guidance: str) -> None:
+        self.layout = FakeLayout(is_claude_code=False)
+        self.stale_guidance = stale_guidance
+
+    def write_language_adapters(self) -> list[Path]:
+        return []
+
+
+def _repin(installer: _StaleInstaller) -> str:
+    output = io.StringIO()
+    with redirect_stdout(output):
+        install._switch_server_only(install._parser().parse_args(["--pin-runtime"]), installer, _PinnedServer())
+    return output.getvalue()
+
+
+with description("a repin of a checkout whose commands, skills and rules were installed from an earlier commit"):
+    with it("should say they keep the old text, and how to write them again"):
+        expect(_repin(_StaleInstaller("commands, skills and rules in C:/cdd/.claude keep the text of commit 111"))).to(
+            contain("commands, skills and rules in C:/cdd/.claude keep the text of commit 111")
+        )
+
+    with description("installed from the commit it pins"):
+        with it("should say nothing of them"):
+            expect(_repin(_StaleInstaller(""))).not_to(contain("commands, skills and rules"))
+
+
+def _installed_output(args: argparse.Namespace) -> str:
+    server = _RepinnedMcpInstallation()
+    output = io.StringIO()
+    with redirect_stdout(output):
+        install._install_toolsets(args, _RecordingInstaller(server.calls), server)
+    return output.getvalue()
+
+
+with description("the lines an install prints"):
+    with description("of a full install"):
+        with it("should name the IDE and the folder it wrote into, so an install into the wrong project is seen at once"):
+            expect(_installed_output(install._parser().parse_args([]))).to(
+                contain(f"installed for Claude into {Path('C:/projects/other-project/.claude')}")
+            )
+
+    with description("of an Installer-only refresh"):
+        with it("should name the IDE and the folder it wrote into as well"):
+            expect(_installed_output(_self_install())).to(contain(f"installed for Claude into {Path('C:/projects/other-project/.claude')}"))

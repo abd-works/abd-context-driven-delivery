@@ -78,7 +78,7 @@ class RunOutcome(str, Enum):
     ABANDONED = "abandoned"
 
 
-class TestRun:
+class TestRun:  # id:cl-7xlfxc
     """One run of a tier on one commit of one checkout: when it started, the process that runs it, how it ended, and
     the last lines it printed."""
 
@@ -211,7 +211,7 @@ class TestRun:
         return self._is_new_failure
 
 
-class TestRunRecordUnreadable(Exception):
+class TestRunRecordUnreadable(Exception):  # id:cl-ou5x5k
     """The record's file holds something that is no record of test runs. It is left as it is, for a person to mend or
     remove: written over, it would lose the earlier results, and the next failure would be called new."""
 
@@ -224,7 +224,7 @@ class TestRunRecordUnreadable(Exception):
         self.held = held
 
 
-class TestRunRecord:
+class TestRunRecord:  # id:cl-k34zvp
     """The latest run of each tier on one checkout, and the finished run before it, kept with every other checkout's
     in one JSON file in the cdd home, with the run scripts/test.ps1 makes of a tier when a person or an agent starts it
     in the checkout's own folder. A record with no checkout holds the runs kept before runs named theirs. One process at
@@ -361,7 +361,7 @@ class TestRunRecord:
                 time.sleep(RECORD_BUSY_POLL_SECONDS)
 
 
-class TestRunner:
+class TestRunner:  # id:cl-cbqwc2
     """The boundary to scripts/test.ps1 for one record's checkout: start a run in a background process that records
     its own result, or run one here and answer its exit code and output."""
 
@@ -432,7 +432,7 @@ def _review_screens(checkout: Path, run_name: str) -> list[str]:
     return ScheduledReview(checkout, run_name).start()
 
 
-class TestCadence:
+class TestCadence:  # id:cl-5hm80k
     """Runs heavy every hour and e2e every day on the main checkout its record is of. Nothing keeps time: ``start_due``
     is called whenever the health report is read, and starts the overdue tier, one run at a time, e2e first since it is
     the one that runs least."""
@@ -451,6 +451,9 @@ class TestCadence:
         self._clock = clock
         self._review = review or _review_screens
         self._process = RunningProcess(os.getpid())
+        # The thread start_due_in_background runs a start on, kept so a second read starts no second one beside it.
+        self._starting: threading.Thread | None = None
+        self._starting_lock = threading.Lock()
 
     @property
     def latest_runs(self) -> list[TestRun]:
@@ -483,6 +486,22 @@ class TestCadence:
                 run.not_started(not_started)
             self.record.save(run)
             return run
+
+    def start_due_in_background(self) -> None:
+        """Start the first overdue tier as start_due does, on a thread of its own, so a caller that only reads the runs,
+        such as the server health report, answers at once: a start through WMI can take a minute, and a cdd server
+        thread held that long keeps other chats' calls waiting. Nothing starts while an earlier start still runs."""
+        with self._starting_lock:
+            if self._starting is not None and self._starting.is_alive():
+                return
+            self._starting = threading.Thread(target=self.start_due, name="test cadence start", daemon=True)
+            self._starting.start()
+
+    def wait_for_start(self, seconds: float) -> None:
+        """Wait up to seconds for the start start_due_in_background began to end."""
+        starting = self._starting
+        if starting is not None:
+            starting.join(seconds)
 
     def run_now(self, tier: TestTier, recorded_start: datetime | None = None) -> TestRun:
         """Run tier here to its end and record its result: the background process the cadence starts runs this, naming

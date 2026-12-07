@@ -82,3 +82,34 @@ with description("a class model document whose class headings carry no identity 
 
         with it("should write the class with the identity minted for it"):
             expect(_ledger(MarkdownCleanEngineeringModel().parse(self.written)).identity).to(equal(_ledger(self.minted).identity))
+
+        with it("should write the module with the identity minted for it"):
+            expect(MarkdownCleanEngineeringModel().parse(self.written).modules[0].identity).to(equal(self.minted.modules[0].identity))
+
+
+_MARKED_MODULE = _DOCUMENT.replace("# shop/ledger\n", "# shop/ledger <!-- id:mo-7l3dgr -->\n")
+
+
+with description("a class model document whose module heading carries an identity mark"):
+    with before.all:
+        self.model = MarkdownCleanEngineeringModel().parse(_MARKED_MODULE)
+
+    with context("that is read"):
+        with it("should give the module the identity its heading names"):
+            expect(self.model.modules[0].identity).to(equal("mo-7l3dgr"))
+
+        with it("should name the module without the mark"):
+            expect(self.model.modules[0].name).to(equal("shop/ledger"))
+
+    with context("that is written back unchanged"):
+        with it("should write the module heading with its mark"):
+            expect(MarkdownCleanEngineeringModel().render(self.model)).to(contain("# shop/ledger <!-- id:mo-7l3dgr -->\n"))
+
+    with context("whose module is renamed"):
+        with before.all:
+            renamed = MarkdownCleanEngineeringModel().parse(_MARKED_MODULE)
+            renamed.modules[0].name = "shop/books"
+            self.written = MarkdownCleanEngineeringModel().render(renamed)
+
+        with it("should write the new name with the module's identity"):
+            expect(self.written).to(contain("# shop/books <!-- id:mo-7l3dgr -->\n"))

@@ -15,7 +15,7 @@ It imports nothing outside the framework, so it sits in harness above harness/mc
 
 ## Constraint
 
-Send only to a connected chat; sending to a chat whose mod has not checked in lately raises *ChatNotConnectedError*. Only the chat itself calls `chat.check_in`, `chat.confirm`, and `chat.finish`; a sender uses `chat.send`, `chat.resend`, and `chat.remove`. A message the chat took less than `SHOWING_SECONDS` ago may still be showing, so `chat.resend` refuses it (*ChatMessageMayBeShowing*); a failed one, or one taken long ago by a mod that reloaded and forgot it, is resent, and a confirm that arrives after the resend still counts, so the chat is not given it twice. A fill waits while a turn runs, so do not expect it to show before the turn ends.
+Send only to a connected chat; sending to a chat whose mod has not checked in lately raises *ChatNotConnectedError*. Only the chat itself calls `chat.check_in`, `chat.confirm`, and `chat.finish`; a sender uses `chat.send`, `chat.resend`, and `chat.remove`. A message the chat took less than `SHOWING_SECONDS` ago may still be showing, so `chat.resend` refuses it (*ChatMessageMayBeShowing*); a failed one, or one taken long ago by a mod that reloaded and forgot it, is resent, and a confirm that arrives after the resend still counts, so the chat is not given it twice. A fill waits while a turn runs, so do not expect it to show before the turn ends. A chat keeps its latest `KEPT_MESSAGES` (20) done messages and forgets older done ones; a taken, shown, or failed message is kept until it moves on, because a sender, such as a file comment, reads a forgotten message as handled.
 
 ## The comment box (`app/comment-box/`)
 

@@ -9,7 +9,7 @@ from space.kanban.story_test import load_shared, replay
 WIRING = [
     "Show a practice turned on in the Files app on the chat bar",
     "Show a code file in the viewer with its lines numbered",
-    "Fold the file's class and its operations",
+    "Fold the file's class, its operations and their blocks",
     "Mark the lines a broken rule names",
     "Mark a comment beside the selection's first line",
     "Save the edited text to the file on disk",

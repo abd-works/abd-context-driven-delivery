@@ -6,8 +6,6 @@ A nested epic is an epic whose parent is an epic. Each node keeps its fields in 
 from __future__ import annotations
 
 import os
-import re
-import zlib
 from dataclasses import dataclass
 from pathlib import Path
 from abc import ABC, abstractmethod
@@ -21,7 +19,6 @@ from harness.annotations.annotation import hosted_only
 from harness.graph.model_node import ModelChildren, ModelReferences
 from harness.graph.model_node import ModelNode
 from harness.graph.minted_identities import MintedIdentities
-from harness.graph.same_nodes import same_node
 from harness.graph.graph import MARKDOWN_SUFFIXES, Graph
 from harness.annotations.name import Name
 from harness.installation.data_class import SourceFile, attribute_data, data_field, identity, language_adapter
@@ -54,15 +51,12 @@ if TYPE_CHECKING:
 ESTIMATE_FACT = "estimate"
 # A step goes by its text, cut to this many characters, so a long step still reads as one name.
 _STEP_NAME_LENGTH = 80
-# A step's graph id ends in a 24-bit checksum of its name: short enough to read in an id, long enough that two steps
-# on one line of one file do not share it.
-_STEP_CHECKSUM_MASK = 0xFFFFFF
 # A markdown link, `[plan](domain-model.md#plan)`, whose words are its first group; and the marks markdown puts around
 # words (`**Customer**`, `++empty cart++`, `*Add a line.*`, `` `code` ``), which code writes without.
-_MARKDOWN_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
-_MARKDOWN_MARKS = re.compile(r"[*+`]")
 # The fact a scenario both markdown and code write keeps: the story test its steps' bodies come from, by its path.
 CODE_FILE_FACT = "code_file"
+# The key an example's identity is carried under among its cells in a story file's comment in code.
+EXAMPLE_IDENTITY_KEY = "example-identity"
 
 # What an example stands for: a field map, a class, an object whose fields are its cells, or its own name.
 ExampleValue = Any
@@ -146,7 +140,7 @@ class StoryNodeNotFound(LookupError):
 
 @hosted_only
 @identity("file", "identity")
-class StoryNode(ModelNode, ABC):
+class StoryNode(ModelNode, ABC):  # id:cl-xeda9l
     """A story-map object and the graph node for that object.
 
     Subclasses declare `_semantic_type_name` so cross-format nodes
@@ -322,7 +316,7 @@ class StoryNode(ModelNode, ABC):
         return False
 
 
-class CodeHeld(StoryNode):
+class CodeHeld(StoryNode):  # id:cl-6zm7km
     """The code a node of the story map was read with in a language: the block it was written as (``written``), the
     story file a story was read with (``file_written``, its path and its own code around its stories, which the stories
     read from one file share), and the code its scenarios or steps share (``setup``). An epic, a story, a background, a
@@ -345,7 +339,7 @@ class CodeHeld(StoryNode):
 
 @language_adapter(language="typescript")
 @agent_toolset
-class Example(StoryNode):
+class Example(StoryNode):  # id:cl-s6hap2
     """One named example. `value` is any object and defaults to a field map.
 
     `scope` is the story node that shares this example: a background, a scenario,
@@ -361,6 +355,9 @@ class Example(StoryNode):
 
     def __init__(self, name: str, example_value: ExampleValue = None) -> None:
         super().__init__(name=name, sequential_order=0)
+        if isinstance(example_value, dict) and EXAMPLE_IDENTITY_KEY in example_value:
+            example_value = dict(example_value)
+            self.identity = str(example_value.pop(EXAMPLE_IDENTITY_KEY))
         self.value = {} if example_value is None else example_value
         self.scope: Optional["StoryNode"] = None
 
@@ -389,6 +386,12 @@ class Example(StoryNode):
     def _copy_fields(self, original: "Example", copy_part: CopyPart) -> None:
         self.value = dict(original.value) if isinstance(original.value, dict) else original.value
         self.sequential_order, self.scope = original.sequential_order, original.scope
+
+    def saved_cells(self) -> Dict[str, Any]:
+        """Its cells as a story file's comment carries them in code, with its identity when it carries one, so a
+        scenarios file taken to code and back keeps the identity its steps link the example by."""
+        cells = self.cells()
+        return {**cells, EXAMPLE_IDENTITY_KEY: self.identity} if self.identity else cells
 
     def cells(self) -> Dict[str, Any]:
         """Columns for a table row, whether the value is a field map or an object."""
@@ -478,7 +481,7 @@ class Example(StoryNode):
         self.parent = None
 
 
-class Examples(dict):
+class Examples(dict):  # id:cl-8s08ju
     """Example name to value. Iterates as a table and each value can be written as code.
 
     `scope` is the story node these examples belong to. Putting an example in the
@@ -532,7 +535,7 @@ class Examples(dict):
 
 @language_adapter(language="typescript")
 @agent_toolset
-class Increment(StoryNode):
+class Increment(StoryNode):  # id:cl-be6xl2
     """A thin slice of the story map: the stories one release delivers. The increment refers to the map's own Story
     objects, which stay under their epics; a story is delivered by one increment at most. An increment that changes
     existing behaviour also names the stories it retires (``retires``): stories an earlier increment delivered, which
@@ -606,9 +609,9 @@ class Increment(StoryNode):
 
 @language_adapter(language="typescript")
 @agent_toolset
-class Step(CodeHeld):
+class Step(CodeHeld):  # id:cl-minexu
     _semantic_type_name = "Step"
-    graph_facts = ("keyword", "text", "phase", "concepts", "values", "linked_terms", "actor", "continuation", "callees", "body_text", "realization_calls", "realization_nested_calls", "realization")
+    graph_facts = ("keyword", "text", "written_text", "phase", "concepts", "values", "linked_terms", "actor", "continuation", "callees", "body_text", "realization_calls", "realization_nested_calls", "realization")
 
     def __init__(self, text: str, step_type: "StepType | None" = None, sequential_order: int = 0) -> None:
         """A step saying text, of step_type, at sequential_order. What a format reads about the step beyond that, its
@@ -631,8 +634,9 @@ class Step(CodeHeld):
         self.code_file = ""
 
     def _copy_fields(self, original: "Step", copy_part: CopyPart) -> None:
-        """Take what original says and was read with, its code, and each step chained onto it."""
-        self.name, self.text, self.step_type = original.name, original.text, original.step_type
+        """Take what original says, with the links its words carry, and was read with, its code, and each step chained
+        onto it."""
+        self.name, self.text, self.step_type = original.name, original.written_text, original.step_type
         self.sequential_order, self._keyword = original.sequential_order, original._keyword
         self.concepts, self.values = list(original.concepts), list(original.values)
         self.linked_terms = list(original.linked_terms)
@@ -641,6 +645,11 @@ class Step(CodeHeld):
         self.code_written, self.code_file = original.code_written, original.code_file
         self.take_code_from(original)
         self.ands = [copy_part(extra, type(self)) for extra in original.ands]
+
+    @property
+    def written_text(self) -> str:
+        """What the step says with the links to the model its words carry: its text, which holds them as written."""
+        return self.text
 
     @property
     def parts(self) -> List["StoryNode"]:
@@ -826,7 +835,7 @@ class Step(CodeHeld):
     def _name_checksum(self) -> int:
         """A checksum of the step's recorded name for its graph id. A checksum, never ``hash``: Python salts ``hash``
         per process, and a step must keep its id in the worker that refreshes the graph and in the server."""
-        return zlib.crc32(self.recorded_name.encode("utf-8")) & _STEP_CHECKSUM_MASK
+        return StepId.checksum_of(self.recorded_name)
 
 
 def _step_lines(steps: List["Step"]) -> List["Step"]:
@@ -835,13 +844,14 @@ def _step_lines(steps: List["Step"]) -> List["Step"]:
 
 
 def _paired_steps(own: List["Step"], again: List["Step"]) -> List[tuple]:
-    """Each of own beside the step of again that says the same; when some say what none of the other says, each in
-    order with the one at its place, if both write as many, else each beside the first step of again of its kind
-    (given, when or then) that no step says, so a line more on one side leaves no step without its code."""
+    """Each of own beside the step of again that is its code: the one carrying its identity, when both carry one; else
+    the one at its place, when both write as many; else the first step of again of its kind (given, when or then) no
+    step has taken, so a line more on one side leaves no step without its code. What the steps say never pairs them:
+    a step reworded in either file keeps its code."""
     unpaired = list(again)
     paired = {}
     for step in own:
-        same = next((code for code in unpaired if _words_of(code.text) == _words_of(step.text)), None)
+        same = next((code for code in unpaired if step.identity and code.identity == step.identity), None)
         if same is not None:
             unpaired.remove(same)
             paired[id(step)] = (step, same)
@@ -860,7 +870,7 @@ def _steps_key(steps: List["Step"]) -> tuple:
     return tuple(line.code_key for step in steps for line in (step, *step.ands))
 
 
-class Background(CodeHeld):
+class Background(CodeHeld):  # id:cl-ezaf3x
     _semantic_type_name = "Background"
     step_class = Step
     """The step class this format's backgrounds are made of; a background copied into this format makes its steps of
@@ -904,7 +914,7 @@ class Background(CodeHeld):
             step.record(recording, file, node)
 
 
-class StepType(str, Enum):
+class StepType(str, Enum):  # id:cl-3ksxht
     """Given, When, or Then. A step's list is this type."""
 
     GIVEN = "given"
@@ -914,7 +924,7 @@ class StepType(str, Enum):
 
 @language_adapter(language="typescript")
 @agent_toolset
-class Scenario(CodeHeld):
+class Scenario(CodeHeld):  # id:cl-38hpjs
     """Behaviour walk-through under a story.
 
     Tree children: Background, Step, Example.
@@ -1007,7 +1017,7 @@ class Scenario(CodeHeld):
     def take_code_of(self, written_again: "Scenario", file: str) -> None:
         """Take the code of written_again, this scenario as the story test file writes it: each step of written_again
         gives the step of this one that says the same its body and, when this one writes no realization, its
-        realization, the steps paired by what they say, else in order when both write as many; and, unless this one is an
+        realization, the steps paired by identity, else by place (``_paired_steps``); and, unless this one is an
         outline, each example it uses that this one does not. An outline's examples are the rows of its Examples table,
         so the fixtures its code calls would read as rows of it. This scenario keeps its own name, steps and place."""
         self.code_written, self.code_file = written_again, file
@@ -1064,7 +1074,7 @@ class Scenario(CodeHeld):
             example.record(recording, node, lines)
 
 
-class StoryType(str, Enum):
+class StoryType(str, Enum):  # id:cl-kyobp4
     """What kind of story it is. The outline notations (story-map.md, the sketch) mark a story ``(S)`` and add the
     kind only when it is not a user story, ``(S:system)`` or ``(S:technical)``, so a map of user stories reads as it
     always has and the kind survives every format."""
@@ -1112,7 +1122,7 @@ class Headings(list):
 
 @language_adapter(language="typescript")
 @agent_toolset
-class Story(CodeHeld):
+class Story(CodeHeld):  # id:cl-ul6mzu
     _semantic_type_name = "Story"
     # Its notes and front matter save with the graph, so a view drawn from the graph shows them as its file writes them.
     graph_facts = (*StoryNode.graph_facts, "notes", "front_matter", "term_targets")
@@ -1296,7 +1306,7 @@ class Story(CodeHeld):
 
 @language_adapter(language="typescript")
 @agent_toolset
-class Epic(CodeHeld):
+class Epic(CodeHeld):  # id:cl-6pnh6o
     """An epic. A nested epic is an epic whose parent is an epic."""
 
     _semantic_type_name = "Epic"
@@ -1490,7 +1500,7 @@ class Epic(CodeHeld):
 @identity("file")
 @language_adapter(language="typescript")
 @agent_toolset
-class StoryMap(StoryNode, MintedIdentities, FormatAdapter):
+class StoryMap(StoryNode, MintedIdentities, FormatAdapter):  # id:cl-b3746t
     """A story map: its epics, and the increments that deliver its stories. One opened in a session through its tools
     (``load``) holds the file it was read from (an *OpenedStoryMap*) and saves itself there after every edit."""
 
@@ -1610,8 +1620,9 @@ class StoryMap(StoryNode, MintedIdentities, FormatAdapter):
     @property
     @data_field
     def refusal(self) -> str:
-        """Why an edit to it is not saved, such as a scenario file opened to be read; empty when edits are saved."""
-        return self.opened.refusal
+        """Why an edit to it is not saved, such as a scenario file opened to be read, or two of its stories a person
+        gave one name (``same_named_stories``); empty when edits are saved."""
+        return self.opened.refusal or next((self._called_alike(held, copy) for held, copy in self.same_named_stories), "")
 
     @mcp
     @agent_tool
@@ -1688,9 +1699,25 @@ class StoryMap(StoryNode, MintedIdentities, FormatAdapter):
 
     def refuse_copied_identities(self, operation: str) -> None:
         """Refuse operation with StoryMapEditRefused when two parts of this map carry one identity, naming it and both
-        parts: an edit would reach only the first, and the graph reads the two as one node."""
+        parts: an edit would reach only the first, and the graph reads the two as one node. Two stories of one name are
+        refused for that name, since showing the map cannot part them."""
         for held, copy in self.copied_identities[:1]:
+            if (held, copy) in self.same_named_stories:
+                raise StoryMapEditRefused(self, operation, self._called_alike(held, copy))
             raise StoryMapEditRefused(self, operation, f"{held.identity} is on two parts of {self.file}, {held.name} and {copy.name}: show the map, which gives the copy an identity of its own, and repeat the edit")
+
+    @property
+    def same_named_stories(self) -> List[tuple]:
+        """Each two stories of this map that carry one identity because they carry one name, as (above, below): the
+        knowledge graph names a story by its file and its name, so it reads two stories a person gave one name as one
+        node, shown in both places with the first's identity, and the second's own identity is lost until one is
+        renamed in the file."""
+        return [(held, copy) for held, copy in self.copied_identities if isinstance(held, Story) and isinstance(copy, Story) and held.name == copy.name]
+
+    def _called_alike(self, held: "Story", copy: "Story") -> str:
+        """Why two stories called alike stop an edit, naming their name and the epics they sit under."""
+        return (f"two stories of {self.file} are called {held.name}, under {held.parent.name} and {copy.parent.name}: the knowledge graph "
+                f"names a story by its file and its name, so it reads them as one; rename one of them in the file")
 
     def refuse_story_named(self, name: str, node: StoryNode, operation: str) -> None:
         """Refuse operation on node with StoryMapEditRefused when a story of this map other than node is called name:
@@ -1772,7 +1799,7 @@ class NumberedChildren(ModelChildren):
         _renumber(self)
 
 
-class Descendants:
+class Descendants:  # id:cl-zm6j25
     """The epics and stories under an epic or a story map, at any depth, in map order, and the node a path names
     among them: what a story map is searched and placed by."""
 
@@ -1813,16 +1840,16 @@ class Descendants:
         return [*own, *self.epics()]
 
 
-class StoryTestScenarios:
+class StoryTestScenarios:  # id:cl-nvhu6l
     """The scenarios a story map's stories take from the story tests that specify them. A story test names the Story
     it specifies, and the markdown and the drawio of one story map each hold that Story, so every Story of that name
     takes its scenarios. A Story the map does not have takes nothing.
 
     Markdown and code that write the same story write the same scenarios, so they merge, whatever file the markdown is:
-    the map's markdown gives each scenario and its steps, and a story test's scenario of the same name gives that
+    the map's markdown gives each scenario and its steps, and a story test's scenario carrying its identity gives that
     scenario's steps their bodies and, where the markdown writes none, their realizations, and the examples it uses; a
     scenario only the code writes is added after the story's own. No scenario the markdown writes is lost to the code. A
-    scenario the map only lists, with no steps, is the code's scenario of that name."""
+    scenario the map only lists, with no steps, is the code's scenario carrying its identity."""
 
     def __init__(self, story_map: "StoryMap") -> None:
         self._story_map = story_map
@@ -1832,7 +1859,7 @@ class StoryTestScenarios:
         each scenario only the story test writes keeping it as its source; the story's backgrounds are the story test's
         when the map gives it none. The line of file that writes the story itself, its story call, is kept among the
         story's headings, so a view opens the story there from its node."""
-        for read, story in self._same_named(stories, file):
+        for read, story in self._same_stories(stories, file):
             if not story.backgrounds:
                 story.backgrounds = list(read.backgrounds)
             story.scenarios = self._merged(list(story.scenarios), read.scenarios, file)
@@ -1847,8 +1874,8 @@ class StoryTestScenarios:
             story.backgrounds = []
 
     def _merged(self, held: List["Scenario"], read: List["Scenario"], file: str) -> List["Scenario"]:
-        """held, a story's scenarios, with each of read, a story test's, merged into the one of the same name the map's
-        markdown writes, put in the place of one that writes no steps, or added after them. Two story files in code that
+        """held, a story's scenarios, with each of read, a story test's, merged into the one the map's markdown writes
+        carrying its identity, put in the place of one that writes no steps, or added after them. Two story files in code that
         write one scenario, such as a shared story and its screen spec, each keep their own."""
         for scenario in read:
             index = next((at for at, own in enumerate(held) if _written_in_markdown(own) and _same_scenario(own, scenario)), None)
@@ -1860,15 +1887,15 @@ class StoryTestScenarios:
                 held[index].take_code_of(scenario, file)
         return held
 
-    def _same_named(self, stories: List["Story"], file: str) -> List[tuple]:
-        """Each read story beside each Story of the map it writes: the one carrying its identity, or, when either
-        carries none, of its name (``same_node``); its scenarios placed in file at the lines they were read from."""
+    def _same_stories(self, stories: List["Story"], file: str) -> List[tuple]:
+        """Each read story beside each Story of the map it writes (``same_story``), never by its name; its scenarios
+        placed in file at the lines they were read from."""
         for read in stories:
             for scenario in read.scenarios:
                 read_at = scenario.source or source_at(file)
                 scenario.source = source_at(file, read_at.start_line, read_at.end_line)
         held = self._story_map.descendants.stories()
-        return [(read, story) for read in stories for story in held if same_node(story, read)]
+        return [(read, story) for read in stories for story in held if same_story(story, read)]
 
 
 def _written_in_markdown(scenario: "Scenario") -> bool:
@@ -1876,29 +1903,21 @@ def _written_in_markdown(scenario: "Scenario") -> bool:
     return scenario.source is not None and Path(scenario.source.file or "").suffix.lower() in MARKDOWN_SUFFIXES
 
 
+def same_story(own: "Story", written_again: "Story") -> bool:
+    """Whether written_again, a story read from another file, writes own again: both carry one identity, whatever each
+    is named; or, where either carries none, as a shared story file writes its story only as a name in each scenario's
+    decorator, one of its scenarios carries the identity of one of own's. Its name never joins it to own."""
+    if own.identity and written_again.identity:
+        return own.identity == written_again.identity
+    held = {scenario.identity for scenario in own.scenarios if scenario.identity}
+    return any(scenario.identity in held for scenario in written_again.scenarios)
+
+
 def _same_scenario(own: "Scenario", written_again: "Scenario") -> bool:
-    """Whether written_again, a story test's scenario, writes own again: the same name, or, for an outline, the name the
-    story test gives each of its rows, the outline's name with the row's placeholder in it (`Name: ${row.example}`)."""
-    if _words_of(own.name) == _words_of(written_again.name):
-        return True
-    return own.is_outline and _outline_words(own.name) == _outline_words(written_again.name)
-
-
-# A row's placeholder in an outline's name: ${row.example}, {voucher} or <voucher>.
-_ROW_PLACEHOLDER = re.compile(r"\$\{[^}]*\}|\{[^}]*\}|<[^>]*>")
-
-
-def _outline_words(name: str) -> str:
-    """An outline's name with each row placeholder set aside, and a closing `: <row>` the story test adds left off."""
-    marked = _ROW_PLACEHOLDER.sub("\x00", name or "")
-    return _words_of(re.sub(r":\s*\x00\s*$", "", marked))
-
-
-def _words_of(text: str) -> str:
-    """What a scenario's name or a step says, as markdown and code both write it: a link's words without its target,
-    no emphasis, term or code marks, one space between words, in one case, with no closing full stop."""
-    plain = _MARKDOWN_MARKS.sub("", _MARKDOWN_LINK.sub(r"\1", text or ""))
-    return " ".join(plain.casefold().split()).rstrip(".")
+    """Whether written_again, a story test's scenario, writes own again: it carries own's identity, whatever either is
+    named. A story test's scenario carrying no identity, or another, is a scenario of its own; its name never joins it to
+    the map's."""
+    return bool(own.identity) and own.identity == written_again.identity
 
 
 def _renumber(nodes: List[StoryNode]) -> None:

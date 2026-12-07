@@ -37,10 +37,11 @@ class FileListing:
         of_practices = self._selection.fidelities_of_practices
         return [slug for slug in self._linked if slug in of_practices]
 
-    def of_fidelity(self, slug: str, format: str, entry: FileEntry) -> FileEntry:
-        """entry, a file fidelity slug declares in format: listed while slug is listed and format is one slug chose, or
-        it is published to a link, such as a whiteboard, which opens in Claude whatever format is chosen."""
-        in_format = self._in_formats(format, entry, [slug])
+    def of_fidelity(self, slug: str, entry: FileEntry) -> FileEntry:
+        """entry, a file fidelity slug declares: listed while slug is listed and the format entry is in is one slug chose,
+        or it is published to a link, such as a whiteboard, which opens in Claude whatever format is chosen. The format
+        is the file's own, never the name the fidelity keeps its files under, such as the story map's thin_slice."""
+        in_format = self._in_formats(entry.format, entry, [slug])
         is_of_listed = slug in self.listed
         return entry.listed_as(is_of_listed and in_format, self._is_work(entry, is_declared=True), self._hiding([slug], is_of_listed and not in_format))
 

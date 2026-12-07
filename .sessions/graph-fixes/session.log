@@ -25963,3 +25963,56 @@ n_session
 2026-12-07T17:05:52Z tool story-map.open_in_session
 2026-12-07T17:05:54Z tool story-map.open_in_session
 2026-12-07T17:05:56Z tool story-map.open_in_session
+2026-12-07T17:05:58Z tool story-map.open_in_session
+2026-12-07T17:06:00Z error session.guidance_selection_after C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 6140 no-chat
+2026-12-07T17:06:00Z tool story-map.open_in_session
+2026-12-07T17:06:02Z error session.guidance_selection_after C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 6188 no-chat
+2026-12-07T17:06:04Z tool prompt-queue.show 4bb1f3a8-a5b6-47df-9646-4cf9c0eda1b9 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\4bb1f3a8-a5b6-47df-9646-4cf9c0eda1b9.jsonl 1-267
+2026-12-07T17:06:04Z error session.guidance_selection_after C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 6261 no-chat
+2026-12-07T17:06:07Z error session.guidance_selection_after C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 6334 no-chat
+2026-12-07T17:06:09Z error session.guidance_selection_after C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 6407 no-chat
+2026-12-07T17:06:11Z error session.guidance_selection_after C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 6480 no-chat
+2026-12-07T17:06:13Z error session.guidance_selection_after C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 6553 no-chat
+2026-12-07T17:06:15Z error session.guidance_selection_after C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 6626 no-chat
+2026-12-07T17:06:17Z error session.guidance_selection_after C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 6699 no-chat
+2026-12-07T17:06:19Z error session.guidance_selection_after C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 6772 no-chat
+2026-12-07T17:06:21Z error session.guidance_selection_after C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 6845 no-chat
+2026-12-07T17:06:23Z error session.guidance_selection_after C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 6918 no-chat
+2026-12-07T17:06:25Z error session.guidance_selection_after C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 6991 no-chat
+2026-12-07T17:06:27Z error session.guidance_selection_after C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 7064 no-chat
+2026-12-07T17:06:28Z tool prompt-queue.show 4bb1f3a8-a5b6-47df-9646-4cf9c0eda1b9 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\4bb1f3a8-a5b6-47df-9646-4cf9c0eda1b9.jsonl 1-274
+2026-12-07T17:06:29Z error session.guidance_selection_after C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 7137 no-chat
+2026-12-07T17:06:31Z error session.guidance_selection_after C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 7210 no-chat
+2026-12-07T17:06:33Z error session.guidance_selection_after C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 7283 no-chat
+2026-12-07T17:06:35Z error session.guidance_selection_after C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 7356 no-chat
+2026-12-07T17:06:37Z error session.guidance_selection_after C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 7429 no-chat
+2026-12-07T17:06:38Z tool story-map.open_in_session
+2026-12-07T17:06:39Z error session.guidance_selection_after C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 7502 no-chat
+2026-12-07T17:06:42Z tool story-map.open_in_session
+2026-12-07T17:06:46Z tool story-map.open_in_session
+2026-12-07T17:06:50Z tool story-map.open_in_session
+2026-12-07T17:06:54Z tool story-map.open_in_session
+2026-12-07T17:06:58Z tool story-map.open_in_session
+2026-12-07T17:07:02Z tool story-map.open_in_session
+2026-12-07T17:07:06Z tool story-map.open_in_session
+2026-12-07T17:07:13Z tool story-map.open_in_session
+2026-12-07T17:07:19Z tool story-map.open_in_session
+2026-12-07T17:07:24Z tool story-map.open_in_session
+2026-12-07T17:07:28Z tool story-map.open_in_session
+2026-12-07T17:07:32Z tool story-map.open_in_session
+2026-12-07T17:07:36Z tool story-map.open_in_session
+2026-12-07T17:07:40Z tool story-map.open_in_session
+2026-12-07T17:07:44Z tool story-map.open_in_session
+2026-12-07T17:07:50Z tool story-map.open_in_session
+2026-12-07T17:07:56Z tool story-map.open_in_session
+2026-12-07T17:08:02Z tool story-map.open_in_session
+2026-12-07T17:08:06Z tool story-map.open_in_session
+2026-12-07T17:08:10Z tool story-map.open_in_session
+2026-12-07T17:08:14Z tool story-map.open_in_session
+2026-12-07T17:08:18Z tool story-map.open_in_session
+2026-12-07T17:08:24Z tool story-map.open_in_session
+2026-12-07T17:08:29Z tool app.open 4bb1f3a8-a5b6-47df-9646-4cf9c0eda1b9 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\4bb1f3a8-a5b6-47df-9646-4cf9c0eda1b9.jsonl 1-337
+2026-12-07T17:08:30Z tool story-map.open_in_session
+2026-12-07T17:08:34Z graph rebuilt the whole graph: 704 of the 2546 files the graph reads changed, more than a quarter of them no-chat
+2026-12-07T17:13:57Z tool prompt-queue.switch_on c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-19130
+2026-12-07T17:14:02Z tool prompt-queue.switch_off c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-19143

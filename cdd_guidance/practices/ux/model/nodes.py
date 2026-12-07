@@ -21,29 +21,45 @@ from .ux_node import UxNode
 
 
 @dataclass(frozen=True)
-class StoryStep:
-    """A story step a control runs in the mockup: its kind (given, when, then) and the step text Stories wrote."""
+class StoryStep:  # id:cl-x9hceh
+    """A story step a control runs in the mockup: its kind (given, when, then), the step text Stories wrote, and the step
+    itself (``step``), a markdown link whose text is the step's key and whose target names the step as a screen's step
+    link does: the step's own identity, ``#st-k2p9x4``, or its scenario's heading or identity with the step's place,
+    ``#sc-4r82ex/step-2``. The graph follows ``step`` to the Stories step. The Story Demo runs the step by identity
+    (*run_target*), the identity the story map gives each running step, never by its kind and words."""
 
     kind: str = ""
     label: str = ""
+    step: str = ""
 
     @classmethod
     def from_value(cls, step: "StoryStep | Mapping[str, Any]") -> "StoryStep":
-        """A step from a file's ``{kind, label}`` object, or the step itself."""
+        """A step from a file's ``{kind, label, step}`` object, or the step itself."""
         if isinstance(step, StoryStep):
             return step
-        return cls(str(step.get("kind", "") or ""), str(step.get("label", "") or ""))
+        return cls(str(step.get("kind", "") or ""), str(step.get("label", "") or ""), str(step.get("step", "") or ""))
 
     @classmethod
     def from_values(cls, steps: Iterable["StoryStep | Mapping[str, Any]"] | None) -> List["StoryStep"]:
         """Each step a file lists, in its order; none for a file that lists none."""
         return [cls.from_value(step) for step in steps or ()]
 
+    @property
+    def run_target(self) -> str:
+        """The step as the Story Demo names it: its own identity, or its scenario's identity and its place there,
+        ``sc-4r82ex/step-2``; empty for a step named through a file's heading, which no running step carries."""
+        return StoryLink.from_shown("Step", self.step).identity_target if self.step else ""
+
     def as_dict(self) -> dict:
-        return {"kind": self.kind, "label": self.label}
+        """The step as a UX file writes it; ``step`` only when it names one."""
+        return {"kind": self.kind, "label": self.label, **({"step": self.step} if self.step else {})}
+
+    def as_run(self) -> dict:
+        """The step as the Story Demo runner reads it from the mockup: its kind, words, and run target."""
+        return {"kind": self.kind, "label": self.label, "step": self.run_target}
 
 
-class Interaction(UxNode):
+class Interaction(UxNode):  # id:cl-qnlgac
     """What a control does when it is triggered: the trigger, its effect, and the screen it goes to. Each is set on
     the interaction once it is made."""
 
@@ -87,18 +103,22 @@ class ServesStories(UxNode):
         self.served = Served(self)
 
     def show_story(self, story: Node | str) -> None:
-        """A story this node serves: the Story, or its name."""
+        """A story this node serves: the Story, or the link a format writes to it, ``[Story](file#heading)`` or
+        ``[Story](#identity)``."""
         self.show("Story", story)
 
     def show_scenario(self, scenario: Node | str) -> None:
-        """A scenario this node serves: the Scenario, or its key ``Story › Scenario``."""
+        """A scenario this node serves: the Scenario, or the link a format writes to it, ``[Story › Scenario](file#heading)``
+        or ``[Story › Scenario](#identity)``."""
         self.show("Scenario", scenario)
 
     def show_step(self, step: Node | str, state: Optional[Mapping[str, Any]] = None,
                   example_states: Optional[Mapping[str, Mapping[str, Any]]] = None) -> None:
-        """A step this node serves: the Step, or its key ``Story › Scenario › Step``, with the state the node is in for
+        """A step this node serves: the Step, or the link a format writes to it, ``[Story › Scenario › Step]`` to
+        the step's own ``(#identity)``, or to its scenario's ``(file#heading)`` or ``(#identity)`` with its place
+        there, ``/step-2``, with the state the node is in for
         the step group that ends on it, when it keeps one, and the state of each example row of an outline that keeps
-        its own, by the row's name."""
+        its own, by the row's node id."""
         self.show("Step", step, state, example_states)
 
     @property
@@ -179,18 +199,20 @@ class ServesStories(UxNode):
         return [link.written for link in self.links_of(kind)]
 
 
-class Control(ServesStories):
-    """A control on a region: its type, the label it shows, the field it shows the value of, and the stories,
-    scenarios, and steps it serves. Each is set on the control once it is made."""
+class Control(ServesStories):  # id:cl-6or6pn
+    """A control on a region: its type, the label it shows, the field it shows the value of (*bound_field*, the
+    expose() path the Story Demo reads), the domain property that value is (*bound_property*, a link to its class's
+    heading whose term is the property's name), and the stories, scenarios, and steps it serves. Each is set on the control once it is made."""
 
     _semantic_type_name = "Control"
-    graph_facts = ("control_type", "label", "bound_field", "states", "story_keys", "scenario_keys", "step_keys", "step_states")
+    graph_facts = ("control_type", "label", "bound_field", "bound_property", "states", "story_keys", "scenario_keys", "step_keys", "step_states")
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         super().__init__(name, sequential_order, graph)
         self.control_type = ""
         self._label = ""
         self.bound_field = ""
+        self.bound_property = ""
         self.states: List[str] = []
         self.interactions = ModelChildren(self, "interactions")
 
@@ -208,7 +230,7 @@ class Control(ServesStories):
         self._renumber(self.interactions)
 
 
-class StoryDemoControl(Control):
+class StoryDemoControl(Control):  # id:cl-4zphxd
     """A control that runs story steps in the Story Demo's Play and Interactive modes.
 
     Interactive extras (domain-agnostic, not catalog or cart specific):
@@ -218,7 +240,7 @@ class StoryDemoControl(Control):
     """
 
     _semantic_type_name = "StoryDemoControl"
-    graph_facts = (*Control.graph_facts, "story_step_labels", "set_input", "item_value", "item_label")
+    graph_facts = (*Control.graph_facts, "story_step_links", "set_input", "item_value", "item_label")
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None) -> None:
         super().__init__(name, sequential_order, graph)
@@ -229,9 +251,9 @@ class StoryDemoControl(Control):
         self.item_label = ""
 
     @property
-    def story_step_labels(self) -> List[str]:
-        """The text of each story step this control runs, as Stories wrote it."""
-        return [step.label for step in self.story_steps]
+    def story_step_links(self) -> List[str]:
+        """Each story step this control runs, as its file writes it (``StoryStep.step``), for the graph to follow."""
+        return [step.step for step in self.story_steps if step.step]
 
     def take_story_fields(self, source: "StoryDemoControl") -> None:
         """Run the steps source runs, fill the input it fills, and show its items the way it does."""
@@ -242,7 +264,7 @@ class StoryDemoControl(Control):
         self.item_label = source.item_label
 
 
-class Region(UxNode):
+class Region(UxNode):  # id:cl-43pnvt
     _semantic_type_name = "Region"
     graph_facts = ("area",)
 
@@ -256,7 +278,7 @@ class Region(UxNode):
         self._renumber(self.controls)
 
 
-class Screen(ServesStories):
+class Screen(ServesStories):  # id:cl-wa24zl
     """One screen of the map, with the stories, scenarios, and steps it serves."""
 
     _semantic_type_name = "Screen"
@@ -318,20 +340,20 @@ class Screen(ServesStories):
 
 
 def screen_reference(screen: Optional[Node]) -> Optional[dict[str, str]]:
-    """How a record names a screen it links to, the Screen or its node on the graph: by its identity, or by its name
-    while it carries none; none for no screen."""
+    """How a record names a screen it links to, the Screen or its node on the graph: by its identity, the one way a link
+    reaches a screen; none for no screen."""
     if screen is None:
         return None
-    return {"identity": screen.identity} if screen.identity else {"name": screen.name}
+    return {"identity": screen.identity}
 
 
-class UxComponent(UxNode):
+class UxComponent(UxNode):  # id:cl-sy1jrg
     """A structural peer of the screens on the map: a transition, a content type, or a nav component."""
 
     _semantic_type_name = "UxComponent"
 
 
-class Transition(UxComponent):
+class Transition(UxComponent):  # id:cl-hitkh6
     _semantic_type_name = "Transition"
     graph_facts = ("trigger", "nav_type")
 
@@ -379,7 +401,7 @@ class Transition(UxComponent):
         self._trigger = trigger
 
 
-class ContentType(UxComponent):
+class ContentType(UxComponent):  # id:cl-gfs6k7
     _semantic_type_name = "ContentType"
     graph_facts = ("hierarchy", "key_actions")
 
@@ -389,7 +411,7 @@ class ContentType(UxComponent):
         self.key_actions: List[str] = []
 
 
-class NavComponent(UxComponent):
+class NavComponent(UxComponent):  # id:cl-a80413
     _semantic_type_name = "NavComponent"
     graph_facts = ("ux_type",)
 
@@ -399,7 +421,7 @@ class NavComponent(UxComponent):
         self.destinations: List[Screen] = []
 
 
-class UxContext(UxNode):
+class UxContext(UxNode):  # id:cl-5xyjnm
     """Optional notes - invariants / thinking not on screens."""
 
     _semantic_type_name = "UxContext"

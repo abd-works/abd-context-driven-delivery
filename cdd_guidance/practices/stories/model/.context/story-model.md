@@ -17,7 +17,7 @@ drawio = DrawIOStoryMap().render(story_map)
 
 These dependencies are owned by the modules named; this model only uses them. Each node writes itself onto the stories practice graph (`StoryMap.record`, through a *StoryRecording*); cross-practice links from steps and examples to Clean Engineering nodes are recorded there.
 
-## StoryNode : ModelNode
+## StoryNode : ModelNode <!-- id:cl-xeda9l -->
 
 Every epic, increment, story, background, scenario, step, and example. It keeps the facts story-map graph rules read (*NameFacts*) as its own facts, which the graph saves with it.
 
@@ -59,7 +59,7 @@ Every epic, increment, story, background, scenario, step, and example. It keeps 
 	-> ModelNode.remove()
 ---<<edits through>>--> ModelNode
 
-## NameFacts
+## NameFacts <!-- id:cl-wqpjbh -->
 
 What a story node's name, file and children say about it, as the story map's rules read them. The node keeps its facts as its own, so the graph saves them with it.
 
@@ -83,7 +83,7 @@ What a story node's name, file and children say about it, as the story map's rul
 + judge(generic_handler: bool = False, near_duplicate: bool = False, shared_verb: str = ""): None
 	// keeps what the node judges from its name and its place in the map
 
-## StoryMap : StoryNode
+## StoryMap : StoryNode <!-- id:cl-b3746t -->
 
 + StoryMap(graph: Graph | None = None)
 ------
@@ -117,7 +117,7 @@ What a story node's name, file and children say about it, as the story map's rul
 + clone(): StoryMap
 	// from blank(), each epic and increment a clone keeping its own class
 
-## Descendants
+## Descendants <!-- id:cl-zm6j25 -->
 
 The epics and stories under an epic or a story map, at any depth, in map order.
 
@@ -135,7 +135,7 @@ The epics and stories under an epic or a story map, at any depth, in map order.
 + node_at(path: str): StoryNode
 	// the node a tool's path names below its holder; StoryNodeNotFound for one it does not hold
 
-## StoryTestScenarios
+## StoryTestScenarios <!-- id:cl-nvhu6l -->
 
 The scenarios a story map's stories take from the story tests that specify them: every Story of a story test's story's name takes them.
 
@@ -153,11 +153,11 @@ Where a story map was opened in a session: its file, the session's stories, and 
 
 Being replaced (card d18804959547, `.sessions/graph-fixes/story-ui-edit-strategy.md`): today `save()` and its `save_*` variants render the whole map over its files (*StoryMapAsRead*), read them back with every related file, run the rules, and refuse the edit when the graph does not read it back. Each edit kind moves onto its node in turn, and `save()`, *NodeChanges*, *MovedLines* and *MovedInGraph* go once the last has.
 
-## StoryMapAsRead
+## StoryMapAsRead <!-- id:cl-vriz4k -->
 
 The map a Stories file was read as, in its format's classes, made to say what the map the knowledge graph built of the file says once edited: each edited part is matched to the part read as it by identity, else name, else its place among the parts the edit renamed; a matched part takes what the edited one says and keeps its read lines (a scenarios document's lines, an outline's, a thin slice's increments), an unmatched one is copied in, and a read part the edited map no longer holds is dropped.
 
-## GraphStoryMap
+## GraphStoryMap <!-- id:cl-vfvcg6 -->
 
 Being replaced as the map a tool edits (card d18804959547): it makes a detached copy of each epic and story, which a tool's edit cannot reach the graph through. The map a tool edits is loaded on the graph instead, each node the graph's own, of the classes of the format its file is written in; GraphStoryMap stays for what only reads, such as a render.
 
@@ -171,7 +171,7 @@ The story map Stories files hold, made from the knowledge graph's Stories nodes 
 + on_their_map(): StoryMap
 	// the stories the files write, each under every epic above it up to the map's own epics, as a render from story tests in code or of scenarios files to code draws them, naming each story test's folders for its epic and sub-epic
 
-## GraphStoryParts
+## GraphStoryParts <!-- id:cl-i7l1l3 -->
 
 The parts of a story map a view of the knowledge graph's Stories nodes shows, made in one format's classes, each saying what its own node's facts say, and the node each was made from. *GraphStoryMap* and the UX practice's *StoryCanvasGraph* both make their scenarios, backgrounds, steps and example rows here, so a part shown in the Story UI and drawn on the canvas is made one way.
 
@@ -185,7 +185,7 @@ The parts of a story map a view of the knowledge graph's Stories nodes shows, ma
 	// with its steps, each step's keyword, chained steps and realization, and its outline's own example rows from their saved `row`
 + background(node: Node): Background
 
-## TestRuns
+## TestRuns <!-- id:cl-6bfxn0 -->
 
 The end-to-end test runs of the stories, read into the knowledge graph only when a view asks (`GraphPractices.load_on_demand`), never by a load or a save: each run a *TestRun* node, from the folder `.sessions/<release>/e2e-test-results/<epic>/<sub-epic>/<run>/` that holds its `results.json`, holding a *TestResult* node for each step entry it recorded (`results` edges). A result is linked `tested` to the step it ran, the step whose identity the entry keeps or else the step written at the place it ran from, and names by identity that step and its scenario, story, sub-epic and epic; it carries the step's screen, so no screenshot is put on a story or step node. A run says its release, its sub-epic's folder, its report and whether it is the run its sub-epic accepted (`baseline.json`).
 
@@ -194,7 +194,7 @@ The end-to-end test runs of the stories, read into the knowledge graph only when
 + read(): list[Node]
 	// every run under the reading's source root, in place of those read before; TestRunUnreadable for a results.json that is not a list of step entries
 
-## Epic : StoryNode
+## Epic : StoryNode <!-- id:cl-6pnh6o -->
 
 + Epic(name: str, sequential_order: int = 0)
 ------
@@ -225,7 +225,7 @@ The end-to-end test runs of the stories, read into the knowledge graph only when
 	// tool: this epic, with everything under it, the last sub-epic of parent; refused when parent is under it
 	-> parent.add_sub_epic(self)
 
-## CodeHeld : StoryNode
+## CodeHeld : StoryNode <!-- id:cl-6zm7km -->
 
 The code a node was read with in a language: the block it was written as (`written`), the story file a story was read with (`file_written`), and the code its scenarios or steps share (`setup`). Epic, Story, Background, Scenario, and Step extend it; an Example and an Increment are written with no code of their own.
 
@@ -248,7 +248,7 @@ How many story columns an epic spans on a drawn map, and how deep its sub-epics 
 + diagram_span(): int
 + tree_depth(): int
 
-## Increment : StoryNode
+## Increment : StoryNode <!-- id:cl-be6xl2 -->
 
 + Increment(name: str, sequential_order: int = 0, stories: list[Story] | None = None)
 ------
@@ -261,7 +261,7 @@ How many story columns an epic spans on a drawn map, and how deep its sub-epics 
 ----
 + clone(): Increment
 
-## Story : StoryNode
+## Story : StoryNode <!-- id:cl-ul6mzu -->
 
 + Story(name: str, sequential_order: int = 0, story_type: StoryType = StoryType.USER)
 ------
@@ -296,7 +296,7 @@ How many story columns an epic spans on a drawn map, and how deep its sub-epics 
 	// last among its scenarios
 	-> ModelNode.add(scenario, "decomposedInto")
 
-## StoryType
+## StoryType <!-- id:cl-kyobp4 -->
 
 + USER = "user"
 + SYSTEM = "system"
@@ -307,7 +307,7 @@ How many story columns an epic spans on a drawn map, and how deep its sub-epics 
 ----
 + from_mark(kind: str | None): StoryType
 
-## Background : StoryNode
+## Background : StoryNode <!-- id:cl-ezaf3x -->
 
 + Background(name: str = "background", sequential_order: int = 1)
 ------
@@ -318,7 +318,7 @@ How many story columns an epic spans on a drawn map, and how deep its sub-epics 
 ----
 + clone(): Background
 
-## Scenario : StoryNode
+## Scenario : StoryNode <!-- id:cl-38hpjs -->
 
 + Scenario(name: str = "", sequential_order: int = 0)
 	// its story is its parent; a scenarios file links a scenario to its story only by the name its section is headed with
@@ -344,7 +344,7 @@ How many story columns an epic spans on a drawn map, and how deep its sub-epics 
 	// after the last step of its type, so a Given never follows a When
 	-> ModelNode.add(step, "decomposedInto", <the first step of a later type>)
 
-## Step : StoryNode
+## Step : StoryNode <!-- id:cl-minexu -->
 
 + Step(text: str, step_type: StepType | None = None, sequential_order: int = 0)
 	// what a format reads beyond that — its keyword, concepts, values, actor, and source — is set on the step afterwards
@@ -374,13 +374,13 @@ How many story columns an epic spans on a drawn map, and how deep its sub-epics 
 	// an And or But line chained onto this step, of its type
 + clone(): Step
 
-## StepType
+## StepType <!-- id:cl-3ksxht -->
 
 + GIVEN = "given"
 + WHEN = "when"
 + THEN = "then"
 
-## Example : StoryNode
+## Example : StoryNode <!-- id:cl-s6hap2 -->
 
 + Example(name: str, example_value: ExampleValue = None)
 	// its scope is set by the Examples that holds it
@@ -397,7 +397,7 @@ How many story columns an epic spans on a drawn map, and how deep its sub-epics 
 + cells(): dict
 + clone(): Example
 
-## Examples : dict
+## Examples : dict <!-- id:cl-8s08ju -->
 
 Example name to value, for one scope.
 
@@ -416,7 +416,7 @@ Where a node sits is the graph's *Source* (`harness/graph/graph.py`): its `file`
 
 Each format class below is a *StoryMap* subclass. Its node subclasses (`MarkdownEpic`, `DrawIOStory`, …) set the node classes `copy_of(source)` copies into; a format overrides only what it reads or writes differently.
 
-## SketchStoryMap : StoryMap
+## SketchStoryMap : StoryMap <!-- id:cl-h4114m -->
 
 The `sketch` format: the stories section of an integrated sketch. Nodes: SketchEpic, SketchStory, SketchScenario, SketchBackground, and SketchStep, which write their own sketch lines (`sketch_lines`) and read the lines nested under their own (`read_lines`, from the *SketchLines* that `SketchLines.from_raw(raws)` reads: each entry `under()` gives is the line naming a node, `text`, then the lines `nested` under it).
 
@@ -433,7 +433,7 @@ The `sketch` format: the stories section of an integrated sketch. Nodes: SketchE
 + save(): str
 	-> SketchEpic.sketch_lines
 
-## MarkdownStoryMap : StoryMap
+## MarkdownStoryMap : StoryMap <!-- id:cl-svu2gx -->
 
 The `markdown` format: `story-map.md`, the scenario files beside it, and the increments file. Nodes: MarkdownEpic, MarkdownStory, MarkdownIncrement, MarkdownScenario, MarkdownStep. The text is read by a reading made for each read, which keeps where the read is so no node or format holds it: *HeadingMapReading* or *OutlineMapReading* (`map_reading.py`, chosen by `read_map`, sharing *MapReading*'s epic and sub-epic placement) for a story map, and *ScenarioFileReading* (`scenario_file.py`, holding the parts in `scenario_parts.py`: a *BackgroundReading*, an *ExamplesTable*, and a *RealizationFence*, taking each step line onto its scenario or background) for a scenarios file; a scenarios document becomes a map through *MarkdownStoryMap*'s parse, and writes itself back through its *ReadScenarioDocument* (`read_lines.py`): each line it was read with is a *ReadLine* that writes itself as the model now stands, a *KeptLine* as written, a *HeadingLine* (the node, what it said, the line) its node writes back as read or anew, the *StepLines* of one owner, an *ExampleLine*, and the *HeldLines* of a scenario or story held in place; a section's step lines are written by one *SectionSteps*, whose owner's last line writes every step still pending. `markup.py` holds MarkdownStep (whose `read_from(line)` keeps its line and the concepts, values and actor its markup names), `step_prose`, and how a name loses its links and emphasis.
 
@@ -459,7 +459,7 @@ How markdown writes one node's lines, which its *ModelNode* edits write through 
 	// MarkdownStep: its one step line, keyword and text
 	// a move writes the node's block with each heading raised or lowered to its new level; a removal takes the block out
 
-## JsonStoryMap : StoryMap
+## JsonStoryMap : StoryMap <!-- id:cl-47ldde -->
 
 The `json` format. Nodes: JsonEpic, JsonStory, JsonIncrement, JsonScenario, JsonBackground, JsonStep; each reads its own record (`from_record`) and writes it (`as_record`).
 
@@ -474,7 +474,7 @@ The `json` format. Nodes: JsonEpic, JsonStory, JsonIncrement, JsonScenario, Json
 + save(): str
 	// this map as story-graph.json text
 
-## DiagramStoryMap : StoryMap
+## DiagramStoryMap : StoryMap <!-- id:cl-ri1kuh -->
 
 The layout shared by the diagram formats. Nodes: DiagramEpic, DiagramStory, DiagramIncrement, each also a *DiagramStoryNode*.
 
@@ -485,7 +485,7 @@ The layout shared by the diagram formats. Nodes: DiagramEpic, DiagramStory, Diag
 + place_cells(cells: list[DiagramStoryCell]): list[DiagramStoryCell]
 	// reads the epics and stories by where their cells sit: the one reading draw.io, the whiteboard, and Miro share
 
-## ThinSliceLayout
+## ThinSliceLayout <!-- id:cl-484j7b -->
 
 A map's increments laid out as a thin slice, the one layout the drawn formats draw (draw.io's page and the whiteboard):
 a column for each sub-epic, or epic with none, each as wide as the most stories any increment puts in it, and a lane
@@ -504,7 +504,7 @@ for each increment. Each format draws it on its own *ThinSliceSurface* (epic_hea
 + draw_on(surface: ThinSliceSurface): None
 	// each epic's header, then its sub-epics', column by column, then each lane
 
-## DiagramStoryNode
+## DiagramStoryNode <!-- id:cl-v9e4bh -->
 
 + first_x, epic_spacing, story_pitch: int
 	// how a format lays out its epics: where the first starts, the space between two, and how far each story an epic holds itself pushes its sub-epics; the base diagram gives 0 for each
@@ -514,7 +514,7 @@ for each increment. Each format draws it on its own *ThinSliceSurface* (epic_hea
 + width: int
 + height: int
 
-## DrawIOStoryMap : DiagramStoryMap
+## DrawIOStoryMap : DiagramStoryMap <!-- id:cl-hg3nuy -->
 
 The `drawio` format. Nodes: DrawIOEpic, DrawIOStory, DrawIOIncrement.
 
@@ -525,7 +525,7 @@ The `drawio` format. Nodes: DrawIOEpic, DrawIOStory, DrawIOIncrement.
 	// in a workspace folder, each cell links to its story-map.md entry
 + save(): str
 
-## MiroStoryMap : DiagramStoryMap
+## MiroStoryMap : DiagramStoryMap <!-- id:cl-cblma8 -->
 
 The `miro` format: a canvas-composer SVG, with increments as a thin-slice table. Nodes: MiroEpic, MiroStory, MiroIncrement.
 
@@ -536,7 +536,7 @@ The `miro` format: a canvas-composer SVG, with increments as a thin-slice table.
 	-> save
 + save(): str
 
-## CodeStoryMap : StoryMap
+## CodeStoryMap : StoryMap <!-- id:cl-a8tv82 -->
 
 A story map written as test code: a folder for each epic and sub-epic, and one file for each story in a folder of the story's own, as the acceptance tests fidelity declares them; the stories read together from one file go back to it together. Nodes: CodeEpic, CodeStory, CodeScenario, CodeIncrement, each also a *CodeStoryNode* (`slug`, `snake`, `pascal`, `camel`). The model keeps the layout of the story files and the code a render adopts; how its language writes a story file is the *StoryWriting* it holds (`writing`), beside the reader of its story files (`story_file`).
 
@@ -574,7 +574,7 @@ A story map written as test code: a folder for each epic and sub-epic, and one f
 + read_from_code: bool
 	// property: some sub-epic or story in this tree was read from a file in this language
 
-## StoryWriting
+## StoryWriting <!-- id:cl-vle54l -->
 
 How one language writes stories (`story_writing.py`): the one generic render, which writes a node read in this language and unchanged exactly as read, and the spelling the language gives as data (file name template, indents, the lines a story or scenario with nothing in it holds, the templates that open and close a scenario, a step, and an And step, the verbs, whether a repeated phase chains) or, where a template cannot say it, as its own operation. *PythonStoryWriting*, *BraceStoryWriting* (with *TypeScriptStoryWriting* and *JavaScriptStoryWriting*, which differ only in `story_test_import`), and *JavaStoryWriting* (doc comments, no code) are the languages.
 
@@ -588,7 +588,7 @@ How one language writes stories (`story_writing.py`): the one generic render, wh
 + file_header, story_open, story_background_lines, scenario_background_lines
 	// the parts a language spells as its own operation, with the protected `_step_lines(clause: StepClause, indent)`, `_clauses(steps)` and `_quoted(text)` it spells them with
 
-## StorySyntax
+## StorySyntax <!-- id:cl-iaqpoj -->
 
 How one language's story files write stories, scenarios and steps (`code_story_map.py`): the patterns a story test is read by. *BraceSyntax*, *PythonSyntax* and *JavaSyntax* are the languages; a language's story and scenario classes hold the one syntax (`syntax`).
 
@@ -602,17 +602,17 @@ How one language's story files write stories, scenarios and steps (`code_story_m
 + story_texts(content): list[str]
 	// the text of each story in one file
 
-## CodeStoryMapError : Exception
+## CodeStoryMapError : Exception <!-- id:cl-vc0js2 -->
 
-## PythonStoryMap : CodeStoryMap
+## PythonStoryMap : CodeStoryMap <!-- id:cl-jmtxle -->
 
 The `python` format: Mamba story tests. Nodes: PythonEpic, PythonStory, PythonScenario. Its blocks are found by *PythonStoryFile*.
 
-## BraceStoryMap : CodeStoryMap
+## BraceStoryMap : CodeStoryMap <!-- id:cl-6rqjzx -->
 
 The model TypeScript and JavaScript share; they write with a *BraceStoryWriting*. Nodes: BraceStory, BraceScenario. Its blocks are found by *BraceStoryFile*.
 
-## ReshapedStoryFile
+## ReshapedStoryFile <!-- id:cl-5x3ogq -->
 
 The scenarios a render brings, written onto the story file already there (`CodeStoryMap.reshape(rendered, existing)`, which the Render action asks of a format's adapter). The file is edited where it stands, matched story to story, scenario to scenario and step to step by their words: a member both hold stays as the file has it; one only the render holds is written in empty; one only the file holds stays with its code under a line saying it is no longer in the model. Only lines are added, so the same scenarios written onto the result change nothing. A file the language finds no story block in, such as a step library, is left as it is.
 
@@ -620,7 +620,7 @@ The scenarios a render brings, written onto the story file already there (`CodeS
 + reshaped(): Reshaped
 	// the text to save, the members kept and the members added, each named story.scenario.step
 
-## ScriptStoryMap : BraceStoryMap
+## ScriptStoryMap : BraceStoryMap <!-- id:cl-wzrsou -->
 
 The story tree of a script language, TypeScript or JavaScript, which hold the same story files: a story test (`_story.test`), a shared story file (`.story.shared`), a screen spec (`.story.ui.spec`, read by *ScreenSpecFile* as one story for each `test.describe`), and the step library every story file imports. Nodes: ScriptStory. A language names its extension, its code language, its step library seed, and how a story file imports the step library.
 
@@ -634,15 +634,15 @@ The story tree of a script language, TypeScript or JavaScript, which hold the sa
 + seed_file: Path
 	// the step library a new tree in this language is seeded with
 
-## TypeScriptStoryMap : ScriptStoryMap
+## TypeScriptStoryMap : ScriptStoryMap <!-- id:cl-id2xss -->
 
 The `typescript` format. Nodes: TypeScriptEpic, TypeScriptStory, TypeScriptScenario. A story file imports the step library by its path from the workspace root.
 
-## JavaScriptStoryMap : ScriptStoryMap
+## JavaScriptStoryMap : ScriptStoryMap <!-- id:cl-cqgh0g -->
 
 The `javascript` format. Nodes: JavaScriptEpic, JavaScriptStory, JavaScriptScenario. A story file imports the step library by the path from its own folder, with the file's extension.
 
-## CodeStory : Story, CodeStoryNode
+## CodeStory : Story, CodeStoryNode <!-- id:cl-kmahgx -->
 
 A story read from a story file. Each language gives its patterns (`_NAME`, `_STORY_START`, `_STORY_MARK`); reading is one way for every language.
 
@@ -657,7 +657,7 @@ A story read from a story file. Each language gives its patterns (`_NAME`, `_STO
 	// this story's own code from the block it was written as: background step bodies, setup, written, then each scenario's from its block, in order
 	-> CodeScenario.read_code(block, lead)
 
-## CodeScenario : Scenario, CodeStoryNode
+## CodeScenario : Scenario, CodeStoryNode <!-- id:cl-buygll -->
 
 ----
 + scenario_blocks(content: str): list[tuple]
@@ -670,7 +670,7 @@ A story read from a story file. Each language gives its patterns (`_NAME`, `_STO
 	// background and step bodies, setup, and written from the scenario's own block
 	-> Step.read_code(block)
 
-## StoryFile
+## StoryFile <!-- id:cl-m31q9u -->
 
 One story file in code, read once into its stories and the file's own code around them; no story is matched to a block by its name. Its model picks its kind once (`CodeStoryMap.story_file`). This kind reads the stories from the text alone, as a language that reads no blocks does.
 
@@ -684,7 +684,7 @@ One story file in code, read once into its stories and the file's own code aroun
 + read_text(): list[CodeStory]
 	// the named fallback: the stories the text writes, read with *StorySyntax*
 
-## BlockStoryFile : StoryFile
+## BlockStoryFile : StoryFile <!-- id:cl-ryaqf8 -->
 
 A story file whose language finds its blocks: each story is made from its block and placed on its lines, and the file's own code above, between, and below them is kept. A file whose blocks cannot be read (a Python story test that does not parse) falls back to `read_text`. *PythonStoryFile* and *BraceStoryFile* are its kinds; *ScreenSpecFile* and *SharedStoryFile* are kinds of *StoryFile* that read their own shapes.
 
@@ -694,7 +694,7 @@ A story file whose language finds its blocks: each story is made from its block 
 	// the comment lines right above a block, which describe its story
 	-> CodeStory.from_block(block, lead, text)
 
-## StoryBlock
+## StoryBlock <!-- id:cl-nfws3z -->
 
 One block of a story file: a story, background, scenario, or step call, an abstract class *PythonBlock* and *BraceBlock* extend for their language.
 
@@ -707,7 +707,7 @@ One block of a story file: a story, background, scenario, or step call, an abstr
 + scenarios(), backgrounds(scenarios), steps(skip): list[StoryBlock]
 + setup(children): CodeBody
 
-## StoryRecording
+## StoryRecording <!-- id:cl-fzu4qz -->
 
 One writing of a story map onto the practice that holds Stories: the practice and graph it writes to, where each node
 sits in the files the map was read from (its *StorySources*), and how many stories it has announced. Each node's
@@ -726,7 +726,7 @@ sits in the files the map was read from (its *StorySources*), and how many stori
 
 Each node's `record` is handed the node its parent was added as (and the file a background, scenario, or step sits in), not read from `parent`: a story test's scenarios are shared by every Story of that name in a merged map, and an example's graph parent is the scenario that uses it, not its scope (`stories/.context/cdr/0004-a-node-records-under-the-parent-that-walks-it.md`).
 
-## StoryMapLinks
+## StoryMapLinks <!-- id:cl-9tipdq -->
 
 Where each epic, sub-epic and story of a story map drawn in a folder links, written as paths from that folder: the places each part carries from its node in the knowledge graph (*NodeLinks*). A part no node made, such as one of a map read from its file, carries none and is drawn as plain text. It walks no folder and matches no name.
 
@@ -745,7 +745,7 @@ Where each epic, sub-epic and story of a story map drawn in a folder links, writ
 	// the attributes the draw.io editor of VS Code and Cursor opens the target with, at its heading's line
 + relative(path: Path): str
 
-## NodeLinks
+## NodeLinks <!-- id:cl-48gu0j -->
 
 The links an epic or a story's node in the knowledge graph gives the part made of it, carried on the part (`StoryNode.node_links`, copied with it into every format and across to a render's worker process in story-graph.json under `links`). Each place is a *LinkTarget*: the file, its heading's anchor and its line.
 
@@ -756,7 +756,7 @@ The links an epic or a story's node in the knowledge graph gives the part made o
 + screens: tuple[tuple[str, Path], ...]
 	// each screen a story is shown on whose prototype is a file in the folder the graph reads
 
-## GraphStoryLinks
+## GraphStoryLinks <!-- id:cl-wzq093 -->
 
 The *NodeLinks* of the knowledge graph's Stories nodes, each read from the node alone: its `Source`, the headings naming it in markdown scenarios files (`headings_of`), its story tests (`StoryTree.story_tests`) and its `shownOn` edges. A markdown file's headings are read once, for the anchors GitHub gives them.
 

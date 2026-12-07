@@ -51,6 +51,15 @@ Observed (`class_cards_spec.py`). Defect widget-7: the card showed `**Cart** «A
 *Then* the card's title reads Cart «Aggregate Root» <!-- id:st-w98h67 -->  
   *And* its lines read Cart and Lines. as plain words <!-- id:st-h4etog -->
 
+#### Scenario: A step's term opens the class its own link names
+
+Observed (`class_cards_spec.py`, `read-classes-in-class-boxes.story.ui_e2e_spec.py`). Defect pike-03: a step linking cart to Line opened Cart's box, because more steps link the word to Cart. Decided: a term opens the class its own link edge names, never a class found by its words.
+
+*Given* two steps link the word cart to Cart and a third step links cart to Line  
+*When* the Person opens the term cart in the third step  
+*Then* Line's ++class box++ opens, and no box of Cart  
+  *And* the word cart said in a step without a link is plain words that open no box
+
 ## Story: Open More Class Boxes To The Right <!-- id:st-ahghqt -->
 
 ### Evidence
@@ -73,6 +82,23 @@ Observed (`class_cards_spec.py`). Defect widget-7: the card showed `**Cart** «A
 *When* the Person opens Line inside Cart's box <!-- id:st-yx1zn6 -->  
 *Then* Line's ++class box++ opens to the right of Cart's, as it would from a step <!-- id:st-8pxp9k -->
 
+#### Scenario: A class two associations from the step opens its own box
+
+Found in exploratory testing (pike-01, 2026-12-05): a chain of associated classes stopped after one box.
+
+*Given* Line's ++class box++, opened from Cart's, names Subscription in its model  
+*When* the Person opens Subscription inside Line's box  
+*Then* Subscription's ++class box++ opens to the right of Line's, however many associations it lies from the step
+
+#### Scenario: A box whose class has a long name keeps its close mark in sight
+
+Found in exploratory testing (pike-02, 2026-12-05): a long unbroken class name pushed the × out of the box.
+
+*Given* a class whose name is longer than a ++class box++ is wide  
+*When* the Person opens its box  
+*Then* the box's close mark lies inside the box  
+  *And* the name wraps inside the box, which does not scroll sideways
+
 #### Scenario: The boxes stop at the story explorer's right-hand edge <!-- id:sc-tlvm4i -->
 
 Observed (walked on pml-web's Choose Lines on 2026-11-29: ten boxes, 360px each, in a 1600px explorer).
@@ -80,6 +106,15 @@ Observed (walked on pml-web's Choose Lines on 2026-11-29: ten boxes, 360px each,
 *Given* the ++dock++ holds more ++class boxes++ than its width shows <!-- id:st-u383xw -->  
 *When* the Person opens one more <!-- id:st-5vekwi -->  
 *Then* the boxes scroll inside the ++dock++ and the page stays as wide as the story explorer <!-- id:st-7azh5n -->
+
+#### Scenario: A box opened past the dock's edge scrolls into sight
+
+Found in exploratory testing (pike-04, 2026-12-05): once the dock was full, a new box opened out of sight and the click seemed to do nothing.
+
+*Given* Cart's ++class box++ fills most of the ++dock++  
+*When* the Person opens the term Line in a step  
+*Then* the ++dock++ scrolls to show Line's box  
+  *And* opening Cart again scrolls back to its box, where it is
 
 #### Scenario: A box closes with its × <!-- id:sc-cddbht -->
 
@@ -132,13 +167,31 @@ Observed (walked on pml-web's Choose Lines on 2026-11-29: ten boxes, 360px each,
 | --- | --- | --- | --- |
 | the story Choose Plan | empty cart, one line and two lines | in Choose Plan | Pick a cart |
 | the outline's example two lines | two lines only | for two lines | Pick a cart |
-| the step that says it is no longer an empty cart | empty cart only | in this step | Pick a cart |
+| the step that links Cart before empty cart | empty cart only | in this step | Pick a cart |
 
 #### Scenario: A step that names no example shows its story's, saying so <!-- id:sc-6bk3lr -->
 
 *Given* Choose Plan's first step names no cart example <!-- id:st-whqmz3 -->  
 *When* the Person opens the term Cart in that step <!-- id:st-skwz1u -->  
 *Then* Cart's ++class box++ shows Choose Plan's cart examples, in Choose Plan, since this step names none <!-- id:st-ghjm4k -->
+
+#### Scenario: A row of the class's table that a Then names after its linked term shows in that Then
+
+Found in exploratory testing (pike-06, 2026-12-05): a row of a table whose heading links the class never showed, and a Then showed its Given's row "in this step". Since the 1.3.0 requirement that no link is made by matching words (card b545ee4ea36a), a step names a row only straight after a domain term it links.
+
+*Given* Upgrade Device's device table, whose heading links the class Device, holds old phone and new phone, and its Given writes old phone beside the term device  
+*When* the Person opens the term device in the Then that writes new phone straight after it  
+*Then* Device's ++class box++ shows new phone only, in this step  
+  *And* picking the story shows both old phone and new phone
+  *And* a table whose heading only says Device, with no link, shows in no box
+
+#### Scenario: Reset takes the open class boxes back to the first step
+
+Found in exploratory testing (pike-07, 2026-12-05): after Reset the boxes still said "in this step" for a step no longer on show, with its outline row filter lost.
+
+*Given* Cart's ++class box++ shows the outline Pick a cart's row two lines, in this step  
+*When* the Person presses Reset  
+*Then* Cart's box shows the examples of the first step on show, in Choose Plan, since this step names none
 
 ## Story: Narrow A Class Box's Model To What Was Picked <!-- id:st-5l5vku -->
 
@@ -148,6 +201,7 @@ Observed (walked on pml-web's Choose Lines on 2026-11-29: ten boxes, 360px each,
 |--------|------|
 | the pml-web chat's request (2026-12-01) | a filter toggle: when on, each class box shows only the data and operations the story or step clicked uses; when off, everything |
 | `cdd_guidance/practices/ux/model/claude_design/story_explorer_heavy_spec.py` | the filter on and off (observed) |
+| defect 8b, card 79c88855a67f (2026-12-06) | the 1.3.0 requirement that no link is made by matching names or words: the filter keeps the members the steps in scope invoke or read, the examples in scope read, and those typed by a class a heading of those examples links, from the graph's edges, never a member's name found in a step's words |
 
 #### Scenario: With the filter on, a class box shows only the members the picked step uses <!-- id:sc-eg5902 -->
 
@@ -212,6 +266,15 @@ Observed (walked on pml-web's Choose Lines on 2026-11-29: ten boxes, 360px each,
 *When* the Person drags the box's right-hand edge 140px to the right <!-- id:st-4bxirt -->  
 *Then* Cart's box is 500px wide and the boxes to its right move along <!-- id:st-n10ne1 -->  
   *And* dragging it left stops at 240px <!-- id:st-joctqf -->
+
+#### Scenario: Dragging a class box's edge past the dock stops at the dock's width
+
+Found in exploratory testing (pike-05, 2026-12-05): a box dragged to 3240px in a 1600px dock, its edge out of reach, and kept that width when opened again.
+
+*Given* Cart's ++class box++ is open in the ++dock++  
+*When* the Person drags the box's right-hand edge far past the ++dock++'s right-hand edge  
+*Then* the box is no wider than the ++dock++, its edge in sight  
+  *And* a box closed and opened again comes back 360px wide
 
 ## Story: Read A Class's Model In One Section For Each Concept <!-- id:st-uz3x9i -->
 

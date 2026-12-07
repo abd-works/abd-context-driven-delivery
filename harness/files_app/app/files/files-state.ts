@@ -73,6 +73,9 @@ export type FilesState = {
   filtering: string
   openPath: string
   file: SessionFileData | null
+  // Whether the open file shows its source alone while the session reads its folds from the session's graph, which a
+  // session with no saved graph reads first, minutes on a large repository; the source needs no graph.
+  isReadingFolds: boolean
   // The heading the open file is shown at: the one a link named when the file it opened beside became the open file.
   openAnchor: string
   // The file a link followed from either file opened beside the open file; at most one, so the next link replaces it.
@@ -116,6 +119,7 @@ export const NO_FILES: FilesState = {
   filtering: '',
   openPath: '',
   file: null,
+  isReadingFolds: false,
   openAnchor: '',
   linked: null,
   moreFiles: [],

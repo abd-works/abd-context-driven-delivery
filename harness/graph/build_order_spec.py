@@ -13,6 +13,7 @@ from harness.agent_tools.progress import report_progress
 from harness.graph.graph import Graph
 from harness.graph.graph_build import BuildOrder, BuildStep, BuildTask
 from harness.graph.graph_manifest import GraphManifest
+from harness.graph.load_scope import LoadScope
 from harness.graph.graph_sources import GraphSources
 from harness.graph.saved_graph import SavedGraph, SavedGraphFile
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
@@ -80,3 +81,39 @@ with description("a build order"):
 
             with it("should save the graph with none, so the next check reads the whole graph again"):
                 expect(SavedGraphFile(self.folder, report_progress).read().manifest).to(be_none)
+
+
+def _root_of(graph: Graph):
+    return graph.practices.held["clean_engineering"].reading.in_graph.root
+
+
+with description("a build order to read the working copy"):
+
+    with before.all:
+        self.folder = Path(tempfile.mkdtemp())
+        (self.folder / "src").mkdir()
+        (self.folder / "src" / "cart.py").write_bytes(b"class Cart:\n    def total(self):\n        return 0\n")
+        graph = _graph_on(self.folder)
+        graph.scope = LoadScope(self.folder)
+        order = BuildOrder.from_graph(graph, BuildTask(BuildStep.READ), SavedGraph.from_graph(graph))
+        self.worker_graph = _graph_on(self.folder)
+        self.built = self.worker_graph.build.carry_out(BuildOrder.from_text(order.text))
+        self.server_graph = _graph_on(self.folder)
+        self.server_graph.practices.hold(self.built)
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("carried out by a worker's graph"):
+
+        with it("should answer the classes it read"):
+            names = [node.name for node in self.built.practices["clean_engineering"].nodes]
+            expect("Cart" in names).to(equal(True))
+
+        with it("should place no explorer tree, which only the graph that holds its answer shows"):
+            expect(_root_of(self.worker_graph).children).to(equal([]))
+
+    with context("whose answer the server's graph holds"):
+
+        with it("should place the explorer tree there"):
+            expect(_root_of(self.server_graph).children).not_to(equal([]))

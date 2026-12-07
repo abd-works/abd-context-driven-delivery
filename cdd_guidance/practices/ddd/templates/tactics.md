@@ -51,7 +51,7 @@ Integrations (from bounded-context map — keep on the aggregate):
 
 ```
 Integrations:
-  - → {{Target}} · {{Aggregate}} · {{Entity}}
+  - → [{{Target}} · {{Aggregate}} · {{Entity}}](#{{aggregate heading anchor}})
     pattern: {{ACL | Customer/Supplier | …}}
     crosses: {{what crosses}}
     integration: {{concrete call site}}

@@ -48,10 +48,11 @@ from cdd_guidance.practices.stories.model.reshaped_story_file import ReshapedSto
 from harness.guidance.practice_formats import Reshaped, Written
 from cdd_guidance.practices.stories.model.story_recording import StorySources
 from cdd_guidance.practices.stories.model.story_file import StoryBlock, StoryFile, flat_steps, read_step_code
+from cdd_guidance.practices.stories.model.step_lines import code_words
 from cdd_guidance.practices.stories.model.story_writing import FRONT_MATTER_MARK, NOTES_MARK, OUTLINE_EXAMPLES, SCENARIO_EXAMPLES, StoryFilePlace, StoryWriting, as_read
 
 
-class CodeStoryMapError(Exception):
+class CodeStoryMapError(Exception):  # id:cl-vc0js2
     """Raised when a folder tree is not a valid code story map."""
 
 
@@ -81,7 +82,7 @@ class CodeStoryNode:
         return Name(self.name).title_snake or "unnamed"
 
 
-class StorySyntax:
+class StorySyntax:  # id:cl-iaqpoj
     """How one language's story files write stories, scenarios and steps: the patterns its story tests are read by.
     A language gives its own patterns, and its own reading where a pattern cannot say it; the story and scenario
     classes of the language read their text through the one syntax they hold (``syntax``)."""
@@ -100,6 +101,12 @@ class StorySyntax:
     story_mark: re.Pattern = re.compile(r"Story:")
     # The story's name as a story file writes it, in the group `name`.
     story_name_pattern: re.Pattern = re.compile(r"Story:\s*(?P<name>.+)")
+    # The extension of the language's files, which says how its comments and strings are written.
+    suffix = ".ts"
+
+    def names_read(self, body: str) -> set:
+        """The identifiers a body of this language reads as code: never a word of a comment or a string."""
+        return code_words(body, self.suffix)
 
     def steps_in(self, body: str) -> List[Step]:
         """The steps the step calls in a body of this language make."""
@@ -194,18 +201,20 @@ class StorySyntax:
         return "".join(pieces)
 
 
-class CodeScenario(Scenario, CodeStoryNode):
+class CodeScenario(Scenario, CodeStoryNode):  # id:cl-buygll
     """One scenario. Steps, ands, and examples are the story-map shape on every language."""
 
     syntax = StorySyntax()
     """How this language writes its story files, which every scenario of the language reads its text through."""
 
     def read(self, body: str, example_names: List[str] | None = None) -> None:
+        """Read the scenario's steps and examples from its body: each of example_names, the story file's examples, its
+        code reads as an identifier or its examples comment lists; a name a string or another comment says is none."""
         body = self._take_background_comments(body)
         self.steps = self.syntax.steps_in(body)
-        for name in example_names or []:
-            if re.search(rf"\b{re.escape(name)}\b", body):
-                self.examples[name] = name
+        used = self.syntax.names_read(body) | set(self.syntax.example_names(body))
+        for name in (name for name in example_names or [] if name in used):
+            self.examples[name] = name
         self._take_example_rows(body)
 
     def _take_example_rows(self, body: str) -> None:
@@ -259,7 +268,7 @@ class CodeScenario(Scenario, CodeStoryNode):
         self.identity = IdentityComment(written.heading).identity or self.identity
 
 
-class CodeStory(Story, CodeStoryNode):
+class CodeStory(Story, CodeStoryNode):  # id:cl-kmahgx
     scenario_class = CodeScenario
     syntax = CodeScenario.syntax
     """How this language writes its story files: the syntax its scenarios read their text through."""
@@ -358,9 +367,10 @@ class CodeStory(Story, CodeStoryNode):
         examples = self.syntax.example_names(content)
         backgrounds = self.syntax.backgrounds_in(content)
         for background in backgrounds:
-            for name in examples:
-                if re.search(rf"\b{re.escape(name)}\b", getattr(background, "body", "")):
-                    background.examples[name] = name
+            body = getattr(background, "body", "")
+            used = self.syntax.names_read(body) | set(self.syntax.example_names(body))
+            for name in (name for name in examples if name in used):
+                background.examples[name] = name
         self.backgrounds = backgrounds
         self._take_background_examples(content)
         for name, body in self._scenario_texts(content, scenario_blocks):
@@ -399,7 +409,7 @@ class CodeEpic(Epic, CodeStoryNode):
         return ".".join(reversed(orders))
 
 
-class CodeStoryMap(StoryMap):
+class CodeStoryMap(StoryMap):  # id:cl-a8tv82
     """Source-tree story map. The epics and stories are the story map: this model keeps the layout of the story files
     under the tests root (load, save), and the code a render adopts from the tree already on disk. How its language
     writes each story file is the writing it holds (`writing`), beside the reader of its story files (`story_file`)."""

@@ -9,7 +9,7 @@ canvas supplies itself, a prototype tool's script) removed with their line.
 
 A story screen draws in a frame of its own size (``.canvas-screen``, a size container named ``canvas-screen``), while
 the browser window around the canvas is always wide. So each stylesheet copied, and each ``<style>`` block of the
-component, has its width and height ``@media`` rules turned into ``@container canvas-screen`` rules and ``vw`` into
+component, has its width and height ``@media`` rules turned into ``@container canvas-screen`` rules and each window-width length (``vw``, ``dvw``, ``svw``, ``lvw``, ``vmin``, ``vmax``) into
 ``cqw`` (*ContainerCss*, the size conversion ``mounted_view/scope-css.mjs`` makes), and the screen lays out at its own
 width. Selectors stay as written: a ported design system's tokens answer to ``:root`` and to the theme the component
 sets on ``<html>``.
@@ -36,7 +36,7 @@ _OFF_PROJECT = re.compile(r"^(?:[a-z][a-z0-9+.-]*:|/|#)", re.IGNORECASE)
 # A <style> block: its opening tag, its stylesheet, and its closing tag.
 _STYLE_BLOCK = re.compile(r"(<style\b[^>]*>)([\s\S]*?)(</style>)", re.IGNORECASE)
 # What the size conversion changes: a media rule, or a length in the window's width.
-_SIZED = re.compile(r"@media\b|\dvw\b", re.IGNORECASE)
+_SIZED = re.compile(r"@media\b|\d[dsl]?vw\b|\dv(min|max)\b", re.IGNORECASE)
 SCOPE_CSS = Path(__file__).resolve().parent / "mounted_view" / "scope-css.mjs"
 
 
@@ -46,9 +46,9 @@ class ContainerCssFailed(RuntimeError):
 
 class ContainerCss:
     """The size conversion of ``mounted_view/scope-css.mjs`` (``containerCss``): each width and height ``@media`` rule
-    becomes an ``@container canvas-screen`` rule, ``vw`` becomes ``cqw``, and every selector and every other media rule
+    becomes an ``@container canvas-screen`` rule, each window-width length becomes ``cqw`` (``vmin`` and ``vmax`` ``cqmin`` and ``cqmax``), and every selector and every other media rule
     stays as written. One Node run converts every stylesheet handed to it; a stylesheet with no media rule and no
-    ``vw`` is handed back as it is, without starting Node."""
+    window-width length is handed back as it is, without starting Node."""
 
     def converted(self, stylesheets: Sequence[str]) -> list[str]:
         """Each of stylesheets converted, in the same order."""

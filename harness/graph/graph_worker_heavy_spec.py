@@ -4,15 +4,17 @@ call says where its build runs; a call made in process builds in its own process
 
 import shutil
 import tempfile
+import time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 import anyio
-from expects import be_a, contain, equal, expect
+from expects import be_a, be_above, contain, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.graph.graph import Graph
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
+from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.agent_tools.worker_process import KeptWorkerProcess
 from harness.graph.graph_build import GraphBuildFailed, WorkerBuild
 from harness.graph.saved_graph import SavedGraph
@@ -24,7 +26,7 @@ import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the gra
 
 _CART = "export class Cart {\n  total() { return 1; }\n  place(a, b, c, d, e, f) { return a; }\n}\n"
 _WALLET = "export class Wallet {\n  pay(a, b, c, d, e) { return a; }\n}\n"
-_CART_REPOSITORY = "export class CartRepository {\n  find(id) { return id; }\n}\n"
+_CART_REPOSITORY = "import { Cart } from './cart';\nexport class CartRepository {\n  find(id): Cart { return new Cart(); }\n}\n"
 
 # A working copy every practice reads: code, a story test with its examples, and a server spec.
 _SAMPLE = Path(__file__).resolve().parent / "_examples" / "input"
@@ -174,10 +176,12 @@ with description("a graph built for a chat's call"):
         with it("should write no whole graph for the refresh, which the worker holds in memory"):
             expect(self.apart.build._answer._file.is_file()).to(equal(False))
 
-        # A build that failed left the graph with its rules' findings dropped, which a validate then read as clean.
-        with context("again, by a worker that fails"):
+        # A build that failed left the graph with its rules' findings dropped, which a validate then read as clean. The
+        # file changes again first: a refresh of the files the last refresh read, still as they were, builds nothing.
+        with context("again, after the file changes, by a worker that fails"):
             with before.all:
                 self.before_failure = (_nodes(self.apart), _violations(self.apart))
+                (self.root / "src" / "wallet.ts").write_text(_WALLET.replace("}\n}", "}\n  refund(a) { return a; }\n}"), encoding="utf-8")
                 run = KeptWorkerProcess.run
 
                 def failing(worker, arguments):
@@ -342,11 +346,15 @@ with description("a graph built for a chat's call"):
                 self.chained.reads.open_saved(self.every)
                 with _CountedTakes() as self.counted:
                     answers = [self.chained.refresh([file], _FROM_A_CHAT).message for file in _READ_BY_EACH_PRACTICE]
-                # A story test is read with its examples and spec, so a refresh of one just read with it reads nothing.
-                self.refreshed = sum(answer.startswith("Refreshed") for answer in answers)
+                # A story test is read again with the story map and every story test beside it, so a refresh of another
+                # of them, still as the refresh before read it, reads nothing (*RefreshedFiles*) and runs no worker.
+                self.read_again = sum(1 for answer in answers if answer.startswith("Refreshed"))
 
-            with it("should take each refresh after the first that read a file as the changes its worker answers"):
-                expect(self.counted.takes).to(equal(self.refreshed - 1))
+            with it("should take each refresh after the first that reads files again as the changes its worker answers"):
+                expect(self.counted.takes).to(equal(self.read_again - 1))
+
+            with it("should read again with each practice's file, not only the first"):
+                expect(self.read_again).to(be_above(2))
 
             with it("should hold every practice as a fresh build gives it"):
                 expect(graph_state(self.chained)).to(equal(self.fresh))
@@ -419,6 +427,16 @@ with description("a render's call that waits past the budget on the worker proce
         replaced = tool_calls.SLOW_CALLS.tell_with(lambda call, seconds, _others: self.told.append((call.request.tool, seconds)))
         calls = _ToolCalls(render, budget=_RENDER_BUDGET_SECONDS)
         call = ToolCall.sent({"paths": ["src"]}, self.root, ToolRequest(tool="render.render", answers_a_chat=True))
+        # A warm worker can refresh a small graph inside the budget, so the worker waits past it first, as a worker
+        # refreshing a project's graph does; the thread only waits on it, as it waits on the worker's lines.
+        run = KeptWorkerProcess.run
+
+        def slow(worker, arguments):
+            with THREAD_WAITS.waiting():
+                time.sleep(_RENDER_BUDGET_SECONDS * 4)
+            return run(worker, arguments)
+
+        KeptWorkerProcess.run = slow
 
         async def outlive_then_collect():
             self.first = await calls.run(call, _RENDER_BUDGET_SECONDS, None)
@@ -431,6 +449,7 @@ with description("a render's call that waits past the budget on the worker proce
             self.refreshed = anyio.run(outlive_then_collect)
         finally:
             tool_calls.SLOW_CALLS.tell_with(replaced)
+            KeptWorkerProcess.run = run
 
     with after.all:
         shutil.rmtree(self.root, ignore_errors=True)
@@ -443,3 +462,41 @@ with description("a render's call that waits past the budget on the worker proce
 
     with it("should tell no one, since its thread only waited on the worker"):
         expect(self.told).to(equal([]))
+
+
+# Exploratory testing, quill-01: a worker's refresh answers only the edges it changed, and the server added the edge to
+# a renamed story after the edges it kept, so the story moved below its sibling and the next story map save wrote it there.
+_STORY_MAP = """# (E) Manage Orders <!-- id:ep-aaaa01 -->
+## (E) Place Orders <!-- id:ep-aaaa02 -->
+### (S) Customer --> Place Order <!-- id:st-aaaa03 -->
+### (S) Customer --> Cancel Order <!-- id:st-aaaa04 -->
+### (S) Customer --> Follow Order <!-- id:st-aaaa05 -->
+"""
+
+
+def _stories_of(graph: Graph, sub_epic: str) -> list[str]:
+    """The stories under sub_epic, in the order the graph's child list holds them."""
+    practice = graph.practices.named("stories")
+    parent = next(node for node in practice.reading.in_graph.nodes("SubEpic") if node.name == sub_epic)
+    return [edge.child.name for edge in graph.edges.from_parent("decomposedInto", parent)]
+
+
+with description("a story map's graph built for a chat's call"):
+    with before.all:
+        self.root = Path(tempfile.mkdtemp())
+        (self.root / ".context").mkdir()
+        self.map = self.root / ".context" / "story-map.md"
+        self.map.write_text(_STORY_MAP, encoding="utf-8")
+        self.apart = Graph()
+        self.apart.load_working_copy(str(self.root), {"stories": "."}, force=True, call=_FROM_A_CHAT)
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with context("that is refreshed in a worker after the story between two others is renamed"):
+        with before.all:
+            self.map.write_text(_STORY_MAP.replace("Cancel Order", "Cancel Order By Hand"), encoding="utf-8")
+            self.apart.refresh([".context/story-map.md"], _FROM_A_CHAT)
+
+        with it("should hold the renamed story where the file writes it, between its siblings"):
+            expect(_stories_of(self.apart, "Place Orders")).to(equal(["Place Order", "Cancel Order By Hand", "Follow Order"]))

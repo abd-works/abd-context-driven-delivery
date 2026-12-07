@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from harness.graph.model_node import ModelNode
 from harness.markdown.identity_mark import IdentityMark
+from harness.markdown.markdown import heading_anchor
 
 from cdd_guidance.practices.clean_engineering.model import Module, OoadClass
 from cdd_guidance.practices.clean_engineering.model import Operation
@@ -56,7 +57,7 @@ class DomainNode(ModelNode):
     this class, so each is a node of the DDD practice's graph."""
 
 
-class InvariantObject(DomainNode, Property):
+class InvariantObject(DomainNode, Property):  # id:cl-2y0qt0
     """A property that changes with its entity. Stereotype is invariant."""
 
     _semantic_type_name = "InvariantObject"
@@ -67,7 +68,7 @@ class InvariantObject(DomainNode, Property):
         self.stereotype = "invariant"
 
 
-class DomainClass(DomainNode, OoadClass):
+class DomainClass(DomainNode, OoadClass):  # id:cl-dxokjl
     """A class of the DDD model: a Clean Engineering class that is one of the domain's building blocks, made with its
     name, its order, and its intent. It holds its *TacticalClass*, the one reading of which building block its
     stereotypes make it, and it is the card every format writes for it: its stereotypes, its members, the invariants
@@ -197,7 +198,7 @@ class DomainClass(DomainNode, OoadClass):
         return written
 
 
-class Entity(DomainClass):
+class Entity(DomainClass):  # id:cl-h7tbuy
     """Identity that stays the same when its values change. An entity a document names as an aggregate's root, with the
     member lines under it, reads those lines as its invariant objects."""
 
@@ -218,13 +219,13 @@ class Entity(DomainClass):
         self._member_lines = []
 
 
-class ValueObject(DomainClass):
+class ValueObject(DomainClass):  # id:cl-lgbofs
     """No write operations and no setters: a change makes a new value."""
 
     _semantic_type_name = "ValueObject"
 
 
-class Repository(DomainClass):
+class Repository(DomainClass):  # id:cl-n1jscx
     """A collection. Operations are any of create, read, update, delete, and search."""
 
     _semantic_type_name = "Repository"
@@ -234,13 +235,13 @@ class Repository(DomainClass):
         self.accesses = None
 
 
-class DomainService(DomainClass):
+class DomainService(DomainClass):  # id:cl-77529v
     """No state. An operation here is one no domain object can perform."""
 
     _semantic_type_name = "DomainService"
 
 
-class DomainEvent(DomainNode, Property):
+class DomainEvent(DomainNode, Property):  # id:cl-p42lyq
     """One producer aggregate, one or many consumers, and a subject property."""
 
     _semantic_type_name = "DomainEvent"
@@ -264,18 +265,24 @@ class DomainEvent(DomainNode, Property):
         self.subject = self._blank_subject()
 
     def map_entry(self) -> str:
-        """The event as a map's event map lists it: `CartCheckedOut: emitted by ShoppingCart; consumed by Inventory`,
+        """The event as a map's event map lists it, each aggregate a link to its heading and each domain service in
+        words: `CartCheckedOut: emitted by [ShoppingCart](#shoppingcart); consumed by [Inventory](#inventory), Receipt`,
         which `BoundedContextMap.wire_events` reads back."""
-        producer = self.producer.name if self.producer is not None else ""
-        consumers = ", ".join(item.name for item in self.consumers)
+        producer = _heading_link(self.producer) if self.producer is not None else ""
+        consumers = ", ".join(item.name if isinstance(item, DomainService) else _heading_link(item) for item in self.consumers)
         return f"{self.name}: emitted by {producer}; consumed by {consumers}"
 
 
-class Specification(DomainClass):
+def _heading_link(aggregate) -> str:
+    """aggregate as a link to its heading in the map that writes it: `[Order](#order)`."""
+    return f"[{aggregate.name}](#{heading_anchor(aggregate.name)})"
+
+
+class Specification(DomainClass):  # id:cl-pcxa4x
     _semantic_type_name = "Specification"
 
 
-class Factory(DomainClass):
+class Factory(DomainClass):  # id:cl-3ivxcw
     _semantic_type_name = "Factory"
 
 

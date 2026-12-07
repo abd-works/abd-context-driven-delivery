@@ -21,7 +21,7 @@ import { StageClient } from './stage-client'
 // Main is the default session: the default branch in the repository's own folder, a ticket on the board like any other.
 export const MAIN_SESSION = 'main'
 
-const chatBar = atom({ plugin: 'cdd-board', key: 'chatBar' } as const, { board: null, problem: null, askedToReconnect: false, isRestarting: false } as ChatBarJson, { shape: 'chat-bar-overview-5' })
+const chatBar = atom({ plugin: 'cdd-board', key: 'chatBar' } as const, { board: null, problem: null, askedToReconnectAt: null, isRestarting: false } as ChatBarJson, { shape: 'chat-bar-overview-6' })
 
 
 // The active session's line: health mark, session name, fidelity dots, action button, stage icons.
@@ -257,7 +257,7 @@ export async function currentChatBar($: EngineInterface): Promise<ChatBarClient>
 export async function refreshChatBar($: EngineInterface): Promise<void> {
   try {
     const board = await readBoard($)
-    await update($, chatBar, json => ({ ...json, board, problem: null, askedToReconnect: false, isRestarting: false }))
+    await update($, chatBar, json => ({ ...json, board, problem: null, isRestarting: false }))
   } catch (failure) {
     if (reasonOf(failure).includes(SERVER_STOPPING)) {
       await update($, chatBar, json => ({ ...json, problem: null, isRestarting: true }))
@@ -380,12 +380,16 @@ export function reconnectPrompt(shown: string): string {
     + `If the board still does not answer after that, find its cause and fix it:\n${diagnose}\n\nThen tell me what was wrong and what you changed.`
 }
 
-// A board that stays unanswered sends the chat the reconnect steps once for each outage: the reads after that prompt's own
-// turn fail too, and a read that works again clears askedToReconnect for the next outage.
+// A board that stays unanswered sends the chat the reconnect steps at most once every ten minutes, whatever reads work in
+// between: a server that answers some reads and not others would otherwise be asked after every turn, each prompt's own
+// turn ending on a failed read and asking again, so the chat would run reconnect turns one after another, never stopping.
+const RECONNECT_QUIET_MILLISECONDS = 10 * 60 * 1000
+
 export async function askChatToReconnect($: EngineInterface): Promise<void> {
-  const { problem, askedToReconnect } = await read($, chatBar)
-  if (problem === null || askedToReconnect) return
-  await update($, chatBar, json => ({ ...json, askedToReconnect: true }))
+  const { problem, askedToReconnectAt } = await read($, chatBar)
+  const now = Date.now()
+  if (problem === null || (askedToReconnectAt !== null && now - askedToReconnectAt < RECONNECT_QUIET_MILLISECONDS)) return
+  await update($, chatBar, json => ({ ...json, askedToReconnectAt: now }))
   await $.prompt.submit({ text: reconnectPrompt(`The board did not answer: ${problem}`), asUser: true })
 }
 

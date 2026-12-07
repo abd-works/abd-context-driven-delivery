@@ -94,6 +94,10 @@ PORTED_STYLESHEET = """:root{--ink:#000}
 @media (min-width: 768px){.plans{grid-template-columns:1fr 1fr 1fr}}
 @media (prefers-reduced-motion: reduce){.plans{transition:none}}
 .sheet{width:100vw}
+.drawer{width:50dvw;min-width:20svw;max-width:90lvw;inline-size:10vmin;block-size:5vmax}
+@media not all and (min-width: 600px){.wide{display:none}}
+@media screen and (max-width: 400px){.narrow{padding:0}}
+@media print and (max-width: 400px){.paper{margin:0}}
 """
 
 PORTED_COMPONENT = """<!doctype html><html><head>
@@ -130,6 +134,18 @@ with description("a ported screen's stylesheets, copied into a canvas version") 
 
     with it("should measure a length in the window's width by the frame's width"):
         expect(self.stylesheet).to(contain(".sheet{width:100cqw}"))
+
+    with it("should measure every window-width length by the frame, whichever viewport the unit names"):
+        expect(self.stylesheet).to(contain(".drawer{width:50cqw;min-width:20cqw;max-width:90cqw;inline-size:10cqmin;block-size:5cqmax}"))
+
+    with it("should ask a negated width query of the frame as a negated container query"):
+        expect(self.stylesheet).to(contain("@container canvas-screen not (min-width: 600px){.wide{display:none}}"))
+
+    with it("should keep a width query's screen media type, asking the width of the frame inside it"):
+        expect(self.stylesheet).to(contain("@media screen{@container canvas-screen (max-width: 400px){.narrow{padding:0}}}"))
+
+    with it("should keep a width query for print as the media query it is"):
+        expect(self.stylesheet).to(contain("@media print and (max-width: 400px){.paper{margin:0}}"))
 
     with it("should ask the component's own style blocks' width media queries of the frame too"):
         expect(self.component).to(contain("<style>.flow{padding:8px}@container canvas-screen (max-width: 600px){.flow{padding:0}}</style>"))

@@ -128,6 +128,11 @@ with description("prompt echo detection"):
             expect(kind).to(equal("rule"))
             expect(label).to(equal("bdd"))
 
+        with it("should name the rule its own file names, though a folder above the install names another practice"):
+            path = Path("C:/dev/worktrees/ddd-and-code-readings/.claude/rules/practices/bdd.md")
+            detected = _prompt_notify.detect(HookPayload({"tool_name": "Read", "tool_input": {"path": str(path)}}))
+            expect(detected).to(equal(("rule", "bdd")))
+
     with context("that receives a source file whose path names a practice"):
         with it("should not toast a practice"):
             expect(

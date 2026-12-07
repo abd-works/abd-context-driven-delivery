@@ -50,7 +50,7 @@ class ServerStateUnreadable(JsonFileUnreadable):
         return f"{path} is not readable JSON ({cause}); remove it and the server writes it again when it starts"
 
 
-class CddHome:
+class CddHome:  # id:cl-wdpdld
     """The user's cdd folder: which checkout the one server runs, the Python it runs on, and the server's address and
     files. The Claude Code marketplace it publishes is its own object (`marketplace`).
 
@@ -75,6 +75,11 @@ class CddHome:
     def is_dev_lane(self) -> bool:
         """Whether this is the dev lane's home, whose server serves a feature branch beside the stable lane's."""
         return self.folder.name == DEV_LANE_FOLDER
+
+    @property
+    def lanes_folder(self) -> Path:
+        """The stable lane's home, which holds the dev lane's: one person's cdd, whichever lane runs."""
+        return self.folder.parent if self.is_dev_lane else self.folder
 
     @property
     def state_path(self) -> Path:

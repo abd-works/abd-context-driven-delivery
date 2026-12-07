@@ -19,7 +19,7 @@ if TYPE_CHECKING:
 T = TypeVar("T")
 
 
-class RuleCheckContext:
+class RuleCheckContext:  # id:cl-l6ntlh
     """The practice one load checks and the graph that holds it."""
 
     def __init__(self, practice: PracticeGuidance) -> None:

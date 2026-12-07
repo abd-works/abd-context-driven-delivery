@@ -5,6 +5,8 @@
  * The current screen's epic, sub-epic, and screen start expanded.
  */
 
+import { sameStep, StepIdentities } from "./play-dual-runner/story-test-core.js";
+
 /**
  * The tree the mockup page carries: `{ nodes, screenKeys }`.
  * A page with no tree, or a tree that is not JSON, raises: the page was not rendered from a UX map.
@@ -14,6 +16,43 @@ export function readExplorerTree(root) {
   const el = root.querySelector("#story-explorer-tree");
   if (!el) throw new Error("This mockup carries no #story-explorer-tree; render the UX map to HTML again.");
   return JSON.parse(el.textContent);
+}
+
+/**
+ * The identities the explorer tree gives each step, by its place in the scenario of an identity: what a running story
+ * test is given so a UX map's link names its steps by their own identity too.
+ * @param {{ nodes: object[] }} tree
+ */
+export function stepIdentitiesOf(tree) {
+  const records = new Map();
+  const visit = (node) => {
+    if (node.kind === "scenario" && node.identity && !records.has(node.identity)) {
+      const steps = (node.children ?? []).filter((child) => child.kind === "step" && child.identity).map((child) => ({ place: child.place, identity: child.identity }));
+      records.set(node.identity, { identity: node.identity, steps });
+    }
+    for (const child of node.children ?? []) visit(child);
+  };
+  for (const node of tree?.nodes ?? []) visit(node);
+  return new StepIdentities([...records.values()]);
+}
+
+/**
+ * The names of the screens the explorer tree shows the story of storyIdentity on, each once, in tree order; none for a
+ * story without an identity. A story is found by identity, never by its name.
+ * @param {{ nodes: object[] }} tree
+ * @param {string} storyIdentity
+ */
+export function screensShowingStory(tree, storyIdentity) {
+  const names = [];
+  if (!storyIdentity) return names;
+  const visit = (node) => {
+    if (node.kind === "screen" && (node.children ?? []).some((child) => child.kind === "story" && child.identity === storyIdentity)) {
+      if (!names.includes(node.name)) names.push(node.name);
+    }
+    for (const child of node.children ?? []) visit(child);
+  };
+  for (const node of tree?.nodes ?? []) visit(node);
+  return names;
 }
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -183,7 +222,8 @@ export class ScreenTreeExpansion {
 /**
  * Draws the explorer tree for one moment of the story demo.
  * `model`: `{ nodes, expansion: ScreenTreeExpansion, currentScreen?, currentStory?, currentScenario?, currentStep?, scrollToCurrentScreen? }`.
- * `handlers`: `{ onToggle(key), onScreen(name), onStory(storyName), onScenario(storyName, scenarioIndex, key) }`.
+ * `currentStory` and `currentScenario` are the running story's and scenario's identities.
+ * `handlers`: `{ onToggle(key), onScreen(name), onStory(storyIdentity), onScenario(scenarioIdentity, key) }`.
  */
 export class ScreenTree {
   constructor(model, handlers) {
@@ -246,8 +286,8 @@ export class ScreenTree {
 
   _select(node, open, selectScreen) {
     if (!open) this.handlers.onToggle(node.key);
-    if (node.kind === "story") this.handlers.onStory(node.name);
-    if (node.kind === "scenario") this.handlers.onScenario(node.storyName, node.scenarioIndex, node.key);
+    if (node.kind === "story") this.handlers.onStory(node.identity);
+    if (node.kind === "scenario") this.handlers.onScenario(node.identity, node.key);
     selectScreen();
   }
 
@@ -293,10 +333,10 @@ export class ScreenTree {
 
   _isCurrent(node) {
     if (node.kind === "screen") return node.name === this.model.currentScreen;
-    if (node.kind === "story") return node.name === this.model.currentStory;
+    // A story and a scenario are current by identity, never by name.
+    if (node.kind === "story") return Boolean(node.identity) && node.identity === this.model.currentStory;
     if (node.kind === "scenario") {
-      return node.name === this.model.currentScenario
-        && (!this.model.currentStory || node.storyName === this.model.currentStory);
+      return Boolean(node.identity) && node.identity === this.model.currentScenario;
     }
     return false;
   }
@@ -309,7 +349,7 @@ export class ScreenTree {
     if (screenName) stepLi.dataset.owningScreen = screenName;
     stepLi.tabIndex = 0;
     stepLi.addEventListener("click", () => {
-      this.handlers.onScenario?.(step.storyName, step.scenarioIndex, step.scenarioKey);
+      this.handlers.onScenario?.(step.scenarioIdentity, step.scenarioKey);
       if (screenName) this.handlers.onScreen?.(screenName);
     });
     stepLi.appendChild(this._stepKind(step));
@@ -328,7 +368,7 @@ export class ScreenTree {
   }
 
   _isCurrentStep(step) {
-    const current = this.model.currentStep;
-    return Boolean(current && current.kind === step.stepKind && current.label === step.label);
+    // The running step and the tree's step are one step by identity or by place in one scenario, never by kind and words.
+    return sameStep(this.model.currentStep, step);
   }
 }

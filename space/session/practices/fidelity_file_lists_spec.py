@@ -139,7 +139,7 @@ with description("the story map files a Discovery session lists while its other 
 
         def listed() -> dict[str, tuple[bool, list[str]]]:
             listing = session.guidance.listing(["stories-story-map"])
-            entries = {format: listing.of_fidelity("stories-story-map", format, FileEntry(f".context/story-map.{format}", True)) for format in ("markdown", "drawio")}
+            entries = {format: listing.of_fidelity("stories-story-map", FileEntry(f".context/story-map.{extension}", True)) for format, extension in (("markdown", "md"), ("drawio", "drawio"))}
             return {format: (entry.is_listed, entry.hidden_by_formats) for format, entry in entries.items()}
 
         self.chosen = listed()

@@ -13,6 +13,7 @@ from harness.guidance.practice_formats import ObjectModel, PracticeFormats, Rend
 from harness.markdown.format import Format
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import MODEL_DOCUMENT_ENDING, CleanEngineeringModel
+from cdd_guidance.practices.clean_engineering.model.markdown.markdown_class_model import calls_without_card
 from cdd_guidance.practices.clean_engineering.reading.card_lines import CardPlaces, IdentityPlaces
 from cdd_guidance.practices.clean_engineering.reading.graph_class_model import GraphClassModel
 
@@ -23,6 +24,9 @@ from cdd_guidance.practices.clean_engineering.reading.graph_class_model import G
 # content too, the place of each class by the identity it was drawn with.
 _MODEL, _PLACES, _MODULES, _IDENTITIES = "model", "places", "modules", "identities"
 _JSON = Format("json")
+_MARKDOWN = Format("markdown")
+# What a model document written from the knowledge graph reports of the calls it wrote in words.
+CALLS_WITHOUT_CARD = "Calls written in words, since no model document describes the class each is made on: {calls}."
 
 
 class CleanEngineeringFormats(PracticeFormats):
@@ -32,7 +36,16 @@ class CleanEngineeringFormats(PracticeFormats):
     (``{module}/{module}.py``). Code rendered from text names no folder and stays one text."""
 
     def render(self, request: RenderRequest) -> Rendered:
-        return super().render(self._naming_the_folders_module(request))
+        """What request renders to; a model document written from the model the knowledge graph drew also reports each
+        call it wrote in words, since no model document describes the class it is made on (``CALLS_WITHOUT_CARD``)."""
+        rendered = super().render(self._naming_the_folders_module(request))
+        if request.format != _MARKDOWN or not isinstance(request.drawn, CleanEngineeringModel):
+            return rendered
+        calls = calls_without_card(request.drawn)
+        if not calls:
+            return rendered
+        said = " ".join(part for part in (rendered.unlinked, CALLS_WITHOUT_CARD.format(calls=", ".join(calls))) if part)
+        return Rendered(rendered.format, rendered.content, rendered.layout_kept, said)
 
     def drawn_in(self, graph: Any, files: list[Path]) -> CleanEngineeringModel | None:
         """The class model graph's Clean Engineering reading holds of files, each class and module carrying the place its

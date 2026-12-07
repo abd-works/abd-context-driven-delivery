@@ -10,8 +10,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 
 # Story: Update Board And CDD
 # Actor: Person
-with story("Update Board And CDD"):
-    with scenario("Install the board again"):
+with story("Update Board And CDD"):  # id:st-w9onzd
+    with scenario("Install the board again"):  # id:sc-uguqmg
         # Evidence: observed: board-client.spec 'that a person has pressed Update'; board-page.ts update posts App.install of the Kanban app through its generated client (editor-app-client.ts kanban).
         with given("the board is open"):
             pass
@@ -24,7 +24,7 @@ with story("Update Board And CDD"):
             pass
         with and_("the page loads again from the new build"):
             pass
-    with scenario("Say why the board's install failed"):
+    with scenario("Say why the board's install failed"):  # id:sc-i7mufv
         # Evidence: observed: board-client.spec 'with an install that fails'; app.py AppNotStarted.
         with given("npm cannot install the Kanban app"):
             pass

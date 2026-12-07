@@ -66,10 +66,10 @@ with description("a story map drawn on a Claude whiteboard") as self:
             expect(lambda: WhiteboardStoryMap().parse(Whiteboard("Empty").save())).to(raise_error(UnreadableBoard))
 
 
-_LINKED_MAP = """# (E) Onboard A Customer
-## (E) Get Sim
-### (S) Customer --> Select Sim
-### (S) Customer --> Activate Sim
+_LINKED_MAP = """# (E) Onboard A Customer <!-- id:ep-aorhxf -->
+## (E) Get Sim <!-- id:ep-ttgmmj -->
+### (S) Customer --> Select Sim <!-- id:st-t5egxg -->
+### (S) Customer --> Activate Sim <!-- id:st-a6qxqt -->
 """
 
 
@@ -100,7 +100,7 @@ with description("a story map drawn from the knowledge graph on a Claude whitebo
     with before.all:
         checkout = _GraphCheckout({
             "story-map.md": _LINKED_MAP,
-            "onboard/get-sim/select_sim_story.test.md": "## Story: Select Sim\n",
+            "onboard/get-sim/select_sim_story.test.md": "## Story: Select Sim <!-- id:st-t5egxg -->\n",
         })
         self.text = WhiteboardStoryMap().render(checkout.story_map, Written(folder=checkout.root))
         self.cards = {line.splitlines()[-1]: line for line in (element.text for element in Whiteboard.from_text(self.text).elements if element.role == "story")}

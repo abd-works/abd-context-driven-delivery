@@ -7,7 +7,7 @@ import textwrap
 from typing import List, Optional, Tuple
 
 from cdd_guidance.practices.clean_engineering.model.concept import Concept
-from cdd_guidance.practices.clean_engineering.model.concepts import ConceptComments, concept_in, concept_order
+from cdd_guidance.practices.clean_engineering.model.concepts import ConceptComments, concept_in, concept_sections
 from cdd_guidance.practices.sketch_document.sketch_outline import SketchOutline
 from harness.guidance.guidance import SketchLens
 from cdd_guidance.practices.clean_engineering.model.base_class_model import (
@@ -90,8 +90,7 @@ class SketchOoadClass(OoadClass):
         bases = f" : {', '.join(self.bases)}" if self.bases else ""
         lines = [f"{'#' * depth} {self.name}{marks}{bases}", ""]
         written = [*self.properties, *self.operations]
-        order = concept_order(written)
-        gathered = sorted(written, key=lambda member: order.index(member.concept))
+        gathered = [member for _concept, section in concept_sections(self.properties, self.operations) for member in section]
         members = ConceptComments(lambda text: f"// {text}", written).lines(gathered, lambda member: member.sketch_lines())
         if members:
             lines.extend([_FENCE, *members, _FENCE, ""])
@@ -240,6 +239,8 @@ class _SketchCards:
         self._current: SketchOoadClass | None = None
         # The concept the last `// concept:` line of the card being read named, which the members after it serve.
         self._concept: Concept | None = None
+        # Whether the last `// concept:` line named none after a concept, so the members after it stand outside every group.
+        self._outside = False
 
     def classes(self) -> list[SketchOoadClass]:
         """Every card the text writes, in order."""
@@ -256,7 +257,9 @@ class _SketchCards:
             self._current = None
             return index + 1
         if stripped.startswith("//") and self._current is not None and concept_in(stripped[2:]) is not None:
-            self._concept = self._current.concept_named(concept_in(stripped[2:]))
+            named = concept_in(stripped[2:])
+            self._outside = not named and (self._outside or self._concept is not None)
+            self._concept = self._current.concept_named(named) if named else None
             return index + 1
         if stripped.startswith(("//", "#")):
             return index + 1
@@ -270,6 +273,8 @@ class _SketchCards:
             for member in [*self._current.properties, *self._current.operations]:
                 if id(member) not in held and self._concept is not None:
                     self._concept.group(member)
+                elif id(member) not in held:
+                    member.outside_groups = self._outside
             return following
         return index + 1
 
@@ -296,6 +301,7 @@ class _SketchCards:
     def _start_card(self, oclass: SketchOoadClass) -> None:
         self._current = oclass
         self._concept = None
+        self._outside = False
         self._classes.append(oclass)
 
     def _closes_card(self, stripped: str) -> bool:
@@ -322,7 +328,7 @@ class _SketchCards:
         return bool(_PROSE.search(stripped)) and len(tokens) >= _PROSE_MIN_WORDS
 
 
-class SketchCleanEngineeringModel(CleanEngineeringModel):
+class SketchCleanEngineeringModel(CleanEngineeringModel):  # id:cl-r9brqx
     module_type = SketchModule
     # The Clean Engineering section of a sketch, opened by either of its headings; the practice holds this lens.
     lens = SketchLens(("ce:", _SECTION_TITLE))

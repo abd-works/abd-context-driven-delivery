@@ -2,6 +2,7 @@
 prototype that follows the scenario and step the explorer hands it, with a state for every scenario it shows, and the
 explorer lists each scenario once. Heavy: each example is a live load of a folder of files."""
 
+import json
 import sys
 from pathlib import Path
 
@@ -138,6 +139,23 @@ with description("a UX map checked against the screen-files-from-production rule
                      canvas.SCREEN_SOURCES: canvas.screen_sources({"ds/app": "packages/app/assets"})}
             expect(canvas.CanvasExample(files).violations(ScreenFilesFromProduction())).to(equal([]))
 
+    with context("whose screen loads a production views bundle built partly from the prototype's code"):
+        with it("should say the screen is drawn partly by the prototype, naming the module and the bundle that imports it"):
+            sources = json.dumps({"ds/app": {"from": "src/canvas-views.tsx", "kind": "copy",
+                                             "inputs": ["src/canvas-views.tsx", "ux/prototype/banner.ts"]}})
+            files = {_SCREEN: canvas.loading_screen("../ds/app/app.js"), canvas.SCREEN_SOURCES: sources}
+            expect(canvas.CanvasExample(files).violations(ScreenFilesFromProduction())).to(equal([
+                "Screens cart: not yet built in production; drawn partly by the prototype's ux/prototype/banner.ts, which the "
+                "bundle ds/app (built from src/canvas-views.tsx) imports. Move that code into production and render again to clear this."
+            ]))
+
+    with context("whose screen loads a production views bundle built from the product's code alone"):
+        with it("should pass"):
+            sources = json.dumps({"ds/app": {"from": "src/canvas-views.tsx", "kind": "copy",
+                                             "inputs": ["src/canvas-views.tsx", "src/cart/cart-view.tsx"]}})
+            files = {_SCREEN: canvas.loading_screen("../ds/app/app.js"), canvas.SCREEN_SOURCES: sources}
+            expect(canvas.CanvasExample(files).violations(ScreenFilesFromProduction())).to(equal([]))
+
 
 with description("a UX map checked against the positions-hold-no-data rule"):
     with context("whose screen keeps a code typed into a position"):
@@ -165,3 +183,16 @@ with description("a UX map checked against the positions-hold-no-data rule"):
             files = {_SCREEN: canvas.positioned_screen({"Add the first line": [{"page": "catalog", "theme": "dark"}]}),
                      canvas.COMPONENT_ARTBOARD: canvas.SHOP_COMPONENT, canvas.UX_MAP: canvas.ux_map_json(position_settings=("theme",))}
             expect(canvas.CanvasExample(files).violations(PositionsHoldNoData())).to(equal([]))
+
+    with context("whose screen mounts a production view on the page it opens on"):
+        with it("should pass, since the page is where the view is"):
+            files = {_SCREEN: canvas.mounted_screen({"": [{"page": "cart"}], "Add the first line": [{"page": "order-checklist"}]})}
+            expect(canvas.CanvasExample(files).violations(PositionsHoldNoData())).to(equal([]))
+
+    with context("whose screen mounts a production view and keeps a plan name in its position"):
+        with it("should name it as example data"):
+            files = {_SCREEN: canvas.mounted_screen({"Add the first line": [{"page": "cart", "plan": "Atlas Unlimited"}]})}
+            expect(canvas.CanvasExample(files).violations(PositionsHoldNoData())).to(equal([
+                'Screen cart keeps plan as a position, but it holds example data in Add the first line ("Atlas Unlimited"); '
+                "give the value through the scenario's fixtures."
+            ]))

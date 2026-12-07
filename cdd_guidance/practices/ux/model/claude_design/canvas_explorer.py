@@ -27,8 +27,9 @@ class ExplorerTreeUnreadable(ValueError):
 class ExplorerScenario:
     """One scenario as the explorer lists it under its story: its name, whether it is the story's Background, the
     prototype screen it plays (the artboard's stem, empty when it plays none), its step groups, each the lines the
-    reader picks at once, in order, and each group's kind (``when`` where the Customer acts, else ``given`` or
-    ``then``)."""
+    reader picks at once, in order, each group's kind (``when`` where the Customer acts, else ``given`` or ``then``),
+    its outline's rows, the id of the graph node it was drawn from (``id``), and the identities of its story and its own
+    (``a``), by which a screen loads it from the fixtures bundle and moves the explorer."""
 
     story: str
     name: str
@@ -37,6 +38,9 @@ class ExplorerScenario:
     groups: tuple = ()
     kinds: tuple = ()
     rows: tuple = ()
+    node_id: str = ""
+    story_identity: str = ""
+    identity: str = ""
 
     def kind_of(self, index: int) -> str:
         """The kind of the step group at index, empty when the explorer names none."""
@@ -98,21 +102,13 @@ def _filling(match: re.Match, values: dict) -> Optional[str]:
 
 
 def _column_of(placeholder: str, values: dict) -> str:
-    """The column of values a placeholder names: itself, or, written as the story test's row (row.idNationality.example),
-    the column after ``row.``, without the ``.example`` its value is named by, matched to the table's heading by its
-    letters and digits whatever their case (idNationality is the column ID nationality)."""
+    """The column of values a placeholder names: itself, or, written as the story test's row (row.ICCID.example), the
+    column after ``row.``, without the ``.example`` its value is named by, as the table's heading writes it. A column is
+    never matched by its letters: a placeholder that names no heading is left as written."""
     if placeholder in values or not placeholder.startswith("row."):
         return placeholder
     field = placeholder[len("row."):]
-    for name in (field, field.removesuffix(".example")):
-        column = next((heading for heading in values if _letters(heading) == _letters(name)), None)
-        if column is not None:
-            return column
-    return placeholder
-
-
-def _letters(name: str) -> str:
-    return re.sub(r"[^0-9a-z]", "", name.lower())
+    return next((name for name in (field, field.removesuffix(".example")) if name in values), placeholder)
 
 
 class CanvasExplorer:
@@ -148,7 +144,8 @@ class CanvasExplorer:
                 yield story["n"], [ExplorerScenario(story["n"], scenario["n"], bool(scenario.get("b")), scenario.get("p", ""),
                                                     tuple(group["x"] for group in scenario.get("t", [])),
                                                     tuple(group.get("k", "") for group in scenario.get("t", [])),
-                                                    tuple(scenario.get("r", {}).items()))
+                                                    tuple(scenario.get("r", {}).items()), scenario.get("id", ""),
+                                                    story.get("a", ""), scenario.get("a", ""))
                                    for scenario in story.get("c", [])]
 
     def scenarios(self) -> Iterator[ExplorerScenario]:

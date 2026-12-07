@@ -44,7 +44,6 @@ _EXAMPLE_DECLARATIONS = {
     ".mjs": _SCRIPT_DECLARATION,
     ".py": re.compile(r"^(?:async\s+)?def\s+(\w+)|^([A-Za-z_]\w*)\s*(?::[^=\n]+)?=(?!=)", re.M),
 }
-_IDENTIFIER = re.compile(r"\w+")
 _MEMBER_READ = re.compile(r"\.(\w+)")
 
 _EVIDENCE_LINE = re.compile(r"\*\s*Evidence:\s*([A-Za-z][A-Za-z ,-]*)")
@@ -210,7 +209,7 @@ class StorySources:
         return iter([self._by_file[file] for file in sorted(self._by_file)])
 
 
-class StoryRecording:
+class StoryRecording:  # id:cl-fzu4qz
     """One writing of a story map onto the practice that holds Stories: the practice and graph it writes to, where in
     the map's own files each node sits, and how many stories it has announced. The map makes one per ``record`` and
     each node records itself through it."""
@@ -317,7 +316,9 @@ class StoryRecording:
         elif node.type == "Example" and story_object.declaration is not None:
             node.source.align_to_declaration(*story_object.declaration)
         elif node.type == "Example":
-            node.source.align_to_example_export(node.name, self._example_files)
+            declared_in = self._declaring_file(node.source.file or "", node.name)
+            if declared_in is not None:
+                node.source.align_to_example_export(node.name, declared_in)
 
     def written_again(self, node: Node, again: "StoryNode", file: str) -> None:
         """Record that node, read from markdown, is written again in code as again, in the story test file
@@ -335,14 +336,19 @@ class StoryRecording:
         """The file the map was read from at file; an empty one when it was read from none there."""
         return self.story_map.sources.of(file)
 
-    @cached_property
-    def _example_files(self) -> list[Path]:
-        """The code files an example's export is looked for in: the ones the story map was read from, so a read of the
-        files being edited opens no file it did not read, and nothing outside the folders a read scans."""
+    def _declaring_file(self, file: str, name: str) -> Path | None:
+        """The file that declares the example called name for the story file at file: the module file imports it from,
+        found among the files the story map was read from, else file itself. Only a file the read already read is
+        named, so a read of the files being edited opens no other; none when no such file was read."""
         root = self._in_graph.source_root
         if not root:
-            return []
-        return [Path(root) / source.file for source in self.story_map.sources if source.declares_examples]
+            return None
+        story_file = self.source_of(file)
+        module = story_file.imported_modules.get(name)
+        candidates = imported_files(file, {name: module}) if module is not None else [file]
+        read = {source.file for source in self.story_map.sources if source.declares_examples}
+        found = next((candidate for candidate in candidates if candidate in read), None)
+        return Path(root) / found if found is not None else None
 
     @cached_property
     def _example_declarations(self) -> dict[str, str]:
@@ -358,14 +364,13 @@ class StoryRecording:
         """The facts of the example called name that story file declares or imports. They save with the graph, so a
         reader in any process has them:
 
-        - ``source_names`` and ``source_reads``: every identifier, and every name read as a member (``.name``), in the
-          first code file the map was read from that declares name as its language declares an example (a TypeScript or
-          JavaScript function or constant, a Python function or constant), so an example
-          is linked to the classes it shows and the properties it reads;
+        - ``source_reads``: every name read as a member (``.name``) in the first code file the map was read from that
+          declares name as its language declares an example (a TypeScript or JavaScript function or constant, a Python
+          function or constant), so an example is linked to the properties it reads on the classes its code reaches;
         - ``export_names``: the names exported by the file the example comes from, when that is another file the map
           read (an examples module the story test imports); otherwise the story file's own apply."""
         text = self._example_declarations.get(name, "")
-        facts = {"source_names": sorted(set(_IDENTIFIER.findall(text))), "source_reads": sorted(set(_MEMBER_READ.findall(text)))}
+        facts = {"source_reads": sorted(set(_MEMBER_READ.findall(text)))}
         origin = self.source_of(self.source_of(file).example_source(name))
         if origin.file != file and origin.text:
             facts["export_names"] = list(origin.exported_names)

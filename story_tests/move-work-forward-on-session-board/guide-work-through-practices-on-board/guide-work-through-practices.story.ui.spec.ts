@@ -33,8 +33,8 @@ test.beforeEach(() => resetSessions(fixtureRoot))
 test.afterAll(() => resetSessions(fixtureRoot))
 
 test.describe('with no chat connected', () => {
-  test.describe('Open Practice Tile', () => {
-    test.describe('Open a tile on a short hover', () => {
+  test.describe('Open Practice Tile', () => {  // id:st-5xs6bh
+    test.describe('Open a tile on a short hover', () => {  // id:sc-c6c473
       test.beforeEach(async ({ page }) => {
         await openBoard(page)
         const opened = await openCardOf(page, 'billing-report')
@@ -61,7 +61,7 @@ test.describe('with no chat connected', () => {
       })
     })
 
-    test.describe('Keep a pressed tile open', () => {
+    test.describe('Keep a pressed tile open', () => {  // id:sc-yocezm
       test.beforeEach(async ({ page }) => {
         await openBoard(page)
         await selectTicket(page, 'billing-report', 'Billing report')
@@ -85,7 +85,7 @@ test.describe('with no chat connected', () => {
       })
     })
 
-    test.describe('Keep two pressed tiles open at once', () => {
+    test.describe('Keep two pressed tiles open at once', () => {  // id:sc-lfj939
       test.beforeEach(async ({ page }) => {
         await openBoard(page)
         // A bar's action is off on a ticket that is not the active session while Active session only is on.
@@ -111,7 +111,7 @@ test.describe('with no chat connected', () => {
       })
     })
 
-    test.describe('Open a hovered tile beside a pressed one', () => {
+    test.describe('Open a hovered tile beside a pressed one', () => {  // id:sc-9a4tl8
       test.beforeEach(async ({ page }) => {
         await openBoard(page)
         const opened = await openCardOf(page, 'billing-report')
@@ -137,7 +137,7 @@ test.describe('with no chat connected', () => {
       })
     })
 
-    test.describe('Leave a tile in the details closed under a resting pointer', () => {
+    test.describe('Leave a tile in the details closed under a resting pointer', () => {  // id:sc-6aoc8u
       test.beforeEach(async ({ page }) => {
         await openBoard(page)
         await selectTicket(page, 'billing-report', 'Billing report')
@@ -151,8 +151,8 @@ test.describe('with no chat connected', () => {
     })
   })
 
-  test.describe('Send Action To Stage Practices', () => {
-    test.describe('Keep two stage heads open at once', () => {
+  test.describe('Send Action To Stage Practices', () => {  // id:st-wvoyaj
+    test.describe('Keep two stage heads open at once', () => {  // id:sc-4br3os
       test.beforeEach(async ({ page }) => {
         await openBoard(page)
         await selectTicket(page, 'billing-report', 'Billing report')
@@ -166,8 +166,8 @@ test.describe('with no chat connected', () => {
     })
   })
 
-  test.describe('Choose Ticket Practices', () => {
-    test.describe('Turn a practice off for a ticket', () => {
+  test.describe('Choose Ticket Practices', () => {  // id:st-d2ge8h
+    test.describe('Turn a practice off for a ticket', () => {  // id:sc-e1bcc4
       test.beforeEach(async ({ page }) => {
         await openBoard(page)
         await pressTile(details(page), 'ddd-bounded-context')
@@ -185,7 +185,7 @@ test.describe('with no chat connected', () => {
       })
     })
 
-    test.describe('Keep practice switches off on a locked ticket', () => {
+    test.describe('Keep practice switches off on a locked ticket', () => {  // id:sc-nvgypv
       test.beforeEach(async ({ page }) => {
         await openBoard(page)
         await expect(page.getByRole('switch', { name: 'Active session only' })).toBeChecked()
@@ -201,8 +201,8 @@ test.describe('with no chat connected', () => {
     })
   })
 
-  test.describe('Mark Ticket Done In Stage', () => {
-    test.describe('Mark a ticket done in its stage', () => {
+  test.describe('Mark Ticket Done In Stage', () => {  // id:st-5jv4jb
+    test.describe('Mark a ticket done in its stage', () => {  // id:sc-xlqx0p
       test.beforeEach(async ({ page }) => {
         writeSession(fixtureRoot, { name: 'pet-visits', title: 'Pet visits', log: [generatedLine('stories', 'story_map')] })
         await openBoard(page)
@@ -215,8 +215,8 @@ test.describe('with no chat connected', () => {
     })
   })
 
-  test.describe('Send Next Fidelity Action', () => {
-    test.describe('Keep Run next off where it cannot run', () => {
+  test.describe('Send Next Fidelity Action', () => {  // id:st-13qy4e
+    test.describe('Keep Run next off where it cannot run', () => {  // id:sc-wc5jwb
       test.beforeEach(async ({ page }) => {
         seedActive('billing-report')
         await openBoard(page)
@@ -240,8 +240,8 @@ test.describe('with a chat connected', () => {
 
   test.afterAll(() => chat.close())
 
-  test.describe('Send Action To Stage Practices', () => {
-    test.describe('Sketch every fidelity of a stage in one command', () => {
+  test.describe('Send Action To Stage Practices', () => {  // id:st-wvoyaj
+    test.describe('Sketch every fidelity of a stage in one command', () => {  // id:sc-hbtl1l
       test.beforeEach(async ({ page }) => {
         seedActive('billing-report')
         await openBoard(page)
@@ -260,8 +260,8 @@ test.describe('with a chat connected', () => {
     })
   })
 
-  test.describe('Send Next Fidelity Action', () => {
-    test.describe('Fill the prompt to validate', () => {
+  test.describe('Send Next Fidelity Action', () => {  // id:st-13qy4e
+    test.describe('Fill the prompt to validate', () => {  // id:sc-34udfy
       test.beforeEach(async ({ page }) => {
         seedActive('back-to-backlog')
         await openBoard(page)

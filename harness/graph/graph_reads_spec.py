@@ -7,12 +7,13 @@ import tempfile
 import threading
 from pathlib import Path
 
-from expects import equal, expect
+from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.graph.graph import Graph
 from harness.graph.load_scope import LoadScope
 from harness.graph.saved_graph import SavedGraph
+from harness.guidance.worked_session import NO_SESSION_OUTPUT, NoSessionOutput
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 
@@ -197,4 +198,79 @@ with description("a graph's refresh of a file its last refresh read") as self:
             graph.reads.refreshed([FIRST], self.checked / "other-again.json")
 
         with it("should read it again"):
+            expect(self.build.runs).to(equal(3))
+
+
+class PracticeRoot:
+    """What a practice has in a session that names one folder for it, root, and nothing for its fidelities: the Graph
+    app reads the practice from there."""
+
+    session = None
+
+    def __init__(self, root: Path) -> None:
+        self.folder = root
+
+    def of_fidelity(self, fidelity) -> NoSessionOutput:
+        return NO_SESSION_OUTPUT
+
+
+def rooted_shop(folder: Path) -> Graph:
+    """A clean engineering graph open on folder, its practice's session root the shop of one class a file under it."""
+    for path in [FIRST, *WAITING]:
+        name = Path(path).stem.capitalize()
+        (folder / path).parent.mkdir(parents=True, exist_ok=True)
+        (folder / path).write_text(f"class {name}:\n    def total(self) -> int:\n        return 1\n", encoding="utf-8")
+    practice = next(practice for practice in PRACTICE_CATALOGUE.create_all() if practice.key == "clean_engineering")
+    practice.work_in(PracticeRoot(folder / "shop"))
+    graph = Graph([practice])
+    graph.reads.open(folder)
+    return graph
+
+
+# Ryder-3 (card e9f4527ff5f0): every open of the Graph app read every practice root again from scratch, which on a whole
+# repository took minutes, though nothing under the roots had changed since the last open.
+with description("a graph's load of its practices' session roots, made again") as self:
+    with before.all:
+        self.folder = Path(tempfile.mkdtemp(prefix="cdd-practice-roots-again-"))
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("with every file under the roots as the first load read it"):
+        with before.all:
+            graph = rooted_shop(self.folder / "same")
+            self.build = counted(graph)
+            graph.reads.practice_roots(False)
+            self.again = graph.reads.practice_roots(False)
+            self.held = {node.name for node in graph.practices.named("clean_engineering").reading.in_graph.nodes("OoadClass")}
+
+        with it("should build once"):
+            expect(self.build.runs).to(equal(1))
+
+        with it("should say the graph holds the files as the first load read them"):
+            expect(self.again.message).to(contain("as they are now"))
+
+        with it("should still hold every class under the roots"):
+            expect(self.held).to(equal({"Cart", "Till", "Basket", "Receipt"}))
+
+    with context("with a file under the roots changed since"):
+        with before.all:
+            graph = rooted_shop(self.folder / "changed")
+            self.build = counted(graph)
+            graph.reads.practice_roots(False)
+            (self.folder / "changed" / FIRST).write_text("class Cart:\n    def paid(self) -> int:\n        return 1\n", encoding="utf-8")
+            graph.reads.practice_roots(False)
+
+        with it("should read the roots again"):
+            expect(self.build.runs).to(equal(2))
+
+    with context("whose graph changed since in another read"):
+        with before.all:
+            graph = rooted_shop(self.folder / "other")
+            self.build = counted(graph)
+            graph.reads.practice_roots(False)
+            graph.reads.refresh([FIRST], False)
+            graph.reads.practice_roots(False)
+
+        with it("should read the roots again"):
             expect(self.build.runs).to(equal(3))

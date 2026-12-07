@@ -16,8 +16,10 @@ A bundle built without any of these still loads, but its fixtures skip every act
 
 ## What a screen gets
 
-- **`load(story, scenario, actions)`** — Empties every repository and replays that scenario's Givens and its first `actions` Whens through the real story runtime, then binds what the next When enters; resolves to the repositories they filled.
-- **`scenarios(story)`** — The story's scenarios, for the standalone picker.
+Every story and scenario is named by the identity its call carries in the shared story file (`shareStory('Order Plan', () => {  // id:st-ordpln`), which the build reads; a scenario call that carries none cannot be loaded. An outline's rows, which its one call runs, are told apart by their place among its rows.
+
+- **`load(story, scenario, actions, row)`** — By the story's and the scenario's identities, and the row's place (-1 for none): empties every repository and replays that scenario's Givens and its first `actions` Whens through the real story runtime, then binds what the next When enters; resolves to the repositories they filled.
+- **`scenarios(story)`** — The scenarios of the story whose identity is `story`, each as `{ id, name, row }`: the identity its call carries, the name it ran under, and an outline row's place (-1 for none), for the screens' picker and the explorer's outline rows.
 - **`examples`** — Every example fixture export by name: outline rows, entered and expected values, refusal messages.
 - **`pasteFor(path)`** — Dev mode's seed paste for a screen path, its `{unique}` values filled.
 - **`repositories()`** — The in-memory repositories, for a screen opened before any fixture loads.
@@ -26,7 +28,7 @@ A bundle built without any of these still loads, but its fixtures skip every act
 
 `build` bundles the same entry a second time, to `canvas-tests.js` beside `canvas-fixtures.js`, as `CanvasTests`: vitest resolves there to `canvas-expect.mjs`, a real `expect` made from `@vitest/expect` and chai, with spies and a faked `Date` on `vi` (any other `vi` call fails by name). It adds about half again to the bundle, so the screens' bundle keeps the no-op `expect` and the story explorer loads the test build only when a reader presses Test.
 
-- **`test(story, scenario)`** — Runs the scenario's Thens as vitest runs them, through a second story host that runs each `beforeEach` and `it` body instead of recording it: each Then from empty stores, after the Givens and the Whens before it. Resolves to each Then, `{ step, passed, message }`, the message the failing assertion's own. The screens' bundle refuses with `CanvasBuiltWithoutExpect`, since its `expect` would pass every Then.
+- **`test(story, scenario, row)`** — By identities and the row's place, as `load`: runs the scenario's Thens as vitest runs them, through a second story host that runs each `beforeEach` and `it` body instead of recording it: each Then from empty stores, after the Givens and the Whens before it. Resolves to each Then, `{ step, passed, message }`, the message the failing assertion's own. The screens' bundle refuses with `CanvasBuiltWithoutExpect`, since its `expect` would pass every Then.
 - **`canTest`** — True in the test build only.
 
 ## Rules

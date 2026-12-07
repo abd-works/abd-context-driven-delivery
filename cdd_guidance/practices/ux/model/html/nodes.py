@@ -20,7 +20,7 @@ JsonDocument = dict[str, object]
 """A JSON object the page carries in a script: the explorer tree, or one transition."""
 
 
-class UxMapNotEmbedded(ValueError):
+class UxMapNotEmbedded(ValueError):  # id:cl-m5mady
     """The HTML holds no UX map to read. Only a page this format rendered carries one, as JSON in a ux-map-json
     comment; any other HTML is a mockup to look at, not a source to parse."""
 
@@ -28,7 +28,7 @@ class UxMapNotEmbedded(ValueError):
 _VISUAL_STATES = frozenset({"selected", "disabled", "primary", "expanded", "collapsed", "hidden", "checked", "error"})
 
 
-class HtmlControl(JsonControl):
+class HtmlControl(JsonControl):  # id:cl-e92qcv
     """A control in the review page: a visible affordance for its control type, with the data attributes the
     mockup's scripts read to follow its interactions."""
 
@@ -156,7 +156,7 @@ class HtmlStoryDemoControl(JsonStoryDemoControl, HtmlControl):
 
     def _steps_json(self, steps: list[StoryStep]) -> str:
         """The steps as the Story Demo runner reads them from a data attribute; nothing when there are none."""
-        return json.dumps([step.as_dict() for step in steps], separators=(",", ":")) if steps else ""
+        return json.dumps([step.as_run() for step in steps], separators=(",", ":"), ensure_ascii=False) if steps else ""
 
 
 _CONTROL_WRITERS = {
@@ -171,7 +171,7 @@ _CONTROL_WRITERS = {
 }
 
 
-class HtmlUxMap(JsonUxMap):
+class HtmlUxMap(JsonUxMap):  # id:cl-8yigdv
     """Render a review shell: mockup on the left, story explorer on the right. The shell carries the map's JSON
     document, so this is the JSON format inside a page: parse reads back the document the shell carries; HTML
     written any other way is not a parse source. Its controls are HtmlControls, which write their own markup."""
@@ -239,15 +239,11 @@ class HtmlUxMap(JsonUxMap):
     def _screen_html(self, screen: Screen, index: int) -> str:
         hidden = " hidden" if index else ""
         regions = "".join(self._region_html(region) for region in screen.regions)
-        stories_attr = ""
         stories = [link.key for link in screen.story_links]
-        if stories:
-            joined = _text(", ".join(stories))
-            stories_attr = f' data-for-story="{joined}"'
         layout_attr = f' data-layout="{_text(screen.layout)}"' if screen.layout else ""
         return (
             f'<article class="screen" data-slug="{_text(screen.slug)}"'
-            f"{stories_attr}{layout_attr}{hidden}>"
+            f"{layout_attr}{hidden}>"
             f"<h2>{_text(screen.name)}</h2>"
             f'<p class="layout">{_text(screen.layout) or "-"}</p>'
             f'<div class="regions">{regions}</div>'

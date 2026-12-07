@@ -19,19 +19,22 @@ from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import (
     ProjectRootNotAbsolute,
     ProjectStoryCanvas,
     ScreenNotOnUxMap,
+    UxMapDrawsNoScreen,
     UxMapNotFound,
     UxMapUnreadable,
 )
 from cdd_guidance.practices.ux.model.claude_design.screen_files import ScreenFiles
 from cdd_guidance.practices.ux.model.claude_design.story_screen import PortedCanvasMarkup, StoryScreen, WrittenMarkup
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
+from harness.design_canvas.versions import UnshownStepValues
 from harness.graph.graph import Graph
+from harness.markdown.markdown import heading_anchor
 
-STORY_MAP = """# (E) Place Order
-## (S) Customer --> [Order Plan](../story_tests/place-order/order-plan/order_plan_story.test.md#story-order-plan)
+STORY_MAP = """# (E) Place Order <!-- id:ep-plcord -->
+## (S) Customer --> [Order Plan](../story_tests/place-order/order-plan/order_plan_story.test.md#story-order-plan) <!-- id:st-ordpln -->
 """
 
-SCENARIOS = """# Story: Order Plan
+SCENARIOS = """# Story: Order Plan <!-- id:st-ordpln -->
 
 #### Scenario: Customer orders the Ace plan
 
@@ -40,8 +43,12 @@ SCENARIOS = """# Story: Order Plan
 *Then* the order holds the "Ace" plan
 """
 
+# The screen's link to Order Plan, a markdown link to the story map heading the story is written at.
+ORDER_PLAN = f"[Order Plan](tests/.context/story-map.md#{heading_anchor(STORY_MAP.splitlines()[1].lstrip('# '))})"
+_SCENARIOS_FILE = "tests/story_tests/place-order/order-plan/order_plan_story.test.md"
+
 UX_MAP = {"name": "Shop screens", "screens": [
-    {"name": "order-plan", "slug": "order-plan", "story_keys": ["Order Plan"], "image": "", "prototype": "",
+    {"name": "order-plan", "slug": "order-plan", "story_keys": [ORDER_PLAN], "image": "", "prototype": "",
      "domain_terms": ["Order.plan"]}]}
 
 
@@ -186,8 +193,8 @@ with description("a project's story canvas rendered in one call") as self:
             expect(self.rendered.version.folder).to(equal(self.root / "ux" / "design-canvas" / "version-1"))
             expect((self.project / "canvas.json").is_file()).to(be_true)
 
-        with it("should build the fixtures bundle for every story on the map"):
-            expect(self.fixtures.stories).to(equal(["Order Plan"]))
+        with it("should build the fixtures bundle for every story on the map, by its identity"):
+            expect(self.fixtures.stories).to(equal(["st-ordpln"]))
             expect((self.project / "fixtures" / "canvas-fixtures.js").is_file()).to(be_true)
 
         with it("should write each story's prototype screen and name it on the UX map, keeping the map's other fields"):
@@ -257,6 +264,47 @@ with description("a project's story canvas rendered in one call") as self:
         with it("should keep the value as it is in the summary's text"):
             expect(self.rendered.summary()).to(contain("\u2212$5.00"))
 
+        with it("should refuse to publish the version with a clean walk handed, since its own walk found the value left out"):
+            expect(lambda: self.rendered.version.publish_at("https://claude.ai/artifact/one", NoMisses())).to(
+                raise_error(UnshownStepValues, contain("\u2212$5.00")))
+
+    with context("when the UX map names a screenshot for a screen"):
+        with before.each:
+            shot = {**UX_MAP, "screens": [{**UX_MAP["screens"][0], "image": "shots/order-plan.png"}]}
+            write(self.root, "ux/ux.json", json.dumps(shot, indent=2))
+
+        with context("kept beside ux.json under that path"):
+            with before.each:
+                (self.root / "ux" / "shots").mkdir(parents=True, exist_ok=True)
+                (self.root / "ux" / "shots" / "order-plan.png").write_bytes(b"\x89PNG" + b"\x00" * 20000)
+                self.rendered = project_canvas(self.root, self.graph, RecordedFixtures()).render({"order-plan": order_screen()})
+                self.project = self.rendered.version.folder / "project"
+
+            with it("should copy it into the version, which carries its own files"):
+                expect((self.project / "shots" / "order-plan.png").read_bytes()).to(equal((self.root / "ux" / "shots" / "order-plan.png").read_bytes()))
+
+            with it("should draw the story's thumbnail from the copy"):
+                expect((self.project / "Main.dc.html").read_text(encoding="utf-8")).to(contain('src="shots/order-plan.png"'))
+
+            with it("should name no screen as missing its screenshot"):
+                expect(self.rendered.summary()).not_to(contain("no screenshot"))
+
+        with context("that is nowhere in the UX root"):
+            with before.each:
+                self.rendered = project_canvas(self.root, self.graph, RecordedFixtures()).render({"order-plan": order_screen()})
+                self.project = self.rendered.version.folder / "project"
+
+            with it("should draw the story's thumbnail as No screenshot, not as an image the version does not hold"):
+                story_map = (self.project / "Main.dc.html").read_text(encoding="utf-8")
+                expect((story_map.count('src="shots/order-plan.png"'), "No screenshot" in story_map)).to(equal((0, True)))
+
+            with it("should leave the screenshot out of the explorer's step groups"):
+                expect((self.project / "screens" / "explorer.dc.html").read_text(encoding="utf-8")).not_to(contain("../shots/order-plan.png"))
+
+            with it("should name the screen in the summary with where its screenshot is expected"):
+                expected = (self.root / "ux" / "shots" / "order-plan.png").as_posix()
+                expect(self.rendered.summary()).to(contain(f"  - order-plan: shots/order-plan.png, expected at {expected}"))
+
     with context("when the project keeps one canvas and it is already published"):
         with before.each:
             write(self.root, "ux/design-canvas/versions.json", json.dumps({"keep_one": True, "version-1": "https://claude.ai/artifact/one"}))
@@ -313,6 +361,15 @@ with description("a project's story canvas rendered in one call") as self:
             expect((project / "canvas.json").exists()).to(be_false)
             expect((project / "screens" / "order-plan.dc.html").exists()).to(be_false)
 
+        with it("should start no new version after a published one, leaving the canvas folder as it was"):
+            published = project_canvas(self.root, self.graph, RecordedFixtures()).render({"order-plan": order_screen()}).version
+            published.publish_at("https://claude.ai/artifact/one", NoMisses())
+            try:
+                self.canvas.render({"order-plan": order_screen()})
+            except FixturesNotBuilt:
+                pass
+            expect((self.root / "ux" / "design-canvas" / "version-2").exists()).to(be_false)
+
     with context("when a screen is for a slug the UX map does not hold"):
         with it("should stop with ScreenNotOnUxMap, naming the slug"):
             expect(lambda: project_canvas(self.root, self.graph, RecordedFixtures()).render({"check-out": order_screen()})).to(
@@ -323,6 +380,7 @@ with description("a project's story canvas rendered in one call") as self:
             (self.root / "ux" / "ux.json").unlink()
             expect(lambda: project_canvas(self.root, self.graph, RecordedFixtures()).render()).to(
                 raise_error(UxMapNotFound, contain(str(self.root / "ux" / "ux.json"))))
+            expect(lambda: project_canvas(self.root, self.graph, RecordedFixtures()).render()).not_to(raise_error(UxMapNotFound, contain("holding {}")))
 
     with context("when the project's ux.json is empty"):
         with it("should stop with UxMapUnreadable, naming the file"):
@@ -331,9 +389,16 @@ with description("a project's story canvas rendered in one call") as self:
                 raise_error(UxMapUnreadable, contain(str(self.root / "ux" / "ux.json"))))
 
     with context("when the UX map holds no screens"):
-        with it("should say in the summary that no story has a screen"):
+        with it("should stop with UxMapDrawsNoScreen before starting a version, naming the file and the missing screens"):
             write(self.root, "ux/ux.json", "{}")
-            expect(project_canvas(self.root, self.graph, RecordedFixtures()).render().summary()).to(contain("The UX map links no screen to a story"))
+            expect(lambda: project_canvas(self.root, self.graph, RecordedFixtures()).render()).to(
+                raise_error(UxMapDrawsNoScreen, contain(str(self.root / "ux" / "ux.json"), "holds no screen")))
+            expect((self.root / "ux" / "design-canvas").exists()).to(be_false)
+
+    with context("when the UX map's screens name nothing to draw them with, as a map an old project script drew from"):
+        with it("should stop with UxMapDrawsNoScreen, naming the prototype_screen and production_views it lacks"):
+            expect(lambda: project_canvas(self.root, self.graph, RecordedFixtures()).render()).to(
+                raise_error(UxMapDrawsNoScreen, contain("prototype_screen", "production_views", "mockup.json")))
 
     with context("when the project's root is a relative path"):
         with it("should stop with ProjectRootNotAbsolute before building anything, naming the root"):
@@ -342,7 +407,7 @@ with description("a project's story canvas rendered in one call") as self:
                 raise_error(ProjectRootNotAbsolute, contain("work")))
 
 
-PLACED_SCENARIOS = """# Story: Order Plan
+PLACED_SCENARIOS = """# Story: Order Plan <!-- id:st-ordpln -->
 
 #### Scenario: Customer orders two plans
 
@@ -373,18 +438,30 @@ PLACED_SCENARIOS = """# Story: Order Plan
 """
 
 _TWO_PLANS = "Order Plan › Customer orders two plans › "
+_A_PLAN = "Order Plan › Customer orders a plan › "
+
+
+def _step_link(key: str, place: int) -> str:
+    """A screen's link to the step of key, a markdown link to the heading of the scenario it is written under and the
+    step's place there."""
+    scenario = key.split(" › ")[1]
+    return f"[{key}]({_SCENARIOS_FILE}#{heading_anchor('Scenario: ' + scenario)}/step-{place})"
+
+
+# An outline row's own state is kept by the row's node id, never by its name.
+_UNSOLD_ROW = "stories:Example:story_tests/place-order/order-plan/order_plan_story.test.md:a plan no longer sold"
 # The screen opens on the plans; the first order is placed on the plans page, its outcome keeps no state of its own, and
 # the second order's outcome opens the order with its cart. The scenario that names no step keeps no positions.
 PLACED_UX_MAP = {"name": "Shop screens", "screens": [
-    {"name": "order-plan", "slug": "order-plan", "story_keys": ["Order Plan"], "state": {"page": "plans"},
-     "step_keys": [_TWO_PLANS + 'the **Customer** orders the "Ace" plan', _TWO_PLANS + 'the order holds the "Ace" plan',
-                   _TWO_PLANS + 'the order holds the "Ace" and "Atlas" plans',
-                   "Order Plan › Customer orders a plan › the **Customer** orders {example}",
-                   "Order Plan › Customer orders a plan › the cart shows {outcome}"],
-     "step_states": [{"step": _TWO_PLANS + 'the **Customer** orders the "Ace" plan', "state": {"page": "plans", "sheet": "ace"}},
-                     {"step": _TWO_PLANS + 'the order holds the "Ace" and "Atlas" plans', "state": {"page": "order", "cartOpen": True}},
-                     {"step": "Order Plan › Customer orders a plan › the cart shows {outcome}", "state": {"page": "order"},
-                      "examples": {"a plan no longer sold": {"page": "plans", "error": "unsold"}}}]},
+    {"name": "order-plan", "slug": "order-plan", "story_keys": [ORDER_PLAN], "state": {"page": "plans"},
+     "step_keys": [_step_link(_TWO_PLANS + 'the **Customer** orders the "Ace" plan', 2), _step_link(_TWO_PLANS + 'the order holds the "Ace" plan', 3),
+                   _step_link(_TWO_PLANS + 'the order holds the "Ace" and "Atlas" plans', 5),
+                   _step_link(_A_PLAN + "the **Customer** orders {example}", 2),
+                   _step_link(_A_PLAN + "the cart shows {outcome}", 3)],
+     "step_states": [{"step": _step_link(_TWO_PLANS + 'the **Customer** orders the "Ace" plan', 2), "state": {"page": "plans", "sheet": "ace"}},
+                     {"step": _step_link(_TWO_PLANS + 'the order holds the "Ace" and "Atlas" plans', 5), "state": {"page": "order", "cartOpen": True}},
+                     {"step": _step_link(_A_PLAN + "the cart shows {outcome}", 3), "state": {"page": "order"},
+                      "examples": {_UNSOLD_ROW: {"page": "plans", "error": "unsold"}}}]},
     {"name": "browse-plans", "slug": "browse-plans", "story_keys": []}]}
 
 
@@ -463,6 +540,8 @@ with description("a project's story canvas whose ux.json is the UX map's slice o
 
 _ORDERS_ACE = 'the **Customer** orders the "Ace" plan'
 _PICKS_ACE = 'the **Customer** picks the "Ace" plan'
+# The scenarios with the step the map shows carrying an identity, which it keeps when it is reworded.
+_IDENTIFIED_SCENARIOS = PLACED_SCENARIOS.replace(_ORDERS_ACE, f"{_ORDERS_ACE} <!-- id:wh-k2p9x5 -->", 1)
 
 
 with description("a project's story canvas whose ux.json links steps reworded, or of a story deleted, since it was written") as self:
@@ -472,7 +551,7 @@ with description("a project's story canvas whose ux.json links steps reworded, o
         self.root = Path(tempfile.mkdtemp(prefix="cdd-story-reworded-")).resolve()
         scenarios = "tests/story_tests/place-order/order-plan/order_plan_story.test.md"
         write(self.root, "tests/.context/story-map.md", STORY_MAP)
-        write(self.root, scenarios, PLACED_SCENARIOS)
+        write(self.root, scenarios, _IDENTIFIED_SCENARIOS)
         write(self.root, "ux/ux.json", json.dumps(PLACED_UX_MAP, indent=2))
         nested = graph_of(self.root)
         sliced = UxGraphSlice(nested).of_file("ux.json")
@@ -480,9 +559,10 @@ with description("a project's story canvas whose ux.json links steps reworded, o
         self.old = next(edge["child"] for edge in edges if edge["kind"] == "showsSteps" and ":When:" in edge["child"] and "orders two plans" in edge["child"])
         old_edge = next(edge for edge in edges if edge["child"] == self.old)
         self.gone = self.old.replace("place-order/order-plan/order_plan_story.test.md", "place-order/gone/gone_story.test.md")
-        edges.append(dict(old_edge, child=self.gone))
+        # A link to a step of a story deleted since, whose step carried no identity another step carries.
+        edges.append(dict(old_edge, child=self.gone, facts={key: fact for key, fact in old_edge.get("facts", {}).items() if key != "step_identity"}))
         write(self.root, "ux/ux.json", json.dumps(sliced, indent=2) + "\n")
-        write(self.root, scenarios, PLACED_SCENARIOS.replace(_ORDERS_ACE, _PICKS_ACE, 1))
+        write(self.root, scenarios, _IDENTIFIED_SCENARIOS.replace(_ORDERS_ACE, _PICKS_ACE, 1))
         graph = graph_of(self.root)
         self.new = next(node.node_id for node in graph.practices.named("stories").reading.in_graph.nodes() if node.name == "when " + _PICKS_ACE)
         canvas = project_canvas(self.root, graph, RecordedFixtures())
@@ -492,7 +572,7 @@ with description("a project's story canvas whose ux.json links steps reworded, o
     with after.all:
         shutil.rmtree(self.root, ignore_errors=True)
 
-    with it("should write ux.json back with the reworded step's link under its new id"):
+    with it("should write ux.json back with the reworded step's link under its new id, matched by the identity it carries"):
         children = [edge["child"] for edge in self.written["practices"]["ux"]["edges"] if edge["kind"] == "showsSteps"]
         expect((self.new in children, self.old in children, self.gone in children)).to(equal((True, False, False)))
 
@@ -515,7 +595,7 @@ CONFIGURED_UX_MAP = {"name": "Shop screens", "theme": "dark",
                                           "root_class": "shop-screen", "size": "100%,844px"},
                      "production_views": {"entry": "src/canvas-views.tsx", "folder": "shop", "namespace": "Shop"},
                      "screens": [{**PLACED_UX_MAP["screens"][0]},
-                                 {"name": "check-out", "slug": "check-out", "story_keys": ["Order Plan"], "state": {"page": "pay"},
+                                 {"name": "check-out", "slug": "check-out", "story_keys": [ORDER_PLAN], "state": {"page": "pay"},
                                   "view": "CheckOutScreen"}]}
 
 

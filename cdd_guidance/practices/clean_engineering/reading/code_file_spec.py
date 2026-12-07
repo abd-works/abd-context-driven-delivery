@@ -245,6 +245,10 @@ with description("a file of the code read"):
         with it("should read the local as the class the called operation returns"):
             expect(self.called("line = cart.add('a')\nexpect(line.quantity)", "cart = Cart()")).to(equal(["Cart.add", "CartLine.quantity"]))
 
+    with context("whose code before the span assigns a field on an object of no class the code says"):
+        with it("should read the field as the class it was assigned"):
+            expect(self.called("world.cart.add('a')", "world.cart = Cart()")).to(equal(["Cart.add"]))
+
     with context("whose code before the span opens a block on the line above a built local"):
         with it("should type the local, not the block's name"):
             expect(self.called("cart.add('a')", "with before.each:\n    cart = Cart()")).to(equal(["Cart.add"]))
@@ -298,23 +302,24 @@ with description("a file of the code read"):
         with it("should keep the string and every line after the comment as code"):
             expect(CodeSpan.code_of("label = '# one'\n# the cart\ncart.add('a')")).to(equal("label = '# one'\n\ncart.add('a')"))
 
+    with context("whose span reads a member inside a triple-quoted f-string"):
+        with it("should reach the member on the object the expression names"):
+            expect(self.called('label = f"""<b>{cart.till}</b>"""', "cart = Cart()")).to(equal(["Cart.till"]))
+
     with context("whose span builds a class whose name starts with an underscore"):
         with it("should invoke its constructor's class and type the local by it"):
             expect(self.called("basket = _Basket()\nbasket.weigh()")).to(equal(["_Basket.weigh"]))
 
     with context("whose span reads a member the local's class neither declares nor inherits"):
-        with it("should reach the one member of that name its reach declares"):
-            expect(self.called("basket = _Basket()\nbasket.wrap()")).to(equal(["GiftCart.wrap"]))
+        with it("should reach no member, though one class in reach declares the name"):
+            expect(self.called("basket = _Basket()\nbasket.wrap()")).to(equal([]))
 
     with context("whose span follows a chain of three or more parts from a parameter the code writes no type for"):
-        with it("should reach the member one class declares, then follow the chain through what it holds"):
-            expect(self.called_on_untyped("cart.till.open()")).to(equal(["Cart.till", "Till.open"]))
+        with it("should reach no member, though one class in reach declares the first"):
+            expect(self.called_on_untyped("cart.till.open()")).to(equal([]))
 
-        with it("should follow the chain through what that member answers when called"):
-            expect(self.called_on_untyped("cart.emptied().till.open()")).to(equal(["Cart.emptied", "Cart.till", "Till.open"]))
-
-        with it("should reach nothing when two classes declare the member the chain opens with"):
-            expect(self.called_on_untyped("cart.add('a').quantity")).to(equal([]))
+        with it("should reach no member through a call the chain opens with"):
+            expect(self.called_on_untyped("cart.emptied().till.open()")).to(equal([]))
 
     with context("whose span follows a chain of three or more parts from a name the span is neither handed nor assigns"):
         with it("should reach no member, since the name may be a module or an object of any class"):
@@ -326,20 +331,16 @@ with description("a file of the code read"):
             expect(_named(self.spec_file.members_called_in(span))).to(equal([]))
 
     with context("written in a script that imports a Python class through its language adapter"):
-        with it("should guess no member of the Python code for a parameter the code writes no type for"):
+        with it("should reach no member of the Python code for a parameter the code writes no type for"):
             page = self.index.file("shop/cart_page.ts", [ClassReference("@cdd/shop/cart", "CartData")])
             expect(_named(page.members_called_in(CodeSpan(CodeSpan.code_of("line.parent.till.open()"), None, {"line": ""})))).to(equal([]))
 
     with context("whose span assigns a local from a chain that opens with a parameter the code writes no type for"):
-        with it("should type the local by what the chain ends on"):
-            expect(self.called_on_untyped("till = cart.emptied().till\ntill.open()")).to(equal(["Cart.emptied", "Cart.till", "Till.open"]))
+        with it("should reach no member through the local"):
+            expect(self.called_on_untyped("till = cart.emptied().till\ntill.open()")).to(equal([]))
 
-        with it("should type the local by what the guessed member holds when it is the chain's only member"):
-            expect(self.called_on_untyped("till = cart.till\ntill.open()")).to(equal(["Cart.till", "Till.open"]))
-
-        with it("should join what the local reaches by the same guess"):
-            reach = self.spec_file.reach_of(self.untyped_span("till = cart.till\ntill.open()"))
-            expect(_named(reach.guessed)).to(equal(["Cart.till", "Till.open"]))
+        with it("should reach no member through a local assigned the chain's only member"):
+            expect(self.called_on_untyped("till = cart.till\ntill.open()")).to(equal([]))
 
     with context("whose span follows a chain of three or more parts from an object from outside the code read"):
         with it("should reach no member of the code's classes"):

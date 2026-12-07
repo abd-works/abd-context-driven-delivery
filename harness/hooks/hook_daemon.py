@@ -81,7 +81,7 @@ def _fields_of(address: HookDaemonAddress, server: RunningServer) -> dict[str, A
     return {"host": address.host, "port": address.port, "pid": pid, "stamp": server.code, "repo": str(server.serves or "")}
 
 
-class HookDaemonAddress:
+class HookDaemonAddress:  # id:cl-x77pp6
     """Where a hook daemon answers: its host and port. A hook command sends its event here; `running()` asks the daemon
     here who it is."""
 
@@ -115,7 +115,7 @@ class HookDaemonAddress:
             return _Wire(conn).read()
 
 
-class HookDaemonAddressFile:
+class HookDaemonAddressFile:  # id:cl-x1sjpr
     """The file a hook daemon publishes its address in. The daemon of this layout writes ``.hook-server/address.json``;
     a daemon started by the older layout wrote ``.cursor/hook-server.json``, which a replacement reads once to find and
     stop that daemon, then removes."""
@@ -211,7 +211,7 @@ class _Serving:
         wire.write(result.as_dict())
 
 
-class HookDaemon(ServerDaemon):
+class HookDaemon(ServerDaemon):  # id:cl-63ycai
     """The hook daemon of one checkout, a *ServerDaemon*. It listens on the one port this checkout's daemon may hold,
     publishes its address in the checkout's ``.hook-server/`` folder, and serves every hook command for the checkout,
     whichever IDE sent it, with one loaded hook server. A hook command ensures it is running, starting it first when none

@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, List, Optional
 
-from harness.graph.same_nodes import SameNodes
+from harness.graph.same_nodes import SameNodes, tree_places
 from harness.markdown.identity_mark import IdentityMark
 
 
@@ -285,24 +285,24 @@ class ReplacedOutline:
     """The outline story map a render writes over, read as it is before the render. A format that holds no words under
     a heading, such as a drawing, hands back a map without them; each node of that map takes the lines the replaced
     map's node it writes again was read with: the epic or story carrying the same identity, whatever the drawing names
-    it, else the one of the same kind and name (``SameNodes``), so a description, a story's link to its scenarios file
+    it, else the one at the same place under the same parent (``SameNodes``), so a description, a story's link to its scenarios file
     and the lines after the last story come back as the person wrote them. The sections after the map, such as a scope
     boundary, are the replaced map's own lines (``OutlineLines.after``), not the node read last's, so a card a person
     drags after that node in the drawing is written above them, not below."""
 
     def __init__(self, replaced: "MarkdownStoryMap") -> None:
         self._map = replaced
-        self._epics = SameNodes(replaced.descendants.epics())
-        self._stories = SameNodes(replaced.descendants.stories())
+        self._epics = SameNodes(*_epic_places(replaced))
+        self._stories = SameNodes(*_story_places(replaced))
 
     def lend_to(self, story_map: "MarkdownStoryMap") -> None:
         """Give story_map, and each of its epics and stories read with no lines of its own, the lines of the replaced
         map's node it writes again, each replaced node lending once, in map order. A map read with no lines of its own,
         as from a drawing, takes the replaced map's lines, the sections after its last node among them."""
         self._lend(self._map, story_map)
-        for held, nodes in ((self._epics, story_map.descendants.epics()), (self._stories, story_map.descendants.stories())):
-            for node in nodes:
-                if (read := held.of(node)) is not None:
+        for held, (nodes, places) in ((self._epics, _epic_places(story_map)), (self._stories, _story_places(story_map))):
+            for node, place in zip(nodes, places):
+                if (read := held.of(node, place)) is not None:
                     self._lend(read, node)
 
     def _lend(self, read: "StoryNode", node: "StoryNode") -> None:
@@ -311,6 +311,22 @@ class ReplacedOutline:
         node.outline = read.outline
         if not node.description_text.strip():
             node.description_text = read.outline.description
+
+
+def _epic_places(story_map: "MarkdownStoryMap") -> tuple[list, list[tuple]]:
+    """Each epic of story_map at any depth beside its place: its path of indexes down the map."""
+    return tree_places(story_map.epics, lambda epic: epic.epics)
+
+
+def _story_places(story_map: "MarkdownStoryMap") -> tuple[list, list[tuple]]:
+    """Each story of story_map beside its place: the place of the epic holding it, then its index there."""
+    stories: list = []
+    places: list[tuple] = []
+    for epic, place in zip(*_epic_places(story_map)):
+        for index, story in enumerate(epic.stories):
+            stories.append(story)
+            places.append((*place, "story", index))
+    return stories, places
 
 
 def described(description: str) -> List[str]:

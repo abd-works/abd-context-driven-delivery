@@ -25,7 +25,7 @@
   "screens": [
     {
       "type": "Screen",
-      "identity": "",
+      "identity": "sc-6d5wbq",
       "name": "Catalog",
       "slug": "catalog",
       "layout": "stack",
@@ -33,13 +33,13 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Browse Product Catalog"
+        "[Browse Product Catalog](story_tests/place-new-order/browse_product_catalog_story.test.md#story-browse-product-catalog)"
       ],
       "scenario_keys": [
-        "Browse Product Catalog \u203a Products are listed"
+        "[Browse Product Catalog \u203a Products are listed](story_tests/place-new-order/browse_product_catalog_story.test.md#scenario-products-are-listed)"
       ],
       "step_keys": [
-        "Browse Product Catalog \u203a Products are listed \u203a the Customer opens the catalog"
+        "[Browse Product Catalog \u203a Products are listed \u203a the Customer opens the catalog](story_tests/place-new-order/browse_product_catalog_story.test.md#scenario-products-are-listed/step-1)"
       ],
       "step_states": [],
       "domain_terms": [
@@ -55,13 +55,13 @@
       "regions": [
         {
           "type": "Region",
-          "identity": "",
+          "identity": "re-x3zj1x",
           "name": "product list",
           "area": "body",
           "controls": [
             {
               "type": "Control",
-              "identity": "",
+              "identity": "co-g1ja9e",
               "name": "Browse",
               "control_type": "button",
               "label": "Browse <all>",
@@ -76,19 +76,19 @@
               "interactions": [
                 {
                   "type": "Interaction",
-                  "identity": "",
+                  "identity": "in-foqzax",
                   "name": "open cart",
                   "trigger": "click",
                   "effect": "shows the cart",
                   "destination": {
-                    "name": "Cart"
+                    "identity": "sc-dc7hdk"
                   }
                 }
               ]
             },
             {
               "type": "StoryDemoControl",
-              "identity": "",
+              "identity": "st-0dnclg",
               "name": "Products",
               "control_type": "bound-list",
               "label": "Products",
@@ -121,7 +121,7 @@
     },
     {
       "type": "Screen",
-      "identity": "",
+      "identity": "sc-dc7hdk",
       "name": "Cart",
       "slug": "cart",
       "layout": "sidebar",
@@ -142,13 +142,13 @@
     },
     {
       "type": "Screen",
-      "identity": "",
+      "identity": "sc-ohlxb6",
       "name": "Cart - Saved",
       "slug": "cart-saved",
       "layout": "",
       "description": "",
       "chrome_of": {
-        "name": "Cart"
+        "identity": "sc-dc7hdk"
       },
       "inactive_tabs": [
         "Current"
@@ -169,13 +169,13 @@
   "transitions": [
     {
       "type": "Transition",
-      "identity": "",
+      "identity": "tr-fzjzmd",
       "name": "opens cart",
       "from_screen": {
-        "name": "Catalog"
+        "identity": "sc-6d5wbq"
       },
       "to_screen": {
-        "name": "Cart"
+        "identity": "sc-dc7hdk"
       },
       "trigger": "opens cart",
       "nav_type": "action"
@@ -184,7 +184,7 @@
   "content_types": [
     {
       "type": "ContentType",
-      "identity": "",
+      "identity": "co-uhd0s7",
       "name": "Product",
       "hierarchy": "Catalog > Product",
       "key_actions": [
@@ -195,15 +195,15 @@
   "nav_components": [
     {
       "type": "NavComponent",
-      "identity": "",
+      "identity": "na-cxumgt",
       "name": "Top nav",
       "ux_type": "top nav",
       "destinations": [
         {
-          "name": "Catalog"
+          "identity": "sc-6d5wbq"
         },
         {
-          "name": "Cart"
+          "identity": "sc-dc7hdk"
         }
       ]
     }

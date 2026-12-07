@@ -78,7 +78,7 @@ class ModuleMeta:
         return bool(purpose or seam or dependencies or self._FRAMING.match(stripped))
 
 
-class ModuleContext:
+class ModuleContext:  # id:cl-5oh7pw
     """The module card of one code folder. It reads its card once, the first time it is asked, and answers every
     question about the card from that text."""
 
@@ -149,7 +149,7 @@ class ModuleContext:
         }
 
 
-class PublicSources:
+class PublicSources:  # id:cl-glsghu
     """<<Value Object>> The documentation of a folder's public source files, each file's doc strings and comments."""
 
     def __init__(self, documentation: List[str]) -> None:

@@ -11,6 +11,7 @@ from harness.graph.graph import Source
 from harness.graph.same_nodes import same_node
 
 from cdd_guidance.practices.source_code import CallGraph
+from cdd_guidance.practices.stories.model.markdown.links import LINK
 from cdd_guidance.practices.stories.model.markdown.markup import TABLE_LINE, strip_markup
 from cdd_guidance.practices.stories.model.markdown.read_lines import HeadingLine, ReadLine
 from cdd_guidance.practices.stories.model.story_map import Background, Scenario, Step, Story
@@ -66,9 +67,10 @@ class StorySection:
             story.take_notes("\n".join(self.notes).strip("\n"))
 
     def names(self, story: Story) -> bool:
-        """Whether this section holds story's scenarios: its heading carries the story's identity, or, when either
-        carries none, the story's name (``same_node``)."""
-        return same_node(self, story)
+        """Whether this section holds story's scenarios: its heading carries the story's identity (``same_node``), or the
+        story was read from this section's heading, its own place; never its name."""
+        read_at = story.source
+        return same_node(self, story) or (read_at is not None and (read_at.file, read_at.start_line) == (self.file, self.line))
 
 
 class RealizationFence:
@@ -103,27 +105,39 @@ class RealizationFence:
 
 class ExamplesTable:
     """The examples tables under an Examples heading: its heading level, the header row of the table being read, and
-    the group heading above it."""
+    the group heading above it; and the links to a model's headings each of those headings writes, by its words, so a
+    row of the table is linked to the class a heading's own link names, never to one its words happen to name."""
 
     def __init__(self) -> None:
         self.open = False
         self.level = 0
         self.headers: List[str] = []
         self.group = ""
+        self._group_links: List[str] = []
+        self._header_links: Dict[str, List[str]] = {}
 
-    def heading(self, kind: str, level: int, title: str) -> bool:
-        """A heading of kind at level: an Examples heading opens a table, a heading deeper than it names a group of
-        its examples (title), and any other heading ends the table, a story's dropping its group too. True when the
-        heading named a group."""
+    def heading(self, kind: str, level: int, written: str) -> bool:
+        """A heading of kind at level, its title as written: an Examples heading opens a table, a heading deeper than
+        it names a group of its examples, and any other heading ends the table, a story's dropping its group too. True
+        when the heading named a group."""
         if kind == "examples":
-            self.open, self.level, self.headers, self.group = True, level, [], ""
+            self.open, self.level, self.headers, self.group, self._group_links, self._header_links = True, level, [], "", [], {}
             return False
         if kind == "heading" and self.open and level > self.level:
-            self.group, self.headers = title, []
+            self.group, self.headers, self._group_links, self._header_links = strip_markup(written), [], _links_in(written), {}
             return True
         self.open = False
-        self.group = "" if kind == "story" else self.group
+        if kind == "story":
+            self.group, self._group_links = "", []
         return False
+
+    @property
+    def heading_links(self) -> Dict[str, List[str]]:
+        """The links the group heading and the header row of the table being read write, by the heading's words, as
+        written (``[cart](../../.context/domain-model.md#cart-entity)``); only the headings that write one."""
+        found = {self.group: self._group_links} if self._group_links else {}
+        found.update(self._header_links)
+        return found
 
     def row(self, raw: str) -> Optional[dict]:
         """The example a table line gives, by header, with its group; none for a line that is no example row."""
@@ -142,6 +156,8 @@ class ExamplesTable:
         """The table's header row; a separator row read before any header names none."""
         if not all(re.fullmatch(r"-+|:-+:?|:?-+:?", cell) for cell in cells):
             self.headers = [strip_markup(cell) for cell in cells]
+            written = {header: _links_in(cell) for header, cell in zip(self.headers, cells)}
+            self._header_links = {header: links for header, links in written.items() if links}
 
     def _fields(self, cells: List[str]) -> dict:
         """One example row by header: its example alone when that is all it names, and its group."""
@@ -159,6 +175,11 @@ class ExamplesTable:
         first = str(fields.get(self.headers[0], "")).strip("+ ") if shared and self.headers else ""
         own = "" if shared else fields.get("scenario")
         return str(fields.get("example") or fields.get("name") or first or (self.group if shared else "") or own or f"example-{index}")
+
+
+def _links_in(written: str) -> List[str]:
+    """Each markdown link written text holds, whole, in the order it writes them."""
+    return [found.group(0) for found in LINK.finditer(written)]
 
 
 class BackgroundReading:

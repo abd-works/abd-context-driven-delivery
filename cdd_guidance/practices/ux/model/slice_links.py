@@ -2,13 +2,14 @@
 read of the slice settles each, so none leaves ``ux.json`` without being named.
 
 A step is reworded or moved more often than it is deleted, and its node id names a checksum of its words, so a
-``showsSteps`` edge written before the change names an id the graph no longer holds. Each such edge is matched again: to
-the step carrying the identity the edge recorded (``STEP_IDENTITY_FACT``), else to the step at the place the edge recorded
-in the scenario its old id names (``STEP_PLACE_FACT``), and **re-linked** to it. A link to a step whose story file is
-deleted is **dropped**. Any other link is **stale**: kept in the slice under its old id with every fact it keeps, so the
-next write of the slice holds it still and a person can mend it, and reported with the reason no step matched it, such as
-a story the graph did not load. The practice's root keeps what each read settled, by file, and ``SliceLinks.of_file``
-reads it back for whoever writes or renders the map."""
+``showsSteps`` edge written before the change names an id the graph no longer holds. Each such edge is matched again to
+the step carrying the identity the edge recorded (``STEP_IDENTITY_FACT``), and **re-linked** to it: an identity is the one
+thing a reworded step, or a step whose story file moved, keeps, and a step is never matched by its words or its place,
+which another step can share. A link to a step whose story file is deleted is **dropped**. Any other link, such as one
+to a step that carries no identity, is **stale**: kept in the slice under its old id with every fact it keeps, so the
+next write of the slice holds it still and a person can mend it, and reported with the reason no step matched it, such
+as a story the graph did not load. The practice's root keeps what each read settled, by file, and
+``SliceLinks.of_file`` reads it back for whoever writes or renders the map."""
 
 from __future__ import annotations
 
@@ -24,26 +25,15 @@ if TYPE_CHECKING:
 
 STEP_IDENTITY_FACT = "step_identity"
 """The fact a ``showsSteps`` edge keeps of the identity its step carries, which a reworded step keeps."""
-STEP_PLACE_FACT = "step_place"
-"""The fact a ``showsSteps`` edge keeps of its step's place among its scenario's steps, counted from 0."""
 SLICE_LINKS_FACT = "slice_links"
 """The fact the UX practice's root keeps of the links each read of a slice re-linked, kept stale or dropped, by file."""
 _SHOWS_STEPS = "showsSteps"
 
 
-def step_address(step: "Node", tree: Optional[StoryTree]) -> dict[str, list[str]]:
-    """The facts a ``showsSteps`` edge keeps of where its step is, so a read after the step is reworded or moved matches
-    it again: the identity it carries, and its place among its scenario's steps."""
-    facts: dict[str, list[str]] = {}
-    if step.identity:
-        facts[STEP_IDENTITY_FACT] = [step.identity]
-    address = StepId.parse(step.node_id)
-    scenario = tree.scenario_written(address.file, address.scenario) if tree is not None and address is not None else None
-    if scenario is not None:
-        lines = tree.step_lines(scenario)
-        if step in lines:
-            facts[STEP_PLACE_FACT] = [str(lines.index(step))]
-    return facts
+def step_address(step: "Node") -> dict[str, list[str]]:
+    """The facts a ``showsSteps`` edge keeps of its step, so a read after the step is reworded or moved matches it
+    again: the identity it carries; none for a step that carries none."""
+    return {STEP_IDENTITY_FACT: [step.identity]} if step.identity else {}
 
 
 @dataclass
@@ -80,6 +70,22 @@ class SliceLinks:
         root.set_fact(SLICE_LINKS_FACT, held)
 
 
+class StepMatch:
+    """The step the graph holds now for a step it held once: the step carrying the identity it carried, never one
+    matched by its words or its place. A link of the UX map kept under an old id, and the anchor of a comment on a design
+    canvas published before its step was reworded, are both matched so."""
+
+    def __init__(self, tree: StoryTree) -> None:
+        self.tree = tree
+
+    def step_for(self, identity: str) -> tuple[Optional["Node"], str]:
+        """The step carrying identity, with how it was matched; none, with no reason, when no step carries it."""
+        same = self.tree.stories.in_graph.node_with_identity(identity) if identity else None
+        if same is None or same not in self.tree.every_step():
+            return None, ""
+        return same, f"the identity {identity} it carries"
+
+
 class SliceLinkRead:
     """One read of the slice in file settling each link whose other end graph no longer holds."""
 
@@ -110,16 +116,7 @@ class SliceLinkRead:
         address = StepId.parse(kept.child)
         if kept.type.kind != _SHOWS_STEPS or self.tree is None or address is None:
             return None, ""
-        identity = (kept.facts.get(STEP_IDENTITY_FACT) or [""])[0]
-        same = next((step for step in self.tree.every_step() if identity and step.identity == identity), None)
-        if same is not None:
-            return same, f"the identity {identity} it carries"
-        place = (kept.facts.get(STEP_PLACE_FACT) or [""])[0]
-        scenario = self.tree.scenario_written(address.file, address.scenario)
-        lines = self.tree.step_lines(scenario) if scenario is not None else []
-        if place.isdigit() and int(place) < len(lines):
-            return lines[int(place)], f"its place, step {int(place) + 1} of scenario {address.scenario!r} in {address.file}"
-        return None, ""
+        return StepMatch(self.tree).step_for((kept.facts.get(STEP_IDENTITY_FACT) or [""])[0])
 
     def _deleted_story_file(self, child: str) -> str:
         """The story file the step child names, when Stories is read and the file is not there; empty otherwise."""
@@ -137,4 +134,4 @@ class SliceLinkRead:
             return "the graph holds no such node"
         if not self.tree.holds_file(address.file):
             return f"story not loaded: the graph holds nothing read from {address.file}"
-        return f"no step of scenario {address.scenario!r} in {address.file} carries its identity or stands at its place"
+        return f"no step of scenario {address.scenario!r} in {address.file} carries its identity"

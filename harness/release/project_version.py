@@ -46,6 +46,14 @@ class Version:
     def label(self) -> str:
         return f"v{self.major}.{self.minor}.{self.patch}" if self.patch else f"v{self.major}.{self.minor}"
 
+    @property
+    def numbers(self) -> tuple[int, int, int]:
+        """Major, minor and patch, so v1.3 and 1.3.0 are one version."""
+        return self.major, self.minor, self.patch
+
+    def is_after(self, other: Version) -> bool:
+        return self.numbers > other.numbers
+
     def standing_against(self, latest: Version) -> VersionStanding:
         if latest.major > self.major:
             return VersionStanding.BEHIND_MAJOR
@@ -56,7 +64,7 @@ class Version:
         return VersionStanding.CURRENT
 
 
-class ProjectVersion:
+class ProjectVersion:  # id:cl-2xmotn
     """The version of the project whose ``pyproject.toml`` this is: the one reader and writer of its version line."""
 
     def __init__(self, pyproject: Path) -> None:

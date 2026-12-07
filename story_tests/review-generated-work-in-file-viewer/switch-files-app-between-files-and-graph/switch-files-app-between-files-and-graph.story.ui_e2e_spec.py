@@ -41,10 +41,12 @@ def heads_expanded(page) -> list[str]:
     return page.locator(".open-file-head").evaluate_all("heads => heads.map(head => head.getAttribute('aria-expanded'))")
 
 
-# Interaction: the branches above Delete Ticket's scenarios in the Stories tree. The session's graph holds the whole
-# working copy, so the story Delete Ticket that checkout-flow's story test writes is placed where story-review's story
-# map holds it, under Remove Tickets and its sub-epic Retire Tickets, not under the story test's folders.
-DELETE_TICKET_BRANCHES = ["Remove Tickets", "Retire Tickets", "Delete Ticket"]
+# Interaction: the branches above Delete Ticket's scenarios in the Stories tree. checkout-flow's own story map, in the
+# project's .context, holds no Delete Ticket, so the story its story test writes sits under the story test's folders,
+# Manage Tickets and Remove Tickets, as the Python tiers' Stories tree holds it; story-review's map, in its own review
+# folder, places nothing for checkout-flow. The story test is a shared story file named delete-ticket in the folder
+# remove-tickets, so it is a sub-epic of its own, Delete Ticket, holding the story Delete Ticket: each opens in turn.
+DELETE_TICKET_BRANCHES = ["Manage Tickets", "Remove Tickets", "Delete Ticket", "Delete Ticket"]
 
 
 # A format chip pressed while the press before it still filters is pressed again, this many times, each given this long.
@@ -163,6 +165,9 @@ with description("Switch Files App Between Files And Graph, in a real browser") 
             graph_view(self.page)
             open_branches(self.page, "stories", *DELETE_TICKET_BRANCHES, "a ticket on the board is deleted")
             select(self.page, "Given given a ticket on the board")
+            # The source shows unfolded while the folds are read, so the step's body shows before anything folds: the
+            # folds are read first, then the lines the step opens are looked at.
+            self.page.locator(".reading-folds").wait_for(state="detached", timeout=GRAPH_READ_MILLISECONDS)
             line(self.page, "world.ticket = ticket_on_board(world)").wait_for(timeout=SHOWN_MILLISECONDS)
 
         with after.all:

@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import json
 import posixpath
+import re
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Iterator, Optional
 
@@ -79,6 +80,7 @@ class ScreenFilesFromProduction(PracticeGraphRule):
         sources = ScreenSources(canvas.project)
         ux_folder = PurePosixPath(Path(node.source.file).parent.as_posix())
         findings = []
+        reported: set[tuple] = set()
         for path, slugs in sorted(loaded.items()):
             origin = sources.origin(path)
             shown = ", ".join(slugs)
@@ -89,6 +91,14 @@ class ScreenFilesFromProduction(PracticeGraphRule):
                 findings.append(Finding(node, f"Screens {shown}: not yet built in production; drawn by the prototype's {path} "
                                               f"(copied from {origin.get('from')}). Build its production view (ux-front-end-code) "
                                               f"and mount it on the canvas to clear this."))
+            else:
+                bundle = sources.holder(path)
+                for module in origin.get("inputs", []):
+                    if not _production(module, ux_folder) and (bundle, module) not in reported:
+                        reported.add((bundle, module))
+                        findings.append(Finding(node, f"Screens {shown}: not yet built in production; drawn partly by the prototype's "
+                                                      f"{module}, which the bundle {bundle} (built from {origin.get('from')}) imports. "
+                                                      f"Move that code into production and render again to clear this."))
         return findings
 
 
@@ -104,8 +114,9 @@ def _production(source: str, ux_folder: PurePosixPath) -> bool:
 class PositionsHoldNoData(PracticeGraphRule):
     """A screen's positions say only where the screen is (a page, an open sheet, a choice among the component's own
     options), because every value a reader sees comes from the scenario's fixtures. A setting is a position when its
-    value is true or false, or one of the options the component's data-props give that setting; text, a number, or a
-    value the component does not offer is example data, reported by screen, setting and scenario, unless the UX map
+    value is true or false, one of the options the component's data-props give that setting, or, on a screen that
+    mounts a production view, a page name (``cart``, ``order-checklist``); other text, a number, or a value the
+    component does not offer is example data, reported by screen, setting and scenario, unless the UX map
     names the setting among its ``position_settings``."""
 
     slug = "positions-hold-no-data"
@@ -125,7 +136,7 @@ class PositionsHoldNoData(PracticeGraphRule):
             for scenario, groups in artboard.positions.items():
                 for group in groups:
                     for setting, value in group.items():
-                        if setting in accepted or _is_position(value, settings.get(setting)):
+                        if setting in accepted or _is_position(value, settings.get(setting), bool(artboard.mounted_view)):
                             continue
                         shown = f"{scenario or 'the story'} ({json.dumps(value, ensure_ascii=False)})"
                         if shown not in held.setdefault(setting, []):
@@ -136,9 +147,16 @@ class PositionsHoldNoData(PracticeGraphRule):
         return findings
 
 
-def _is_position(value, setting: Optional[dict]) -> bool:
-    """Whether value places the screen: true or false, or one of the options the component gives the setting."""
+# A page a production view opens on: lower-case words joined by hyphens, as a route names a page.
+_PAGE_NAME = re.compile(r"[a-z][a-z0-9]*(?:-[a-z0-9]+)*")
+
+
+def _is_position(value, setting: Optional[dict], mounted: bool = False) -> bool:
+    """Whether value places the screen: true or false, one of the options the component gives the setting, or, on a
+    screen that mounts a production view, which takes its position whole and offers no options, a page name."""
     if value is None or isinstance(value, bool):
+        return True
+    if mounted and isinstance(value, str) and _PAGE_NAME.fullmatch(value):
         return True
     editor = (setting or {}).get("editor")
     if editor == "boolean":

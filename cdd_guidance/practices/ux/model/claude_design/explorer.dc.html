@@ -64,6 +64,7 @@ a.sm-btn{text-decoration:none;color:#E8E8ED}
 .sm-tab{font-family:'JetBrains Mono',ui-monospace,monospace;font-size:11px;font-weight:600;padding:4px 10px;border:1px solid #2A2A2A;border-radius:999px;background:#111113;color:#E8E8ED;cursor:pointer}
 .sm-tab-on{background:#E5531A;border-color:#E5531A;color:#0B0B0B}
 .sm-step{display:flex;flex-direction:column;min-width:0;flex:1 1 auto}
+.sm-id{flex:0 0 auto;margin-left:6px;font-size:9px;opacity:.45;white-space:nowrap}
 .sm-term{color:#E8A46B;text-decoration:underline dotted;text-underline-offset:2px;cursor:pointer}
 .sm-term:hover{color:#F0BC8C}
 .sm-real-toggle{align-self:flex-start;margin-top:2px;cursor:pointer;color:#7FA7D9;font:600 11px/16px 'JetBrains Mono',ui-monospace,monospace}
@@ -78,8 +79,8 @@ a.sm-btn{text-decoration:none;color:#E8E8ED}
 .sm-box-resize:hover{background:#E8A46B}
 .sm-card{flex:1 1 auto;min-width:0;height:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #E8A46B;border-radius:6px;background:#18181B;overflow-y:auto;overscroll-behavior:contain}
 .sm-card-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
-.sm-card-title{flex:1 1 auto;font:600 13px/18px 'Inter',system-ui,sans-serif;color:#F0BC8C}
-.sm-card-close{cursor:pointer;color:#9B9BA8;font:600 16px/1 'Inter',system-ui,sans-serif;padding:0 4px}
+.sm-card-title{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;font:600 13px/18px 'Inter',system-ui,sans-serif;color:#F0BC8C}
+.sm-card-close{flex-shrink:0;cursor:pointer;color:#9B9BA8;font:600 16px/1 'Inter',system-ui,sans-serif;padding:0 4px}
 .sm-card-close:hover{color:#E8E8ED}
 .sm-card-body{white-space:pre-wrap;font:11px/16px 'JetBrains Mono',ui-monospace,monospace;color:#C8C8D0}
 .sm-card-section{margin:8px 0 4px;padding-top:6px;border-top:1px solid #2A2A2A;font:600 10px/14px 'JetBrains Mono',ui-monospace,monospace;letter-spacing:0.08em;text-transform:uppercase;color:#E8A46B}
@@ -95,7 +96,7 @@ a.sm-btn{text-decoration:none;color:#E8E8ED}
 .sm-member:hover{background:rgba(232,164,107,0.08)}
 .sm-member-detail{padding-left:24px;white-space:pre-wrap;color:#9B9BA8}
 .sm-card-scope{margin-left:6px;letter-spacing:0;text-transform:none;font-weight:400;color:#9B9BA8}
-.sm-card-none{font:11px/16px 'Inter',system-ui,sans-serif;color:#6B6B76;font-style:italic}
+.sm-card-none{overflow-wrap:anywhere;font:11px/16px 'Inter',system-ui,sans-serif;color:#6B6B76;font-style:italic}
 .sm-ex-title{margin:4px 0 2px;font:600 11px/16px 'Inter',system-ui,sans-serif;color:#C8C8D0}
 .sm-ex-grid{display:grid;gap:1px;background:#2A2A2A;border:1px solid #2A2A2A;border-radius:3px;overflow-x:auto;font:11px/15px 'JetBrains Mono',ui-monospace,monospace}
 .sm-ex-h{padding:2px 6px;background:#202024;color:#E8A46B;font-weight:600;white-space:nowrap}
@@ -117,7 +118,7 @@ a.sm-btn{text-decoration:none;color:#E8E8ED}
 </div>
 <div style="display: flex; flex-direction: column; gap: 0; padding: 8px; overflow-y: auto; flex: 1 1 auto; min-height: 0">
 <sc-for list="{{rows}}" as="row" hint-placeholder-count="12">
-<div class="sm-line" style="{{row.indent}}"><div role="button" tabindex="0" class="{{row.cls}}" onClick="{{row.pick}}"><span class="{{row.markCls}}">{{row.mark}}</span><sc-if value="{{row.is_epic}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"> <path d="M4 2.5v11"></path> <path d="M4 3.5h8L10.5 6 12 8.5H4"></path> </g></svg></sc-if><sc-if value="{{row.is_subEpic}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"> <path d="M5.5 4v9"></path> <path d="M5.5 4.5h6.5L10.5 6.5 12 8.5H5.5"></path> </g></svg></sc-if><sc-if value="{{row.is_story}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"> <rect x="3" y="2.5" width="10" height="11" rx="1"></rect> <path d="M5.5 6h5M5.5 8.5h5M5.5 11h3"></path> </g></svg></sc-if><sc-if value="{{row.is_background}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"> <rect x="5" y="2.5" width="8" height="8"></rect> <path d="M3 5.5h8V13.5H3z"></path> </g></svg></sc-if><sc-if value="{{row.is_scenario}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"> <circle cx="4" cy="12" r="1.6"></circle> <circle cx="12" cy="4" r="1.6"></circle> <path d="M5.3 10.8 10.7 5.2"></path> </g></svg></sc-if><sc-if value="{{row.is_example}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"> <path d="M6.2 3.2C4.8 3.2 4 4.2 4 5.4v1.4L2.6 8 4 9.2v1.4c0 1.2.8 2.2 2.2 2.2"></path> <path d="M9.8 3.2c1.4 0 2.2 1 2.2 2.2v1.4L13.4 8 12 9.2v1.4c0 1.2-.8 2.2-2.2 2.2"></path> </g></svg></sc-if><span class="sm-step"><span><sc-for list="{{row.parts}}" as="part" hint-placeholder-count="1"><sc-if value="{{part.isTerm}}" hint-placeholder-val="{{ false }}"><span class="sm-term" data-card="{{part.card}}">{{part.text}}</span></sc-if><sc-if value="{{part.isText}}" hint-placeholder-val="{{ true }}">{{part.text}}</sc-if></sc-for></span><sc-if value="{{row.hasRealization}}" hint-placeholder-val="{{ false }}"><span class="sm-real-toggle" role="button" title="Show or hide how this step is realized">{{row.realizationToggle}}</span><sc-if value="{{row.realizationOpen}}" hint-placeholder-val="{{ false }}"><span class="sm-real">{{row.realization}}</span></sc-if></sc-if><sc-for list="{{row.checks}}" as="check" hint-placeholder-count="0"><span class="{{check.cls}}">{{check.text}}</span></sc-for></span></div><sc-if value="{{row.canTest}}" hint-placeholder-val="{{ false }}"><span class="{{row.resultCls}}" title="{{row.resultTitle}}">{{row.resultMark}}</span><button type="button" class="sm-test" title="{{row.testTitle}}" aria-label="{{row.testTitle}}" onClick="{{row.test}}">Test</button></sc-if></div>
+<div class="sm-line" style="{{row.indent}}"><div role="button" tabindex="0" class="{{row.cls}}" onClick="{{row.pick}}"><span class="{{row.markCls}}">{{row.mark}}</span><sc-if value="{{row.is_epic}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"> <path d="M4 2.5v11"></path> <path d="M4 3.5h8L10.5 6 12 8.5H4"></path> </g></svg></sc-if><sc-if value="{{row.is_subEpic}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"> <path d="M5.5 4v9"></path> <path d="M5.5 4.5h6.5L10.5 6.5 12 8.5H5.5"></path> </g></svg></sc-if><sc-if value="{{row.is_story}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"> <rect x="3" y="2.5" width="10" height="11" rx="1"></rect> <path d="M5.5 6h5M5.5 8.5h5M5.5 11h3"></path> </g></svg></sc-if><sc-if value="{{row.is_background}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"> <rect x="5" y="2.5" width="8" height="8"></rect> <path d="M3 5.5h8V13.5H3z"></path> </g></svg></sc-if><sc-if value="{{row.is_scenario}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"> <circle cx="4" cy="12" r="1.6"></circle> <circle cx="12" cy="4" r="1.6"></circle> <path d="M5.3 10.8 10.7 5.2"></path> </g></svg></sc-if><sc-if value="{{row.is_example}}" hint-placeholder-val="{{ false }}"><svg class="sm-icon" viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"> <path d="M6.2 3.2C4.8 3.2 4 4.2 4 5.4v1.4L2.6 8 4 9.2v1.4c0 1.2.8 2.2 2.2 2.2"></path> <path d="M9.8 3.2c1.4 0 2.2 1 2.2 2.2v1.4L13.4 8 12 9.2v1.4c0 1.2-.8 2.2-2.2 2.2"></path> </g></svg></sc-if><span class="sm-step"><span><sc-for list="{{row.parts}}" as="part" hint-placeholder-count="1"><sc-if value="{{part.isTerm}}" hint-placeholder-val="{{ false }}"><span class="sm-term" data-card="{{part.card}}">{{part.text}}</span></sc-if><sc-if value="{{part.isText}}" hint-placeholder-val="{{ true }}">{{part.text}}</sc-if></sc-for></span><sc-if value="{{row.hasRealization}}" hint-placeholder-val="{{ false }}"><span class="sm-real-toggle" role="button" title="Show or hide how this step is realized">{{row.realizationToggle}}</span><sc-if value="{{row.realizationOpen}}" hint-placeholder-val="{{ false }}"><span class="sm-real">{{row.realization}}</span></sc-if></sc-if><sc-for list="{{row.checks}}" as="check" hint-placeholder-count="0"><span class="{{check.cls}}">{{check.text}}</span></sc-for></span><span class="sm-id">{{row.anchor}}</span></div><sc-if value="{{row.canTest}}" hint-placeholder-val="{{ false }}"><span class="{{row.resultCls}}" title="{{row.resultTitle}}">{{row.resultMark}}</span><button type="button" class="sm-test" title="{{row.testTitle}}" aria-label="{{row.testTitle}}" onClick="{{row.test}}">Test</button></sc-if></div>
 </sc-for>
 </div>
 </div>
@@ -225,27 +226,50 @@ window.addEventListener('pointerup', stop);
 }
 openBox(key) {
 // A class box opens to the right of those already open, as many as are opened; a class already open stays where it is.
+// Either way the dock scrolls to show the box once it is drawn, so a click past the dock's edge is never lost from sight.
 const open = (this.state && this.state.boxes) || [];
-if (open.indexOf(key) < 0) this.setState({ boxes: open.concat([key]) });
+this.boxToShow = key;
+this.setState({ boxes: open.indexOf(key) < 0 ? open.concat([key]) : open });
+}
+showOpenedBox() {
+// The box just opened, scrolled into the dock's sight, nearest edge first, so the dock moves no further than it needs to.
+const key = this.boxToShow;
+if (!key) return;
+const card = Array.from(document.querySelectorAll('.sm-dock .sm-card')).find((one) => one.getAttribute('data-box') === key);
+if (!card) return;
+this.boxToShow = null;
+card.parentElement.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 closeBox(key) {
-this.setState({ boxes: ((this.state && this.state.boxes) || []).filter((open) => open !== key) });
+// A box closed forgets the width it was dragged to, so it opens again a card's width.
+const widths = Object.assign({}, (this.state && this.state.widths) || {});
+delete widths[key];
+this.setState({ boxes: ((this.state && this.state.boxes) || []).filter((open) => open !== key), widths: widths });
 }
 boxWidth(key) {
 return ((this.state && this.state.widths) || {})[key] || 360;
 }
 startBoxResize(key, event) {
-// A box's right-hand edge drags its width, no narrower than 240px; the boxes to its right move along, inside the dock.
+// A box's right-hand edge drags its width, no narrower than 240px and no wider than the dock it sits in, so its edge
+// stays in reach; the boxes to its right move along, inside the dock.
 if (event && event.preventDefault) event.preventDefault();
 const startX = event.clientX;
 const startWidth = this.boxWidth(key);
-const move = (moved) => this.setState({ widths: Object.assign({}, (this.state && this.state.widths) || {}, { [key]: Math.max(240, startWidth + (moved.clientX - startX)) }) });
+const widest = this.widestBox(event.target);
+const move = (moved) => this.setState({ widths: Object.assign({}, (this.state && this.state.widths) || {}, { [key]: Math.min(widest, Math.max(240, startWidth + (moved.clientX - startX))) }) });
 const stop = () => {
 window.removeEventListener('pointermove', move);
 window.removeEventListener('pointerup', stop);
 };
 window.addEventListener('pointermove', move);
 window.addEventListener('pointerup', stop);
+}
+widestBox(edge) {
+// The widest a box may be: the dock's width inside its padding, less the box's own edge, so the edge stays in sight.
+const dock = edge && edge.closest ? edge.closest('.sm-dock') : null;
+if (!dock) return Infinity;
+const style = window.getComputedStyle(dock);
+return dock.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - edge.offsetWidth;
 }
 foldSection(section) {
 // A section heading folds its section away or unfolds it, in its own box alone; each starts unfolded.
@@ -263,16 +287,6 @@ if (term) { this.openBox(term.getAttribute('data-card')); return; }
 const section = target ? target.closest('.sm-card-section, .sm-fold-line') : null;
 if (section) this.foldSection(section.getAttribute('data-card'));
 }
-wordsOf(text) {
-// The names a text says, each as one lower-case word, so a member's name is found whatever case the text writes it in.
-return new Set(String(text || '').toLowerCase().split(/[^a-z0-9_]+/).filter(Boolean));
-}
-memberName(text) {
-// A member's name: the first word of its line after its visibility mark and any stereotype, written « » or << >>, such
-// as add in + add(line) and lines in + << composition >> lines: Line[].
-const found = /^\s*[+\-#~]?\s*(?:(?:«[^»]*»|<<[^>]*>>)\s*)*([A-Za-z_]\w*)/.exec(String(text || ''));
-return found ? found[1].toLowerCase() : '';
-}
 exampleTables(rows) {
 // Example rows as the tables they sit in, in order: each table's title, its columns as header cells, then its rows' values.
 const tables = [];
@@ -283,21 +297,32 @@ row.v.forEach((value) => table.cells.push({ text: value, cls: 'sm-ex-v' }));
 });
 return tables.map((table) => ({ title: table.title, cells: table.cells, grid: 'grid-template-columns: repeat(' + Math.max(1, table.columns.length) + ', minmax(48px, auto))' }));
 }
-termParts(text, terms) {
-// A step's text as plain words and the domain terms it links, longest term first, whole words only.
-const names = Object.keys(terms || {}).sort((a, b) => b.length - a.length);
+termParts(text, links) {
+// Text as plain words and the terms links names, each [term, card key] an edge of the graph gives, longest term first,
+// whole words only. Each pair marks one saying of its term, in order, where its own link sits, and a word said again
+// without a link stays plain: a step's terms come from its own names edges, a box member's from its own type edges.
+const names = Array.from(new Set(links.map((link) => link[0]))).sort((a, b) => b.length - a.length);
 if (!names.length) return [{ text: text, isText: true, isTerm: false }];
 const pattern = new RegExp('(?<!\\w)(' + names.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?!\\w)', 'g');
+const unused = links.slice();
 const parts = [];
 let at = 0;
 let found;
 while ((found = pattern.exec(text)) !== null) {
+const place = unused.findIndex((link) => link[0] === found[1]);
+if (place < 0) continue;
+const card = unused[place][1];
+unused.splice(place, 1);
 if (found.index > at) parts.push({ text: text.slice(at, found.index), isText: true, isTerm: false });
-parts.push({ text: found[1], isText: false, isTerm: true, card: terms[found[1]] });
+parts.push({ text: found[1], isText: false, isTerm: true, card: card });
 at = found.index + found[1].length;
 }
 if (at < text.length) parts.push({ text: text.slice(at), isText: true, isTerm: false });
 return parts;
+}
+stepParts(text, lines) {
+// A step group's text, line for line, each line with the terms its own step links (l), each opening its own class.
+return text.split('\n').flatMap((line, k) => [...(k ? [{ text: '\n', isText: true, isTerm: false }] : []), ...this.termParts(line, (lines || [])[k] || [])]);
 }
 componentDidMount() {
 this.followHash = () => this.forceUpdate();
@@ -316,21 +341,21 @@ window.removeEventListener('focus', this.followHash);
 document.removeEventListener('visibilitychange', this.followHash);
 }
 componentDidUpdate() {
+this.showOpenedBox();
 const selected = document.querySelector('.sm-step-on') || document.querySelector('.sm-box-top');
 const key = selected ? selected.textContent : '';
 if (!selected || key === this.shownSelection) return;
 this.shownSelection = key;
 selected.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
 }
-outlineRows(story, template) {
-if (typeof CanvasFixtures === 'undefined') return [];
-// An outline named without a placeholder runs each example row as "<outline>: <row>".
-if (template.indexOf('${') < 0) {
-const prefix = template + ': ';
-return CanvasFixtures.scenarios(story).filter((name) => name.indexOf(prefix) === 0).map((name) => ({ name: name, label: name.slice(prefix.length) }));
-}
-const pattern = new RegExp('^' + template.split(/\$\{[^}]*\}/).map((part) => part.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('(.+?)') + '$');
-return CanvasFixtures.scenarios(story).filter((name) => pattern.test(name)).map((name) => ({ name: name, label: name.match(pattern).slice(1).join(' · ') }));
+outlineRows(story, scenario) {
+// An outline's rows are the scenarios the fixtures bundle ran from the outline's own call: each carries the outline's
+// identity and its place among the rows, and its label is the row at that place in the outline's Examples table.
+if (typeof CanvasFixtures === 'undefined' || !scenario.a) return [];
+const labels = Object.keys(scenario.ri || scenario.r || {});
+const prefix = scenario.n + ': ';
+return CanvasFixtures.scenarios(story.a).filter((one) => one.id === scenario.a && one.row >= 0)
+.map((one) => ({ name: one.name, row: one.row, label: labels[one.row] || (one.name.indexOf(prefix) === 0 ? one.name.slice(prefix.length) : one.name) }));
 }
 canvasTests() {
 // The fixtures' test build, CanvasTests, whose real expect runs the Thens on stores of its own, so a test never changes
@@ -357,15 +382,16 @@ keepTest(story, scenario, result) {
 this.setState({ tests: Object.assign({}, (this.state && this.state.tests) || {}, { [story + ' › ' + scenario]: result }) });
 }
 async testScenario(story, scenario) {
-// An outline is tested row by row, each row's Thens named with the row they ran on.
-this.keepTest(story, scenario, { mark: '…', title: 'Testing', thens: [] });
+// An outline is tested row by row, each row's Thens named with the row they ran on. The test build runs a scenario by
+// its story's and its own identity, and a row by its place among the outline's rows.
+this.keepTest(story.n, scenario.n, { mark: '…', title: 'Testing', thens: [] });
 let result;
 try {
 const tests = await this.canvasTests();
 const rows = this.outlineRows(story, scenario);
 const thens = [];
-for (const name of (rows.length ? rows.map((row) => row.name) : [scenario])) {
-(await tests.test(story, name)).forEach((then) => thens.push(Object.assign({ example: rows.length ? name : '' }, then)));
+for (const row of (rows.length ? rows : [{ name: '', row: -1 }])) {
+(await tests.test(story.a, scenario.a, row.row)).forEach((then) => thens.push(Object.assign({ example: row.name }, then)));
 }
 const failed = thens.filter((then) => !then.passed).length;
 result = !thens.length ? { mark: 'no result', title: 'This scenario has no Then to test', thens: thens }
@@ -373,10 +399,10 @@ result = !thens.length ? { mark: 'no result', title: 'This scenario has no Then 
 } catch (problem) {
 result = { mark: 'no result', title: problem && problem.message ? problem.message : String(problem), thens: [] };
 }
-this.keepTest(story, scenario, result);
+this.keepTest(story.n, scenario.n, result);
 }
 async testStory(story) {
-for (const scenario of story.c) if (!scenario.b) await this.testScenario(story.n, scenario.n);
+for (const scenario of story.c) if (!scenario.b) await this.testScenario(story, scenario);
 }
 storyTest(story) {
 // A story fails when one of its scenarios fails, passes when every one passed, and has no result otherwise.
@@ -432,7 +458,7 @@ const S = [];
 const storyAt = new Map();
 const gather = (e, key, path) => {
 (e.e || []).forEach((sub, k) => gather(sub, key + '.' + k, path.concat(key + '.' + k)));
-(e.s || []).forEach((s) => { storyAt.set(s, S.length); S.push({ p: path, n: s.n, f: s.f, c: s.c }); });
+(e.s || []).forEach((s) => { storyAt.set(s, S.length); S.push({ p: path, n: s.n, a: s.a, f: s.f, c: s.c }); });
 };
 T.forEach((e, ei) => gather(e, 'e' + ei, ['e' + ei]));
 const first = Math.max(0, S.findIndex((s) => s.c.some((sc) => !sc.b)));
@@ -462,19 +488,21 @@ const chev = (open) => ({ mark: '›', markCls: open ? 'sm-chev sm-open' : 'sm-c
 const camel = (stem) => stem.split('-').map((part, k) => (k ? part.charAt(0).toUpperCase() + part.slice(1) : part)).join('');
 const flat = [];
 S.forEach((s, g) => s.c.forEach((sc, ci) => { if (!sc.b) sc.t.forEach((tp, ti) => flat.push([g, ci, ti])); }));
-const exampleOf = (g, c) => { const rowsOf = this.outlineRows(S[g].n, (S[g].c[c] || { n: '' }).n); if (!rowsOf.length) return null; return (g === st.g && c === st.c && st.x && rowsOf.some((r) => r.name === st.x)) ? st.x : rowsOf[0].name; };
+const exampleOf = (g, c) => { const rowsOf = this.outlineRows(S[g], S[g].c[c] || { n: '' }); if (!rowsOf.length) return null; return (g === st.g && c === st.c && st.x && rowsOf.some((r) => r.name === st.x)) ? st.x : rowsOf[0].name; };
 // An outline's steps name its columns as placeholders ({example}, ${plan}, <plan>); with one of its rows on show they
 // read that row's values, as the scenario's Examples table gives them (r, by row), and keep the placeholders otherwise.
-const valuesOf = (g, c) => { const sc = S[g].c[c]; const name = sc && sc.r ? exampleOf(g, c) : null; if (!name) return null; const row = this.outlineRows(S[g].n, sc.n).find((r) => r.name === name); return row ? sc.r[row.label] || null : null; };
+const valuesOf = (g, c) => { const sc = S[g].c[c]; const name = sc && sc.r ? exampleOf(g, c) : null; if (!name) return null; const row = this.outlineRows(S[g], sc).find((r) => r.name === name); return row ? sc.r[row.label] || null : null; };
 const filled = (text, values) => (values ? text.replace(/\$\{([^}]+)\}|\{([^}]+)\}|<([^>]+)>/g, (whole, a, b, c) => { const value = values[(a || b || c).trim()]; return value === undefined ? whole : value; }) : text);
 const rows = [];
+// Each row ends with the identity of each node it shows (id:sc-4k2p9x), so a comment on the row names the node by it.
+const ids = (a) => [].concat(a || []).filter(Boolean).map((one) => 'id:' + one).join(' ');
 // A step row draws its linked terms and its realization toggle. A click on a term shows that term's class card and a
 // click on the toggle or the realization opens or closes it; neither selects the step. The open state is per row.
 const stepRow = (row, tp, key, place) => {
 const pick = row.pick;
 const realized = () => (this.state && this.state.realized) || {};
 return Object.assign(row, {
-parts: this.termParts(row.label, tp.m),
+parts: this.stepParts(row.label, tp.l),
 hasRealization: Boolean(tp.z),
 realization: tp.z || '',
 realizationOpen: Boolean(realized()[key]),
@@ -502,7 +530,7 @@ pick(event);
 // a row below the first sub-epic level is set in by its depth.
 const indent = (depth) => 'margin-left: ' + 10 * Math.max(0, depth - 1) + 'px';
 const epicRows = (e, key, depth) => {
-rows.push(Object.assign({ label: e.n, is_epic: depth === 0, is_subEpic: depth > 0, indent: indent(depth), cls: depth ? 'sm-row sm-k1' : 'sm-row sm-k0', pick: toggle(key) }, chev(st.open[key])));
+rows.push(Object.assign({ label: e.n, anchor: ids(e.a), is_epic: depth === 0, is_subEpic: depth > 0, indent: indent(depth), cls: depth ? 'sm-row sm-k1' : 'sm-row sm-k0', pick: toggle(key) }, chev(st.open[key])));
 if (!st.open[key]) return;
 (e.e || []).forEach((sub, k) => epicRows(sub, key + '.' + k, depth + 1));
 (e.s || []).forEach((s) => {
@@ -510,21 +538,21 @@ const g = storyAt.get(s);
 const from = rows.length;
 (() => {
 const sk = 's' + g;
-rows.push(Object.assign({ label: s.n, is_story: true, ...this.testControls(this.storyTest(S[g]), s.n, () => this.testStory(S[g])), cls: 'sm-row sm-k2' + (g === st.g ? ' sm-on' : ''), pick: () => (g === st.g && st.open[sk] ? this.setState({ hash: hash, open: Object.assign({}, st.open, { [sk]: false }), scope: { kind: 'story', g: g } }) : go(g, scenarioOf(g, 0), 0, null, { kind: 'story', g: g })) }, chev(st.open[sk])));
+rows.push(Object.assign({ label: s.n, anchor: ids(s.a), is_story: true, ...this.testControls(this.storyTest(S[g]), s.n, () => this.testStory(S[g])), cls: 'sm-row sm-k2' + (g === st.g ? ' sm-on' : ''), pick: () => (g === st.g && st.open[sk] ? this.setState({ hash: hash, open: Object.assign({}, st.open, { [sk]: false }), scope: { kind: 'story', g: g } }) : go(g, scenarioOf(g, 0), 0, null, { kind: 'story', g: g })) }, chev(st.open[sk])));
 if (!st.open[sk]) return;
 s.c.forEach((sc, ci) => {
 const ck = sk + '-' + ci;
-rows.push(Object.assign({ label: sc.n, is_background: Boolean(sc.b), is_scenario: !sc.b, ...(sc.b ? {} : this.testControls(this.testOf(s.n, sc.n), sc.n, () => this.testScenario(s.n, sc.n))), cls: 'sm-row sm-k3' + (g === st.g && ci === st.c ? ' sm-on sm-box sm-box-top' + (st.open[ck] ? '' : ' sm-box-bottom') : ''), pick: () => (sc.b || (g === st.g && ci === st.c && st.open[ck]) ? toggle(ck)() : go(g, ci, 0, null, { kind: 'scenario', g: g, c: ci })) }, chev(st.open[ck])));
+rows.push(Object.assign({ label: sc.n, anchor: ids(sc.a), is_background: Boolean(sc.b), is_scenario: !sc.b, ...(sc.b ? {} : this.testControls(this.testOf(s.n, sc.n), sc.n, () => this.testScenario(s, sc))), cls: 'sm-row sm-k3' + (g === st.g && ci === st.c ? ' sm-on sm-box sm-box-top' + (st.open[ck] ? '' : ' sm-box-bottom') : ''), pick: () => (sc.b || (g === st.g && ci === st.c && st.open[ck]) ? toggle(ck)() : go(g, ci, 0, null, { kind: 'scenario', g: g, c: ci })) }, chev(st.open[ck])));
 if (!st.open[ck]) return;
-this.outlineRows(s.n, sc.n).forEach((ex) => rows.push({ label: ex.label, is_example: true, cls: 'sm-row sm-k3 sm-ex' + (g === st.g && ci === st.c ? ' sm-box' + (ex.name === exampleOf(g, ci) ? ' sm-step-on' : '') : ''), mark: '', markCls: 'sm-nomark', pick: () => go(g, ci, 0, ex.name, { kind: 'example', g: g, c: ci, x: ex.name }) }));
-sc.t.forEach((tp, ti) => rows.push(stepRow(sc.b ? { label: tp.x, cls: 'sm-row sm-k4 sm-given', mark: '', markCls: 'sm-nomark', pick: () => {} } : { label: g === st.g && ci === st.c ? filled(tp.x, valuesOf(g, ci)) : tp.x, cls: 'sm-row sm-k4' + (g === st.g && ci === st.c ? ' sm-box' + (ti === st.t ? ' sm-step-on' : '') + (ti === sc.t.length - 1 ? ' sm-box-bottom' : '') : ''), mark: '', markCls: 'sm-nomark', checks: this.checksOf(s.n, sc, ti), pick: () => go(g, ci, ti, g === st.g && ci === st.c ? st.x : null) }, tp, 'r' + g + '-' + ci + '-' + ti, { kind: 'step', g: g, c: ci, t: ti })));
+this.outlineRows(s, sc).forEach((ex) => rows.push({ label: ex.label, anchor: ids((sc.ri || {})[ex.label]), is_example: true, cls: 'sm-row sm-k3 sm-ex' + (g === st.g && ci === st.c ? ' sm-box' + (ex.name === exampleOf(g, ci) ? ' sm-step-on' : '') : ''), mark: '', markCls: 'sm-nomark', pick: () => go(g, ci, 0, ex.name, { kind: 'example', g: g, c: ci, x: ex.name }) }));
+sc.t.forEach((tp, ti) => rows.push(stepRow(sc.b ? { label: tp.x, anchor: ids(tp.a), cls: 'sm-row sm-k4 sm-given', mark: '', markCls: 'sm-nomark', pick: () => {} } : { label: g === st.g && ci === st.c ? filled(tp.x, valuesOf(g, ci)) : tp.x, anchor: ids(tp.a), cls: 'sm-row sm-k4' + (g === st.g && ci === st.c ? ' sm-box' + (ti === st.t ? ' sm-step-on' : '') + (ti === sc.t.length - 1 ? ' sm-box-bottom' : '') : ''), mark: '', markCls: 'sm-nomark', checks: this.checksOf(s.n, sc, ti), pick: () => go(g, ci, ti, g === st.g && ci === st.c ? st.x : null) }, tp, 'r' + g + '-' + ci + '-' + ti, { kind: 'step', g: g, c: ci, t: ti })));
 });
 })();
 rows.slice(from).forEach((row) => { row.indent = indent(depth); });
 });
 };
 T.forEach((e, ei) => epicRows(e, 'e' + ei, 0));
-rows.forEach((row) => { if (!row.parts) Object.assign(row, { parts: [{ text: row.label, isText: true, isTerm: false }], hasRealization: false }); if (!row.checks) row.checks = []; });
+rows.forEach((row) => { if (!row.anchor) row.anchor = ''; if (!row.parts) Object.assign(row, { parts: [{ text: row.label, isText: true, isTerm: false }], hasRealization: false }); if (!row.checks) row.checks = []; });
 const cards = this.classCards();
 const examples = this.classExamples();
 // The examples a class box shows: those of the story, scenario, outline row or step the reader picked that the steps
@@ -535,7 +563,10 @@ const story = S[scope.g];
 const table = examples[key] || [];
 const named = (groups) => groups.reduce((all, tp) => all.concat((tp.e && tp.e[key]) || []), []);
 const inStory = () => named(story.c.reduce((all, sc) => all.concat(sc.t), []));
-const rowLabel = (c, x) => { const row = x ? this.outlineRows(story.n, (story.c[c] || { n: '' }).n).find((r) => r.name === x) : null; return row ? row.label : null; };
+const rowLabel = (c, x) => { const row = x ? this.outlineRows(story, story.c[c] || { n: '' }).find((r) => r.name === x) : null; return row ? row.label : null; };
+// An outline's own rows among the box's examples, by their places: the row a label names, and every row of the outline.
+const ownPlace = (c, label) => (((story.c[c] && story.c[c].o) || {})[label] || {})[key];
+const outlinePlaces = (c) => Object.values((story.c[c] && story.c[c].o) || {}).map((row) => row[key]);
 let places = [];
 let where = 'in ' + story.n;
 // The step groups in scope, whose words and realizations name the members the scope uses.
@@ -548,14 +579,15 @@ groups = story.c[scope.c].t;
 usedWhere = where;
 } else if (scope.kind === 'example' && story.c[scope.c]) {
 const label = rowLabel(scope.c, scope.x);
-places = named(story.c[scope.c].t).filter((i) => table[i] && table[i].t === story.c[scope.c].n && table[i].n === label);
+places = named(story.c[scope.c].t).filter((i) => i === ownPlace(scope.c, label));
 where = 'for ' + (label || scope.x);
 groups = story.c[scope.c].t;
 usedWhere = where;
 } else if (scope.kind === 'step' && story.c[scope.c] && story.c[scope.c].t[scope.t]) {
 // A step that fills an outline's placeholders names the outline's row on show, not all of its rows.
 const label = rowLabel(scope.c, scope.g === st.g && scope.c === st.c ? exampleOf(scope.g, scope.c) : null);
-places = named([story.c[scope.c].t[scope.t]]).filter((i) => !table[i] || table[i].t !== story.c[scope.c].n || label === null || table[i].n === label);
+const outline = outlinePlaces(scope.c);
+places = named([story.c[scope.c].t[scope.t]]).filter((i) => outline.indexOf(i) < 0 || label === null || i === ownPlace(scope.c, label));
 where = 'in this step';
 groups = [story.c[scope.c].t[scope.t]];
 usedWhere = where;
@@ -564,13 +596,15 @@ if (!places.length) { places = inStory(); where = 'in ' + story.n + ', since thi
 places = inStory();
 }
 const rows = places.filter((i, k) => places.indexOf(i) === k).map((i) => table[i]).filter(Boolean);
-const said = groups.map((tp) => tp.x + '\n' + (tp.z || '')).concat(rows.map((row) => row.c.join(' '))).join('\n');
-return { tables: this.exampleTables(rows), where: where, used: this.wordsOf(said), usedWhere: usedWhere };
+const used = new Set(groups.concat(rows).reduce((all, one) => all.concat(one.u || []), []));
+const linked = new Set(rows.reduce((all, row) => all.concat(row.h || []), []));
+return { tables: this.exampleTables(rows), where: where, used: used, linked: linked, usedWhere: usedWhere };
 };
-// With the filter on, a class box shows only the members its scope uses: those the steps in scope name in their words
-// or their realizations, or that are a column of the examples in scope. A concept left with no member is left out.
+// With the filter on, a class box shows only the members its scope uses, as the graph's edges give them: those the
+// steps in scope invoke or read (a group's u), those the examples in scope read (a row's u), and those typed by a class
+// a heading of the examples in scope links (a row's h). A concept left with no member is left out.
 const scopedOnly = Boolean(st.scopedOnly);
-const inScope = (member, used) => !scopedOnly || used.has(this.memberName(member.x));
+const inScope = (member, shown) => !scopedOnly || shown.used.has(member.id) || (member.l || []).some((link) => shown.linked.has(link[1]));
 const boxes = ((this.state && this.state.boxes) || []).filter((key) => cards[key]).map((key) => {
 const card = cards[key];
 const shown = examplesOf(key);
@@ -579,13 +613,13 @@ const open = (part) => !folded[part + ' ' + key];
 const sections = (card.sections || []).map((section, at) => {
 const conceptOpen = !folded['concept ' + at + ' ' + key];
 return { name: section.n, named: Boolean(section.n), open: conceptOpen, mark: conceptOpen ? '▾' : '▸', fold: 'concept ' + at + ' ' + key,
-members: section.m.map((member, place) => ({ member: member, place: place })).filter((one) => inScope(one.member, shown.used)).map(({ member, place }) => {
+members: section.m.map((member, place) => ({ member: member, place: place })).filter((one) => inScope(one.member, shown)).map(({ member, place }) => {
 const memberOpen = Boolean(folded['member ' + at + '.' + place + ' ' + key]);
-return { parts: this.termParts(member.x, card.links), detail: this.termParts(member.d, card.links), hasDetail: Boolean(member.d), open: memberOpen,
+return { parts: this.termParts(member.x, member.l || []), detail: this.termParts(member.d, []), hasDetail: Boolean(member.d), open: memberOpen,
 showDetail: memberOpen && Boolean(member.d), mark: member.d ? (memberOpen ? '▾' : '▸') : ' ', fold: 'member ' + at + '.' + place + ' ' + key };
 }) };
 }).filter((section) => !scopedOnly || section.members.length);
-return { key: key, title: card.title, language: this.termParts(card.language, card.links), hasLanguage: Boolean(card.language), noLanguage: !card.language,
+return { key: key, title: card.title, language: this.termParts(card.language, []), hasLanguage: Boolean(card.language), noLanguage: !card.language,
 tables: shown.tables, scope: shown.where, noExamples: !shown.tables.length,
 examplesNote: 'No examples of ' + card.title.split('«')[0].trim() + ' ' + shown.where,
 languageOpen: open('language'), examplesOpen: open('examples'), modelOpen: open('model'),
@@ -603,29 +637,32 @@ const idx = Math.min(st.i, Math.max(imgs.length - 1, 0));
 const live = {};
 if (scen.p) live[camel(scen.p)] = true;
 const at = flat.findIndex((f) => f[0] === st.g && f[1] === st.c && f[2] === st.t);
+const played = scen.b ? Math.max(0, S[st.g].c.findIndex((sc) => !sc.b)) : st.c;
+const rowOf = (g, c) => { const name = exampleOf(g, c); const found = name ? this.outlineRows(S[g], S[g].c[c]).find((one) => one.name === name) : null; return found ? found.row : -1; };
 return {
 live: live,
 storyName: S[st.g].n,
-goToStory: (name, scenario, step) => {
-const g = S.findIndex((s) => s.n === name);
-if (g < 0) return;
-let c = scenario ? S[g].c.findIndex((sc) => sc.n === scenario) : 0;
-let x = null;
-if (c < 0 && scenario) {
-c = S[g].c.findIndex((sc) => this.outlineRows(S[g].n, sc.n).some((r) => r.name === scenario));
-x = c >= 0 ? scenario : null;
+storyId: S[st.g].a,
+// A screen moves the explorer by what the canvas handed it: the story's identity, the scenario's, the place of an
+// outline's row among its rows (-1 for none), and the place of the step group among the scenario's groups. A story
+// called by its name is refused, naming the identity to write in its place.
+goToStory: (story, scenario, row, group) => {
+const g = S.findIndex((s) => s.a === story);
+if (g < 0) {
+const named = S.find((s) => s.n === story);
+throw new Error('the story explorer holds no story with the identity ' + JSON.stringify(story) + (named ? '; that is the name of the story whose identity is ' + named.a + ', so write ' + named.a : ''));
 }
-if (c < 0 && g === st.g) return;
-const at = scenarioOf(g, c);
-const groups = (S[g].c[at] || { t: [] }).t;
-const matches = (tp) => tp.x.split('\n').some((line) => line === step || line.startsWith(step));
-// In the scenario on show, look past the group on show first, so a second action moves on to its own outcome.
-const from = g === st.g && at === st.c ? st.t + 1 : 0;
-const ahead = groups.findIndex((tp, ti) => ti >= from && matches(tp));
-const t = step ? Math.max(0, ahead >= 0 ? ahead : groups.findIndex(matches)) : 0;
-go(g, at, t, x);
+const c = scenario ? S[g].c.findIndex((sc) => sc.a === scenario) : scenarioOf(g, -1);
+if (c < 0) throw new Error('the story explorer holds no scenario with the identity ' + JSON.stringify(scenario) + ' in the story ' + S[g].n);
+const picked = row >= 0 ? this.outlineRows(S[g], S[g].c[c]).find((one) => one.row === row) : null;
+const last = Math.max(0, S[g].c[c].t.length - 1);
+go(g, c, Math.min(Math.max(0, Number(group) || 0), last), picked ? picked.name : null);
 },
 scenarioName: scen.b ? (S[st.g].c.map((sc, ci) => (sc.b ? null : exampleOf(st.g, ci) || sc.n)).find(Boolean) || scen.n) : (exampleOf(st.g, st.c) || scen.n),
+// The scenario a screen plays, by identity, and the place of its outline row (-1 for none): on a Background, the
+// story's first scenario, as scenarioName names it.
+scenarioId: (S[st.g].c[played] || scen).a || '',
+row: rowOf(st.g, played),
 stepText: scen.b ? step.x : filled(step.x, valuesOf(st.g, st.c)),
 stepIndex: scen.t[st.t] ? st.t : 0,
 stepKind: scen.b ? '' : (step.k || ''),
@@ -651,7 +688,8 @@ scopeLabel: scopedOnly ? 'In scope only' : 'Showing everything',
 scopePressed: scopedOnly ? 'true' : 'false',
 toggleScope: () => this.setState({ scopedOnly: !scopedOnly, hash: hash }),
 collapseAll: () => this.setState({ hash: hash, open: { e0: true } }),
-reset: () => this.setState({ g: first, c: scenarioOf(first, 0), t: 0, i: 0, hash: hash, open: startOpen() }),
+// Reset goes back to the first step with the tree as it started; the open class boxes follow it, as they follow Play next.
+reset: () => { const c = scenarioOf(first, 0); this.setState({ g: first, c: c, t: 0, x: null, i: 0, hash: hash, open: startOpen(), scope: { kind: 'step', g: first, c: c, t: 0 } }); },
 next: () => { const f = flat[(at + 1) % flat.length]; go(f[0], f[1], f[2]); }
 };
 }

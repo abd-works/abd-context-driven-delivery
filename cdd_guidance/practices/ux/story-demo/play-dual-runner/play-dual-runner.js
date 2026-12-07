@@ -22,8 +22,8 @@ export class PlayDualRunner {
   }
 
   /** @returns {{ name: string, scenarios: object[] }} */
-  collect(createStory, mode) {
-    this._story = collectStory(createStory, mode);
+  collect(createStory, mode, storyIdentities) {
+    this._story = collectStory(createStory, mode, storyIdentities);
     return this._story;
   }
 

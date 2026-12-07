@@ -69,7 +69,7 @@ shared_stories = SharedStories("See Work On Session Board")
 STAGES = ("Discovery", "Specification", "Implementation", "Hardening")
 
 
-@shared_stories.scenario("Open Board", "Open the board on a project")
+@shared_stories.scenario("Open Board", "Open the board on a project")  # id:st-tq270i id:sc-a1q97p
 def _(s):
     @s.given("the board of project cdd-board-surface-fixture shows 10 tickets")
     def _(world):
@@ -90,7 +90,7 @@ def _(s):
         expect(header).to(equal((SURFACE_FIXTURE_PROJECT, 10, "Checkout flow")))
 
 
-@shared_stories.scenario("Display Board", "Draw the columns of the board")
+@shared_stories.scenario("Display Board", "Draw the columns of the board")  # id:st-r14sv5 id:sc-67bvgv
 def _(s):
     @s.given("a board with the Stories, DDD, and UX practices chosen")
     def _(world):
@@ -114,7 +114,7 @@ def _(s):
         expect(required).to(equal((["stories-story-map", "ddd-bounded-context", "ux-ia"], ["generate", "validate"])))
 
 
-@shared_stories.scenario("Display Board", "Show the other tickets when one ticket's session file does not read")
+@shared_stories.scenario("Display Board", "Show the other tickets when one ticket's session file does not read")  # id:st-r14sv5 id:sc-yjgi1t
 def _(s):
     @s.given("the session folder .sessions/broken holds a session.json that is not JSON")
     def _(world):
@@ -159,7 +159,7 @@ def _(s):
         expect((world.project.sessions / BROKEN.name / "session.json").read_text(encoding="utf-8")).to(equal(BROKEN_SESSION_JSON))
 
 
-@shared_stories.scenario("Display Backlog Items As Tickets", "Show each idea file in the Backlog")
+@shared_stories.scenario("Display Backlog Items As Tickets", "Show each idea file in the Backlog")  # id:st-5m7ox2 id:sc-dbcac7
 def _(s):
     @s.given("the repository's .sessions/_backlog/ holds search-the-catalog.md headed Search the catalog with the text An idea.")
     def _(world):
@@ -183,7 +183,7 @@ def _(s):
         expect(column_in(world.read, "Backlog")["items"][0]["last_activity"]).to(equal(changed))
 
 
-@shared_stories.scenario("Display Backlog Items As Tickets", "Show a ticket kept in the Backlog under its own file")
+@shared_stories.scenario("Display Backlog Items As Tickets", "Show a ticket kept in the Backlog under its own file")  # id:st-5m7ox2 id:sc-peyi0y
 def _(s):
     @s.given("the Backlog folder holds the folder gift-cards with its session log and gift-cards.md headed Gift cards")
     def _(world):
@@ -206,7 +206,7 @@ def _(s):
         expect(ticket_in(world.read, "gift-cards")).to(be_none)
 
 
-@shared_stories.scenario("Display Backlog Items As Tickets", "Name an item that has no heading by its file name")
+@shared_stories.scenario("Display Backlog Items As Tickets", "Name an item that has no heading by its file name")  # id:st-5m7ox2 id:sc-2g805t
 def _(s):
     @s.given("the Backlog folder holds returns-and-refunds.md with no # heading")
     def _(world):
@@ -221,7 +221,7 @@ def _(s):
         expect_backlog(world.read, ["Returns and refunds"])
 
 
-@shared_stories.scenario("Display Ticket Card", "Show every work session as a ticket")
+@shared_stories.scenario("Display Ticket Card", "Show every work session as a ticket")  # id:st-is406m id:sc-xot83u
 def _(s):
     @s.given("the repository's .sessions/ holds the work sessions pet-visits and sign-up, the closed session browse-pets, main, and the archived session old-spike")
     def _(world):
@@ -245,7 +245,7 @@ def _(s):
         expect(ticket_in(world.read, OLD_SPIKE.name)).to(be_none)
 
 
-@shared_stories.scenario("Place Ticket In Column", "Place a ticket in the stage of its latest move")
+@shared_stories.scenario("Place Ticket In Column", "Place a ticket in the stage of its latest move")  # id:st-b7m1j0 id:sc-q1vlsa
 def _(s):
     @s.given("the session log of the ticket second-spec ends with move Specification")
     def _(world):
@@ -260,7 +260,7 @@ def _(s):
         expect_placed(ticket_in(world.read, SECOND_SPEC.name), "Specification", is_done=False)
 
 
-@shared_stories.scenario("Place Ticket In Column", "Place a ticket with no move in the stage of its latest work")
+@shared_stories.scenario("Place Ticket In Column", "Place a ticket with no move in the stage of its latest work")  # id:st-b7m1j0 id:sc-akvfm1
 def _(s):
     @s.given("the session log of the ticket pet-visits has one line, generate /work/ux ux mockup html ux")
     def _(world):
@@ -280,7 +280,7 @@ def _(s):
         expect(ticket_in(world.read, PET_VISITS.name)["column"]["name"]).to(equal("Specification"))
 
 
-@shared_stories.scenario("Place Ticket In Column", "Follow work into a later stage")
+@shared_stories.scenario("Place Ticket In Column", "Follow work into a later stage")  # id:st-b7m1j0 id:sc-ccbizt
 def _(s):
     @s.given("a person moved pet-visits into Discovery")
     def _(world):
@@ -299,7 +299,7 @@ def _(s):
         expect(ticket_in(world.read, PET_VISITS.name)["column"]["name"]).to(equal("Specification"))
 
 
-@shared_stories.scenario("Place Ticket In Column", "Keep a person's move until the next work")
+@shared_stories.scenario("Place Ticket In Column", "Keep a person's move until the next work")  # id:st-b7m1j0 id:sc-rlzd3c
 def _(s):
     @s.given("pet-visits' ux mockup was generated")
     def _(world):
@@ -318,7 +318,7 @@ def _(s):
         expect(ticket_in(world.read, PET_VISITS.name)["column"]["name"]).to(equal("Discovery"))
 
 
-@shared_stories.scenario("Place Ticket In Column", "Follow work back into an earlier stage")
+@shared_stories.scenario("Place Ticket In Column", "Follow work back into an earlier stage")  # id:st-b7m1j0 id:sc-bn6fit
 def _(s):
     @s.given("a person moved pet-visits into Implementation")
     def _(world):
@@ -337,7 +337,7 @@ def _(s):
         expect(ticket_in(world.read, PET_VISITS.name)["column"]["name"]).to(equal("Specification"))
 
 
-@shared_stories.scenario("Display Ticket Card", "Outline the active ticket")
+@shared_stories.scenario("Display Ticket Card", "Outline the active ticket")  # id:st-is406m id:sc-jjurc8
 def _(s):
     @s.given("the repository's .sessions/session.json names checkout-flow as the open session")
     def _(world):
@@ -354,7 +354,7 @@ def _(s):
         expect((world.read["active"]["name"], active_in(world.read)["title"])).to(equal((CHECKOUT_FLOW.name, "Checkout flow")))
 
 
-@shared_stories.scenario("Display Ticket Details", "Show the ticket of a card pressed anywhere")
+@shared_stories.scenario("Display Ticket Details", "Show the ticket of a card pressed anywhere")  # id:st-y0wg8c id:sc-p3a9h0
 def _(s):
     @s.given("the ticket billing-report is In progress in Discovery with nothing recorded")
     def _(world):
@@ -377,7 +377,7 @@ def _(s):
         expect({slug: progress_in(world.selected, slug)["state"] for slug in DISCOVERY_FIDELITY_SLUGS}).to(equal(dict.fromkeys(DISCOVERY_FIDELITY_SLUGS, "not_started")))
 
 
-@shared_stories.scenario("Display Ticket Details", "Name a split ticket by the ticket it came from")
+@shared_stories.scenario("Display Ticket Details", "Name a split ticket by the ticket it came from")  # id:st-y0wg8c id:sc-d5k6hy
 def _(s):
     @s.given("the ticket child has scope story and parent epic in its session.json")
     def _(world):
@@ -392,7 +392,7 @@ def _(s):
         expect((world.selected["title"], world.selected["session"]["scope"], world.selected["session"]["parent"])).to(equal(("child", "story", "epic")))
 
 
-@shared_stories.scenario("Set Stage WIP Limit", "Set a stage's limit")
+@shared_stories.scenario("Set Stage WIP Limit", "Set a stage's limit")  # id:st-0sbk95 id:sc-gkan9w
 def _(s):
     @s.given("the Discovery stage has the limit 3")
     def _(world):
@@ -411,7 +411,7 @@ def _(s):
         expect(column_in(world.data_of(world.Board.load().show()), "Discovery")["wip_limit"]).to(equal(RAISED_DISCOVERY_LIMIT))
 
 
-@shared_stories.scenario("Set Stage WIP Limit", "Give every stage a limit of 3 until a person sets one")
+@shared_stories.scenario("Set Stage WIP Limit", "Give every stage a limit of 3 until a person sets one")  # id:st-0sbk95 id:sc-ayotjs
 def _(s):
     @s.given("the repository has no .sessions/_board.json")
     def _(world):
@@ -427,7 +427,7 @@ def _(s):
         expect([column_in(world.read, stage)["wip_limit"] for stage in STAGES]).to(equal([DISCOVERY_LIMIT] * len(STAGES)))
 
 
-@shared_stories.scenario("Set Stage WIP Limit", "Show a stage over its limit")
+@shared_stories.scenario("Set Stage WIP Limit", "Show a stage over its limit")  # id:st-0sbk95 id:sc-lfatzj
 def _(s):
     @s.given("the Discovery stage holds the tickets billing-report, move-me, and back-to-backlog")
     def _(world):

@@ -20,6 +20,7 @@ from cdd_guidance.patterns.lern_domain_driven.fact_files import AggregateFolder,
 from cdd_guidance.practices.bdd.bdd import Bdd
 from cdd_guidance.practices.source_code import CODE_LANGUAGES, TYPESCRIPT
 from cdd_guidance.practices.ddd.ddd import Ddd
+from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from cdd_guidance.practices.stories.stories import Stories
 
 _VIEW_EXPORT = re.compile(r"export\s+function\s+(\w+View)\s*\(")
@@ -53,7 +54,7 @@ class LernNodeTypes(PracticeNodeTypes):
     }
 
 
-class LernOverlay(GraphOverlay):
+class LernOverlay(GraphOverlay):  # id:cl-7gd6ef
     # The LERN and DDD schema kinds that place a node as a child in the explorer tree.
     direct_kinds = frozenset(
         {
@@ -160,7 +161,8 @@ class _LernReading:
             node.set_facts(story.facts)
 
     def _parent_story_scope(self, relative: str) -> Node | None:
-        """The innermost epic of the stories whose folder holds the file; else the epic named for the file's folder."""
+        """The innermost epic of the stories whose folder holds the file; none when no epic's folder holds it, never an
+        epic found by its name."""
         rel = relative.replace("\\", "/")
         epics = [node for node in self.story_nodes.nodes() if node.type in {"Epic", "SubEpic"}]
         holding = [
@@ -168,10 +170,7 @@ class _LernReading:
             for node in epics
             if node.source.file and (rel == self.folder_of(node.source.file) or rel.startswith(f"{self.folder_of(node.source.file)}/"))
         ]
-        if holding:
-            return max(holding, key=lambda item: item[0])[1]
-        parent_name = Path(rel).parent.name.replace("_", "-")
-        return next((node for node in epics if node.name.replace("_", "-") == parent_name), None)
+        return max(holding, key=lambda item: item[0])[1] if holding else None
 
     def _story_semantic(self, file: Path) -> str | None:
         if file.name.endswith(".story.shared.ts"):
@@ -188,16 +187,19 @@ class _LernReading:
         return str(Path(file_path).parent).replace("\\", "/")
 
     def _record_screen_stories(self) -> None:
-        """Whether a Playwright file's describe names each story (``has_screen_story``), which the screen-story rule
-        reads: the screen story that drives the page the domain and server specs cannot see."""
-        specs = self.story_nodes.nodes("PlaywrightSpec")
-        driven = {self._story_key(name) for spec in specs for name in spec.get_fact(fact_names.SCREEN_STORIES, [])}
+        """Whether a Playwright file drives each story (``has_screen_story``), which the screen-story rule reads: the
+        screen story that drives the page the domain and server specs cannot see. A Playwright file drives the stories
+        whose scenarios its folder holds, where the story tests mirror the story map, never a story its describe names."""
+        folders = [self.folder_of(spec.source.file) for spec in self.story_nodes.nodes("PlaywrightSpec") if spec.source.file]
+        tree = StoryTree.of_graph(self.graph)
         for story in self.story_nodes.nodes("Story"):
-            story.set_fact(fact_names.HAS_SCREEN_STORY, self._story_key(story.name) in driven)
+            written = {self.folder_of(scenario.source.file) for scenario in tree.scenarios(story) if scenario.source is not None and scenario.source.file}
+            story.set_fact(fact_names.HAS_SCREEN_STORY, any(_holds(folder, place) for folder in folders for place in written))
 
-    def _story_key(self, name: str) -> str:
-        """A story's name as a describe may write it: lower case, with its words one space apart."""
-        return " ".join(name.lower().split())
+
+def _holds(folder: str, place: str) -> bool:
+    """Whether folder, named from the root, is place or holds it."""
+    return place == folder or place.startswith(f"{folder}/")
 
 
 class _AggregateTiers:

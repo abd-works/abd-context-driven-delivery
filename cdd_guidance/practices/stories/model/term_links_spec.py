@@ -1,10 +1,12 @@
 """The domain terms a step links to the domain model: each is an edge from the step to the class the link names, and
-an example written beside a linked term demonstrates that class."""
+an example linked by its identity straight after a linked term demonstrates that class. Words after the link that spell
+an example's name link nothing (requirement 8b)."""
 
 from expects import be_empty, contain, equal, expect
 from mamba import before, context, description, it
 
 from cdd_guidance.practices.stories.model.fixtures.bookshop_project import BookshopProject, BookshopWorkingCopy
+from cdd_guidance.practices.stories.model.term_links import HEADINGS_FACT
 _ADD_BOOK = "story_tests/fill-cart/add-books/add_book_to_cart_story.test.md"
 # A Clean Engineering class model of the Cart and the Book, which the scenarios' links name instead of the domain model.
 _CLASS_MODEL = """# ordering
@@ -31,6 +33,13 @@ _PACK_ORDER = "story_tests/fulfil-order/pack-order/pack_order_story.test.py"
 _BOOK = "ddd:EntityRoot:.context/domain-model.md:Book"
 _CART = "ddd:EntityRoot:.context/domain-model.md:Cart"
 _ORDER = "ddd:EntityRoot:.context/domain-model.md:Order"
+_CART_LINE = "ddd:ValueObject:.context/domain-model.md:CartLine"
+# The add-book story's cart table, its group heading linked to the Cart and its lines column to the Cart Line.
+_LINKED_CART_TABLE = {_ADD_BOOK: (
+    "#### cart\n\n| cart | example | lines | total |",
+    "#### [cart](../../../.context/domain-model.md#cart-aggregate-root-entity)\n\n"
+    "| cart | example | [lines](../../../.context/domain-model.md#cartline-value-object) | total |",
+)}
 
 
 def _named_by(project: BookshopProject, step) -> list[str]:
@@ -40,6 +49,14 @@ def _named_by(project: BookshopProject, step) -> list[str]:
 
 def _demonstrated_by(project: BookshopProject, example) -> list[str]:
     return sorted(edge.child.node_id for edge in project.graph.edges.from_parent("demonstrates", example))
+
+
+def _shown_under(project: BookshopProject, class_id: str, example) -> list[str]:
+    """The headings of example's table that link it to the class class_id, as the class's ``demonstratedThrough``
+    edge to it keeps them."""
+    model = project.graph.practices.named("ddd").reading.in_graph.node(class_id)
+    edges = [edge for edge in project.graph.edges.from_parent("demonstratedThrough", model) if edge.child is example]
+    return [heading for edge in edges for heading in edge.facts.get(HEADINGS_FACT, [])]
 
 
 with description("a step that links a domain term to its heading in the domain model") as self:
@@ -57,7 +74,7 @@ with description("a step that links a domain term to its heading in the domain m
             book = self.project.graph.practices.named("ddd").reading.in_graph.node(_BOOK)
             expect([edge.child.node_id for edge in self.project.graph.edges.from_parent("namedBy", book)]).to(contain(self.when.node_id))
 
-        with it("should have the example written after a linked term demonstrate that term's class"):
+        with it("should have the example linked straight after a linked term demonstrate that term's class"):
             tiny_tales = self.project.node_named("Example", "Tiny Tales", _ADD_BOOK)[0]
             expect(_demonstrated_by(self.project, tiny_tales)).to(equal([_BOOK]))
 
@@ -68,9 +85,17 @@ with description("a step that links a domain term to its heading in the domain m
         with it("should name the class its link names"):
             expect(_named_by(self.project, self.given)).to(equal([_ORDER]))
 
-        with it("should have the example its text names after the link demonstrate that class"):
+        with it("should have no example demonstrate that class by the words its text writes after the link"):
             paid_order = self.project.node_named("Example", "paid_order", _PACK_ORDER)[0]
-            expect(_demonstrated_by(self.project, paid_order)).to(equal([_ORDER]))
+            expect(_demonstrated_by(self.project, paid_order)).to(be_empty)
+
+    with context("that writes an example's name straight after a linked term, without linking the name"):
+        with before.all:
+            self.unlinked = BookshopWorkingCopy(("stories", "ddd"), rewritten={_ADD_BOOK: ("++[Tiny Tales](#ex-tnytls)++", "++Tiny Tales++")})
+
+        with it("should have that example demonstrate no class"):
+            tiny_tales = self.unlinked.node_named("Example", "Tiny Tales", _ADD_BOOK)[0]
+            expect(_demonstrated_by(self.unlinked, tiny_tales)).to(be_empty)
 
     with context("that links to a Clean Engineering class model rather than the domain model"):
         with before.all:
@@ -105,3 +130,26 @@ with description("a step that links a domain term to its heading in the domain m
 
         with it("should name each class its links name, read again at its new line"):
             expect(_named_by(self.moved, self.kept_when)).to(equal([_BOOK, _CART]))
+
+with description("an examples table whose headings link a domain term to its heading in the domain model") as self:
+    with context("with its group heading linked to the Cart and a column header linked to the Cart Line"):
+        with before.all:
+            self.project = BookshopWorkingCopy(("stories", "ddd"), rewritten=_LINKED_CART_TABLE)
+            self.row = self.project.node_named("Example", "cart with Tiny Tales", _ADD_BOOK)[0]
+
+        with it("should have each row of the table demonstrate the class each heading's link names"):
+            expect(_demonstrated_by(self.project, self.row)).to(equal([_CART, _CART_LINE]))
+
+        with it("should keep on the class's edge to the row the group heading that links it"):
+            expect(_shown_under(self.project, _CART, self.row)).to(equal(["cart"]))
+
+        with it("should keep on the class's edge to the row the column header that links it"):
+            expect(_shown_under(self.project, _CART_LINE, self.row)).to(equal(["lines"]))
+
+    with context("with headings that name a class by their words alone"):
+        with before.all:
+            self.project = BookshopWorkingCopy(("stories", "ddd"))
+            self.row = self.project.node_named("Example", "cart with Tiny Tales", _ADD_BOOK)[0]
+
+        with it("should have no row of the table demonstrate the class its heading's words name"):
+            expect(_demonstrated_by(self.project, self.row)).to(be_empty)

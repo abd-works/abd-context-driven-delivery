@@ -2,9 +2,10 @@
 graph.
 
 Child lists already record their own edge, and belongsTo is the back-edge for those lists; each practice names its own
-(``PracticeNodeTypes.child_lists``). Every other relationship the schema names is recorded here when both nodes are on the graph: a field the owning object's practice reads from evidence
-(``invokes``, ``hasType``) when that practice says its source or names show it (``PracticeNodeTypes.links``), and any
-other field when the owner holds the target in the list attribute named for the field.
+(``PracticeNodeTypes.child_lists``). A relationship the owning object's practice reads itself from explicit links
+(``invokes``, ``hasType``; ``PracticeNodeTypes.read_kinds``) is left to that reading, never recorded here because a
+node's source or names spell another's name. Every other relationship the schema names is recorded here when both nodes
+are on the graph and the owner holds the target in the list attribute named for the field.
 """
 
 from __future__ import annotations
@@ -190,17 +191,14 @@ class SchemaEdges:
                     self._record(inverse, target, owner)
 
     def _linked_targets(self, field: SchemaField, owner: ModelNode) -> list[ModelNode]:
-        """The nodes owner links to through field: for a field owner's practice reads from evidence, the targets its
-        evidence links (``PracticeNodeTypes.links``); for any other, the nodes owner holds in the list attribute named
-        for the field (``showsSteps`` is ``shows_steps``)."""
-        types = owner.practice.reading.types
-        if field.kind not in types.evidence_kinds:
-            held = getattr(owner, Name(field.kind).snake, None)
-            if not isinstance(held, (list, tuple)):
-                return []
-            return [item for item in held if item is not owner and hasattr(item, "semantic_type") and item.semantic_type() in field.targets]
-        targets = [target for type_name in field.targets for target in self._by_type.get(type_name, ())]
-        return [target for target in targets if target is not owner and types.links(owner, field.kind, target)]
+        """The nodes owner holds in the list attribute named for field (``showsSteps`` is ``shows_steps``); none for a
+        field owner's practice reads itself (``PracticeNodeTypes.read_kinds``)."""
+        if field.kind in owner.practice.reading.types.read_kinds:
+            return []
+        held = getattr(owner, Name(field.kind).snake, None)
+        if not isinstance(held, (list, tuple)):
+            return []
+        return [item for item in held if item is not owner and hasattr(item, "semantic_type") and item.semantic_type() in field.targets]
 
     def _record(self, kind: str, parent: ModelNode, child: ModelNode) -> None:
         edge_type = EdgeType.from_kind(kind, _DISPLAY.get(kind, "relationship"))

@@ -39,6 +39,8 @@ class GraphCanvas:
         with tempfile.TemporaryDirectory(prefix="cdd-graph-canvas-") as folder:
             root = Path(folder).resolve()
             markdown = MarkdownStoryMap().copy_of(story_map)
+            # Each part carries an identity, as give_identities writes it, so the map and its scenarios files name one node.
+            markdown.mint_identities()
             for file, text in markdown.scenarios_files(STORY_TESTS_FOLDER).items():
                 _write(root / file, text)
             # The map links each story's scenarios file and lists none of its scenarios, which that file holds.
@@ -48,7 +50,13 @@ class GraphCanvas:
             _write(root / UX_MAP_FILE, JsonUxMap().render(ux_map))
             graph = Graph()
             graph.load_working_copy(str(root), {key: str(root) for key in PRACTICES}, force=True)
-        return cls(graph, ux_map)
+        return cls.of_graph(graph)
+
+    @classmethod
+    def of_graph(cls, graph: Graph) -> "GraphCanvas":
+        """graph and the UX map it read from ``ux/ux.json``: the canvas draws the map the graph read, as a render does,
+        so each screen is the graph's own node."""
+        return cls(graph, graph.practices.named("ux").reading.maps.of(UX_MAP_FILE))
 
     def canvas(self, workspace: Optional[Path] = None, sources: Optional[Dict[str, str]] = None, title: str = "") -> ClaudeDesignStoryMap:
         """The story canvas of the graph's story map with the UX map's screens, drawn into workspace when one is given."""

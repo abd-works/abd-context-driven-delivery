@@ -98,6 +98,14 @@ def names_of(world, node_type: str, paths: list[str], node_filter: dict | None =
     return {node_sent(entry)["name"] for entry in entries_in(world, paths, node_filter) if node_sent(entry)["type"] == node_type}
 
 
+def names_read_from(world, node_type: str, paths: list[str], node_filter: dict | None = None) -> set[str]:
+    """The names of the nodes of node_type the graph view holds for paths and node_filter that were read from one of
+    the files at paths: the files' own tree, without the nodes an edge brings in from other files, such as a story
+    test's function that calls one of their operations."""
+    held = (node_sent(entry) for entry in entries_in(world, paths, node_filter))
+    return {node["name"] for node in held if node["type"] == node_type and any(f":{path}:" in node["node_id"] for path in paths)}
+
+
 def rule_slugs_on(world, name: str, path: str, paths: list[str]) -> set[str]:
     """The rules the graph view shows on the nodes named name read from the file at path, by slug."""
     held = [entry for entry in entries_in(world, paths) if node_sent(entry)["name"] == name and f":{path}:" in node_sent(entry)["node_id"]]

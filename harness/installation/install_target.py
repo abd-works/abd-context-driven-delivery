@@ -28,7 +28,7 @@ def _resolved_temp() -> Path:
     return Path(tempfile.gettempdir()).resolve()
 
 
-class NotAnInstallFolder(ValueError):
+class NotAnInstallFolder(ValueError):  # id:cl-m4q05h
     """An install was told to write into something that cannot be an IDE folder: an empty path, which would be whatever
     directory the command runs in, a file, or a folder whose parent does not exist. Nothing is written."""
 
@@ -56,14 +56,6 @@ class InstallTarget:
         self.layout = layout
         self.path = whole
         self.dev_lane = dev_lane
-
-    @classmethod
-    def from_last_install(cls, layout: IdeLayout, last: str | None, repo: Path, dev_lane: bool = False) -> InstallTarget:
-        """The folder the last install wrote into, last, while it is there and not a temporary one; else repo's own
-        folder for layout's IDE."""
-        if last and Path(last).exists() and not is_temporary(Path(last)):
-            return cls(layout, last, dev_lane)
-        return cls(layout, repo / layout.folder_name, dev_lane)
 
     @property
     def project(self) -> Path:

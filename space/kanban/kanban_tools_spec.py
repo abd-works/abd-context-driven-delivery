@@ -20,6 +20,7 @@ RepositoryToolsets(Path(__file__).resolve().parents[2]).ensure_import_path()
 from harness.agent_tools.agent_tools import ToolsetReference, AgentToolSet  # noqa: E402
 from harness.catalog_generator.catalog_practice import CatalogSkills  # noqa: E402
 from harness.installation.files import CommandInstallation  # noqa: E402
+from harness.whiteboard import Whiteboard  # noqa: E402
 from harness.installation.ide_layout import IdeLayout  # noqa: E402
 from harness.installation.install_target import InstallTarget  # noqa: E402
 from harness.installation.data_class import DataClass  # noqa: E402
@@ -988,6 +989,12 @@ with description("the board tools") as self:
             files = self.project.call("ticket.fidelity_files", ticket="sign-up", fidelities=["stories-story-map", "ddd-bounded-context"])
             expect(sorted(files)).to(equal(["ddd-bounded-context", "stories-story-map"]))
 
+        # The story map writes its thin slice beside it, kept apart from its own files though it is in the same formats:
+        # each file is listed in the format it is in, so the thin slice's markdown shows while markdown is chosen.
+        with it("should list the thin slice's markdown while the story map's markdown is chosen"):
+            files = self.project.call("ticket.fidelity_files", ticket="sign-up", fidelities=["stories-story-map"])["stories-story-map"]["thin_slice"]
+            expect([(entry["format"], entry["is_listed"]) for entry in files if entry["format"] == "markdown"]).to(equal([("markdown", True)]))
+
         # The Files app's All session files: every file under the root, each saying which fidelities it belongs to, so the
         # stage and practice buttons narrow it, and its format, so the format buttons do.
         with context("with a story map and a file of no fidelity under its root"):
@@ -1005,7 +1012,7 @@ with description("the board tools") as self:
                         "lib/billing/billing.py": "class Billing:\n    pass\n",
                         "old/design-canvas/version-1/project/canvas.json": "{}\n",
                         "old/design-canvas/versions.json": '{"version-1": "https://claude.ai/artifact/old-canvas"}\n',
-                        "notes/flow.whiteboard": '{"board": "https://claude.ai/artifact/flow-board", "title": "Flow", "elements": {}}\n',
+                        "notes/flow.whiteboard": Whiteboard.published_to('{"title": "Flow", "elements": {}}', "https://claude.ai/artifact/flow-board"),
                     }
                     for path, text in written.items():
                         (project.root / path).parent.mkdir(parents=True, exist_ok=True)

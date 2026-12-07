@@ -7,6 +7,7 @@ from typing import Iterable, List, Optional
 
 from harness.graph.minted_identities import MintedIdentities
 from harness.graph.model_node import ModelChildren
+from harness.graph.same_nodes import SameNodes, tree_places
 from harness.graph.graph import Graph
 from harness.guidance.link_target import LinkTarget
 from harness.guidance.practice_formats import FormatAdapter
@@ -32,7 +33,7 @@ _PEER_COMPOSING_STEREOTYPES = frozenset({"entity", "aggregate root"})
 MODULE_FUNCTION_HOLDER = "_module"
 
 
-class UnreadableSource(ValueError):
+class UnreadableSource(ValueError):  # id:cl-unr3ad
     """A source file its language cannot read, such as Python that does not parse. Reading it as an empty or partial
     model would drop its classes from every check without saying so."""
 
@@ -95,7 +96,7 @@ def companion_interface_name(class_name: str, known_names: Iterable[str]) -> str
     return None
 
 
-class OoadClass(OoadNode):
+class OoadClass(OoadNode):  # id:cl-nwyp7l
     _semantic_type_name = "OoadClass"
     # The kinds of member this class holds; a format's class names its own, which spell their lines in that format.
     property_type: type = Property
@@ -187,23 +188,25 @@ class OoadClass(OoadNode):
         return self._concepts
 
     def concept_named(self, name: str) -> Concept:
-        """The class's concept of that name, made the first time a format's reader names it, so every format's reader
-        makes the same concepts."""
-        held = next((concept for concept in self._concepts if concept.name == name), None)
+        """The class's concept of that name, whatever its case, made the first time a format's reader names it, so every
+        format's reader makes the same concepts and `// stock` under `// Stock` is one concept, named as first written."""
+        held = next((concept for concept in self._concepts if concept.names(name)), None)
         if held is None:
             held = Concept(name, len(self._concepts) + 1)
             self._concepts.append(held)
+        held.written_as(name)
         return held
 
     def _gather_as(self, source: "OoadClass") -> None:
         """Hold source's concepts, each grouping the members of this class that sit where the members it groups sit in
         source: this class's members were just made from source's, in source's order."""
-        self._concepts.reconcile(source.concepts, lambda concept: Concept(concept.name, concept.sequential_order))
+        self._concepts.reconcile(source.concepts, Concept.clone)
         for mine, theirs in zip([*self.properties, *self.operations], [*source.properties, *source.operations]):
             if theirs.concept is not None:
                 self.concept_named(theirs.concept.name).group(mine)
             elif mine.concept is not None:
                 mine.concept.release(mine)
+            mine.outside_groups = theirs.outside_groups
 
     @property
     def description(self) -> str:
@@ -252,19 +255,26 @@ class OoadClass(OoadNode):
 
     def take_words_from(self, earlier: "OoadClass") -> None:
         """Keep the intent, the invariants no single member governs, and the member words it has, and take earlier's
-        where it has none, member by member; a constructor is one member whatever its format calls it."""
+        where it has none, member by member. Each member is found in earlier by the identity it carries, else by its
+        place in the class (``SameNodes``), never by its name, so a member renamed in one format keeps its words; a
+        constructor stands at one place whatever its format calls it."""
         self.intent = self.intent or earlier.intent
         self.invariants = self.invariants or list(earlier.invariants)
         for members, earlier_members in ((self.operations, earlier.operations), (self.properties, earlier.properties)):
-            had = {earlier.member_key(member): member for member in earlier_members}
-            for member in members:
-                kept = had.get(self.member_key(member))
+            same = SameNodes(earlier_members, earlier.member_places(earlier_members))
+            for member, place in zip(members, self.member_places(members)):
+                kept = same.of(member, place)
                 if kept is not None:
                     member.take_words_from(kept)
 
-    def member_key(self, member: "Operation | Property") -> str:
-        """The member's name; a constructor is one member whatever its format calls it."""
-        return "constructor" if member.name in {self.name, *CONSTRUCTOR_NAMES} else member.name
+    def is_constructor(self, member: "Operation | Property") -> bool:
+        """Whether member is the class's constructor, whatever its format calls it."""
+        return member.name in {self.name, *CONSTRUCTOR_NAMES}
+
+    def member_places(self, members: "list[Operation] | list[Property]") -> list[tuple]:
+        """The place of each of members in the class: the constructor's own, else its index among the others."""
+        others = iter(range(len(members)))
+        return [("constructor",) if self.is_constructor(member) else ("member", next(others)) for member in members]
 
     def clone(self) -> "OoadClass":
         cloned = type(self)(self.name, self.sequential_order)
@@ -361,7 +371,7 @@ class OoadClass(OoadNode):
         ]
 
 
-class ClassArrows:
+class ClassArrows:  # id:cl-skcytk
     """Where each relationship drawn from a class lands, which the class makes once and keeps (``oclass.arrows``): a
     composition, aggregation, or association becomes the properties whose type names its target; a dependency, what
     the class does to another class at run time, joins the class's dependencies; inheritance is the class's bases."""
@@ -397,7 +407,7 @@ class ClassArrows:
 MODEL_DOCUMENT_ENDING = "-model.md"
 
 
-class Module(OoadNode):
+class Module(OoadNode):  # id:cl-rizha8
     """A named module boundary grouping closely related classes."""
 
     _semantic_type_name = "Module"
@@ -558,7 +568,7 @@ class Module(OoadNode):
         self._classes.reconcile(source.classes, self.load_class)
 
 
-class ModuleSourceFacts:
+class ModuleSourceFacts:  # id:cl-29pkq4
     """What the file and the folder a module was read from say, which the module makes once and keeps
     (``module.source_facts``): the file's text and the lines each class spans, what the file imports, the facts the
     folder's context files give, and what its public source files document."""
@@ -596,7 +606,7 @@ class ModuleSourceFacts:
         self._module.public_source_internal = public.internal_notes()
 
 
-class CleanEngineeringModel(OoadNode, MintedIdentities, FormatAdapter):
+class CleanEngineeringModel(OoadNode, MintedIdentities, FormatAdapter):  # id:cl-0qsp70
     _semantic_type_name = "CleanEngineeringModel"
     # The kind of module this model holds; a format's model names its own.
     module_type: type = Module
@@ -642,21 +652,12 @@ class CleanEngineeringModel(OoadNode, MintedIdentities, FormatAdapter):
             return True
         return all(not oclass.properties and not oclass.operations and not oclass.relationships for oclass in classes)
 
-    def described_member(self, owner: str, name: str) -> Operation | Property | None:
-        """The operation or property this model's class owner describes as name; none when it describes no such member.
-        An operation is the one a call runs, so it comes before a property of the same name."""
-        for oclass in self.every_class():
-            if oclass.name != owner:
-                continue
-            found = next((member for member in [*oclass.operations, *oclass.properties] if member.name == name), None)
-            if found is not None:
-                return found
-        return None
-
     @property
-    def written_parts(self) -> List[OoadClass]:
-        """Every class, the parts its formats write with an identity (``MintedIdentities``)."""
-        return self.every_class()
+    def written_parts(self) -> List[OoadNode]:
+        """Every module, nested modules included, and every class: the parts its formats write with an identity
+        (``MintedIdentities``)."""
+        modules, _places = tree_places(self.modules, lambda module: module.modules)
+        return [*modules, *self.every_class()]
 
     def every_class(self) -> List[OoadClass]:
         """Every class in every module, nested modules included, in module order."""
@@ -681,17 +682,25 @@ class CleanEngineeringModel(OoadNode, MintedIdentities, FormatAdapter):
     def take_words_from(self, earlier: "CleanEngineeringModel") -> None:
         """Give each module and class this model still holds the words earlier held for it, where this model has none,
         and each module its dependencies on modules this model does not hold: a render from a drawing, which writes no
-        prose and draws no arrow to a module it does not show, keeps them from the document it is written onto."""
-        modules = {module.name: module for module in earlier.modules}
+        prose and draws no arrow to a module it does not show, keeps them from the document it is written onto. Each
+        module and class is found in earlier by the identity it carries, else by its place under the same parent
+        (``SameNodes``), never by its name, so a module or class renamed in one format still keeps its words."""
         shown = {module.name for module in self.modules}
-        for module in self.modules:
-            if module.name in modules:
-                module.take_words_from(modules[module.name])
-                module.take_dependencies_off(modules[module.name], shown)
-        classes = {oclass.name: oclass for oclass in earlier.every_class()}
-        for oclass in self.every_class():
-            if oclass.name in classes:
-                oclass.take_words_from(classes[oclass.name])
+        earlier_modules, earlier_places = tree_places(earlier.modules, lambda module: module.modules)
+        same_modules = SameNodes(earlier_modules, earlier_places)
+        mine, places = tree_places(self.modules, lambda module: module.modules)
+        earlier_classes = [(oclass, (place, index)) for module, place in zip(earlier_modules, earlier_places) for index, oclass in enumerate(module.classes)]
+        same_classes = SameNodes([oclass for oclass, _place in earlier_classes], [place for _oclass, place in earlier_classes])
+        for module, place in zip(mine, places):
+            found = same_modules.of(module, place)
+            if found is not None:
+                module.take_words_from(found)
+                module.take_dependencies_off(found, shown)
+        for module, place in zip(mine, places):
+            for index, oclass in enumerate(module.classes):
+                found = same_classes.of(oclass, (place, index))
+                if found is not None:
+                    oclass.take_words_from(found)
 
     def clone(self) -> "CleanEngineeringModel":
         cloned = type(self)(self.name, self.sequential_order)

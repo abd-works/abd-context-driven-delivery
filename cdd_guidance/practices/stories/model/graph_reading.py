@@ -7,7 +7,7 @@ from __future__ import annotations
 import os
 import re
 from functools import cached_property
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.agent_tools.progress import report_progress
@@ -19,19 +19,19 @@ from harness.markdown.format import Format
 from cdd_guidance.practices.ddd.ddd import Ddd
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 
-from cdd_guidance.practices.clean_engineering.model import MODULE_FUNCTION_HOLDER
 from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
+from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES
+from cdd_guidance.practices.clean_engineering.reading.code_file import CodeSpan, SpanReach
 from cdd_guidance.practices.stories.model.maps_as_read import MapsAsRead
 from cdd_guidance.practices.stories.model.markdown.thin_slice import ThinSlice
 from cdd_guidance.practices.stories.model.modelled_areas import ExampleObservations, ModelledAreas
 from cdd_guidance.practices.stories.model.script_story_map import ScriptStoryMap
-from cdd_guidance.practices.stories.model.story_recording import StorySource, imported_files
 from cdd_guidance.practices.stories.model.story_map import CODE_FILE_FACT, HEADED_IN_FACT
 from cdd_guidance.practices.stories.model.story_node_types import StoryNodeTypes
 from cdd_guidance.practices.stories.model.holder_invokes import HolderInvokes
 from cdd_guidance.practices.stories.model.realization_links import RealizationLinks
-from cdd_guidance.practices.stories.model.step_lines import StepLines
-from cdd_guidance.practices.stories.model.term_links import TermLinks
+from cdd_guidance.practices.stories.model.step_lines import StepLines, is_markdown
+from cdd_guidance.practices.stories.model.term_links import ModelHeadings, TermLinks
 from cdd_guidance.practices.stories.model.test_runs import TEST_RUN_TYPES, TestRuns
 from cdd_guidance.practices.stories.model.story_tree import EXAMPLE_TYPE, STEP_TYPES, StoryTree
 from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, STORY_GRAPH_FILE, STORY_MAP_SUFFIXES, THIN_SLICING_FILES, StoryMapFiles, is_story_map_file, may_hold_scenarios
@@ -39,13 +39,12 @@ from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFF
 if TYPE_CHECKING:
     from harness.graph.graph import Node
 
+    from cdd_guidance.practices.clean_engineering.reading.code_file import CodeFile
     from cdd_guidance.practices.stories.model.story_map import StoryMap
 
 _MEMBER_CALL = re.compile(r"\.([\w$]+)\s*\(")
 # A call by name alone, with no object before it: `seed_ticket(world)`, not `board.reread()` or `def seed_ticket(`.
 _FUNCTION_CALL = re.compile(r"(?<![\w$.])(?<!def )(?<!function )([A-Za-z_$][\w$]*)\s*\(")
-# What a module named through a path alias starts with: `@src/customer`, `@/customer`, `~/customer`.
-_PATH_ALIAS_MARK = re.compile(r"^(?:@/|~/|@)")
 # An examples module a story test imports its seeds and fixtures from, such as ticket_story_examples.py or
 # customers-examples.ts: test code, which a step never invokes.
 _EXAMPLES_MODULE_FILE = re.compile(r"examples\.\w+$")
@@ -68,7 +67,7 @@ _MAP_LESS_TESTS_FOLDER = "tests"
 _NO_BODY = re.compile(r"^(?:pass|\.\.\.)?$")
 
 
-class StoriesReading(PracticeReading):
+class StoriesReading(PracticeReading):  # id:cl-b84syu
     """How Stories takes part in the graph: it reads the story tests under its root, through the TypeScript or
     JavaScript format Stories holds, or the story maps there when there are none, with edited files only what they
     touch; writes the story map onto its graph; links each Then to the examples it observes
@@ -304,17 +303,24 @@ class StoriesReading(PracticeReading):
         return bool(self.in_graph.source_root) and is_realization_document(file)
 
     def _realizations_of(self, scenario: Node) -> dict[str, str]:
-        """Each scenario realization near a file scenario is written in that heads it (``### Scenario: <name>``), at the
-        scenarios fidelity, which writes it (*RealizationDocuments*). No reading reads a realization as nodes of its
-        own, and one that heads no scenario the graph read is placed nowhere."""
+        """Each scenario realization near a file scenario is written in whose heading links it, by its scenarios file and
+        the anchor of its heading there (``### Scenario: [Pack a paid order](pack_order_story.test.md#scenario-pack-a-paid-order)``),
+        at the scenarios fidelity, which writes it (*RealizationDocuments*). A heading that only writes the scenario's
+        name links nothing. No reading reads a realization as nodes of its own, and one that heads no scenario the graph
+        read is placed nowhere."""
         if not self.in_graph.source_root:
             return {}
         if self._realizations is None:
             self._realizations = RealizationDocuments(self.root)
-        heading = re.compile(rf"^#+\s*Scenario(?: Outline)?:\s*{re.escape(scenario.name)}\s*$")
+        headings = ModelHeadings(self.root, self)
         files = {place.file for place in scenario.places.values() if place.file}
         near = {document for file in files for document in self._realizations.near(file)}
-        return {document: "scenarios" for document in near if any(heading.match(line) for line in self._realizations.lines_of(document))}
+        return {document: "scenarios" for document in near if self._heads(headings, document, scenario)}
+
+    def _heads(self, headings: ModelHeadings, document: str, scenario: Node) -> bool:
+        """Whether a heading of the realization at document links scenario."""
+        written = "\n".join(line for line in self._realizations.lines_of(document) if line.lstrip().startswith("#"))
+        return any(node is scenario for link in headings.links_written_in(document, written) for node in headings.nodes_at(link))
 
     def _record_read_fidelities(self) -> None:
         """Record the fidelity each story was read at (``Node.read_at``), by what it holds and never by its format: a
@@ -439,6 +445,13 @@ class StoriesReading(PracticeReading):
         return [path for path in found if path in edited or any(story in path.parents for story in stories)]
 
 
+def _code_text(node: "Node | None") -> str:
+    """The text node was read with in a story test in code; none for a node read from markdown or from no file."""
+    if node is None or node.source is None or is_markdown(node.source.file or ""):
+        return ""
+    return node.source.text or ""
+
+
 def story_file_of(step: "Node") -> str:
     """The story file whose code step's body is: the story test that gives a step markdown writes its body, else the file
     the step was read from."""
@@ -450,80 +463,6 @@ def _files_of(node: "Node") -> list[str]:
     own = [node.source.file] if node.source is not None and node.source.file else []
     code = node.get_fact(CODE_FILE_FACT) if node.type == "Scenario" else ""
     return [*own, code] if code else own
-
-
-class ImportedFiles:
-    """The files a story file's steps can call code in: the files its imports name and the files those import in turn, found
-    in the project the graph reads. A step invokes an operation only in one of them, so an operation of the same name
-    in a module the story file never imports, or in another language, is not one it calls. A module named from a
-    package root is looked for under each folder above the importing file, with the mark a path alias starts with
-    (``@src/customer``, ``@/customer``, ``~/customer``) taken off. Each file's imports are read once."""
-
-    def __init__(self, stories_root: Path, project: Path | None) -> None:
-        self._stories_root = stories_root.resolve()
-        project = project.resolve() if project is not None else None
-        inside = project is not None and (project == self._stories_root or project in self._stories_root.parents)
-        # The folder files are named from: the project, or the folder Stories reads when that lies outside it.
-        self._project = project if inside else self._stories_root
-        self._imports: dict[str, list[str]] = {}
-        self._reached: dict[str, set[Path]] = {}
-        self._texts: dict[str, str] = {}
-
-    def reached_from(self, step: "Node") -> set[Path]:
-        """Every file the story file of step imports, straight or through the files it imports; the story file's own
-        imports come from the facts its nodes keep, the others' from their text."""
-        file = self._named_from_project(step)
-        if file not in self._reached:
-            modules = step.get_fact("imported_modules") or {}
-            self._imports.setdefault(file, self._imported(file, modules))
-            reached = self._closure(file) | self._package_files(file, modules)
-            self._reached[file] = {(self._project / found).resolve() for found in reached}
-        return self._reached[file]
-
-    def text_of(self, step: "Node") -> str:
-        """The text of step's story file as it is on disk, read once; empty when the file is gone."""
-        file = self._named_from_project(step)
-        if file not in self._texts:
-            path = self._project / file
-            self._texts[file] = path.read_text(encoding="utf-8", errors="replace") if path.is_file() else ""
-        return self._texts[file]
-
-    def _named_from_project(self, step: "Node") -> str:
-        return (self._stories_root / story_file_of(step)).relative_to(self._project).as_posix()
-
-    def _package_files(self, file: str, modules: dict[str, str]) -> set[str]:
-        """The files, in file's own language, of each package file imports a module of: a story file that imports
-        only a seed or an example from the package of the code it tests gets that package's objects from it, so the
-        package is in its reach. A module named with no folder, such as the story-test library, names no package."""
-        suffix = PurePosixPath(file).suffix
-        unaliased = {name: _PATH_ALIAS_MARK.sub("", module) for name, module in modules.items() if "/" in module.lstrip("./")}
-        folders = {PurePosixPath(found).parent for found in imported_files(file, unaliased)}
-        return {
-            path.relative_to(self._project).as_posix()
-            for folder in folders if (self._project / folder).is_dir()
-            for path in (self._project / folder).iterdir() if path.is_file() and path.suffix == suffix
-        }
-
-    def _closure(self, file: str) -> set[str]:
-        found: set[str] = set()
-        pending = [file]
-        while pending:
-            for imported in self._imported_by(pending.pop()):
-                if imported not in found:
-                    found.add(imported)
-                    pending.append(imported)
-        return found
-
-    def _imported_by(self, file: str) -> list[str]:
-        if file not in self._imports:
-            text = (self._project / file).read_text(encoding="utf-8", errors="replace")
-            self._imports[file] = self._imported(file, StorySource(file, text).imported_modules)
-        return self._imports[file]
-
-    def _imported(self, file: str, modules: dict[str, str]) -> list[str]:
-        """The files of the project that file imports modules from."""
-        unaliased = {name: _PATH_ALIAS_MARK.sub("", module) for name, module in modules.items()}
-        return [found for found in imported_files(file, unaliased) if (self._project / found).is_file()]
 
 
 class StoryLinks:
@@ -538,7 +477,6 @@ class StoryLinks:
         self.stories = tree.stories
         self.clean = clean
         self.graph = tree.stories.graph
-        self.imported_files = ImportedFiles(Path(self.stories.in_graph.source_root), self.graph.scope.folder)
         self.lines = StepLines(tree)
 
     @cached_property
@@ -586,13 +524,11 @@ class StoryLinks:
         return CALLS_REACH_UNREAD if called - resolved - seeds else CALLS_REACH_TEST
 
     def _link_step(self, step: "Node") -> None:
-        body = self.tree.step_body(step)
-        called = set(step.get_fact("callees") or []) | set(_MEMBER_CALL.findall(body))
-        matched = [member for name in sorted(called) for member in self.clean.code_index.members_named(name)]
-        matched += [function for function in self._functions_called(body) if function not in matched]
-        matched = self._of_known_receiver(step, body, [member for member in matched if self._can_call(step, member)])
-        step.set_fact("calls_reach", self._calls_reach(step, called | set(_FUNCTION_CALL.findall(body)), matched))
-        matched = [member for member in matched if self._is_tested_code(member)]
+        reach = self._reach_of(step)
+        called = [member for member in dict.fromkeys(reach.members) if member.type == "Operation" and member.name not in CONSTRUCTOR_NAMES]
+        code = CodeSpan.code_of(step.get_fact("body_text") or "")
+        step.set_fact("calls_reach", self._calls_reach(step, set(_MEMBER_CALL.findall(code)) | set(_FUNCTION_CALL.findall(code)), called))
+        matched = [member for member in called if self._is_tested_code(member)]
         epic = self.tree.epic_of(step) if matched else None
         for operation in matched:
             self.graph.edges.relate("invokes", step, operation, self.lines.named_on(step, operation))
@@ -602,37 +538,43 @@ class StoryLinks:
                 self.graph.edges.relate("usedBy", module, epic)
                 self.graph.edges.relate("uses", epic, module)
 
-    def _of_known_receiver(self, step: "Node", body: str, members: list["Node"]) -> list["Node"]:
-        """members, keeping of the operations and properties several classes in reach declare under one name only the
-        one of the class the story file built the call's receiver as (``self.board = Board()``); when no line of the
-        file says which class the receiver is, none of them, since the name alone does not say which is called. A
-        name one class declares, and a module's function, stay."""
-        owners: dict[str, set[tuple[str, str]]] = {}
-        for member in members:
-            if member.get_fact("owner") != MODULE_FUNCTION_HOLDER:
-                owners.setdefault(member.name, set()).add((member.source.file, member.get_fact("owner")))
-        shared = {name for name, declaring in owners.items() if len(declaring) > 1}
-        if not shared:
-            return members
-        built = {name: self._classes_built_for(step, body, name) for name in shared}
-        return [member for member in members if member.name not in shared or member.get_fact("owner") in built[member.name]]
+    def _reach_of(self, step: "Node") -> SpanReach:
+        """What step's body reaches, as Clean Engineering's code index reads its story file and joins its calls: through
+        the class the code says each receiver is (built, typed, or answered by a call, the code of its scenario and of the
+        steps before it making the locals and fields it uses) or the function its imports name, else, as Clean
+        Engineering does, the one class in reach that declares the name, which the edge keeps as a guess."""
+        body = step.get_fact("body_text") or ""
+        if not body.strip():
+            return SpanReach()
+        return self._code_file(story_file_of(step)).reach_of(CodeSpan(CodeSpan.code_of(body), None, {}, self._code_before(step)))
 
-    def _classes_built_for(self, step: "Node", body: str, name: str) -> set[str]:
-        """The class names step's story file builds each receiver of a call to name in body as."""
-        text = self.imported_files.text_of(step)
-        receivers = set(re.findall(rf"((?:[\w$]+\.)*[\w$]+)\.{re.escape(name)}\s*\(", body))
-        built = (re.search(rf"(?<![\w$.]){re.escape(receiver)}\s*(?::[^=\n]+)?=\s*(?:new\s+)?([A-Za-z_$][\w$]*)\s*\(", text) for receiver in receivers)
-        return {found.group(1) for found in built if found is not None}
+    def _code_before(self, step: "Node") -> str:
+        """The code that runs before step's body: that of the steps before it in its scenario, its story's Background
+        first, then, in a story test in code, the story's own code, which makes the locals every scenario shares
+        (``const orders = new OrderRepository()``), and the scenario's, which makes the locals its steps share."""
+        scenario = self.tree.scenario_of(step)
+        if scenario is None:
+            return ""
+        story = self.tree.story_of(scenario)
+        lines = [*self.tree.background_steps(story), *self.tree.written_steps(scenario)]
+        earlier = [line.get_fact("body_text") or "" for line in lines[: next((index for index, line in enumerate(lines) if line is step), len(lines))]]
+        return "\n".join(CodeSpan.code_of(text) for text in [*earlier, self._story_code(scenario), _code_text(scenario)])
 
-    def _can_call(self, step: "Node", member: "Node") -> bool:
-        """Whether step's story file can call member: member sits in that file, in a file it imports, straight or
-        through the files it imports, or in a package it imports a module of. A call is never joined to an operation
-        on its name alone."""
-        if member.source is None or not member.source.file:
-            return False
-        if member.source.file == story_file_of(step):
-            return True
-        return (self._clean_root / member.source.file).resolve() in self.imported_files.reached_from(step)
+    def _story_code(self, scenario: "Node") -> str:
+        """The code of scenario's story test above the scenario, the story's own lines among them, which make the
+        locals every scenario of the story shares; none when scenario was read from markdown."""
+        source = scenario.source
+        if source is None or not source.file or is_markdown(source.file) or not source.start_line:
+            return ""
+        file = self._code_file(source.file)
+        text = self.clean.code_index.answers.text_of(file.relative) or ""
+        return "\n".join(text.splitlines()[: source.start_line - 1])
+
+    def _code_file(self, file: str) -> "CodeFile":
+        """The file Stories read at file, named from its root, as Clean Engineering's code index reads it: the classes
+        and functions it declares and those its imports name."""
+        path = (Path(self.stories.in_graph.source_root) / file).resolve()
+        return self.clean.code_index.file(Path(os.path.relpath(path, self._clean_root)).as_posix())
 
     @cached_property
     def _clean_root(self) -> Path:
@@ -640,23 +582,22 @@ class StoryLinks:
         return Path(self.clean.in_graph.source_root).resolve()
 
     def _link_example(self, example: "Node") -> None:
-        names = set(example.get_fact("source_names") or [])
+        """The edges from example to each class the code that declares it builds, calls, or names, as its file's own
+        declarations and imports resolve them, and to each property that code reads, or that its story file reads off
+        the example (``source_reads``) on one of those classes; never a class or property that only shares a name."""
+        if example.source is None or not example.source.file or is_markdown(example.source.file):
+            return
+        reach = self._code_file(example.source.file).reach_of(CodeSpan(CodeSpan.code_of(example.source.text)))
         reads = set(example.get_fact("source_reads") or [])
-        for class_node in self.clean.in_graph.nodes("OoadClass"):
-            if class_node.name in names:
-                self.graph.edges.group("demonstrates", example, class_node)
-                self.graph.edges.group("demonstrates", class_node, example)
-                self.graph.edges.relate("demonstratedThrough", class_node, example)
-        for prop in self.clean.in_graph.nodes("Property"):
-            if prop.name in reads:
-                self.graph.edges.relate("retrievedUsing", example, prop)
-                self.graph.edges.relate("retrievedUsing", prop, example)
-
-    def _functions_called(self, body: str) -> list:
-        """The functions body calls by name, such as a Python story test's ``seed_ticket(world)``: only a function of a
-        module answers a bare call, never a class's operation, which is called on an object."""
-        names = sorted(set(_FUNCTION_CALL.findall(body)))
-        return [member for name in names for member in self.clean.code_index.members_named(name) if member.get_fact("owner") == MODULE_FUNCTION_HOLDER]
+        read = [member for member in reach.members if member.type == "Property"]
+        for class_node in dict.fromkeys(found for found, _how in reach.classes):
+            self.graph.edges.group("demonstrates", example, class_node)
+            self.graph.edges.group("demonstrates", class_node, example)
+            self.graph.edges.relate("demonstratedThrough", class_node, example)
+            read += [edge.child for edge in self.graph.edges.from_parent("owns", class_node) if edge.child.type == "Property" and edge.child.name in reads]
+        for prop in dict.fromkeys(read):
+            self.graph.edges.relate("retrievedUsing", example, prop)
+            self.graph.edges.relate("retrievedUsing", prop, example)
 
     def _module_of(self, operation: "Node") -> "Node | None":
         """The Clean Engineering module that holds the operation: the nearest module above it in the graph."""

@@ -19,8 +19,10 @@ from harness.agent_tools.agent_tools import (
 )
 from harness.annotations.annotation import annotation_kinds, noCatalog
 from harness.installation.destination import ChannelServer, Installation, RegisteredChannel
+from harness.installation.install_mark import EarlierCatalogues, InstallMark
 from harness.installation.install_target import is_temporary
 from harness.installation.files import CommandInstallation, FileInstallation, RulesInstallation, SkillInstallation, command
+from harness.git.checkout import Checkout
 from harness.installation.ide_layout import IdeLayout
 from harness.installation.install_diagnostics import Deployed, InstallDiagnosis
 from harness.installation.install_ignores import InstallIgnores
@@ -60,7 +62,7 @@ class ServersNotRegistered(LookupError):
         )
 
 
-class InstallChannels:
+class InstallChannels:  # id:cl-v5w8kb
     """The installations of one install, made once and used for every member of every toolset: one installation of each
     file channel (skills, commands, rules), one of each channel registered with the Installer, and the language
     adapters. Each keeps the files it writes in the install record."""
@@ -103,7 +105,7 @@ class InstallChannels:
         return {channel.destination.channel: channel.published for channel in self.registered}
 
 
-class ServerChannels:
+class ServerChannels:  # id:cl-fzufi2
     """The kinds of registered channel every install publishes through, beside its file channels: harness/mcp and
     harness/hooks each register theirs when they are imported (``SERVER_CHANNELS.register(kind)``), so this module
     never imports them and a new channel is one more registration. The process keeps one."""
@@ -127,7 +129,7 @@ class ServerChannels:
 SERVER_CHANNELS = ServerChannels()
 
 
-class InstallRun:
+class InstallRun:  # id:cl-fsvzne
     """One install of toolsets into an installer's IDE folder, every toolset the repository defines when none are named:
     it writes every channel's files (`publish`), tidies the folder and saves the install record, stands each channel's
     server up and starts it (`stand_up`), then diagnoses what it deployed and records the diagnosis (`diagnosis`).
@@ -228,6 +230,12 @@ class InstallRun:
             # must not delete skills for toolsets not in this run.
             self._remove_skills_naming_missing_mcp()
         installer.record.prune_empty_skill_folders()
+        if self._replace and self._toolsets is None:
+            # Only a run of every toolset in place of the last install writes every file from this commit.
+            installer.record.commit = installer.commit
+            # Files an older install wrote under CDD's namespaces and never listed are not part of this commit.
+            installer.record.remove_strays(installer.earlier_catalogues)
+            installer.record.prune_empty_skill_folders()
         installer.record.save()
         InstallIgnores(installer.path).write()
         installer.last_install.remember(installer.target)
@@ -269,7 +277,7 @@ class InstallRun:
             front_matter = FrontMatter.of_file(path)
             dest = installer.path / "agents" / f"{front_matter.fields.get('name') or path.stem}.md"
             dest.parent.mkdir(parents=True, exist_ok=True)
-            dest.write_text(front_matter.text, encoding="utf-8")
+            dest.write_text(InstallMark.on(front_matter.text), encoding="utf-8")
             installer.record.track(dest)
 
     def _install_standing_rules(self) -> None:
@@ -312,7 +320,7 @@ class InstallRun:
 
 @noCatalog
 @agent_toolset
-class Installer:
+class Installer:  # id:cl-banoqb
     """Publish every annotated member of the toolsets a repository defines into one IDE folder, through the installation
     of each channel its annotations name, then start the servers the installed files point at.
 
@@ -339,15 +347,17 @@ class Installer:
 
     @classmethod
     def create(cls, ide: str | None = None, path: str | Path | None = None, *, repo: str | Path, dev_lane: bool = False) -> Installer:
-        """The installer of repo into path for ide; with neither named, into the IDE folder it last installed into,
-        else repo's own folder for the default IDE. An IDE name that is none CDD installs into is refused with
+        """The installer of repo into path for ide; with neither named, into the IDE folder it last installed into
+        when that folder is in repo's own project, else repo's own folder that keeps an install record (*LastInstall.target_in*). An IDE name that is none CDD installs into is refused with
         *UnknownIde*, and a path that is empty, a file, or in a folder that does not exist with *NotAnInstallFolder*. dev_lane points the chats of a project other than repo at the dev lane's cdd
         server, which they otherwise reach on the stable lane."""
         root = Path(repo).resolve()
         last_install = LastInstall(_LAST_INSTALL)
-        last_ide, last_folder = (last_install.ide, last_install.folder) if ide is None and path is None else (None, None)
-        layout = IdeLayout(ide or last_ide or IdeLayout.DEFAULT_IDE)
-        target = InstallTarget(layout, path, dev_lane) if path is not None else InstallTarget.from_last_install(layout, last_folder, root, dev_lane)
+        if ide is None and path is None:
+            target = last_install.target_in(root, dev_lane)
+        else:
+            layout = IdeLayout(ide or IdeLayout.DEFAULT_IDE)
+            target = InstallTarget(layout, root / layout.folder_name if path is None else path, dev_lane)
         return cls(target, RepositoryToolsets(root), last_install)
 
     @classmethod
@@ -374,6 +384,31 @@ class Installer:
     def ide(self) -> str:
         return self.target.layout.ide
 
+    @property
+    def commit(self) -> str:
+        """The commit the repository has out; empty for a folder that is no clone."""
+        checkout = Checkout(self.repo)
+        return checkout.facts.head_commit() if checkout.is_clone else ""
+
+    @property
+    def stale_guidance(self) -> str:
+        """What says the folder's commands, skills and rules were written from another commit than the one the
+        repository has out, as after a repin, which serves the new commit's tools and writes none of them; empty when
+        they were written from it, or nothing was installed into the folder."""
+        commit = self.commit
+        written_from = self.record.written_from_another_commit_than(commit)
+        if written_from is None:
+            return ""
+        earlier = f"commit {written_from[:9]}" if written_from else "an earlier commit"
+        return (
+            f"commands, skills and rules in {self.path} keep the text of {earlier}, not {commit[:9]} the cdd server now "
+            "runs; run a plain install (python scripts/install.py) to write them again"
+        )
+
+    @property
+    def earlier_catalogues(self) -> EarlierCatalogues:
+        """Where earlier catalogues of the repository it installs put the files its catalogue publishes."""
+        return EarlierCatalogues.of(self.toolsets.root)
 
     @command(name="clean")
     @agent_tool
@@ -383,7 +418,8 @@ class Installer:
             return []
         with self.lock.held():
             self.last_install.hand_over_to(self.record)
-            removed = self.record.remove_installed()
+            # Strays are found against the files the record lists, so they go before the listed files do.
+            removed = self.record.remove_strays(self.earlier_catalogues) + self.record.remove_installed()
             self.record.prune_empty_skill_folders()
         return removed
 
@@ -400,7 +436,7 @@ class Installer:
 
         Before you run it, write these steps in the chat as a checklist. Then, as each one completes, write ``✓`` and the step in the chat with what the output said for it, so the person follows the install as it goes:
 
-        1. Install every toolset: skills, commands, rules, MCP, and hooks (the line ``mcp: …, cdd plugin: …, board: …``).
+        1. Install every toolset: skills, commands, rules, MCP, and hooks (the lines ``installed for <IDE> into <folder>``, which says which project's folder it wrote, and ``mcp: …, cdd plugin: …, board: …``).
         2. Check the cdd server runs, moved onto this commit when it ran an older one (``mcp: running (pid …)``, or ``cdd server: …``).
         3. Read ``diagnostics.json`` in the install folder (latest ``diagnose_install`` report) and paste the full summary: color, channel deltas, cdd server, hooks registered.
 
@@ -420,6 +456,8 @@ class Installer:
         such as a backlog item's children, is missing from it and the page fails; switching the server's code writes
         them first, then rebuilds its pages."""
         self.toolsets.ensure_import_path()
+        # The adapters add to what the last install wrote; a record started empty would forget its files and commit.
+        self.record.keep_existing()
         adapters = LanguageAdapters(self.target, self.record, self.toolsets)
         channel_toolsets = [ToolsetReference.of(toolset) for channel in SERVER_CHANNELS.kinds for toolset in channel.toolsets]
         for item in [*self.repository_toolsets(), *channel_toolsets]:

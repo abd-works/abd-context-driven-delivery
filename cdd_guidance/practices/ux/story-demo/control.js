@@ -7,6 +7,8 @@
  * Vanilla Control + StoryDemoControl (UX Story Demo submodule).
  */
 
+import { namesStep } from "./play-dual-runner/story-test-core.js";
+
 export class Control {
   constructor({ name, controlType = "button", label = "" } = {}) {
     this.name = name;
@@ -114,10 +116,8 @@ export class StoryDemoControl extends Control {
     this.tinted = true;
   }
 
+  /** Whether this control runs step: one of its story steps names step's id (its `step`), never its kind and words. */
   matchesStep(step) {
-    if (!step) return false;
-    return this.storySteps.some(
-      (s) => s.kind === step.kind && s.label === step.label,
-    );
+    return this.storySteps.some((s) => namesStep(s.step, step));
   }
 }

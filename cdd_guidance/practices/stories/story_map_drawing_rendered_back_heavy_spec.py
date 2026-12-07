@@ -94,3 +94,15 @@ with description("a story map's drawing a person edited, rendered back over its 
     with context("with nothing changed"):
         with it("should write the markdown back as the person wrote it, links and all"):
             expect(self._rendered_back(self.drawn)).to(equal(_STORY_MAP))
+
+    # Exploratory testing, quill-04 (card 161ac1a26795): a story moved in the markdown since the drawing was laid out
+    # was drawn back where the old drawing had its card, so the trip to draw.io and back moved it again.
+    with context("drawn again after a story was moved in the markdown"):
+        with it("should draw the story under the sub-epic the markdown moved it to"):
+            moved = _STORY_MAP.replace("### (S) Customer --> Cancel Order <!-- id:st-dddddd -->\n\n", "").replace(
+                "## (E) Bill Orders", "### (S) Customer --> Cancel Order <!-- id:st-dddddd -->\n\n## (E) Bill Orders")
+            self.markdown.write_text(moved, encoding="utf-8")
+            self.action.render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown")
+            written = self._rendered_back(self.drawing.read_text(encoding="utf-8"))
+            placed = written.index("Cancel Order <!-- id:st-dddddd -->")
+            expect(written.index("## (E) Ship Orders") < placed < written.index("## (E) Bill Orders")).to(equal(True))

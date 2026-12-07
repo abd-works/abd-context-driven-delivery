@@ -127,19 +127,23 @@ class ReportedViolation:
     @property
     @data_field
     def comment_subject(self) -> CommentSubject:
-        """What a comment on this violation is on, one comment to each rule at each place of a fidelity, and what the
+        """What a comment on this violation is on, one comment to each finding of a rule in a fidelity, and what the
         chat is told it is: the rule and what it asks for, the fidelity, the report that lists it, and the error with
-        the content around it. The comment's prompt names the session, as every file comment's does."""
+        the content around it. The comment's prompt names the session, as every file comment's does.
+
+        A finding is named by the node it was found on, or its file when it names no node, and its message, never by
+        its line: an edit above it moves its line, and a comment named by line would then sit on whichever finding of
+        the rule moved onto that line."""
         slug, rule, violation = self._fidelity.slug, self._rule.slug, self._violation
-        place = f"{violation.location}:{violation.line}" if violation.line else violation.location
-        return CommentSubject(f"{slug} violation {rule} at {place}", _LINE.join([
+        found = f"{violation.node_id or violation.location}: {violation.message}" if violation.message else violation.node_id or violation.location
+        return CommentSubject(f"{slug} violation {rule} on {found}", _LINE.join([
             f"A violation of the {slug} rule {rule}, listed in the validation report {self._report_path}.",
             f"{rule}: {self._rule.body}",
             *_error_lines(violation),
         ]))
 
 
-class ReportRule:
+class ReportRule:  # id:cl-0621oe
     """One rule a report finds broken, in the one shape the board reads for graph hits and judged findings alike, with
     the prompts its Fix buttons send."""
 
@@ -200,7 +204,7 @@ class ReportRule:
         return (self._rule.slug, *((violation.practice, violation.location, violation.line, violation.message) for violation in self._violations))
 
 
-class ReportSource:
+class ReportSource:  # id:cl-25abwi
     """Where a report was read from: its path from the project, or the reports folder of several, and its text."""
 
     def __init__(self, path: str = "", text: str = "") -> None:
@@ -208,7 +212,7 @@ class ReportSource:
         self.text = text
 
 
-class SavedGraphStanding:
+class SavedGraphStanding:  # id:cl-w61ugq
     """Whether the graph a validation checked is saved beside its report, and whether it was saved in a shape the graph
     no longer writes: either way the graph's rules are missing from the report."""
 
@@ -217,7 +221,7 @@ class SavedGraphStanding:
         self.is_out_of_date = is_out_of_date
 
 
-class Report:
+class Report:  # id:cl-i045uy
     """The rules a validation found broken. With no report it is empty, and it says when it has no saved graph, or its
     saved graph is in a shape the graph no longer writes, because the graph's rules are then missing from it. A report
     whose validate never finished says so, and lists no rules, since it has no result to list them from."""
@@ -336,7 +340,7 @@ class Report:
         return self._gone_count
 
 
-class ReportFile:
+class ReportFile:  # id:cl-458aj7
     """A validation report of one fidelity as the board reads it: the rules it finds broken, with the violations of the
     graph the validation checked, saved beside it, each with the node it was found on. It knows which of its practice's
     rules it answers for, and describes each from its practice, since the saved report points at a rule's text instead
@@ -546,7 +550,12 @@ class ReportFile:
         return next((rule for rule in reversed(self._described_rules) if rule.slug == name), None) or Rule(name, "")
 
     def _graph_hits(self) -> dict[str, list[ListedViolation]]:
-        """Each graph hit this report answers for, under its rule, as the saved graph names it and as the report shows it."""
+        """Each graph hit this report answers for, under its rule, as the saved graph names it and as the report shows it;
+        read once, since counting the violations and naming their files both ask."""
+        return self._listed_graph_hits
+
+    @cached_property
+    def _listed_graph_hits(self) -> dict[str, list[ListedViolation]]:
         return {name: [ListedViolation(hit, self._violation_of(hit)) for hit in hits] for name, hits in self._hits_by_rule().items()}
 
     @cached_property
@@ -567,8 +576,9 @@ class ReportFile:
 
     def _scanned_rules(self) -> set[str]:
         """The rules a scanner checks now, with the overlays the graph was saved with; a saved graph keeps the hits of a
-        scanner deleted since it was saved. The session's graph answers, with the patterns it already holds."""
-        return set(self._session.graph.applied_patterns.checks_of(self._practice, self._checked_graph.overlays))
+        scanner deleted since it was saved. The patterns the session's project works with answer, as its graph would,
+        without making the session's whole graph, which a board read of every ticket would otherwise make for each."""
+        return set(self._session.pattern_overlays(self._checked_graph.overlays).checks_of(self._practice))
 
     def _judged(self) -> dict[str, list[ListedViolation]]:
         """Each rule the judgment fails, once however many judged files fail it, with its findings on the nodes they
@@ -590,10 +600,17 @@ class ReportFile:
 
     def _source_root_of(self, hit: Violation) -> Path:
         """The folder the practice that found hit read its node's file from, as the saved graph keeps it; the workpath
-        for a practice saved with none."""
-        saved = self._checked_graph.practices.get(hit.practice)
-        root = saved.root_in(self._workpath) if saved is not None else self._workpath
-        return Path(root).resolve()
+        for a practice saved with none. Found on disk once for each practice, not for each of its hits."""
+        if hit.practice not in self._source_roots:
+            saved = self._checked_graph.practices.get(hit.practice)
+            root = saved.root_in(self._workpath) if saved is not None else self._workpath
+            self._source_roots[hit.practice] = Path(root).resolve()
+        return self._source_roots[hit.practice]
+
+    @cached_property
+    def _source_roots(self) -> dict[str, Path]:
+        """The folder each practice's hits were read from, by practice, as each is found."""
+        return {}
 
     def _file_in_repository(self, location: str) -> str:
         """The file location names, as a path from the repository's top; the top itself, ``.``, which is no file, for a

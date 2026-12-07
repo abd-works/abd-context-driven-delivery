@@ -390,6 +390,15 @@ Round 3 of exploratory testing (r3-lens-05): with no stage selected yet the page
 *When* the Person views *ticket.py* <!-- id:st-udq0fm -->
 *Then* the source view shows that project's *ticket.py*, its first line reading *class Ticket:*, not the CDD checkout's <!-- id:st-r35phg -->
 
+#### Scenario: Show the source before its folds
+
+Found by Ryder (ryder-06): the folds come from the session's graph, which a session with no saved graph reads first, minutes on a large repository, and the viewer showed nothing until they came. The source needs no graph.
+
+*Given* checkout-flow's session has no saved graph
+*When* the Person views *board.py*
+*Then* the source view shows *board.py* within 3 seconds, its source asked for before its folds
+*And* it says it is reading the folds of *board.py* from the session's graph until they arrive, then folds the file
+
 #### Scenario: Switch a rendered file to its source and back <!-- id:sc-tqngs3 -->
 
 *Given* the Files app shows *README.md* rendered <!-- id:st-idgkmp -->

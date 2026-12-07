@@ -55,7 +55,11 @@ with description("a cdd home's Claude Code plugins") as self:
         with context("that a dev-lane install installs its plugins"):
             with before.each:
                 self.loaded: dict[str, Path] = {}
-                plugins = SimpleNamespace(install=lambda plugin: self.loaded.setdefault(plugin.name, plugin.marketplace.mod_folder(plugin)) and "watched")
+                # Claude Code's plugins as the install finds them: each it installs is loaded, and none is withdrawn.
+                plugins = SimpleNamespace(
+                    install=lambda plugin: self.loaded.setdefault(plugin.name, plugin.marketplace.mod_folder(plugin)) and "watched",
+                    withdraw_all_but=lambda _kept: [],
+                )
                 server = McpChannelServer(self.lanes.dev.served_checkout(self.feature), self.lanes, plugins)
                 server.install_plugins()
 

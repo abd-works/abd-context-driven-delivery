@@ -13,6 +13,7 @@ from cdd_guidance.practices.ux.model.claude_design.screen_walk import STILL, Sto
 from cdd_guidance.practices.ux.model.claude_design.fixtures.graph_canvas import GraphCanvas
 from cdd_guidance.practices.ux.model.nodes import Screen
 from cdd_guidance.practices.ux.model.ux_map import UxMap
+from cdd_guidance.practices.ux.model.ux_map_spec_fixture import by_key, identified, keyed_identity
 from harness.design_canvas.versions import CanvasVersions
 
 # A component the screen imports from the global scope, as a design system's bundle defines one: it uses hooks.
@@ -152,12 +153,13 @@ def _two_actions_map() -> StoryMap:
     return story_map
 
 
-def _ux_map(*shown_steps: str) -> UxMap:
+def _ux_map(*shown_steps: tuple[str, int]) -> UxMap:
+    """The Cart screen showing Add Line To Cart and each of shown_steps, a step's key with its place in its scenario."""
     screen = Screen("Cart", 1)
     screen.prototype = "screens/cart.dc.html"
-    screen.show_story("Add Line To Cart")
-    for step in shown_steps:
-        screen.show_step(step)
+    screen.show_story(by_key("Story", "Add Line To Cart"))
+    for step, place in shown_steps:
+        screen.show_step(by_key("Step", step, place))
     ux_map = UxMap.create()
     ux_map.append_screen(screen)
     return ux_map
@@ -165,8 +167,8 @@ def _ux_map(*shown_steps: str) -> UxMap:
 
 def _two_actions_ux_map() -> UxMap:
     """The screen shows the step before each Then and the last step, so each action and its outcome is a group."""
-    return _ux_map(*(f"Add Line To Cart › Add a line, then remove one › {step}" for step in
-                     ('the Customer adds a line', 'the Customer removes a line', 'the cart holds only "Ace" at $153/mo')))
+    return _ux_map(*((f"Add Line To Cart › Add a line, then remove one › {step}", place) for step, place in
+                     (('the Customer adds a line', 2), ('the Customer removes a line', 4), ('the cart holds only "Ace" at $153/mo', 5))))
 
 
 def _named_after_its_value_map() -> StoryMap:
@@ -186,22 +188,62 @@ def _named_after_its_value_map() -> StoryMap:
     return story_map
 
 
-# A fixture screen that never draws a line: only its fixture bar names the scenario.
-_EMPTY_CART_SCREEN = FixtureScreen(title="Cart", head="", root_class="cart", body="<h1>Your cart</h1>",
-                                   source=ScenarioSource("Add Line To Cart", "Add the Ace line", "/cart"),
-                                   own_methods="fromFixture() { return {}; }\n", vals="").html
+# The identities the fixtures bundle knows Add Line To Cart and its one scenario with a fixture by.
+_ADD_LINE = keyed_identity("Story", "Add Line To Cart")
+_ACE_LINE = keyed_identity("Scenario", "Add Line To Cart › Add the Ace line")
+# A fixtures bundle holding a fixture for the one scenario "Add the Ace line"; loading any other is refused, as the
+# LERN bundle refuses a scenario its shared story does not hold.
+_FIXTURES_JS = """
+window.CanvasFixtures = {
+  scenarios: function (story) { return [{ id: 'ACE', name: 'Add the Ace line', row: -1 }]; },
+  actions: function () { return 1; },
+  pasteFor: function () { return null; },
+  load: function (story, scenario) {
+    if (scenario === 'ACE') return Promise.resolve({});
+    return Promise.reject(new Error('Canvas fixtures: no scenario ' + scenario + ' in story ' + story));
+  }
+};
+""".replace("ACE", _ACE_LINE)
+_WITH_FIXTURES = '<script src="../fixtures.js"></script>'
+
+
+def _fixture_screen(scenario: str = "Add the Ace line", head: str = _WITH_FIXTURES) -> str:
+    """A fixture screen that never draws a line, opening on scenario: only its fixture bar names the scenario."""
+    return FixtureScreen(title="Cart", head=head, root_class="cart", body="<h1>Your cart</h1>",
+                         source=ScenarioSource("Add Line To Cart", _ADD_LINE, scenario, "/cart"),
+                         own_methods="fromFixture() { return {}; }\n", vals="").html
+
+
+def _one_scenario_map(name: str) -> StoryMap:
+    """The story Add Line To Cart holding one scenario, called name, that quotes no value."""
+    story_map = StoryMap()
+    epic = Epic("Choose Lines", 1)
+    sub_epic = Epic("Choose Lines", 1)
+    story = Story("Add Line To Cart", 1)
+    scenario = Scenario(name, 1)
+    scenario.steps.extend([_step("the Customer has an empty cart", StepType.GIVEN, 1),
+                           _step("the Customer views the cart", StepType.WHEN, 2),
+                           _step("the cart shows no lines", StepType.THEN, 3)])
+    story.scenarios.append(scenario)
+    sub_epic.stories.append(story)
+    epic.epics.append(sub_epic)
+    story_map.epics.append(epic)
+    return story_map
 
 
 def _walk(root: Path, logic: str, story_map: StoryMap = None, ux_map: UxMap = None, beside: dict = None, artboard: str = None):
     story_map = story_map or _story_map()
     version = CanvasVersions(root).start_next()
     project = version.folder / "project"
-    for name, text in GraphCanvas.of(story_map, ux_map or _ux_map()).files().items():
+    # The walk is handed the story map drawn from the graph, as a render hands it, whose scenarios carry their nodes' ids.
+    drawn = GraphCanvas.of(identified(story_map), ux_map or _ux_map()).canvas()
+    for name, text in drawn.files().items():
         (version.folder / name).parent.mkdir(parents=True, exist_ok=True)
         (version.folder / name).write_text(text, encoding="utf-8")
     (project / "shop.js").write_text(_SHOP_JS, encoding="utf-8")
+    (project / "fixtures.js").write_text(_FIXTURES_JS, encoding="utf-8")
     (project / "screens" / "cart.dc.html").write_text(artboard or _artboard(logic), encoding="utf-8")
-    return StoryCanvasWalk(version).walk(story_map, beside)
+    return StoryCanvasWalk(version).walk(drawn, beside)
 
 
 with description("a walk of a story canvas's screens") as self:
@@ -246,8 +288,26 @@ with description("a walk of a story canvas's screens") as self:
 
     with context("whose fixture bar lists a scenario named after a value its screen never draws"):
         with it("should name the value as left out, since the bar is the canvas's control and not the screen"):
-            report = _walk(self.root, "", _named_after_its_value_map(), artboard=_EMPTY_CART_SCREEN)
+            report = _walk(self.root, "", _named_after_its_value_map(), artboard=_fixture_screen())
             expect(report.misses[:1]).to(equal(['Add Line To Cart › Add the Ace line › "Ace"']))
+
+    with context("whose scenario the fixtures bundle holds no fixture for"):
+        with before.each:
+            self.report = _walk(self.root, "", _one_scenario_map("View an empty cart"), artboard=_fixture_screen("View an empty cart"))
+
+        with it("should name the scenario's screen as not drawn, though its steps quote no value"):
+            expect(self.report.misses).to(equal(["Add Line To Cart › View an empty cart › (screen did not render)"]))
+
+        with it("should say in the report that the bundle could not load the scenario"):
+            expect(self.report.markdown()).to(contain(f'no scenario {keyed_identity("Scenario", "Add Line To Cart › View an empty cart")} in story {_ADD_LINE}'))
+
+        with it("should keep the failure among the warnings"):
+            expect(self.report.warnings[0]).to(contain('Add Line To Cart › View an empty cart'))
+
+    with context("whose screen finds no fixtures bundle at all"):
+        with it("should name the scenario's screen as not drawn"):
+            report = _walk(self.root, "", _one_scenario_map("Add the Ace line"), artboard=_fixture_screen(head=""))
+            expect(report.misses).to(equal(["Add Line To Cart › Add the Ace line › (screen did not render)"]))
 
     with context("whose screen warns while it renders"):
         with it("should keep the warning, naming why the screen draws no data"):

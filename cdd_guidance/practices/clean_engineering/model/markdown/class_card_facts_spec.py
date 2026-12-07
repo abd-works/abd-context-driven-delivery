@@ -64,3 +64,37 @@ with description("a class card whose operation is marked {static}") as self:
     with it("should group the static operation under the concept its section names"):
         expect([(concept.name, [member.name for member in concept.members]) for concept in self.ticket.concepts]).to(
             equal([("Creation", ["create", "ticketId"])]))
+
+
+# A card written before concepts existed: its notes stand at the start of the line, directly under the member they note,
+# and a ---- divides its properties from its operations, as a card of concept sections never does.
+NOTES_CARD = """# billing
+
+### **Payment** <<Entity>>
+
+- **Authorising.** The Payment authorises itself.
+
++ Payment(amount: int)
+------
++ amount: int
+// in cents
++ authorised: bool
+----
++ authorise(): bool
+// an amount of zero is refused
++ refund(): None
+"""
+
+
+with description("a class card whose notes stand at the start of the line, directly under their members") as self:
+    with before.each:
+        self.payment = MarkdownCleanEngineeringModel().parse(NOTES_CARD).modules[0].classes[0]
+
+    with it("should hold no concept"):
+        expect(self.payment.concepts).to(equal([]))
+
+    with it("should keep each note on the property above it"):
+        expect(_member(self.payment, "amount").notes()).to(equal(["in cents"]))
+
+    with it("should keep each note on the operation above it"):
+        expect(_member(self.payment, "authorise").invariant_lines()).to(equal(["an amount of zero is refused"]))

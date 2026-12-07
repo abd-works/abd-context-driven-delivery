@@ -130,10 +130,10 @@ with description("A Stories render called through a cdd server") as self:
         with before.all:
             self.project = _project_written_as("python")
             scenarios = PACK_ORDERS_FILES["markdown"][f"{_PACK_ORDERS}/pack_order_story.test.md"]
-            changed = scenarios.replace(
-                "*Then* the Order paid order has status packed\n",
-                "*Then* the Order paid order has status packed\n  *And* the Shop Clerk sees the Order in the packed list\n",
-            ).replace("*Given* the Shop keeps Order unpaid order\n*When* the Shop Clerk packs the Order", "*Given* the Shop keeps Order unpaid order\n*When* the Shop Clerk packs the unpaid Order")
+            order = "[Order](../.context/domain-model.md#order-aggregate-root-entity)"
+            packed = f"*Then* the {order} [paid order](#ex-pdordr) has status packed\n"
+            unpaid = f"*Given* the Shop keeps {order} [unpaid order](#ex-unpdor)\n*When* the Shop Clerk packs the Order"
+            changed = scenarios.replace(packed, f"{packed}  *And* the Shop Clerk sees the Order in the packed list\n").replace(unpaid, f"{unpaid[: -len('Order')]}unpaid Order")
             (self.project.root / _PACK_ORDERS / "pack_order_story.test.md").write_text(changed, encoding="utf-8")
             self.story_test = self.project.root / _PACK_ORDERS / "pack-order" / "pack_order_story.test.py"
             self.before = self.story_test.read_text(encoding="utf-8")

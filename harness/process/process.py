@@ -130,7 +130,7 @@ class _ListeningPorts:
         return completed.stdout or ""
 
 
-class ExclusivePort:
+class ExclusivePort:  # id:cl-g8t5em
     """The one port a long-running server of this computer may listen on, claimed by binding it exclusively: two
     servers cannot both hold one port, and no lock file can promise that once its holder is killed without cleanup."""
 
@@ -163,7 +163,7 @@ class ExclusivePort:
         return listener
 
 
-class PythonInterpreter:
+class PythonInterpreter:  # id:cl-48r4ox
     """One Python on this computer. A background server runs it without a console window; a hook command, whose JSON
     the IDE reads from stdout, runs it on a console, because ``pythonw.exe`` drops stdout."""
 
@@ -198,7 +198,7 @@ class OutsideJobStartFailed(Exception):
         self.command_line = command_line
 
 
-class Wmi:
+class Wmi:  # id:cl-zccekm
     """Windows Management Instrumentation, reached through PowerShell. A process ``Win32_Process.Create`` makes is
     created by the WMI service, so no job of the caller's holds it, and it outlives the chat that asked for it."""
 
@@ -217,7 +217,7 @@ class Wmi:
         return int(answer[1])
 
 
-class BackgroundStart:
+class BackgroundStart:  # id:cl-nbfxsj
     """How a background server is started so it keeps running without a console window, past the chat that started it.
     On Windows it gets a process group of its own and no window, and it breaks away from the starter's job; where that
     job refuses breakaway, as a chat's does, WMI creates it outside every job instead (*Wmi*), through a launcher that
@@ -276,7 +276,7 @@ class BackgroundStart:
         return RunningProcess(self._wmi.create(subprocess.list2cmdline(launcher), str(cwd), env))
 
 
-class RunningProcess:
+class RunningProcess:  # id:cl-faz5pq
     """A process by its id, to ask whether it is still running and which ports it listens on, and to stop it. A hook
     server's lock file, a daemon's address file, and the instances script all name a process this way. An id of 0 and
     this process's own id are never signalled: a blank or stale file must not end the process that reads it."""
@@ -374,7 +374,7 @@ class RunningProcess:
             time.sleep(_POLL_SECONDS)
 
 
-class ProcessNotStopped(Exception):
+class ProcessNotStopped(Exception):  # id:cl-t5zyaq
     """A process was asked to stop and is still running."""
 
     def __init__(self, pid: int, cause: BaseException | None = None) -> None:

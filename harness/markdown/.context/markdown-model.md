@@ -6,7 +6,7 @@
 - **Seam (terms):** Markdown, MarkdownScope, MarkdownCollection, MarkdownText, FrontMatter, Format, `operation_property`; the annotations `@markdown` and `@markdown_collection`
 - **Dependencies (one-way):** harness/annotations
 
-## Markdown
+## Markdown <!-- id:cl-g91nac -->
 
 The prose one property loads: the folder or file named after the property, or the section titled after it, located once and read once.
 
@@ -30,7 +30,7 @@ The prose one property loads: the folder or file named after the property, or th
 ---<<reads template folders of>>--> Format
 ---<<creates>>--> Name
 
-## MarkdownScope
+## MarkdownScope <!-- id:cl-9zse3b -->
 
 Where an owner keeps its markdown and which part of it the owner reads: the folder beside its class, the slug its `{slug}.md` is named by, the format whose templates it reads, the name its own template is looked for by first, the headings its own sections are read under, and the owner's own filter of the files of a folder it reads. An owner that knows these hands them over as its `markdown_scope` property; the scope names no practice or fidelity.
 
@@ -53,7 +53,7 @@ A section the owner's own document lacks is read from the document `based_on` na
 + read_in(other: MarkdownScope): MarkdownScope
 	// this scope moved to other's folder and slug, read under the same headings in the same format
 
-## MarkdownCollection
+## MarkdownCollection <!-- id:cl-ohyjo4 -->
 
 Listed or keyed extracts that keep the original markdown. `@markdown_collection` annotates the property that holds one.
 
@@ -71,7 +71,7 @@ Listed or keyed extracts that keep the original markdown. `@markdown_collection`
 ---<<creates>>--> MarkdownText
 ---<<annotated with>>--> HostedOnly
 
-## MarkdownText
+## MarkdownText <!-- id:cl-pu9jyb -->
 
 A markdown document: headings, slices, and child sections.
 
@@ -88,7 +88,7 @@ A markdown document: headings, slices, and child sections.
 + block_under(*headings: str): str
 + named_subsection(heading: str): str
 
-## FrontMatter
+## FrontMatter <!-- id:cl-1wk4bj -->
 
 The settings at the top of a file: a YAML block between `---` lines, or, in a code template, the same block written as `# ---` comment lines.
 
@@ -101,7 +101,7 @@ The settings at the top of a file: a YAML block between `---` lines, or, in a co
 ----
 + of_file(path: Path): FrontMatter
 
-## Format
+## Format <!-- id:cl-962nzc -->
 
 *Format* is a channel an artifact is written in, such as `markdown`, `python`, or `drawio`.
 

@@ -312,7 +312,7 @@ class JsonParseError(Exception):
     """Raised when a document does not conform to the story-graph.json schema."""
 
 
-class JsonStoryMap(StoryMap):
+class JsonStoryMap(StoryMap):  # id:cl-47ldde
     """The story map as story-graph.json. render copies a story map into this format and writes it; parse reads the
     text into this map."""
 

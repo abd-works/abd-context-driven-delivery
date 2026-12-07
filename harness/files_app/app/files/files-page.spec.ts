@@ -1226,3 +1226,77 @@ describe('Open Linked File Beside The File', () => {
     })
   })
 })
+
+// ryder-06: the folds of a file come from the session's graph, which a session with no saved graph reads first, minutes
+// on a large repository, while the source needs no graph at all. The page asks for the source first and shows it, then
+// asks for the folds, saying it is reading them, and folds the file once they arrive.
+describe('View File In Source View Before Its Folds', () => {
+  const ORDER = 'class Order:\n    def place(self, cart: Cart) -> Order:\n        return self'
+  const ORDER_FOLD = { kind: 'class', name: 'Order', range: { path: 'src/order.py', start_line: 1, end_line: 3, content: ORDER } }
+
+  // A server whose session reads its graph for the folds until the example lets it finish.
+  class GraphReadingServer extends FakeFilesServer {
+    private finish: () => void = () => undefined
+    private readonly graphRead = new Promise<void>(resolve => {
+      this.finish = resolve
+    })
+
+    finishReading(): void {
+      this.finish()
+    }
+
+    override async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
+      if (!path.endsWith('/file')) return super.post<Result>(path, body)
+      this.posts.push({ path, body })
+      if (body.folds) await this.graphRead
+      return { path: 'src/order.py', text: ORDER, language: 'python', comments: [], changes: [], folds: body.folds ? [ORDER_FOLD] : [] } as Result
+    }
+  }
+
+  async function opening() {
+    const server = new GraphReadingServer()
+    const page = new FilesPage(server, new FilesLink(STAGE_LINK))
+    await started(page)
+    const opened = page.open('src/order.py')
+    await settled()
+    return { page, server, opened }
+  }
+
+  describe('with a file whose folds the session is still reading from its graph', () => {
+    it('should show its source', async () => {
+      expect((await opening()).page.state.file?.text).toBe(ORDER)
+    })
+
+    it('should say it is reading the folds from the session graph', async () => {
+      expect((await opening()).page.state.isReadingFolds).toBe(true)
+    })
+
+    it('should ask for the source before the folds', async () => {
+      const { server } = await opening()
+      expect(server.posted('/file').map(post => post.body.folds)).toEqual([false, true])
+    })
+
+    describe('that the session has read', () => {
+      async function read() {
+        const opened = await opening()
+        opened.server.finishReading()
+        await opened.opened
+        return opened
+      }
+
+      it('should fold the file', async () => {
+        expect((await read()).page.state.file?.folds).toEqual([ORDER_FOLD])
+      })
+
+      it('should stop saying it is reading the folds', async () => {
+        expect((await read()).page.state.isReadingFolds).toBe(false)
+      })
+
+      it('should ask for the source no second time when the open file is read again with its rules', async () => {
+        const { page, server } = await read()
+        await page.toggleRules()
+        expect(server.posted('/file').map(post => post.body.folds)).toEqual([false, true, true])
+      })
+    })
+  })
+})

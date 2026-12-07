@@ -6,7 +6,7 @@ The *Installer* publishes every annotated member of a repository's toolsets into
 - **Seam (terms):** Installer, InstallRun, InstallChannels, ServerChannels (`SERVER_CHANNELS`), InstallRecord, LastInstall, InstallLock, InstallAlreadyRunning, UnknownIde, NotAnInstallFolder, JsonFileBusy, InstallDiagnostics, Deployed, DeployedChanges, InstallDiagnosis, InstallPlace, Installation, RegisteredChannel, ChannelServer, StandUp, FileInstallation, SkillInstallation, CommandInstallation, RulesInstallation, LanguageAdapters, SkippedTool, SkippedTools, IdeLayout, RepositoryToolsets, ContextConfig, JsonFile, JsonFileUnreadable, AppPorts, SourceFile, DataClass, NamedDestination, Skill, Command, Rules, DataField, Identity, LanguageAdapter; `data_of`, `CONTEXT_FOLDER`, `is_temporary`
 - **Dependencies (one-way):** harness/annotations, harness/agent_tools, harness/markdown
 
-## Installer
+## Installer <!-- id:cl-banoqb -->
 
 Publish every annotated member of the toolsets a repository defines into one IDE folder, through the installation of each channel its annotations name, then start the servers the installed files point at. Each install is one *InstallRun*, kept as `last_run`. harness/mcp and harness/hooks register their channels with `SERVER_CHANNELS` when they are imported, so this module imports neither.
 
@@ -15,6 +15,8 @@ Publish every annotated member of the toolsets a repository defines into one IDE
 + target: InstallTarget
 + repo: Path
 + ide: str
++ commit: str
++ stale_guidance: str
 + layout: IdeLayout
 + path: Path
 + << composition >> record: InstallRecord
@@ -52,7 +54,7 @@ Publish every annotated member of the toolsets a repository defines into one IDE
 ---<<raises>>--> NotAnInstallFolder
 ---<<annotated with>>--> NoCatalog
 
-## InstallRecord
+## InstallRecord <!-- id:cl-j7hbjv -->
 
 `.install-state.json` in the IDE folder an install writes into: the IDE, the folder's whole path, and every file the install wrote, relative to the folder. Each folder keeps its own, and it is saved as each file is written, so an install stopped halfway still lists what it wrote and a clean removes it.
 
@@ -62,8 +64,10 @@ Publish every annotated member of the toolsets a repository defines into one IDE
 + ide: str
 + path: Path
 + installed_files: list[str]
++ commit: str
 + saved: dict[str, Any]
 ----
++ written_from_another_commit_than(commit: str): str | None
 + track(written: Path): None
 + forget(relative: str): None
 + keep_existing(): None
@@ -71,11 +75,42 @@ Publish every annotated member of the toolsets a repository defines into one IDE
 	// takes the list an earlier CDD kept for this folder outside it, and saves
 + save(): None
 + remove_installed(): list[str]
++ remove_strays(earlier: EarlierCatalogues): list[str]
+	// removes unlisted files CDD can be proved to have written: marked, or published by an earlier catalogue
 + prune_empty_parents(removed: Path): None
 + prune_empty_skill_folders(): None
 ---<<reads and writes through>>--> JsonFile
+---<<tells CDD's files by>>--> EarlierCatalogues
 
-## LastInstall
+## InstallMark <!-- id:cl-j6jv02 -->
+
+The line every file an install writes into a channel folder ends with, so a later install or a clean tells CDD's files from a person's.
+
++ LINE: str
+------
++ on(text: str): str
++ is_on(file: Path): bool
+
+## EarlierCatalogues <!-- id:cl-wa5b1v -->
+
+Where earlier catalogues put the files this catalogue publishes: a file named as one the install wrote, in the same channel, under the folder of a module the CDD repository holds or held. With the mark, it proves a file CDD wrote; a file neither proves is the person's own and is kept.
+
++ EarlierCatalogues(modules: ModuleFolders)
++ of(repo: Path): EarlierCatalogues
+------
++ proves_written_by_cdd(file: Path, relative: str, listed: Iterable[str]): bool
+---<<tells marked files by>>--> InstallMark
+---<<reads module folders from>>--> RepositoryModuleFolders
+
+## RepositoryModuleFolders <!-- id:cl-h6cz6x -->
+
+The folders of the CDD repository that hold or once held Python modules, named as an install names a toolset's folder; git history holds the folders a toolset moved out of. Read once, and only when a file is named as one the install wrote.
+
++ RepositoryModuleFolders(repo: Path)
+------
++ nested: frozenset[str]
+
+## LastInstall <!-- id:cl-p57i5h -->
 
 The IDE and folder a checkout last installed into, kept in one file beside the installer, so an install or a clean that names neither goes there. An install into a temporary folder is not remembered.
 
@@ -83,11 +118,13 @@ The IDE and folder a checkout last installed into, kept in one file beside the i
 ------
 + saved: dict[str, Any]
 ----
++ target_in(repo: Path, dev_lane: bool = False): InstallTarget
+	// the folder last installed into when it is in repo's project, else repo's own recorded IDE folder
 + remember(target: InstallTarget): None
 + hand_over_to(record: InstallRecord): None
 	-> InstallRecord.adopt
 
-## InstallLock : LockFile
+## InstallLock : LockFile <!-- id:cl-dehb59 -->
 
 The *LockFile* `.install-lock` in a folder installs write into, held for the process that installs into it or cleans it. harness/mcp's *ClaudeMarketplace* holds one on the cdd home while it publishes the mods. A second install says what it waits for and how long, waits for the first, then runs; the steps of one install share its lock.
 
@@ -97,7 +134,7 @@ The *LockFile* `.install-lock` in a folder installs write into, held for the pro
 ----
 ---<<raises>>--> InstallAlreadyRunning
 
-## InstallAlreadyRunning : LockFileHeld
+## InstallAlreadyRunning : LockFileHeld <!-- id:cl-6ridu7 -->
 
 Another process is still installing into, or cleaning, the same folder after the wait.
 
@@ -108,7 +145,7 @@ Another process is still installing into, or cleaning, the same folder after the
 + waited_seconds: float
 ----
 
-## UnknownIde : ValueError
+## UnknownIde : ValueError <!-- id:cl-4ttm4r -->
 
 An install named an IDE CDD does not install into. Nothing is written.
 
@@ -118,7 +155,7 @@ An install named an IDE CDD does not install into. Nothing is written.
 + known: list[str]
 ----
 
-## NotAnInstallFolder : ValueError
+## NotAnInstallFolder : ValueError <!-- id:cl-m4q05h -->
 
 An install was told to write into something that cannot be an IDE folder: an empty path or a file. Nothing is written.
 
@@ -127,7 +164,7 @@ An install was told to write into something that cannot be an IDE folder: an emp
 + path: Path | str
 ----
 
-## InstallRun
+## InstallRun <!-- id:cl-fsvzne -->
 
 One install of toolsets into an installer's IDE folder, every toolset the repository defines when none are named: it writes every channel's files, tidies the folder and saves the install record, stands each channel's server up and starts it, then diagnoses what it deployed and records the diagnosis. replace wipes the previous install first.
 
@@ -149,7 +186,7 @@ One install of toolsets into an installer's IDE folder, every toolset the reposi
 ---<<reads the names of>>--> InvokeLine
 ---<<raises>>--> ToolsetInstallFailed
 
-## InstallChannels
+## InstallChannels <!-- id:cl-v5w8kb -->
 
 The installations of one install, made once and used for every member of every toolset: one of each file channel, one of each registered channel, and the language adapters.
 
@@ -174,7 +211,7 @@ The installations of one install, made once and used for every member of every t
 ---<<asks whether its destination publishes>>--> AgentTool
 ---<<creates each registered>>--> RegisteredChannel
 
-## ServerChannels
+## ServerChannels <!-- id:cl-fzufi2 -->
 
 The kinds of registered channel every install publishes through, beside its file channels; the process keeps one, `SERVER_CHANNELS`.
 
@@ -185,7 +222,7 @@ The kinds of registered channel every install publishes through, beside its file
 + register(kind: type[RegisteredChannel]): None
 ---<<raises>>--> ServersNotRegistered
 
-## InstallDiagnostics
+## InstallDiagnostics <!-- id:cl-mgg0hh -->
 
 `diagnostics.json` in one IDE folder: each install appends its diagnosis, what it deployed on every channel coloured by how much changed since the last install, and the diagnostics probes write their own sections beside that history.
 
@@ -202,7 +239,7 @@ The kinds of registered channel every install publishes through, beside its file
 ---<<reads and writes through>>--> JsonFile
 ---<<reads back>>--> Deployed
 
-## Deployed
+## Deployed <!-- id:cl-bgb2z9 -->
 
 What an IDE folder holds on each channel an install reports: the toolsets it deployed, its skills, commands, rules, agents, and language adapters, and what each registered channel published.
 
@@ -215,7 +252,7 @@ What an IDE folder holds on each channel an install reports: the toolsets it dep
 + changes_since(last: Deployed | None): DeployedChanges
 ---<<creates>>--> DeployedChanges
 
-## DeployedChanges
+## DeployedChanges <!-- id:cl-zi86g9 -->
 
 What changed on each channel between the last install's deployment and this one's, and the colour of how much changed; the first install is green.
 
@@ -228,7 +265,7 @@ What changed on each channel between the last install's deployment and this one'
 + added(channel: str): list[str]
 + removed(channel: str): list[str]
 
-## InstallDiagnosis
+## InstallDiagnosis <!-- id:cl-ngonlv -->
 
 One install's diagnosis: what it deployed, what changed since the last install, and the status each registered channel reports. Its report is written from its fields, never read back.
 
@@ -242,7 +279,7 @@ One install's diagnosis: what it deployed, what changed since the last install, 
 + report: str
 ----
 
-## InstallPlace
+## InstallPlace <!-- id:cl-2r0gjz -->
 
 Where one install writes: the IDE folder with its layout, the record of every file the install wrote there, and the repository being installed. Every channel of one install writes through one place.
 
@@ -262,7 +299,7 @@ Where one install writes: the IDE folder with its layout, the record of every fi
 	-> InstallRecord.track
 + relative_folder(install_folder: Path): Path
 
-## Installation : InstallPlace
+## Installation : InstallPlace <!-- id:cl-u8nt9h -->
 
 Writes one channel's files into one IDE folder; a subclass names its `destination`, the *DestinationKind* that is its channel, and defines `write`.
 
@@ -272,7 +309,7 @@ Writes one channel's files into one IDE folder; a subclass names its `destinatio
 + install(tool: AgentTool): None
 + write(tool: AgentTool): None
 
-## RegisteredChannel : Installation
+## RegisteredChannel : Installation <!-- id:cl-ivr4nw -->
 
 A channel a module registers with the Installer beside the file channels: the MCP channel and the hook channel. A channel whose files point the IDE at a server holds it; the hook channel holds none.
 
@@ -289,7 +326,7 @@ A channel a module registers with the Installer beside the file channels: the MC
 + write_once_recorded(): None
 + status(): list[str]
 
-## ChannelServer
+## ChannelServer <!-- id:cl-9m2dpn -->
 
 The server a channel's installed files point the IDE at, as an install handles it: stood up in the install's process over what was installed, to check it loads, then started.
 
@@ -301,7 +338,7 @@ The server a channel's installed files point the IDE at, as an install handles i
 + ensure_running(): list[str]
 ---<<creates>>--> StandUp
 
-## StandUp
+## StandUp <!-- id:cl-o16wj2 -->
 
 What a channel's server answered when an install stood it up: the tools it serves, and the tools it skipped so it could serve the rest.
 
@@ -312,7 +349,7 @@ What a channel's server answered when an install stood it up: the tools it serve
 + notice: str
 ----
 
-## FileInstallation : Installation
+## FileInstallation : Installation <!-- id:cl-yp6zps -->
 
 Write the markdown files of one file channel where the IDE reads them; each subclass says where a tool's file goes, the front matter that opens it, and its body. A tool also published where a server answers an agent's calls gets a file that tells the agent to call that tool.
 
@@ -326,7 +363,7 @@ Write the markdown files of one file channel where the IDE reads them; each subc
 ---<<asks which destination answers calls>>--> AnnotationKinds
 ---<<creates>>--> Name
 
-## SkillInstallation : FileInstallation
+## SkillInstallation : FileInstallation <!-- id:cl-smkz86 -->
 
 Write each `@skill` operation as `skills/<name>/SKILL.md`, opened by its name and the first paragraph of its toolset's overview.
 
@@ -335,7 +372,7 @@ Write each `@skill` operation as `skills/<name>/SKILL.md`, opened by its name an
 ----
 ---<<writes the SKILL.md for>>--> Skill
 
-## CommandInstallation : FileInstallation
+## CommandInstallation : FileInstallation <!-- id:cl-cgafug -->
 
 Write each `@command` operation as a slash command in the IDE's commands folder.
 
@@ -344,7 +381,7 @@ Write each `@command` operation as a slash command in the IDE's commands folder.
 ----
 ---<<writes the slash command for>>--> Command
 
-## RulesInstallation : FileInstallation
+## RulesInstallation : FileInstallation <!-- id:cl-bbwboy -->
 
 Write what each `@rules` member answers as a rules file, and the always-on rules of `cdd_guidance/rules`, each opened by front matter that says which files it applies to.
 
@@ -355,7 +392,7 @@ Write what each `@rules` member answers as a rules file, and the always-on rules
 ---<<creates>>--> FrontMatter
 ---<<writes the rules file for>>--> Rules
 
-## LanguageAdapters : InstallPlace
+## LanguageAdapters : InstallPlace <!-- id:cl-l3td88 -->
 
 The TypeScript language adapters of one install: a place, not a channel, since they are written from whole toolsets annotated `@language_adapter` rather than from a member's destination.
 
@@ -365,7 +402,7 @@ The TypeScript language adapters of one install: a place, not a channel, since t
 + write_all(whole: bool = False): list[Path]
 ---<<reads the annotation>>--> LanguageAdapter
 
-## SkippedTool : Exception
+## SkippedTool : Exception <!-- id:cl-zjs3fw -->
 
 One published tool, handler, or toolset a server skipped so it could serve the rest: its toolset could not be loaded, its name or arguments were wrong, or it raised while answering.
 
@@ -376,7 +413,7 @@ One published tool, handler, or toolset a server skipped so it could serve the r
 + cause: BaseException | None
 ----
 
-## SkippedTools
+## SkippedTools <!-- id:cl-kh5qbx -->
 
 What one server skipped while it stood up or answered, so it kept serving the rest: the cdd server's tools, the hook server's handlers. A diagnosis reports them, and the notice names them for whoever started the server.
 
@@ -390,7 +427,7 @@ What one server skipped while it stood up or answered, so it kept serving the re
 + notify(): None
 ---<<keeps>>--> SkippedTool
 
-## IdeLayout
+## IdeLayout <!-- id:cl-zvbpye -->
 
 How one IDE lays out the folder CDD installs into: the folder's name in a project, where its slash commands and rules go, and the shape of a rule file.
 
@@ -412,7 +449,7 @@ How one IDE lays out the folder CDD installs into: the folder's name in a projec
 + every(): list[IdeLayout]
 + guidance_kind_of(path: str): str
 
-## RepositoryToolsets
+## RepositoryToolsets <!-- id:cl-nwp9es -->
 
 *RepositoryToolsets* finds every toolset class in one repository by reading its source, without importing it, and puts the folders that load those classes on the import path.
 
@@ -439,7 +476,7 @@ How one IDE lays out the folder CDD installs into: the folder's name in a projec
 ---<<recognizes toolsets by the names of>>--> Annotation
 ---<<creates>>--> Name
 
-## ContextConfig
+## ContextConfig <!-- id:cl-3i5aos -->
 
 One project's `.context/config.json`: the guidelines it uses, as its `guidelines` list names them, and the folder each practice writes in. `CONTEXT_FOLDER` names the `.context` folder once.
 
@@ -460,11 +497,11 @@ One project's `.context/config.json`: the guidelines it uses, as its `guidelines
 ---<<raises>>--> GuidelinesNotAList
 	// guidelines() for a guidelines value that is not a list (an object of enabled/disabled marks, a string); no entry or null is no list
 
-## GuidelinesNotAList : MalformedContextConfigError
+## GuidelinesNotAList : MalformedContextConfigError <!-- id:cl-9s9sdx -->
 
 A project's `.context/config.json` names its `guidelines` as anything but a list. The project's list names exactly the guidelines it uses, so CDD stops and names the file rather than guess.
 
-## ProjectGuidelines
+## ProjectGuidelines <!-- id:cl-6m0app -->
 
 The guidelines one project works with, as its `.context/config.json` says: `guidelines` lists the ones it uses, and `guidelines_folder` names a folder of the project holding patterns of its own. Only listed patterns are used, wherever patterns are listed, applied, chosen, or installed: the project's list, else the list in CDD's own config, else every pattern. Each is read from the project's folder when it keeps it there, else from CDD's. The process holds each project's once (`PROJECT_GUIDELINES`, a *HeldProjectGuidelines*), and each guidelines folder is imported once, as a package named from its path (*GuidelinesFolder*), so no project's patterns reach another's.
 
@@ -486,7 +523,7 @@ The guidelines one project works with, as its `.context/config.json` says: `guid
 ---<<reads>>--> ContextConfig
 ---<<imports from>>--> GuidelinesFolder
 
-## GuidelinesFolder
+## GuidelinesFolder <!-- id:cl-9alvll -->
 
 The folder a project keeps its own guidelines in, imported once as a package named from its path (`cdd_project_guidelines_<digest>`). Each subfolder is imported on its own: one whose module cannot be imported is left out and kept in `unloadable`, so the others still load and each reader decides whether it stops (the installer) or goes on and records it (the cdd server, the hook server, a graph).
 
@@ -502,13 +539,13 @@ The folder a project keeps its own guidelines in, imported once as a package nam
 	// forgets the package and every module imported from the folder, so the next ask imports the files as they are now; HeldProjectGuidelines.forget_imports does it for every held folder, and a cdd server restart calls that
 ---<<keeps>>--> GuidelineUnloadable
 
-## GuidelineUnloadable : Exception
+## GuidelineUnloadable : Exception <!-- id:cl-fonopw -->
 
 A guideline in a project's guidelines folder whose module cannot be imported, naming its module's file and its cause.
 
 + GuidelineUnloadable(module_file: Path, cause: BaseException)
 
-## JsonFile
+## JsonFile <!-- id:cl-jv1aba -->
 
 One file holding a JSON object, read and written whole by its owner. A missing file reads as empty; a file holding anything but a JSON object raises the owner's kind of *JsonFileUnreadable*, so an owner never saves over what a person wrote.
 
@@ -524,7 +561,7 @@ One file holding a JSON object, read and written whole by its owner. A missing f
 ---<<raises>>--> JsonFileUnreadable
 ---<<raises>>--> JsonFileBusy
 
-## JsonFileUnreadable : ValueError
+## JsonFileUnreadable : ValueError <!-- id:cl-fi625d -->
 
 A JSON file holds something other than a JSON object. Nothing is written over it, so what it holds stays for a person to repair; each owner raises its own kind.
 
@@ -535,7 +572,7 @@ A JSON file holds something other than a JSON object. Nothing is written over it
 ----
 + message(path: Path, cause: Exception): str
 
-## JsonFileBusy : LockFileHeld
+## JsonFileBusy : LockFileHeld <!-- id:cl-b767y2 -->
 
 Another holder kept a JSON file for longer than a change waits for it, so the change was not made.
 
@@ -544,7 +581,7 @@ Another holder kept a JSON file for longer than a change waits for it, so the ch
 + file: Path
 ----
 
-## AppPorts
+## AppPorts <!-- id:cl-sh2rzv -->
 
 The ports an app's servers answer on, as the one `ports.json` beside them gives them: each server's ports, in the order it tries them.
 
@@ -555,14 +592,14 @@ The ports an app's servers answer on, as the one `ports.json` beside them gives 
 + of(server: str): tuple[int, ...]
 ---<<reads through>>--> JsonFile
 
-## SourceFile : Annotation
+## SourceFile : Annotation <!-- id:cl-44hdrk -->
 
 Marks a data field that holds a path in the session's workspace: `path: Annotated[str, SourceFile]`.
 
 ------
 ----
 
-## DataClass
+## DataClass <!-- id:cl-q3wl6w -->
 
 What the annotations on one class declare about its objects' data: the properties that are its data (`@data_field`), the fields that name one object (`@identity`), and the languages its operations are typed in (`@language_adapter`). `data_of(value)` sends an object's data by it.
 
@@ -583,35 +620,35 @@ What the annotations on one class declare about its objects' data: the propertie
 ---<<reads the identity fields annotated>>--> Identity
 ---<<reads the languages annotated>>--> LanguageAdapter
 
-## NamedDestination : Destination
+## NamedDestination : Destination <!-- id:cl-h22t9w -->
 
 A file destination whose annotation may name what it installs: `@skill("name")`, `@command(name="name")`, or bare `@skill` for the operation's own name.
 
 ------
 ----
 
-## Skill : NamedDestination
+## Skill : NamedDestination <!-- id:cl-m80a0n -->
 
 `@skill` or `@skill("name")` on an operation or instructions: install writes `{ide}/skills/{toolset}-{operation}/SKILL.md` (nested folders where the IDE reads them), which the IDE offers as a skill.
 
 ------
 ----
 
-## Command : NamedDestination
+## Command : NamedDestination <!-- id:cl-6b5h56 -->
 
 `@command` or `@command(name="name")`: install writes the slash command `{ide}/commands/{toolset}/{name}.md` (`prompts` for VS Code).
 
 ------
 ----
 
-## Rules : Destination
+## Rules : Destination <!-- id:cl-l0h4ul -->
 
 `@rules` on a practice's or fidelity's rules: install writes `{ide}/rules/{practice}/{fidelity}.mdc` (`.md` scoped by `paths` for Claude Code), which the IDE applies by path.
 
 ------
 ----
 
-## DataField : Annotation
+## DataField : Annotation <!-- id:cl-xreaay -->
 
 `@data_field` under `@property`: the property is part of the object's data, in every tool answer and in the language adapter's types; `key=` names it in the data when it differs from the property, and `reference=True` sends the object it returns by its identity alone.
 
@@ -619,7 +656,7 @@ A file destination whose annotation may name what it installs: `@skill("name")`,
 ----
 + annotate(getter: Any): Any
 
-## Identity : NamesAnnotation
+## Identity : NamesAnnotation <!-- id:cl-rbmdxo -->
 
 `@identity("field", ...)` on a class: the data fields that name one object, which a language adapter passes to the class's `@tool_subject` loader.
 
@@ -627,7 +664,7 @@ A file destination whose annotation may name what it installs: `@skill("name")`,
 ------
 ----
 
-## LanguageAdapter : Annotation
+## LanguageAdapter : Annotation <!-- id:cl-msoyhs -->
 
 `@language_adapter(language="typescript")` on a toolset: install generates typed code in `{ide}/language-adapters/typescript/` that reaches the toolset's MCP operations from outside Python; `shares_file_views=True` marks the toolset whose client the shared file views read files through.
 

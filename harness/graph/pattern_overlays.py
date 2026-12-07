@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 GraphChecks = dict[str, PracticeGraphRule]
 
 
-class GraphOverlay:
+class GraphOverlay:  # id:cl-9g1ekg
     """What one pattern or practice supplement gives the graph on top of the practices: the nodes it reads and the rules
     it adds to each practice, which live in its ``practices/<practice>/rules``, and the rules it shares across practices,
     which live in its ``rules``. One that adds no nodes keeps this base, which gives its rules."""
@@ -129,7 +129,7 @@ def project_patterns(project: Path | str) -> ClassRegistry[PracticeGuidance]:
     return registry
 
 
-class PatternOverlays:
+class PatternOverlays:  # id:cl-ae5y0r
     """The pattern overlays one graph applies. Each is a registered pattern holding ``practices/``, named by its name or
     by its folder's path; a pattern is its folder's name. One named that is no such pattern of the registry, such as a
     pattern the project does not list, a name that is no pattern, or another project's pattern folder, is not applied
@@ -143,6 +143,9 @@ class PatternOverlays:
         self.paths: list[str] = []
         self.patterns: list[PracticeGuidance] = []
         self.refused: list[str] = []
+        # The overlay of each supplement each practice holds, found the first time the practice is asked about: every
+        # node of a practice asks, and the supplements its set holds it with stay the same.
+        self._supplement_overlays: dict[PracticeGuidance, tuple[GraphOverlay, ...]] = {}
         self.apply(overlays)
 
     @classmethod
@@ -224,25 +227,32 @@ class PatternOverlays:
         for pattern in patterns:
             merged.update(pattern.graph_overlay.replaced_in_text(practice))
             merged.update(pattern.graph_overlay.rules_for(practice))
-        for overlay in self.supplement_overlays_of([practice]):
+        for overlay in self._supplements_of(practice):
             merged.update(overlay.rules_for(practice))
         return merged
 
     def overlays_for(self, practice: PracticeGuidance) -> tuple[GraphOverlay, ...]:
         """The overlays practice's schema reads: each applied pattern's, then each of its supplements', which apply
         whatever overlays were chosen."""
-        return (*self.graph_overlays, *self.supplement_overlays_of([practice]))
+        return (*self.graph_overlays, *self._supplements_of(practice))
 
     def supplement_overlays_of(self, practices: list[PracticeGuidance]) -> list[GraphOverlay]:
         """The graph overlay of each supplement the practices hold, once each: what a graph reads and checks for its
         supplements, as it does for its applied patterns."""
         found: list[GraphOverlay] = []
         for practice in practices:
-            for supplement in practice.working_set.supplements:
-                overlay = supplement.graph_overlay
-                if overlay is not None and overlay not in found:
+            for overlay in self._supplements_of(practice):
+                if overlay not in found:
                     found.append(overlay)
         return found
+
+    def _supplements_of(self, practice: PracticeGuidance) -> tuple[GraphOverlay, ...]:
+        """The graph overlay of each supplement practice holds that gives one, found once for each practice."""
+        held = self._supplement_overlays.get(practice)
+        if held is None:
+            made = (supplement.graph_overlay for supplement in practice.working_set.supplements)
+            held = self._supplement_overlays[practice] = tuple(overlay for overlay in made if overlay is not None)
+        return held
 
     @property
     def names(self) -> list[str]:

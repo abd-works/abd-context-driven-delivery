@@ -1,0 +1,51 @@
+{
+  "version": 8,
+  "overlays": [],
+  "practices": {
+    "ux": {
+      "source_root": ".",
+      "root_facts": {},
+      "nodes": [
+        {
+          "node_id": "ux:StoryDemoControl:ux/ux.json:Catalog.product list.Products",
+          "name": "Products",
+          "type": "StoryDemoControl",
+          "identity": "st-0dnclg",
+          "practice": "ux",
+          "file": "ux/ux.json",
+          "line": 92,
+          "end_line": 92,
+          "stage": "",
+          "facts": {}
+        }
+      ],
+      "edges": [],
+      "violations": [
+        {
+          "rule": "conforms-to-schema",
+          "practice": "ux",
+          "node_id": "ux:StoryDemoControl:ux/ux.json:Catalog.product list.Products",
+          "subject": "StoryDemoControl `Products`",
+          "location": "ux/ux.json",
+          "line": 92,
+          "end_line": 92,
+          "message": "StoryDemoControl 'Products' has no boundField relationship to Property, which the ux practice schema requires.",
+          "severity": "error",
+          "source": []
+        },
+        {
+          "rule": "conforms-to-schema",
+          "practice": "ux",
+          "node_id": "ux:StoryDemoControl:ux/ux.json:Catalog.product list.Products",
+          "subject": "StoryDemoControl `Products`",
+          "location": "ux/ux.json",
+          "line": 92,
+          "end_line": 92,
+          "message": "StoryDemoControl 'Products' has no storySteps relationship to Step, which the ux practice schema requires.",
+          "severity": "error",
+          "source": []
+        }
+      ]
+    }
+  }
+}

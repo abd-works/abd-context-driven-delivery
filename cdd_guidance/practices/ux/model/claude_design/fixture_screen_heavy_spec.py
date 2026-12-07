@@ -59,7 +59,7 @@ with description("a fixture-driven screen") as self:
             head="",
             root_class="plans",
             body="<main></main>",
-            source=ScenarioSource("Select Plan", "Pick the cheapest plan", "/plans"),
+            source=ScenarioSource("Select Plan", "st-slpln1", "Pick the cheapest plan", "/plans"),
             own_methods="fromFixture(repositories) { return {}; }\n",
             vals="plan: st.plan",
             artboard="/screens/select-plan.dc.html",
@@ -87,12 +87,12 @@ class DCLogic { constructor() { this.props = {}; this.state = null; } setState(n
 const Component = new Function('DCLogic', SCRIPT + '; return Component;')(DCLogic);
 const screen = new Component();
 screen.fromFixture = (repositories, scenario, examples, step, bindings) => ({ plan: bindings.cart });
-screen.props = { story: 'Add Line To Cart', scenario: 'Add one more line', step: 'Then the cart holds Atlas and Ace', stepIndex: 1 };
+screen.props = { story: 'Add Line To Cart', storyId: 'st-addlin', scenario: 'Add one more line', scenarioId: 'sc-onemor', row: -1, step: 'Then the cart holds Atlas and Ace', stepIndex: 1 };
 screen.loadFromFixture();
 setTimeout(() => console.log(JSON.stringify({ loaded, plan: screen.state.plan })), 10);
 """
             node = subprocess.run([shutil.which("node") or "node", "-e", run.replace("SCRIPT", repr(self.script))], capture_output=True, text=True, check=True)
-            expect(node.stdout.strip()).to(equal('{"loaded":[["Add Line To Cart","Add one more line",1]],"plan":"the cart after one action"}'))
+            expect(node.stdout.strip()).to(equal('{"loaded":[["st-addlin","sc-onemor",1]],"plan":"the cart after one action"}'))
 
     with context("inside the story explorer, on a step group where the Customer acts"):
         with before.all:

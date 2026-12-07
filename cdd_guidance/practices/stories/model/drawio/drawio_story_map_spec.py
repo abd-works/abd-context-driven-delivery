@@ -475,18 +475,25 @@ with description("a DrawIO Story Map") as self:
                 )
 
 
-_LINKED_MAP = """# (E) Onboard A Customer
+_LINKED_MAP = """# (E) Onboard A Customer <!-- id:ep-aorhxf -->
+## (E) Get Sim <!-- id:ep-ttgmmj -->
+### (S) Customer --> Select Sim <!-- id:st-t5egxg -->
+### (S) Customer --> Activate Sim <!-- id:st-a6qxqt -->
+"""
+
+# The same map as a person writes it before any identity is given, read from its text alone.
+_UNMARKED_MAP = """# (E) Onboard A Customer
 ## (E) Get Sim
 ### (S) Customer --> Select Sim
 ### (S) Customer --> Activate Sim
 """
 
 
-def _story_test(story: str) -> str:
-    """A Python story test that writes story's one scenario."""
+def _story_test(story: str, identity: str) -> str:
+    """A Python story test that writes story's one scenario, the story carrying identity."""
     return (
         "from story_test import given, scenario, story\n\n"
-        f"with story(\"{story}\"):\n"
+        f"with story(\"{story}\"):  # id:{identity}\n"
         "    with scenario(\"Get a sim\"):\n"
         "        with given(\"a shop\"):\n"
         "            pass\n"
@@ -540,7 +547,7 @@ def _code_links_by_label(text: str) -> dict:
 with description("a DrawIO Story Map drawn from the knowledge graph in a workspace") as self:
     with context("beside a story-map.md and one story's own markdown file"):
         with before.all:
-            self.text = _GraphDrawn({"onboard/get-sim/select_sim_story.test.md": "## Story: Select Sim\n"}).text
+            self.text = _GraphDrawn({"onboard/get-sim/select_sim_story.test.md": "## Story: Select Sim <!-- id:st-t5egxg -->\n"}).text
             self.links = _links_by_label(self.text)
 
         with it("should link an epic cell to its story-map.md entry"):
@@ -576,9 +583,9 @@ with description("a DrawIO Story Map drawn from the knowledge graph in a workspa
     with context("beside a story-map.md, one story's acceptance test and another's scenarios and acceptance test"):
         with before.all:
             self.links = _links_by_label(_GraphDrawn({
-                "onboard/get-sim/select_sim_story.test.py": _story_test("Select Sim"),
-                "onboard/get-sim/activate_sim_story.test.md": "## Story: Activate Sim\n",
-                "onboard/get-sim/activate_sim_story.test.py": _story_test("Activate Sim"),
+                "onboard/get-sim/select_sim_story.test.py": _story_test("Select Sim", "st-t5egxg"),
+                "onboard/get-sim/activate_sim_story.test.md": "## Story: Activate Sim <!-- id:st-a6qxqt -->\n",
+                "onboard/get-sim/activate_sim_story.test.py": _story_test("Activate Sim", "st-a6qxqt"),
             }).text)
 
         # A story with no scenario file of its own is still told in its acceptance test.
@@ -624,7 +631,7 @@ with description("a DrawIO Story Map drawn from the knowledge graph in a workspa
         with it("should draw every cell without a link"):
             from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
 
-            text = DrawIOStoryMap().render(MarkdownStoryMap().parse(_LINKED_MAP), Written(folder=Path(".")))
+            text = DrawIOStoryMap().render(MarkdownStoryMap().parse(_UNMARKED_MAP), Written(folder=Path(".")))
             expect(_links_by_label(text)).to(equal({}))
             expect("link=" in text).to(be_false)
             expect("hedietLinkedDataV1" in text).to(be_false)

@@ -13,7 +13,7 @@ from harness.installation.files import skill
 from harness.mcp.mcp_annotations import mcp
 
 @agent_toolset
-class Iterate(GuidanceAction):
+class Iterate(GuidanceAction):  # id:cl-jbvdty
     """Iterate the formal artifacts through the same process as sketch, one theme at a time."""
 
     @on_stage(3, TAKES_FORMATS)

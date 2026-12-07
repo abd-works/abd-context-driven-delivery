@@ -18,7 +18,7 @@ _EMPTY_EPIC_COLUMNS = (2, 8)
 _EXTRA_EPIC_COLUMNS = (1, 5)
 
 
-class DiagramStoryNode:
+class DiagramStoryNode:  # id:cl-v9e4bh
     """Placement shared by a diagram epic, story, and increment."""
 
     first_x = 0
@@ -158,7 +158,7 @@ class DiagramStoryCell:
         return self.beneath(bars)
 
 
-class DiagramStory(Story, DiagramStoryNode):
+class DiagramStory(Story, DiagramStoryNode):  # id:cl-scfmg2
     pitch = 60
     size = 50
     row_y = 345
@@ -171,7 +171,7 @@ class DiagramStory(Story, DiagramStoryNode):
     actor_stroke = "#6c8ebf"
 
 
-class DiagramEpic(Epic, DiagramStoryNode):
+class DiagramEpic(Epic, DiagramStoryNode):  # id:cl-6dsby7
     story_class = DiagramStory
     row_y = 120
     nested_row_y = 195
@@ -238,7 +238,7 @@ class DiagramIncrement(Increment, DiagramStoryNode):
     stroke = "#666666"
 
 
-class DiagramStoryMap(StoryMap):
+class DiagramStoryMap(StoryMap):  # id:cl-ri1kuh
     """Story map whose epics and stories are the diagram types."""
 
     base_width = 200
@@ -298,9 +298,10 @@ class DiagramStoryMap(StoryMap):
                 found.setdefault(id(below), actor)
         return found
 
-    # Whether its thin slice places the cells of the file it is drawn over itself, so the save leaves each where it
-    # put it (``Rendered.layout_kept``); a format that draws it afresh leaves their places to the save.
-    keeps_thin_slice_layout = False
+    # Whether its story map and thin slice place the cells of the file they are drawn over themselves, so the save
+    # leaves each where the render put it (``Rendered.layout_kept``); a format that draws them afresh leaves their
+    # places to the save.
+    keeps_layout = False
 
     def render_thin_slice(self, written: Written = Written()) -> str:
         """This map's increments drawn as the format's thin slice over the file written holds. A format that keeps no
@@ -414,7 +415,7 @@ class ThinSliceLane(NamedTuple):
     stories: Dict[int, List[Story]]
 
 
-class ThinSliceLayout:
+class ThinSliceLayout:  # id:cl-484j7b
     """A story map's increments laid out as a thin slice, the one layout every drawn format draws: a column for each
     sub-epic, or epic with none, in map order, each wide enough for the most stories any one increment puts in it side
     by side, and a lane for each increment holding its stories under their sub-epics' columns. A format draws it on a

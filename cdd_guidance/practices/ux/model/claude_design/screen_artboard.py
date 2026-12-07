@@ -23,6 +23,8 @@ _DATA_PROPS = re.compile(r"data-props='([^']*)'")
 _LOADED = re.compile(r"<script\b[^>]*?\bsrc=[\"']([^\"']+)[\"']|<link\b[^>]*?\bhref=[\"']([^\"']+)[\"']", re.IGNORECASE)
 _OFF_CANVAS = re.compile(r"^(?:[a-z][a-z0-9+.-]*:|/|#)", re.IGNORECASE)
 _DC_IMPORT = re.compile(r"<dc-import\b[^>]*?\bname=\"([^\"]*)\"", re.IGNORECASE)
+# The element a screen mounting a production view draws (*MountedViewMarkup*): a global component given the view by name.
+_MOUNTED_VIEW = re.compile(r"<x-import\b[^>]*?\bcomponent-from-global-scope=\"[^\"]+\"[^>]*?\bview=\"([^\"]+)\"", re.IGNORECASE)
 
 
 class ScreenArtboard:
@@ -103,6 +105,13 @@ class ScreenArtboard:
     def imports(self) -> list[str]:
         """The name of each artboard it draws through ``dc-import``, beside it in its folder."""
         return [name for name in _DC_IMPORT.findall(self.template) if name]
+
+    @cached_property
+    def mounted_view(self) -> str:
+        """The production view it mounts by name, which takes the screen's position whole; empty for a screen drawn
+        from markup."""
+        found = _MOUNTED_VIEW.search(self.template)
+        return found.group(1) if found else ""
 
     @cached_property
     def settings(self) -> dict:

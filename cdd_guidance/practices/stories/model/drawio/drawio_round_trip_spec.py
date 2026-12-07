@@ -2,13 +2,14 @@
 
 A draw.io story map holds epics, stories, their kind, and their actors; scenarios live in the story files."""
 
-from expects import be_a, contain, equal, expect
+from expects import be_a, contain, contain_exactly, equal, expect
 from mamba import before, context, description, it
 
 from cdd_guidance.practices.stories.model.drawio.nodes import DrawIOStoryMap
 from cdd_guidance.practices.stories.model.fixtures.round_trip_story_map import outline, round_trip_story_map
 from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
 from cdd_guidance.practices.stories.model.story_map import Epic, Story, StoryMap, StoryType
+from harness.guidance.kept_drawing import KeptDrawing
 from harness.guidance.practice_formats import Written
 
 
@@ -163,3 +164,53 @@ with description("a story map's drawing read back over the markdown it was drawn
 
         with it("should keep the sections that follow the map as the person wrote them"):
             expect(self.written.endswith("## Scope boundary\n\nNothing about refunds.\n")).to(equal(True))
+
+
+# Exploratory testing, quill-04: the drawing beside a story map was laid out when the map held its stories elsewhere,
+# and drawing the markdown again kept each card where it stood, so the drawing read back with the old parents, order
+# and actors rather than the markdown's.
+_DRAWN_BEFORE = """# (E) Sell Books <!-- id:ep-aaaaaa -->
+## (E) Take Orders <!-- id:ep-bbbbbb -->
+### (S) Customer --> Place Order <!-- id:st-cccccc -->
+## (E) Ship Orders <!-- id:ep-eeeeee -->
+### (S) Clerk --> Pack Order <!-- id:st-ffffff -->
+### (S) Customer --> Cancel Order <!-- id:st-dddddd -->
+"""
+_WRITTEN_SINCE = """# (E) Sell Books <!-- id:ep-aaaaaa -->
+## (E) Take Orders <!-- id:ep-bbbbbb -->
+### (S) Customer --> Cancel Order <!-- id:st-dddddd -->
+### (S) Customer --> Place Order <!-- id:st-cccccc -->
+## (E) Ship Orders <!-- id:ep-eeeeee -->
+### (S) Clerk --> Pack Order <!-- id:st-ffffff -->
+"""
+
+
+with description("a story map in markdown drawn over a drawing laid out when its stories stood elsewhere") as self:
+    with before.each:
+        self.written = MarkdownStoryMap().parse(_WRITTEN_SINCE)
+        self.read = DrawIOStoryMap().parse(_drawn(_WRITTEN_SINCE, previous=_drawn(_DRAWN_BEFORE)))
+
+    with it("should read back every story under the sub-epic, in the order and with the actor the markdown gives"):
+        expect(outline(self.read, with_scenarios=False)).to(equal(outline(self.written, with_scenarios=False)))
+
+
+# Exploratory testing, tenon-01: a story taken out of the markdown kept its card in the drawing, but its actor cell was
+# named as dropped, "drawn again as" the actor of another story that says the same words.
+_BOTH_STORIES = """# (E) Sell Books <!-- id:ep-aaaaaa -->
+## (E) Take Orders <!-- id:ep-bbbbbb -->
+### (S) Customer --> Cancel Order <!-- id:st-cccccc -->
+### (S) Customer --> Pay By Card <!-- id:st-dddddd -->
+"""
+
+
+with description("a story map drawn over a drawing that held a story the markdown has since taken out") as self:
+    with before.each:
+        drawn_before = _drawn(_BOTH_STORIES)
+        taken_out = _BOTH_STORIES.replace("### (S) Customer --> Cancel Order <!-- id:st-cccccc -->\n", "")
+        self.kept = KeptDrawing(drawn_before, _drawn(taken_out, previous=drawn_before), True).reshaped()
+
+    with it("should keep the taken-out story's actor with its card, paired with no other story's actor"):
+        expect(self.kept.kept).to(contain_exactly("sell-books/take-orders/cancel-order/actor 'Customer'", "sell-books/take-orders/cancel-order 'Cancel Order'"))
+
+    with it("should name nothing dropped"):
+        expect(self.kept.dropped).to(equal([]))

@@ -106,7 +106,7 @@ def as_code_writes(text: str) -> tuple[str, ...]:
     return (text, text.replace('"', '\\"'), text.replace("'", "\\'"))
 
 
-class Source:
+class Source:  # id:cl-3kptzi
     """Source text Monaco displays: file, start and end line, and text with each call marked. Its data is where it is:
     its file and its lines; its text is read from the file only when a view asks for it."""
 
@@ -178,25 +178,30 @@ class Source:
             self.end_line = closed
         self._text = None
 
-    def align_to_example_export(self, name: str, files: Iterable[Path]) -> None:
-        """Point this slice at the fixture named ``name`` in one of ``files``, the TypeScript files under its root the
-        read is scoped to: a fixture function, or an exported constant such as ``export const DONE = {...}``. A story
-        test imports both from its examples file, so an example it names belongs there, not at the test that uses it.
-        Only the files given are searched, so a read limited to the files being edited never opens any other file."""
-        if not self.root or not name:
+    def align_to_example_export(self, name: str, declared_in: Path) -> None:
+        """Point this slice at the fixture named ``name`` in declared_in, the file the story test imports it from, or
+        the story test itself when it declares the fixture: a script's fixture function or exported constant
+        (``export const DONE = {...}``), or a Python module's function or constant. Only that file is read, so an
+        example is never placed at a declaration of the same name in a file the story test does not import."""
+        if not self.root or not name or FileLines(declared_in).kind is not PathKind.FILE:
             return
-        root_path = Path(self.root)
-        function = re.compile(rf"(?:export\s+)?function\s+{re.escape(name)}\b")
-        constant = re.compile(rf"\bexport\s+const\s+{re.escape(name)}\b")
-        for path in sorted(files):
-            if FileLines(path).kind is not PathKind.FILE:
+        try:
+            relative = Path(declared_in).resolve().relative_to(Path(self.root).resolve())
+        except ValueError:
+            return
+        lines = FileLines(declared_in).lines
+        python = relative.suffix.lower() == ".py"
+        function = re.compile(rf"^(?:async\s+)?def\s+{re.escape(name)}\b" if python else rf"(?:export\s+)?function\s+{re.escape(name)}\b")
+        constant = re.compile(rf"^{re.escape(name)}\s*(?::[^=\n]+)?=(?!=)" if python else rf"\bexport\s+const\s+{re.escape(name)}\b")
+        for index, line in enumerate(lines):
+            if function.search(line):
+                end = self._indented_end(lines, index) if python else self._call_end(lines, index)
+            elif constant.search(line):
+                end = self._declaration_end(lines, index)
+            else:
                 continue
-            lines = FileLines(path).lines
-            for index, line in enumerate(lines):
-                if function.search(line) or constant.search(line):
-                    end = self._call_end(lines, index) if function.search(line) else self._declaration_end(lines, index)
-                    self._point_at(Location(path.relative_to(root_path).as_posix(), index + 1, end))
-                    return
+            self._point_at(Location(relative.as_posix(), index + 1, end))
+            return
 
     def align_to_declaration(self, declared_in: Path, start_line: int, end_line: int) -> None:
         """Point this slice at lines start_line to end_line of declared_in, a file under its root its reader already
@@ -281,6 +286,11 @@ class Source:
         found = next((index for index in range(after, len(lines)) if not lines[index].lstrip().startswith("@")), None)
         if found is None or not re.match(r"\s*(async\s+)?(def|class)\b", lines[found]):
             return after
+        return self._indented_end(lines, found)
+
+    def _indented_end(self, lines: list[str], found: int) -> int:
+        """The last line, counted from 1, of the Python def or class on line found, counted from 0: the last line
+        indented under it."""
         indent = len(lines[found]) - len(lines[found].lstrip())
         end = found
         for index in range(found + 1, len(lines)):
@@ -300,7 +310,11 @@ class Source:
         return "\n".join(lines[max(0, self.start_line - 1) : self.end_line])
 
 
-class Node:
+# What a node answers for a fact its parsed object does not keep, so the object's value is read only once.
+_NOT_HELD = object()
+
+
+class Node:  # id:cl-kzcc2q
     """children is the list populate writes on this node. Direct edges are the children. Grouped and relationship edges sit under one child named for the kind.
 
     A practice's parsed objects (a class, an operation, a scenario, a step) are nodes themselves: a practice reader adds
@@ -407,8 +421,10 @@ class Node:
         node no practice holds yet has only the ancestors its parser gave it."""
         node, visited = self, set()
         while node is not None and id(node) not in visited:
-            if node._holds_attribute(key):
-                return getattr(node, key)
+            # Read once: a fact the parsed object keeps may be a property it works out each time it is read.
+            held = getattr(node, key, _NOT_HELD) if key in node.graph_facts else _NOT_HELD
+            if held is not _NOT_HELD:
+                return held
             if key in node.data:
                 return node.data[key]
             visited.add(id(node))
@@ -581,7 +597,7 @@ class RelationshipGroup(Node):
     is_group = True
 
 
-class NodeTree:
+class NodeTree:  # id:cl-um4cul
     """One node's place in its practice's explorer tree, which the node makes once and keeps (``node.tree``): it puts
     the node under its parent and the nodes its edges lead to under it, takes it out again for a rebuild, and writes
     the node's entry with the entries below it. The node keeps its ``parent`` and ``children``; this part keeps whether
@@ -750,7 +766,7 @@ class NodeTree:
         return node.rules.shown
 
 
-class Inventory:
+class Inventory:  # id:cl-gsw29t
     """Every open practice the graph's views show (``graph.practices.shown``) as the explorer's inventory shows it, with
     the pattern overlays applied and those available, read from the graph."""
 
@@ -774,7 +790,7 @@ class Inventory:
         return self._graph.applied_patterns.available
 
 
-class AppliedOverlays(Inventory):
+class AppliedOverlays(Inventory):  # id:cl-uxil17
     """The inventory after a change of pattern overlays, with a sentence naming the patterns now applied, and those
     asked for that are no pattern the graph's project can use, with the ones it can."""
 
@@ -791,7 +807,7 @@ class AppliedOverlays(Inventory):
 
 
 @hosted_only
-class GraphExplorer:
+class GraphExplorer:  # id:cl-64ke71
     """The explorer's queries on the graph, published as the graph's own tools under the toolset name ``graph``: mixed
     into *Graph*, whose practices, nodes, and pattern overlays it reads. Each query takes the filter its call asks for
     (a *FilterRequest*) and makes a *Filter* for it, so no filter stays chosen on the server between calls."""
@@ -911,7 +927,7 @@ class GraphExplorer:
         return kept.opened() if kept is not None else ExplorerEntry(node, label=entry.label)
 
 
-class PracticeNodes:
+class PracticeNodes:  # id:cl-0gopbs
     """One practice's part of the graph that holds it: the root node its explorer tree starts from, the folder its
     source is read from, and its nodes, which it holds itself by id, by type, and the relationship groups its explorer
     tree puts edges under. The graph makes one for each practice it holds, keeps it, and gives it to the practice
@@ -1166,7 +1182,7 @@ class PracticeNodes:
         return found
 
 
-class PracticeLoading:
+class PracticeLoading:  # id:cl-qhn1yw
     """What a load, a refresh, or a restore does to the nodes one practice holds, which its part of the graph makes
     once and keeps (``practice.reading.in_graph.loading``): open the practice on a root with its root node alone, close
     it, and drop the nodes read from files read again."""
@@ -1250,6 +1266,7 @@ class PracticeRuleRun:
     def __init__(self, part: PracticeNodes) -> None:
         self._part = part
         self._schemas: dict[tuple[GraphOverlay, ...], PracticeSchema] = {}
+        self._checks: dict[tuple[GraphOverlay, ...], GraphChecks] = {}
 
     @property
     def schema(self) -> PracticeSchema:
@@ -1266,8 +1283,13 @@ class PracticeRuleRun:
     @property
     def checks(self) -> GraphChecks:
         """The graph rules the practice checks in this graph, by slug: its own and those the graph's pattern overlays
-        add to it."""
-        return self._part.graph.applied_patterns.checks_of(self._part.practice)
+        add to it, merged the first time for each set of overlays and kept here, since every node of the practice asks."""
+        applied = self._part.graph.applied_patterns
+        overlays = applied.overlays_for(self._part.practice)
+        checks = self._checks.get(overlays)
+        if checks is None:
+            checks = self._checks[overlays] = applied.checks_of(self._part.practice)
+        return checks
 
     @property
     def rule_labels(self) -> list[str]:
@@ -1519,7 +1541,7 @@ def _built_on_in(practice: PracticeGuidance, held: list[PracticeGuidance]) -> Pr
 
 @language_adapter(language="typescript")
 @agent_toolset
-class Graph(GraphExplorer):
+class Graph(GraphExplorer):  # id:cl-rixr7y
     """One graph. Builders fill nodes, edges, and rules. The explorer reads the tree.
 
     The graph holds its practices (``graph.practices``): the PracticeGuidance objects it is given, each of which knows

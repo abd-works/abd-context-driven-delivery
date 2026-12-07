@@ -10,7 +10,19 @@ from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from cdd_guidance.practices.stories.rules import BY_SLUG
 from cdd_guidance.practices.stories.stories import Stories
 
-_STORY_MAP = "# (E) Sell Books\n## (E) Take Orders\n### (S) Customer --> Place Order\n### (S) Customer --> Cancel Order\n"
+_STORY_MAP = (
+    "# (E) Sell Books <!-- id:ep-slbks1 -->\n## (E) Take Orders <!-- id:ep-tkords -->\n"
+    "### (S) Customer --> Place Order <!-- id:st-plcord -->\n### (S) Customer --> Cancel Order <!-- id:st-cnlord -->\n"
+)
+
+# The identity each story of the map carries, which its section of a scenarios file carries too.
+_IDENTITIES = {"Place Order": "st-plcord", "Cancel Order": "st-cnlord"}
+
+
+def _story_heading(story: str) -> str:
+    """The scenarios file's heading of story, carrying the identity the map gives it, if the map holds it."""
+    identity = _IDENTITIES.get(story)
+    return f"## Story: {story} <!-- id:{identity} -->" if identity else f"## Story: {story}"
 
 _SCENARIOS_FILE = "story_tests/sell-books/take-orders/take_orders_story.test.md"
 
@@ -18,13 +30,13 @@ _SCENARIOS_FILE = "story_tests/sell-books/take-orders/take_orders_story.test.md"
 def _scenarios_of(first_story: str, second_story: str) -> str:
     """A scenarios file of the Take Orders sub-epic that specifies two stories, one scenario each."""
     return (
-        "# Sub-epic: Take Orders\n\n"
-        f"## Story: {first_story}\n\n"
+        "# Sub-epic: Take Orders <!-- id:ep-tkords -->\n\n"
+        f"{_story_heading(first_story)}\n\n"
         "#### Scenario: Order one book\n\n"
         "*Given* a Customer with an empty basket\n"
         "*When* the Customer places an order for one book\n"
         "*Then* the order holds one line\n\n"
-        f"## Story: {second_story}\n\n"
+        f"{_story_heading(second_story)}\n\n"
         "#### Scenario: Cancel an open order\n\n"
         "*Given* a Customer with an open order\n"
         "*When* the Customer cancels the order\n"

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from cdd_guidance.actions.render.canvas_comment import CanvasComment, CanvasCommentNeedsAnchor, canvas_published_at
+from cdd_guidance.actions.render.canvas_comment import STORY_MAP, CanvasComment, CanvasCommentNeedsAnchor, canvas_published_at
 from cdd_guidance.actions.render.rendered_canvas import RenderedCanvas
 from cdd_guidance.actions.render.rendered_code import RenderedCode, RenderHasNoDeclaredPlace
 from cdd_guidance.actions.render.rendered_file import SAVED_GROUPS, WHITEBOARD, RenderedFile, RenderedSections
@@ -14,7 +14,7 @@ from harness.guidance.declared_outputs import DeclaredOutputs, RenderPlacement
 from harness.guidance.guidance import FidelityGuidance
 from harness.guidance.practice_formats import Rendered, RenderRequest
 from harness.guidance.action_catalogue import CONVERTS, TAKES_FORMATS, on_stage
-import re
+from harness.installation.published_links import ArtifactAddress
 from itertools import chain
 from pathlib import Path
 
@@ -46,9 +46,6 @@ class BoardAddressRefused(ValueError):
     """record_board was given an address that is no board in Claude. The Files app's Open sends a whiteboard's board
     address to the chat as the person's own message, so only a Claude artifact's address, on one line, is kept."""
 
-    # The two addresses Claude gives an artifact: claude.ai/artifact/{id}, and claude.ai/code/artifact/{id} in Claude Code.
-    BOARD = re.compile(r"https://claude\.ai/(?:code/)?artifact/[A-Za-z0-9_-]+")
-
     def __init__(self, url: str) -> None:
         super().__init__(
             f"{url!r} is not the address of a board in Claude: record https://claude.ai/artifact/<id> or "
@@ -59,7 +56,7 @@ class BoardAddressRefused(ValueError):
     @classmethod
     def check(cls, url: str) -> str:
         """url, when it is a board's address in Claude; refused otherwise."""
-        if cls.BOARD.fullmatch(url) is None:
+        if not ArtifactAddress(url).is_alone:
             raise cls(url)
         return url
 
@@ -76,7 +73,7 @@ class FormatNotDeclared(ValueError):
 
 
 @agent_toolset
-class Render(GuidanceAction):
+class Render(GuidanceAction):  # id:cl-p6fe3u
     """Render already-generated output for the listed guidance."""
 
     @on_stage(5, TAKES_FORMATS, CONVERTS)
@@ -213,7 +210,7 @@ class Render(GuidanceAction):
     @skill
     @agent_instructions
     def answer_board_comment(self, board: str, anchor: str = "") -> str:
-        """Answer a comment a person left on a board in Claude that CDD published: a whiteboard a render published, or a version of the UX practice's design canvas. board: the board's address, the claude.ai artifact link the comment came from. anchor: for a design canvas, where the comment sits, as the comment shows it: the label of the story explorer row (a step as its keyword and words, a scenario, story or epic by its name, an outline row by its example's name, cut short with … as the row shows it) and its location; leave it empty for a whiteboard. Make the change the comment asks for in the file the board is drawn from, which the answer names, following the rules below, never on the board alone, which the next render would undo. For a whiteboard, then render that file to whiteboard with paths set to it and follow publish_board. For a design canvas, the knowledge graph finds the story, scenario, step or example the anchor names, the file that holds it and the screens and interactions that show it; change that file, keep the story test that holds it in code in step, render the canvas again with the UX practice's render_story_canvas, the MCP tool the answer names, publish it as versions.json says, and tell the person when the change also needs a screen changed. Then reply on the comment's thread saying what changed."""
+        """Answer a comment a person left on a board in Claude that CDD published: a whiteboard a render published, or a version of the UX practice's design canvas. board: the board's address, the claude.ai artifact link the comment came from. anchor: for a design canvas, where the comment sits, as the comment shows it: the text of the story explorer row, with the identities the row ends with (id:sc-4k2p9x), which name the epic, story, scenario, steps or outline example it shows, and its location; leave it empty for a whiteboard. Make the change the comment asks for in the file the board is drawn from, which the answer names, following the rules below, never on the board alone, which the next render would undo. For a whiteboard, then render that file to whiteboard with paths set to it and follow publish_board. For a design canvas, the knowledge graph finds the story, scenario, step or example carrying each identity the anchor writes, never by its words, the file that holds it and the screens and interactions that show it, and says when a step was reworded since the canvas was published; for a story row, a change inside the story goes in its scenarios file and a rename in both its story map line and its scenarios heading, each under the rules the answer hands over for it; change that file, keep the story test that holds it in code in step, render the canvas again with the UX practice's render_story_canvas, the MCP tool the answer names, publish it as versions.json says, and tell the person when the change also needs a screen changed. Then reply on the comment's thread saying what changed."""
         drawn_from = self._drawn_from(board, anchor)
         instructions(drawn_from)
         rules = self.rules_to_follow
@@ -245,17 +242,33 @@ class Render(GuidanceAction):
     def _canvas_drawn_from(self, board: str, canvas: CanvasVersion, anchor: str) -> str:
         """The answer for a comment on a design canvas version: what its anchor names on the knowledge graph, read with
         the whole working copy, the file of each, and the screens that show it; worked from now on at the Stories
-        fidelity that writes it. A graph that already holds the whole working copy is read as it is, so the answer never
-        waits behind another call's validate (#137)."""
+        fidelity that writes it. The graph is first made current, so a scenarios file changed on disk since it was read
+        is read again and the answer names its lines and words as they are now (wren-06); while another call is changing
+        a graph that already holds the whole working copy, it is read as it is, so the answer never waits behind that
+        call's validate (#137)."""
         if not anchor.strip():
             raise CanvasCommentNeedsAnchor(board)
+        self.session.session_graph.current(self.call)
         work_root = self.session.work_root
-        comment, answer = self.graph.reads.read_whole(lambda graph: self._answered(CanvasComment(canvas, anchor, graph, work_root)))
+        stories = self._stories_fidelities()
+        comment, answer = self.graph.reads.read_whole(lambda graph: self._answered(CanvasComment(canvas, anchor, graph, work_root, stories)))
         fidelity = self._stories_fidelity(comment.fidelity)
         if fidelity is not None:
             self._work_on(fidelity.slug)
         render_again = self._ux_practice().guidance.story_canvas_render.invoke_line.text
-        return "\n".join((answer, "Once the file is changed, render the canvas again:", render_again))
+        return "\n".join((answer, *self._story_map_rules(comment), "Once the file is changed, render the canvas again:", render_again))
+
+    def _story_map_rules(self, comment: CanvasComment) -> list[str]:
+        """The rules of the story map fidelity, which writes a story's line on the story map, when the comment names a
+        story and the work is on its scenarios: a rename changes both files, each under its own fidelity's rules, and the
+        rules handed over after the answer are the scenarios fidelity's."""
+        story_map = self._stories_fidelity(STORY_MAP)
+        if not comment.names_a_story or comment.fidelity == STORY_MAP or story_map is None:
+            return []
+        worked = self._stories_fidelity(comment.fidelity)
+        after = f" The rules of {worked.slug}, for the scenarios file, follow at the end." if worked is not None else ""
+        return [f"Rules of {story_map.slug}, for the story's line on the story map:{after}",
+                story_map.checked_rules_text(self.brief.replaced_rules())]
 
     def _answered(self, comment: CanvasComment) -> tuple[CanvasComment, str]:
         """comment with its answer, worked out while the graph is read."""
@@ -275,17 +288,22 @@ class Render(GuidanceAction):
 
     def _stories_fidelity(self, name: str):
         """The Stories fidelity called name among the session's practices; none when the session works on no Stories."""
-        fidelities = (fidelity for practice in self.work.practice_set() if practice.key == "stories" for fidelity in practice.fidelities)
-        return next((fidelity for fidelity in fidelities if fidelity.name == name), None)
+        return next((fidelity for fidelity in self._stories_fidelities() if fidelity.name == name), None)
+
+    def _stories_fidelities(self) -> list:
+        """The fidelities of the session's Stories practice; none when the session works on no Stories."""
+        return [fidelity for practice in self.work.practice_set() if practice.key == "stories" for fidelity in practice.fidelities]
 
     def _file_published_to(self, board: str) -> Path:
         """The whiteboard file of the session's project whose board is at board, as the file's own board field keeps
-        it: looked for first among the whiteboards the session's knowledge graph placed, then among every whiteboard
-        file of the project, for one the graph has not read; refused when none was published to it."""
+        it in any form of the address (*ArtifactAddress*): looked for first among the whiteboards the session's
+        knowledge graph placed, then among every whiteboard file of the project, for one the graph has not read; refused
+        when none was published to it."""
+        address = ArtifactAddress(board)
         root = self.session.work_root
         searched = (file for file in self.session.session_files.find(f"{root.as_posix()}/**/*{Whiteboard.SUFFIX}"))
         for file in chain(self._placed_whiteboards(), searched):
-            if Whiteboard.board_of(file) == board:
+            if address.names_same_artifact(Whiteboard.board_of(file)):
                 return file
         raise BoardNotKept(board, root)
 
@@ -328,7 +346,7 @@ class Render(GuidanceAction):
     @agent_tool
     @noSessionLog
     def record_board(self, path: str, url: str) -> str:
-        """Keep url, the address of the Claude Whiteboard board the .whiteboard file at path was published to, in the file itself, as its board field, so the next render updates that board and the Files app opens it. Call it as the last step of publishing a whiteboard render to a new board. path: the whiteboard file, named from the project's root or absolute; a file outside the session's roots is refused. url: the address the Artifact tool answered, https://claude.ai/artifact/<id> or https://claude.ai/code/artifact/<id>, alone; any other text is refused. Returns the address kept."""
+        """Keep url, the address of the Claude Whiteboard board the .whiteboard file at path was published to, in the file itself, as its board field, with the CDD home that published it, so the next render of that file, in this checkout or another checkout of the repository under the same CDD home, updates that board and the Files app opens it; a copy of the file read under another CDD home, such as a test sandbox's, is published as a board of its own and never onto this one. Call it as the last step of publishing a whiteboard render to a new board. path: the whiteboard file, named from the project's root or absolute; a file outside the session's roots is refused. url: the address the Artifact tool answered, https://claude.ai/artifact/<id> or https://claude.ai/code/artifact/<id>, alone; any other text is refused. Returns the address kept."""
         file = self.files.paths_to_read(path)[0]
         if file.suffix != Whiteboard.SUFFIX:
             raise ValueError(f"{path} is not a {Whiteboard.SUFFIX} file: only a {Whiteboard.SUFFIX} file is published to a board.")

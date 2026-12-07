@@ -164,7 +164,7 @@ class StoryCanvasSetup:
         self.project = Path(workspace) / "project" if workspace else None
 
 
-class ClaudeDesignStoryMap(DiagramStoryMap):
+class ClaudeDesignStoryMap(DiagramStoryMap):  # id:cl-fmwk92
     """Claude Design canvas I/O. IS the format-typed tree root, drawn from the knowledge graph; files writes the canvas."""
 
     epic_class = ClaudeDesignEpic
@@ -248,7 +248,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         """The stories whose screen is this artboard: each story that a screen prototyping it shows, whether the screen
         names the story, one of its scenarios, or one of their steps."""
         screens = self.screen_map.screens
-        prototyping = [screen for screen in screens if screen.prototype and Path(screen.prototype).name == Path(name).name]
+        prototyping = [screen for screen in screens if screen.prototype and self.screen_map.artboard_of(screen) == name]
         return [story for story in self.descendants.stories() if any(story.is_shown_on(screen, screens) for screen in prototyping)]
 
     def _context_panel(self, focus: List[ClaudeDesignStory], height: int, name: str) -> Artboard:
@@ -344,7 +344,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
             caption = KEY_SEPARATOR.join(part for part in (scenario.name, step.text if step is not None else "") if part) if scenario is not None else story.name
             top = self.thumbs_top + row * (ClaudeDesignStory.thumb_px + ClaudeDesignStory.thumb_gap_px)
             href = f"{self.explorer_href}#{urlencode(place, quote_via=quote)}"
-            cells.append(Place(left, top, ClaudeDesignStory.width_px, ClaudeDesignStory.thumb_px).thumbnail(caption, screen.image, href))
+            cells.append(Place(left, top, ClaudeDesignStory.width_px, ClaudeDesignStory.thumb_px).thumbnail(caption, self._screenshot(screen), href))
         return cells
 
     def _prototypes(self) -> List[str]:
@@ -367,11 +367,12 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
     def _epic_entry(self, epic: ClaudeDesignEpic) -> dict:
         """An epic as the explorer lists it: its sub-epics (``e``), each listed the same way, as deep as the story map
         nests them, and the stories directly under it (``s``)."""
-        return {"n": epic.name, "e": [self._epic_entry(sub) for sub in epic.epics], "s": [self._story_entry(story) for story in epic.stories]}
+        return {"n": epic.name, "a": epic.identity, "e": [self._epic_entry(sub) for sub in epic.epics],
+                "s": [self._story_entry(story) for story in epic.stories]}
 
     def _story_entry(self, story: ClaudeDesignStory) -> dict:
         scenarios = [self._scenario_entry(story, scenario) for scenario in [*story.backgrounds, *story.scenarios]]
-        return {"n": story.name, "f": self.sources.get(story.name, ""), "c": scenarios}
+        return {"n": story.name, "a": story.identity, "f": self.sources.get(story.name, ""), "c": scenarios}
 
     def _scenario_entry(self, story: ClaudeDesignStory, scenario: "Scenario | Background") -> dict:
         """A scenario as the explorer lists it: its steps grouped by the screen each group ends on, and the prototype
@@ -383,12 +384,15 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
             if image and not any(group["i"] for group in groups):
                 groups[0]["i"] = [f"../{image}"]
         background = scenario in story.backgrounds
-        entry = {"n": "Background" if background else scenario.name, "b": background, "p": prototype, "t": groups,
+        entry = {"n": "Background" if background else scenario.name, "id": scenario.node_id, "a": scenario.identity, "b": background, "p": prototype, "t": groups,
                  "f": self.sources.get(source_key(story, scenario), "")}
         rows = _outline_rows(scenario, groups)
         if rows:
             entry["r"] = rows
-            _name_outline_rows(groups, scenario, self.story_graph.example_tables)
+            entry["ri"] = {plain_words(example.name): example.identity for example in scenario.examples.values()}
+            places = _name_outline_rows(groups, scenario, self.story_graph.example_tables)
+            if places:
+                entry["o"] = places
         return entry
 
     def _step_groups(self, story: ClaudeDesignStory, scenario: "Scenario | Background") -> tuple[List[dict], str]:
@@ -420,7 +424,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
             shown = [screen for screen in [*named, *derived] if not self._blank(screen)]
             prototype = prototype or next((artboard_stem(s.prototype) for s in shown if s.prototype), "")
             if shown:
-                waiting.images = [f"../{s.image}" for s in shown if s.image]
+                waiting.images = [f"../{s.image}" for s in shown if self._screenshot(s)]
                 groups.append(waiting)
                 waiting = _StepGroup()
         if waiting.lines and groups:
@@ -430,17 +434,27 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         return groups, prototype
 
     def _group_entry(self, group: "_StepGroup") -> dict:
-        """The group as the explorer's tree holds it, with the domain terms its steps name a class by, each with the key
-        of its class card (``m``), and the example rows its steps observe, by the key of their class and their places
-        among its rows (``e``), when it has any."""
+        """The group as the explorer's tree holds it, with the terms each of its lines links to a class, each with the
+        key of the card its own edge names (``l``, line for line), the example rows its steps observe, by the key of
+        their class and their places among its rows (``e``), and the node ids of the members its steps invoke or read
+        (``u``), when it has any."""
         entry = group.entry()
-        terms = self.story_graph.class_cards.terms_in(entry["x"])
-        if terms:
-            entry["m"] = terms
-        named = self.story_graph.example_tables.named_by(self.story_graph.nodes_of(group.steps))
+        links = [self._links_of(step) for step in group.steps]
+        if any(links):
+            entry["l"] = links
+        nodes = self.story_graph.nodes_of(group.steps)
+        named = self.story_graph.example_tables.named_by(nodes)
         if named:
             entry["e"] = named
+        used = list(dict.fromkeys(member for node in nodes for member in self.story_graph.class_cards.used_by(node)))
+        if used:
+            entry["u"] = used
         return entry
+
+    def _links_of(self, step: Step) -> List[List[str]]:
+        """The terms step links to a class, each with the key of its class card; none for a step the graph did not read."""
+        node = self.story_graph.node_of(step)
+        return self.story_graph.class_cards.links_of(node) if node is not None else []
 
     def _screens_naming_no_steps(self, story: ClaudeDesignStory, scenario: "Scenario | Background") -> List[Screen]:
         """The screens that show the scenario or its story and name none of the scenario's steps, so CDD derives the
@@ -457,7 +471,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         that screen's prototype, else its screenshot."""
         own = self.shown_on(scenario) or self.shown_on(story)
         prototype = next((artboard_stem(screen.prototype) for screen in own if screen.prototype), "")
-        image = next((screen.image for screen in own if screen.image and not self._blank(screen)), "")
+        image = next((screen.image for screen in own if self._screenshot(screen) and not self._blank(screen)), "")
         return prototype, image
 
     def _imports(self) -> List[str]:
@@ -472,7 +486,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
             hint, style = (f"{size[0]}px,{size[1]}px", "display: block; width: 100%") if size else \
                 ("1280px,900px", "display: block; width: 100%; min-height: 100%")
             lines.append(f'<sc-if value="{{{{live.{Name(name).camel}}}}}" hint-placeholder-val="{{{{ false }}}}">'
-                         f'<dc-import name="{name}" story="{{{{storyName}}}}" scenario="{{{{scenarioName}}}}" go="{{{{goToStory}}}}" step="{{{{stepText}}}}" step-index="{{{{stepIndex}}}}" step-kind="{{{{stepKind}}}}" hint-size="{hint}" style="{style}"></dc-import></sc-if>')
+                         f'<dc-import name="{name}" story="{{{{storyName}}}}" story-id="{{{{storyId}}}}" scenario="{{{{scenarioName}}}}" scenario-id="{{{{scenarioId}}}}" row="{{{{row}}}}" go="{{{{goToStory}}}}" step="{{{{stepText}}}}" step-index="{{{{stepIndex}}}}" step-kind="{{{{stepKind}}}}" hint-size="{hint}" style="{style}"></dc-import></sc-if>')
         return lines
 
     def _screen_sizes(self) -> Dict[str, tuple]:
@@ -508,6 +522,11 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         explorer finds them; the fixtures bundle is loaded on its own."""
         fixtures = {f"../{script}" for script in self.fixture_scripts}
         return [src for src in self.canvas.project.scripts_linked_by([*self._prototypes(), *self._screen_files()]) if src not in fixtures]
+
+    def _screenshot(self, screen: Screen) -> str:
+        """The screen's screenshot (its ``image``) when the canvas's project holds it, else empty: a screenshot the
+        version does not carry would draw as a broken image, so its thumbnail reads *No screenshot* instead."""
+        return screen.image if screen.image and self.canvas.project.holds(screen.image) else ""
 
     def _blank(self, screen: Screen) -> bool:
         size = self.canvas.project.size_of(screen.image) if screen.image else None
@@ -551,7 +570,7 @@ class _StepGroup:
     def entry(self) -> dict:
         """The group as the explorer's tree holds it: its text (``x``), images (``i``) and kind (``k``), and its
         realizations (``z``), when it has any."""
-        entry = {"x": "\n".join(self.lines), "i": self.images, "k": _kind_of(self.phases)}
+        entry = {"x": "\n".join(self.lines), "i": self.images, "k": _kind_of(self.phases), "a": [step.identity for step in self.steps]}
         if self.realized:
             entry["z"] = "\n\n".join(self.realized)
         return entry
@@ -568,15 +587,23 @@ def _steps_of(scenario: "Scenario | Background") -> List[Step]:
 _PLACEHOLDER = re.compile(r"\$?\{[^}]+\}|<[^>]+>")
 
 
-def _name_outline_rows(groups: List[dict], scenario: "Scenario | Background", tables: ExampleTables) -> None:
+def _name_outline_rows(groups: List[dict], scenario: "Scenario | Background", tables: ExampleTables) -> Dict[str, Dict[str, int]]:
     """Give each group that fills the outline's placeholders and links a class the outline's rows, among that class's
-    examples in tables, after the rows of the class's tables it names."""
+    examples in tables, after the rows of the class's tables it names; each of the outline's rows' place among those
+    examples, by the row's name and the key of the class, so the explorer finds the row picked by its place, never by
+    its table's title or its name."""
+    places: Dict[str, Dict[str, int]] = {}
+    names = [plain_words(example.name) for example in scenario.examples.values()]
     for group in groups:
-        if "m" not in group or not _PLACEHOLDER.search(group["x"]):
+        if "l" not in group or not _PLACEHOLDER.search(group["x"]):
             continue
         named = group.setdefault("e", {})
-        for key in dict.fromkeys(group["m"].values()):
-            named[key] = [*named.get(key, []), *tables.outline(key, scenario.name, scenario.examples)]
+        for key in dict.fromkeys(card for line in group["l"] for _, card in line):
+            rows = tables.outline(key, scenario.name, scenario.examples)
+            named[key] = [*named.get(key, []), *rows]
+            for name, place in zip(names, rows):
+                places.setdefault(name, {})[key] = place
+    return places
 
 
 def _outline_rows(scenario: "Scenario | Background", groups: List[dict]) -> Dict[str, Dict[str, str]]:

@@ -10,7 +10,7 @@ from harness.release.test_runs import RunOutcome, TestRunRecord, TestTier
 from harness.installation.data_class import data_field
 from harness.git.git import Git, RepoConnectError
 from harness.release.github_cli import GitHubCli
-from harness.release.project_version import PYPROJECT, ProjectVersion
+from harness.release.project_version import PYPROJECT, ProjectVersion, Version
 
 TAG_PATTERN = "v*"
 # Where a ticket's session folder moves when its ticket is complete: each folder added there is a completed story.
@@ -37,6 +37,32 @@ class ReleaseAlreadyTagged(RuntimeError):
     def __init__(self, tag: str) -> None:
         super().__init__(f"Not released, {tag} is already released. Run /version to set the next version, then /release.")
         self.tag = tag
+
+
+class ReleaseBehindLatest(RuntimeError):
+    """A release asked for when the version in pyproject.toml is older than the latest release: a tag after it would
+    publish an older version as the newest release."""
+
+    def __init__(self, tag: str, latest: str) -> None:
+        super().__init__(f"Not released, {tag} is older than the latest release {latest}. Run /version with a version after {latest}, then /release.")
+        self.tag = tag
+        self.latest = latest
+
+
+class ReleaseTags:
+    """The release tags (``v*``) of the repository git runs in, as it last fetched them."""
+
+    def __init__(self, git: Git) -> None:
+        self._git = git
+
+    @property
+    def latest(self) -> Version | None:
+        """The newest release by version, not by date; None when there is none or git cannot list them."""
+        try:
+            tags = self._git.run("tag", "--list", TAG_PATTERN, "--sort=-v:refname")
+        except RepoConnectError:
+            return None
+        return next((release for release in map(Version.from_tag, tags.splitlines()) if release is not None), None)
 
 
 class ReleaseNotes:
@@ -94,15 +120,31 @@ class CddRelease:
         self._published_notes = ""
 
     def check_green(self) -> CddRelease:
-        """Refuse with ReleaseAlreadyTagged when this version is already released, and with ReleaseOnRed unless the
-        latest e2e and heavy runs passed on HEAD."""
-        if self._git.succeeds("rev-parse", "--verify", "--quiet", f"refs/tags/{self.tag}"):
+        """Refuse with ReleaseAlreadyTagged when this version is already released, here or on origin, or the latest
+        release tag names it without its patch number, such as v1.3 for 1.3.0, with
+        ReleaseBehindLatest when it is older than the latest release, and with ReleaseOnRed unless the latest e2e and
+        heavy runs passed on HEAD."""
+        if self._is_tagged():
             raise ReleaseAlreadyTagged(self.tag)
+        latest = ReleaseTags(self._git).latest
+        version = ProjectVersion.of(self._project).version
+        if latest is not None and latest.numbers == version.numbers:
+            raise ReleaseAlreadyTagged(latest.label)
+        if latest is not None and latest.is_after(version):
+            raise ReleaseBehindLatest(self.tag, latest.label)
         head = self._git.run("rev-parse", "HEAD")
         problems = [problem for problem in (self._problem_with(tier, head) for tier in RELEASE_TIERS) if problem]
         if problems:
             raise ReleaseOnRed(problems)
         return self
+
+    def _is_tagged(self) -> bool:
+        """Whether this version's tag is in this checkout or on origin. A tag pushed from another checkout reaches this
+        one only when it fetches, and a publish that missed it would push HEAD before origin refused the tag."""
+        ref = f"refs/tags/{self.tag}"
+        if self._git.succeeds("rev-parse", "--verify", "--quiet", ref):
+            return True
+        return self._git.succeeds("remote", "get-url", "origin") and bool(self._git.run("ls-remote", "--tags", "origin", ref).strip())
 
     def _problem_with(self, tier: TestTier, head: str) -> str:
         """Why the tier's latest run does not allow a release on head; empty when it passed on head."""

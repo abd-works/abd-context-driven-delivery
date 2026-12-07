@@ -4,7 +4,7 @@ The screen loads the scenario the explorer picks through the bar, hands its mark
 bound, each under its own name (``cart``, ``credentials``, ``customerProfile``), and places the markup at the position
 its step group keeps (which page, whether a sheet or dialog is open). Every value the markup shows comes through those
 objects; positions hold only where the screen is. A press on a button or link before the scenario's last outcome moves the explorer on to
-the next Then.
+the next step group, by the story's and the scenario's identities and the group's place.
 
 The markup has one of four sources, each a small class with the same two parts, its head and its body:
 
@@ -58,6 +58,11 @@ class ScreenMarkup:
     def sources(self) -> dict[str, Path]:
         """Where each file copy_files writes comes from, by the path it takes in the project folder."""
         return self.files.sources()
+
+    def bundled(self) -> dict[str, list[Path]]:
+        """Each bundle copy_files builds, by its path in the project folder, with every module it was built from; none
+        for markup whose files are copied as they are."""
+        return {}
 
 
 @dataclass(frozen=True)
@@ -172,7 +177,9 @@ advance(event) {
 const pressed = event && event.target && event.target.closest && event.target.closest('button, a');
 const groups = this.positionsFor(this.scenarioName()) || [];
 if (!pressed || !this.props.go || (Number(this.props.stepIndex) || 0) >= groups.length - 1) return;
-setTimeout(() => this.props.go(this.storyName(), this.scenarioName(), 'Then'), 0);
+const shown = this.choice();
+if (!shown) return;
+setTimeout(() => this.props.go(this.storyId(), shown.id, shown.row, (Number(this.props.stepIndex) || 0) + 1), 0);
 }
 '''
 
@@ -201,7 +208,8 @@ class StoryScreen:
     outline's rows take the outline's), with *story_position* for a scenario that keeps none. *path* is the screen's
     path for the dev seed paste; *artboard* its own canvas path, for the explorer's Edit link. *theme* is the one theme
     CDD draws every screen in (``data-theme`` on the screen's frame, and the markup's own theme setting), so a project
-    names it once. *beside* is the prototype screen a production view stands in for, which the walk draws next to it
+    names it once. *story_identity* is the identity of the story it shows, which the fixtures bundle loads its scenarios
+    by. *beside* is the prototype screen a production view stands in for, which the walk draws next to it
     at every step to report where their text differs. *width* and *height* are
     the screen's own size, a phone's by default: the markup draws in a frame that wide (``.canvas-screen``), on its
     artboard and inside the story explorer alike."""
@@ -218,6 +226,7 @@ class StoryScreen:
     artboard: str = ""
     theme: str = ""
     beside: Optional["StoryScreen"] = None
+    story_identity: str = ""
 
     @property
     def position_settings(self) -> list[str]:
@@ -236,7 +245,7 @@ class StoryScreen:
             head="\n".join(part for part in (self.markup.head, FIXTURES_SCRIPT) if part),
             root_class=self.root_class,
             body=body,
-            source=ScenarioSource(self.story, next(iter(self.positions), ""), self.path),
+            source=ScenarioSource(self.story, self.story_identity, next(iter(self.positions), ""), self.path),
             own_methods=own,
             vals=_VALS,
             width=self.width,

@@ -1,10 +1,12 @@
 """The project the story explorer's class-box specs render, written as files and read into a knowledge graph of the
 Stories, DDD and UX practices, as a session reads a project: a domain model holding Cart and Line, Cart's members
 holding lines of Line; a story map whose Choose Plan story links its scenarios file; that file's examples, the cart
-examples ``empty cart`` and ``one Atlas line``, each demonstrating Cart where the last scenario's step writes it
-beside a linked cart; a first scenario whose steps link cart and line, one linking cart to Line, its Given naming no
-example and one Then naming the cart example ``empty cart``; and an outline whose step links cart and fills its rows'
-``lines``. The first scenario's Given and When are realized; its Thens are not. The UX map's one screen, Plan catalog,
+examples ``empty cart`` and ``one Atlas line``, each demonstrating Cart where the last scenario's step links it by
+its identity beside a linked cart; a first scenario whose steps link cart and line, one linking cart to Line, its
+Given naming no example and one Then linking the cart example ``empty cart``; and an outline whose step links cart
+and fills its rows' ``lines``. The first scenario's Given and When are realized; its Thens are not. The graph's
+readers record every edge the class boxes read: Cart's lines typed by Line (``hasType``), and the When, which links
+line and whose realization calls ``Cart.add``, invoking add (``invokes``). The UX map's one screen, Plan catalog,
 shows Choose Plan. The project sits in a folder of its own, which goes when the project does."""
 
 from __future__ import annotations
@@ -16,8 +18,8 @@ from pathlib import Path
 import cdd_guidance.practices  # noqa: F401 - registers the practices a graph holds
 from cdd_guidance.practices.ux.model.claude_design.fixtures.graph_canvas import GraphCanvas
 from cdd_guidance.practices.ux.model.claude_design.story_canvas import ClaudeDesignStoryMap
-from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
 from harness.graph.graph import Graph
+from harness.markdown.markdown import heading_anchor
 
 CART_LANGUAGE = "A cart holds the lines a Customer picks."
 LINE_LANGUAGE = "A line on a plan."
@@ -25,6 +27,8 @@ SCENARIOS_FILE = "story_tests/onboard-a-customer/select-plan/choose_plan_story.t
 DOMAIN_MODEL_FILE = ".context/domain-model.md"
 OUTLINE = "Pick a cart"
 OUTLINE_ROWS = {"one line": "Line 1", "two lines": "Line 1, Line 2"}
+# The outline's identity, which the fixtures bundle lists its rows under.
+OUTLINE_IDENTITY = "sc-pkcart"
 SCREEN = "Plan catalog"
 PRACTICES = ("stories", "ddd", "ux")
 # The node ids of the classes the steps link, which key their class cards.
@@ -32,6 +36,8 @@ CART_CARD = "ddd:EntityRoot:.context/domain-model.md:Cart"
 LINE_CARD = "ddd:Entity:.context/domain-model.md:Line"
 # The id of Cart's operation add, which a spec has a step invoke.
 ADD_OPERATION = "ddd:Operation:.context/domain-model.md:add:Cart"
+# The id of Cart's property lines, typed by Line, which a spec has the cart examples read.
+LINES_PROPERTY = "ddd:Property:.context/domain-model.md:lines:Cart"
 
 DOMAIN_MODEL = f"""# Domain Model - Plans
 
@@ -59,11 +65,11 @@ DOMAIN_MODEL = f"""# Domain Model - Plans
 
 STORY_MAP = f"""# Story Map - Plans
 
-# (E) Onboard A Customer
+# (E) Onboard A Customer <!-- id:ep-onbcst -->
 
-## (E) Select Plan
+## (E) Select Plan <!-- id:ep-slpln1 -->
 
-### (S) Customer --> [Choose Plan](../{SCENARIOS_FILE})
+### (S) Customer --> [Choose Plan](../{SCENARIOS_FILE}) <!-- id:st-chspln -->
 """
 
 _CART = "++[cart](../../../.context/domain-model.md#cart-aggregate-root-entity)++"
@@ -71,7 +77,7 @@ _LINE = "++[line](../../../.context/domain-model.md#line-entity)++"
 # The term cart linked to Line once, so cart links to Cart more often than to Line.
 _LINE_AS_CART = "++[cart](../../../.context/domain-model.md#line-entity)++"
 
-SCENARIOS = f"""## Story: Choose Plan
+SCENARIOS = f"""## Story: Choose Plan <!-- id:st-chspln -->
 
 ### Examples
 
@@ -79,8 +85,8 @@ SCENARIOS = f"""## Story: Choose Plan
 
 | cart | example | lines |
 | --- | --- | --- |
-| cart | empty cart | none |
-| cart | one Atlas line | Line 1 - Atlas |
+| cart | empty cart | none | <!-- id:ex-emptyc -->
+| cart | one Atlas line | Line 1 - Atlas | <!-- id:ex-oneatl -->
 
 ### Behaviors
 
@@ -92,7 +98,7 @@ SCENARIOS = f"""## Story: Choose Plan
 Cart.create()
 ```
 
-*When* the Customer opens My Paradise to fill the Cart
+*When* the Customer opens My Paradise to fill the Cart with a {_LINE}
 
 ```realization
 Catalog.open()
@@ -102,9 +108,9 @@ Catalog.open()
 
 *Then* the {_CART} holds a {_LINE} and no carts
 *Then* the {_LINE_AS_CART} is still empty
-*Then* the {_CART} is no longer an ++empty cart++
+*Then* the {_CART} ++[empty cart](#ex-emptyc)++ is no longer empty
 
-#### Scenario Outline: {OUTLINE}
+#### Scenario Outline: {OUTLINE} <!-- id:{OUTLINE_IDENTITY} -->
 
 *Given* the {_CART} holds <lines>
 
@@ -116,20 +122,26 @@ Catalog.open()
 
 #### Scenario: Keep the carts
 
-*Given* the Customer keeps a {_CART} ++empty cart++ and a {_CART} ++one Atlas line++
+*Given* the Customer keeps a {_CART} ++[empty cart](#ex-emptyc)++ and a {_CART} ++[one Atlas line](#ex-oneatl)++
 """
 
+# The screen's link to Choose Plan, a markdown link to the story map heading the story is written at.
+CHOOSE_PLAN = f"[Choose Plan](.context/story-map.md#{heading_anchor(f'(S) Customer --> [Choose Plan](../{SCENARIOS_FILE})')})"
+
 UX_MAP = {"name": "Plan screens", "screens": [
-    {"name": SCREEN, "slug": "plan-catalog", "story_keys": ["Choose Plan"], "image": "", "prototype": "plan-catalog.dc.html"}]}
+    {"name": SCREEN, "slug": "plan-catalog", "story_keys": [CHOOSE_PLAN], "image": "", "prototype": "plan-catalog.dc.html"}]}
 
 
 class LinkedTermsProject:
-    """The project's folder, the knowledge graph read from it, and the story explorer a canvas draws from that graph."""
+    """The project's folder, the knowledge graph read from it, and the story explorer a canvas draws from that graph. A
+    spec that needs more classes than Cart and Line writes a project of its own kind, holding its own domain model."""
+
+    domain_model = DOMAIN_MODEL
 
     def __init__(self) -> None:
         self._folder = tempfile.TemporaryDirectory(prefix="cdd-linked-terms-")
         self.root = Path(self._folder.name).resolve()
-        self._write(DOMAIN_MODEL_FILE, DOMAIN_MODEL)
+        self._write(DOMAIN_MODEL_FILE, self.domain_model)
         self._write(".context/story-map.md", STORY_MAP)
         self._write(SCENARIOS_FILE, SCENARIOS)
         self._write("ux/ux.json", json.dumps(UX_MAP, indent=2))
@@ -140,9 +152,8 @@ class LinkedTermsProject:
         self._folder.cleanup()
 
     def canvas(self) -> ClaudeDesignStoryMap:
-        """The story canvas drawn from the graph, with the UX map read from ``ux/ux.json``."""
-        ux_map = JsonUxMap().parse(json.loads((self.root / "ux" / "ux.json").read_text(encoding="utf-8")))
-        return GraphCanvas(self.graph, ux_map).canvas()
+        """The story canvas drawn from the graph, with the UX map the graph read from ``ux/ux.json``."""
+        return GraphCanvas.of_graph(self.graph).canvas()
 
     def explorer(self) -> str:
         """The explorer page: its screen shows Choose Plan and names none of its steps, so each action and its outcome is

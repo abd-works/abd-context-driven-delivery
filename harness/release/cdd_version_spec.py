@@ -9,7 +9,7 @@ from expects import be_true, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.mcp.mcp_annotations import LongCall
-from harness.release.cdd_version import CddVersion, VersionNotValid
+from harness.release.cdd_version import CddVersion, VersionAlreadySet, VersionNotAfterRelease, VersionNotValid
 from harness.release.project_version import VersionStanding
 from harness.git.git import RepoConnectError
 
@@ -72,6 +72,17 @@ with description("the CDD version a chat runs") as self:
 
         with it("should read current against the same patch release"):
             expect(self.checked(OriginStub("0.1.2")).standing).to(equal(VersionStanding.CURRENT))
+
+    with context("ahead of the latest release, as /version leaves it until /release tags it"):
+        with before.each:
+            (self.checkout / "pyproject.toml").write_text(pyproject("0.2.0"), encoding="utf-8")
+
+        with it("should say the version is not released yet, naming the latest release"):
+            expect(self.checked(OriginStub("0.1.0")).summary).to(equal("CDD v0.2 is not released yet; the latest release is v0.1."))
+
+    with context("whose release tag names major and minor alone"):
+        with it("should read the tag as the release of its version"):
+            expect(self.checked(OriginStub(None, tags=["v0.1"])).summary).to(equal("CDD v0.1 is the latest release."))
 
     # The chat bar reads it after every turn, so a version changed on disk shows at once without asking origin each time.
     with context("read again without fetching"):
@@ -174,3 +185,30 @@ with description("the next CDD version") as self:
     with context("set to text that is not a version"):
         with it("should refuse it, naming the text"):
             expect(lambda: self.subject.set_next("next")).to(raise_error(VersionNotValid, contain("next")))
+
+    with context("set to a version older than the latest release"):
+        with before.each:
+            self.project_git = OriginStub(None, folder=self.project, tags=["v1.2.1", "v1.2.0", "v1.0.0"])
+            self.subject = CddVersion(OriginStub("1.2.1", folder=self.project), self.project_git)
+
+        with it("should refuse it, naming the latest release"):
+            expect(lambda: self.subject.set_next("1.0.5")).to(raise_error(VersionNotAfterRelease, contain("v1.2.1")))
+
+        with it("should commit and push nothing, so origin's version is left as it was"):
+            expect(lambda: self.subject.set_next("1.0.5")).to(raise_error(VersionNotAfterRelease))
+            expect([args for args in self.project_git.ran if args[0] in ("commit", "push")]).to(equal([]))
+
+        with it("should leave pyproject.toml as it was"):
+            expect(lambda: self.subject.set_next("1.0.5")).to(raise_error(VersionNotAfterRelease))
+            expect(self.written()).to(contain('version = "0.1.0"'))
+
+    with context("set to the latest release itself"):
+        with it("should refuse it, since that version is already released"):
+            self.subject = CddVersion(OriginStub("1.2.1", folder=self.project), OriginStub("1.2.1", folder=self.project))
+            expect(lambda: self.subject.set_next("1.2.1")).to(raise_error(VersionNotAfterRelease, contain("v1.2.1")))
+
+    with context("set to the version pyproject.toml already holds"):
+        with it("should refuse it plainly, naming that version, and commit nothing"):
+            (self.project / "pyproject.toml").write_text(pyproject("0.2.0"), encoding="utf-8")
+            expect(lambda: self.subject.set_next("0.2")).to(raise_error(VersionAlreadySet, contain("0.2.0")))
+            expect([args for args in self.project_git.ran if args[0] in ("commit", "push")]).to(equal([]))

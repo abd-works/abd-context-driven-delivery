@@ -18,18 +18,19 @@ from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import P
 from cdd_guidance.practices.ux.model.claude_design.story_screen import StoryScreen, WrittenMarkup
 from cdd_guidance.practices.ux.model.claude_design.borrowed_node_modules import node_modules_with_esbuild
 from harness.graph.graph import Graph
+from harness.markdown.markdown import heading_anchor
 
 _REPO = Path(__file__).resolve().parents[5]
 # An esbuild the repository already installs for one of its apps; the throwaway project borrows its node_modules.
 _NODE_MODULES = node_modules_with_esbuild(_REPO)
 
 STORY_MAP = """# (E) Place Order
-## (S) Customer --> [Order Plan](../story_tests/place-order/order-plan/order_plan_story.test.md#story-order-plan)
+## (S) Customer --> [Order Plan](../story_tests/place-order/order-plan/order_plan_story.test.md#story-order-plan) <!-- id:st-ordpln -->
 """
 
-SCENARIOS = """# Story: Order Plan
+SCENARIOS = """# Story: Order Plan <!-- id:st-ordpln -->
 
-#### Scenario: Customer orders the Ace plan
+#### Scenario: Customer orders the Ace plan <!-- id:sc-acepln -->
 
 *Given* the "Ace" plan is in the catalog
 *When* the **Customer** orders the "Ace" plan
@@ -49,8 +50,8 @@ export function domainRepositories() { return { planRepository }; }
 SHARED_STORY = """
 import { ctx, scenario, shareStory, setStoryBinding } from '../../../test-utils/story-test/story-test';
 
-shareStory('Order Plan', () => {
-  scenario('Customer orders the Ace plan', ({ given, when, then }) => {
+shareStory('Order Plan', () => { // id:st-ordpln
+  scenario('Customer orders the Ace plan', ({ given, when, then }) => { // id:sc-acepln
     given('the "Ace" plan is in the catalog', () => { (ctx.planRepository as any).save({ name: 'Ace' }); setStoryBinding('catalog', { plan: 'Ace' }); });
     when('the Customer orders the "Ace" plan', () => { setStoryBinding('order', { plan: 'Ace' }); });
     then('the order holds the "Ace" plan', () => {});
@@ -59,7 +60,7 @@ shareStory('Order Plan', () => {
 """
 
 UX_MAP = {"name": "Shop screens", "screens": [
-    {"name": "order-plan", "slug": "order-plan", "story_keys": ["Order Plan"], "image": "", "prototype": ""}]}
+    {"name": "order-plan", "slug": "order-plan", "story_keys": [f"[Order Plan](tests/.context/story-map.md#{heading_anchor(STORY_MAP.splitlines()[1].lstrip('# '))})"], "image": "", "prototype": ""}]}
 
 
 def link_folder(link: Path, target: Path) -> None:

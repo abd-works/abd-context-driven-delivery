@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 import re
-from typing import TYPE_CHECKING, List
+from typing import TYPE_CHECKING, Dict, List, Optional
 
 from cdd_guidance.practices.source_code import CodeBody
 from harness.graph.model_node import ModelChildren
@@ -16,6 +16,7 @@ from cdd_guidance.practices.clean_engineering.model.type_refs import name_with_t
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.model.concept import Concept
+    from harness.guidance.link_target import LinkTarget
 
 # `save(cart: Cart, note: str = ""): Receipt` as a model line writes an operation.
 _SIGNATURE = re.compile(r"^(_?\w+)\s*\((.*)\)\s*(?::\s*(.+))?$")
@@ -26,7 +27,7 @@ _DOC_COMMENT = re.compile(r"""^\s*(?:\"{3}[\s\S]*?\"{3}|'{3}[\s\S]*?'{3}|/\*[\s\
 _NOT_WRITTEN_YET = re.compile(r"""^(?:pass|\.\.\.|raise NotImplementedError(?:\(.*\))?|throw new Error\(['"]not implemented['"]\);?)$""")
 
 
-class Parameter(OoadNode):
+class Parameter(OoadNode):  # id:cl-o75ei6
     _semantic_type_name = "Parameter"
     graph_facts = ("type_hint", "operation_name", "property_setter", "in_typed_language")
 
@@ -75,7 +76,7 @@ class Parameter(OoadNode):
         self.type_hint = source.type_hint
 
 
-class Operation(InvariantHolder, OoadNode):
+class Operation(InvariantHolder, OoadNode):  # id:cl-kx70ep
     _semantic_type_name = "Operation"
     # Whether the language the operation is written in has a syntax for a parameter's type. Plain JavaScript's
     # operation says it has none; every other language, and a model document, has one.
@@ -104,6 +105,7 @@ class Operation(InvariantHolder, OoadNode):
         "card_line",
         "card_notes",
         "description",
+        "outside_groups",
         "line_count",
         "is_static",
         "is_private",
@@ -137,11 +139,18 @@ class Operation(InvariantHolder, OoadNode):
         self.description = ""
         # The operations its body calls, as written.
         self.callees: List[str] = []
+        # For each call on a class the knowledge graph joined it to, as written, the heading of that class's card in
+        # the model document that describes it, found by the class's identity; none when no model document does.
+        # Only a model drawn from the graph knows them, so a model document written from it links each such call.
+        self.callee_cards: Dict[str, Optional[LinkTarget]] = {}
         self._parameters = ModelChildren(self, "parameters")
         self.invariants: List = []
         # The concept of its class it serves, the section of the class card it sits in (`// Lines`); none when its
         # class gathers its members under no concept. The concept sets it as it groups the operation.
         self.concept: Concept | None = None
+        # Whether a person wrote it after a concept's members while it serves none, below a `----` or an empty `//`
+        # between groups or after the last: it keeps that place in every format, and gather-members-by-concept reports it.
+        self.outside_groups = False
         # The class that declares it, once kept (keep_owner).
         self._declared_by = ""
         self._start_modifiers()
@@ -270,6 +279,7 @@ class Operation(InvariantHolder, OoadNode):
         self.return_type = source.return_type
         self.description = source.description
         self.callees = list(source.callees)
+        self.callee_cards = dict(source.callee_cards)
         self.parameters = [parameter.clone() for parameter in source.parameters]
         self.invariants = [item.clone() for item in source.invariants]
         self._copy_source_from(source)
@@ -337,6 +347,7 @@ class Operation(InvariantHolder, OoadNode):
             "invariants": [item.text for item in self.invariants],
             "callees": list(self.callees),
             "concept": self.concept.name if self.concept is not None else "",
+            "outside_groups": self.outside_groups,
         }
 
     def update_self(self, source: OoadNode) -> None:

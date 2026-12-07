@@ -104,7 +104,7 @@ def background_examples_line(story: Story, prefix: str) -> List[str]:
     holds none."""
     if not story.backgrounds or not story.backgrounds[0].examples:
         return []
-    payload = {name: example.cells() for name, example in story.backgrounds[0].examples.items()}
+    payload = {name: example.saved_cells() for name, example in story.backgrounds[0].examples.items()}
     return [f"{prefix}background-examples: {json.dumps(payload, ensure_ascii=False)}"]
 
 
@@ -114,7 +114,7 @@ def scenario_examples_lines(scenario: Scenario) -> List[str]:
     None for a scenario with no examples."""
     if not scenario.examples:
         return []
-    rows = {name: example.cells() for name, example in scenario.examples.items()}
+    rows = {name: example.saved_cells() for name, example in scenario.examples.items()}
     names = ["examples: " + ", ".join(scenario.examples)]
     if not scenario.is_outline and not any(rows.values()):
         return names
@@ -133,7 +133,7 @@ def _step_texts(background: Background) -> List[tuple]:
     return [(step.keyword.lower(), step.text) for step in background.steps]
 
 
-class StoryWriting:
+class StoryWriting:  # id:cl-vle54l
     """How one language writes stories: the generic render, and the spelling the language gives as data."""
 
     file_name_template = "{snake}"

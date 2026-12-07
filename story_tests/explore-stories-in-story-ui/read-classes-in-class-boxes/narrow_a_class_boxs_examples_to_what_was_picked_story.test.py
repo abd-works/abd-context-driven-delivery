@@ -50,12 +50,12 @@ def _named(page: str, scenario_at: int, group_at: int) -> list:
 
 # Story: Narrow A Class Box's Examples To What Was Picked
 # Actor: Person
-with story("Narrow A Class Box's Examples To What Was Picked"):
-    with scenario("A step that says an example's name names that example"):
+with story("Narrow A Class Box's Examples To What Was Picked"):  # id:st-rb14se
+    with scenario("A step that links a term before an example's name names that example"):
         with given("Choose Plan's steps name the cart example empty cart"):
             self.project = LinkedTermsProject()
             self.page = _explorer(self.project)
-        with when("the Person picks the step that says it is no longer an empty cart and opens the term Cart"):
+        with when("the Person picks the step that links Cart before empty cart and opens the term Cart"):
             self.named = _named(self.page, 0, 1)
         with then("Cart's class box shows empty cart only"):
             expect(self.named).to(equal(["empty cart"]))
@@ -70,7 +70,7 @@ with story("Narrow A Class Box's Examples To What Was Picked"):
             expect(self.named).to(equal(["one line", "two lines"]))
             expect({row["t"] for row in _data_of(self.page, "classExamples")[CART_CARD][2:]}).to(equal({OUTLINE}))
             self.project.remove()
-    with scenario("A step that names no example shows its story's, saying so"):
+    with scenario("A step that names no example shows its story's, saying so"):  # id:sc-6bk3lr
         with given("Choose Plan's first step names no cart example"):
             self.project = LinkedTermsProject()
             self.page = _explorer(self.project)

@@ -91,6 +91,36 @@ with description("an install into an IDE folder") as self:
         with it("should leave the other folder's install as it is"):
             expect(len(_generate_skills(_skills(self.project / ".claude")))).to(equal(1))
 
+    with context("of every toolset, into a Claude folder holding a command an earlier catalogue published and the person's own files"):
+        with before.all:
+            _new_project(self)
+            folder = self.project / ".claude"
+            self.moved = folder / "commands" / "harness" / "diagnostics" / "release.md"
+            self.own = [folder / "skills" / "context-mine" / "SKILL.md", folder / "rules" / "practices" / "mine.md"]
+            for file in (self.moved, *self.own):
+                file.parent.mkdir(parents=True, exist_ok=True)
+                file.write_text("written before installs were marked", encoding="utf-8")
+            install = [sys.executable, "-c", _INSTALL_IN_ITS_OWN_PROCESS.replace("ide='Cursor'", "ide='Claude'"), str(_REPO_ROOT), str(folder)]
+            self.installed = subprocess.run(install, cwd=_REPO_ROOT, capture_output=True, text=True, encoding="utf-8", timeout=_INSTALL_SECONDS)
+            self.moved_after_install = self.moved.is_file()
+            self.moved.write_text("written before installs were marked", encoding="utf-8")
+            self.cleaned = Installer.create(ide="Claude", path=folder, repo=_REPO_ROOT).clean()
+
+        with after.all:
+            shutil.rmtree(self.project, ignore_errors=True)
+
+        with it("should finish"):
+            expect(self.installed.returncode).to(equal(0))
+
+        with it("should remove the /release command an earlier catalogue published under harness/diagnostics"):
+            expect(self.moved_after_install).to(equal(False))
+
+        with it("should remove it on clean too"):
+            expect("commands/harness/diagnostics/release.md" in self.cleaned).to(equal(True))
+
+        with it("should keep the skill and the rule the person wrote, through the install and the clean"):
+            expect([file.is_file() for file in self.own]).to(equal([True, True]))
+
     with context("that stops at a toolset it cannot publish"):
         with before.all:
             _new_project(self)

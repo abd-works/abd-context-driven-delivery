@@ -61,8 +61,8 @@ const openHelpOf = (page: Page) => page.locator('.details-body [data-tile="stori
 test.beforeEach(() => resetSessions(fixtureRoot))
 test.afterAll(() => resetSessions(fixtureRoot))
 
-test.describe('Open Board', () => {
-  test.describe('Open the board on a project', () => {
+test.describe('Open Board', () => {  // id:st-tq270i
+  test.describe('Open the board on a project', () => {  // id:sc-a1q97p
     test.beforeEach(async ({ page }) => {
       await openBoard(page)
     })
@@ -78,8 +78,8 @@ test.describe('Open Board', () => {
   })
 })
 
-test.describe('Display Board Server Health', () => {
-  test.describe('Say the cdd server is not connected', () => {
+test.describe('Display Board Server Health', () => {  // id:st-jsn7md
+  test.describe('Say the cdd server is not connected', () => {  // id:sc-037bgz
     // A board of its own whose cdd cannot start, because the program it names does not exist.
     let stop: () => void = () => undefined
 
@@ -102,7 +102,7 @@ test.describe('Display Board Server Health', () => {
     })
   })
 
-  test.describe('Show a failing tool in a toast', () => {
+  test.describe('Show a failing tool in a toast', () => {  // id:sc-ua9w1s
     // The Person adds a child titled Billing report to checkout-flow: billing-report is a ticket already.
     test.beforeEach(async ({ page }) => {
       await openBoard(page)
@@ -121,7 +121,7 @@ test.describe('Display Board Server Health', () => {
     })
   })
 
-  test.describe("Start the board's server again after an install stops it", () => {
+  test.describe("Start the board's server again after an install stops it", () => {  // id:sc-maeejw
     // A board of its own, so the install's stop reaches neither the run's board nor a person's.
     let board: { url: string; stop: () => void } = { url: '', stop: () => undefined }
     let install: Promise<string> = Promise.resolve('')
@@ -161,8 +161,8 @@ test.describe('Display Board Server Health', () => {
   })
 })
 
-test.describe('Display Board', () => {
-  test.describe("Show the other tickets when one ticket's session file does not read", () => {
+test.describe('Display Board', () => {  // id:st-r14sv5
+  test.describe("Show the other tickets when one ticket's session file does not read", () => {  // id:sc-yjgi1t
     const notice = (page: Page) => page.getByRole('alert', { name: 'Session files not read' })
 
     test.beforeEach(async ({ page }) => {
@@ -190,7 +190,7 @@ test.describe('Display Board', () => {
     })
   })
 
-  test.describe('Announce a ticket that moved', () => {
+  test.describe('Announce a ticket that moved', () => {  // id:sc-xc0qu5
     test.beforeEach(async ({ page, request }) => {
       await openBoard(page)
       await expect(card(page, 'move-me')).toBeVisible()
@@ -202,7 +202,7 @@ test.describe('Display Board', () => {
     })
   })
 
-  test.describe('Announce a fidelity done', () => {
+  test.describe('Announce a fidelity done', () => {  // id:sc-ogllbd
     test.beforeEach(async ({ page, request }) => {
       writeSession(fixtureRoot, { name: 'billing-report', title: 'Billing report', log: [generatedLine('stories', 'story_map')] })
       await openBoard(page)
@@ -218,8 +218,8 @@ test.describe('Display Board', () => {
   })
 })
 
-test.describe('Arrange Board And Details', () => {
-  test.describe('Give the board more height', () => {
+test.describe('Arrange Board And Details', () => {  // id:st-2st2ef
+  test.describe('Give the board more height', () => {  // id:sc-4fpd7p
     test.beforeEach(async ({ page }) => {
       await openBoard(page)
       await resizeBoardTo(page, 300)
@@ -232,7 +232,7 @@ test.describe('Arrange Board And Details', () => {
     })
   })
 
-  test.describe('Keep both regions open', () => {
+  test.describe('Keep both regions open', () => {  // id:sc-70hhme
     // The page is the main region the board and the details share, so the band over it is added to the window.
     test.beforeEach(async ({ page }) => {
       await openBoard(page)
@@ -257,7 +257,7 @@ test.describe('Arrange Board And Details', () => {
     })
   })
 
-  test.describe('Open with the board over the whole page', () => {
+  test.describe('Open with the board over the whole page', () => {  // id:sc-33a5u3
     test.beforeEach(async ({ page }) => {
       await page.goto('/')
       await expect(page.locator('.board-column').first()).toBeVisible({ timeout: 20_000 })
@@ -272,7 +272,7 @@ test.describe('Arrange Board And Details', () => {
     })
   })
 
-  test.describe('Expand one region and show both again', () => {
+  test.describe('Expand one region and show both again', () => {  // id:sc-h00wlj
     test.beforeEach(async ({ page }) => {
       await openBoard(page)
       await page.getByRole('button', { name: 'Expand board' }).click()
@@ -295,8 +295,8 @@ test.describe('Arrange Board And Details', () => {
   })
 })
 
-test.describe('Display Ticket Card', () => {
-  test.describe("Draw the card's title, age, and fidelity segments", () => {
+test.describe('Display Ticket Card', () => {  // id:st-is406m
+  test.describe("Draw the card's title, age, and fidelity segments", () => {  // id:sc-rt9o4k
     test.beforeEach(async ({ page }) => {
       // checkout-flow was last worked on at 2026-11-01T10:00:00Z, the fixture's stamp; the page is opened 13 hours later.
       await page.clock.setFixedTime(new Date('2026-11-01T23:00:00Z'))
@@ -321,7 +321,7 @@ test.describe('Display Ticket Card', () => {
     })
   })
 
-  test.describe('Outline the active ticket', () => {
+  test.describe('Outline the active ticket', () => {  // id:sc-jjurc8
     test.beforeEach(async ({ page }) => {
       await openBoard(page)
     })
@@ -333,8 +333,8 @@ test.describe('Display Ticket Card', () => {
   })
 })
 
-test.describe('Display Ticket Details', () => {
-  test.describe('Show the active ticket with no card pressed', () => {
+test.describe('Display Ticket Details', () => {  // id:st-y0wg8c
+  test.describe('Show the active ticket with no card pressed', () => {  // id:sc-9563p0
     test.beforeEach(async ({ page }) => {
       await openBoard(page)
     })
@@ -344,7 +344,7 @@ test.describe('Display Ticket Details', () => {
     })
   })
 
-  test.describe('Show main when no other ticket is opened', () => {
+  test.describe('Show main when no other ticket is opened', () => {  // id:sc-vnfmbe
     test.beforeEach(async ({ page }) => {
       seedActive('')
       await openBoard(page)
@@ -355,7 +355,7 @@ test.describe('Display Ticket Details', () => {
     })
   })
 
-  test.describe('Say another session must be activated to act on a locked ticket', () => {
+  test.describe('Say another session must be activated to act on a locked ticket', () => {  // id:sc-v5wfiu
     test.beforeEach(async ({ page }) => {
       await openBoard(page)
       await expect(page.getByRole('switch', { name: 'Active session only' })).toBeChecked()
@@ -368,8 +368,8 @@ test.describe('Display Ticket Details', () => {
   })
 })
 
-test.describe('Expand Ticket From Empty Area', () => {
-  test.describe("Expand one ticket's card at a time", () => {
+test.describe('Expand Ticket From Empty Area', () => {  // id:st-f19mul
+  test.describe("Expand one ticket's card at a time", () => {  // id:sc-slsaat
     test.beforeEach(async ({ page }) => {
       await openBoard(page)
       await openCardOf(page, 'checkout-flow')
@@ -385,7 +385,7 @@ test.describe('Expand Ticket From Empty Area', () => {
     })
   })
 
-  test.describe('Open a card on the fidelity of a pressed segment', () => {
+  test.describe('Open a card on the fidelity of a pressed segment', () => {  // id:sc-jc52kg
     test.beforeEach(async ({ page }) => {
       await openBoard(page)
       await card(page, 'billing-report').getByRole('button', { name: /practices-stories-stories-story-map/ }).first().click()
@@ -397,7 +397,7 @@ test.describe('Expand Ticket From Empty Area', () => {
   })
 
   // Scenarios: arrange_board_and_ticket_details_story.test.md, story Expand Ticket From Empty Area; one test per scenario.
-  test('Expand a card from an empty area', async ({ page }) => {
+  test('Expand a card from an empty area', async ({ page }) => {  // id:sc-9j9br9
     await openBoard(page)
     await expect(openCard(page, 'checkout-flow')).toHaveCount(0)
     await card(page, 'checkout-flow').getByRole('button', { name: 'Show Checkout flow' }).click({ position: { x: 4, y: 4 } })
@@ -408,7 +408,7 @@ test.describe('Expand Ticket From Empty Area', () => {
   // The card's own controls each do their work without opening the card. The scenario names the stories tile; a
   // collapsed card holds no tiles, and its segments open the card on purpose (Open a card on the fidelity of a pressed
   // segment), so this presses the card's folder control, which opens the Files app on the card's fidelities.
-  test("Leave a card's controls to do their own work", async ({ page }) => {
+  test("Leave a card's controls to do their own work", async ({ page }) => {  // id:sc-f7nc43
     const links = await catchFilesAppLinks(page)
     await openBoard(page)
     await openFilesOf(page, 'checkout-flow')
@@ -417,8 +417,8 @@ test.describe('Expand Ticket From Empty Area', () => {
   })
 })
 
-test.describe('Set Stage WIP Limit', () => {
-  test.describe('Change nothing for a limit that is not a whole number', () => {
+test.describe('Set Stage WIP Limit', () => {  // id:st-0sbk95
+  test.describe('Change nothing for a limit that is not a whole number', () => {  // id:sc-qz1phd
     test.beforeEach(async ({ page }) => {
       await openBoard(page)
       await page.getByRole('button', { name: 'WIP limit for Discovery is 3. Edit' }).click()
@@ -438,8 +438,8 @@ test.describe('Set Stage WIP Limit', () => {
   })
 })
 
-test.describe('Arrange Side Panel', () => {
-  test.describe("Set a panel's width", () => {
+test.describe('Arrange Side Panel', () => {  // id:st-7qq5z5
+  test.describe("Set a panel's width", () => {  // id:sc-s1reap
     test.beforeEach(async ({ page }) => {
       await openBoard(page)
       await openHelpOf(page)
@@ -462,7 +462,7 @@ test.describe('Arrange Side Panel', () => {
     })
   })
 
-  test.describe('Expand one panel at a time', () => {
+  test.describe('Expand one panel at a time', () => {  // id:sc-ps8025
     test.beforeEach(async ({ page }) => {
       await openBoard(page)
       await openReportOf(page, 'checkout-flow')
@@ -482,7 +482,7 @@ test.describe('Arrange Side Panel', () => {
     })
   })
 
-  test.describe('Close a side panel', () => {
+  test.describe('Close a side panel', () => {  // id:sc-pbkhpi
     test.beforeEach(async ({ page }) => {
       await openBoard(page)
       await openReportOf(page, 'checkout-flow')
@@ -495,7 +495,7 @@ test.describe('Arrange Side Panel', () => {
     })
   })
 
-  test.describe("Keep the columns' width when a panel opens", () => {
+  test.describe("Keep the columns' width when a panel opens", () => {  // id:sc-7ldn9n
     test.beforeEach(async ({ page }) => {
       await openBoard(page)
       await openReportOf(page, 'checkout-flow')
@@ -510,7 +510,7 @@ test.describe('Arrange Side Panel', () => {
   })
 })
 
-test.describe('Restrict Actions To Active Session', () => {
+test.describe('Restrict Actions To Active Session', () => {  // id:st-vgt4y8
   let chat: FakeChat
 
   test.beforeAll(async ({ playwright, baseURL }) => {
@@ -520,7 +520,7 @@ test.describe('Restrict Actions To Active Session', () => {
 
   test.afterAll(() => chat.close())
 
-  test.describe('Lock tickets that are not the active session', () => {
+  test.describe('Lock tickets that are not the active session', () => {  // id:sc-75jon6
     test.beforeEach(async ({ page }) => {
       await openBoard(page)
       await waitForChat(page, chat)
@@ -545,7 +545,7 @@ test.describe('Restrict Actions To Active Session', () => {
     })
   })
 
-  test.describe('Keep information and moves open on a locked ticket', () => {
+  test.describe('Keep information and moves open on a locked ticket', () => {  // id:sc-9pq0kq
     let links: () => Promise<URL[]>
 
     test.beforeEach(async ({ page }) => {
@@ -575,7 +575,7 @@ test.describe('Restrict Actions To Active Session', () => {
     })
   })
 
-  test.describe('Unlock every ticket', () => {
+  test.describe('Unlock every ticket', () => {  // id:sc-mxu4lf
     test.beforeEach(async ({ page }) => {
       await openBoard(page)
       await waitForChat(page, chat)

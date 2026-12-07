@@ -6,7 +6,7 @@ a property's relationship on the property), and it reads back everything it writ
 from __future__ import annotations
 
 import json
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import (
     CleanEngineeringModel,
@@ -31,7 +31,7 @@ def _invariants(record: JsonRecord) -> List[Invariant]:
     return [Invariant(text, order) for order, text in enumerate(record["invariants"], 1)]
 
 
-class JsonRelationship(Relationship):
+class JsonRelationship(Relationship):  # id:cl-z31t2c
     @classmethod
     def from_record(cls, record: JsonRecord) -> "JsonRelationship":
         return cls(
@@ -51,7 +51,7 @@ class JsonParameter(Parameter):
         return cls(record["name"], record["sequential_order"], record["type_hint"])
 
 
-class JsonProperty(Property):
+class JsonProperty(Property):  # id:cl-nihzr6
     @classmethod
     def from_record(cls, record: JsonRecord) -> "JsonProperty":
         loaded = cls(record["name"], record["sequential_order"], record["type_hint"])
@@ -67,7 +67,7 @@ class JsonProperty(Property):
         return loaded
 
 
-class JsonOperation(Operation):
+class JsonOperation(Operation):  # id:cl-jt0dyi
     @classmethod
     def from_record(cls, record: JsonRecord) -> "JsonOperation":
         loaded = cls(record["name"], record["sequential_order"], record["return_type"])
@@ -79,7 +79,14 @@ class JsonOperation(Operation):
         return loaded
 
 
-class JsonOoadClass(OoadClass):
+def _concept_of(record: JsonRecord) -> Optional[str]:
+    """The name of the concept a member's record says it serves; an empty name for a member written outside every
+    group after one, and none for the class's identity. A record written before members could stand outside every
+    group says nothing of it, and serves as identity."""
+    return record["concept"] or ("" if record.get("outside_groups") else None)
+
+
+class JsonOoadClass(OoadClass):  # id:cl-1r7ix1
     def load_property(self, source: Property) -> JsonProperty:
         loaded = JsonProperty(name=source.name)
         loaded.update_self(source)
@@ -101,8 +108,8 @@ class JsonOoadClass(OoadClass):
         loaded.collaborators = list(record["collaborators"])
         loaded.dependencies = [JsonRelationship.from_record(item) for item in record["dependencies"]]
         loaded.node_place = LinkTarget.from_record(record["place"]) if record["place"] else None
-        members = [(JsonProperty.from_record(item), item["concept"]) for item in record["properties"]]
-        members.extend((JsonOperation.from_record(item), item["concept"]) for item in record["operations"])
+        members = [(JsonProperty.from_record(item), _concept_of(item)) for item in record["properties"]]
+        members.extend((JsonOperation.from_record(item), _concept_of(item)) for item in record["operations"])
         loaded.properties = [member for member, _name in members if isinstance(member, JsonProperty)]
         loaded.operations = [member for member, _name in members if isinstance(member, JsonOperation)]
         gather_concepts(loaded, members)
@@ -112,7 +119,7 @@ class JsonOoadClass(OoadClass):
         return json.dumps(self.as_record(), indent=2)
 
 
-class JsonModule(Module):
+class JsonModule(Module):  # id:cl-i3747e
     class_type = JsonOoadClass
 
     @classmethod
@@ -134,7 +141,7 @@ class JsonModule(Module):
         return json.dumps(self.as_record(), indent=2)
 
 
-class JsonCleanEngineeringModel(CleanEngineeringModel):
+class JsonCleanEngineeringModel(CleanEngineeringModel):  # id:cl-t3y3uq
     module_type = JsonModule
 
     def parse(self, text: str, file: str = "") -> "JsonCleanEngineeringModel":

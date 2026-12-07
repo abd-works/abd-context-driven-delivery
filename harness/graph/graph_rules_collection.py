@@ -17,7 +17,7 @@ if TYPE_CHECKING:
     from harness.graph.rule_context import RuleCheckContext
 
 
-class GraphRule:
+class GraphRule:  # id:cl-w1hxgw
     """One schema rule on one node: its slug, its prose, the graph check that runs it when one exists, whether that
     check runs here, and the violations it found there. The check is a part it holds; a rule an agent judges has none,
     and keeps only the prose its node's schema gives it."""
@@ -121,7 +121,7 @@ class GraphRule:
         return bool(self._violations)
 
 
-class GraphRulesCollection:
+class GraphRulesCollection:  # id:cl-wpqaok
     """Schema rules for one node, by slug. Violations live on each GraphRule entry."""
 
     def __init__(self, node: Node, entries: dict[str, GraphRule] | None = None, kept: list[GraphRule] | None = None) -> None:
@@ -135,7 +135,7 @@ class GraphRulesCollection:
         """The rules node's schema gives its type, with the overlays that add their rules to node, each with its prose,
         the check that runs it when one exists, and whether that check applies to node: the checks of node's practice,
         of the practice it extends, and of each pattern overlay its graph applies."""
-        checks = dict(node.practice.reading.checks())
+        checks = node.practice.reading.checks()
         return cls(node, {slug: GraphRule(node, slug, checks.get(slug)) for slug in node.schema.for_node(node).slugs_for(node.type)})
 
     @property

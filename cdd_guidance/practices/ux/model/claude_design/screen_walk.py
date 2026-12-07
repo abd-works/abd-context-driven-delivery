@@ -29,9 +29,10 @@ from typing import TYPE_CHECKING, List, Mapping, Optional, Sequence
 
 from cdd_guidance.practices.stories.model.story_tree import KEY_SEPARATOR
 from cdd_guidance.practices.ux.model.claude_design.canvas_explorer import CanvasExplorer, ExplorerScenario, PlayedScenario
+from cdd_guidance.practices.ux.model.claude_design.fixture_screen import ScenarioNotLoaded
 
 if TYPE_CHECKING:
-    from cdd_guidance.practices.stories.model.story_map import Scenario, StoryMap
+    from cdd_guidance.practices.stories.model.story_map import StoryMap
     from harness.design_canvas.versions import CanvasVersion
 
 _RENDERER = Path(__file__).with_name("screen_render.cjs")
@@ -256,8 +257,9 @@ class _Stop:
     @property
     def props(self) -> dict:
         """The props the explorer hands the screen when the reader picks this step group."""
-        return {"story": self.scenario.story, "scenario": self.name, "step": "\n".join(self.lines), "stepIndex": self.index,
-                "stepKind": self.scenario.kind_of(self.index)}
+        return {"story": self.scenario.story, "storyId": self.scenario.story_identity, "scenario": self.name,
+                "scenarioId": self.scenario.identity, "row": self.row if self.scenario.rows else -1,
+                "step": "\n".join(self.lines), "stepIndex": self.index, "stepKind": self.scenario.kind_of(self.index)}
 
 
 class StoryCanvasWalk:
@@ -272,15 +274,15 @@ class StoryCanvasWalk:
         report the values its steps name that each render shows and leaves out. *beside* holds, by screen slug, the
         artboard of the prototype a production view stands in for; each such screen is drawn as both at every step,
         and the text they show differently is reported."""
-        stories = {story.name: story for story in story_map.descendants.stories()}
+        drawn = {part.node_id for story in story_map.descendants.stories() for part in [*story.backgrounds, *story.scenarios] if part.node_id}
         stops: list[_Stop] = []
         unmatched: list[WalkedStep] = []
         for scenario in self.explorer.scenarios():
             artboard = self.explorer.artboard_of(scenario)
             if artboard is None:
                 continue
-            if self._scenario_in(stories, scenario) is None:
-                unmatched.append(WalkedStep(scenario.story, scenario.name, scenario.screen, "", error="the story map holds no scenario of this name under this story"))
+            if scenario.node_id not in drawn:
+                unmatched.append(WalkedStep(scenario.story, scenario.name, scenario.screen, "", error="the story map holds no node of this scenario"))
                 continue
             stops.extend(_Stop(played, artboard, index, row)
                          for row, played in enumerate(scenario.played()) for index, group in enumerate(played.groups) if group)
@@ -310,11 +312,6 @@ class StoryCanvasWalk:
         found = (ScreenDifference.of(stop, result, drawn) for (stop, result), drawn in zip(compared, prototype))
         return [difference for difference in found if difference is not None]
 
-    @staticmethod
-    def _scenario_in(stories: dict, scenario: ExplorerScenario) -> Optional["Scenario"]:
-        story = stories.get(scenario.story)
-        return next((own for own in story.scenarios if own.name == scenario.name), None) if story is not None else None
-
     def _rendered(self, stops: Sequence[_Stop]) -> List[dict]:
         """Each stop's render: the text its screen shows, or why it did not render."""
         jobs = []
@@ -324,8 +321,17 @@ class StoryCanvasWalk:
                 continue
             jobs.append({"artboard": str(stop.artboard.resolve()), "props": stop.props})
         results = iter(_render([job for job in jobs if job is not None]))
-        return [next(results) if job is not None else {"error": f"the canvas holds no screens/{stop.scenario.screen}.dc.html"}
+        return [_drawn(stop, next(results)) if job is not None else {"error": f"the canvas holds no screens/{stop.scenario.screen}.dc.html"}
                 for job, stop in zip(jobs, stops)]
+
+
+def _drawn(stop: _Stop, result: dict) -> dict:
+    """stop's render as the walk reads it: a screen that said it could not draw its scenario, such as one whose fixtures
+    bundle holds no fixture for it, did not render, whatever placeholder it shows, with its warnings kept."""
+    reason = ScenarioNotLoaded(f"{stop.scenario.story}{KEY_SEPARATOR}{stop.name}").reason_in(result.get("warnings", []))
+    if "error" in result or not reason:
+        return result
+    return {"error": f"its scenario was not loaded: {reason}", "warnings": result.get("warnings", [])}
 
 
 def _render(jobs: List[dict]) -> List[dict]:

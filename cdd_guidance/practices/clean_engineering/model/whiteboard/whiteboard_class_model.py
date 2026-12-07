@@ -38,7 +38,7 @@ from harness.catalog_generator.git_citation import GitCitation
 from harness.guidance.practice_formats import Written
 from harness.markdown.markdown import link_words
 from cdd_guidance.practices.clean_engineering.model.diagram.class_links import ClassModelLinks, DrawsClassLinks
-from cdd_guidance.practices.clean_engineering.model.concepts import CONCEPT, concept_in, concept_order, gather_concepts, serves_several_concepts
+from cdd_guidance.practices.clean_engineering.model.concepts import CONCEPT, concept_in, concept_sections, gather_concepts, serves_several_concepts
 
 NOTE = "// "
 _OPERATION_LINE = re.compile(r"^[\w$]+\s*\(")
@@ -198,7 +198,7 @@ class _BoardText:
         """The members found's lines write, each with the invariants under it and the concept the last `// concept:`
         line above it names."""
         members: List[Tuple[str, List[str], str]] = []
-        concept = ""
+        concept = None
         for line in found:
             if line[:2] in ("+ ", "- "):
                 members.append((line[2:], [], concept))
@@ -266,11 +266,11 @@ class WhiteboardClass(DiagramClass, _PlacedOnBoard):
         operation_lines = lambda operations: [line for item in operations for line in self._operation_lines(item)]
         members = [*self.properties, *self.operations]
         if serves_several_concepts(members):
-            for concept in concept_order(members):
-                if concept is not None:
-                    lines.extend(["", f"{NOTE}{CONCEPT} {concept.name}"])
-                lines.extend(property_lines([prop for prop in self.properties if prop.concept is concept]))
-                lines.extend(operation_lines([item for item in self.operations if item.concept is concept]))
+            for index, (concept, section) in enumerate(concept_sections(self.properties, self.operations)):
+                if concept is not None or index:
+                    lines.extend(["", f"{NOTE}{CONCEPT}" if concept is None else f"{NOTE}{CONCEPT} {concept.name}"])
+                lines.extend(property_lines([member for member in section if isinstance(member, Property)]))
+                lines.extend(operation_lines([member for member in section if isinstance(member, Operation)]))
         else:
             lines.extend(property_lines(self.properties))
             lines.append(SPLIT)

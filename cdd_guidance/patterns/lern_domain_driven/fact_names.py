@@ -25,6 +25,5 @@ CONTEXT_CASTS = "context_casts"
 ASSERTING_GIVENS = "asserting_givens"
 DOMAIN_WRAPPING_HELPERS = "domain_wrapping_helpers"
 HAND_WRITTEN_ENTRIES = "hand_written_entries"
-SCREEN_STORIES = "screen_stories"
 # Whether a story has a screen story file that drives it.
 HAS_SCREEN_STORY = "has_screen_story"

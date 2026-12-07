@@ -3,9 +3,10 @@
 import shutil
 import sys
 import tempfile
+from types import SimpleNamespace
 from pathlib import Path
 
-from expects import be_true, contain, equal, expect, raise_error
+from expects import be, be_true, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 _REPO_ROOT = Path(__file__).resolve().parents[3]
@@ -287,6 +288,26 @@ with description("the UX practice's render_story_canvas on MCP"):
 
     with it("should name no project's own folder in what it tells the agent"):
         expect(Ux.render_story_canvas.__doc__).not_to(contain("C:/dev"))
+
+    # The server serves a Ux of its own that no session works in; each call works on the Ux of the call's session.
+    with context("served to a call"):
+        with before.each:
+            self.project = Path(tempfile.mkdtemp(prefix="cdd-ux-"))
+            (self.project / ".git").mkdir()
+            sessions = Sessions(self.project)
+            self.session = sessions.opened.open(sessions.create("alpha", self.project), "")
+            self.served = Ux(fidelity="mockup")
+
+        with after.each:
+            shutil.rmtree(self.project, ignore_errors=True)
+
+        with it("should answer the call with the Ux of the session the call's chat has open"):
+            call = SimpleNamespace(arguments={}, session=self.session)
+            expect(self.served.for_call(call)).to(be(self.session.practices["ux"].guidance))
+
+        with it("should answer a call in no session with the served Ux itself"):
+            call = SimpleNamespace(arguments={}, session=None)
+            expect(self.served.for_call(call)).to(be(self.served))
 
 
 with description("Ux contexts instruction"):

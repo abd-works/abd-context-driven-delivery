@@ -24,7 +24,7 @@ class SwitchedOn(Protocol):
     def working(self) -> list[str]: ...
 
 
-class GraphPractices:
+class GraphPractices:  # id:cl-t1ropl
     """The practices one graph holds, which the graph makes once and keeps (``graph.practices``): every practice it was
     given (``held``), the ones a load reads, each on the source root its part of the graph keeps (``chosen``), the ones
     open in it now, which hold its nodes (``opened``), and the ones its views show (``shown``): those the session it
@@ -53,6 +53,9 @@ class GraphPractices:
         self._trees_to_place: dict[str, PracticeGuidance] = {}
         self._placing_trees = False
         self._trees_lock = threading.RLock()
+        # Whether the practices' explorer trees are placed as they change: false for a worker's graph, whose trees no
+        # one reads, since the graph that holds the worker's answer places them again from it (``GraphBuild.carry_out``).
+        self.places_trees = True
 
     @property
     def shown(self) -> dict[str, PracticeGuidance]:
@@ -158,7 +161,10 @@ class GraphPractices:
         """Rebuild the explorer tree of each open practice, or of those of changed only, as a refresh names those whose
         nodes or edges it changed: a tree is placed from its practice's nodes and edges alone. The trees are placed the
         first time a node's place in one is read (``place_trees``), not now: a graph held from its saved file answers
-        the Story UI's first show, which reads no tree, without placing every practice's tree first."""
+        the Story UI's first show, which reads no tree, without placing every practice's tree first. A graph that places
+        no trees rebuilds none."""
+        if not self.places_trees:
+            return
         with self._trees_lock:
             for practice in self.opened.values() if changed is None else changed:
                 self._trees_to_place[practice.key] = practice

@@ -22,7 +22,7 @@ CHAT_PLUGINS = "chat-plugins"
 _CLAUDE_COMMAND_TIMEOUT_SECONDS = 120
 
 
-class PluginInstall:
+class PluginInstall:  # id:cl-4n21l9
     """What installing one plugin came to: ``watched`` (Claude Code loads it from its published folder already),
     ``watched from now on: restart the Claude app to load it`` (the install named its folder just now, which Claude Code
     reads when it starts), ``cached copy still loaded: no claude command to uninstall it`` (a copy in Claude Code's
@@ -47,7 +47,7 @@ class PluginInstall:
         return hash(self.state)
 
 
-class ClaudePlugins:
+class ClaudePlugins:  # id:cl-xnnwbp
     """The plugins ``~/.cdd/`` publishes for Claude Code: the ``cdd`` plugin, which declares the cdd server for every
     chat, and the mods of the code the server runs. Claude Code loads each from its published folder, named in
     ``CLAUDE_CODE_PLUGIN_DIRS`` in its user settings, never from a copy in its own plugin cache: a cached copy keeps the

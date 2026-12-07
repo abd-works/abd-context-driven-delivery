@@ -49,10 +49,10 @@ with description("a listing of a session's files") as self:
             self.listing = listing_of(selection([STORY_MAP]), is_repository=True)
 
         with it("should list every file of a fidelity listed"):
-            expect(self.listing.of_fidelity(STORY_MAP, "markdown", FileEntry(".context/story-map.md", True)).is_listed).to(equal(True))
+            expect(self.listing.of_fidelity(STORY_MAP, FileEntry(".context/story-map.md", True)).is_listed).to(equal(True))
 
         with it("should leave out a file of a fidelity not listed"):
-            expect(self.listing.of_fidelity(MODEL, "markdown", FileEntry(".context/context-map.md", True)).is_listed).to(equal(False))
+            expect(self.listing.of_fidelity(MODEL, FileEntry(".context/context-map.md", True)).is_listed).to(equal(False))
 
     # A board published from the story map opens in Claude, so it shows whatever formats are chosen; requested
     # 2026-11-18: "first of all where is whiteboard link" while only markdown and drawio were chosen.
@@ -61,17 +61,17 @@ with description("a listing of a session's files") as self:
             self.listing = listing_of(selection([STORY_MAP], [["markdown"], ["drawio"]]), is_repository=True)
 
         with it("should list a published whiteboard"):
-            expect(self.listing.of_fidelity(STORY_MAP, "whiteboard", board(".context/story-map.version-2.whiteboard")).is_listed).to(equal(True))
+            expect(self.listing.of_fidelity(STORY_MAP, board(".context/story-map.version-2.whiteboard")).is_listed).to(equal(True))
 
         with it("should leave out a code file"):
-            expect(self.listing.of_fidelity(STORY_MAP, "python", FileEntry("src/story_map.py", True)).is_listed).to(equal(False))
+            expect(self.listing.of_fidelity(STORY_MAP, FileEntry("src/story_map.py", True)).is_listed).to(equal(False))
 
     # A diagram is a draw.io file and a Claude Whiteboard board, so the diagram filter shows a board not yet published
     # too; requested 2026-11-20: "whiteboard isn't a separate format, there's only a button for 'diagram'".
     with context("with the diagram group selected"):
         with it("should list the whiteboard beside the draw.io file, and not the markdown"):
             listing = listing_of(selection([STORY_MAP], [["drawio", "whiteboard"]]), is_repository=True)
-            shown = [listing.of_fidelity(STORY_MAP, format, FileEntry(f".context/story-map.{format}", True)).is_listed for format in ("markdown", "drawio", "whiteboard")]
+            shown = [listing.of_fidelity(STORY_MAP, FileEntry(f".context/story-map.{extension}", True)).is_listed for extension in ("md", "drawio", "whiteboard")]
             expect(shown).to(equal([False, True, True]))
 
     # The Files app says why it lists nothing when the formats chosen leave out every file of the fidelities listed;
@@ -82,13 +82,13 @@ with description("a listing of a session's files") as self:
             self.listing = listing_of(selection([STORY_MAP], [["markdown"]]), is_repository=True)
 
         with it("should say the markdown format chosen leaves it out"):
-            expect(self.listing.of_fidelity(STORY_MAP, "drawio", FileEntry(".context/story-map.drawio", True)).hidden_by_formats).to(equal(["markdown"]))
+            expect(self.listing.of_fidelity(STORY_MAP, FileEntry(".context/story-map.drawio", True)).hidden_by_formats).to(equal(["markdown"]))
 
         with it("should say no format leaves out a markdown file it lists"):
-            expect(self.listing.of_fidelity(STORY_MAP, "markdown", FileEntry(".context/story-map.md", True)).hidden_by_formats).to(equal([]))
+            expect(self.listing.of_fidelity(STORY_MAP, FileEntry(".context/story-map.md", True)).hidden_by_formats).to(equal([]))
 
         with it("should say no format leaves out a file of a fidelity not listed, which no format would show"):
-            expect(self.listing.of_fidelity(MODEL, "drawio", FileEntry(".context/context-map.drawio", True)).hidden_by_formats).to(equal([]))
+            expect(self.listing.of_fidelity(MODEL, FileEntry(".context/context-map.drawio", True)).hidden_by_formats).to(equal([]))
 
         with it("should say the markdown format chosen leaves out the draw.io file under the root"):
             held = FileEntry(".context/story-map.drawio", True).belonging_to([STORY_MAP])
@@ -102,11 +102,11 @@ with description("a listing of a session's files") as self:
             self.listing = listing_of(selection([STORY_MAP, "ux-ia"], chosen_by={STORY_MAP: [["markdown"], ["drawio", "whiteboard"]], "ux-ia": [["typescript"]]}), is_repository=True)
 
         with it("should list the story map's markdown and draw.io files"):
-            shown = [self.listing.of_fidelity(STORY_MAP, format, FileEntry(f".context/story-map.{format}", True)).is_listed for format in ("markdown", "drawio")]
+            shown = [self.listing.of_fidelity(STORY_MAP, FileEntry(f".context/story-map.{extension}", True)).is_listed for extension in ("md", "drawio")]
             expect(shown).to(equal([True, True]))
 
         with it("should say only the story map's own formats leave out its code file"):
-            expect(self.listing.of_fidelity(STORY_MAP, "python", FileEntry("src/story_map.py", True)).hidden_by_formats).to(equal(["markdown", "drawio"]))
+            expect(self.listing.of_fidelity(STORY_MAP, FileEntry("src/story_map.py", True)).hidden_by_formats).to(equal(["markdown", "drawio"]))
 
     with context("before anyone chose stages"):
         with it("should list the fidelities the link names that the selection covers"):
@@ -127,7 +127,7 @@ with description("a listing of a session's files") as self:
                 expect(self.listing.listed).to(equal([CODE]))
 
             with it("should list its files in the formats selected that it offers"):
-                expect(self.listing.of_fidelity(CODE, "python", FileEntry("app/checkout/order.py", True)).is_listed).to(equal(True))
+                expect(self.listing.of_fidelity(CODE, FileEntry("app/checkout/order.py", True)).is_listed).to(equal(True))
 
     # A design canvas opens in Claude at its link, so All session files lists it whatever formats are chosen, as the
     # fidelity's own list does; requested 2026-11-16: a design canvas opens where it is published, wherever it lies.

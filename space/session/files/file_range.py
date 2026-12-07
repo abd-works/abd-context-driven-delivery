@@ -30,6 +30,20 @@ class Range:
         lines = text.splitlines()
         return cls(path, span, "\n".join(lines[span.start_line - 1 : span.end_line]))
 
+    def found_in(self, text: str) -> Range | None:
+        """This range where text, its file as it reads now, holds what the range held: at its own lines while they
+        still hold it, else at the lines nearest them that do, as when lines were added or removed above it; none once
+        text holds it nowhere."""
+        held = self._content.splitlines()
+        if not held:
+            return self
+        lines = text.splitlines()
+        starts = [start for start in range(1, len(lines) - len(held) + 2) if lines[start - 1 : start - 1 + len(held)] == held]
+        if not starts:
+            return None
+        start = min(starts, key=lambda found: abs(found - self.start_line))
+        return Range(self._path, LineSpan(start, start + len(held) - 1), self._content)
+
     @property
     @data_field
     def path(self) -> Annotated[str, SourceFile]:

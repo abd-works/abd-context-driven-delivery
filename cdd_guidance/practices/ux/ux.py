@@ -22,7 +22,7 @@ from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.model.ux_node import UxNode
 
 
-class UxOutsideSession(ValueError):
+class UxOutsideSession(ValueError):  # id:cl-n3jvhp
     """ensure_javascript was asked of a Ux that works in no session, so it has no Stories or Clean Engineering of its
     own to render the JavaScript through."""
 
@@ -143,7 +143,7 @@ class UxFormats(PracticeFormats):
 
 
 @agent_toolset
-class Ux(PracticeGuidance):
+class Ux(PracticeGuidance):  # id:cl-nix2pl
     """# Instructions"""
 
     sketch_lens = SketchLens(("ux:", "user experience:"))
@@ -226,6 +226,13 @@ class Ux(PracticeGuidance):
         practice: 'stories' | 'clean_engineering', the practice's catalogue key: story steps come from Stories, the
         object model from Clean Engineering. content: the practice's text in source_format. Returns {format: javascript, content: ...}."""
         return self._javascript_practice(practice).render("javascript", content, source=source_format)
+
+    def for_call(self, call: ToolCall) -> Ux:
+        """The UX practice call works on: the one of the session the call names or its chat has open, which works in
+        that session and knows its roots, its graph and its pattern overlays; this one for a call in no session. The cdd
+        server serves a UX practice of its own that no session works in."""
+        session = self.session_for(call)
+        return self if session is None else session.practice(self.key).guidance
 
     @long_call
     @mcp

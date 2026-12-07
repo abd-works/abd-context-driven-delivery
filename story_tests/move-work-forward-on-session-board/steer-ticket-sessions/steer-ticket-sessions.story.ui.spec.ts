@@ -35,8 +35,8 @@ test.beforeEach(() => resetSessions(fixtureRoot))
 test.afterAll(() => resetSessions(fixtureRoot))
 
 test.describe('with no chat connected', () => {
-  test.describe('Add Backlog Item', () => {
-    test.describe('Add an idea to the Backlog', () => {
+  test.describe('Add Backlog Item', () => {  // id:st-zop5l9
+    test.describe('Add an idea to the Backlog', () => {  // id:sc-wsbhep
       test.beforeEach(async ({ page }) => {
         await openBoard(page)
         await page.getByRole('button', { name: 'New backlog ticket' }).click()
@@ -55,7 +55,7 @@ test.describe('with no chat connected', () => {
       })
     })
 
-    test.describe('Keep Add off with no title', () => {
+    test.describe('Keep Add off with no title', () => {  // id:sc-k94zfb
       test.beforeEach(async ({ page }) => {
         await openBoard(page)
         await page.getByRole('button', { name: 'New backlog ticket' }).click()
@@ -72,8 +72,8 @@ test.describe('with no chat connected', () => {
     })
   })
 
-  test.describe('Start Backlog Item', () => {
-    test.describe('Start a backlog item in a chosen folder', () => {
+  test.describe('Start Backlog Item', () => {  // id:st-0wl58d
+    test.describe('Start a backlog item in a chosen folder', () => {  // id:sc-epon4m
       let links: ClaudeLinks
 
       test.beforeEach(async ({ page }) => {
@@ -107,8 +107,8 @@ test.describe('with no chat connected', () => {
     })
   })
 
-  test.describe('Open Ticket Session', () => {
-    test.describe('Keep + Ticket off with no chat', () => {
+  test.describe('Open Ticket Session', () => {  // id:st-kq6tsc
+    test.describe('Keep + Ticket off with no chat', () => {  // id:sc-lv6yzj
       test.beforeEach(async ({ page }) => {
         await openBoard(page)
         await waitForNoChat(page)
@@ -120,8 +120,8 @@ test.describe('with no chat connected', () => {
     })
   })
 
-  test.describe('Split Ticket Into Child Tickets', () => {
-    test.describe('Keep Split off where nothing can take the prompt', () => {
+  test.describe('Split Ticket Into Child Tickets', () => {  // id:st-q799sy
+    test.describe('Keep Split off where nothing can take the prompt', () => {  // id:sc-6i94ox
       test.beforeEach(async ({ page }) => {
         await openBoard(page)
         await waitForNoChat(page)
@@ -133,8 +133,8 @@ test.describe('with no chat connected', () => {
     })
   })
 
-  test.describe('Write Ticket Handoff', () => {
-    test.describe('Keep Handoff off with no chat', () => {
+  test.describe('Write Ticket Handoff', () => {  // id:st-egqdrw
+    test.describe('Keep Handoff off with no chat', () => {  // id:sc-nd6j8p
       test.beforeEach(async ({ page }) => {
         await openBoard(page)
         await waitForNoChat(page)
@@ -150,8 +150,8 @@ test.describe('with no chat connected', () => {
     })
   })
 
-  test.describe('Move Ticket', () => {
-    test.describe('Move a ticket into the Backlog with its work', () => {
+  test.describe('Move Ticket', () => {  // id:st-gouvj8
+    test.describe('Move a ticket into the Backlog with its work', () => {  // id:sc-l5zsij
       test.beforeEach(async ({ page }) => {
         await openBoard(page)
         await dragCard(page, card(page, 'back-to-backlog'), column(page, 'Backlog').locator('.card-list').first())
@@ -167,10 +167,10 @@ test.describe('with no chat connected', () => {
     })
   })
 
-  test.describe('Activate Ticket', () => {
+  test.describe('Activate Ticket', () => {  // id:st-utf848
     // Activating opens the ticket in its own worktree in one press: no chat moves between folders, so there is nothing
     // to ask first. With no chat working there yet, it starts one there.
-    test.describe('Open a ticket in its own worktree', () => {
+    test.describe('Open a ticket in its own worktree', () => {  // id:sc-rmt3ug
       let links: ClaudeLinks
 
       test.beforeEach(async ({ page }) => {
@@ -191,8 +191,8 @@ test.describe('with no chat connected', () => {
     })
   })
 
-  test.describe('Close Active Session', () => {
-    test.describe('Complete the active ticket with its work committed', () => {
+  test.describe('Close Active Session', () => {  // id:st-c4bybx
+    test.describe('Complete the active ticket with its work committed', () => {  // id:sc-w68lyr
       test.beforeEach(async ({ page }) => {
         checkOutMainAlone()
         git('checkout', '-b', 'checkout-flow')
@@ -214,7 +214,7 @@ test.describe('with no chat connected', () => {
     })
   })
 
-  test.describe('Protect Work When Closing Session', () => {
+  test.describe('Protect Work When Closing Session', () => {  // id:st-bo1g2k
     // The reset before the next scenario removes the worktree and its branch.
     test.afterEach(async ({ page }) => {
       await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click()
@@ -222,7 +222,7 @@ test.describe('with no chat connected', () => {
 
     // Deleting a worktree or a branch without a commit takes the work nobody committed with it, so the Close dialog
     // shows Python's warning and the files it means while those are the choices made.
-    test('Warn on the board before a close deletes work nobody committed', async ({ page }) => {
+    test('Warn on the board before a close deletes work nobody committed', async ({ page }) => {  // id:sc-yiuxgn
       const dialog = page.getByRole('dialog')
       await step(page, 'Given checkout-flow is open in its own worktree, which holds a change to app/checkout/order.py and a new file notes.txt that nobody committed', async () => {
         checkOutMainAlone()
@@ -266,8 +266,8 @@ test.describe('with a chat connected', () => {
     await waitForChat(page, chat)
   })
 
-  test.describe('Open Ticket Session', () => {
-    test.describe('Ask a chat to open a ticket', () => {
+  test.describe('Open Ticket Session', () => {  // id:st-kq6tsc
+    test.describe('Ask a chat to open a ticket', () => {  // id:sc-7a3069
       test.beforeEach(async ({ page }) => {
         await page.getByRole('button', { name: '+ Ticket' }).click()
       })
@@ -278,8 +278,8 @@ test.describe('with a chat connected', () => {
     })
   })
 
-  test.describe('Close Active Session', () => {
-    test.describe('Close the active session from its card', () => {
+  test.describe('Close Active Session', () => {  // id:st-c4bybx
+    test.describe('Close the active session from its card', () => {  // id:sc-1c4et4
       test.beforeEach(async ({ page }) => {
         await card(page, 'checkout-flow').getByRole('button', { name: 'Close' }).first().click()
       })
@@ -295,8 +295,8 @@ test.describe('with a chat connected', () => {
     })
   })
 
-  test.describe('Split Ticket Into Child Tickets', () => {
-    test.describe('Ask the chat to split a ticket into child tickets', () => {
+  test.describe('Split Ticket Into Child Tickets', () => {  // id:st-q799sy
+    test.describe('Ask the chat to split a ticket into child tickets', () => {  // id:sc-kvwk39
       test.beforeEach(async ({ page }) => {
         await card(page, 'checkout-flow').getByRole('button', { name: 'Split' }).first().click()
       })
@@ -306,13 +306,13 @@ test.describe('with a chat connected', () => {
       })
     })
 
-    test.describe('Keep Split off on a closed ticket', () => {
+    test.describe('Keep Split off on a closed ticket', () => {  // id:sc-bgg6ux
       test('Then Split is off', async ({ page }) => {
         await expect(card(page, 'shipped-work').getByRole('button', { name: 'Split' }).first()).toBeDisabled()
       })
     })
 
-    test.describe('Keep Split off on a locked ticket', () => {
+    test.describe('Keep Split off on a locked ticket', () => {  // id:sc-mofr2h
       test.beforeEach(async ({ page }) => {
         await expect(page.getByRole('switch', { name: 'Active session only' })).toBeChecked()
       })
@@ -323,8 +323,8 @@ test.describe('with a chat connected', () => {
     })
   })
 
-  test.describe('Write Ticket Handoff', () => {
-    test.describe('Ask the chat to write a handoff', () => {
+  test.describe('Write Ticket Handoff', () => {  // id:st-egqdrw
+    test.describe('Ask the chat to write a handoff', () => {  // id:sc-glb7kf
       test.beforeEach(async ({ page }) => {
         await card(page, 'checkout-flow').getByRole('button', { name: 'Handoff' }).first().click()
       })
@@ -339,7 +339,7 @@ test.describe('with a chat connected', () => {
       })
     })
 
-    test.describe("Hold the handoff until the chat's turn ends", () => {
+    test.describe("Hold the handoff until the chat's turn ends", () => {  // id:sc-k1yfzt
       test.beforeEach(async ({ page }) => {
         chat.isBusy = true
         await expect(page.getByRole('option', { name: 'Steer chat (busy)' })).toBeAttached({ timeout: CHAT_CHECKED_IN_MILLISECONDS })

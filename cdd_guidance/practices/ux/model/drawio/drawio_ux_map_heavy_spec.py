@@ -33,7 +33,7 @@ class SpecFixture:
         sheet.apply_layout("sidebar")
         sheet.append_region(made(Region, "panel", 0, area="panel"))
         sheet.append_region(made(Region, "body", 1, area="body"))
-        sheet.show_story("Update Ability Rank")
+        sheet.show_story(_UPDATE_RANK)
         sheet.attach_domain_term("Character")
 
         abilities = made(Screen, "Character Sheet - Abilities", 1, chrome_of=sheet)
@@ -68,20 +68,27 @@ class SpecFixture:
         return ux_map
 
 
+    def marked(self, ux_map: DrawioUxMap) -> DrawioUxMap:
+        """ux_map with each part carrying the identity ux.json writes it with, the same for each part of the same place
+        in maps built alike, so a drawing of one finds the other's parts by identity."""
+        for index, part in enumerate(ux_map.written_parts):
+            part.identity = f"{part.semantic_type()[:2].lower()}-mk{index:04d}"
+        return ux_map
+
     def mockup_serving_stories(self) -> DrawioUxMap:
         """The mockup, whose Book Details serves a linked story, a scenario and a step, and whose Quantity and Add to
         cart controls serve a step and a scenario of their own."""
         ux_map = self.mockup()
         details = ux_map.find_screen("Book Details")
         details.show_story(_STORY_LINK)
-        details.show_story("View Book & Cover")
+        details.show_story(_VIEW_BOOK)
         details.show_scenario(_SCENARIO_LINK)
         details.show_step(_STEP_LINK)
         quantity, add_to_cart, _back = details.regions[1].controls
         quantity.show_step(_STEP_LINK)
         add_to_cart.show_story(_STORY_LINK)
         add_to_cart.show_scenario(_SCENARIO_LINK)
-        add_to_cart.show_scenario("Add Book To Cart › Add a second book")
+        add_to_cart.show_scenario(_SECOND_BOOK)
         return ux_map
 
 
@@ -93,7 +100,7 @@ class SpecFixture:
         payment = made(Region, "Payment", 0, area="body")
         payment.append_control(made(Control, "Card Number", 0, control_type="text", label="Card number"))
         pay = made(StoryDemoControl, "Pay Button", 1, control_type="button", label="Pay", story_steps=[StoryStep("when", "the Customer pays")])
-        pay.show_story("Pay For Order")
+        pay.show_story(_PAY_FOR_ORDER)
         payment.append_control(pay)
         checkout.append_region(payment)
         ux_map.append_screen(checkout)
@@ -102,8 +109,8 @@ class SpecFixture:
 
     def bookshop_shared(self) -> DrawioUxMap:
         """The mockup with the Bookshop's content types, Book and Order, and its Main Nav and Checkout Steps nav
-        components, each reaching screens of the map."""
-        ux_map = self.mockup()
+        components, each reaching screens of the map by the identities they carry."""
+        ux_map = self.marked(self.mockup())
         details, checkout = ux_map.screens
         ux_map.content_types.append(made(ContentType, "Book", 0, hierarchy="Book List > Book", key_actions=["Add to cart", "Save for later"]))
         ux_map.content_types.append(made(ContentType, "Order", 1, hierarchy="Orders > Order", key_actions=[]))
@@ -138,7 +145,11 @@ def overlap(first: tuple, second: tuple) -> bool:
 _STORY_FILE = "story_tests/shop/fill-cart/fill_cart_story.test.md"
 _STORY_LINK = f"[Add Book To Cart]({_STORY_FILE}#story-add-book-to-cart)"
 _SCENARIO_LINK = f"[Add Book To Cart › Add one book]({_STORY_FILE}#scenario-add-one-book)"
-_STEP_LINK = f"[Add Book To Cart › Add one book › the Customer adds 2 copies]({_STORY_FILE}#scenario-add-one-book)"
+_STEP_LINK = f"[Add Book To Cart › Add one book › the Customer adds 2 copies]({_STORY_FILE}#scenario-add-one-book/step-1)"
+_VIEW_BOOK = f"[View Book & Cover]({_STORY_FILE}#story-view-book--cover)"
+_PAY_FOR_ORDER = f"[Pay For Order]({_STORY_FILE}#story-pay-for-order)"
+_SECOND_BOOK = f"[Add Book To Cart › Add a second book]({_STORY_FILE}#scenario-add-a-second-book)"
+_UPDATE_RANK = "[Update Ability Rank](story_tests/play/update_ability_rank_story.test.md#story-update-ability-rank)"
 
 
 def served_by(node) -> tuple[list[str], list[str], list[str]]:
@@ -191,7 +202,7 @@ with description("a UX map drawn as a draw.io information architecture"):
             expect(self.parsed.find_screen("Character Sheet").regions[0].graph).to(be(graph))
 
         with it("should read back the stories the drawing shows under the screen"):
-            expect(self.parsed.find_screen("Character Sheet").story_keys).to(equal(["Update Ability Rank"]))
+            expect(self.parsed.find_screen("Character Sheet").story_keys).to(equal([_UPDATE_RANK]))
 
         with it("should read back the domain terms the drawing shows under the screen"):
             expect(self.parsed.find_screen("Character Sheet").domain_terms).to(equal(["Character"]))
@@ -231,14 +242,14 @@ with description("a UX map drawn as a draw.io information architecture"):
             self.controls = {control.name: control for control in self.details.regions[1].controls}
 
         with it("should read back what the screen serves, each linked one with its target"):
-            expect(served_by(self.details)).to(equal(([_STORY_LINK, "View Book & Cover"], [_SCENARIO_LINK], [_STEP_LINK])))
+            expect(served_by(self.details)).to(equal(([_STORY_LINK, _VIEW_BOOK], [_SCENARIO_LINK], [_STEP_LINK])))
 
         with it("should read back the step a control serves"):
             expect(served_by(self.controls["Quantity"])).to(equal(([], [], [_STEP_LINK])))
 
         with it("should read back the story and the scenarios another control serves"):
             expect(served_by(self.controls["Add to cart"])).to(
-                equal(([_STORY_LINK], [_SCENARIO_LINK, "Add Book To Cart › Add a second book"], []))
+                equal(([_STORY_LINK], [_SCENARIO_LINK, _SECOND_BOOK], []))
             )
 
         with it("should give a control that serves nothing no story, scenario or step"):
@@ -259,7 +270,7 @@ with description("a UX map drawn as a draw.io information architecture"):
             expect([control.label for control in self.controls]).to(equal(["Card number", "Pay"]))
 
         with it("should read back the story the Story Demo control serves"):
-            expect(self.controls[1].story_keys).to(equal(["Pay For Order"]))
+            expect(self.controls[1].story_keys).to(equal([_PAY_FOR_ORDER]))
 
     with context("with content types and nav components, that is read back"):
         with before.all:
@@ -280,11 +291,11 @@ with description("a UX map drawn as a draw.io information architecture"):
 
     with context("of a mockup, drawn again over a drawing that shows what the mockup does not"):
         with before.all:
-            held = fixture.mockup_serving_stories()
+            held = fixture.marked(fixture.mockup_serving_stories())
             held.find_screen("Book Details").regions[0].append_control(made(Control, "Cover", 0, control_type="image"))
             held.append_screen(Screen("Wish List", 2))
             previous = DrawioUxMap.create().render(held)
-            self.parsed = DrawioUxMap.create().parse(DrawioUxMap.create().render(fixture.mockup(), Written(previous)))
+            self.parsed = DrawioUxMap.create().parse(DrawioUxMap.create().render(fixture.marked(fixture.mockup()), Written(previous)))
             self.details = self.parsed.find_screen("Book Details")
 
         with it("should keep the screen only the drawing showed"):
@@ -295,7 +306,7 @@ with description("a UX map drawn as a draw.io information architecture"):
 
         with it("should keep what the drawing said a screen and a control serve"):
             expect((served_by(self.details), served_by(self.details.regions[1].controls[0]))).to(
-                equal((([_STORY_LINK, "View Book & Cover"], [_SCENARIO_LINK], [_STEP_LINK]), ([], [], [_STEP_LINK])))
+                equal((([_STORY_LINK, _VIEW_BOOK], [_SCENARIO_LINK], [_STEP_LINK]), ([], [], [_STEP_LINK])))
             )
 
     with context("that is not XML"):

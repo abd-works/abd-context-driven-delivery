@@ -24,12 +24,13 @@ class SessionSeed:
 
 CHECKOUT_FLOW = SessionSeed("checkout-flow", "Checkout flow")
 CHECKOUT_FLOW_TEXT = "Pay for the basket."
+BILLING_REPORT = SessionSeed("billing-report", "Billing report")
 '''
 
 _SHARED = '''\
 """Edit Ticket Text. Map: story-map.md."""
 
-from shop.shop_examples import CHECKOUT_FLOW, CHECKOUT_FLOW_TEXT
+from shop.shop_examples import BILLING_REPORT, CHECKOUT_FLOW, CHECKOUT_FLOW_TEXT
 
 shared_stories = SharedStories("Maintain Tickets")
 
@@ -38,7 +39,7 @@ def board_of(world):
     return world.Board.load().show()
 
 
-@shared_stories.scenario("Edit Ticket Text", "Show a ticket's text")
+@shared_stories.scenario("Edit Ticket Text", "Show a ticket's text")  # id:st-zzq7pf id:sc-1yunjw
 def _(s):
     @s.given("the ticket checkout-flow holds Pay for the basket.")
     def _(world):
@@ -54,15 +55,15 @@ def _(s):
 
     @s.and_("its card is open")
     def _(world):
-        pass
+        pass  # BILLING_REPORT is named here, never read
 '''
 
 _MAP = """\
 # Story Map
 
-(E) Move Work Forward
-    (E) Maintain Tickets
-        (S) Person --> Edit Ticket Text
+(E) Move Work Forward <!-- id:ep-jggx35 -->
+    (E) Maintain Tickets <!-- id:ep-ys7un0 -->
+        (S) Person --> Edit Ticket Text <!-- id:st-zzq7pf -->
 """
 
 
@@ -95,6 +96,13 @@ with description("a Python shared story file"):
                 ("Then", "checkout-flow's card shows Pay for the basket."),
             ]))
 
+        # A step is placed on its own decorator through the last line of its function, as its scenario is, never on
+        # the first line that holds its words: a scenario named "a ticket on the board is deleted" holds the words of
+        # its Given "a ticket on the board", which then opened the whole scenario in place of the Given's function.
+        with it("should place each step on its decorator through the last line of its function"):
+            steps = [*self.scenario.steps, *self.scenario.steps[2].ands]
+            expect([(step.source.start_line, step.source.end_line) for step in steps]).to(equal([(14, 16), (18, 20), (22, 24), (26, 28)]))
+
         with it("should continue the step before an And"):
             expect([step.text for step in self.scenario.steps[2].ands]).to(equal(["its card is open"]))
 
@@ -104,8 +112,8 @@ with description("a Python shared story file"):
         with it("should take each fixture the scenario names as an example with its fields"):
             expect(self.scenario.examples["CHECKOUT_FLOW"].cells()).to(equal({"group": "SessionSeed", "name": "checkout-flow", "title": "Checkout flow"}))
 
-        with it("should give an example the names of the statements that use it"):
-            expect(self.scenario.examples["CHECKOUT_FLOW"].fixture_facts["source_names"]).to(contain("Ticket"))
+        with it("should take only the fixtures its code reads, not one a comment names"):
+            expect(list(self.scenario.examples)).to(equal(["CHECKOUT_FLOW", "CHECKOUT_FLOW_TEXT"]))
 
         with it("should give an example the members read off it"):
             expect(self.scenario.examples["CHECKOUT_FLOW"].fixture_facts["source_reads"]).to(equal(["name"]))

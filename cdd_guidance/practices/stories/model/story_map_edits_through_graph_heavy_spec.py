@@ -10,6 +10,7 @@ Card e605f0e0bcc3 (Dash): before it, a rename on the map left the story's scenar
 rename from the scenarios file left the map, the drawing and the thin slice behind, and a remove left the story in the
 thin slice (Scout-6 and Scout-7 of the hardening round)."""
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -32,6 +33,9 @@ _SUB_EPIC = "move-work-forward-from-chat-bar/integrate-practice-content-editor-a
 _SCENARIOS = f"story_tests/{_SUB_EPIC}/integrate_practice_content_editor_apps_in_chat_bar_story.test.md"
 _MAP = ".context/story-map.md"
 _SESSION = ".sessions/checkout-flow/session.json"
+# The tester's project of quill-02 as it was committed: a story map whose parts already carry identities, its drawing,
+# drawn before the tester moved a story in the markdown alone, its thin slice, and the document one story's name links to.
+_HAND_COPIED = Path(__file__).resolve().parent / "fixtures" / "hand-copied-story"
 
 
 def _snapshot_project() -> ThrowawayProject:
@@ -106,3 +110,28 @@ with description("A story map edit called through a cdd server, saved through th
 
         with it("should take the story out of the thin slice"):
             expect(_lines_naming(self.project, ".context/thin-slice.md", "Deploy Story UI App With Board State")).to(equal([]))
+
+    # Exploratory testing, quill-02: show gave a copied identity mark an identity of its own in the file, but the graph
+    # the server held kept the copied one, so every later call saw two parts carrying it until the server restarted.
+    with context("showing a story map one of whose stories was copied by hand, identity mark and all"):
+        with before.all:
+            self.project = ThrowawayProject()
+            shutil.copytree(_HAND_COPIED, self.project.root, dirs_exist_ok=True)
+            # A git repository, as the tester's project was: the graph reads again only the files changed since.
+            for command in (["init", "-q"], ["add", "-A"], ["-c", "user.email=spec@cdd", "-c", "user.name=spec", "commit", "-qm", "map"]):
+                subprocess.run(["git", *command], cwd=self.project.root, check=True)
+            chat = SpecChat(self.server, self.project.root)
+            chat.answer("fidelity-session-output.choose_format", session=".sessions/main/session.json", practice="stories", fidelity="story_map", format="drawio", is_chosen=True)
+            chat.answer("story-map.show", file=_MAP)
+            heading = "### (S) Customer --> Cancel Order By Hand <!-- id:st-aaaa04 -->"
+            written = (self.project.root / _MAP).read_text(encoding="utf-8")
+            (self.project.root / _MAP).write_text(written.replace(heading, heading + "\n" + heading.replace("By Hand", "Copy")), encoding="utf-8")
+            chat.answer("story-map.show", file=_MAP)
+            self.copy = _part(chat.answer("story-map.show", file=_MAP), "Cancel Order Copy")
+            self.renamed, self.error = chat.call("story.rename", **self.copy, name="Cancel Part Two")
+
+        with it("should answer the copy with the identity show wrote for it in the file"):
+            expect(_lines_naming(self.project, _MAP, f"id:{self.copy['identity']}")).to(equal([f"### (S) Customer --> Cancel Part Two <!-- id:{self.copy['identity']} -->"]))
+
+        with it("should rename the copy by that identity"):
+            expect(self.error).to(equal(""))

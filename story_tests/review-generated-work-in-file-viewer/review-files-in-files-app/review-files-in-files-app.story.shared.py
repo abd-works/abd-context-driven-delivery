@@ -71,7 +71,7 @@ def queued_fills(world) -> list[str]:
 # --- Toggle Practice In Files App ---------------------------------------------------------------------------------
 
 
-@shared_stories.scenario("Toggle Practice In Files App", "Turn a practice on to show its files")
+@shared_stories.scenario("Toggle Practice In Files App", "Turn a practice on to show its files")  # id:st-zhhv0i id:sc-slzbdm
 def _(s):
     @s.given("the Files app shows the DDD toggle as an outline")
     def _(world):
@@ -88,7 +88,7 @@ def _(s):
         expect([practice["key"] for practice in saved["practices"] if practice["is_selected"]]).to(contain("stories", "ddd"))
 
 
-@shared_stories.scenario("Toggle Practice In Files App", "Turn a practice off to hide its files")
+@shared_stories.scenario("Toggle Practice In Files App", "Turn a practice off to hide its files")  # id:st-zhhv0i id:sc-j2d5kv
 def _(s):
     @s.given("the Files app shows the Stories toggle filled")
     def _(world):
@@ -108,7 +108,7 @@ def _(s):
 # --- Keep Chat Bar Practices In Sync ------------------------------------------------------------------------------
 
 
-@shared_stories.scenario("Keep Chat Bar Practices In Sync", "Show a practice turned on in the Files app on the chat bar")
+@shared_stories.scenario("Keep Chat Bar Practices In Sync", "Show a practice turned on in the Files app on the chat bar")  # id:st-tm21rz id:sc-c1x3dq
 def _(s):
     @s.given("the Files app was opened from checkout-chat, which has checked in")
     def _(world):
@@ -134,7 +134,7 @@ def _(s):
 # --- View Files In Rich Viewer ------------------------------------------------------------------------------------
 
 
-@shared_stories.scenario("View File In Source View", "Show a code file in the viewer with its lines numbered")
+@shared_stories.scenario("View File In Source View", "Show a code file in the viewer with its lines numbered")  # id:st-8smllw id:sc-rusx64
 def _(s):
     @s.given("checkout-flow's session holds order.py")
     def _(world):
@@ -149,7 +149,7 @@ def _(s):
         expect((world.opened["language"], world.opened["text"].splitlines()[11])).to(equal(("python", PLACE_LINES[0])))
 
 
-@shared_stories.scenario("Render File As A Page", "Render a markdown file as the page it describes")
+@shared_stories.scenario("Render File As A Page", "Render a markdown file as the page it describes")  # id:st-zygydm id:sc-xz3j7k
 def _(s):
     @s.given("checkout-flow's session holds README.md, which starts # Checkout")
     def _(world):
@@ -166,7 +166,7 @@ def _(s):
 
 
 
-@shared_stories.scenario("Fold Classes And Operations", "Fold the file's class and its operations")
+@shared_stories.scenario("Fold Classes And Operations", "Fold the file's class, its operations and their blocks")  # id:st-xxle47 id:sc-fli8vc
 def _(s):
     @s.given("checkout-flow's session holds order.py")
     def _(world):
@@ -192,7 +192,7 @@ README = "README.md"
 README_TEXT = "# Checkout\n\n## Place an order\nPick the books.\n\n## Pay\n\n```\n# not a heading\n```\nCard or invoice.\n"
 
 
-@shared_stories.scenario("Fold Classes And Operations", "Fold a markdown file by its headings")
+@shared_stories.scenario("Fold Classes And Operations", "Fold a markdown file by its headings")  # id:st-xxle47 id:sc-i0ex9q
 def _(s):
     @s.given("checkout-flow's session holds README.md, whose # Checkout holds ## Place an order and ## Pay")
     def _(world):
@@ -213,7 +213,7 @@ def _(s):
         expect([name for name, _start, _end in world.sections if name == "not-a-heading"]).to(equal([]))
 
 
-@shared_stories.scenario("Fold Classes And Operations", "Fold the file with Folds on and Rules off")
+@shared_stories.scenario("Fold Classes And Operations", "Fold the file with Folds on and Rules off")  # id:st-xxle47 id:sc-n1l149
 def _(s):
     @s.given("checkout-flow's session holds order.py")
     def _(world):
@@ -238,7 +238,7 @@ def _(s):
         expect(world.opened["violations"]).to(equal([]))
 
 
-@shared_stories.scenario("Mark Lines A Broken Rule Names", "Mark the lines a broken rule names")
+@shared_stories.scenario("Mark Lines A Broken Rule Names", "Mark the lines a broken rule names")  # id:st-821nrl id:sc-7dgnzu
 def _(s):
     @s.given("checkout-flow's session holds order.py")
     def _(world):
@@ -261,7 +261,7 @@ def _(s):
 # --- Save Edited File ---------------------------------------------------------------------------------------------
 
 
-@shared_stories.scenario("Mark Lines A Broken Rule Names", "Browse a file with Rules off")
+@shared_stories.scenario("Mark Lines A Broken Rule Names", "Browse a file with Rules off")  # id:st-821nrl id:sc-96be6b
 def _(s):
     @s.given("checkout-flow's session holds order.py")
     def _(world):
@@ -280,7 +280,7 @@ def _(s):
         expect([world.opened["folds"], world.opened["violations"]]).to(equal([[], []]))
 
 
-@shared_stories.scenario("Save Edited File", "Save the edited text to the file on disk")
+@shared_stories.scenario("Save Edited File", "Save the edited text to the file on disk")  # id:st-t4zgvp id:sc-c19iy7
 def _(s):
     @s.given("the viewer shows order.py of checkout-flow, read with its version")
     def _(world):
@@ -308,7 +308,7 @@ def _(s):
 CHANGED_ON_DISK_TEXT = ORDER_TEXT + "# changed on disk by someone else" + chr(10)
 
 
-@shared_stories.scenario("Save Edited File", "Refuse to save over a file changed on disk since it was read")
+@shared_stories.scenario("Save Edited File", "Refuse to save over a file changed on disk since it was read")  # id:st-t4zgvp id:sc-7jah5e
 def _(s):
     @s.given("the viewer shows order.py of checkout-flow, read with its version")
     def _(world):
@@ -339,7 +339,7 @@ def _(s):
         expect((world.project.root / "src" / "checkout" / "receipt.py").read_text(encoding="utf-8")).to(equal(ORDER_TEXT))
 
 
-@shared_stories.scenario("Save Edited File", "Refuse to read or save a file inside the repository's .git folder")
+@shared_stories.scenario("Save Edited File", "Refuse to read or save a file inside the repository's .git folder")  # id:st-t4zgvp id:sc-8tk233
 def _(s):
     @s.given("checkout-flow's repository holds .git/config")
     def _(world):
@@ -370,7 +370,7 @@ def _(s):
 # --- Add Comment To File Selection --------------------------------------------------------------------------------
 
 
-@shared_stories.scenario("Add Comment To File Selection", "Mark a comment beside the selection's first line")
+@shared_stories.scenario("Add Comment To File Selection", "Mark a comment beside the selection's first line")  # id:st-fpcp4a id:sc-aypwm2
 def _(s):
     @s.given("the viewer shows order.py of checkout-flow")
     def _(world):
@@ -395,7 +395,7 @@ def _(s):
         expect((held["range"]["start_line"], held["range"]["end_line"], held["range"]["content"], held["text"])).to(equal((12, 14, EMPTY_CART_COMMENT.selected_text, EMPTY_CART_COMMENT.text)))
 
 
-@shared_stories.scenario("Open Edit And Delete File Comment", "Open a file comment from its marker")
+@shared_stories.scenario("Open Edit And Delete File Comment", "Open a file comment from its marker")  # id:st-filwwe id:sc-a670is
 def _(s):
     @s.given("checkout-flow's file comments hold order.py:L12-L14, an empty cart should say which cart and why")
     def _(world):
@@ -411,7 +411,7 @@ def _(s):
         expect([(held["range"]["start_line"], held["range"]["end_line"], held["text"]) for held in world.opened]).to(equal([(12, 14, EMPTY_CART_COMMENT.text)]))
 
 
-@shared_stories.scenario("Open Edit And Delete File Comment", "Edit a file comment")
+@shared_stories.scenario("Open Edit And Delete File Comment", "Edit a file comment")  # id:st-filwwe id:sc-70lm3t
 def _(s):
     @s.given("checkout-flow's file comments hold order.py:L12-L14, an empty cart should say which cart and why, not sent")
     def _(world):
@@ -428,7 +428,7 @@ def _(s):
         expect([(comment["anchor"], comment["text"], comment["state"]) for comment in held]).to(equal([(EMPTY_CART_COMMENT.anchor, EDITED_COMMENT, "not_sent")]))
 
 
-@shared_stories.scenario("Open Edit And Delete File Comment", "Delete a file comment")
+@shared_stories.scenario("Open Edit And Delete File Comment", "Delete a file comment")  # id:st-filwwe id:sc-snaaj7
 def _(s):
     @s.given("checkout-flow's file comments hold order.py:L12-L14, not sent")
     def _(world):
@@ -444,7 +444,7 @@ def _(s):
         expect(states_on_order(world)).to(equal({}))
 
 
-@shared_stories.scenario("Add Comment To File Selection", "Keep file comments when the page reloads")
+@shared_stories.scenario("Add Comment To File Selection", "Keep file comments when the page reloads")  # id:st-fpcp4a id:sc-edbzm9
 def _(s):
     @s.given("checkout-flow's file comments hold order.py:L12-L14")
     def _(world):
@@ -464,7 +464,7 @@ def _(s):
 # --- Send File Comments To Chat -----------------------------------------------------------------------------------
 
 
-@shared_stories.scenario("Send File Comments To Chat", "Add a comment to the chat's queue")
+@shared_stories.scenario("Send File Comments To Chat", "Add a comment to the chat's queue")  # id:st-f36j3p id:sc-90azje
 def _(s):
     @s.given("ticket checkout-flow is assigned the chat checkout-chat, which has checked in")
     def _(world):
@@ -488,7 +488,7 @@ def _(s):
         expect(states_on_order(world)).to(equal({EMPTY_CART_COMMENT.anchor: "sent"}))
 
 
-@shared_stories.scenario("Send File Comments To Chat", "Send every open comment at once")
+@shared_stories.scenario("Send File Comments To Chat", "Send every open comment at once")  # id:st-f36j3p id:sc-ztkakv
 def _(s):
     @s.given("ticket checkout-flow is assigned the chat checkout-chat, which has checked in")
     def _(world):
@@ -523,7 +523,7 @@ def _(s):
         expect([fill for fill in queued_fills(world) if LINE_40_COMMENT.text in fill]).to(equal([queued_fills(world)[0]]))
 
 
-@shared_stories.scenario("Send File Comments To Chat", "Keep the comment unsent when the chat is not connected")
+@shared_stories.scenario("Send File Comments To Chat", "Keep the comment unsent when the chat is not connected")  # id:st-f36j3p id:sc-jcqvch
 def _(s):
     @s.given("ticket checkout-flow is assigned the chat checkout-chat")
     def _(world):
@@ -555,7 +555,7 @@ def _(s):
 # --- Mark File Comment Processed ----------------------------------------------------------------------------------
 
 
-@shared_stories.scenario("Mark File Comment Processed", "Mark a comment processed once the chat has worked on it")
+@shared_stories.scenario("Mark File Comment Processed", "Mark a comment processed once the chat has worked on it")  # id:st-wrldrn id:sc-cusfz2
 def _(s):
     @s.given("checkout-flow's file comment order.py:L12-L14 is sent, as a message to checkout-chat")
     def _(world):
@@ -575,7 +575,7 @@ def _(s):
         expect(states_on_order(world)).to(equal({EMPTY_CART_COMMENT.anchor: "processed"}))
 
 
-@shared_stories.scenario("Mark File Comment Processed", "Keep a comment sent while the chat still works on it")
+@shared_stories.scenario("Mark File Comment Processed", "Keep a comment sent while the chat still works on it")  # id:st-wrldrn id:sc-b6866b
 def _(s):
     @s.given("checkout-flow's file comment order.py:L12-L14 is sent, as a message to checkout-chat")
     def _(world):
@@ -597,7 +597,7 @@ def _(s):
 # --- Show Changed File In Viewer ----------------------------------------------------------------------------------
 
 
-@shared_stories.scenario("Show Changed File After Comment", "Show the agent's change to the open file")
+@shared_stories.scenario("Show Changed File After Comment", "Show the agent's change to the open file")  # id:st-atlvbw id:sc-axfaq3
 def _(s):
     @s.given("the viewer shows order.py of checkout-flow, read-only")
     def _(world):
@@ -637,7 +637,7 @@ def chat_turn_writes(world, text: str) -> None:
     world.project.seed_file(ORDER_FILE, text)
 
 
-@shared_stories.scenario("Show AI Changes As Diff", "Mark the line the chat changed, with the line it replaced")
+@shared_stories.scenario("Show AI Changes As Diff", "Mark the line the chat changed, with the line it replaced")  # id:st-rcbyo1 id:sc-xh0618
 def _(s):
     @s.given("checkout-flow's file comment order.py:L12-L14 was sent while line 14 read raise EmptyCartError(cart.id)")
     def _(world):
@@ -660,7 +660,7 @@ def _(s):
         expect(changes_on_order(world)[0][3]).to(equal([PLACE_LINES[2]]))
 
 
-@shared_stories.scenario("Show AI Changes As Diff", "Mark the lines the chat added")
+@shared_stories.scenario("Show AI Changes As Diff", "Mark the lines the chat added")  # id:st-rcbyo1 id:sc-vhe43i
 def _(s):
     @s.given("checkout-flow's file comment order.py:L12-L14 was sent")
     def _(world):
@@ -683,7 +683,7 @@ def _(s):
         expect([change for change in changes_on_order(world) if change[1] < 15]).to(equal([]))
 
 
-@shared_stories.scenario("Show AI Changes As Diff", "Mark nothing when the chat left the file as it was")
+@shared_stories.scenario("Show AI Changes As Diff", "Mark nothing when the chat left the file as it was")  # id:st-rcbyo1 id:sc-qlsqxj
 def _(s):
     @s.given("checkout-flow's file comment order.py:L12-L14 was sent")
     def _(world):
@@ -703,7 +703,7 @@ def _(s):
         expect(changes_on_order(world)).to(equal([]))
 
 
-@shared_stories.scenario("Show AI Changes As Diff", "Stop marking the changes once the processed comment is cleared")
+@shared_stories.scenario("Show AI Changes As Diff", "Stop marking the changes once the processed comment is cleared")  # id:st-rcbyo1 id:sc-kvbeda
 def _(s):
     @s.given("the viewer marks line 14 of order.py as changed by the chat for the processed comment order.py:L12-L14")
     def _(world):
@@ -727,7 +727,7 @@ def _(s):
 # --- Clear Processed File Comments --------------------------------------------------------------------------------
 
 
-@shared_stories.scenario("Clear Processed File Comments", "Clear the processed comments, keeping the rest")
+@shared_stories.scenario("Clear Processed File Comments", "Clear the processed comments, keeping the rest")  # id:st-y2fzxj id:sc-ah1pga
 def _(s):
     @s.given("checkout-flow's file comments hold order.py:L12-L14 processed, order.py:L30-L31 sent, and order.py:L40-L41 not sent")
     def _(world):
@@ -747,7 +747,7 @@ def _(s):
 # --- Add File Or Selection To Chat Context ------------------------------------------------------------------------
 
 
-@shared_stories.scenario("Add File Or Selection To Chat Context", "Add a file to the chat's context")
+@shared_stories.scenario("Add File Or Selection To Chat Context", "Add a file to the chat's context")  # id:st-a2t9nc id:sc-75aytp
 def _(s):
     @s.given("ticket checkout-flow is assigned the chat checkout-chat, which has checked in")
     def _(world):
@@ -763,7 +763,7 @@ def _(s):
         expect(queued_fills(world)).to(equal([ORDER_CONTEXT_FILL]))
 
 
-@shared_stories.scenario("Add File Or Selection To Chat Context", "Add selected lines to the chat's context")
+@shared_stories.scenario("Add File Or Selection To Chat Context", "Add selected lines to the chat's context")  # id:st-a2t9nc id:sc-9gm6r9
 def _(s):
     @s.given("ticket checkout-flow is assigned the chat checkout-chat, which has checked in")
     def _(world):
@@ -779,7 +779,7 @@ def _(s):
         expect(queued_fills(world)).to(equal([PLACE_CONTEXT_FILL]))
 
 
-@shared_stories.scenario("Add File Or Selection To Chat Context", "Say so when the chat is not connected")
+@shared_stories.scenario("Add File Or Selection To Chat Context", "Say so when the chat is not connected")  # id:st-a2t9nc id:sc-m68l7u
 def _(s):
     @s.given("ticket checkout-flow is assigned the chat checkout-chat")
     def _(world):

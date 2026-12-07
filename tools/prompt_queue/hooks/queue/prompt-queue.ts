@@ -138,7 +138,7 @@ export type ChatChoice = { id: string; name: string }
 
 export async function currentQueue($: EngineInterface): Promise<QueueState> {
   return {
-    queue: new PromptQueue((await read($, queue)).prompts),
+    queue: new PromptQueue((await heldQueue($)).prompts),
     isOn: await isQueueOn($),
     isExpanded: await read($, isExpanded),
     isSubAgentMode: await read($, isSubAgentMode),
@@ -147,11 +147,11 @@ export async function currentQueue($: EngineInterface): Promise<QueueState> {
     openSteps: await read($, openSteps),
     shownDoneSteps: await read($, shownDoneSteps),
     expandedAgents: await read($, expandedAgents),
-    tasks: robotsOf((await read($, queue)).prompts, await read($, tasks)),
-    themes: (await read($, queue)).themes ?? {},
+    tasks: robotsOf((await heldQueue($)).prompts, await read($, tasks)),
+    themes: (await heldQueue($)).themes ?? {},
     startedRobots: Object.keys(await read($, robotAgents)),
     notice: await read($, notice),
-    selected: selectedOn((await read($, queue)).prompts, await read($, selected)),
+    selected: selectedOn((await heldQueue($)).prompts, await read($, selected)),
     chatChoices: await read($, chatChoices),
   }
 }
@@ -159,7 +159,7 @@ export async function currentQueue($: EngineInterface): Promise<QueueState> {
 /** Whether the person switched this chat's queue on, as the cdd server last answered: a chat's queue is off until
  * switched on, and off, the mod adds no note to a message, plays nothing and hands nothing to robots. */
 export async function isQueueOn($: EngineInterface): Promise<boolean> {
-  return (await read($, queue)).is_on === true
+  return (await heldQueue($)).is_on === true
 }
 
 /** The on/off button: switches the chat's queue on, or off; off, the queue is paused too, so nothing is sent when it
@@ -212,11 +212,27 @@ async function callCddServer($: EngineInterface, tool: string, args: Record<stri
   throw failure
 }
 
+/** The queue as last stored: a value an earlier version stored that is not a queue reads as this chat's queue with no
+ * prompts, so the queue still draws and its next answer replaces it. */
+async function heldQueue($: EngineInterface): Promise<QueueJson> {
+  const held = await read($, queue)
+  return isQueue(held) ? held : { ...held, chat: typeof held?.chat === 'string' ? held.chat : '', prompts: [] }
+}
+
+/** Whether a value has a queue's shape: the chat it belongs to and its prompts. */
+function isQueue(value: unknown): value is QueueJson {
+  const held = value as Partial<QueueJson> | null | undefined
+  return typeof held?.chat === 'string' && Array.isArray(held.prompts)
+}
+
 /** Run an operation that answers the queue and draw what it answered; a failure shows in the queue box, and the queue
  * stays as the server last answered it. */
 async function changeQueue($: EngineInterface, operation: string, args: Record<string, unknown> = {}): Promise<boolean> {
   try {
-    const answered = await callQueue<QueueJson>($, operation, args)
+    const answered = await callQueue<unknown>($, operation, args)
+    if (!isQueue(answered)) {
+      throw new QueueCallFailed(`prompt-queue.${operation} answered something that is not a queue: ${JSON.stringify(answered).slice(0, 200)}`)
+    }
     await update($, queue, () => answered)
     await update($, notice, noticeAfterChange)
     return true
@@ -236,10 +252,10 @@ export async function queuePrompt($: EngineInterface, text: string): Promise<boo
     return false
   }
   const edited = await read($, editingId)
-  const isEditing = (await read($, queue)).prompts.some(prompt => prompt.id === edited)
+  const isEditing = (await heldQueue($)).prompts.some(prompt => prompt.id === edited)
   const isChanged = await changeQueue($, isEditing ? 'edit' : 'add', isEditing ? { prompt: edited, text } : { text })
   await update($, editingId, () => '')
-  const editedCard = (await read($, queue)).prompts.find(prompt => prompt.id === edited)
+  const editedCard = (await heldQueue($)).prompts.find(prompt => prompt.id === edited)
   if (isChanged && isEditing && editedCard) {
     await tellRobotOfChange($, editedCard, `its words are now: ${text.trim()}`)
   }
@@ -280,7 +296,7 @@ export async function queueDraft($: EngineInterface): Promise<void> {
     return
   }
   const edited = await read($, editingId)
-  const isEditing = (await read($, queue)).prompts.some(prompt => prompt.id === edited)
+  const isEditing = (await heldQueue($)).prompts.some(prompt => prompt.id === edited)
   const robot = await openRobotOf($)
   const isPlaced = isEditing
     ? await queuePrompt($, text)
@@ -299,7 +315,7 @@ async function openRobotOf($: EngineInterface): Promise<string | undefined> {
   if (open === undefined) {
     return undefined
   }
-  const robot = robotsOf((await read($, queue)).prompts, await read($, tasks))[open]
+  const robot = robotsOf((await heldQueue($)).prompts, await read($, tasks))[open]
   return robot ? agentNameOf(robot, open) : undefined
 }
 
@@ -308,7 +324,7 @@ async function queueForRobot($: EngineInterface, text: string, robot: string): P
   if (!(await changeQueue($, 'add', { text: text.trim() }))) {
     return false
   }
-  const added = (await read($, queue)).prompts.at(-1)
+  const added = (await heldQueue($)).prompts.at(-1)
   return added ? changeQueue($, 'assign', { prompt: added.id, robot }) : false
 }
 
@@ -323,7 +339,7 @@ type QueueCommandResult = { isPlaced: boolean; said: string }
 /** The model reads this conversation and the queue and places each piece of the draft into the plan: a task of the goal
  * it is about, or a card of its own. It gives no card a robot; the agents button groups the work into robots. */
 async function placeDraft($: EngineInterface, draft: string): Promise<QueueCommandResult> {
-  const goals = (await read($, queue)).prompts
+  const goals = (await heldQueue($)).prompts
   const reply = await $.model.fork({ prompt: placingPrompt(draft, goals) })
   if (!reply.isAnswered) {
     await showFailure($, `The draft was not placed on the queue: ${reply.reason}`, 'Running /queue on a draft, asking the model where it belongs')
@@ -356,7 +372,7 @@ async function addCardWithSteps($: EngineInterface, text: string, steps: string[
   if (!(await changeQueue($, 'add', { text }))) {
     return
   }
-  const added = (await read($, queue)).prompts.at(-1)
+  const added = (await heldQueue($)).prompts.at(-1)
   if (steps.length > 0 && added) {
     await changeQueue($, 'set_steps', { prompt: added.id, steps: steps.map(step => ({ text: step, state: 'pending' })) })
   }
@@ -389,7 +405,7 @@ function placingPrompt(draft: string, goals: QueuedPrompt[]): string {
 }
 
 export async function movePrompt($: EngineInterface, from: number, to: number): Promise<void> {
-  const moving = (await read($, queue)).prompts[from]
+  const moving = (await heldQueue($)).prompts[from]
   if (!moving || from === to) {
     return
   }
@@ -399,7 +415,7 @@ export async function movePrompt($: EngineInterface, from: number, to: number): 
 }
 
 export async function removePrompt($: EngineInterface, id: string): Promise<void> {
-  const removing = (await read($, queue)).prompts.find(prompt => prompt.id === id)
+  const removing = (await heldQueue($)).prompts.find(prompt => prompt.id === id)
   if ((await changeQueue($, 'remove', { prompt: id })) && removing) {
     await tellRobotOfChange($, removing, 'the card was taken off the queue: stop its work, and keep what is done')
     await forgetRobotsNoCardNames($)
@@ -410,7 +426,7 @@ export async function removePrompt($: EngineInterface, id: string): Promise<void
  * handed and its open queue are forgotten, as leaving sub-agent mode forgets every robot; a robot still named keeps
  * its queue open where it now stands. */
 async function forgetRobotsNoCardNames($: EngineInterface): Promise<void> {
-  const prompts = (await read($, queue)).prompts
+  const prompts = (await heldQueue($)).prompts
   const isNamed = (robot: string) => prompts.some(prompt => isSameRobot(prompt.robot, robot))
   const before = robotsOf(prompts, await read($, tasks)).map((robot, place) => agentNameOf(robot, place))
   const openNames = (await read($, expandedAgents)).map(place => before[place]).filter((name): name is string => name !== undefined)
@@ -441,7 +457,7 @@ async function tellRobotOfChange($: EngineInterface, card: QueuedPrompt, change:
 
 /** The ids of a robot's cards still to do, in queue order, as the robot is told them after a reorder. */
 async function robotOrderOf($: EngineInterface, robot: string | undefined): Promise<string> {
-  const cards = (await read($, queue)).prompts.filter(prompt => !prompt.is_done && prompt.robot && prompt.robot === robot)
+  const cards = (await heldQueue($)).prompts.filter(prompt => !prompt.is_done && prompt.robot && prompt.robot === robot)
   return cards.map(prompt => `[${prompt.id}]`).join(', ')
 }
 
@@ -494,7 +510,7 @@ export async function toggleChatChoices($: EngineInterface): Promise<void> {
  * own queue under the card's robot, and takes them off this queue, as prompt-queue.send_to_chat does. The selection and
  * the list close once it is sent; a refused send keeps both, so the person can pick again. */
 export async function sendSelectedToChat($: EngineInterface, chat: string): Promise<void> {
-  const prompts = selectedOn((await read($, queue)).prompts, await read($, selected))
+  const prompts = selectedOn((await heldQueue($)).prompts, await read($, selected))
   if (!(await changeQueue($, 'send_to_chat', { prompts, to_chat: chat }))) {
     return
   }
@@ -520,7 +536,7 @@ export async function toggleSubAgentMode($: EngineInterface): Promise<void> {
 
 /** Every card given to a robot is given to none, and the robots, their sub-agents and their open queues are forgotten. */
 async function takeRobotsOff($: EngineInterface): Promise<void> {
-  for (const goal of (await read($, queue)).prompts.filter(prompt => prompt.robot)) {
+  for (const goal of (await heldQueue($)).prompts.filter(prompt => prompt.robot)) {
     await changeQueue($, 'assign', { prompt: goal.id, robot: '' })
   }
   await update($, tasks, () => [])
@@ -611,7 +627,7 @@ async function stoppedRobotOf($: EngineInterface, agentId: string): Promise<{ ro
     return undefined
   }
   await refreshQueue($)
-  const cards = (await read($, queue)).prompts.filter(prompt => isSameRobot(prompt.robot, robot) && !prompt.is_done)
+  const cards = (await heldQueue($)).prompts.filter(prompt => isSameRobot(prompt.robot, robot) && !prompt.is_done)
   return cards.length > 0 ? { robot, cards } : undefined
 }
 
@@ -674,7 +690,7 @@ export async function sendNextPrompt($: EngineInterface): Promise<void> {
  * its place. */
 async function promptsToDo($: EngineInterface): Promise<QueuedPrompt[]> {
   const edited = await read($, editingId)
-  return (await read($, queue)).prompts.filter(prompt => prompt.id !== edited && prompt.is_waiting)
+  return (await heldQueue($)).prompts.filter(prompt => prompt.id !== edited && prompt.is_waiting)
 }
 
 async function nextToDo($: EngineInterface): Promise<QueuedPrompt | undefined> {
@@ -714,7 +730,7 @@ function attachedNote(prompt: QueuedPrompt): string {
 /** The images and documents pasted in a draft Alt+Enter queued: the engine sends them with the submission it drops, and
  * a plugin cannot send them with a prompt later, so each is kept as a file beside the queued prompt. */
 export async function keepQueuedAttachments($: EngineInterface, text: string, attachments: readonly PromptSubmitAttachment[]): Promise<void> {
-  const queued = (await read($, queue)).prompts.filter(prompt => sameDraft(prompt.text) === sameDraft(text)).at(-1)
+  const queued = (await heldQueue($)).prompts.filter(prompt => sameDraft(prompt.text) === sameDraft(text)).at(-1)
   if (!queued) {
     return
   }
@@ -786,7 +802,7 @@ export async function queueSentPrompt($: EngineInterface, text: string): Promise
     return undefined
   }
   const editing = await read($, editingId)
-  const goals = (await read($, queue)).prompts.filter(prompt => !prompt.is_done && prompt.id !== editing)
+  const goals = (await heldQueue($)).prompts.filter(prompt => !prompt.is_done && prompt.id !== editing)
   const working = await interruptedPrompt($)
   const robots = (await read($, isSubAgentMode)) ? robotsOf(goals, await read($, tasks)) : []
   return { id: '', note: [sentNoteOf(await $.session.id(), working?.id, goals), ...robotsNoteOf(robots, goals)].join('\n') }
@@ -799,7 +815,7 @@ async function interruptedPrompt($: EngineInterface): Promise<QueuedPrompt | und
     return undefined
   }
   const working = await read($, askedAbout)
-  return (await read($, queue)).prompts.find(prompt => prompt.id === working)
+  return (await heldQueue($)).prompts.find(prompt => prompt.id === working)
 }
 
 /** What the agent is told about a message the person sent: it is on no card, and the agent puts it on the queue only
@@ -952,7 +968,7 @@ export async function finishPlan($: EngineInterface): Promise<void> {
 
 async function copyPlanOntoWorkingPrompt($: EngineInterface): Promise<void> {
   const working = await read($, askedAbout)
-  if (!(await read($, queue)).prompts.some(prompt => prompt.id === working)) {
+  if (!(await heldQueue($)).prompts.some(prompt => prompt.id === working)) {
     return
   }
   await changeQueue($, 'set_steps', { prompt: working, steps: await read($, plan) })
@@ -996,7 +1012,7 @@ export async function takeAwaitedStep($: EngineInterface, text: string, attachme
     return false
   }
   const isAwaited = isTaskAwaited(awaited, await read($, notice), await isQueueOn($))
-  const prompt = (await read($, queue)).prompts.find(held => held.id === awaited)
+  const prompt = (await heldQueue($)).prompts.find(held => held.id === awaited)
   await update($, stepAwaitedBy, () => '')
   await update($, notice, said => (said === EMPTY_TASK_NOTICE ? '' : said))
   if (!isAwaited || prompt === undefined) {
@@ -1035,7 +1051,7 @@ async function changeStepsBy($: EngineInterface, prompt: QueuedPrompt, operation
   if (!(await changeQueue($, operation, { prompt: prompt.id, ...args }))) {
     return
   }
-  const changed = (await read($, queue)).prompts.find(held => held.id === prompt.id)
+  const changed = (await heldQueue($)).prompts.find(held => held.id === prompt.id)
   if (prompt.id === (await read($, askedAbout))) {
     await update($, plan, () => changed?.steps ?? [])
   }
@@ -1065,7 +1081,7 @@ async function tellRobotOfSteps($: EngineInterface, card: QueuedPrompt): Promise
 export async function toggleAgentQueue($: EngineInterface, place: number): Promise<void> {
   const isOpening = !(await read($, expandedAgents)).includes(place)
   await update($, expandedAgents, () => (isOpening ? [place] : []))
-  const robot = robotsOf((await read($, queue)).prompts, await read($, tasks))[place]
+  const robot = robotsOf((await heldQueue($)).prompts, await read($, tasks))[place]
   const agentId = robot ? (await read($, robotAgents))[agentNameOf(robot, place)] : undefined
   if (agentId === undefined) {
     return
@@ -1109,7 +1125,7 @@ export async function sendNext($: EngineInterface): Promise<void> {
  * is given its robot on the queue; robots already on the queue keep their names and cards. The person's interruptions
  * are left out, as this chat decides where each one goes. */
 export async function groupIntoTasks($: EngineInterface): Promise<void> {
-  const queued = new PromptQueue((await read($, queue)).prompts.filter(prompt => !prompt.is_done && !prompt.robot && !prompt.text.startsWith(INTERRUPTION_MARK)))
+  const queued = new PromptQueue((await heldQueue($)).prompts.filter(prompt => !prompt.is_done && !prompt.robot && !prompt.text.startsWith(INTERRUPTION_MARK)))
   if (queued.isEmpty) {
     return
   }
@@ -1132,7 +1148,7 @@ export async function groupIntoTasks($: EngineInterface): Promise<void> {
 /** Each grouped task becomes a robot with a name no robot on the queue has, and each of its cards is given to it;
  * every robot's queue then closes, so the robots show as a plain list until one is pressed. */
 async function assignRobots($: EngineInterface, grouped: SubAgentTask[]): Promise<void> {
-  const goals = (await read($, queue)).prompts
+  const goals = (await heldQueue($)).prompts
   const names = freeRobotNames(goals, grouped.length)
   const named = grouped.map((task, place) => ({ ...task, name: names[place]! }))
   for (const robot of named) {
@@ -1168,7 +1184,7 @@ export function agentNameOf(task: SubAgentTask, place: number): string {
  * so cards that come onto the queue later, such as a handoff's steps for this chat, never gain a robot nobody gave them.
  */
 export async function sendTasksToSubAgents($: EngineInterface): Promise<void> {
-  const held = (await read($, queue)).prompts
+  const held = (await heldQueue($)).prompts
   const sent = await read($, sentCards)
   const handed: { robot: string; card: QueuedPrompt }[] = []
   for (const [place, task] of robotsOf(held.filter(prompt => !prompt.is_done), await read($, tasks)).entries()) {
@@ -1285,7 +1301,7 @@ export async function followRobotMessage($: EngineInterface, call: Record<string
 /** The card words this chat gave a robot name, when it is a card on the queue, as the card that robot was handed. */
 async function noteCardHanded($: EngineInterface, robot: string, words: string): Promise<void> {
   const card = CARD_OF_PROMPT.exec(words)?.[1]
-  if (card !== undefined && (await read($, queue)).prompts.some(prompt => prompt.id === card)) {
+  if (card !== undefined && (await heldQueue($)).prompts.some(prompt => prompt.id === card)) {
     await update($, sentCards, cards => ({ ...cards, [robot]: card }))
   }
 }
@@ -1293,7 +1309,7 @@ async function noteCardHanded($: EngineInterface, robot: string, words: string):
 /** The robot on the queue a sub-agent is started for: the robot of the card its prompt names, else the robot whose
  * name its description starts with. */
 async function robotOfSpawn($: EngineInterface, spawn: AgentSpawnInput): Promise<string | undefined> {
-  const goals = (await read($, queue)).prompts
+  const goals = (await heldQueue($)).prompts
   const card = CARD_OF_PROMPT.exec(spawn.prompt)?.[1]
   const cardRobot = goals.find(goal => goal.id === card)?.robot
   if (cardRobot) {
@@ -1412,7 +1428,7 @@ export async function followQueueAnswer($: EngineInterface, ran: unknown): Promi
   if (!answered) {
     return
   }
-  const held = await read($, queue)
+  const held = await heldQueue($)
   if (held.chat !== '' && answered.chat !== held.chat) {
     return
   }
@@ -1421,8 +1437,8 @@ export async function followQueueAnswer($: EngineInterface, ran: unknown): Promi
 
 function parseQueueAnswer(text: string): QueueJson | undefined {
   try {
-    const parsed = JSON.parse(text) as Partial<QueueJson>
-    return typeof parsed.chat === 'string' && Array.isArray(parsed.prompts) ? (parsed as QueueJson) : undefined
+    const parsed: unknown = JSON.parse(text)
+    return isQueue(parsed) ? parsed : undefined
   } catch (thrown) {
     if (thrown instanceof SyntaxError) {
       return undefined

@@ -102,6 +102,7 @@ from harness.installation.install_target import InstallTarget
 from harness.installation.files import Skill
 from harness.installation.home_path import HomePath
 from harness.installation.install_diagnostics import InstallDiagnosis, InstallDiagnostics
+from harness.installation.install_mark import InstallMark
 from harness.installation.install_lock import InstallLock
 from harness.installation.install_record import InstallRecord
 from harness.installation.installer import SERVER_CHANNELS, InstallChannels, InstallRun
@@ -642,13 +643,13 @@ with description("an agent toolset") as self:
                     expect(text).to(contain("--self"))
                     expect(InstalledTree(self.tree).skill_path("install")).to(equal(None))
 
-                with it("should write a clean slash command with a shell invoke tail"):
+                with it("should write a clean slash command that runs the clean script with the Python that installed it"):
                     path = InstalledTree(self.tree).command_path("clean")
                     expect(path is not None).to(equal(True))
                     text = path.read_text(encoding="utf-8")
+                    script = HomePath(_REPO_ROOT / "scripts" / "clean.py")
                     expect(text).to(contain("Shell tool"))
-                    expect(text).to(contain(f"{Path(sys.executable).as_posix()} -c"))
-                    expect(text).to(contain(".clean()"))
+                    expect(text).to(contain(f"{Path(sys.executable).as_posix()} {script.shell_argument}"))
 
                 with it("should run the install script with the Python that installed it, not whatever python is first on PATH"):
                     text = InstalledTree(self.tree).command_path("install").read_text(encoding="utf-8")
@@ -948,16 +949,16 @@ with description("a practice guidance class") as self:
                 with it("should load in every session, with no paths"):
                     expect(self.text).not_to(contain("paths:"))
 
-                with it("should keep the rule's description and body"):
-                    expect(self.text).to(equal('---\ndescription: "Coding rules"\n---\n\nKeep seams small.\n'))
+                with it("should keep the rule's description and body, then the installer's mark"):
+                    expect(self.text).to(equal(InstallMark.on('---\ndescription: "Coding rules"\n---\n\nKeep seams small.\n')))
 
             with context("installed for Cursor"):
-                with it("should keep the source front matter as an .mdc rule"):
+                with it("should keep the source front matter as an .mdc rule, then the installer's mark"):
                     from harness.installation.files import CommandInstallation, RulesInstallation, SkillInstallation
 
                     RulesInstallation.into(InstallTarget(IdeLayout("Cursor"), self.tree), RepositoryToolsets(_REPO_ROOT)).write_standing_rule(self.source)
                     text = (self.tree / "rules" / "coding.mdc").read_text(encoding="utf-8")
-                    expect(text).to(equal(self.source.read_text(encoding="utf-8")))
+                    expect(text).to(equal(InstallMark.on(self.source.read_text(encoding="utf-8"))))
 
         with it("should not append a YAML CLI invoke fence to the skill body"):
             skill = InstalledTree(self.tree).skill_path("sample-tool").read_text(encoding="utf-8")

@@ -49,7 +49,7 @@ class ClaudeDesignScreenMissing(LookupError):
         self.page = page
 
 
-class ClaudeDesignUxMap(UxMap):
+class ClaudeDesignUxMap(UxMap):  # id:cl-l3k0dg
     """Screen boards: each prototype screen on its own canvas page, as a plain frame (not a full-window page), so the
     editor stays around it. A board takes its screen's own size when the screen states one, such as a story screen's
     phone size; otherwise a desktop size (*width* by *height*). The story explorer keeps the ``screens`` page."""
@@ -67,7 +67,11 @@ class ClaudeDesignUxMap(UxMap):
         """The canvas of this map's screens: one prototype page for each screen, the HTML mockup of that screen, and
         canvas.json placing each on a canvas page of its own, in screen order."""
         canvas = DesignCanvas(self.scope or self.name)
-        document = JsonUxMap.create().copy_of(self).document()
+        written = JsonUxMap.create().copy_of(self)
+        # Every page names the other screens, so each is given its identity once, before any page is written, and
+        # every page knows it by the same one.
+        written.mint_identities()
+        document = written.document()
         for index, screen in enumerate(self.screens):
             name = self._page_name(screen)
             canvas.add_page(self.page_of(name), screen.name)
@@ -80,10 +84,11 @@ class ClaudeDesignUxMap(UxMap):
 
     def _prototype_page(self, document: Dict[str, Any], index: int) -> str:
         """The HTML mockup of the screen at index: the map's own fields, transitions, content types and navigation, the
-        screen whole and first, so the page opens on it, and every other screen by its name alone, so each link the
-        screen makes to another reads back."""
+        screen whole and first, so the page opens on it, and every other screen by its identity and name alone, so each
+        link the screen makes to another reads back."""
         screens = document["screens"]
-        named = [{"name": other["name"], "slug": other["slug"]} for place, other in enumerate(screens) if place != index]
+        named = [{"identity": other["identity"], "name": other["name"], "slug": other["slug"]}
+                 for place, other in enumerate(screens) if place != index]
         return HtmlUxMap.from_document({**document, "screens": [screens[index], *named]}).save()
 
     def parse(self, text: TextOrData, file: str = "") -> UxMap:
@@ -141,10 +146,16 @@ class ClaudeDesignUxMap(UxMap):
         found: List[str] = []
         for screen in self.screens:
             if screen.prototype:
-                name = f"{self.folder}/{Path(screen.prototype).name}"
+                name = self.artboard_of(screen)
                 if name not in found:
                     found.append(name)
         return found
+
+    def artboard_of(self, screen: Screen) -> str:
+        """The artboard of screen's prototype on the canvas: the whole path its ``prototype`` fact writes, in the screens
+        folder (a prototype named without the folder is in it)."""
+        prototype = screen.prototype
+        return prototype if prototype.startswith(f"{self.folder}/") else f"{self.folder}/{prototype}"
 
     def names(self, files: Iterable[str] = ()) -> List[str]:
         """The prototypes the screens name, then any other screen artboard already in the folder (*files*)."""

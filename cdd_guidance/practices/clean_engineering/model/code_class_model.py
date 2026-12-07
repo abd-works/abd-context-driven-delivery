@@ -7,7 +7,7 @@ import re
 from functools import cached_property
 from typing import List, Optional
 
-from cdd_guidance.practices.clean_engineering.model.concepts import ConceptComments
+from cdd_guidance.practices.clean_engineering.model.concepts import ConceptComments, place_of
 from cdd_guidance.practices.clean_engineering.model.base_class_model import (
     CleanEngineeringModel,
     Module,
@@ -30,7 +30,7 @@ from cdd_guidance.practices.source_code.identity_comment import IdentityComment
 from harness.guidance.practice_formats import Written
 
 
-class CodeProperty(Property):
+class CodeProperty(Property):  # id:cl-co5kjs
     """A property as one language writes it."""
 
     language: CodeLanguage
@@ -50,7 +50,7 @@ class CodeProperty(Property):
 _NOTE_DASH = " — "
 
 
-class CodeOperation(Operation):
+class CodeOperation(Operation):  # id:cl-gr6zh9
     """An operation as one language writes it. A brace-language parser gives it the statements inside its braces, and
     it measures them itself once its class holds it, so it reads its own class, body, and parameters."""
 
@@ -152,7 +152,7 @@ class CodeOperation(Operation):
         return self.name == operation_name or (operation_name in CONSTRUCTOR_NAMES and self.is_constructor_of(oclass))
 
 
-class CodeClass(OoadClass):
+class CodeClass(OoadClass):  # id:cl-wmop90
     """A class as one language writes it: its doc comment, its declaration, its constructor, and its close. Only a
     class read from code is one, so only it declares the measures of its code, which its source facts fill when they
     load; a class read from a markdown model document has none of them."""
@@ -279,13 +279,13 @@ class CodeClass(OoadClass):
         return bool(constructor.parameters) and all(parameter.name.strip() == "..." for parameter in constructor.parameters)
 
 
-class CodeModule(Module):
+class CodeModule(Module):  # id:cl-mmed5i
     """A module as one language reads and writes it: its classes and nested modules are that language's."""
 
     class_type: type = CodeClass
 
 
-class CodeCleanEngineeringModel(CleanEngineeringModel):
+class CodeCleanEngineeringModel(CleanEngineeringModel):  # id:cl-0v245i
     """A class model written as code. Python, TypeScript, and JavaScript parts spell their own lines."""
 
     language: CodeLanguage
@@ -405,13 +405,13 @@ class CodeCleanEngineeringModel(CleanEngineeringModel):
         if not contract and (constructor is not None or oclass.properties):
             groups.append(oclass.constructor_lines(constructor, self._constructor_body(oclass, constructor, kept)))
         # The operations name their concepts afresh, as the properties above them do: a reader takes each part apart.
-        concept = None
+        place = (None, False)
         for operation in oclass.operations:
             if operation is constructor or (contract and operation.name.startswith("_")):
                 continue
             previous = kept.operation_body(oclass.name, operation.name)
-            above = comments.above(operation.concept) if operation.concept not in (None, concept) else []
-            concept = operation.concept or concept
+            above = comments.above(operation.concept) if place_of(operation) != place else []
+            place = place_of(operation)
             groups.append(above + self.render_operation(oclass, operation, previous))
         return groups
 
@@ -515,6 +515,6 @@ class CodeCleanEngineeringModel(CleanEngineeringModel):
         return [f"{indent}{line}" for line in notes + calls if line]
 
 
-class BraceCleanEngineeringModel(CFamilyParse, CodeCleanEngineeringModel):
+class BraceCleanEngineeringModel(CFamilyParse, CodeCleanEngineeringModel):  # id:cl-iyic76
     """A class model written in a brace language: TypeScript or JavaScript. Each reads its own text through
     the brace-language reading it shares."""

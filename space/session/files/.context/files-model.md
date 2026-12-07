@@ -6,7 +6,7 @@ The files a session works with, as its pages list, read, show, and comment on th
 - **Seam (terms):** SessionFiles, FileManager, FileEntry, FileText, PathOutsideRootsError, SessionFile, FileTooLongToShowError, FileComments, Comment, FileComment, SubjectComment, CommentSubject, SessionExplorer
 - **Dependencies (one-way):** harness/agent_tools, harness/installation, harness/mcp, harness/chat, harness/graph, harness/markdown, harness/git
 
-## SessionExplorer
+## SessionExplorer <!-- id:cl-tngttl -->
 
 Mixed into *Session*: the published graph tools a page browsing the session's files calls, each reading the session's graph itself.
 
@@ -22,7 +22,7 @@ Mixed into *Session*: the published graph tools a page browsing the session's fi
 + graph_members(): list[NodeSource]
 	-> Graph.source_members
 
-## FileManager
+## FileManager <!-- id:cl-5emu54 -->
 
 List and read the files under a session's roots, the folders its practices work in, named from its workpath. Moved here from tools/file_manager.
 
@@ -51,7 +51,7 @@ List and read the files under a session's roots, the folders its practices work 
 ---<<annotated with>>--> Mcp
 ---<<annotated with>>--> NoSessionLog
 
-## FileEntry
+## FileEntry <!-- id:cl-zwbr6e -->
 
 One file something declares, such as a fidelity's output, as a path from the project, and whether it is there yet.
 
@@ -61,7 +61,7 @@ One file something declares, such as a fidelity's output, as a path from the pro
 + exists: bool
 ----
 
-## FileText
+## FileText <!-- id:cl-catv2n -->
 
 The text of one file, with its path from the workpath; no text for a file that is not there, which `exists` tells from a file that is there and empty.
 
@@ -73,7 +73,7 @@ The text of one file, with its path from the workpath; no text for a file that i
 + exists: bool
 ----
 
-## VersionControlPathRefused : PermissionError
+## VersionControlPathRefused : PermissionError <!-- id:cl-3secr1 -->
 
 A read or write aimed inside a repository's .git folder, which holds git's own record: a hook written there runs on the person's next commit; or a delete of a folder holding one, such as a nested repository's.
 
@@ -82,7 +82,7 @@ A read or write aimed inside a repository's .git folder, which holds git's own r
 + path: str
 ----
 
-## FileChangedSinceReadError : RuntimeError
+## FileChangedSinceReadError : RuntimeError <!-- id:cl-ga86qm -->
 
 A write of a file that is no longer the version its caller read: changed, made or deleted on disk since, so saving would lose that change unseen.
 
@@ -93,7 +93,7 @@ A write of a file that is no longer the version its caller read: changed, made o
 + on_disk: str
 ----
 
-## FileDeletion
+## FileDeletion <!-- id:cl-ogi0pp -->
 
 The delete of one file, folder or link a person chose in the Files app's file menu (`session.delete_file`, through SessionFiles): a link is removed and what it points to kept; a folder goes with every file in it only once every path it holds was checked, never through a link, so a refused delete deletes nothing.
 
@@ -107,7 +107,7 @@ The delete of one file, folder or link a person chose in the Files app's file me
 ---<<raises>>--> ReadOnlyDeleteRefused
 ---<<raises>>--> FolderPartlyDeleted
 
-## ReadOnlyDeleteRefused : PermissionError
+## ReadOnlyDeleteRefused : PermissionError <!-- id:cl-tgq503 -->
 
 A delete of a read-only file, or of a folder holding one, which Windows would stop half-way on. Nothing is deleted.
 
@@ -116,7 +116,7 @@ A delete of a read-only file, or of a folder holding one, which Windows would st
 + path: str
 ----
 
-## FolderPartlyDeleted : OSError
+## FolderPartlyDeleted : OSError <!-- id:cl-36ic6l -->
 
 A folder's delete the file system stopped part of the way after every check passed, such as on a file another program holds open: it says part is gone.
 
@@ -125,7 +125,7 @@ A folder's delete the file system stopped part of the way after every check pass
 + path: str
 ----
 
-## PathOutsideRootsError : ValueError
+## PathOutsideRootsError : ValueError <!-- id:cl-horid5 -->
 
 A path outside every root of the session, which a page may name but never reach.
 
@@ -133,7 +133,7 @@ A path outside every root of the session, which a page may name but never reach.
 ------
 ----
 
-## FileTooLongToShowError : ValueError
+## FileTooLongToShowError : ValueError <!-- id:cl-iq4wty -->
 
 The viewer asked for a file longer than it shows, `VIEWER_SHOWS_LINES` (30,000) lines: drawing it would freeze the page.
 
@@ -144,9 +144,9 @@ The viewer asked for a file longer than it shows, `VIEWER_SHOWS_LINES` (30,000) 
 + shown: int
 ----
 
-## FileComments
+## FileComments <!-- id:cl-knuqt0 -->
 
-A session's comments, kept in its work folder's `file-comments.json` so they stay when a page reloads, and sent to a chat for the agent to act on. A comment is on lines of a file (the Files app) or on a subject that is not lines of a file (the board's violations and tickets); both kinds are kept, sent, edited and cleared by the same operations, by their anchor.
+A session's comments, kept in its work folder's `file-comments.json` so they stay when a page reloads, and sent to a chat for the agent to act on. A comment is on lines of a file (the Files app) or on a subject that is not lines of a file (the board's violations and tickets); both kinds are kept, sent, edited and cleared by the same operations, by their anchor. Each change holds `file-comments.json` from its read to its write (`JsonFile.held`), since the board, the Files app and an agent's fix change one session's comments from several processes at once.
 
 + FileComments(session: Session)
 + load(session: str, call: ToolCall): FileComments
@@ -176,16 +176,17 @@ A session's comments, kept in its work folder's `file-comments.json` so they sta
 + remove(anchor: str): FileComments
 	---<<raises>>--> FileCommentNotFoundError
 + send(anchor: str, chat: str): FileComments
-	// queued as a fill in the chat's prompt, naming the session; a chat that is not connected refuses it and the comment stays not sent
+	// queued as a fill in the chat's prompt, naming the session; a chat that is not connected refuses it and the comment stays not sent; a comment on lines its file no longer holds is refused before anything is queued
 	-> Chat.mailbox
 	---<<raises>>--> ChatNotConnectedError
+	---<<raises>>--> FileCommentNoLongerOnItsLinesError
 + fix(path: str, chat: str, rule: str = "", cross_file: bool = False): FileComments
 + send_open(chat: str): FileComments
 	// every comment not sent, on files and on subjects alike, in one message
 + clear_processed(): FileComments
 	// deletes the comments the chat has worked on
 
-## Comment
+## Comment <!-- id:cl-3xcdog -->
 
 What every comment holds, whatever it is on: its words, and the chat and message it was sent in once it is sent. Its state is read from the chat's message, never kept twice.
 
@@ -210,7 +211,7 @@ What every comment holds, whatever it is on: its words, and the chat and message
 + sent_in(sending: CommentSending): FileComment | SubjectComment
 	// abstract
 
-## FileComment : Comment
+## FileComment : Comment <!-- id:cl-13u246 -->
 
 One comment on a range of a file, with the text the range held when it was written, and the whole file's text when it was sent.
 
@@ -223,20 +224,23 @@ One comment on a range of a file, with the text the range held when it was writt
 + prompt: str
 	// the file and lines with the comment, then each line marked >
 ----
++ found_in(file: FileText): FileComment | None
+	// on the lines of the file as it reads now that hold what the comment was written on, moved with them when lines were added or removed above it; none once the file is gone or holds that text nowhere
+	-> Range.found_in
 
-## CommentSubject
+## CommentSubject <!-- id:cl-z36lu0 -->
 
 Something a person comments on that is not lines of a file, such as a violation in a validation report or a ticket on the board. The object it names writes it, since only that object knows its own context.
 
 + CommentSubject(anchor: str, about: str)
 ------
 + anchor: str
-	// data field: such as ticket checkout-flow, or stories-story-map violation verb-noun-format at .context/story-map.md:6
+	// data field: such as ticket checkout-flow, or stories-story-map violation verb-noun-format on node-1: Name the story with a verb
 + about: str
 	// data field: what the chat is told the subject is, a line at a time
 ----
 
-## SubjectComment : Comment
+## SubjectComment : Comment <!-- id:cl-b61ifd -->
 
 One comment on a subject, with the words that say what the subject is as they read when the comment was written.
 

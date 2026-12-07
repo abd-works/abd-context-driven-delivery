@@ -9,7 +9,6 @@ from pathlib import Path
 from typing import Callable, Optional
 
 
-from harness.graph.same_nodes import same_node
 from harness.graph.skipped_folders import scanned_files
 
 from cdd_guidance.practices.stories.model.code_story_map import CodeStoryMap
@@ -21,7 +20,7 @@ from cdd_guidance.practices.stories.model.story_map_files import (
     path_from,
     preferred_maps,
 )
-from cdd_guidance.practices.stories.model.story_map import NOT_ON_STORY_MAP, Epic, StoryMap, StoryNode
+from cdd_guidance.practices.stories.model.story_map import NOT_ON_STORY_MAP, Epic, StoryMap, StoryNode, same_story
 from cdd_guidance.practices.stories.model.story_recording import StorySource, StorySources
 
 # A story test names its story map: `# Map: ../../.context/story-map.md#story` or `Map: .context/story-map.md.`
@@ -115,8 +114,8 @@ class ProjectStoryFiles:
         return merged
 
     def _take_stories_only_code_holds(self, merged: StoryMap, tests: list[Path]) -> None:
-        """Each story the story tests in code hold that merged has no story for, carrying its identity or, when either
-        carries none, of its name (``same_node``), under the epics of merged its test's folders name, each epic added
+        """Each story the story tests in code hold that merged has no story for, carrying its identity or one of its scenarios' (``same_story``),
+        never its name, under the epics of merged its test's folders name, each epic added
         where merged has none of that name; a story's own folder, which the code map reads as an epic of the story's
         name, is not one. When merged was read from a story map,
         the story is marked as not on it, so the rule scenarios-name-a-story-on-the-map reports its story test: a
@@ -124,7 +123,7 @@ class ProjectStoryFiles:
         held = merged.descendants.stories()
         from_a_map = bool(held)
         for story in self._story_map_of_code_unheard(tests).descendants.stories():
-            if not any(same_node(own, story) for own in held):
+            if not any(same_story(own, story) for own in held):
                 self._epic_along(merged, story).stories.append(story)
                 if from_a_map:
                     story.set_fact(NOT_ON_STORY_MAP, True)

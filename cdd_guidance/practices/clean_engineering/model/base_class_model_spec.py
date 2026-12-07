@@ -27,6 +27,22 @@ from cdd_guidance.practices.clean_engineering.model.field_types import Relations
 from cdd_guidance.practices.source_code import CallGraph, CallGraphEntry, parse_arrow_line
 
 
+
+def _model_of(*classes: OoadClass) -> CleanEngineeringModel:
+    """A model of one module, checkout, holding classes."""
+    model = CleanEngineeringModel(name="checkout", sequential_order=1)
+    module = Module(name="checkout", sequential_order=1)
+    module.classes.extend(classes)
+    model.modules.append(module)
+    return model
+
+
+def _model_holding(*classes: OoadClass, identity: str = "") -> tuple:
+    """A model of one module holding classes, the first carrying identity, and that first class."""
+    classes[0].identity = identity
+    return _model_of(*classes), classes[0]
+
+
 with description("Property"):
     with context("constructed with name and type"):
         with before.each:
@@ -333,6 +349,16 @@ with description("CleanEngineeringModel"):
         with it("should update the existing class in place"):
             expect(self.model.every_class()[0].intent).to(equal("new intent"))
 
+    with context("translate_from a source that renamed a class carrying its identity to the name another class has"):
+        with before.each:
+            self.model, self.kept = _model_holding(OoadClass(name="Cart", sequential_order=1), OoadClass(name="Basket", sequential_order=2), identity="cl-c4rt01")
+            renamed = OoadClass(name="Basket", sequential_order=1)
+            renamed.identity = "cl-c4rt01"
+            self.model.translate_from(_model_of(renamed))
+
+        with it("should keep the class that carries the identity, under its new name, not the class of that name"):
+            expect((self.model.every_class()[0] is self.kept, self.kept.name)).to(equal((True, "Basket")))
+
 
 with description("interface naming"):
     with context("Fake / Isolated / Production prefixes"):
@@ -391,6 +417,27 @@ with description("a clean engineering model on a graph"):
         expect(participants).to(contain(("orders", "Order"), ("Order", "place")))
         expect(belongs).to(contain(("Order", "orders"), ("place", "Order")))
 
+
+with description("a clean engineering model on a graph not read from a working copy, whose words name other classes"):
+    # Requirement 8b: a node links to another only through an explicit link, never because its words name it.
+    with before.all:
+        self.graph = Graph()
+        model = CleanEngineeringModel("orders", graph=self.graph)
+        module = Module("orders", 0)
+        model.modules.append(module)
+        customer, order = OoadClass("Customer", 0), OoadClass("Order", 1)
+        order.collaborators = ["Customer"]
+        order.properties.append(Property(name="owner", type_hint="Customer"))
+        notify = Operation("notify")
+        notify.callees = ["Customer.notify"]
+        customer.operations.append(Operation("notify"))
+        order.operations.append(notify)
+        module.classes.extend([customer, order])
+        self.edges = self.graph.practices.named("clean_engineering").reading.in_graph.edge_index
+
+    with it("should record no type, dependency or call between them by the names their hints and calls write"):
+        kinds = ("hasType", "dependsOn", "invokes")
+        expect([(edge.kind, edge.parent.name, edge.child.name) for kind in kinds for edge in self.edges.of(kind)]).to(equal([]))
 
 with description("call graph lines"):
     with it("should parse outbound and return arrows"):

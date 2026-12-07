@@ -59,7 +59,7 @@ class SessionNotFoundError(LookupError):
         self.session = session
 
 
-class MainStaysOpenError(ValueError):
+class MainStaysOpenError(ValueError):  # id:cl-1qmxhg
     """Raised when a tool would close main, the default session, which stays open on the board, or a board tool would
     archive, delete, or shelve it, or edit its text or tags, which the board keeps for no ticket's work. It names what
     was asked of main."""
@@ -87,7 +87,7 @@ class UnknownPracticeError(ValueError):
 
 
 @hosted_only
-class SessionFileTools:
+class SessionFileTools:  # id:cl-8jhyft
     """The tools that list, read, and write a session's files, and put a file into a chat's context: each asks the
     session's *SessionFiles*, the part that owns its files."""
 
@@ -168,7 +168,7 @@ class SessionFileTools:
 
 
 @hosted_only
-class SessionGuidanceTools:
+class SessionGuidanceTools:  # id:cl-aitsjv
     """The tools that read and change a session's guidance selection, which the session holds (*GuidanceSelection*)."""
 
     guidance: GuidanceSelection
@@ -228,7 +228,7 @@ class SessionTestTierTools:
 
 
 @hosted_only
-class SessionLogTools:
+class SessionLogTools:  # id:cl-yhoui7
     """The tools that mark and read a session's log loops, add notes to it, and hand its work on: each asks the
     session's *SessionLog* or its *Handoffs*."""
 
@@ -331,7 +331,7 @@ class SessionLogTools:
 
 
 @hosted_only
-class SessionDecisionTools:
+class SessionDecisionTools:  # id:cl-ml6f31
     """The tools that list and write a session's Context Decision Records, which its *DecisionRecords* keep."""
 
     decision_records: DecisionRecords
@@ -389,7 +389,7 @@ class SessionDecisionTools:
 @identity("session_file")
 @language_adapter(language="typescript")
 @agent_toolset
-class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTestTierTools, SessionLogTools, SessionDecisionTools):
+class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTestTierTools, SessionLogTools, SessionDecisionTools):  # id:cl-nr9rud
     """One named piece of work in a project. Its record, the session.json the board reads, is kept on main in
     ``.sessions/{name}/`` (``record_folder``); everything else it writes goes to its work folder, the same folder in its
     ticket's worktree when it has one (``work_folder``). It holds where it works, the practices it
@@ -481,13 +481,31 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
 
     def _chosen_workpath(self, checkout: Path) -> Path:
         """A workpath a person chose by hand in its session.json, in checkout, while that folder is there; else checkout.
-        A chosen workpath that lies in another checkout of the repository names the same folder in this one."""
+        A chosen workpath that lies in another checkout of the repository, or in another copy of it that keeps this
+        session's record too, names the same folder in this one; one no folder can be is not chosen."""
         stored = str(self.record.fields.workpath or "").strip()
-        chosen = self._sessions.worktrees.in_checkout(checkout, checkout / stored) if stored else None
+        try:
+            chosen = self._in_this_copy(checkout, self._sessions.worktrees.in_checkout(checkout, checkout / stored)) if stored else None
+            is_folder = chosen is not None and chosen.is_dir()
+        except (OSError, ValueError):  # a saved workpath no folder can be, such as one with a null character
+            return checkout
         # WHY: older switches saved the checkout itself, or a worktree since removed, as the workpath; neither was chosen.
-        if chosen is not None and chosen.is_dir() and chosen not in (self._sessions.root, self.repo.main_clone.root, checkout):
+        if is_folder and chosen not in (self._sessions.root, self.repo.main_clone.root, checkout):
             return chosen
         return checkout
+
+    def _in_this_copy(self, checkout: Path, chosen: Path) -> Path:
+        """chosen, when it lies outside checkout in another copy of the repository, at the same place from checkout's
+        top; else chosen as it is. Another copy is a checkout (a folder holding ``.git``) whose sessions keep this
+        session's record too, as a clone's do once ``.sessions`` is copied into it; an older save wrote the first
+        copy's folders absolute, and a clone works in its own (ryder-02). A folder outside every copy, such as a work
+        folder a person chose outside the repository, stays as it is."""
+        if chosen.is_relative_to(checkout):
+            return chosen
+        top = next((folder for folder in (chosen, *chosen.parents) if (folder / ".git").exists()), None)
+        if top is None or not (top / SESSIONS_FOLDER / self.name).is_dir():
+            return chosen
+        return checkout / chosen.relative_to(top)
 
     @property
     def sessions(self) -> Sessions:
