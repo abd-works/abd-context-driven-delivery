@@ -15,13 +15,17 @@ for name,path in files:
         for blk in re.split(r'(?m)^(?=#### Scenario)',sec)[1:]:
             scname=plain(blk.splitlines()[0].split(':',1)[1])
             steps=[{'kind':m.group(1),'text':plain(m.group(2))} for m in re.finditer(r'(?m)^\s*\*(Given|When|Then|And|But)\*\s+(.+?)\s*$',blk)]
-            ex=re.search(r'##### Examples\s*\n\s*\|(.+)\|\s*\n\|[- |]+\|\s*\n\|(.+?)\|',blk)
-            if ex:
-                heads=[h.strip() for h in ex.group(1).split('|')]; vals=[v.strip() for v in plain(ex.group(2)).split('|') if v.strip()]
-                for st in steps:
-                    for h,v in zip(heads,vals): st['text']=st['text'].replace('${'+h+'}',v)
-                scname_shown=scname+' ('+vals[0]+')'
-            scs.append({'name':scname,'steps':steps})
+            ex=re.search(r'##### Examples\s*\n\s*\|(.+)\|\s*\n\|[- |]+\|\s*\n((?:\|.+\n?)+)',blk)
+            if not ex:
+                scs.append({'name':scname,'label':scname,'example':-1,'steps':steps}); continue
+            # an outline: one entry for each example, its steps written with that example's values
+            heads=[plain(h).strip() for h in ex.group(1).split('|')]
+            for k,line in enumerate(l for l in ex.group(2).splitlines() if l.startswith('|')):
+                vals=[v.strip().strip('`') for v in plain(line).split('|')[1:-1]]
+                these=[dict(t) for t in steps]
+                for t in these:
+                    for h,v in zip(heads,vals): t['text']=t['text'].replace('${'+h+'}',v)
+                scs.append({'name':scname,'label':scname+' · '+' → '.join(vals[:2]),'example':k,'steps':these})
         stories.append({'name':sname,'scenarios':scs})
     epics.append({'name':name,'stories':stories})
 data=json.dumps(epics,ensure_ascii=False)
@@ -62,7 +66,7 @@ button{{font:inherit;cursor:pointer}}
 <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column">
 <div style="padding: 6px 12px; border-bottom: 1px solid #2A2A2A; color: #9B9BA8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{{{stepLine}}}}</div>
 <div style="flex-grow: 1; min-height: 0">
-<dc-import name="GuidancePage" story="{{{{story}}}}" scenario="{{{{scenario}}}}" step="{{{{step}}}}" acted="{{{{acted}}}}" hint-size="100%,100%"></dc-import>
+<dc-import name="GuidancePage" story="{{{{story}}}}" scenario="{{{{scenario}}}}" example="{{{{example}}}}" step="{{{{step}}}}" acted="{{{{acted}}}}" hint-size="100%,100%"></dc-import>
 </div>
 </div>
 </div>
@@ -96,7 +100,7 @@ class Component extends DCLogic {{
         const open = ei === s.epic && si === s.story;
         st.scenarios.forEach((c, ci) => {{
           const on = open && ci === s.scenario;
-          rows.push({{ label: (on ? '▾ ' : '▸ ') + c.name, pick: () => this.setState({{ epic: ei, story: si, scenario: ci, step: 0 }}), style: base + 'padding: 3px 6px 3px 16px; color: ' + (on ? '#E5531A' : '#C8C8D0') + ';' + (on ? ' font-weight: 600;' : '') }});
+          rows.push({{ label: (on ? '▾ ' : '▸ ') + c.label, pick: () => this.setState({{ epic: ei, story: si, scenario: ci, step: 0 }}), style: base + 'padding: 3px 6px 3px 16px; color: ' + (on ? '#E5531A' : '#C8C8D0') + ';' + (on ? ' font-weight: 600;' : '') }});
           if (on) c.steps.forEach((t, ti) => rows.push({{
             label: t.kind + ' ' + t.text,
             pick: () => this.setState({{ step: ti }}),
@@ -113,9 +117,10 @@ class Component extends DCLogic {{
       rows,
       story: story.name,
       scenario: scenario.name,
+      example: scenario.example,
       step: step.kind + ' ' + step.text,
       acted: when >= 0 && s.step >= when,
-      stepLine: story.name + ' › ' + scenario.name + ' › ' + step.kind + ' ' + step.text,
+      stepLine: story.name + ' › ' + scenario.label + ' › ' + step.kind + ' ' + step.text,
       where: (s.step + 1) + ' of ' + scenario.steps.length,
       back: () => this.go(-1),
       next: () => this.go(1),

@@ -43,7 +43,7 @@ One UI as a pane of the page: its kind, its title, the app that houses it, wheth
 ------
 + << association >> layout: PaneLayout
 + kind: str
-	// kanban, story-ui, file-explorer, content-viewer, knowledge-graph or story-explorer
+	// kanban, story-ui, file-explorer, content-viewer, knowledge-graph, story-explorer or mockup (the design canvas's screens)
 + title: str
 + app: str
 + practices: list[str]

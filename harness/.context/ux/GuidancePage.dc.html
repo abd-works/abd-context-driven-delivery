@@ -101,15 +101,26 @@ button{font:inherit;cursor:pointer}
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"story":{"editor":null},"scenario":{"editor":null},"step":{"editor":null},"acted":{"editor":null},"go":{"editor":null},"$preview":{"width":1600,"height":900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"story":{"editor":null},"scenario":{"editor":null},"example":{"editor":null},"step":{"editor":null},"acted":{"editor":null},"go":{"editor":null},"$preview":{"width":1600,"height":900}}'>
 // How the page plays each scenario of the pane stories: `given` sets what the Givens say over the seed, `act` does
 // what the When does. The explorer hands the scenario and whether its step is at or past the When.
-const KINDS = ['board', 'story-ui', 'kg', 'files', 'content', 'explorer'];
+const KINDS = ['board', 'story-ui', 'kg', 'files', 'content', 'explorer', 'mockup'];
 const only = (panes, on) => panes.map(p => Object.assign({}, p, { on: on.includes(p.kind), stackedOn: null }));
 const set = (panes, kind, fields) => panes.map(p => (p.kind === kind ? Object.assign({}, p, fields) : p));
 const order = (panes, kinds) => kinds.map(k => panes.find(p => p.kind === k)).concat(panes.filter(p => !kinds.includes(p.kind)));
 // What each pane shows for a story the session's selection holds: two canned examples, read from .context/story-map.md
 const STORIES = ['Toggle Stages', 'Toggle Formats'];
+// The outline 'A following pane shows what the parent selected': each example's parent, child and selection, in order
+const FOLLOWS = [
+  ['kg', 'content', 'the class GuidancePanel'],
+  ['files', 'content', 'the file .context/story-map.md'],
+  ['explorer', 'mockup', 'the scenario Turn a pane on from the panel'],
+  ['story-ui', 'mockup', 'the story Toggle Formats'],
+  ['explorer', 'content', 'the step naming the session'],
+  ['kg', 'story-ui', 'the story Toggle Formats'],
+  ['kg', 'files', 'the story Toggle Formats'],
+  ['kg', 'explorer', 'the story Toggle Stages'],
+];
 const CONTENT = {
   'Toggle Stages': {
     board: ['ticket graph-fixes · Discovery', '▸ Toggle Stages is in its scope', 'next: clean-engineering-modules'],
@@ -127,6 +138,30 @@ const CONTENT = {
     content: ['.context/story-map.md · line 1785', '### (S) Person --> Toggle Formats', 'Requested (2026-12-07, "toggle formats (only multiple allowed for file explorer)"): the File Explorer takes several formats at once; every other window takes one.'],
     explorer: ['Filter All UIs By Format', '▸ Toggle Formats', '   Keep Chosen Formats Across Actions · 2 scenarios'],
   },
+};
+const MOCKUP = {
+  'Toggle Stages': ['Guidance page · panel', 'stage: ◉ Discovery ◉ Specification ○ Implementation', 'the screen that shows Toggle Stages'],
+  'Toggle Formats': ['Guidance page · panel', 'format: ◉ markdown ○ drawio ○ json', 'the screen that shows Toggle Formats'],
+};
+CONTENT['Toggle Stages'].mockup = MOCKUP['Toggle Stages'];
+CONTENT['Toggle Formats'].mockup = MOCKUP['Toggle Formats'];
+CONTENT['the story Toggle Formats'] = CONTENT['Toggle Formats'];
+CONTENT['the story Toggle Stages'] = CONTENT['Toggle Stages'];
+CONTENT['the class GuidancePanel'] = {
+  kg: ['class GuidancePanel · cl-gp3n8q', '← in module space/guidance_panel', '→ holds the guidance selection', '→ is drawn by GuidancePanelView'],
+  content: ['space/guidance_panel/.context/guidance-panel-model.md', '## GuidancePanel', 'The GuidancePanel is the view model of the panel’s pane, made with the generated client of each domain object at the top of the panel.'],
+};
+CONTENT['the file .context/story-map.md'] = {
+  files: ['.context/', '   ▸ story-map.md', '   thin-slice.md', 'story_tests/'],
+  content: ['.context/story-map.md · line 16', '# Story Map — Context-Driven Delivery Framework', '# (E) Build Guideline', '## (E) Define Guideline Content'],
+};
+CONTENT['the scenario Turn a pane on from the panel'] = {
+  explorer: ['Choose Panes To Show', '▸ Toggle Pane On Or Off', '   ▾ Turn a pane on from the panel', '      Given the pane layout three panes on has the File Explorer off'],
+  mockup: ['Guidance page · as the scenario starts', 'on: board 0.4 · Story UI 0.3 · Knowledge Graph app 0.3', 'off: File Explorer, Content Viewer, Story Explorer'],
+};
+CONTENT['the step naming the session'] = {
+  explorer: ['A following pane shows what the parent selected', "▸ Then the session's selection holds the story Toggle Formats", '   names the class Session'],
+  content: ['space/session/.context/session-model.md', '## Session', 'One named piece of work in a project, its record kept in the main clone’s .sessions/{name}/.'],
 };
 const PLAYS = {
   'Open the page with the panel above every pane': {},
@@ -167,16 +202,13 @@ const PLAYS = {
   'Make a pane the parent': {
     given: s => ({ panes: set(set(s.panes, 'kg', { parent: false }), 'board', { parent: true }) }),
     act: s => ({ panes: set(set(s.panes, 'board', { parent: false }), 'kg', { parent: true }) }) },
-  "Follow the parent's selection": {
-    given: s => ({ selection: 'Toggle Formats', panes: set(s.panes, 'explorer', { on: true, synced: true }) }),
-    act: () => ({ selection: 'Toggle Stages' }) },
-  'Children show what the parent selected': {
-    given: s => {
-      let panes = order(only(s.panes, ['kg', 'story-ui', 'files', 'content']), ['kg', 'story-ui', 'files', 'content']);
-      panes = panes.map(p => Object.assign({}, p, { parent: p.kind === 'kg', synced: p.kind !== 'kg', width: { kg: 0.4, 'story-ui': 0.3, files: 0.15, content: 0.15 }[p.kind] || p.width }));
-      return { selection: 'Toggle Stages', panes };
+  'A following pane shows what the parent selected': {
+    given: (s, example) => {
+      const [parent, child] = FOLLOWS[example] || FOLLOWS[0];
+      const panes = order(only(s.panes, [parent, child]), [parent, child]).map(p => Object.assign({}, p, { parent: p.kind === parent, synced: p.kind === child, width: 0.5 }));
+      return { selection: 'Toggle Formats', panes, choices: ['Toggle Formats', (FOLLOWS[example] || FOLLOWS[0])[2]] };
     },
-    act: () => ({ selection: 'Toggle Formats' }) },
+    act: (s, example) => ({ selection: (FOLLOWS[example] || FOLLOWS[0])[2], why: 'the selection changed' }) },
   'Stop a pane following the parent': {
     given: s => ({ selection: 'Toggle Stages', panes: set(s.panes, 'explorer', { on: true, synced: true }) }),
     act: s => ({ selection: 'Toggle Formats', panes: set(s.panes, 'explorer', { synced: false, shown: 'Toggle Stages' }) }) },
@@ -205,6 +237,7 @@ class Component extends DCLogic {
         { kind: 'kg', title: 'Knowledge Graph', app: 'kg app · every practice', practices: [], on: true, byHand: false, width: 0.3, stackedOn: null, parent: true, synced: false, changed: 0 },
         { kind: 'files', title: 'File Explorer', app: 'files app · every practice', practices: [], on: false, byHand: false, width: 0.2, stackedOn: null, parent: false, synced: false, changed: 0 },
         { kind: 'content', title: 'Content Viewer', app: 'files app · every practice', practices: [], on: false, byHand: false, width: 0.2, stackedOn: null, parent: false, synced: false, changed: 0 },
+        { kind: 'mockup', title: 'Mockup', app: 'design canvas · UX', practices: ['UX'], on: false, byHand: false, width: 0.3, stackedOn: null, parent: false, synced: true, changed: 0 },
         { kind: 'explorer', title: 'Story Explorer', app: 'story explorer · Stories', practices: ['Stories'], on: false, byHand: false, width: 0.3, stackedOn: null, parent: false, synced: true, changed: 0 },
       ],
     };
@@ -213,7 +246,7 @@ class Component extends DCLogic {
 
   componentDidMount() { this.seed = JSON.parse(JSON.stringify(this.state)); this.followStory(); }
   componentDidUpdate(previous) {
-    if (previous.scenario !== this.props.scenario || previous.acted !== this.props.acted) this.followStory();
+    if (previous.scenario !== this.props.scenario || previous.example !== this.props.example || previous.acted !== this.props.acted) this.followStory();
   }
   // Plays the scenario the story explorer picked: its Givens over the seed, then its When once the step is past it.
   followStory() {
@@ -221,9 +254,10 @@ class Component extends DCLogic {
     if (!scenario || !this.seed) return;
     const play = PLAYS[scenario] || {};
     let s = Object.assign(JSON.parse(JSON.stringify(this.seed)), { notice: '' });
-    if (play.given) s = Object.assign(s, play.given(s));
+    const example = Number(this.props.example) || 0;
+    if (play.given) s = Object.assign(s, play.given(s, example));
     if (this.props.acted && play.act) {
-      s = Object.assign(s, play.act(s));
+      s = Object.assign(s, play.act(s, example));
       const why = s.why || 'the layout changed';
       s.panes = s.panes.map(p => (p.on && (!s.toldOnly || s.toldOnly.includes(p.kind)) ? Object.assign({}, p, { told: why }) : p));
       if (!s.notice) s.notice = why + ' · ' + (s.toldOnly ? 'the following panes' : 'every pane on') + ' told once';
@@ -351,9 +385,9 @@ class Component extends DCLogic {
         right: () => this.move(p.kind, 1),
         close: () => this.turn(p.kind),
         items: (p.parent
-          ? STORIES.map(label => ({ label: (label === shown ? '● ' : '○ ') + 'select ' + (s.renamed && label === 'Toggle Formats' ? 'Choose Formats To Show' : label), pick: () => this.select(label, p.kind),
+          ? (s.choices || STORIES).map(label => ({ label: (label === shown ? '● ' : '○ ') + 'select ' + (s.renamed && label === 'Toggle Formats' ? 'Choose Formats To Show' : label), pick: () => this.select(label, p.kind),
               style: line + 'cursor: pointer; background: ' + (label === shown ? 'rgba(229,83,26,0.22)' : '#1B1B20') + '; color: #E8E8ED; border: 1px solid ' + (label === shown ? '#E5531A' : '#2A2A2A') + ';' }))
-          : []).concat((CONTENT[shown] || CONTENT['Toggle Stages'])[p.kind].map((text, i) => ({
+          : []).concat(((CONTENT[shown] || {})[p.kind] || [p.title + ' · ' + shown]).map((text, i) => ({
             label: s.renamed ? text.replace('Toggle Formats', 'Choose Formats To Show') : text, pick: () => null,
             style: line + 'background: ' + (text.indexOf('▸') >= 0 || (p.kind === 'kg' && i === 0) ? 'rgba(229,83,26,0.12)' : 'transparent') + '; color: ' + (i === 0 ? '#E8E8ED' : '#9B9BA8') + ';' + (i === 0 ? ' font-weight: 600;' : ''),
           }))),
