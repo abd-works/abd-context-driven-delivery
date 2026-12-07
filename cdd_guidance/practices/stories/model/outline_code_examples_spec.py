@@ -9,6 +9,10 @@ from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step,
 from cdd_guidance.practices.stories.model.story_map_files import source_at
 
 
+# The identity Apply Voucher carries on the map and in its story test, which joins the two.
+_STORY_IDENTITY = "st-aplvch"
+
+
 def _written_in_code(*names: str) -> Scenario:
     code = Scenario("A voucher stacks with the family discount")
     for name in names:
@@ -23,6 +27,7 @@ def _story_with_outline(identity: str) -> tuple:
     outline.steps = [Step("the Customer applies {voucher}", StepType.WHEN, 1)]
     outline.examples["ALL10"] = {"example": "ALL10"}
     story = Story("Apply Voucher", 1)
+    story.identity = _STORY_IDENTITY
     story.scenarios = [outline]
     epic = Epic("Choose Lines", 1)
     epic.stories.append(story)
@@ -33,6 +38,7 @@ def _story_with_outline(identity: str) -> tuple:
 
 def _read_story(scenario_name: str, identity: str) -> Story:
     read = Story("Apply Voucher", 1)
+    read.identity = _STORY_IDENTITY
     read.scenarios = [_written_in_code("draftCart")]
     read.scenarios[0].name, read.scenarios[0].identity = scenario_name, identity
     return read

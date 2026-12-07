@@ -53,7 +53,7 @@ with description("a scenarios file written after the template") as self:
             self.back = _back_from(PythonStoryMap)
 
         with it("should open with the front matter"):
-            expect(self.back.startswith("---\nfidelity: [scenarios]\nartifact: [story-scenarios]\nformat: md\n---\n\n## Story: Add Book To Cart\n")).to(equal(True))
+            expect(self.back.startswith("---\nfidelity: [scenarios]\nartifact: [story-scenarios]\nformat: md\n---\n\n## Story: Add Book To Cart <!-- id:st-jq0q14 -->\n")).to(equal(True))
 
         with it("should keep the story's kind"):
             expect(self.back).to(contain("**Story type:** website"))
@@ -78,7 +78,7 @@ with description("a scenarios file written after the template") as self:
             self.back = _back_from(TypeScriptStoryMap)
 
         with it("should open with the front matter"):
-            expect(self.back.startswith("---\nfidelity: [scenarios]\nartifact: [story-scenarios]\nformat: md\n---\n\n## Story: Add Book To Cart\n")).to(equal(True))
+            expect(self.back.startswith("---\nfidelity: [scenarios]\nartifact: [story-scenarios]\nformat: md\n---\n\n## Story: Add Book To Cart <!-- id:st-jq0q14 -->\n")).to(equal(True))
 
         with it("should keep the story's kind"):
             expect(self.back).to(contain("**Story type:** website"))

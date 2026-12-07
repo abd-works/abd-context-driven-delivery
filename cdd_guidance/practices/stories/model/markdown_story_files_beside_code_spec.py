@@ -17,9 +17,9 @@ from harness.graph.saved_graph import SavedGraph
 _MAP = """\
 # Story Map — Paradise Mobile
 
-# (E) Choose Lines
-## (S) Customer --> [Display Plans](../story_tests/choose-lines/display-plans/display_plans_story.test.md#story-display-plans)
-## (S) Customer --> [Add Line To Cart](../story_tests/choose-lines/add-line-to-cart/add_line_to_cart_story.test.md#story-add-line-to-cart)
+# (E) Choose Lines <!-- id:ep-udmue5 -->
+## (S) Customer --> [Display Plans](../story_tests/choose-lines/display-plans/display_plans_story.test.md#story-display-plans) <!-- id:st-skheqf -->
+## (S) Customer --> [Add Line To Cart](../story_tests/choose-lines/add-line-to-cart/add_line_to_cart_story.test.md#story-add-line-to-cart) <!-- id:st-ncsy2v -->
 """
 
 _DISPLAY_PLANS = "tests/story_tests/choose-lines/display-plans/display_plans_story.test.md"
@@ -31,7 +31,7 @@ artifact: [story-scenarios]
 format: md
 ---
 
-# Story: Display Plans
+# Story: Display Plans <!-- id:st-skheqf -->
 
 #### Scenario: See the plan catalog <!-- id:sc-plcat1 -->
 
@@ -55,7 +55,7 @@ plans = PlanRepository.list()
 _ADD_LINE = "tests/story_tests/choose-lines/add-line-to-cart/add_line_to_cart_story.test.md"
 
 _ADD_LINE_TEXT = """\
-# Story: Add Line To Cart
+# Story: Add Line To Cart <!-- id:st-ncsy2v -->
 
 #### Scenario: Add a first line <!-- id:sc-adln01 -->
 
@@ -69,7 +69,7 @@ _SHARED = "tests/story_tests/choose-lines/choose_lines.story.shared.ts"
 _SHARED_TEXT = """\
 import { scenario, shareStory } from 'test-utils/story-test/story-test';
 
-shareStory('Display Plans', () => {
+shareStory('Display Plans', () => {  // id:st-skheqf
   scenario('See the plan catalog', ({ given, when, then }) => {  // id:sc-plcat1
     given('the Customer has an empty cart', () => {});
     when('the Customer opens My Paradise', () => { plans = PlanRepository.list(); });
@@ -77,7 +77,7 @@ shareStory('Display Plans', () => {
   });
 });
 
-shareStory('Add Line To Cart', () => {
+shareStory('Add Line To Cart', () => {  // id:st-ncsy2v
   scenario('Add a first line', ({ given, when, then }) => {  // id:sc-adln01
     given('the Customer has an empty cart', () => {});
     when('the Customer adds Atlas', () => {});

@@ -4,7 +4,7 @@ artifact: [story-scenarios]
 format: md
 ---
 
-## Story: Add Book To Cart
+## Story: Add Book To Cart <!-- id:st-jq0q14 -->
 
 **Story type:** website
 
@@ -39,7 +39,7 @@ See the [story map](../../../.context/story-map.md#s-customer----add-book-to-car
 
 ### Behaviors
 
-#### Scenario: Add a book in stock
+#### Scenario: Add a book in stock <!-- id:sc-zlys77 -->
 
 *When* the Customer adds ++[Book](../../../.context/domain-model.md#book-aggregate-root-entity)++ ++[Tiny Tales](#ex-tnytls)++ to the ++[Cart](../../../.context/domain-model.md#cart-aggregate-root-entity)++
 
@@ -52,7 +52,7 @@ Cart.addBook(book, 1)
 *Then* the ++[Cart](../../../.context/domain-model.md#cart-aggregate-root-entity)++ holds a ++[Cart Line](../../../.context/domain-model.md#cartline-entity)++ of 1 x Tiny Tales  
   *And* the Cart total is *5*
 
-#### Scenario: Refuse a book out of stock
+#### Scenario: Refuse a book out of stock <!-- id:sc-ca8ar5 -->
 
 *Given* the Bookshop sells ++[Book](../../../.context/domain-model.md#book-aggregate-root-entity)++ ++[Grand Atlas](#ex-grndat)++ with no stock  
 *When* the Customer adds ++[Book](../../../.context/domain-model.md#book-aggregate-root-entity)++ ++[Grand Atlas](#ex-grndat)++ to the ++[Cart](../../../.context/domain-model.md#cart-aggregate-root-entity)++  

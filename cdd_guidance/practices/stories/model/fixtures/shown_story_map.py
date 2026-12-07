@@ -16,10 +16,10 @@ from cdd_guidance.practices.ux.model.nodes import Screen
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.ux import Ux
 
-SHOWN_MAP = """# (E) Onboard A Customer
-## (E) Get Sim
-### (S) Customer --> Select Sim
-### (S) Customer --> Activate Sim
+SHOWN_MAP = """# (E) Onboard A Customer <!-- id:ep-aorhxf -->
+## (E) Get Sim <!-- id:ep-ttgmmj -->
+### (S) Customer --> Select Sim <!-- id:st-t5egxg -->
+### (S) Customer --> Activate Sim <!-- id:st-a6qxqt -->
 """
 
 MAP_FILE = "story-map.md"

@@ -648,6 +648,7 @@ class MarkdownStoryMap(StoryMap):
             return
         section = line.node
         story = MarkdownStory(section.name, len(holder.stories) + 1, StoryType.USER)
+        story.identity = section.identity
         read_at(story, file, section.line)
         section.give_notes(story)
         if section.background.steps or section.background.examples:

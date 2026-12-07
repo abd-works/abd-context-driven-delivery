@@ -17,18 +17,18 @@ from space.session import Sessions
 
 _STORY_MAP = """# Story Map — Bookshop
 
-# (E) Fill Cart
-## (E) Add Books
-### (S) Customer --> Add Book To Cart
-### (S) Customer --> Change Cart Line Quantity
-# (E) Check Out
-## (E) Place Order
-### (S) Customer --> Submit Order
+# (E) Fill Cart <!-- id:ep-rfw03d -->
+## (E) Add Books <!-- id:ep-r7i8px -->
+### (S) Customer --> Add Book To Cart <!-- id:st-jq0q14 -->
+### (S) Customer --> Change Cart Line Quantity <!-- id:st-agm7zo -->
+# (E) Check Out <!-- id:ep-3khsch -->
+## (E) Place Order <!-- id:ep-8tdrkl -->
+### (S) Customer --> Submit Order <!-- id:st-he5vcx -->
 """
 
-_SCENARIOS = """## Story: Add Book To Cart
+_SCENARIOS = """## Story: Add Book To Cart <!-- id:st-jq0q14 -->
 
-### Scenario: Add a first book
+### Scenario: Add a first book <!-- id:sc-u1zqg0 -->
 
 *Given* the Cart is empty
 *When* the Customer adds Tiny Tales
