@@ -791,13 +791,27 @@ describe('an epic dragged onto another epic on the page', () => {
       expect(epicsInOrder()).toEqual(['Keep CDD Version Current In Chat Bar', 'Move Work Forward From Chat Bar'])
     })
 
-    it('should draw it where it was again when the save fails', async () => {
-      const answerNow = await savingUntilAnswered(null)
-      dropVersionEpicOnFirst()
-      await waitFor(() => expect(laneOf('Keep CDD Version Current In Chat Bar').classList.contains('saving-move')).toBe(true))
-      answerNow()
-      await waitFor(() => expect(laneOf('Keep CDD Version Current In Chat Bar').classList.contains('saving-move')).toBe(false))
-      expect(epicsInOrder()).toEqual(['Move Work Forward From Chat Bar', 'Keep CDD Version Current In Chat Bar'])
+    // A refused save leaves the epic where the person dropped it, marked unsaved, while the chat told of the failure
+    // fixes it and saves the edit; dismissing the failure lets it go back to where the map holds it.
+    describe('with the save refused', () => {
+      const refused = async () => {
+        const answerNow = await savingUntilAnswered(null)
+        dropVersionEpicOnFirst()
+        await waitFor(() => expect(laneOf('Keep CDD Version Current In Chat Bar').classList.contains('saving-move')).toBe(true))
+        answerNow()
+        await waitFor(() => expect(laneOf('Keep CDD Version Current In Chat Bar').classList.contains('unsaved-move')).toBe(true))
+      }
+
+      it('should keep it where it was dropped', async () => {
+        await refused()
+        expect(epicsInOrder()).toEqual(['Keep CDD Version Current In Chat Bar', 'Move Work Forward From Chat Bar'])
+      })
+
+      it('should draw it where it was again once the failure is dismissed', async () => {
+        await refused()
+        fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
+        await waitFor(() => expect(epicsInOrder()).toEqual(['Move Work Forward From Chat Bar', 'Keep CDD Version Current In Chat Bar']))
+      })
     })
   })
 
@@ -882,11 +896,12 @@ describe('with the cdd server not answering', () => {
 describe('a failure on a Story UI page a chat opened', () => {
   const failuresSent = (posted: Posted[]) => posted.filter(post => post.path === `/api/chat/${CHAT}/send` && post.body.kind === 'failure').map(post => JSON.parse(String(post.body.text)))
 
-  it('should send the failure and where it happened to that chat', async () => {
+  // The chat is told the call itself, so it can fix the cause and make the call again, saving the person's edit.
+  it('should send the failure and the call that failed, with what it sent, to that chat', async () => {
     const posted: Posted[] = []
     const failures = new StoryMapFailures(CHAT, apiSending(serverAnswering({ '/send': { id: CHAT, name: 'checkout-flow', is_busy: false, folder: '' } }, posted)))
     await new StoryMapApi(failures.fail, serverAnswering({})).post('/story/x/rename', { name: 'Trace' })
-    await waitFor(() => expect(failuresSent(posted)).toEqual([{ failure: SERVER_DOWN, context: 'Calling /story/x/rename from the Story UI' }]))
+    await waitFor(() => expect(failuresSent(posted)).toEqual([{ failure: SERVER_DOWN, context: `Calling /story/x/rename with {"name":"Trace"} from the Story UI. The edit was not saved: fix the cause, then make this call again so the person's edit is saved.` }]))
   })
 
   it('should show the failure on the page', async () => {

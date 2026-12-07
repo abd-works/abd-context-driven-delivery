@@ -29,12 +29,12 @@ export class StoryMapApi implements CddApi {
     const init = { method: 'POST', headers, body: JSON.stringify(body) }
     // fetch rejects only when no server answered at all, which is what SERVER_DOWN says and how to fix it.
     const response = await this.send(`${STORY_MAP_API}${path}`, init).catch(() => null)
-    if (!response) return this.refused(SERVER_DOWN, path)
+    if (!response) return this.refused(SERVER_DOWN, path, body)
     const text = await response.text()
     const answer = this.parsed<Result & { error?: string }>(text, path)
     if (answer === undefined) return null
     if (response.ok) return answer
-    return this.refused(response.status === NOT_CONNECTED ? SERVER_DOWN : answer?.error ?? `The server answered ${response.status} to ${path}.`, path)
+    return this.refused(response.status === NOT_CONNECTED ? SERVER_DOWN : answer?.error ?? `The server answered ${response.status} to ${path}.`, path, body)
   }
 
   // A tool that answers nothing sends an empty body, which is null; a body that is not JSON is a failure the page shows,
@@ -50,8 +50,10 @@ export class StoryMapApi implements CddApi {
     }
   }
 
-  private refused(message: string, path: string): null {
-    this.failed(message, `Calling ${path} from the Story UI`)
+  // The chat told of a refused call is told the call itself, its path and what it sent, so it can fix the cause and
+  // make the same call again, which saves the edit the person made.
+  private refused(message: string, path: string, body: Record<string, unknown> = {}): null {
+    this.failed(message, `Calling ${path} with ${JSON.stringify(body)} from the Story UI. The edit was not saved: fix the cause, then make this call again so the person's edit is saved.`)
     return null
   }
 }

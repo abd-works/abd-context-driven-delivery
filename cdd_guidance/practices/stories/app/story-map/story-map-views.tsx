@@ -32,8 +32,8 @@ type EditStatus = 'synced' | 'saving' | 'error';
 // An edit a view makes: a call on a node, or on the map, that answers the map as its file now holds it.
 type Change = () => Answer;
 // What a view hands every edit to: the page's edit, which shows it saving, says why one failed, and settles once the
-// change has answered.
-type Edit = (change: Change) => Promise<void> | void;
+// change has answered, true when the map's file kept it.
+type Edit = (change: Change) => Promise<boolean> | void;
 
 // What a page's reads and edits share, made once for its failures: the calls it makes, where their failures go, and
 // whether an edit is under way.
@@ -76,17 +76,19 @@ function useStoryMapReading(file: string | null, calls: StoryMapPageCalls) {
 // An edit answers the map as its file now holds it; one that fails leaves the map as it was and says why.
 function useStoryMapEdit(client: StoryMapClient | null, calls: StoryMapPageCalls) {
   const [status, setStatus] = useState<EditStatus>('synced');
-  const edit = useCallback(async (change: Change) => {
-    if (!client) return;
+  const edit = useCallback(async (change: Change): Promise<boolean> => {
+    if (!client) return false;
     const { failures, editing } = calls;
     editing.current = true;
     setStatus('saving');
     try {
       const answered = await change();
       setStatus(answered ? 'synced' : 'error');
+      return !!answered;
     } catch (thrown) {
       setStatus('error');
       failures.failWith(thrown, 'An edit in the Story UI');
+      return false;
     } finally {
       editing.current = false;
     }
@@ -245,10 +247,13 @@ interface DragVisualControls {
    *  cursor (dropEffect none) instead of a stale "move" from the last valid hover. */
   clearEdge: () => void;
   /** Keep the dropped node where it landed, its siblings reflowed around it, until the save settles; then the map's
-   *  answer draws it, and a failed save draws it back where it was. */
-  holdUntilSaved: (saving: Promise<unknown>) => void;
+   *  answer draws it. A save the map's file refused keeps it there too, marked unsaved, while the chat told of the
+   *  failure fixes it and saves the edit, until the map shows it there or the person lets it go (``end``). */
+  holdUntilSaved: (saving: Promise<boolean | void>) => void;
   /** True while a dropped node is held where it landed for its save. */
   saving: boolean;
+  /** True while a dropped node whose save was refused is held where it landed. */
+  unsaved: boolean;
   dragState: DragState | null;
   dropEdge: DropEdge | null;
   /** Synchronously-updated mirror of `dropEdge` for reading inside native drag event
@@ -293,12 +298,13 @@ function useDragVisuals(): DragVisualControls {
   const [dragState, setDragState] = useState<DragState | null>(null);
   const [dropEdge, setDropEdge] = useState<DropEdge | null>(null);
   const [saving, setSaving] = useState(false);
+  const [unsaved, setUnsaved] = useState(false);
   const dropEdgeRef = useRef<DropEdge | null>(null);
   // The save a held drop waits on: a drag started while it runs takes the preview over, and the old save settling
   // then leaves the new drag alone.
   const heldFor = useRef<Promise<unknown> | null>(null);
   const writeEdge = (next: DropEdge | null) => { dropEdgeRef.current = next; setDropEdge(next); };
-  const end = () => { heldFor.current = null; setSaving(false); setDragState(null); writeEdge(null); };
+  const end = () => { heldFor.current = null; setSaving(false); setUnsaved(false); setDragState(null); writeEdge(null); };
   return {
     start: (kind, id, originListKey) => {
       // A drag started while a drop is held for its save drops that hold; restyling waits for the next task, as the
@@ -306,7 +312,7 @@ function useDragVisuals(): DragVisualControls {
       if (heldFor.current) {
         heldFor.current = null;
         dropEdgeRef.current = null;
-        setTimeout(() => setSaving(false), 0);
+        setTimeout(() => { setSaving(false); setUnsaved(false); }, 0);
       }
       startDragOnNextTask(setDragState, dropEdgeRef, writeEdge)(kind, id, originListKey);
     },
@@ -314,10 +320,14 @@ function useDragVisuals(): DragVisualControls {
     holdUntilSaved: (pending) => {
       heldFor.current = pending;
       setSaving(true);
-      const settle = () => { if (heldFor.current === pending) end(); };
-      pending.then(settle, settle);
+      const kept = (saved: boolean | void) => {
+        if (heldFor.current !== pending) return;
+        if (saved === false) { setSaving(false); setUnsaved(true); } else end();
+      };
+      pending.then(kept, () => kept(false));
     },
     saving,
+    unsaved,
     setEdge: (listKey, beforeId) => {
       const shown = dropEdgeRef.current;
       if (shown?.listKey === listKey && shown?.beforeId === beforeId) return;
@@ -805,6 +815,8 @@ interface StoryHierarchyViewProps {
   onOpenFile?: (path: string) => void;
   // The epics, sub-epics and increments folded and the widths nodes were dragged to, shared with the toolbar.
   folds: FoldsAndWidths;
+  // Whether the page shows a failure: a refused drop stays where it landed only while it does.
+  failureShown?: boolean;
 }
 
 // The new name a person typed for a node, else the name a new node of its kind takes.
@@ -823,6 +835,7 @@ export function StoryHierarchyView({
   edit,
   onOpenFile,
   folds,
+  failureShown = false,
 }: StoryHierarchyViewProps) {
   const { folded, toggleFold, foldOnly, fold, unfold, widths, setWidth } = folds;
   // A row's buttons act on each card in it as that card's own buttons do: its fold button folds it and shows what it
@@ -887,7 +900,7 @@ export function StoryHierarchyView({
   // A drop held for its save shows no edge to drop on: it has landed.
   const dropEdge = dragVisuals.saving ? null : dragVisuals.dropEdge;
   // The node dragged, dashed where it would land; once dropped, pulsing there too until its save answers.
-  const draggedClass = (kind: DragKind, id: string) => (isBeingDragged(dragState, kind, id) ? ` being-dragged${dragVisuals.saving ? ' saving-move' : ''}` : '');
+  const draggedClass = (kind: DragKind, id: string) => (isBeingDragged(dragState, kind, id) ? ` being-dragged${dragVisuals.saving ? ' saving-move' : ''}${dragVisuals.unsaved ? ' unsaved-move' : ''}` : '');
   const layout = computeColumnLayout(epics, dragVisuals, folded);
   const { epicCols, subEpicCols, storyCol, totalCols } = layout;
   const gridCols = colTemplate(layout, widths);
@@ -925,6 +938,22 @@ export function StoryHierarchyView({
   const getEpicIds = () => epics.map((e) => e.id);
   const getEpicSubEpicIds = (epicId: string) => epicsById.get(epicId)?.lanes.map((s) => s.id) ?? [];
   // A node dropped into a list goes before the node that follows it there; dropped last, it stays where it was.
+  // A drop whose save was refused stays where it landed until the map shows it there, once the chat told of the failure
+  // has saved the edit, or until the person dismisses the failure.
+  const realIdsOf = (list: DragList) => {
+    if (list.kind === 'epic') return getEpicIds();
+    return list.kind === 'sub-epic' ? getEpicSubEpicIds(list.listKey) : getSubEpicStoryIds(list.listKey);
+  };
+  const heldEdge = dragVisuals.unsaved ? dragVisuals.dropEdge : null;
+  const heldKind = dragVisuals.unsaved ? dragState?.kind : undefined;
+  const heldShownInMap = !!heldEdge && !!heldKind && (() => {
+    const real = realIdsOf({ listKey: heldEdge.listKey, kind: heldKind });
+    return real.join(' ') === computeDisplayIds(real, { listKey: heldEdge.listKey, kind: heldKind }, dragVisuals).join(' ');
+  })();
+  useEffect(() => {
+    if (dragVisuals.unsaved && (heldShownInMap || !failureShown)) dragVisuals.end();
+  });
+
   // Each move answers its save, so a drop can stay where it landed until the save settles.
   const moveInto = (siblings: StoryNodeOnPage[], dragged: StoryNodeOnPage | undefined, order: string[]) => {
     const next = siblings.find((each) => each.id === order[order.indexOf(dragged?.id ?? '') + 1]);
@@ -2058,7 +2087,7 @@ function StoryMapCanvasView(props: StoryMapCanvasProps) {
       {failure && <FailureBandView failure={failure} fix={fix} onDismiss={dismissFailure} />}
       {map.refusal && <div className="edit-refusal" role="note">Read only: {map.refusal}</div>}
       <div ref={panning.canvasRef} className="story-map-canvas" style={{ cursor: panning.isPanning ? 'grabbing' : 'grab' }} onMouseDown={panning.onMouseDown} onContextMenu={panning.onContextMenu}>
-        <StoryHierarchyView map={map} epics={epics} expandedNodeIds={expandedNodeIds} showScenarios={showScenarios} showIncrements={viewMode === 'increment'} hugTitles={hugTitles} storyWidth={storyWidth} onNodeClick={expandNode} onExpand={handleExpand} edit={edit} onOpenFile={chat ? showInChat : undefined} folds={folds} />
+        <StoryHierarchyView map={map} epics={epics} expandedNodeIds={expandedNodeIds} showScenarios={showScenarios} showIncrements={viewMode === 'increment'} hugTitles={hugTitles} storyWidth={storyWidth} onNodeClick={expandNode} onExpand={handleExpand} edit={edit} onOpenFile={chat ? showInChat : undefined} folds={folds} failureShown={!!failure} />
       </div>
       <SaveStatusView status={status} map={map} />
     </main>
