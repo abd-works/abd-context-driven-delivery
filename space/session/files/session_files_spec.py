@@ -426,13 +426,11 @@ class _DeletingProject:
     def session(self) -> Session:
         return Sessions(self.root).named("checkout-flow")
 
-    def close(self) -> None:
-        OPEN_PROJECTS.close_all()
-
 
 with description("session.delete_file") as self:
+    # Each context's before.all makes its own project, so the description closes every throwaway project at the end.
     with after.all:
-        self.deleting.close()
+        OPEN_PROJECTS.close_all()
 
     with context("that names a file under the session's roots"):
         with before.all:

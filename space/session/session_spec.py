@@ -1520,71 +1520,80 @@ with description("a session working on the whole repository, whose story map is 
             expect([entry.path for entry in self.story_map.session_output.written.files()["markdown"]]).to(equal(["harness/.context/stories/story-map.md"]))
 
 
+def _changed_code_repo() -> tuple[Path, Path, list[Path]]:
+    """A repository whose folder work/ holds orders/ and billing/, with the files a branch changed in orders/ and one
+    beside work/: the repository, its work folder, and the changed files."""
+    repo = Path(tempfile.mkdtemp(prefix="session-code-")).resolve()
+    (repo / ".git").mkdir()
+    work = repo / "work"
+    changed = [work / "orders" / "order.py", work / "orders" / "order_view.tsx", work / "orders" / "notes.md", work / "orders" / "order_spec.py", work / "orders" / "order-view.spec.tsx", repo / "elsewhere.py"]
+    for file in [*changed, work / "billing" / "invoice.py"]:
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_text("x" + chr(10), encoding="utf-8")
+    return repo, work, changed
+
+
+def _session_changing(repo: Path, work: Path, changed: list[Path]) -> Session:
+    """The session alpha of repo working in work, whose branch changed the files changed."""
+    Sessions(repo).switch("alpha", work, create=True)
+    session = Sessions(repo).current()
+    session.session_files.branch_changes.files = lambda: {file.resolve() for file in changed}
+    return session
+
+
 # A fidelity that declares a folder per module, as Clean Engineering's code does with ``{module}/``, lists all the
 # production code under its roots, each file saying whether the session's branch changed it: Session files is every
 # file of a fidelity, and only Changed narrows to the branch's changes (the person, 2026-12-05). Git is the boundary, so
 # the branch's changes are given, not read.
 with description("a session whose branch changed code in the folder it works in") as self:
-    with before.each:
+    # The examples only read what the code lists, so the session lists it once here.
+    with before.all:
         self.home = ExampleHome()
-        self.repo = Path(tempfile.mkdtemp(prefix="session-code-")).resolve()
-        (self.repo / ".git").mkdir()
-        self.work = self.repo / "work"
-        changed = [
-            self.work / "orders" / "order.py",
-            self.work / "orders" / "order_view.tsx",
-            self.work / "orders" / "notes.md",
-            self.work / "orders" / "order_spec.py",
-            self.work / "orders" / "order-view.spec.tsx",
-            self.repo / "elsewhere.py",
-        ]
-        for file in [*changed, self.work / "billing" / "invoice.py"]:
-            file.parent.mkdir(parents=True, exist_ok=True)
-            file.write_text("x\n", encoding="utf-8")
-        Sessions(self.repo).switch("alpha", self.work, create=True)
-        session = Sessions(self.repo).current()
-        session.session_files.branch_changes.files = lambda: {file.resolve() for file in changed}
-        self.code = session.practice("clean_engineering").fidelities["code"]
+        self.repo, work, changed = _changed_code_repo()
+        self.listed = _session_changing(self.repo, work, changed).practice("clean_engineering").fidelities["code"].session_output.written.files()
 
-    with after.each:
+    with after.all:
         shutil.rmtree(self.repo, ignore_errors=True)
         self.home.close()
 
     with it("should list the Python under its folder as the code's Python, the unchanged included"):
-        expect([entry.path for entry in self.code.session_output.written.files()["python"]]).to(equal(["work/billing/invoice.py", "work/orders/order.py"]))
+        expect([entry.path for entry in self.listed["python"]]).to(equal(["work/billing/invoice.py", "work/orders/order.py"]))
 
     with it("should say which of the code's files the branch changed"):
-        expect({entry.path: entry.is_changed for entry in self.code.session_output.written.files()["python"]}).to(equal({"work/billing/invoice.py": False, "work/orders/order.py": True}))
+        expect({entry.path: entry.is_changed for entry in self.listed["python"]}).to(equal({"work/billing/invoice.py": False, "work/orders/order.py": True}))
 
     with it("should leave the Python outside its folder out of the code"):
-        listed = [entry.path for entries in self.code.session_output.written.files().values() for entry in entries]
+        listed = [entry.path for entries in self.listed.values() for entry in entries]
         expect(listed).not_to(contain("elsewhere.py"))
 
     with it("should list the changed TypeScript, components included, as the code's TypeScript"):
-        expect([entry.path for entry in self.code.session_output.written.files()["typescript"]]).to(equal(["work/orders/order_view.tsx"]))
+        expect([entry.path for entry in self.listed["typescript"]]).to(equal(["work/orders/order_view.tsx"]))
 
     # Specs and tests are the acceptance tests' and the development specs' files, not production code.
     with it("should leave the changed specs out of the code"):
-        listed = [entry.path for entries in self.code.session_output.written.files().values() for entry in entries]
+        listed = [entry.path for entries in self.listed.values() for entry in entries]
         expect(listed).not_to(contain("work/orders/order_spec.py"))
 
     # The file the fidelity declares in that folder, ``{module}/{module}.py``, is where a render writes a module's
     # classes: it is listed once among the code under the folder.
     with context("that holds a module's own file the branch changed and another's it did not"):
-        with before.each:
+        with before.all:
+            self.module_repo, work, _ = _changed_code_repo()
             for module in ("orders", "billing"):
-                (self.work / module).mkdir(exist_ok=True)
-                (self.work / module / f"{module}.py").write_text("x" + chr(10), encoding="utf-8")
-            session = Sessions(self.repo).current()
-            session.session_files.branch_changes.files = lambda: {(self.work / "orders" / "orders.py").resolve()}
-            self.code = session.practice("clean_engineering").fidelities["code"]
+                (work / module / f"{module}.py").write_text("x" + chr(10), encoding="utf-8")
+            written = _session_changing(self.module_repo, work, [work / "orders" / "orders.py"]).practice("clean_engineering").fidelities["code"].session_output.written
+            self.module_files = [entry.path for entry in written.files()["python"]]
+            (work / "orders" / "orders.py").unlink()
+            self.has_found_output = written.has_found_output()
+
+        with after.all:
+            shutil.rmtree(self.module_repo, ignore_errors=True)
 
         with it("should list each module file once, the unchanged one included"):
-            expect([entry.path for entry in self.code.session_output.written.files()["python"]]).to(equal(["work/billing/billing.py", "work/billing/invoice.py", "work/orders/order.py", "work/orders/orders.py"]))
+            expect(self.module_files).to(equal(["work/billing/billing.py", "work/billing/invoice.py", "work/orders/order.py", "work/orders/orders.py"]))
 
         with it("should not count the unchanged module file as output the fidelity already has"):
-            (self.work / "orders" / "orders.py").unlink()
-            expect(self.code.session_output.written.has_found_output()).to(equal(False))
+            expect(self.has_found_output).to(equal(False))
 
 
 # UX's front-end code is reviewed against the screens it was built from: its view code is Clean Engineering's code to
@@ -1594,7 +1603,8 @@ _CHECKOUT_SITE_MAP = '<mxfile host="drawio-ux"><diagram name="Site Map"><mxGraph
 
 
 with description("a session whose UX work has an information architecture, a published design canvas, and view code") as self:
-    with before.each:
+    # The examples only read what the front-end code reviews, so the session reads it once here.
+    with before.all:
         self.home = ExampleHome()
         self.repo = Path(tempfile.mkdtemp(prefix="session-ux-")).resolve()
         (self.repo / ".git").mkdir()
@@ -1610,26 +1620,28 @@ with description("a session whose UX work has an information architecture, a pub
             file.parent.mkdir(parents=True, exist_ok=True)
             file.write_text(text, encoding="utf-8")
         Sessions(self.repo).switch("alpha", self.work, create=True)
-        self.front_end_code = Sessions(self.repo).current().practice("ux").fidelities["front_end_code"]
+        ux = Sessions(self.repo).current().practice("ux")
+        self.reviewed = ux.fidelities["front_end_code"].session_output.written.files_to_review()
+        self.design_view = ux.design_view
 
-    with after.each:
+    with after.all:
         shutil.rmtree(self.repo, ignore_errors=True)
         self.home.close()
 
     with it("should review the information architecture's diagram"):
-        expect([entry.path for entry in self.front_end_code.session_output.written.files_to_review()["drawio"]]).to(contain("work/checkout/.context/information-architecture.drawio"))
+        expect([entry.path for entry in self.reviewed["drawio"]]).to(contain("work/checkout/.context/information-architecture.drawio"))
 
     # The canvas is kept in the UX practice's root (``ux`` under the workpath by default), as story_canvas.md says.
     with it("should review the design canvas at the link it is published at"):
-        expect([(entry.path, entry.link) for entry in self.front_end_code.session_output.written.files_to_review()["claude_design"]]).to(
+        expect([(entry.path, entry.link) for entry in self.reviewed["claude_design"]]).to(
             equal([("work/ux/design-canvas/version-1/project/canvas.json", "https://claude.ai/artifact/checkout-canvas")])
         )
 
     with it("should open the design view of the canvas in the UX root"):
-        expect(Sessions(self.repo).current().practice("ux").design_view).to(equal("https://claude.ai/artifact/checkout-canvas"))
+        expect(self.design_view).to(equal("https://claude.ai/artifact/checkout-canvas"))
 
     with it("should leave its view code to Clean Engineering's review"):
-        reviewed = [entry.path for entries in self.front_end_code.session_output.written.files_to_review().values() for entry in entries]
+        reviewed = [entry.path for entries in self.reviewed.values() for entry in entries]
         expect(reviewed).not_to(contain("work/checkout/OrderView.tsx"))
 
 
