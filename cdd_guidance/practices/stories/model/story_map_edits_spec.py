@@ -947,8 +947,13 @@ with description("a story map edited through its tools") as self:
         with it("should give the copy an identity of its own"):
             expect(_identity_of(self.written, "Pay By Card Copy")).not_to(equal(self.original))
 
-        with it("should let the copy be renamed by its own identity"):
+    with context("holding a story heading copied with its identity mark, shown, then the copy renamed"):
+        with before.all:
+            self.project = StoryMapProject(_pay_by_card_copied())
+            self.project.call("story-map.show", file=MAP_FILE)
             self.project.call("story.rename", **self.project.named("Pay By Card Copy"), name="Pay By Phone")
+
+        with it("should let the copy be renamed by its own identity"):
             expect(self.project.text(MAP_FILE)).to(contain("### (S) Person --> Pay By Phone <!-- id:"))
 
     with context("holding a story heading copied with its identity mark, given identities"):
@@ -1010,10 +1015,20 @@ with description("a story map edited through its tools") as self:
         with it("should leave the scenarios file's other lines as they were"):
             expect(_changed_lines(self.scenarios, self.project.text(SCENARIO_FILE))).to(equal(1))
 
-        with it("should show the scenarios file with the story's new name and write nothing more on that show"):
-            written = self.project.text(SCENARIO_FILE)
-            expect(_part_named(self.project.call("story-map.show", file=SCENARIO_FILE), "Follow Story Through Artifacts")["name"]).to(equal("Follow Story Through Artifacts"))
-            expect(self.project.text(SCENARIO_FILE)).to(equal(written))
+    with context("whose story is renamed on the map, then its scenarios file shown"):
+        with before.all:
+            self.project, _, _, _ = _scenario_project()
+            self.project.call("story-map.give_identities", file=MAP_FILE)
+            self.project.call("story-map.give_identities", file=SCENARIO_FILE)
+            self.project.call("story.rename", **self.project.named("Trace Story Through Artifacts"), name="Follow Story Through Artifacts")
+            self.written = self.project.text(SCENARIO_FILE)
+            self.shown = self.project.call("story-map.show", file=SCENARIO_FILE)
+
+        with it("should show the scenarios file with the story's new name"):
+            expect(_part_named(self.shown, "Follow Story Through Artifacts")["name"]).to(equal("Follow Story Through Artifacts"))
+
+        with it("should write nothing more on that show"):
+            expect(self.project.text(SCENARIO_FILE)).to(equal(self.written))
 
     with context("whose story is renamed from its scenarios file"):
         with before.all:

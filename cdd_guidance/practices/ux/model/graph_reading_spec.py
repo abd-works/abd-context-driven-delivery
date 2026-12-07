@@ -46,6 +46,7 @@ _UX_MAP = {
     "context": {"notes": ["A Customer reaches the Cart from every screen."], "invariants": []},
     "screens": [
         {
+            "identity": "sc-bl0001",
             "name": "Book List",
             "layout": "list",
             "story_keys": ["Browse Book List"],
@@ -62,7 +63,7 @@ _UX_MAP = {
                             "story_keys": [_STORY_LINK],
                             "scenario_keys": [_SCENARIO_LINK, _LINK_TO_NO_FILE, _LINK_TO_NO_HEADING],
                             "step_keys": [_STEP_LINK],
-                            "interactions": [{"name": "open", "trigger": "click", "effect": "shows the book", "destination": {"name": "Book Details"}}],
+                            "interactions": [{"name": "open", "trigger": "click", "effect": "shows the book", "destination": {"identity": "sc-bd0003"}}],
                         },
                         {
                             "name": "Titles",
@@ -78,12 +79,12 @@ _UX_MAP = {
                 }
             ],
         },
-        {"name": "Home", "layout": "stack", "story_keys": ["View Book", "Wish For Book"], "domain_terms": ["Book"], "regions": []},
-        {"name": "Book Details", "layout": "stack", "story_keys": [_LINK_FROM_PROJECT], "scenario_keys": [_LINK_TO_FILE], "regions": []},
+        {"identity": "sc-ho0002", "name": "Home", "layout": "stack", "story_keys": ["View Book", "Wish For Book"], "domain_terms": ["Book"], "regions": []},
+        {"identity": "sc-bd0003", "name": "Book Details", "layout": "stack", "story_keys": [_LINK_FROM_PROJECT], "scenario_keys": [_LINK_TO_FILE], "regions": []},
     ],
-    "transitions": [{"name": "Open book", "from_screen": {"name": "Book List"}, "to_screen": {"name": "Book Details"}, "trigger": "Open book", "nav_type": "action"}],
+    "transitions": [{"name": "Open book", "from_screen": {"identity": "sc-bl0001"}, "to_screen": {"identity": "sc-bd0003"}, "trigger": "Open book", "nav_type": "action"}],
     "content_types": [{"name": "Book Card", "hierarchy": "Book List > Book"}],
-    "nav_components": [{"name": "Main Nav", "ux_type": "top nav", "destinations": [{"name": "Book List"}]}],
+    "nav_components": [{"name": "Main Nav", "ux_type": "top nav", "destinations": [{"identity": "sc-bl0001"}]}],
 }
 
 _IA_DRAWING = (

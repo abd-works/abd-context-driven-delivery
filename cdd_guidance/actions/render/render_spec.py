@@ -16,7 +16,7 @@ for _cat in ("cdd_guidance/practices", "tools", "cdd_guidance/actions"):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from expects import contain, end_with, equal, expect, have_key, raise_error
+from expects import be_a, contain, end_with, equal, expect, have_key, raise_error
 from mamba import after, before, context, description, it
 
 from cdd_guidance.actions.render.render import BoardAddressRefused, BoardNotKept, FormatNotDeclared, Render
@@ -295,16 +295,19 @@ with description("Render"):
         expect(Path(results[0].path).read_text(encoding="utf-8")).to(contain("Browse Product Catalog"))
 
     # A render draws the story tests on their map from the knowledge graph of the session its practice works in.
-    with it("should read the story tests in a folder under their story map"):
-        folder = Path(tempfile.mkdtemp(prefix="render-story-tests-"))
-        (folder / "story-map.md").write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
-        story_test = folder / "manage-customer-orders" / "place-new-order" / "browse-product-catalog"
-        story_test.mkdir(parents=True)
-        (story_test / "browse_product_catalog_story.test.py").write_text(_STORY_TEST, encoding="utf-8")
-        stories = Stories(fidelity="scenarios")
-        stories.work_in(Sessions(folder).named("main").practice("stories"))
-        rendered = stories.fidelities.current.render_files("markdown", "manage-customer-orders", "python")
-        expect(str(rendered.content)).to(contain("Scenario: Show the products in stock"))
+    with context("rendering the story tests in a folder under their story map"):
+        with before.all:
+            folder = Path(tempfile.mkdtemp(prefix="render-story-tests-"))
+            (folder / "story-map.md").write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
+            story_test = folder / "manage-customer-orders" / "place-new-order" / "browse-product-catalog"
+            story_test.mkdir(parents=True)
+            (story_test / "browse_product_catalog_story.test.py").write_text(_STORY_TEST, encoding="utf-8")
+            stories = Stories(fidelity="scenarios")
+            stories.work_in(Sessions(folder).named("main").practice("stories"))
+            self.story_tests_rendered = stories.fidelities.current.render_files("markdown", "manage-customer-orders", "python")
+
+        with it("should read the story tests in a folder under their story map"):
+            expect(str(self.story_tests_rendered.content)).to(contain("Scenario: Show the products in stock"))
 
     # Every link comes from a session's knowledge graph, so a render in no session has none to draw, and says so.
     with it("should draw a story map rendered in no session without links, and say so"):
@@ -454,17 +457,25 @@ def _written_ids(result: dict) -> list:
     return [entry["path"].split("/", 1)[1] for batch in result.batches for entry in batch]
 
 
+def _folder_with_story_map() -> Path:
+    """A .context folder of its own holding the story map, for an example, or for a context whose one render serves
+    every example."""
+    folder = Path(tempfile.mkdtemp(prefix="render-beside-")) / ".context"
+    folder.mkdir()
+    (folder / "story-map.md").write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
+    return folder
+
+
 with description("Render saving what it makes beside its source") as self:
     with before.each:
-        self.folder = Path(tempfile.mkdtemp(prefix="render-beside-")) / ".context"
-        self.folder.mkdir()
+        self.folder = _folder_with_story_map()
         self.story_map = self.folder / "story-map.md"
-        self.story_map.write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
 
     with context("a story map rendered to drawio from its markdown"):
-        with before.each:
-            self.results = Render().render(_STORIES, format="drawio", paths=[str(self.story_map)], source="markdown")
-            self.drawing = self.folder / "story-map.drawio"
+        with before.all:
+            self.own_folder = _folder_with_story_map()
+            self.results = Render().render(_STORIES, format="drawio", paths=[str(self.own_folder / "story-map.md")], source="markdown")
+            self.drawing = self.own_folder / "story-map.drawio"
 
         with it("should save the drawing beside the markdown, under the name the story map fidelity writes it to"):
             expect(self.drawing.read_text(encoding="utf-8")).to(contain("Browse Product Catalog"))
@@ -476,12 +487,13 @@ with description("Render saving what it makes beside its source") as self:
             expect(data_of(self.results[0])).not_to(have_key("content"))
 
     with context("a story map whose drawing a person moved a card on"):
-        with before.each:
-            Render().render(_STORIES, format="drawio", paths=[str(self.story_map)], source="markdown")
-            self.drawing = self.folder / "story-map.drawio"
+        with before.all:
+            self.own_folder = _folder_with_story_map()
+            Render().render(_STORIES, format="drawio", paths=[str(self.own_folder / "story-map.md")], source="markdown")
+            self.drawing = self.own_folder / "story-map.drawio"
             moved = _moved_card(self.drawing.read_text(encoding="utf-8"), "Browse Product Catalog", "777")
             self.drawing.write_text(moved, encoding="utf-8")
-            Render().render(_STORIES, format="drawio", paths=[str(self.story_map)], source="markdown")
+            Render().render(_STORIES, format="drawio", paths=[str(self.own_folder / "story-map.md")], source="markdown")
 
         with it("should keep the card where the person put it"):
             card = _card_holding(self.drawing.read_text(encoding="utf-8"), "Browse Product Catalog")
@@ -525,16 +537,17 @@ with description("Render saving what it makes beside its source") as self:
                 expect(self.drawing.read_text(encoding="utf-8")).to(equal(self.laid_out))
 
     with context("a story map with its own title, rendered to drawio and back to markdown"):
-        with before.each:
-            self.story_map.write_text("# Story Map — Bookshop\n\n" + _MARKDOWN_STORY_MAP, encoding="utf-8")
-            Render().render(_STORIES, format="drawio", paths=[str(self.story_map)], source="markdown")
-            Render().render(_STORIES, format="markdown", paths=[str(self.folder / "story-map.drawio")], source="drawio")
+        with before.all:
+            self.own_folder = _folder_with_story_map()
+            (self.own_folder / "story-map.md").write_text("# Story Map — Bookshop\n\n" + _MARKDOWN_STORY_MAP, encoding="utf-8")
+            Render().render(_STORIES, format="drawio", paths=[str(self.own_folder / "story-map.md")], source="markdown")
+            Render().render(_STORIES, format="markdown", paths=[str(self.own_folder / "story-map.drawio")], source="drawio")
 
         with it("should keep the map's own title"):
-            expect(self.story_map.read_text(encoding="utf-8")).to(contain("# Story Map — Bookshop"))
+            expect((self.own_folder / "story-map.md").read_text(encoding="utf-8")).to(contain("# Story Map — Bookshop"))
 
         with it("should keep the stories the drawing holds"):
-            expect(self.story_map.read_text(encoding="utf-8")).to(contain("Browse Product Catalog"))
+            expect((self.own_folder / "story-map.md").read_text(encoding="utf-8")).to(contain("Browse Product Catalog"))
 
     with context("a story map rendered to markdown from its sketch"):
         with before.each:
@@ -566,9 +579,10 @@ with description("Render saving what it makes beside its source") as self:
             expect(sorted(path.name for path in self.folder.iterdir())).to(equal(["cart-sketch.md", "story-map.md"]))
 
     with context("a story map rendered to whiteboard"):
-        with before.each:
-            self.results = Render().render(_STORIES, format="whiteboard", paths=[str(self.story_map)], source="markdown")
-            self.board_file = self.folder / "story-map.whiteboard"
+        with before.all:
+            self.own_folder = _folder_with_story_map()
+            self.results = Render().render(_STORIES, format="whiteboard", paths=[str(self.own_folder / "story-map.md")], source="markdown")
+            self.board_file = self.own_folder / "story-map.whiteboard"
 
         with it("should save the board file beside the markdown, titled with the file's name"):
             expect(Whiteboard.from_text(self.board_file.read_text(encoding="utf-8")).title).to(equal("story-map"))
@@ -671,12 +685,13 @@ with description("Render saving what it makes beside its source") as self:
             expect(self.results[0].publish).to(contain("record_board"))
 
     with context("a story map's whiteboard file rendered to drawio with no source named"):
-        with before.each:
-            Render().render(_STORIES, format="whiteboard", paths=[str(self.story_map)], source="markdown")
-            Render().render(_STORIES, format="drawio", paths=[str(self.folder / "story-map.whiteboard")])
+        with before.all:
+            self.own_folder = _folder_with_story_map()
+            Render().render(_STORIES, format="whiteboard", paths=[str(self.own_folder / "story-map.md")], source="markdown")
+            Render().render(_STORIES, format="drawio", paths=[str(self.own_folder / "story-map.whiteboard")])
 
         with it("should read the file as the whiteboard its name says it is"):
-            expect((self.folder / "story-map.drawio").read_text(encoding="utf-8")).to(contain("Browse Product Catalog"))
+            expect((self.own_folder / "story-map.drawio").read_text(encoding="utf-8")).to(contain("Browse Product Catalog"))
 
     with context("rendered from content, with no paths"):
         with it("should answer with what it made, since it has no source to save beside"):
@@ -711,6 +726,32 @@ def _rendered_mockup_project(mockup: str) -> ThrowawayProject:
     return project
 
 
+def _refusal_of(render) -> Exception | None:
+    """What render raised, for a context whose one refused render serves every example; none when it raised nothing."""
+    try:
+        render()
+    except Exception as refusal:
+        return refusal
+    return None
+
+
+class _SessionProject:
+    """A throwaway project whose .context holds the story map, and the Render action working in it: each example of a
+    description is given one, and a context whose one render serves every example makes one of its own in before.all,
+    so no example waits on a render."""
+
+    def __init__(self) -> None:
+        self.project = ThrowawayProject()
+        self.root = self.project.root
+        self.folder = self.root / ".context"
+        self.folder.mkdir()
+        (self.folder / "story-map.md").write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
+        self.action = Render().for_call(ToolCall({}, self.root))
+
+    def close(self) -> None:
+        self.project.close()
+
+
 with description("Render asked for a path, in a session") as self:
     # The first story map a process renders to a drawing imports the drawing's format adapter and every practice's
     # graph reading, which each later render uses as it is; rendered once here, so no example pays for that first import.
@@ -721,14 +762,11 @@ with description("Render asked for a path, in a session") as self:
         warmed.close()
 
     with before.each:
-        self.project = ThrowawayProject()
-        self.folder = self.project.root / ".context"
-        self.folder.mkdir()
-        (self.folder / "story-map.md").write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
-        self.action = Render().for_call(ToolCall({}, self.project.root))
+        self.made = _SessionProject()
+        self.project, self.folder, self.action = self.made.project, self.made.folder, self.made.action
 
     with after.each:
-        self.project.close()
+        self.made.close()
 
     with context("that is outside the session's root"):
         with before.each:
@@ -752,17 +790,30 @@ with description("Render asked for a path, in a session") as self:
             expect(render).to(raise_error(NamedPathNotFoundError, contain("nope/missing.md")))
 
     with context("that is under the session's root"):
+        with before.all:
+            self.own = _SessionProject()
+            self.own.action.render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown")
+
+        with after.all:
+            self.own.close()
+
         with it("should save the drawing beside it"):
-            self.action.render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown")
-            expect((self.folder / "story-map.drawio").read_text(encoding="utf-8")).to(contain("Browse Product Catalog"))
+            expect((self.own.folder / "story-map.drawio").read_text(encoding="utf-8")).to(contain("Browse Product Catalog"))
+
+    with context("that is under the session's root, with a story file beside the story map"):
+        with before.all:
+            self.own = _SessionProject()
+            story_file = self.own.folder / "orders" / "browse_product_catalog_story.test.md"
+            story_file.parent.mkdir()
+            story_file.write_text("## Story: Browse Product Catalog\n", encoding="utf-8")
+            self.own.action.render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown")
+
+        with after.all:
+            self.own.close()
 
         # A path named from the project's root is the project's, never the folder the process happens to run in.
         with it("should link each story to its own file in the project"):
-            story_file = self.folder / "orders" / "browse_product_catalog_story.test.md"
-            story_file.parent.mkdir()
-            story_file.write_text("## Story: Browse Product Catalog\n", encoding="utf-8")
-            self.action.render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown")
-            expect((self.folder / "story-map.drawio").read_text(encoding="utf-8")).to(contain('link="orders/browse_product_catalog_story.test.md"'))
+            expect((self.own.folder / "story-map.drawio").read_text(encoding="utf-8")).to(contain('link="orders/browse_product_catalog_story.test.md"'))
 
     # Defect #118: a render of one story map made the session's whole graph current first, which, with no saved graph
     # it could use, read every practice over the whole working copy and held a server thread for minutes. A drawing
@@ -830,11 +881,15 @@ with description("Render asked for a path, in a session") as self:
         with it("should still say the render drew it without links"):
             expect(self.whole_rendered[0].unlinked).to(contain("Drawn without links"))
 
-        with it("should still refresh the graph with a story map written since the graph read the working copy"):
-            later = self.whole.root / ".context" / "later" / "story-map.md"
-            later.parent.mkdir()
-            later.write_text(_OTHER_STORY_MAP, encoding="utf-8")
-            expect(_whiteboard_refreshing(self.whole_action, ".context/later/story-map.md")[1]).to(contain("story-map.md"))
+        with context("then a story map written since the graph read the working copy, rendered"):
+            with before.all:
+                later = self.whole.root / ".context" / "later" / "story-map.md"
+                later.parent.mkdir()
+                later.write_text(_OTHER_STORY_MAP, encoding="utf-8")
+                self.later_refreshed = _whiteboard_refreshing(self.whole_action, ".context/later/story-map.md")[1]
+
+            with it("should still refresh the graph with that story map"):
+                expect(self.later_refreshed).to(contain("story-map.md"))
 
     # Exploratory testing, r3-gizmo-03: a mockup rendered to claude_design answered {} and saved nothing, and a canvas
     # could not be read back. The person's answer (2026-11-23): a mockup render to claude_design works and renders back.
@@ -890,57 +945,69 @@ with description("Render asked for a path, in a session") as self:
     # a name no fidelity writes, while the fidelity declares .context/{scope}-bdd-realization.md. The person's answer
     # (2026-11-20): every render ends in a saved file, so its scope is named from what the graph was read from.
     with context("that is a saved graph read from one spec, rendered to the markdown realization"):
-        with before.each:
-            (self.project.root / "src" / "ordering").mkdir(parents=True)
-            (self.project.root / "src" / "ordering" / "cart_spec.py").write_text(_CART_SPEC, encoding="utf-8")
-            graph = self.action.session.graph
-            graph.load_files(str(self.project.root), ["bdd"], ["src/ordering/cart_spec.py"])
+        with before.all:
+            self.own = _SessionProject()
+            (self.own.root / "src" / "ordering").mkdir(parents=True)
+            (self.own.root / "src" / "ordering" / "cart_spec.py").write_text(_CART_SPEC, encoding="utf-8")
+            graph = self.own.action.session.graph
+            graph.load_files(str(self.own.root), ["bdd"], ["src/ordering/cart_spec.py"])
             self.graph_file = Path(graph.save_json().path)
-            self.results = self.action.render("bdd-realization", format="markdown", source="graph", paths=[str(self.graph_file)])
+            self.results = self.own.action.render("bdd-realization", format="markdown", source="graph", paths=[str(self.graph_file)])
+
+        with after.all:
+            self.own.close()
 
         with it("should save the realization where the fidelity declares it, its scope named for the spec"):
-            expect(Path(self.results[0].path).relative_to(self.project.root).as_posix()).to(equal(".context/cart-bdd-realization.md"))
+            expect(Path(self.results[0].path).relative_to(self.own.root).as_posix()).to(equal(".context/cart-bdd-realization.md"))
 
         with it("should write the spec's subject into it"):
-            expect((self.folder / "cart-bdd-realization.md").read_text(encoding="utf-8")).to(contain("a cart"))
+            expect((self.own.folder / "cart-bdd-realization.md").read_text(encoding="utf-8")).to(contain("a cart"))
 
         with it("should answer no content for the agent to save"):
             expect(data_of(self.results[0])).not_to(have_key("content"))
 
     with context("that is a saved graph holding no spec, rendered to the markdown realization"):
-        with before.each:
-            self.graphs = self.project.root / "graphs"
+        with before.all:
+            self.own = _SessionProject()
+            self.graphs = self.own.root / "graphs"
             self.graphs.mkdir()
             (self.graphs / "graph.json").write_text(SavedGraph.from_violations([]).text, encoding="utf-8")
-            self.render = lambda: self.action.render("bdd-realization", format="markdown", source="graph", paths=["graphs/graph.json"])
+            self.refusal = _refusal_of(lambda: self.own.action.render("bdd-realization", format="markdown", source="graph", paths=["graphs/graph.json"]))
+
+        with after.all:
+            self.own.close()
 
         with it("should refuse, since nothing in the graph names the realization's scope"):
-            expect(self.render).to(raise_error(RenderHasNoDeclaredPlace, contain("{scope}")))
+            expect((type(self.refusal), "{scope}" in str(self.refusal))).to(equal((RenderHasNoDeclaredPlace, True)))
 
         with it("should save no file named after the graph"):
-            try:
-                self.render()
-            except RenderHasNoDeclaredPlace:
-                pass
             expect(sorted(path.name for path in self.graphs.iterdir())).to(equal(["graph.json"]))
 
     with context("that is a spec in Python, rendered to TypeScript"):
-        with before.each:
-            (self.project.root / "src" / "ordering").mkdir(parents=True)
-            (self.project.root / "src" / "ordering" / "cart_spec.py").write_text(_CART_SPEC, encoding="utf-8")
-            self.results = self.action.render("bdd-behavior", format="typescript", paths=["src/ordering/cart_spec.py"])
+        with before.all:
+            self.own = _SessionProject()
+            (self.own.root / "src" / "ordering").mkdir(parents=True)
+            (self.own.root / "src" / "ordering" / "cart_spec.py").write_text(_CART_SPEC, encoding="utf-8")
+            self.results = self.own.action.render("bdd-behavior", format="typescript", paths=["src/ordering/cart_spec.py"])
+
+        with after.all:
+            self.own.close()
 
         with it("should save the spec beside it under the name TypeScript specs carry"):
-            saved = [Path(path).relative_to(self.project.root).as_posix() for path in self.results[0].paths]
+            saved = [Path(path).relative_to(self.own.root).as_posix() for path in self.results[0].paths]
             expect(saved).to(equal(["src/ordering/cart.spec.ts"]))
 
     with context("that is a realization in markdown, rendered to Python"):
-        with before.each:
-            (self.folder / "bookshop-bdd-realization.md").write_text(_REALIZATION, encoding="utf-8")
-            self.results = self.action.render("bdd-realization", format="python", paths=[".context/bookshop-bdd-realization.md"])
+        with before.all:
+            self.own = _SessionProject()
+            (self.own.folder / "bookshop-bdd-realization.md").write_text(_REALIZATION, encoding="utf-8")
+            self.results = self.own.action.render("bdd-realization", format="python", paths=[".context/bookshop-bdd-realization.md"])
+
+        with after.all:
+            self.own.close()
 
         with it("should save one spec named for the realization's scope, in the folder its .context sits in"):
-            saved = [Path(path).relative_to(self.project.root).as_posix() for path in self.results[0].paths]
+            saved = [Path(path).relative_to(self.own.root).as_posix() for path in self.results[0].paths]
             expect(saved).to(equal(["bookshop_spec.py"]))
 
     # The person's decision (2026-11-22): nobody fills the record of a module's test tiers by hand; the render that
@@ -968,10 +1035,16 @@ with description("Render asked for a path, in a session") as self:
             expect(data_of(self.results[0])["test_tiers"]).to(contain("shop: unit (mamba)", "cannot tell whether shop"))
 
     with context("that is a realization in markdown, rendered to the Python spec of a fidelity that keeps no test tiers"):
+        with before.all:
+            self.own = _SessionProject()
+            (self.own.folder / "bookshop-bdd-realization.md").write_text(_REALIZATION, encoding="utf-8")
+            self.results = self.own.action.render("bdd-realization", format="python", paths=[".context/bookshop-bdd-realization.md"])
+
+        with after.all:
+            self.own.close()
+
         with it("should answer nothing about test tiers"):
-            (self.folder / "bookshop-bdd-realization.md").write_text(_REALIZATION, encoding="utf-8")
-            results = self.action.render("bdd-realization", format="python", paths=[".context/bookshop-bdd-realization.md"])
-            expect(data_of(results[0])).not_to(have_key("test_tiers"))
+            expect(data_of(self.results[0])).not_to(have_key("test_tiers"))
 
     # Exploratory testing, r3-bolt-06 and r3-sparky-07: a render to code answered its content and saved nothing. The
     # person's answer (2026-11-20): every render ends in a saved file.
@@ -1071,23 +1144,31 @@ with description("Render asked for a path, in a session") as self:
             expect(Render.place_rendered.__doc__).to(contain("migrate as your next step", "move its body into the member that replaced it", "Delete the kept member and its marking line only once"))
 
     with context("that is the class model of one module in markdown, rendered to Python"):
-        with before.each:
-            (self.project.root / "src" / "ordering" / ".context").mkdir(parents=True)
-            (self.project.root / "src" / "ordering" / ".context" / "ordering-model.md").write_text(_CLASS_MODEL, encoding="utf-8")
-            self.results = self.action.render("clean-engineering-model", format="python", paths=["src/ordering/.context/ordering-model.md"])
+        with before.all:
+            self.own = _SessionProject()
+            (self.own.root / "src" / "ordering" / ".context").mkdir(parents=True)
+            (self.own.root / "src" / "ordering" / ".context" / "ordering-model.md").write_text(_CLASS_MODEL, encoding="utf-8")
+            self.results = self.own.action.render("clean-engineering-model", format="python", paths=["src/ordering/.context/ordering-model.md"])
+
+        with after.all:
+            self.own.close()
 
         with it("should save the module's code in the module's own folder, where the model's .context sits"):
-            saved = [Path(path).relative_to(self.project.root).as_posix() for path in self.results[0].paths]
+            saved = [Path(path).relative_to(self.own.root).as_posix() for path in self.results[0].paths]
             expect(saved).to(equal(["src/ordering/ordering.py"]))
 
     # The heavy tier, 2026-11-20: the guidance diagnostics probe renders a file of its own, which no fidelity
     # declares, into the format it is already in, and was refused. A document or a drawing is never refused.
     with context("that is a markdown file no fidelity declares, rendered to markdown by two fidelities"):
-        with before.each:
-            self.notes = self.project.root / "notes" / "probe.md"
+        with before.all:
+            self.own = _SessionProject()
+            self.notes = self.own.root / "notes" / "probe.md"
             self.notes.parent.mkdir()
             self.notes.write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
-            self.results = self.action.render(["stories", "clean-engineering-model"], format="markdown", source="markdown", paths=["notes/probe.md"])
+            self.results = self.own.action.render(["stories", "clean-engineering-model"], format="markdown", source="markdown", paths=["notes/probe.md"])
+
+        with after.all:
+            self.own.close()
 
         with it("should name the file itself for each, since it is already in that format"):
             expect([Path(result.path) for result in self.results]).to(equal([self.notes, self.notes]))
@@ -1096,27 +1177,35 @@ with description("Render asked for a path, in a session") as self:
             expect(self.notes.read_text(encoding="utf-8")).to(equal(_MARKDOWN_STORY_MAP))
 
     with context("that is a sketch no fidelity's file is named for, rendered to markdown"):
-        with before.each:
-            (self.project.root / "design").mkdir()
-            (self.project.root / "design" / "cart-sketch.md").write_text("Cart\n  owner\n", encoding="utf-8")
-            self.results = self.action.render("clean-engineering-model", format="markdown", source="sketch", paths=["design/cart-sketch.md"])
+        with before.all:
+            self.own = _SessionProject()
+            (self.own.root / "design").mkdir()
+            (self.own.root / "design" / "cart-sketch.md").write_text("Cart\n  owner\n", encoding="utf-8")
+            self.results = self.own.action.render("clean-engineering-model", format="markdown", source="sketch", paths=["design/cart-sketch.md"])
+
+        with after.all:
+            self.own.close()
 
         with it("should save the document beside the sketch under the sketch's own name"):
-            expect(Path(self.results[0].path).relative_to(self.project.root).as_posix()).to(equal("design/cart.md"))
+            expect(Path(self.results[0].path).relative_to(self.own.root).as_posix()).to(equal("design/cart.md"))
 
         with it("should write the sketch's class into it"):
-            expect((self.project.root / "design" / "cart.md").read_text(encoding="utf-8")).to(contain("Cart"))
+            expect((self.own.root / "design" / "cart.md").read_text(encoding="utf-8")).to(contain("Cart"))
 
     # The heavy tier, 2026-11-20: a sketch of Cart rendered to Python was saved as knowledge_graph/knowledge_graph.py,
     # after the module name the sketch reader gives a sketch that names none.
     with context("that is a sketch naming no module, rendered to Python"):
-        with before.each:
-            (self.project.root / "design").mkdir()
-            (self.project.root / "design" / "cart-sketch.md").write_text("Cart\n  owner\n", encoding="utf-8")
-            self.results = self.action.render("clean-engineering-model", format="python", source="sketch", paths=["design/cart-sketch.md"])
+        with before.all:
+            self.own = _SessionProject()
+            (self.own.root / "design").mkdir()
+            (self.own.root / "design" / "cart-sketch.md").write_text("Cart\n  owner\n", encoding="utf-8")
+            self.results = self.own.action.render("clean-engineering-model", format="python", source="sketch", paths=["design/cart-sketch.md"])
+
+        with after.all:
+            self.own.close()
 
         with it("should save the code beside the sketch, as a module named for the sketch"):
-            saved = [Path(path).relative_to(self.project.root).as_posix() for path in self.results[0].paths]
+            saved = [Path(path).relative_to(self.own.root).as_posix() for path in self.results[0].paths]
             expect(saved).to(equal(["design/cart/cart.py"]))
 
     # The person's answer (2026-11-21): a render must not ever remove what is already there. On the Bookshop a note a
@@ -1209,19 +1298,23 @@ with description("Render asked for a path, in a session") as self:
 
     # Exploratory testing, r3-widget-01: one drawing of every module was saved in the first module's own folder.
     with context("that is the module card of each of two modules, rendered to one drawing"):
-        with before.each:
+        with before.all:
+            self.own = _SessionProject()
             for module in ("catalogue", "ordering"):
-                card = self.project.root / "src" / module / ".context" / "module-context.md"
+                card = self.own.root / "src" / module / ".context" / "module-context.md"
                 card.parent.mkdir(parents=True)
                 card.write_text(_MODULE_CARD.format(module=module), encoding="utf-8")
             cards = ["src/catalogue/.context/module-context.md", "src/ordering/.context/module-context.md"]
-            self.results = self.action.render("clean-engineering-modules", format="drawio", paths=cards)
+            self.results = self.own.action.render("clean-engineering-modules", format="drawio", paths=cards)
+
+        with after.all:
+            self.own.close()
 
         with it("should save the drawing in the root's .context, where the modules fidelity declares it"):
-            expect(Path(self.results[0].path)).to(equal(self.folder / "modules.drawio"))
+            expect(Path(self.results[0].path)).to(equal(self.own.folder / "modules.drawio"))
 
         with it("should save no drawing in the first module's folder"):
-            expect((self.project.root / "src" / "catalogue" / ".context" / "modules.drawio").exists()).to(equal(False))
+            expect((self.own.root / "src" / "catalogue" / ".context" / "modules.drawio").exists()).to(equal(False))
 
     # Exploratory testing, r3-widget-05 and widget-09: a .md file with no source named was read in the format the
     # fidelity works in, Python for a class model, and refused as Python that does not parse.
@@ -1264,10 +1357,14 @@ with description("Render asked for a path, in a session") as self:
             expect(Path(self.foldered_results[0].path).read_text(encoding="utf-8")).to(contain("Cart"))
 
     with context("that is a sketch, with no source named, at a fidelity that works in Python"):
-        with before.each:
-            (self.project.root / "design").mkdir()
-            (self.project.root / "design" / "cart-sketch.md").write_text("Cart\n  owner\n", encoding="utf-8")
-            self.results = self.action.render("clean-engineering-model", format="drawio", paths=["design/cart-sketch.md"])
+        with before.all:
+            self.own = _SessionProject()
+            (self.own.root / "design").mkdir()
+            (self.own.root / "design" / "cart-sketch.md").write_text("Cart\n  owner\n", encoding="utf-8")
+            self.results = self.own.action.render("clean-engineering-model", format="drawio", paths=["design/cart-sketch.md"])
+
+        with after.all:
+            self.own.close()
 
         with it("should read the file as the sketch its name says it is"):
             expect(Path(self.results[0].path).read_text(encoding="utf-8")).to(contain("Cart"))
@@ -1284,10 +1381,14 @@ with description("Render asked for a path, in a session") as self:
 
     # The heavy tier, 2026-11-24: a UX view in CheckoutView.tsx, named as typescript, was refused as a tsx file.
     with context("that is code in a .tsx file, with typescript named as its source"):
-        with before.each:
-            (self.project.root / "src").mkdir()
-            (self.project.root / "src" / "Cart.tsx").write_text("export class Cart {\n  total(): number {\n    return 0;\n  }\n}\n", encoding="utf-8")
-            self.results = self.action.render("clean-engineering-model", format="markdown", paths=["src/Cart.tsx"], source="typescript")
+        with before.all:
+            self.own = _SessionProject()
+            (self.own.root / "src").mkdir()
+            (self.own.root / "src" / "Cart.tsx").write_text("export class Cart {\n  total(): number {\n    return 0;\n  }\n}\n", encoding="utf-8")
+            self.results = self.own.action.render("clean-engineering-model", format="markdown", paths=["src/Cart.tsx"], source="typescript")
+
+        with after.all:
+            self.own.close()
 
         with it("should read the file as the TypeScript its extension says it is"):
             expect(Path(self.results[0].path).read_text(encoding="utf-8")).to(contain("Cart"))
@@ -1334,29 +1435,43 @@ with description("Render asked for a path, in a session") as self:
             expect((self.folder / "story-map.drawio").exists()).to(equal(False))
 
     with context("that is the story map, rendered to drawio at the story map alone"):
+        with before.all:
+            self.own = _SessionProject()
+            self.results = self.own.action.render(["stories-story-map"], format="drawio", paths=[".context/story-map.md"], source="markdown")
+
+        with after.all:
+            self.own.close()
+
         with it("should save the drawing under the story map fidelity's own name for it"):
-            results = self.action.render(["stories-story-map"], format="drawio", paths=[".context/story-map.md"], source="markdown")
-            expect([Path(result.path).name for result in results]).to(equal(["story-map.drawio"]))
+            expect([Path(result.path).name for result in self.results]).to(equal(["story-map.drawio"]))
 
     # Exploratory testing, widget-15: a class model rendered from code to markdown was saved beside the code under the
     # code's own name, not under the name the model fidelity writes markdown to.
     with context("that is TypeScript code in a module's folder, named for none of its classes, rendered to markdown at the class model"):
-        with before.each:
-            code = self.project.root / "src" / "ordering" / "cart.ts"
+        with before.all:
+            self.own = _SessionProject()
+            code = self.own.root / "src" / "ordering" / "cart.ts"
             code.parent.mkdir(parents=True)
             code.write_text("export class Cart {\n  total(): number {\n    return 0;\n  }\n}\n", encoding="utf-8")
-            self.results = self.action.render("clean-engineering-model", format="markdown", paths=["src/ordering/cart.ts"])
+            self.results = self.own.action.render("clean-engineering-model", format="markdown", paths=["src/ordering/cart.ts"])
+
+        with after.all:
+            self.own.close()
 
         with it("should save the model in the module's .context, under the name the fidelity writes markdown to"):
-            expect(Path(self.results[0].path).relative_to(self.project.root).as_posix()).to(equal("src/ordering/.context/ordering-model.md"))
+            expect(Path(self.results[0].path).relative_to(self.own.root).as_posix()).to(equal("src/ordering/.context/ordering-model.md"))
 
     with context("that is Python code in a module's folder, rendered to markdown at the class model"):
-        with before.each:
-            code = self.project.root / "src" / "ordering" / "order.py"
+        with before.all:
+            self.own = _SessionProject()
+            code = self.own.root / "src" / "ordering" / "order.py"
             code.parent.mkdir(parents=True)
             code.write_text(_DESCRIBED_ORDER, encoding="utf-8")
-            self.results = _rendered_without_reading_code(lambda: self.action.render("clean-engineering-model", format="markdown", paths=["src/ordering/order.py"]))
+            self.results = _rendered_without_reading_code(lambda: self.own.action.render("clean-engineering-model", format="markdown", paths=["src/ordering/order.py"]))
             self.written = Path(self.results[0].path).read_text(encoding="utf-8")
+
+        with after.all:
+            self.own.close()
 
         with it("should write the class model the knowledge graph holds of the code, with the fields the class holds"):
             expect(self.written).to(contain("+ number: str"))
@@ -1366,14 +1481,19 @@ with description("Render asked for a path, in a session") as self:
 
     # Exploratory testing, r3-rivet-11: a finished spec rendered to a tree format came back as signatures only.
     with context("that is a finished Python spec, rendered to the markdown realization"):
-        with before.each:
-            spec = self.project.root / "src" / "cart_spec.py"
+        with before.all:
+            self.own = _SessionProject()
+            spec = self.own.root / "src" / "cart_spec.py"
             spec.parent.mkdir()
             spec.write_text(_FINISHED_SPEC, encoding="utf-8")
-            self.render = lambda: self.action.render("bdd-realization", format="markdown", paths=["src/cart_spec.py"])
+            self.refusal = _refusal_of(lambda: self.own.action.render("bdd-realization", format="markdown", paths=["src/cart_spec.py"]))
+
+        with after.all:
+            self.own.close()
 
         with it("should refuse the render, naming the test whose body would be lost"):
-            expect(self.render).to(raise_error(SpecBodiesNotKept, contain("should total its lines")))
+            expect(self.refusal).to(be_a(SpecBodiesNotKept))
+            expect(str(self.refusal)).to(contain("should total its lines"))
 
     with context("that is a finished Python spec, rendered to markdown at development, which declares none"):
         with it("should refuse the render, naming the fidelity and the format"):
@@ -1383,24 +1503,24 @@ with description("Render asked for a path, in a session") as self:
             expect(render).to(raise_error(FormatNotDeclared, contain("bdd-development", "markdown")))
 
 
+def _project_with_whiteboard() -> _SessionProject:
+    """A project whose story map has a whiteboard file beside it, not published yet."""
+    made = _SessionProject()
+    (made.folder / "story-map.whiteboard").write_text(Whiteboard("Story Map").save(), encoding="utf-8")
+    return made
+
+
 with description("A comment a person left on a board in Claude") as self:
-    with before.each:
-        self.project = ThrowawayProject()
-        self.folder = self.project.root / ".context"
-        self.folder.mkdir()
-        (self.folder / "story-map.md").write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
-        self.board_file = self.folder / "story-map.whiteboard"
-        self.board_file.write_text(Whiteboard("Story Map").save(), encoding="utf-8")
-        self.action = Render().for_call(ToolCall({}, self.project.root))
-
-    with after.each:
-        self.project.close()
-
+    # Each context publishes its board once, in a project of its own, and its examples read the answer.
     with context("on the board the story map's whiteboard file was published to"):
-        with before.each:
-            self.action.record_board(str(self.board_file), "https://claude.ai/artifact/StoryMapBoard")
-            answer = AgentInstructions.for_callable(Render.answer_board_comment, self.action)
+        with before.all:
+            self.own = _project_with_whiteboard()
+            self.own.action.record_board(str(self.own.folder / "story-map.whiteboard"), "https://claude.ai/artifact/StoryMapBoard")
+            answer = AgentInstructions.for_callable(Render.answer_board_comment, self.own.action)
             self.text = answer.expand({"board": "https://claude.ai/artifact/StoryMapBoard"}).instructions
+
+        with after.all:
+            self.own.close()
 
         with it("should hand the agent the rules of the fidelity that draws the board"):
             expect(self.text).to(contain("verb-noun-format"))
@@ -1413,24 +1533,40 @@ with description("A comment a person left on a board in Claude") as self:
 
     # Exploratory testing, ember-05: the address a comment arrives with depends on where the person opened the board.
     with context("on the board the story map's whiteboard was published to, given in another form of its address"):
-        with before.each:
-            self.action.record_board(str(self.board_file), "https://claude.ai/code/artifact/ember-board-1")
-            self.answer = AgentInstructions.for_callable(Render.answer_board_comment, self.action)
+        with before.all:
+            self.own = _project_with_whiteboard()
+            self.own.action.record_board(str(self.own.folder / "story-map.whiteboard"), "https://claude.ai/code/artifact/ember-board-1")
+            answer = AgentInstructions.for_callable(Render.answer_board_comment, self.own.action)
+            self.answered = {form: answer.expand({"board": address}).instructions for form, address in (
+                ("outside Claude Code", "https://claude.ai/artifact/ember-board-1"),
+                ("trailing slash", "https://claude.ai/code/artifact/ember-board-1/"),
+                ("query", "https://claude.ai/code/artifact/ember-board-1?version=3"),
+            )}
+
+        with after.all:
+            self.own.close()
 
         with it("should name the story map file to change for the address outside Claude Code"):
-            expect(self.answer.expand({"board": "https://claude.ai/artifact/ember-board-1"}).instructions).to(contain(".context/story-map.md"))
+            expect(self.answered["outside Claude Code"]).to(contain(".context/story-map.md"))
 
         with it("should name the story map file to change for the address with a trailing slash"):
-            expect(self.answer.expand({"board": "https://claude.ai/code/artifact/ember-board-1/"}).instructions).to(contain(".context/story-map.md"))
+            expect(self.answered["trailing slash"]).to(contain(".context/story-map.md"))
 
         with it("should name the story map file to change for the address with a query"):
-            expect(self.answer.expand({"board": "https://claude.ai/code/artifact/ember-board-1?version=3"}).instructions).to(contain(".context/story-map.md"))
+            expect(self.answered["query"]).to(contain(".context/story-map.md"))
 
     with context("on a board no whiteboard file in the project was published to"):
+        with before.all:
+            self.own = _project_with_whiteboard()
+            answer = AgentInstructions.for_callable(Render.answer_board_comment, self.own.action)
+            self.refusal = _refusal_of(lambda: answer.expand({"board": "https://claude.ai/artifact/Elsewhere"}))
+
+        with after.all:
+            self.own.close()
+
         with it("should refuse, naming the board, rather than let the agent answer without the guidance"):
-            answer = AgentInstructions.for_callable(Render.answer_board_comment, self.action)
-            expanded = lambda: answer.expand({"board": "https://claude.ai/artifact/Elsewhere"})
-            expect(expanded).to(raise_error(RecipeLineFailed, contain(BoardNotKept.__name__, "keeps the board https://claude.ai/artifact/Elsewhere")))
+            expect(self.refusal).to(be_a(RecipeLineFailed))
+            expect(str(self.refusal)).to(contain(BoardNotKept.__name__, "keeps the board https://claude.ai/artifact/Elsewhere"))
 
 
 _CANVAS_LINK = "https://claude.ai/artifact/StoryCanvas"
@@ -1537,8 +1673,11 @@ with description("A comment a person left on a published design canvas") as self
             expect(self.text).to(contain("Use MCP tool: `ux.render_story_canvas"))
 
     with context("anchored to a scenario's name"):
+        with before.all:
+            self.text = self.answer("List every book")
+
         with it("should name the scenario and the line of its heading"):
-            expect(self.answer("List every book")).to(contain("Scenario 'List every book' of story 'Browse Book List'", f"{_CANVAS_STORY_FILE}#L3"))
+            expect(self.text).to(contain("Scenario 'List every book' of story 'Browse Book List'", f"{_CANVAS_STORY_FILE}#L3"))
 
     with context("anchored to a story with a scenarios file of its own"):
         with before.all:
@@ -1577,31 +1716,50 @@ with description("A comment a person left on a published design canvas") as self
             expect(self.text).to(contain("no scenarios file holds it yet: a change inside it writes one under the stories-scenarios rules"))
 
     with context("anchored to a scenario its sub-epic's scenarios file holds"):
+        with before.all:
+            self.text = self.answer("Find a book by its title")
+
         with it("should name that scenarios file at the scenario's heading"):
-            expect(self.answer("Find a book by its title")).to(contain(f"change {_CANVAS_SUB_EPIC_FILE}#L5"))
+            expect(self.text).to(contain(f"change {_CANVAS_SUB_EPIC_FILE}#L5"))
 
     with context("anchored to an outline's row, by its example's name"):
+        with before.all:
+            self.text = self.answer("three copies")
+
         with it("should name the example and its outline, at the line of its row"):
-            expect(self.answer("three copies")).to(contain("Outline example 'three copies' of scenario 'Order a number of copies'", f"{_CANVAS_STORY_FILE}#L20"))
+            expect(self.text).to(contain("Outline example 'three copies' of scenario 'Order a number of copies'", f"{_CANVAS_STORY_FILE}#L20"))
 
     with context("anchored to a step an outline fills with its row"):
+        with before.all:
+            self.text = self.answer("When the Customer orders 3 copies")
+
         with it("should name the outline's step the filled words say"):
-            expect(self.answer("When the Customer orders 3 copies")).to(contain("Step 'When the Customer orders <copies> copies' of scenario 'Order a number of copies'"))
+            expect(self.text).to(contain("Step 'When the Customer orders <copies> copies' of scenario 'Order a number of copies'"))
 
     with context("anchored to a row that names nothing on the story map"):
+        with before.all:
+            self.refusal = _refusal_of(lambda: self.answer("Given a step nobody wrote"))
+
         with it("should refuse, naming the anchor"):
-            expect(lambda: self.answer("Given a step nobody wrote")).to(raise_error(RecipeLineFailed, contain("AnchorNamesNoStory", "a step nobody wrote")))
+            expect(self.refusal).to(be_a(RecipeLineFailed))
+            expect(str(self.refusal)).to(contain("AnchorNamesNoStory", "a step nobody wrote"))
 
     # Exploratory testing, ember-05: a canvas published at one form of its address is commented on at the other.
     with context("given in Claude Code's form of the address the canvas was published at"):
-        with it("should name the scenario and the line of its heading"):
-            answer = AgentInstructions.for_callable(Render.answer_board_comment, self.action).expand(
+        with before.all:
+            self.text = AgentInstructions.for_callable(Render.answer_board_comment, self.action).expand(
                 {"board": _CANVAS_LINK.replace("claude.ai/artifact", "claude.ai/code/artifact"), "anchor": "List every book"}).instructions
-            expect(answer).to(contain(f"{_CANVAS_STORY_FILE}#L3"))
+
+        with it("should name the scenario and the line of its heading"):
+            expect(self.text).to(contain(f"{_CANVAS_STORY_FILE}#L3"))
 
     with context("with no anchor"):
+        with before.all:
+            self.refusal = _refusal_of(lambda: self.answer(""))
+
         with it("should refuse, asking for the row the comment sits on"):
-            expect(lambda: self.answer("")).to(raise_error(RecipeLineFailed, contain("CanvasCommentNeedsAnchor", "pass anchor")))
+            expect(self.refusal).to(be_a(RecipeLineFailed))
+            expect(str(self.refusal)).to(contain("CanvasCommentNeedsAnchor", "pass anchor"))
 
 
 # Exploratory testing, wren-06: a comment answered once, then answered again after the scenarios file changed on disk,
@@ -1618,15 +1776,17 @@ with description("A comment on a published design canvas, after the scenarios fi
         scenarios.write_text(scenarios.read_text(encoding="utf-8").replace(
             "*Given* the ++shelf++ holds ++two books++",
             "*Given* the **Customer** is signed in\n*And* the ++shelf++ holds ++three books++"), encoding="utf-8")
+        self.reworded = self.answer("Given the shelf holds three books")
+        self.added = self.answer("Given the Customer is signed in")
 
     with after.all:
         self.project.close()
 
     with it("should name the step by its new wording, at the line that holds it now"):
-        expect(self.answer("Given the shelf holds three books")).to(contain(f"change {_CANVAS_STORY_FILE}#L6"))
+        expect(self.reworded).to(contain(f"change {_CANVAS_STORY_FILE}#L6"))
 
     with it("should name a step added above it at its own line"):
-        expect(self.answer("Given the Customer is signed in")).to(contain(f"change {_CANVAS_STORY_FILE}#L5"))
+        expect(self.added).to(contain(f"change {_CANVAS_STORY_FILE}#L5"))
 
 
 # Exploratory testing, wren-06b: the published canvas shows a step in the words it was published with, so a comment's
@@ -1649,6 +1809,7 @@ with description("A comment on a published design canvas quoting a step reworded
             "# Story: Browse Book List\n", "# Story: Browse Book List\n\nThe books a customer can browse.\n").replace(
             "*When* the **Customer** opens the book list", "*When* the **Customer** browses the shelf"), encoding="utf-8")
         self.text = self.answer("When the Customer opens the book list")
+        self.refusal = _refusal_of(lambda: self.answer("When the Customer burns the books"))
 
     with after.all:
         self.project.close()
@@ -1662,4 +1823,4 @@ with description("A comment on a published design canvas quoting a step reworded
             "The canvas shows 'When the Customer opens the book list'", "the step is reworded since", "matched by the identity wh-b00k51"))
 
     with it("should still refuse words neither the canvas nor the story map holds"):
-        expect(lambda: self.answer("When the Customer burns the books")).to(raise_error(RecipeLineFailed, contain("AnchorNamesNoStory")))
+        expect((type(self.refusal), "AnchorNamesNoStory" in str(self.refusal))).to(equal((RecipeLineFailed, True)))

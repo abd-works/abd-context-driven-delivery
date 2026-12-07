@@ -139,8 +139,13 @@ TICKET_EXAMPLES_TEXT = 'def ticket_on_board(world) -> str:\n    return "checkout
 TICKET_EXAMPLES_CONSTANT_LINE = 5
 # Seed: Delete Ticket's Python shared story test, its docstring naming the class Ticket on line 1, its Given on line 9
 # calling the seed ticket_on_board, its When on line 13 calling Ticket.delete, its Then on line 17 observing the example
-# CHECKOUT_TICKET through the file's own helper ticket_left; neither the seed nor the helper is code a step invokes.
+# CHECKOUT_TICKET, named in words straight after its link to the Ticket, and compared through the file's own helper
+# ticket_left; neither the seed nor the helper is code a step invokes.
 STEP_STORY = "story_tests/manage-tickets/remove-tickets/delete-ticket.story.shared.py"
+# Seed: the link that Then writes before the example it observes.
+TICKET_LINK = "[Ticket](../../../.context/domain-model.md#ticket-aggregate-root-entity)"
+# Seed: that Then, as the graph names it.
+STEP_STORY_THEN = f"then the {TICKET_LINK} checkout ticket is gone"
 STEP_STORY_TEXT = (
     '"""Delete Ticket: a Ticket leaves the board."""\n'
     "from space.kanban.story_test import SharedStories\n"
@@ -158,7 +163,7 @@ STEP_STORY_TEXT = (
     "    def _(world):\n"
     "        world.ticket.delete(world.board)\n"
     "\n"
-    '    @s.then("the checkout ticket is gone")\n'
+    f'    @s.then("the {TICKET_LINK} checkout ticket is gone")\n'
     "    def _(world):\n"
     "        assert ticket_left(world) == CHECKOUT_TICKET\n"
     "\n"

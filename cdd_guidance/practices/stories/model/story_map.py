@@ -572,7 +572,7 @@ class Increment(StoryNode):
 @agent_toolset
 class Step(CodeHeld):
     _semantic_type_name = "Step"
-    graph_facts = ("keyword", "text", "phase", "concepts", "values", "linked_terms", "actor", "continuation", "callees", "body_text", "realization_calls", "realization_nested_calls", "realization")
+    graph_facts = ("keyword", "text", "written_text", "phase", "concepts", "values", "linked_terms", "actor", "continuation", "callees", "body_text", "realization_calls", "realization_nested_calls", "realization")
 
     def __init__(self, text: str, step_type: "StepType | None" = None, sequential_order: int = 0) -> None:
         """A step saying text, of step_type, at sequential_order. What a format reads about the step beyond that, its
@@ -595,8 +595,9 @@ class Step(CodeHeld):
         self.code_file = ""
 
     def _copy_fields(self, original: "Step", copy_part: CopyPart) -> None:
-        """Take what original says and was read with, its code, and each step chained onto it."""
-        self.name, self.text, self.step_type = original.name, original.text, original.step_type
+        """Take what original says, with the links its words carry, and was read with, its code, and each step chained
+        onto it."""
+        self.name, self.text, self.step_type = original.name, original.written_text, original.step_type
         self.sequential_order, self._keyword = original.sequential_order, original._keyword
         self.concepts, self.values = list(original.concepts), list(original.values)
         self.linked_terms = list(original.linked_terms)
@@ -605,6 +606,11 @@ class Step(CodeHeld):
         self.code_written, self.code_file = original.code_written, original.code_file
         self.take_code_from(original)
         self.ands = [copy_part(extra, type(self)) for extra in original.ands]
+
+    @property
+    def written_text(self) -> str:
+        """What the step says with the links to the model its words carry: its text, which holds them as written."""
+        return self.text
 
     @property
     def parts(self) -> List["StoryNode"]:

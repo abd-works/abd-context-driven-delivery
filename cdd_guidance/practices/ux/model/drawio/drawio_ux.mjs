@@ -689,18 +689,27 @@ function noteLine(heading, value) {
   return value ? `<b>${heading}:</b> ${esc(value)}` : ''
 }
 
+// Each note the Site Map draws beside the screens: its lines, and what its style keeps for its reader. A nav
+// component's note keeps the identity of each screen it reaches (uxIds), which is how it reaches them when read back;
+// its Destinations line shows their names for a person to read.
 function sharedNotes(state) {
-  const contentTypes = (state.contentTypes || []).map(kind => [
-    noteLine('Content type', kind.name),
-    noteLine('Hierarchy', kind.hierarchy),
-    noteLine('Key actions', (kind.keyActions || []).join(' · ')),
-  ])
-  const navComponents = (state.navComponents || []).map(nav => [
-    noteLine('Nav component', nav.name),
-    noteLine('Kind', nav.uxType),
-    noteLine('Destinations', (nav.destinations || []).join(' · ')),
-  ])
-  return [...contentTypes, ...navComponents].map(lines => lines.filter(Boolean))
+  const contentTypes = (state.contentTypes || []).map(kind => ({
+    lines: [
+      noteLine('Content type', kind.name),
+      noteLine('Hierarchy', kind.hierarchy),
+      noteLine('Key actions', (kind.keyActions || []).join(' · ')),
+    ],
+    keeps: '',
+  }))
+  const navComponents = (state.navComponents || []).map(nav => ({
+    lines: [
+      noteLine('Nav component', nav.name),
+      noteLine('Kind', nav.uxType),
+      noteLine('Destinations', (nav.destinations || []).join(' · ')),
+    ],
+    keeps: keepEach('uxIds', nav.destinationIds),
+  }))
+  return [...contentTypes, ...navComponents].map(note => ({ ...note, lines: note.lines.filter(Boolean) }))
 }
 
 // ─── Site map page ─────────────────────────────────────────────────────────────
@@ -754,10 +763,10 @@ function generateSiteMapPage(state) {
   // right of every screen, so no note lies over a screen or the lines between screens.
   const lastCol = Math.max(-1, ...screens.map(s => (s.col !== undefined ? s.col : 0)))
   let noteY = PAD_Y
-  for (const lines of sharedNotes(state)) {
+  for (const { lines, keeps } of sharedNotes(state)) {
     const h = lines.length * NOTE_LINE_H + NOTE_PAD
     cells.push(
-      `                <mxCell id="${++idCtr}" value="${esc(lines.join('<br>'))}" style="${S.sharedNote}" vertex="1" parent="1">`,
+      `                <mxCell id="${++idCtr}" value="${esc(lines.join('<br>'))}" style="${S.sharedNote}${keeps}" vertex="1" parent="1">`,
       `                    <mxGeometry x="${PAD_X + (lastCol + 1) * COL_W}" y="${noteY}" width="${NOTE_W}" height="${h}" as="geometry"/>`,
       `                </mxCell>`
     )

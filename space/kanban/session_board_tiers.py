@@ -85,19 +85,25 @@ class DomainTier:
 
 
 class ThrowawayChats:
-    """A folder of chats of its own for one scenario, named by CDD_CHATS_FOLDER while it runs, so a scenario's chats are
-    never the person's."""
+    """A folder of chats of its own for one scenario, named by CDD_CHATS_FOLDER while it runs, with Claude Code's
+    settings folder inside it, named by CLAUDE_CONFIG_DIR, so a scenario's chats are never the person's: a chat looks for
+    its transcript in Claude Code's projects folder, which on the person's machine holds every chat they have had."""
+
+    # Each variable the scenario's chats are read through, and the folder under the throwaway one it names.
+    _NAMED = {"CDD_CHATS_FOLDER": ".", "CLAUDE_CONFIG_DIR": "claude"}
 
     def __init__(self) -> None:
         self._folder = Path(tempfile.mkdtemp(prefix="cdd-chats-"))
-        self._before = os.environ.get("CDD_CHATS_FOLDER")
-        os.environ["CDD_CHATS_FOLDER"] = str(self._folder)
+        self._before = {name: os.environ.get(name) for name in self._NAMED}
+        for name, below in self._NAMED.items():
+            os.environ[name] = str((self._folder / below).resolve())
 
     def close(self) -> None:
-        if self._before is None:
-            os.environ.pop("CDD_CHATS_FOLDER", None)
-        else:
-            os.environ["CDD_CHATS_FOLDER"] = self._before
+        for name, before in self._before.items():
+            if before is None:
+                os.environ.pop(name, None)
+            else:
+                os.environ[name] = before
         shutil.rmtree(self._folder, ignore_errors=True)
 
 

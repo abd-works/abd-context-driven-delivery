@@ -7,7 +7,7 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from expects import contain, equal, expect
-from mamba import after, before, context, description, it
+from mamba import before, context, description, it
 
 from space.session.spec_support.session_roots_examples import RefundOrderSession
 
@@ -15,60 +15,51 @@ from space.session.spec_support.session_roots_examples import RefundOrderSession
 # (E) Guide Work Through Practices On Board
 # (S) Person --> Choose Session And Practice Roots
 with description("a fidelity's proposed roots"):
-    # DDD decides its pieces from what the knowledge graph reads, and the first read a process makes imports every
-    # practice's graph reading; one read here, so no example pays for that first import.
-    with before.all:
-        warmed = RefundOrderSession()
-        warmed.output("ddd", "model").proposed_roots.holding(warmed.changed("domain/orders/refund/refund.py"))
-        warmed.close()
-
     with context("for the files the ticket's branch changed"):
-        # Each example changes files on the branch, so each has a session of its own.
-        with before.each:
-            self.refund = RefundOrderSession()
-            self.proposed = lambda practice, fidelity: self.refund.output(practice, fidelity).proposed_roots
-            self.changed = self.refund.changed
-
-        with after.each:
-            self.refund.close()
+        # Each example only asks, so one session answers them all here: a proposal for files not yet read refreshes the
+        # session's graph with them, and no example pays for that read.
+        with before.all:
+            refund = RefundOrderSession()
+            proposed = lambda practice, fidelity, *paths: refund.output(practice, fidelity).proposed_roots.holding(refund.changed(*paths))
+            self.ddd_model = proposed("ddd", "model", "domain/orders/refund/refund.py")
+            self.ddd_tactics = proposed("ddd", "tactics", "domain/orders/refund/refund.py")
+            self.package = proposed("clean_engineering", "code", "src/orders/refund/refund_policy.py")
+            self.story_test_in_sub_epic = proposed("stories", "acceptance_tests", "story_tests/manage-orders/refund-order/issue-refund/issue_refund_story.test.py", "story_tests/manage-orders/refund-order/refund-order.story.shared.py")
+            self.scenarios = proposed("stories", "scenarios", "story_tests/manage-orders/refund-order/refund_order_story.test.md")
+            self.story_test_in_epic = proposed("stories", "acceptance_tests", "story_tests/fulfil-order/pack-order/pack_order_story.test.py", "story_tests/fulfil-order/fulfil-order.story.shared.py")
+            self.scenarios_of_code = proposed("stories", "scenarios", "src/orders/refund/refund_policy.py")
+            self.code_beside_aggregate = proposed("clean_engineering", "code", "domain/orders/refund/refund.py", "src/orders/refund/refund_policy.py")
+            self.code_of_test = proposed("clean_engineering", "code", "story_tests/manage-orders/refund-order/refund-order.story.shared.py")
+            refund.close()
 
         with it("should propose the aggregate's folder for the DDD model"):
-            holding = self.proposed("ddd", "model").holding(self.changed("domain/orders/refund/refund.py"))
-            expect(holding).to(equal(["domain/orders/refund"]))
+            expect(self.ddd_model).to(equal(["domain/orders/refund"]))
 
         with it("should propose the aggregate's folder for the DDD tactics, which write a folder per aggregate"):
-            holding = self.proposed("ddd", "tactics").holding(self.changed("domain/orders/refund/refund.py"))
-            expect(holding).to(equal(["domain/orders/refund"]))
+            expect(self.ddd_tactics).to(equal(["domain/orders/refund"]))
 
         with it("should propose the package for Clean Engineering's code"):
-            holding = self.proposed("clean_engineering", "code").holding(self.changed("src/orders/refund/refund_policy.py"))
-            expect(holding).to(equal(["src/orders/refund"]))
+            expect(self.package).to(equal(["src/orders/refund"]))
 
         with it("should propose the sub-epic's folder for a story test in a story's own folder"):
-            changed = self.changed("story_tests/manage-orders/refund-order/issue-refund/issue_refund_story.test.py", "story_tests/manage-orders/refund-order/refund-order.story.shared.py")
-            expect(self.proposed("stories", "acceptance_tests").holding(changed)).to(equal(["story_tests/manage-orders/refund-order"]))
+            expect(self.story_test_in_sub_epic).to(equal(["story_tests/manage-orders/refund-order"]))
 
         with it("should propose the sub-epic's folder for its scenarios"):
-            holding = self.proposed("stories", "scenarios").holding(self.changed("story_tests/manage-orders/refund-order/refund_order_story.test.md"))
-            expect(holding).to(equal(["story_tests/manage-orders/refund-order"]))
+            expect(self.scenarios).to(equal(["story_tests/manage-orders/refund-order"]))
 
         # An epic that holds its stories directly has no sub-epic folder, so the epic's folder is the piece.
         with it("should propose the epic's folder for a story test of a story directly under an epic"):
-            changed = self.changed("story_tests/fulfil-order/pack-order/pack_order_story.test.py", "story_tests/fulfil-order/fulfil-order.story.shared.py")
-            expect(self.proposed("stories", "acceptance_tests").holding(changed)).to(equal(["story_tests/fulfil-order"]))
+            expect(self.story_test_in_epic).to(equal(["story_tests/fulfil-order"]))
 
         with it("should propose nothing for a file the fidelity does not write"):
-            holding = self.proposed("stories", "scenarios").holding(self.changed("src/orders/refund/refund_policy.py"))
-            expect(holding).to(equal([]))
+            expect(self.scenarios_of_code).to(equal([]))
 
         # An aggregate's folder is DDD's piece; Clean Engineering's code is the package that implements it.
         with it("should leave the aggregate's code to DDD for Clean Engineering's code"):
-            holding = self.proposed("clean_engineering", "code").holding(self.changed("domain/orders/refund/refund.py", "src/orders/refund/refund_policy.py"))
-            expect(holding).to(equal(["src/orders/refund"]))
+            expect(self.code_beside_aggregate).to(equal(["src/orders/refund"]))
 
         with it("should leave test code out of Clean Engineering's code"):
-            holding = self.proposed("clean_engineering", "code").holding(self.changed("story_tests/manage-orders/refund-order/refund-order.story.shared.py"))
-            expect(holding).to(equal([]))
+            expect(self.code_of_test).to(equal([]))
 
     with context("for the names the ticket gives"):
         # The examples only ask, so one session serves them all.
@@ -95,12 +86,10 @@ with description("a fidelity's proposed roots"):
 
     with context("that an agent asks a fidelity for the roots it proposes"):
         with before.all:
-            self.asked_refund = RefundOrderSession()
-            self.session = self.asked_refund.session
-
-        with after.all:
-            self.asked_refund.close()
+            asked_refund = RefundOrderSession()
+            stories = asked_refund.session.practice("stories")
+            self.proposed_for_refund = stories.of_fidelity(stories.fidelities.entries["scenarios"]).propose_roots(["Refund"])
+            asked_refund.close()
 
         with it("should answer the pieces the names name, in a project whose branch changed nothing"):
-            scenarios = self.session.practice("stories").of_fidelity(self.session.practice("stories").fidelities.entries["scenarios"])
-            expect(scenarios.propose_roots(["Refund"])).to(equal(["story_tests/manage-orders/refund-order"]))
+            expect(self.proposed_for_refund).to(equal(["story_tests/manage-orders/refund-order"]))

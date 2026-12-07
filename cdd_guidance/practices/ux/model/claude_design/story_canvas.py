@@ -388,7 +388,9 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         rows = _outline_rows(scenario, groups)
         if rows:
             entry["r"] = rows
-            _name_outline_rows(groups, scenario, self.story_graph.example_tables)
+            places = _name_outline_rows(groups, scenario, self.story_graph.example_tables)
+            if places:
+                entry["o"] = places
         return entry
 
     def _step_groups(self, story: ClaudeDesignStory, scenario: "Scenario | Background") -> tuple[List[dict], str]:
@@ -431,15 +433,20 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
 
     def _group_entry(self, group: "_StepGroup") -> dict:
         """The group as the explorer's tree holds it, with the terms each of its lines links to a class, each with the
-        key of the card its own edge names (``l``, line for line), and the example rows its steps observe, by the key of
-        their class and their places among its rows (``e``), when it has any."""
+        key of the card its own edge names (``l``, line for line), the example rows its steps observe, by the key of
+        their class and their places among its rows (``e``), and the node ids of the members its steps invoke or read
+        (``u``), when it has any."""
         entry = group.entry()
         links = [self._links_of(step) for step in group.steps]
         if any(links):
             entry["l"] = links
-        named = self.story_graph.example_tables.named_by(self.story_graph.nodes_of(group.steps))
+        nodes = self.story_graph.nodes_of(group.steps)
+        named = self.story_graph.example_tables.named_by(nodes)
         if named:
             entry["e"] = named
+        used = list(dict.fromkeys(member for node in nodes for member in self.story_graph.class_cards.used_by(node)))
+        if used:
+            entry["u"] = used
         return entry
 
     def _links_of(self, step: Step) -> List[List[str]]:
@@ -578,15 +585,23 @@ def _steps_of(scenario: "Scenario | Background") -> List[Step]:
 _PLACEHOLDER = re.compile(r"\$?\{[^}]+\}|<[^>]+>")
 
 
-def _name_outline_rows(groups: List[dict], scenario: "Scenario | Background", tables: ExampleTables) -> None:
+def _name_outline_rows(groups: List[dict], scenario: "Scenario | Background", tables: ExampleTables) -> Dict[str, Dict[str, int]]:
     """Give each group that fills the outline's placeholders and links a class the outline's rows, among that class's
-    examples in tables, after the rows of the class's tables it names."""
+    examples in tables, after the rows of the class's tables it names; each of the outline's rows' place among those
+    examples, by the row's name and the key of the class, so the explorer finds the row picked by its place, never by
+    its table's title or its name."""
+    places: Dict[str, Dict[str, int]] = {}
+    names = [plain_words(example.name) for example in scenario.examples.values()]
     for group in groups:
         if "l" not in group or not _PLACEHOLDER.search(group["x"]):
             continue
         named = group.setdefault("e", {})
         for key in dict.fromkeys(card for line in group["l"] for _, card in line):
-            named[key] = [*named.get(key, []), *tables.outline(key, scenario.name, scenario.examples)]
+            rows = tables.outline(key, scenario.name, scenario.examples)
+            named[key] = [*named.get(key, []), *rows]
+            for name, place in zip(names, rows):
+                places.setdefault(name, {})[key] = place
+    return places
 
 
 def _outline_rows(scenario: "Scenario | Background", groups: List[dict]) -> Dict[str, Dict[str, str]]:

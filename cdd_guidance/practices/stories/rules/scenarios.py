@@ -251,7 +251,7 @@ class ThenObservesAnExample(StepRule):
         if self.phase(node) != "then" or not node.get_fact(MODEL_WRITTEN_FACT) or context.targets(node, "observes"):
             return []
         return [Finding(node, f"Then {self.text(node)!r} observes no Example, though a model is written for its area of the story map; "
-            "name an example in it, or in a Given of its scenario or of its story's Background.")]
+            "name an example straight after a domain term it links to the model, in it or in a Given of its scenario or of its story's Background.")]
 
 
 class FlaggedWritesIntendedGwt(PracticeGraphRule):

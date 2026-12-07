@@ -13,6 +13,7 @@ from cdd_guidance.practices.ux.model.claude_design.story_canvas import ClaudeDes
 from cdd_guidance.practices.ux.model.claude_design.fixtures.linked_terms_project import (
     ADD_OPERATION,
     CART_CARD,
+    LINES_PROPERTY,
     CART_LANGUAGE,
     LINE_CARD,
     OUTLINE,
@@ -305,12 +306,12 @@ with description("a Claude Design story map") as self:
 
         with it("writes the card's members as one section for each concept they serve, each member's line with the lines set in under it, tabs as spaces"):
             expect(self.cards[CART_CARD]["sections"]).to(equal([{"n": "Lines", "m": [
-                {"x": "+ add(line)", "d": "    // the total grows by the line's price"},
-                {"x": "+ << composition >> lines: Line[]", "d": ""},
+                {"id": ADD_OPERATION, "x": "+ add(line)", "d": "    // the total grows by the line's price"},
+                {"id": LINES_PROPERTY, "x": "+ << composition >> lines: Line[]", "d": ""},
             ]}]))
 
-        with it("links each class the card's class depends on, in each spelling the card writes its name"):
-            expect(self.cards[CART_CARD]["links"]).to(equal({"line": LINE_CARD, "Line": LINE_CARD}))
+        with it("links no class a card's text only says, with no type edge of a member's own naming it"):
+            expect(("links" in self.cards[CART_CARD], [member.get("l") for member in self.cards[CART_CARD]["sections"][0]["m"]])).to(equal((False, [None, None])))
 
         with it("writes the examples that demonstrate each class, each row with its class, its columns as its table writes them, values and name"):
             expect(self.examples[CART_CARD][:2]).to(equal([
@@ -333,6 +334,9 @@ with description("a Claude Design story map") as self:
         with it("gives that outline's step group its rows for the class it links"):
             expect(self.outline[0]["e"]).to(equal({CART_CARD: [2, 3]}))
 
+        with it("gives the outline each of its rows' place among the examples of each class it links, by the row's name"):
+            expect(self.story["c"][1]["o"]).to(equal({"one line": {CART_CARD: 2}, "two lines": {CART_CARD: 3}}))
+
         with it("gives a group whose steps are realized their realizations, each under its line"):
             expect(self.groups[0]["z"]).to(equal(
                 "Given the Customer has a cart\nCart.create()\n\nWhen the Customer opens My Paradise to fill the Cart\nCatalog.open()\n  -> Plan.list()\n  -> Cart.add(line)"))
@@ -351,6 +355,12 @@ with description("a Claude Design story map") as self:
 
             with it("names the class that holds the operation by its name on the step that invokes it, opening its card"):
                 expect(self.invoked["l"][1]).to(equal([["Cart", CART_CARD]]))
+
+            with it("gives the step's group the members its steps invoke, by their node ids"):
+                expect(self.invoked["u"]).to(equal([ADD_OPERATION]))
+
+        with it("gives a group whose steps invoke and read no member none"):
+            expect("u" in self.groups[1]).to(equal(False))
 
     with context("drawn as the explorer's page"):
         with before.each:

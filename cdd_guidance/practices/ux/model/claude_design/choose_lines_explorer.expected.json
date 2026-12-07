@@ -268,6 +268,14 @@
           "ddd:Repository:src/.context/domain-model.md:CartRepository"
          ]
         ]
+       ],
+       "u": [
+        "ddd:Operation:src/.context/domain-model.md:new:CredentialsRepository",
+        "ddd:Operation:src/.context/domain-model.md:update:CustomerProfileRepository",
+        "ddd:Operation:src/.context/domain-model.md:update:NumberInventoryRepository",
+        "ddd:Operation:src/.context/domain-model.md:create:CartRepository",
+        "ddd:Operation:src/.context/domain-model.md:load:NumberInventoryRepository",
+        "ddd:Operation:src/.context/domain-model.md:update:CartRepository"
        ]
       },
       {
@@ -324,6 +332,10 @@
          ]
         ],
         []
+       ],
+       "u": [
+        "ddd:Operation:src/.context/domain-model.md:forCode:AppliedVoucherRepository",
+        "ddd:Operation:src/.context/domain-model.md:update:AppliedVoucherRepository"
        ]
       },
       {
@@ -414,6 +426,14 @@
          ]
         ],
         []
+       ],
+       "u": [
+        "ddd:Operation:src/.context/domain-model.md:new:CredentialsRepository",
+        "ddd:Operation:src/.context/domain-model.md:update:CustomerProfileRepository",
+        "ddd:Operation:src/.context/domain-model.md:update:NumberInventoryRepository",
+        "ddd:Operation:src/.context/domain-model.md:create:CartRepository",
+        "ddd:Operation:src/.context/domain-model.md:load:NumberInventoryRepository",
+        "ddd:Operation:src/.context/domain-model.md:update:CartRepository"
        ]
       },
       {
@@ -532,6 +552,14 @@
           "ddd:Repository:src/.context/domain-model.md:CartRepository"
          ]
         ]
+       ],
+       "u": [
+        "ddd:Operation:src/.context/domain-model.md:new:CredentialsRepository",
+        "ddd:Operation:src/.context/domain-model.md:update:CustomerProfileRepository",
+        "ddd:Operation:src/.context/domain-model.md:update:NumberInventoryRepository",
+        "ddd:Operation:src/.context/domain-model.md:create:CartRepository",
+        "ddd:Operation:src/.context/domain-model.md:load:NumberInventoryRepository",
+        "ddd:Operation:src/.context/domain-model.md:update:CartRepository"
        ]
       },
       {
@@ -611,6 +639,14 @@
           "ddd:Repository:src/.context/domain-model.md:CartRepository"
          ]
         ]
+       ],
+       "u": [
+        "ddd:Operation:src/.context/domain-model.md:new:CredentialsRepository",
+        "ddd:Operation:src/.context/domain-model.md:update:CustomerProfileRepository",
+        "ddd:Operation:src/.context/domain-model.md:update:NumberInventoryRepository",
+        "ddd:Operation:src/.context/domain-model.md:create:CartRepository",
+        "ddd:Operation:src/.context/domain-model.md:load:NumberInventoryRepository",
+        "ddd:Operation:src/.context/domain-model.md:update:CartRepository"
        ]
       },
       {
@@ -682,6 +718,14 @@
          ]
         ],
         []
+       ],
+       "u": [
+        "ddd:Operation:src/.context/domain-model.md:new:CredentialsRepository",
+        "ddd:Operation:src/.context/domain-model.md:update:CustomerProfileRepository",
+        "ddd:Operation:src/.context/domain-model.md:update:NumberInventoryRepository",
+        "ddd:Operation:src/.context/domain-model.md:create:CartRepository",
+        "ddd:Operation:src/.context/domain-model.md:load:NumberInventoryRepository",
+        "ddd:Operation:src/.context/domain-model.md:update:CartRepository"
        ]
       },
       {
@@ -817,6 +861,17 @@
        "example": "two lines",
        "lines": "two lines"
       }
+     },
+     "o": {
+      "no lines": {
+       "ddd:EntityRoot:src/.context/domain-model.md:Cart": 0
+      },
+      "one line": {
+       "ddd:EntityRoot:src/.context/domain-model.md:Cart": 1
+      },
+      "two lines": {
+       "ddd:EntityRoot:src/.context/domain-model.md:Cart": 2
+      }
      }
     }
    ]
@@ -898,6 +953,20 @@
        "voucher": "TRAVEL25",
        "on one Atlas line": "−$25 first bill"
       }
+     },
+     "o": {
+      "ALL10": {
+       "ddd:EntityRoot:src/.context/domain-model.md:Cart": 3,
+       "ddd:EntityRoot:src/.context/domain-model.md:AppliedVoucher": 0
+      },
+      "CART10": {
+       "ddd:EntityRoot:src/.context/domain-model.md:Cart": 4,
+       "ddd:EntityRoot:src/.context/domain-model.md:AppliedVoucher": 1
+      },
+      "TRAVEL25": {
+       "ddd:EntityRoot:src/.context/domain-model.md:Cart": 5,
+       "ddd:EntityRoot:src/.context/domain-model.md:AppliedVoucher": 2
+      }
      }
     },
     {
@@ -960,6 +1029,20 @@
        "voucher": "TRAVEL25",
        "on family of three": "−$50 first bill",
        "you pay now": "You pay now $384, then $434/mo"
+      }
+     },
+     "o": {
+      "ALL10": {
+       "ddd:EntityRoot:src/.context/domain-model.md:Cart": 6,
+       "ddd:EntityRoot:src/.context/domain-model.md:AppliedVoucher": 3
+      },
+      "CART10": {
+       "ddd:EntityRoot:src/.context/domain-model.md:Cart": 7,
+       "ddd:EntityRoot:src/.context/domain-model.md:AppliedVoucher": 4
+      },
+      "TRAVEL25": {
+       "ddd:EntityRoot:src/.context/domain-model.md:Cart": 8,
+       "ddd:EntityRoot:src/.context/domain-model.md:AppliedVoucher": 5
       }
      }
     },
@@ -1057,6 +1140,11 @@
          ]
         ],
         []
+       ],
+       "u": [
+        "ddd:Operation:src/.context/domain-model.md:forCode:AppliedVoucherRepository",
+        "ddd:Operation:src/.context/domain-model.md:redeem:AppliedVoucher",
+        "ddd:Operation:src/.context/domain-model.md:update:AppliedVoucherRepository"
        ]
       },
       {
@@ -1132,6 +1220,11 @@
           "ddd:Repository:src/.context/domain-model.md:AppliedVoucherRepository"
          ]
         ]
+       ],
+       "u": [
+        "ddd:Operation:src/.context/domain-model.md:forCode:AppliedVoucherRepository",
+        "ddd:Operation:src/.context/domain-model.md:redeem:AppliedVoucher",
+        "ddd:Operation:src/.context/domain-model.md:update:AppliedVoucherRepository"
        ]
       },
       {
