@@ -72,7 +72,7 @@ shareStory('Create Account', () => {
     let accountCredentials: AccountCredentials;
     let signingIn: AccountCredentials;
 
-    given('the User has entered valid account credentials', async () => {
+    given('the User has entered [Account Credentials](../../../.context/domain-model.md#accountcredentials-entity) unverified account credentials', async () => {
       accountCredentials = unverifiedAccountCredentials(accountCredentialsRepository);
       await accountCredentials.register();
       await accountCredentials.verify(emailedValidationCode);

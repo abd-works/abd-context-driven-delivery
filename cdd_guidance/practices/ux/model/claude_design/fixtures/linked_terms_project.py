@@ -102,7 +102,7 @@ Catalog.open()
 
 *Then* the {_CART} holds a {_LINE} and no carts
 *Then* the {_LINE_AS_CART} is still empty
-*Then* the {_CART} is no longer an ++empty cart++
+*Then* the {_CART} ++empty cart++ is no longer empty
 
 #### Scenario Outline: {OUTLINE}
 

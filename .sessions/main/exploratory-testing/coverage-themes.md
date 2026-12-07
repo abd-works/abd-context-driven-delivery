@@ -85,3 +85,14 @@ Most of this is covered by its own specs, including heavy ones (`mounted_view_he
 - Board comments on a design canvas are answered through the graph (4acea8442, b8e14cd2b).
 
 The ticket's handoff says it was left in Implementation, so its scenarios and story tests may be thin. A project that never had a script, one whose map lacks one of these facts, and a map edited while the canvas is open have not been tried.
+
+## 8b. No link between nodes by word matching
+
+**Release:** 1.3.0, a requirement the person set on 2026-12-06 (card 9c994c2b9f3c).
+**Practice:** Stories and BDD hardening, across every practice's graph reading and every view.
+
+A node of the knowledge graph links to another node only through a link its source wrote: a markdown link to a heading or anchor, an identity the node carries, or an edge the graph already holds. Nothing in the code base links two nodes, or decides which node a click, a comment, a step, a screen or an example refers to, by comparing their names, words, titles or labels, in any case, as a substring, through a regular expression over prose, by fuzzy matching, or by picking the node a word names most often. Word matching links nodes that only share a name, such as two classes called `Line` or a book's title in another story's step, and it breaks silently when someone rewords a step or renames a class, so every view then shows links that were never written.
+
+When a source has no explicit link, the two nodes stay unlinked and the gap is reported, so the person adds the link or the identity. A code identifier (a call, a type hint, an import) counts as a link the code wrote only when it is resolved inside the identity the code gives it, its file, its imports and its class, never by its name alone and never by a guess.
+
+**Evidence:** `word-matched-links.md` lists 44 places that link nodes by matching words and 8 that resolve code identifiers by name or by a guess, each with its owner robot.

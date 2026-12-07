@@ -53,3 +53,4 @@ Each fixer works on its own branch, `hardening/<area>`, in a worktree at `C:\dev
 | Gimlet | the UX map's format readers and writers (ux.json, draw.io, whiteboard, markdown) and the canvas facts they carry; `cdd_guidance/actions/render/canvas_comment.py` for wren-06b alone; added 2026-12-05 to take wren-05 off Lathe | `ux-map-formats` | 8 |
 | Anvil | `space/kanban/` (board, Files app, story explorer and their apps), `space/session/`; `harness/chat/` for ember-01 alone (2026-12-05) | `board-and-apps` | 1, 4, 6 (board and Files app) |
 | Chisel | `harness/installation/`, `harness/release/`, `scripts/` | `install-and-release` | 5 |
+| Bevel | the DDD and Clean Engineering graph readings (`cdd_guidance/practices/ddd/`, `cdd_guidance/practices/clean_engineering/reading/` and `model/diagram/`), except `node_evidence.py`; added 2026-12-06 to take places A10–A20, B1 and B4 of `word-matched-links.md` off Forge | `ddd-and-code-readings` | 8b |

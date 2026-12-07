@@ -143,6 +143,15 @@ Observed (`step_call_reach_spec.py`).
 | The person's answer 2, 2026-11-20 (`closing-brief-round-3.md`), and the lead's card for Cog | an example's demonstrates edge follows the link as a step's does, never a name alone |
 | Defect r3-sparky-05 | the example Tiny Tales, a Book, had no `demonstrates` edge to the model's Book |
 
+#### Scenario: Have each row of an examples table demonstrate the class its heading links <!-- id:sc-rowl1k -->
+
+Observed (`term_links_spec.py`). Card [010606456ed7] (pike-03).
+
+*Given* the cart table of `add_book_to_cart_story.test.md` links its group heading to the Cart and its lines column to the Cart Line <!-- id:st-rowl2g -->
+*When* the Knowledge Graph reads the bookshop project for Stories and DDD <!-- id:st-rowl3w -->
+*Then* the row cart with Tiny Tales demonstrates the Cart and the Cart Line <!-- id:st-rowl4t -->
+  *And* each class's edge to the row names the heading that links it <!-- id:st-rowl5a -->
+
 #### Scenario: Have an example demonstrate the class of the linked term written before it <!-- id:sc-p6n47l -->
 
 Observed (`cdd_guidance/practices/stories/model/term_links_spec.py`).
@@ -159,14 +168,23 @@ Observed (`term_links_spec.py`).
 *When* the Knowledge Graph reads the bookshop project for Stories and DDD <!-- id:st-ighxwf -->
 *Then* the example `paid_order` demonstrates the root Order of `.context/domain-model.md` <!-- id:st-cqnzgq -->
 
-#### Scenario: Have a Then observe the examples its text and its Background name, with no code read <!-- id:sc-qt7idr -->
+#### Scenario: Have a Then observe the examples named after its links and its Background's links, with no code read <!-- id:sc-qt7idr -->
 
-Observed (`cdd_guidance/practices/stories/model/modelled_areas_spec.py`). Written after exploratory testing round 3 (defect r3-sparky-04): a Then had an `observes` edge only when Clean Engineering was read beside Stories, and "the Cart total is 5", which names no example, could never have one.
+Observed (`cdd_guidance/practices/stories/model/modelled_areas_spec.py`). Written after exploratory testing round 3 (defect r3-sparky-04): a Then had an `observes` edge only when Clean Engineering was read beside Stories, and "the Cart total is 5", which names no example, could never have one. Since card [a2a6fb7c290a] (the person's decision for 1.3.0) a step observes only the examples it names straight after a domain term it links to the model.
 
 *Given* `add_book_to_cart_story.test.md` holds the examples Tiny Tales, Grand Atlas and empty cart, and its Background names Tiny Tales and empty cart <!-- id:st-2srxlg -->
 *When* the Knowledge Graph reads the bookshop project for Stories and DDD <!-- id:st-7200a2 -->
-*Then* the Then "the Bookshop refuses with Grand Atlas is out of stock" observes Grand Atlas <!-- id:st-5f1y0z -->
-  *And* the Then "the Cart total is 5" observes Tiny Tales and empty cart <!-- id:st-o76fyq -->
+*Then* the Then "the Bookshop refuses Book Grand Atlas as out of stock", which writes Grand Atlas straight after its link to Book, observes Grand Atlas <!-- id:st-5f1y0z -->
+  *And* the Then "the Cart total is 5" observes Tiny Tales and empty cart through the Background's Givens, its edges naming those Givens <!-- id:st-o76fyq -->
+
+#### Scenario: Observe no example a step names in its words alone <!-- id:sc-lnk0bs -->
+
+Observed (`modelled_areas_spec.py`, `example_observations_spec.py`). Card [a2a6fb7c290a]: the person decided that a step observes examples through links alone.
+
+*Given* a Then of `add_book_to_cart_story.test.md` says "the Bookshop refuses with Grand Atlas is out of stock", with no link before Grand Atlas <!-- id:st-lnk1gv -->
+  *And* the Given of its scenario links Book and writes Grand Atlas straight after it <!-- id:st-lnk2gv -->
+*When* the Knowledge Graph reads the bookshop project for Stories and DDD <!-- id:st-lnk3wh -->
+*Then* the Then observes Grand Atlas only through that Given, its edge naming the Given <!-- id:st-lnk4th -->
 
 #### Scenario: Report a Then that observes no example where a model is written for its area <!-- id:sc-mqcslf -->
 
