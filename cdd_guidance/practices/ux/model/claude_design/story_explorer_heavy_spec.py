@@ -13,6 +13,7 @@ from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step,
 from cdd_guidance.practices.ux.model.claude_design.fixtures.graph_canvas import GraphCanvas
 from cdd_guidance.practices.ux.model.nodes import Screen
 from cdd_guidance.practices.ux.model.ux_map import UxMap
+from cdd_guidance.practices.ux.model.ux_map_spec_fixture import by_key, identified
 
 # Runs the explorer's Component in Node with a stub DCLogic, calls go with its arguments, and prints the step it shows.
 _RUN = """
@@ -67,16 +68,16 @@ def _two_actions_ux_map() -> UxMap:
     """The screen shows the step before each Then and the last step, so each action and its outcome is a group."""
     screen = Screen("Cart", 1)
     screen.prototype = "screens/add-line-to-cart.dc.html"
-    screen.show_story("Add Line To Cart")
+    screen.show_story(by_key("Story", "Add Line To Cart"))
     for step in ("the Customer adds a line on plan Ace", "the Customer removes the Atlas line", "the cart holds only Ace"):
-        screen.show_step(f"Add Line To Cart › Add a line, then remove one › {step}")
+        screen.show_step(by_key("Step", f"Add Line To Cart › Add a line, then remove one › {step}"))
     ux_map = UxMap.create()
     ux_map.append_screen(screen)
     return ux_map
 
 
 def _explored(story_map: StoryMap, ux_map: UxMap, *calls: list) -> dict:
-    files = GraphCanvas.of(story_map, ux_map).files()
+    files = GraphCanvas.of(identified(story_map), ux_map).files()
     code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
     answer = subprocess.run(["node", "-e", _RUN, json.dumps(list(calls))], input=code, capture_output=True, text=True, check=True)
     return json.loads(answer.stdout)
@@ -93,7 +94,7 @@ def _rows(story_map: StoryMap, open_all: bool = False) -> list:
         "const shown = explorer.renderVals();").replace("OPEN", "true" if open_all else "false")).replace(
         "console.log(JSON.stringify({ step: shown.stepText, index: shown.stepIndex }));",
         "console.log(JSON.stringify(shown.rows.filter((row) => row.is_epic || row.is_subEpic || row.is_story).map((row) => [row.label, row.indent])));")
-    files = GraphCanvas.of(story_map, UxMap.create()).files()
+    files = GraphCanvas.of(identified(story_map), UxMap.create()).files()
     code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
     answer = subprocess.run(["node", "-e", run, "[]"], input=code, capture_output=True, text=True, check=True)
     return [tuple(row) for row in json.loads(answer.stdout)]
@@ -110,9 +111,9 @@ def _story_with_a_scenario(name: str) -> Story:
 def _ux_map() -> UxMap:
     screen = Screen("Cart", 1)
     screen.prototype = "screens/add-line-to-cart.dc.html"
-    screen.show_story("Add Line To Cart")
-    screen.show_step("Add Line To Cart › Add one more line › the Customer adds one more line on plan Ace")
-    screen.show_step("Add Line To Cart › Add one more line › the cart holds Atlas and Ace")
+    screen.show_story(by_key("Story", "Add Line To Cart"))
+    screen.show_step(by_key("Step", "Add Line To Cart › Add one more line › the Customer adds one more line on plan Ace"))
+    screen.show_step(by_key("Step", "Add Line To Cart › Add one more line › the cart holds Atlas and Ace"))
     ux_map = UxMap.create()
     ux_map.append_screen(screen)
     return ux_map
@@ -142,7 +143,7 @@ def _outline_steps(*calls: list, rows: bool = True) -> dict:
     run = _RUN.replace("const explorer = new Component();", f"globalThis.CanvasFixtures = {{ scenarios: () => {listed} }};\nconst explorer = new Component();").replace(
         "console.log(JSON.stringify({ step: shown.stepText, index: shown.stepIndex }));",
         "console.log(JSON.stringify({ steps: shown.rows.filter((row) => /^(Given|Then)/.test(row.label || '')).map((row) => row.label), step: shown.stepText }));")
-    files = GraphCanvas.of(_outline_map(), UxMap.create()).files()
+    files = GraphCanvas.of(identified(_outline_map()), UxMap.create()).files()
     code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
     answer = subprocess.run(["node", "-e", run, json.dumps(list(calls))], input=code, capture_output=True, text=True, check=True)
     return json.loads(answer.stdout)
@@ -205,7 +206,7 @@ with description("a story explorer that a screen moves") as self:
             run = _RUN.replace("const explorer = new Component();", "globalThis.CanvasFixtures = { scenarios: () => ['Add one more line: Ace', 'Add one more line: Atlas'] };\nconst explorer = new Component();").replace(
                 "console.log(JSON.stringify({ step: shown.stepText, index: shown.stepIndex }));",
                 "console.log(JSON.stringify({ rows: shown.rows.filter((row) => row.is_example).map((row) => row.label), scenario: shown.scenarioName }));")
-            files = GraphCanvas.of(_story_map(), _ux_map()).files()
+            files = GraphCanvas.of(identified(_story_map()), _ux_map()).files()
             code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
             answer = subprocess.run(["node", "-e", run, json.dumps([["Add Line To Cart", "Add one more line"]])], input=code, capture_output=True, text=True, check=True)
             expect(json.loads(answer.stdout)).to(equal({"rows": ["Ace", "Atlas"], "scenario": "Add one more line: Ace"}))
@@ -216,7 +217,7 @@ with description("a story explorer that a screen moves") as self:
                 "explorer.renderVals().rows.filter((row) => /^Then/.test(row.label || ''))[0].pick();\nconst shown = explorer.renderVals();").replace(
                 "console.log(JSON.stringify({ step: shown.stepText, index: shown.stepIndex }));",
                 "console.log(JSON.stringify(shown.scenarioName));")
-            files = GraphCanvas.of(_story_map(), _ux_map()).files()
+            files = GraphCanvas.of(identified(_story_map()), _ux_map()).files()
             code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
             answer = subprocess.run(["node", "-e", run, json.dumps([["Add Line To Cart", "Add one more line: Atlas"]])], input=code, capture_output=True, text=True, check=True)
             expect(json.loads(answer.stdout)).to(equal("Add one more line: Atlas"))
@@ -267,7 +268,7 @@ with description("a story explorer that a screen moves") as self:
                                   "explorer.renderVals().rows.filter((row) => row.label === 'Pick Plans')[0].pick();\nconst shown = explorer.renderVals();").replace(
                 "console.log(JSON.stringify({ step: shown.stepText, index: shown.stepIndex }));",
                 "console.log(JSON.stringify(shown.rows.map((row) => row.label)));")
-            files = GraphCanvas.of(story_map, UxMap.create()).files()
+            files = GraphCanvas.of(identified(story_map), UxMap.create()).files()
             code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
             answer = subprocess.run(["node", "-e", closed, "[]"], input=code, capture_output=True, text=True, check=True)
             expect(json.loads(answer.stdout)).to(equal(["Onboard A Customer", "Choose Lines", "Pick Plans"]))
@@ -515,7 +516,7 @@ else (async () => {
 
 
 def _tested(mode: str) -> dict:
-    files = GraphCanvas.of(_story_map(), _ux_map()).files()
+    files = GraphCanvas.of(identified(_story_map()), _ux_map()).files()
     code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
     answer = subprocess.run(["node", "-e", _TESTED, mode], input=code, capture_output=True, text=True, check=True)
     return json.loads(answer.stdout)

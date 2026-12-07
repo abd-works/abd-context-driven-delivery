@@ -27,6 +27,7 @@ _RENDER = "cdd_guidance.actions.render.render:Render"
 _SESSIONS = "space.session.sessions:Sessions"
 _CALL_SECONDS = 120
 _MOCKUP = "bookshop/buy-a-book.html"
+_STORY_LINK = "[Add Book To Cart](../story_tests/shop/fill_cart_story.test.md#story-add-book-to-cart)"
 _SCENARIO_LINK = "[Add Book To Cart › Add one book](../story_tests/shop/fill_cart_story.test.md#scenario-add-one-book)"
 
 
@@ -35,7 +36,7 @@ def mockup_page() -> str:
     scenario by a link."""
     ux_map = UxMap.create("Bookshop")
     screen = Screen("Book Details", 0)
-    screen.show_story("Add Book To Cart")
+    screen.show_story(_STORY_LINK)
     region = Region("Add To Cart", 0)
     quantity = Control("Quantity", 0)
     quantity.control_type = "number"

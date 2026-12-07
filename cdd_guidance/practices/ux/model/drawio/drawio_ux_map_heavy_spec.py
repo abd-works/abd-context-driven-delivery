@@ -33,7 +33,7 @@ class SpecFixture:
         sheet.apply_layout("sidebar")
         sheet.append_region(made(Region, "panel", 0, area="panel"))
         sheet.append_region(made(Region, "body", 1, area="body"))
-        sheet.show_story("Update Ability Rank")
+        sheet.show_story(_UPDATE_RANK)
         sheet.attach_domain_term("Character")
 
         abilities = made(Screen, "Character Sheet - Abilities", 1, chrome_of=sheet)
@@ -81,14 +81,14 @@ class SpecFixture:
         ux_map = self.mockup()
         details = ux_map.find_screen("Book Details")
         details.show_story(_STORY_LINK)
-        details.show_story("View Book & Cover")
+        details.show_story(_VIEW_BOOK)
         details.show_scenario(_SCENARIO_LINK)
         details.show_step(_STEP_LINK)
         quantity, add_to_cart, _back = details.regions[1].controls
         quantity.show_step(_STEP_LINK)
         add_to_cart.show_story(_STORY_LINK)
         add_to_cart.show_scenario(_SCENARIO_LINK)
-        add_to_cart.show_scenario("Add Book To Cart › Add a second book")
+        add_to_cart.show_scenario(_SECOND_BOOK)
         return ux_map
 
 
@@ -100,7 +100,7 @@ class SpecFixture:
         payment = made(Region, "Payment", 0, area="body")
         payment.append_control(made(Control, "Card Number", 0, control_type="text", label="Card number"))
         pay = made(StoryDemoControl, "Pay Button", 1, control_type="button", label="Pay", story_steps=[StoryStep("when", "the Customer pays")])
-        pay.show_story("Pay For Order")
+        pay.show_story(_PAY_FOR_ORDER)
         payment.append_control(pay)
         checkout.append_region(payment)
         ux_map.append_screen(checkout)
@@ -146,6 +146,10 @@ _STORY_FILE = "story_tests/shop/fill-cart/fill_cart_story.test.md"
 _STORY_LINK = f"[Add Book To Cart]({_STORY_FILE}#story-add-book-to-cart)"
 _SCENARIO_LINK = f"[Add Book To Cart › Add one book]({_STORY_FILE}#scenario-add-one-book)"
 _STEP_LINK = f"[Add Book To Cart › Add one book › the Customer adds 2 copies]({_STORY_FILE}#scenario-add-one-book)"
+_VIEW_BOOK = f"[View Book & Cover]({_STORY_FILE}#story-view-book--cover)"
+_PAY_FOR_ORDER = f"[Pay For Order]({_STORY_FILE}#story-pay-for-order)"
+_SECOND_BOOK = f"[Add Book To Cart › Add a second book]({_STORY_FILE}#scenario-add-a-second-book)"
+_UPDATE_RANK = "[Update Ability Rank](story_tests/play/update_ability_rank_story.test.md#story-update-ability-rank)"
 
 
 def served_by(node) -> tuple[list[str], list[str], list[str]]:
@@ -198,7 +202,7 @@ with description("a UX map drawn as a draw.io information architecture"):
             expect(self.parsed.find_screen("Character Sheet").regions[0].graph).to(be(graph))
 
         with it("should read back the stories the drawing shows under the screen"):
-            expect(self.parsed.find_screen("Character Sheet").story_keys).to(equal(["Update Ability Rank"]))
+            expect(self.parsed.find_screen("Character Sheet").story_keys).to(equal([_UPDATE_RANK]))
 
         with it("should read back the domain terms the drawing shows under the screen"):
             expect(self.parsed.find_screen("Character Sheet").domain_terms).to(equal(["Character"]))
@@ -238,14 +242,14 @@ with description("a UX map drawn as a draw.io information architecture"):
             self.controls = {control.name: control for control in self.details.regions[1].controls}
 
         with it("should read back what the screen serves, each linked one with its target"):
-            expect(served_by(self.details)).to(equal(([_STORY_LINK, "View Book & Cover"], [_SCENARIO_LINK], [_STEP_LINK])))
+            expect(served_by(self.details)).to(equal(([_STORY_LINK, _VIEW_BOOK], [_SCENARIO_LINK], [_STEP_LINK])))
 
         with it("should read back the step a control serves"):
             expect(served_by(self.controls["Quantity"])).to(equal(([], [], [_STEP_LINK])))
 
         with it("should read back the story and the scenarios another control serves"):
             expect(served_by(self.controls["Add to cart"])).to(
-                equal(([_STORY_LINK], [_SCENARIO_LINK, "Add Book To Cart › Add a second book"], []))
+                equal(([_STORY_LINK], [_SCENARIO_LINK, _SECOND_BOOK], []))
             )
 
         with it("should give a control that serves nothing no story, scenario or step"):
@@ -266,7 +270,7 @@ with description("a UX map drawn as a draw.io information architecture"):
             expect([control.label for control in self.controls]).to(equal(["Card number", "Pay"]))
 
         with it("should read back the story the Story Demo control serves"):
-            expect(self.controls[1].story_keys).to(equal(["Pay For Order"]))
+            expect(self.controls[1].story_keys).to(equal([_PAY_FOR_ORDER]))
 
     with context("with content types and nav components, that is read back"):
         with before.all:
@@ -302,7 +306,7 @@ with description("a UX map drawn as a draw.io information architecture"):
 
         with it("should keep what the drawing said a screen and a control serve"):
             expect((served_by(self.details), served_by(self.details.regions[1].controls[0]))).to(
-                equal((([_STORY_LINK, "View Book & Cover"], [_SCENARIO_LINK], [_STEP_LINK]), ([], [], [_STEP_LINK])))
+                equal((([_STORY_LINK, _VIEW_BOOK], [_SCENARIO_LINK], [_STEP_LINK]), ([], [], [_STEP_LINK])))
             )
 
     with context("that is not XML"):
