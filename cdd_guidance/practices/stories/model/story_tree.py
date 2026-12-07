@@ -141,6 +141,28 @@ class StoryTree:  # id:cl-m57mya
         """Whether the graph holds a node Stories read from file, named from the practice's root."""
         return any(node.source is not None and node.source.file == file for node in self.stories.in_graph.nodes())
 
+    @property
+    def folders_read(self) -> list[Path]:
+        """The folders a file of Stories may be named from, each once: the folder the graph reads, the folder Stories is
+        read from, which the graph names each node's file from, then each folder its session names for it, such as the
+        scenarios fidelity's own root (``PracticeReading.folders_read``). A link written by a read of one of them names
+        its file from there."""
+        folders = [self.stories.graph.scope.folder, self.stories.in_graph.source_root, *self.stories.folders_read]
+        return list(dict.fromkeys(Path(folder).resolve() for folder in folders if folder))
+
+    def is_there(self, file: str) -> bool:
+        """Whether file, named from any folder Stories may be named from (*folders_read*), is there."""
+        return bool(self._located(file))
+
+    def files_named(self, file: str) -> list[str]:
+        """Each file there that file, named from a folder Stories may be named from (*folders_read*), is, named as the
+        graph names its files: from the folder Stories is read from. None when file is under none of them."""
+        root = Path(self.stories.in_graph.source_root or ".").resolve()
+        return list(dict.fromkeys(path.relative_to(root).as_posix() for path in self._located(file) if root in path.parents))
+
+    def _located(self, file: str) -> list[Path]:
+        return [path for path in ((folder / file).resolve() for folder in self.folders_read) if path.is_file()]
+
     def every_step(self) -> list[Node]:
         """Every step the Stories graph holds, a Given, When, Then, or plain Step, with the steps chained onto them."""
         return [node for node in self.stories.in_graph.nodes() if self.is_step(node)]
@@ -328,9 +350,8 @@ class WrittenStoryNodes:  # id:cl-c67vzh
     @cached_property
     def _read_folders(self) -> list[Path]:
         """The folders a link's path is taken from when the file it is written in gives none: the folder the graph
-        reads, then the folder Stories reads."""
-        folders = [self._tree.stories.graph.scope.folder, self._tree.stories.in_graph.source_root]
-        return [Path(folder).resolve() for folder in folders if folder]
+        reads, the folder Stories reads, then each folder its session names for it (``StoryTree.folders_read``)."""
+        return self._tree.folders_read
 
     @cached_property
     def _nodes_by_file(self) -> dict[Path, list[Node]]:

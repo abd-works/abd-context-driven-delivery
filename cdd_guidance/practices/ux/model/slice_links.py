@@ -5,7 +5,10 @@ A step is reworded or moved more often than it is deleted, and its node id names
 ``showsSteps`` edge written before the change names an id the graph no longer holds. Each such edge is matched again to
 the step carrying the identity the edge recorded (``STEP_IDENTITY_FACT``), and **re-linked** to it: an identity is the one
 thing a reworded step, or a step whose story file moved, keeps, and a step is never matched by its words or its place,
-which another step can share. A link to a step whose story file is deleted is **dropped**. Any other link, such as one
+which another step can share. A link naming a Stories node's own id with its file named from another folder Stories
+reads, such as the scenarios fidelity's root where the graph names files from the project's root, is **re-linked** to
+the node with that id once its file is named as the graph names it. A link to a step whose story file is deleted, so
+that the graph holds nothing read from it and no folder Stories reads holds it, is **dropped**. Any other link, such as one
 to a step that carries no identity, is **stale**: kept in the slice under its old id with every fact it keeps, so the
 next write of the slice holds it still and a person can mend it, and reported with the reason no step matched it, such
 as a story the graph did not load. The practice's root keeps what each read settled, by file, and
@@ -14,7 +17,6 @@ as a story the graph did not load. The practice's root keeps what each read sett
 from __future__ import annotations
 
 from dataclasses import dataclass, field
-from pathlib import Path
 from typing import TYPE_CHECKING, Optional
 
 from cdd_guidance.practices.stories.model.story_tree import StepId, StoryTree
@@ -97,6 +99,8 @@ class SliceLinkRead:
     def child_for(self, kept: Edge[str]) -> Optional["Node"]:
         """The node kept's link reaches now: the step it is matched to, re-linked; none when it is kept stale or dropped."""
         step, matched_by = self._matched(kept)
+        if step is None:
+            step, matched_by = self._rerooted(kept.child)
         if step is not None:
             self.links.relinked.append((kept.child, step.node_id))
             self.links.warnings.append(f"Re-linked {kept.parent} from {kept.child}, which the graph no longer holds, to {step.node_id}, "
@@ -118,12 +122,27 @@ class SliceLinkRead:
             return None, ""
         return StepMatch(self.tree).step_for((kept.facts.get(STEP_IDENTITY_FACT) or [""])[0])
 
+    def _rerooted(self, child: str) -> tuple[Optional["Node"], str]:
+        """The Stories node whose own id child is, its file named from another folder Stories reads (*StoryTree.folders_read*),
+        such as the scenarios fidelity's root, rather than from the folder the graph names each node's file from: the
+        node with child's id once its file is named as the graph names it. Never a node matched by its words or its
+        place; none when the file, so named, holds no node of that id."""
+        practice, node_type, file, rest = (child.split(":", 3) + ["", "", ""])[:4]
+        if practice != "stories" or self.tree is None or not rest:
+            return None, ""
+        for named in self.tree.files_named(file):
+            node = self.graph.node(f"{practice}:{node_type}:{named}:{rest}") if named != file else None
+            if node is not None:
+                return node, f"its own id, its file {file} named as the graph names it, {named}"
+        return None, ""
+
     def _deleted_story_file(self, child: str) -> str:
-        """The story file the step child names, when Stories is read and the file is not there; empty otherwise."""
+        """The story file the step child names, when Stories is read, the graph holds no node read from it, and it is
+        under no folder Stories may be named from (*StoryTree.folders_read*); empty otherwise."""
         address = StepId.parse(child)
-        if address is None or self.tree is None:
+        if address is None or self.tree is None or self.tree.holds_file(address.file) or self.tree.is_there(address.file):
             return ""
-        return "" if (Path(self.tree.stories.in_graph.source_root) / address.file).is_file() else address.file
+        return address.file
 
     def _unmatched(self, child: str) -> str:
         """Why no node matched child."""
@@ -132,6 +151,6 @@ class SliceLinkRead:
             return "the graph reads no Stories"
         if address is None:
             return "the graph holds no such node"
-        if not self.tree.holds_file(address.file):
+        if not any(self.tree.holds_file(file) for file in [address.file, *self.tree.files_named(address.file)]):
             return f"story not loaded: the graph holds nothing read from {address.file}"
         return f"no step of scenario {address.scenario!r} in {address.file} carries its identity"
