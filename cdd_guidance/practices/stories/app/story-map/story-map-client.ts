@@ -46,9 +46,12 @@ export class StoryMapClient extends StoryMapClientGenerated {
     return state ? new StoryMapClient(api, state) : null
   }
 
-  // The map another client of the same file read, taken on here, so the views holding this client draw it.
+  // The map another client of the same file read, taken on here, so the views holding this client draw it. A read the
+  // same as the map shown is not drawn again: the page reads every two seconds, and drawing a large map again each time
+  // keeps the page too busy to follow what the person types.
   takeOn(read: StoryMapClientGenerated): this {
-    return this.changed(read.toJSON())
+    const state = read.toJSON()
+    return JSON.stringify(state) === JSON.stringify(this.toJSON()) ? this : this.changed(state)
   }
 
   // The answer an edit gives is the whole map as its file now holds it; a failed edit keeps the map as it was.
