@@ -222,3 +222,32 @@ with description("a background start from a chat's job, through a launcher whose
     with it("should give up within the launcher's wait rather than hang"):
         if self.windows:
             expect(self.answer["seconds"]).to(be_below(LAUNCHER_ANSWER_SECONDS + _START_LIMIT_SECONDS))
+
+
+# A test run with its own home folder made the user's task run a launcher in that folder, so every start waited out
+# its whole wait and failed, while the launcher's own copy of the task's definition still matched.
+with description("a background start from a chat's job, through a launcher whose task another launcher changed") as self:
+    with before.all:
+        self.windows = sys.platform == "win32"
+        if self.windows:
+            self.launcher_folder = _launcher_folder()
+            self.other_folder = _launcher_folder()
+            OutsideJobLauncher(self.launcher_folder, _TEST_TASK).ensure()
+            OutsideJobLauncher(self.other_folder, _TEST_TASK).ensure()
+            shutil.rmtree(self.other_folder, ignore_errors=True)
+            folder = Path(tempfile.mkdtemp(prefix="outside-job-"))
+            job, starter, self.answer = _start_from_a_chat_job(self.launcher_folder, folder, [sys.executable, "-c", "pass"])
+            job.close()
+
+    with after.all:
+        if self.windows:
+            OutsideJobLauncher(self.launcher_folder, _TEST_TASK).remove()
+            shutil.rmtree(self.launcher_folder, ignore_errors=True)
+
+    with it("should make the task again and start the process"):
+        if self.windows:
+            expect(self.answer.get("failed")).to(be_none)
+
+    with it("should start it within the launcher's wait"):
+        if self.windows:
+            expect(self.answer["seconds"]).to(be_below(LAUNCHER_ANSWER_SECONDS))

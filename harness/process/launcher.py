@@ -23,8 +23,11 @@ from harness.process.process import BackgroundStart, PythonInterpreter, RunningP
 _LAUNCHER_SCRIPT = Path(__file__).resolve().parent / "outside_job_launcher.py"
 # The per-user scheduled task that runs the launcher, outside every Windows job.
 LAUNCHER_TASK_NAME = "CDD Launcher"
-# How long a start waits for the launcher's answer; it answers in well under a second once Task Scheduler runs it.
+# How long a start waits for the launcher's answer; it answers in well under a second once Task Scheduler runs it. A
+# start waits half of it, then makes the task again and runs it once more, in case the task was changed or broken.
 LAUNCHER_ANSWER_SECONDS = 10
+# The Windows known folder of the user's profile: the user's home folder whatever HOME or USERPROFILE says.
+_PROFILE_FOLDER_ID = "{5E6C858F-0E22-4760-9AFE-EA3317B67173}"
 # How long ``schtasks`` may take to create, run, or delete the task; it answers in a fraction of a second.
 _SCHTASKS_SECONDS = 15
 # How often a start looks for the launcher's answer.
@@ -78,10 +81,12 @@ class OutsideJobLauncher:  # id:cl-l4unch
 
     @classmethod
     def for_this_user(cls) -> OutsideJobLauncher:
-        """The launcher of the user running this process, kept in their home folder. Not under their local application
-        data: Windows gives a packaged app, such as the Claude desktop app every chat runs in, a private copy of that
-        folder, so Task Scheduler would not find there the launcher a chat wrote."""
-        return cls(Path.home() / ".cdd-launcher", LAUNCHER_TASK_NAME)
+        """The launcher of the user running this process, kept in their profile folder. The profile is read from Windows,
+        not from HOME or USERPROFILE, which a test sets to a folder of its own, so every process of the user shares the
+        one task. Not under their local application data: Windows gives a packaged app, such as the Claude desktop app
+        every chat runs in, a private copy of that folder, so Task Scheduler would not find there the launcher a chat
+        wrote."""
+        return cls(_profile_folder() / ".cdd-launcher", LAUNCHER_TASK_NAME)
 
     def ensure(self) -> None:
         """Make the launcher's script and task, or make them again where they differ from this code's."""
@@ -106,7 +111,13 @@ class OutsideJobLauncher:  # id:cl-l4unch
         self.ensure()
         request = self._request(command, folder, environment, log_path)
         self._run_task(command)
-        answer = self._answer_to(request, command)
+        answer = self._answer_to(request, LAUNCHER_ANSWER_SECONDS / 2)
+        if answer is None and request.is_file():
+            self._make_task()
+            self._run_task(command)
+            answer = self._answer_to(request, LAUNCHER_ANSWER_SECONDS / 2)
+        if answer is None:
+            raise OutsideJobStartFailed(command, self._unanswered(request))
         if "pid" not in answer:
             raise OutsideJobStartFailed(command, f"the launcher could not start it in {folder}: {answer.get('error')}")
         return RunningProcess(int(answer["pid"]))
@@ -156,19 +167,21 @@ class OutsideJobLauncher:  # id:cl-l4unch
         if not self._schtasks("/run", "/tn", self.task_name, must_succeed=False):
             raise OutsideJobStartFailed(command, f"Task Scheduler would not run the task {self.task_name!r}; {self._repair}")
 
-    def _answer_to(self, request: Path, command: list[str]) -> dict:
+    def _answer_to(self, request: Path, wait_seconds: float) -> dict | None:
+        """The launcher's answer to request, waited for up to wait_seconds; none when it has not come."""
         answer = self.folder / "answers" / request.name
-        deadline = time.monotonic() + LAUNCHER_ANSWER_SECONDS
+        deadline = time.monotonic() + wait_seconds
         while not answer.is_file():
             if time.monotonic() > deadline:
-                raise OutsideJobStartFailed(command, self._unanswered(request))
+                return None
             time.sleep(_ANSWER_POLL_SECONDS)
         fields = json.loads(answer.read_text(encoding="utf-8"))
         answer.unlink(missing_ok=True)
         return fields
 
     def _unanswered(self, request: Path) -> str:
-        """Why no answer came, the request withdrawn so no launcher starts it after the caller gave up."""
+        """Why no answer came, the request withdrawn so no launcher starts it after the caller gave up. The task was made
+        again once already, so the repair is the person's."""
         try:
             request.unlink()
         except FileNotFoundError:
@@ -258,6 +271,30 @@ class _CallerJob:
         kernel.GetCurrentProcess.restype = ctypes.c_void_p
         kernel.IsProcessInJob(ctypes.c_void_p(kernel.GetCurrentProcess()), None, ctypes.byref(inside))
         return bool(inside.value)
+
+
+def _profile_folder() -> Path:
+    """The user's profile folder as Windows keeps it; the home folder elsewhere."""
+    if sys.platform != "win32":
+        return Path.home()
+    folder = ctypes.c_wchar_p()
+    shell = ctypes.windll.shell32
+    if shell.SHGetKnownFolderPath(ctypes.byref(_Guid(_PROFILE_FOLDER_ID)), 0, None, ctypes.byref(folder)) != 0:
+        return Path.home()
+    try:
+        return Path(folder.value)
+    finally:
+        ctypes.windll.ole32.CoTaskMemFree(folder)
+
+
+class _Guid(ctypes.Structure):
+    """A Windows GUID, read from its text."""
+
+    _fields_ = [("first", ctypes.c_uint32), ("second", ctypes.c_uint16), ("third", ctypes.c_uint16), ("rest", ctypes.c_ubyte * 8)]
+
+    def __init__(self, text: str) -> None:
+        super().__init__()
+        ctypes.windll.ole32.CLSIDFromString(ctypes.c_wchar_p(text), ctypes.byref(self))
 
 
 def _note(log_path: Path, line: str) -> None:
