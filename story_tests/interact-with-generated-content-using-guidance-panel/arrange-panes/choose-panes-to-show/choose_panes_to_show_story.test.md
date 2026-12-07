@@ -75,16 +75,16 @@ The panel turns each pane on or off, by hand or with the practices it shows, and
 #### Scenario Outline: Turn on Stories with a pane that shows it <!-- id:sc-vun5ms -->
 
 *Given* the [session](../../../../space/session/.context/session-model.md#session) [Stories disabled](#ex-sd7k2w) saved Stories disabled, and the [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [every pane off](#ex-fdnx2p) has every pane off <!-- id:st-77sbb8 -->
-*When* the Person turns ${pane} on in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) <!-- id:st-go1i1m -->
-*Then* ${pane} shows <!-- id:st-lpsq44 -->
+*When* the Person turns the ${pane} on in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) <!-- id:st-go1i1m -->
+*Then* the ${pane} shows <!-- id:st-lpsq44 -->
 *And* ${practice} is enabled and on in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) <!-- id:st-sfanz6 -->
 
 ##### Examples
 
 | pane | [practice](../../../../space/session/practices/.context/practices-model.md#practicesessionoutput) |
 | --- | --- |
-| the Story UI | Stories | <!-- id:ex-4bqy8k -->
-| the Story Explorer | Stories | <!-- id:ex-v2qti4 -->
+| Story UI | Stories | <!-- id:ex-4bqy8k -->
+| Story Explorer | Stories | <!-- id:ex-v2qti4 -->
 
 #### Scenario: Turn on no practice with a pane that shows every practice <!-- id:sc-nfgyvs -->
 
