@@ -64,7 +64,8 @@
           ],
           "formats": [
             "drawio",
-            "whiteboard"
+            "whiteboard",
+            "markdown"
           ]
         },
         "model": {
@@ -129,7 +130,7 @@
     }
   },
   "guidance": {
-    "version": 26,
+    "version": 27,
     "stages": [
       "discovery",
       "implementation"
