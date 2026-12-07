@@ -153,7 +153,11 @@ export function useStoryMapPage(file: string | null, failures: StoryMapFailures)
       .catch((thrown: unknown) => failures.failWith(thrown, `Showing ${path} in the chat from the Story UI`));
   }, [api, failures]);
 
-  return { client, failure, fix, status, edit, retry: retryOf(failure), showInChat, dismissFailure: () => failures.dismiss() };
+  const sentToChat = useSyncExternalStore(failures.subscribe, () => failures.isSentByHand);
+  // A page a chat opened sends the failure it shows to that chat again from the failure band.
+  const sendToChat = failures.chat ? () => void failures.sendShownToChat() : null;
+
+  return { client, failure, fix, status, edit, retry: retryOf(failure), sendToChat, sentToChat, showInChat, dismissFailure: () => failures.dismiss() };
 }
 
 // Which nodes the person has opened, by id.
@@ -2033,8 +2037,17 @@ interface StoryMapWorkspaceViewProps {
 
 // The failure across the top of the page: red as it happened; yellow while the chat that was sent it fixes it, with the
 // root cause once the chat finds it; green once fixed, saying to reload or install again when that is what it needs.
-// An edit refused because another edit changed the file since it was shown can be retried from it.
-function FailureBandView({ failure, fix, onDismiss, onRetry }: { failure: string; fix: FailureFixData | null; onDismiss: () => void; onRetry?: (() => void) | null }) {
+// A refused edit can be retried from it; on a page a chat opened, Fix with AI Chat sends the failure to that chat again.
+type FailureBandProps = {
+  failure: string;
+  fix: FailureFixData | null;
+  onDismiss: () => void;
+  onRetry?: (() => void) | null;
+  onSendToChat: (() => void) | null;
+  sentToChat: boolean;
+};
+
+function FailureBandView({ failure, fix, onDismiss, onRetry, onSendToChat, sentToChat }: FailureBandProps) {
   const stage = fix?.state ?? '';
   const band = stage === 'fixing' ? 'fixing' : stage ? 'fixed' : 'failed';
   return (
@@ -2045,9 +2058,11 @@ function FailureBandView({ failure, fix, onDismiss, onRetry }: { failure: string
         {FIX_STAGES_SAID[stage] && <span className="failure-fix-stage">{FIX_STAGES_SAID[stage]}</span>}
         {fix?.root_cause && <span className="failure-root-cause">Root cause: {fix.root_cause}</span>}
         {fix?.note && <span className="failure-fix-note">{fix.note}</span>}
+        {sentToChat && <span className="failure-sent-to-chat">Sent to the chat.</span>}
       </span>
       {stage === 'reload' && <button type="button" className="toolbar-btn" onClick={() => location.reload()}>Reload</button>}
       {onRetry && <button type="button" className="toolbar-btn" title="Show the map again and repeat the edit" onClick={onRetry}>Retry</button>}
+      {onSendToChat && <button type="button" className="toolbar-btn" title="Send this failure to the chat that opened the page, to fix it" onClick={onSendToChat}>Fix with AI Chat</button>}
       <button type="button" className="toolbar-btn" onClick={onDismiss}>Dismiss</button>
     </div>
   );
@@ -2138,7 +2153,7 @@ function useCanvasPanning() {
 }
 
 export function StoryMapWorkspaceView({ file, failures }: StoryMapWorkspaceViewProps) {
-  const { client, failure, fix, status, edit, retry, showInChat, dismissFailure } = useStoryMapPage(file, failures);
+  const { client, failure, fix, status, edit, retry, sendToChat, sentToChat, showInChat, dismissFailure } = useStoryMapPage(file, failures);
   const chat = failures.chat;
   const { viewMode, toggleViewMode, scoped, toggleScoped, showScenarios, hugTitles, toggleHugTitles, storyWidth, setStoryWidth, expandedNodeIds, toggleShowScenarios, expandNode, collapseNode, expandDescendants, collapseAll } = useStoryMapViewState();
   const [theme, setTheme] = useState<ColorMode>(themeOnOpen);
@@ -2151,10 +2166,10 @@ export function StoryMapWorkspaceView({ file, failures }: StoryMapWorkspaceViewP
 
   if (!client) {
     return failure
-      ? <FailureBandView failure={failure} fix={fix} onDismiss={dismissFailure} />
+      ? <FailureBandView failure={failure} fix={fix} onDismiss={dismissFailure} onSendToChat={sendToChat} sentToChat={sentToChat} />
       : <div className="loading"><span className="status-dot pending" />Loading story map…</div>;
   }
-  return <StoryMapCanvasView client={client} chat={chat} failure={failure} fix={fix} status={status} edit={edit} retry={retry} showInChat={showInChat} dismissFailure={dismissFailure} viewMode={viewMode} toggleViewMode={toggleViewMode} scoped={scoped} toggleScoped={toggleScoped} showScenarios={showScenarios} toggleShowScenarios={toggleShowScenarios} hugTitles={hugTitles} toggleHugTitles={toggleHugTitles} storyWidth={storyWidth} setStoryWidth={setStoryWidth} expandedNodeIds={expandedNodeIds} expandNode={expandNode} collapseNode={collapseNode} expandDescendants={expandDescendants} collapseAll={collapseAll} theme={theme} setTheme={setTheme} panning={panning} />;
+  return <StoryMapCanvasView client={client} chat={chat} failure={failure} fix={fix} status={status} edit={edit} retry={retry} sendToChat={sendToChat} sentToChat={sentToChat} showInChat={showInChat} dismissFailure={dismissFailure} viewMode={viewMode} toggleViewMode={toggleViewMode} scoped={scoped} toggleScoped={toggleScoped} showScenarios={showScenarios} toggleShowScenarios={toggleShowScenarios} hugTitles={hugTitles} toggleHugTitles={toggleHugTitles} storyWidth={storyWidth} setStoryWidth={setStoryWidth} expandedNodeIds={expandedNodeIds} expandNode={expandNode} collapseNode={collapseNode} expandDescendants={expandDescendants} collapseAll={collapseAll} theme={theme} setTheme={setTheme} panning={panning} />;
 }
 
 type StoryMapCanvasProps = Omit<ReturnType<typeof useStoryMapPage>, 'client'> & Pick<ReturnType<typeof useStoryMapViewState>, 'viewMode' | 'toggleViewMode' | 'scoped' | 'toggleScoped' | 'showScenarios' | 'toggleShowScenarios' | 'hugTitles' | 'toggleHugTitles' | 'storyWidth' | 'setStoryWidth' | 'expandedNodeIds' | 'expandNode' | 'collapseNode' | 'expandDescendants' | 'collapseAll'> & {
@@ -2227,7 +2242,7 @@ function SaveStatusView({ status, map }: { status: EditStatus; map: StoryMapClie
 }
 
 function StoryMapCanvasView(props: StoryMapCanvasProps) {
-  const { client, chat, failure, fix, status, edit, retry, showInChat, dismissFailure, viewMode, showScenarios, hugTitles, storyWidth, expandedNodeIds, expandNode, collapseNode, expandDescendants, panning } = props;
+  const { client, chat, failure, fix, status, edit, retry, sendToChat, sentToChat, showInChat, dismissFailure, viewMode, showScenarios, hugTitles, storyWidth, expandedNodeIds, expandNode, collapseNode, expandDescendants, panning } = props;
   const map = useStoryMap(client);
   // The epics are made once from each answer the map holds; reading them again draws the same nodes.
   const epics = map.epicsShown(props.scoped);
@@ -2237,7 +2252,7 @@ function StoryMapCanvasView(props: StoryMapCanvasProps) {
   return (
     <main className="story-map-workspace">
       <StoryMapToolbar {...props} map={map} epics={epics} folds={folds} />
-      {failure && <FailureBandView failure={failure} fix={fix} onDismiss={dismissFailure} onRetry={retry} />}
+      {failure && <FailureBandView failure={failure} fix={fix} onDismiss={dismissFailure} onRetry={retry} onSendToChat={sendToChat} sentToChat={sentToChat} />}
       {map.refusal && <div className="edit-refusal" role="note">Read only: {map.refusal}</div>}
       <div ref={panning.canvasRef} className="story-map-canvas" style={{ cursor: panning.isPanning ? 'grabbing' : 'grab' }} onMouseDown={panning.onMouseDown} onContextMenu={panning.onContextMenu}>
         <StoryHierarchyView map={map} epics={epics} expandedNodeIds={expandedNodeIds} showScenarios={showScenarios} showIncrements={viewMode === 'increment'} hugTitles={hugTitles} storyWidth={storyWidth} onNodeClick={expandNode} onExpand={handleExpand} edit={edit} onOpenFile={chat ? showInChat : undefined} folds={folds} failureShown={!!failure} />

@@ -11,7 +11,7 @@ import { PROJECT_HEADER } from '@cdd/cdd-shared'
 import type { StepData } from '@cdd/practices/stories/model/step'
 import type { StoryMapData } from '@cdd/practices/stories/model/story-map'
 
-import { SERVER_DOWN, StoryMapApi, type Send } from './story-map-api'
+import { CALL_AGAIN_MS, CALLED_AGAIN_UNTIL_DELIVERED, RESTART_MS, SERVER_DOWN, StoryMapApi, type Send } from './story-map-api'
 import { StoryMapClient } from './story-map-client'
 import { StoryMapFailures } from './story-map-failures'
 import { StoryMapFailureView, StoryMapWorkspaceView } from './story-map-views'
@@ -109,6 +109,7 @@ function savingUntilAnswered(answer: unknown) {
 
 afterEach(() => {
   cleanup()
+  vi.useRealTimers()
   vi.unstubAllGlobals()
   window.localStorage.clear()
 })
@@ -333,7 +334,7 @@ describe('a Story UI opened on a repository', () => {
 })
 
 // The api a page's failures tell its chat through, sending each call with send, else the page's fetch.
-const apiSending = (send?: Send) => (notTold: (reason: string) => void) => new StoryMapApi(notTold, send)
+const apiSending = (send?: Send) => (notTold: (reason: string) => void) => new StoryMapApi(notTold, send, undefined, CALLED_AGAIN_UNTIL_DELIVERED)
 
 // The Story UI page opened on story-map.md, its story expanded, with its server answering as the board's does.
 async function openedPage(answers: Record<string, unknown>, chat: string, posted: Posted[] = []): Promise<Posted[]> {
@@ -1553,5 +1554,149 @@ describe('a node renamed or described on the page that is still saving', () => {
     server.answerNow()
     await saved
     expect(storyNamed(client, 'Trace Story Through Artifacts').description).toBe(was)
+  })
+})
+
+// Card 5485de0db479: a repin or an install restarts the cdd server, which refuses every call that comes while it waits
+// to stop (ServerStopping) and cuts off one still running when it stops (ToolCallStopped); neither ran, so the page
+// sends it again once the server is back. Every failure goes to the chat that opened the page, whatever the server is
+// doing, and the person can send the one shown again by hand.
+const STOPPING = 'cdd story.rename failed: ServerStopping: The cdd server is about to restart for a repin or an install, once the calls it is running end, so this call was not started. Call it again in a minute, once the server is back.'
+const CUT_OFF = 'cdd story.rename failed: ToolCallStopped: story.rename was cut off before it finished, because the cdd server restarted for a repin or an install. Nothing of it was kept: call it again once the server is back, in a minute.'
+const CHAT_ANSWER = { id: CHAT, name: 'checkout-flow', is_busy: false, folder: '' }
+
+// The board's server refusing the first calls to the path ending with tool, each as refusal says (null: no server
+// answered at all), then answering them with answer; every other path answered from answers.
+function refusingWhileRestarting(tool: string, refusals: (string | null)[], answer: unknown, posted: Posted[] = [], answers: Record<string, unknown> = {}) {
+  const others = serverAnswering(answers, posted)
+  return async (path: string, init: RequestInit): Promise<Response> => {
+    if (!path.endsWith(tool)) return others(path, init)
+    posted.push({ path, body: JSON.parse(String(init.body)) })
+    if (!refusals.length) return new Response(JSON.stringify(answer), { status: 200, headers: { 'content-type': 'application/json' } })
+    const refusal = refusals.shift()
+    if (refusal === null) throw new TypeError('fetch failed')
+    return new Response(JSON.stringify({ error: refusal }), { status: 502, headers: { 'content-type': 'application/json' } })
+  }
+}
+
+const afterCallingAgain = async (times = 1) => {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(CALL_AGAIN_MS * times + 100)
+  })
+}
+
+describe('an edit the cdd server refuses while it restarts', () => {
+  const refusals: [string, string][] = [['ServerStopping', STOPPING], ['ToolCallStopped', CUT_OFF]]
+  for (const [kind, refusal] of refusals) {
+    describe(`with ${kind}`, () => {
+      it('should send the edit again once the server is back', async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true })
+        const posted: Posted[] = []
+        const saved = new StoryMapApi(() => {}, refusingWhileRestarting('/rename', [refusal], CHECKOUT_FLOW, posted)).post('/story/x/rename', { name: 'Trace' })
+        await afterCallingAgain()
+        expect([await saved, posted.length]).toEqual([CHECKOUT_FLOW, 2])
+        vi.useRealTimers()
+      })
+
+      it('should not show the refusal', async () => {
+        vi.useFakeTimers({ shouldAdvanceTime: true })
+        const failures: string[] = []
+        const saved = new StoryMapApi(message => failures.push(message), refusingWhileRestarting('/rename', [refusal], CHECKOUT_FLOW)).post('/story/x/rename', { name: 'Trace' })
+        await afterCallingAgain()
+        await saved
+        expect(failures).toEqual([])
+        vi.useRealTimers()
+      })
+    })
+  }
+
+  it('should show the refusal once the server has been away longer than a restart takes', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const failures: string[] = []
+    const saved = new StoryMapApi(message => failures.push(message), refusingWhileRestarting('/rename', Array(1_000).fill(STOPPING), CHECKOUT_FLOW)).post('/story/x/rename', { name: 'Trace' })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(RESTART_MS + CALL_AGAIN_MS)
+    })
+    await saved
+    expect(failures).toEqual([STOPPING])
+    vi.useRealTimers()
+  })
+})
+
+describe('a failure sent to the chat while the cdd server restarts', () => {
+  const failuresSent = (posted: Posted[]) => posted.filter(post => post.path === `/api/chat/${CHAT}/send` && post.body.kind === 'failure')
+  const refusals: [string, string | null][] = [['ServerStopping', STOPPING], ['ToolCallStopped', CUT_OFF], ['no server answering', null]]
+  for (const [kind, refusal] of refusals) {
+    it(`should send it again until the chat has it, through ${kind}`, async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      const posted: Posted[] = []
+      const failures = new StoryMapFailures(CHAT, apiSending(refusingWhileRestarting('/send', [refusal, refusal, refusal], CHAT_ANSWER, posted)))
+      failures.fail('the rename was not saved', 'Calling /story/x/rename')
+      await afterCallingAgain(3)
+      expect(failuresSent(posted)).toHaveLength(4)
+      vi.useRealTimers()
+    })
+  }
+
+  it('should send a failure the chat refused again the next time the page meets it', async () => {
+    const posted: Posted[] = []
+    const failures = new StoryMapFailures(CHAT, apiSending(refusingWhileRestarting('/send', ['cdd chat.send failed: ChatNotFound: no chat ad6c04ab-chat'], CHAT_ANSWER, posted)))
+    failures.fail('the rename was not saved', 'Calling /story/x/rename')
+    await waitFor(() => expect(failuresSent(posted)).toHaveLength(1))
+    failures.fail('the rename was not saved', 'Calling /story/x/rename')
+    await waitFor(() => expect(failuresSent(posted)).toHaveLength(2))
+  })
+
+  it("should read how the chat's fix has come along again once the server is back", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true })
+    const fixing = { failure: SERVER_DOWN, state: 'fixing', root_cause: 'The board server stopped after the repin', note: '' }
+    const failures = new StoryMapFailures(CHAT, apiSending(refusingWhileRestarting('/failure-fix/of', [STOPPING], fixing, [], { '/send': CHAT_ANSWER })))
+    vi.stubGlobal('fetch', serverAnswering({ '/show': CHECKOUT_FLOW }))
+    render(<StoryMapWorkspaceView file={FILE} failures={failures} />)
+    await screen.findAllByText('Trace Story Through Artifacts')
+    await new StoryMapApi(failures.fail, serverAnswering({})).post('/story/x/rename', { name: 'Trace' })
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(FIX_READ_MS + CALL_AGAIN_MS + 100)
+    })
+    expect(screen.getByRole('alert').className).toContain('fixing')
+    vi.useRealTimers()
+  })
+})
+
+describe('a failure band on a page a chat opened', () => {
+  const failuresSent = (posted: Posted[]) => posted.filter(post => post.path === `/api/chat/${CHAT}/send` && post.body.kind === 'failure').map(post => JSON.parse(String(post.body.text)))
+  const bandShowing = async (posted: Posted[], chat = CHAT): Promise<HTMLElement> => {
+    const failures = new StoryMapFailures(chat, apiSending(serverAnswering({ '/send': CHAT_ANSWER }, posted)))
+    vi.stubGlobal('fetch', serverAnswering({ '/show': CHECKOUT_FLOW }))
+    render(<StoryMapWorkspaceView file={FILE} failures={failures} />)
+    await screen.findAllByText('Trace Story Through Artifacts')
+    await act(async () => {
+      await new StoryMapApi(failures.fail, serverAnswering({})).post('/story/x/rename', { name: 'Trace' })
+    })
+    return screen.getByRole('alert')
+  }
+
+  it('should offer Fix with AI Chat beside Dismiss', async () => {
+    const band = await bandShowing([])
+    expect(within(band).getAllByRole('button').map(button => button.textContent)).toEqual(['Fix with AI Chat', 'Dismiss'])
+  })
+
+  it('should send the failure and the call that failed to that chat again from Fix with AI Chat', async () => {
+    const posted: Posted[] = []
+    const band = await bandShowing(posted)
+    await waitFor(() => expect(failuresSent(posted)).toHaveLength(1))
+    fireEvent.click(within(band).getByRole('button', { name: 'Fix with AI Chat' }))
+    await waitFor(() => expect(failuresSent(posted)).toEqual([failuresSent(posted)[0], failuresSent(posted)[0]]))
+  })
+
+  it('should say the failure was sent to the chat', async () => {
+    const band = await bandShowing([])
+    fireEvent.click(within(band).getByRole('button', { name: 'Fix with AI Chat' }))
+    expect(await within(band).findByText('Sent to the chat.')).toBeTruthy()
+  })
+
+  it('should offer no Fix with AI Chat on a page no chat opened', async () => {
+    const band = await bandShowing([], '')
+    expect(within(band).queryByRole('button', { name: 'Fix with AI Chat' })).toBeNull()
   })
 })
