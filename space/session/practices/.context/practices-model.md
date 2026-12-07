@@ -19,6 +19,9 @@ What one practice has in one session: the session's one instance of the practice
 + fidelities: GuidanceCollection
 + fields: PracticeFields
 + enabled: bool
++ << association >> rules: RulesCollection
+	// the practice's shared rules, as its guidance holds them, turned on and off for this session
++ << composition >> fidelity_outputs: list[FidelitySessionOutput]
 + folder: Path
 + output_root: Path
 + root: str
@@ -53,6 +56,8 @@ Where one fidelity writes in one session: its output paths by format, the files 
 + << association >> practice: PracticeSessionOutput
 + << association >> fidelity: FidelityGuidance
 + is_enabled: bool
++ << association >> rules: RulesCollection
+	// the fidelity's own rules, as its guidance holds them
 + reports_folder: Path
 + root: Path
 + root_paths: list[str]
@@ -63,6 +68,9 @@ Where one fidelity writes in one session: its output paths by format, the files 
 + << composition >> written: WrittenFiles
 ----
 + load(session: str, practice: str, fidelity: str, call: ToolCall): FidelitySessionOutput
++ select(is_selected: bool): FidelitySessionOutput
+	// an MCP tool, fidelity-session-output.select: the fidelity shown in every window; selecting a fidelity of a stage not chosen chooses its stage too
+	-> GuidanceSelection.changed
 + choose_root(path: str): FidelitySessionOutput
 + add_root(path: str): FidelitySessionOutput
 + keep_roots(roots: list[Path]): None
@@ -71,6 +79,75 @@ Where one fidelity writes in one session: its output paths by format, the files 
 	// refused when leaving names out would leave no format chosen; a practice switched off takes the choice too
 ---<<raises>>--> LastFormatLeftOut
 ---<<holds>>--> WrittenFiles
+
+## GuidanceSelection <!-- id:cl-gz5r2k -->
+
+The guidance one session shows in every window: the stages chosen, the practices and patterns on, the fidelities selected under them, the format groups chosen, and the version raised at every change. The selection is made of the objects a person turns: each StageSelection, PracticeSessionOutput, FidelitySessionOutput, FormatGroup, RulesCollection and Rule changes itself through its own tool, and the selection only raises its version so every window waiting on it reads the change.
+
+- **Holding the Choices.** The GuidanceSelection holds the session's stages, practices, fidelities and format groups.
+- **Following Changes.** The GuidanceSelection raises its version at every change and answers a window waiting past the version it drew.
+
++ GuidanceSelection(session: Session)
+------
++ << association >> session: Session
+
+// Holding the Choices
++ << composition >> stages: list[StageSelection]
++ << aggregation >> practices: list[PracticeSessionOutput]
+	// the practices and the patterns, a pattern marked as one
++ << composition >> formats: list[FormatGroup]
++ fidelities: list[str]
++ covered_stages: list[str]
++ commands: dict[str, str]
+
+// Following Changes
++ version: int
++ changed(): None
++ after(version: int): GuidanceSelection
+	// an MCP tool, guidance-selection.after: answers once the version passes the one a window drew, so a late read never undoes a press
+---<<saves fields>>--> Session
+---<<annotated with>>--> Identity
+---<<annotated with>>--> LanguageAdapter
+
+## StageSelection <!-- id:cl-sk8w3m -->
+
+One stage of the CDD approach in one session, such as Discovery or Specification, and whether it is chosen; choosing a stage shows the fidelities of every practice at that stage.
+
++ StageSelection(selection: GuidanceSelection, name: str, title: str)
+------
++ << association >> selection: GuidanceSelection
++ name: str
++ title: str
++ is_selected: bool
+----
++ load(session: str, stage: str, call: ToolCall): StageSelection
+	-> ToolCall.session_named
++ toggle(is_selected: bool): StageSelection
+	// an MCP tool, stage-selection.toggle; several stages may be chosen at once
+	-> GuidanceSelection.changed
+---<<annotated with>>--> Identity
+---<<annotated with>>--> LanguageAdapter
+
+## FormatGroup <!-- id:cl-fg2n7d -->
+
+One group of formats the selected fidelities offer, such as Markdown or Drawio, and whether it is chosen; choosing a group chooses its formats on every selected fidelity that offers them.
+
++ FormatGroup(selection: GuidanceSelection, label: str, offering: list[FidelitySessionOutput])
+------
++ << association >> selection: GuidanceSelection
++ label: str
++ offered: int
++ formats: list[str]
++ is_chosen: bool
+----
++ load(session: str, label: str, call: ToolCall): FormatGroup
+	-> ToolCall.session_named
++ choose(is_chosen: bool): FormatGroup
+	// an MCP tool, format-group.choose; refused when it would leave a fidelity with no format chosen
+	-> FidelitySessionOutput.choose_formats
+	-> GuidanceSelection.changed
+---<<annotated with>>--> Identity
+---<<annotated with>>--> LanguageAdapter
 
 ## WrittenFiles <!-- id:cl-gn2u15 -->
 

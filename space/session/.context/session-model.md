@@ -259,10 +259,7 @@ Mixed into *Session*: the published tools that read and change its guidance sele
 
 ----
 + guidance_selection(): GuidanceSelection
-+ toggle_guidance(part: "stage" | "practice" | "format", name: str): GuidanceSelection
-	-> GuidanceSelection.toggle
-+ guidance_selection_after(version: int): GuidanceSelection
-	-> GuidanceSelection.wait_past
+	// the selection's parts change themselves: a stage, a practice, a fidelity, a format group, a collection of rules or one rule, each by its own tool, so the session has no toggle that takes a part and a name
 
 ## SessionLogTools <!-- id:cl-yhoui7 -->
 

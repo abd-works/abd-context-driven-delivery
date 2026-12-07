@@ -1,20 +1,18 @@
 # space/guidance_panel
 
-The *Guidance Panel* is the one head every CDD window shows: the CDD Kanban, the chat bar, the Story UI, the File Explorer and Content Viewer, the Knowledge Graph app and the Story Explorer. Each part of the panel is the view of one Python owner the MCP tools already expose, reached through its generated TypeScript client (`{Object}ClientGenerated`, `{object}Routes`, `{Object}Adapter`), so the panel adds no rule of its own. A part's client and views sit in the package of the Python class they show (`space/session/app/`, `space/repo/app/`, `tools/error_display/app/`, `harness/windows/app/`, ...); this module only composes them into the head. Stories: (E) Interact With Generated Content Using Guidance Panel in `.context/story-map.md`; thin slice Increment 1, Decoupled And Synchronized UIs.
+The *Guidance Panel* is the one head every CDD window shows: the CDD Kanban, the chat bar, the Story UI, the File Explorer and Content Viewer, the Knowledge Graph app and the Story Explorer. The panel follows the shape of the domain. Each Python object a person acts on has one view, and that view holds the object's generated client. The client posts to the object's generated routes, which call the object's generated adapter, which calls the object's own MCP tool, which calls the one Python operation of that name. A view of an object that holds other objects draws one view of each of them, so the panel's views nest the way the Python objects do. The Session holds its GuidanceSelection; the selection holds its stages, its practices and its format groups; a practice holds its fidelities and its shared RulesCollection; a fidelity holds its own RulesCollection; and a collection holds its Rules. Each view sits in the package of the Python class it shows, in that package's `app/` folder; this module only composes them into one head. Stories: (E) Interact With Generated Content Using Guidance Panel in `.context/story-map.md`; thin slice Increment 1, Decoupled And Synchronized UIs.
 
 - **Purpose:** give every window one head, so choosing a session, filtering by stage, fidelity, practice, pattern, format and rules, sending to a chat, showing and fixing errors, and opening another window behave the same in all of them.
 - **Seam (terms):** GuidancePanel, GuidancePanelView, PanelWindow.
-- **Dependencies (one-way):** space/session, space/session/practices, space/repo, tools/error_display, harness/windows, harness/apps, harness/diagnostics, harness/release, harness/chat.
+- **Dependencies (one-way):** space/session, space/session/practices, harness/guidance, space/repo, space/session/fix_sending, tools/error_display, harness/windows, harness/apps, harness/diagnostics, harness/release.
 
 ## Constraint
 
-A window mounts `GuidancePanelView` with the `PanelWindow` it is and draws nothing of its own above its content. Nothing in the panel calls a tool by name: every call goes through a generated client, so the chat bar's `callTool($, 'tool.name')` calls and each app's own copy of a head go away with it.
+A window mounts `GuidancePanelView` with the `PanelWindow` it is and draws nothing of its own above its content. Nothing in the panel calls a tool by name or posts to a route by hand: every call is an operation on a generated client (`{Object}ClientGenerated`), which the installer writes from the Python class with its routes and adapter, so the chat bar's `callTool($, 'tool.name')` calls and each app's own copy of a head go away with it. A view changes a field only by calling the operation that changes it, and reads its object through the generated `use{Object}(client)` hook, keeping no copy of its state.
 
 ## PanelWindow <!-- id:cl-pw7k2m -->
 
 The *PanelWindow* is the window a panel heads: its kind, such as `file-explorer`, `content-viewer`, `knowledge-graph`, `story-ui`, `kanban`, `chat-bar` or `story-explorer`, and its title. The PanelWindow is what the panel tells the window hub it is, and what decides the few differences between one window's panel and another's.
-
-- **Window Kind.** The PanelWindow says whether its window takes several formats at once, which only the File Explorer does, and joins the window hub under its kind.
 
 + PanelWindow(kind: WindowKind, title: string)
 ------
@@ -25,288 +23,392 @@ The *PanelWindow* is the window a panel heads: its kind, such as `file-explorer`
 
 ## GuidancePanel <!-- id:cl-gp3n8q -->
 
-The *GuidancePanel* is the head of one window. It is made with the window it heads and the clients of every part it shows, handed in by the window's page, and it keeps them for the window's life. When the window opens, the GuidancePanel joins the window hub as its PanelWindow and starts each part following its owner; when the window closes, it leaves the hub.
+The *GuidancePanel* is the head of one window. It is made with the window it heads and the generated client of each domain object at the top of the panel, handed in by the window's page, and it keeps them for the window's life. When the window opens, the GuidancePanel joins the window hub as its PanelWindow and starts the guidance selection following its session; when the window closes, it leaves the hub. It does no object's work: each operation belongs to the client of the object it changes.
 
-The GuidancePanel does no part's work: the SessionsClient switches sessions, the GuidanceSelectionClient toggles the guidance, the FixSendingClient sends to the chat, the PanelFailures show and fix errors, and the ServerHealthClient opens and restarts. It only says which parts a window shows.
+- **Parts.** The GuidancePanel holds the client of each object at the top of the panel; the objects under them, such as the stages, practices and rules, come from those objects' own data.
+- **Life.** The GuidancePanel opens with its window and closes with it, joining and leaving the window hub.
 
-- **Parts.** The GuidancePanel has a session part, a guidance part, a chat part, an errors band and an apps menu; it shows the git part only where the session has a branch of its own.
-- **Life.** The GuidancePanel opens with its window and closes with it, joining and leaving the window hub through its WindowSync.
-
-+ GuidancePanel(window: PanelWindow, session: SessionClient, sessions: SessionsClient, guidance: GuidanceSelectionClient, repo: RepoClient, fixSending: FixSendingClient, failures: PanelFailures, health: ServerHealthClient, version: CddVersionClient, sync: WindowSync)
++ GuidancePanel(window: PanelWindow, sessions: SessionsClientGenerated, session: SessionClientGenerated, guidance: GuidanceSelectionClient, repo: RepoClientGenerated, fixSending: FixSendingClientGenerated, health: ServerHealthClientGenerated, version: CddVersionClientGenerated, windows: WindowsClientGenerated)
 	// a panel never shows a part whose client it was not handed
 
 // Parts
 + << association >> window: PanelWindow
-+ << association >> session: SessionClient
-+ << association >> sessions: SessionsClient
++ << association >> sessions: SessionsClientGenerated
++ << association >> session: SessionClientGenerated
 + << association >> guidance: GuidanceSelectionClient
-+ << association >> repo: RepoClient
-+ << association >> fixSending: FixSendingClient
-+ << association >> failures: PanelFailures
-+ << association >> health: ServerHealthClient
-+ << association >> version: CddVersionClient
++ << association >> repo: RepoClientGenerated
++ << association >> fixSending: FixSendingClientGenerated
++ << association >> health: ServerHealthClientGenerated
++ << association >> version: CddVersionClientGenerated
++ << composition >> failures: FailureClient[]
+	// the failures this window met, newest first
 + showsGitSync: boolean
 	// shown only when the session works on a branch of its own, never on main
 
 // Life
-+ << association >> sync: WindowSync
++ << association >> windows: WindowsClientGenerated
 + open(): void
-	// before open, no part reads its owner
-	-> sync.join
-	-> guidance.follow
-	-> failures.watch
+	// before open, no part reads its object
+	-> WindowsClientGenerated.join
+	-> GuidanceSelectionClient.follow
 + close(): void
-	-> sync.leave
+	-> WindowsClientGenerated.leave
 
 ## GuidancePanelView <!-- id:cl-gv5d1r -->
 
-The *GuidancePanelView* draws a GuidancePanel along the top of its window, in one order in every window: the session, the git buttons, the stages and fidelities, the practices and patterns, the formats, the rules, the chat, the apps, then the errors band under them. Each part is the view of its own client; the GuidancePanelView only lays them out.
+The *GuidancePanelView* draws a GuidancePanel along the top of its window, in one order in every window: the session, the git buttons, the guidance selection, the chat, the apps and the version, then the failures under them. It draws one view for each object at the top of the panel and lays them out; every view below those is drawn by the view of the object that holds it.
 
 + GuidancePanelView(panel: GuidancePanel)
 ------
 + << association >> panel: GuidancePanel
 ----
 + render(): Element
-	-> SessionHeadView.render
-	-> GitSyncView.render
-	-> StageTogglesView.render
-	-> PracticeTogglesView.render
-	-> FormatTogglesView.render
-	-> RulesToggleView.render
-	-> ChatChoiceView.render
-	-> AppsMenuView.render
-	-> FailureBandView.render
+	-> SessionsView.render
+	-> SessionView.render
+	-> RepoView.render
+	-> GuidanceSelectionView.render
+	-> FixSendingView.render
+	-> ServerHealthView.render
+	-> CddVersionView.render
+	-> FailureView.render
 
 ---
 
 # space/session
 
-The session's clients and views (`space/session/app/`). *Session* and *Sessions* are the Python owners; the panel reaches them through `SessionClientGenerated` and `SessionsClientGenerated`.
+The views of the sessions and of the open session (`space/session/app/`). *Sessions* and *Session* are the Python objects; their clients, routes and adapters are generated from them.
 
 - **Purpose:** show the open session and let a person switch, create, hand off and add work to it from any window.
-- **Seam (terms):** SessionClient, SessionsClient, SessionHeadView.
-- **Dependencies (one-way):** space/kanban (Ticket, BacklogItem), harness/chat.
+- **Seam (terms):** SessionsClientGenerated, SessionsView, SessionClientGenerated, SessionView.
+- **Dependencies (one-way):** space/kanban, space/session/practices.
 
 ## Constraint
 
-*Sessions* gains `@language_adapter(language="typescript")`, so a page can switch and list sessions; today only the chat bar can, by tool name.
+*Sessions* gains `@language_adapter(language="typescript")`, with `switch` and `restrict_to_active` returning the Sessions, so a page can list, switch and restrict sessions; today only the chat bar can, by tool name.
 
-## SessionClient : SessionClientGenerated <!-- id:cl-sc6h4t -->
+## SessionsClientGenerated : Sessions <!-- id:cl-bngled -->
 
-The *SessionClient* is the open session as a window shows it: its name, its branch and its worktree, which the Session answers as data, and its latest handoff. The SessionClient asks the Session to write a handoff and reads the one written back.
+The *SessionsClientGenerated* is the browser's Sessions, written by the installer from the Python *Sessions*: the sessions a person can open, the one open, and whether the windows act only on it. Each operation posts to its route and takes on the Sessions Python answers.
 
-- **Showing the Session.** The SessionClient answers the session's name, branch and worktree from the Session's data fields.
-- **Handing Off.** The SessionClient asks the Session to write its handoff, and shows the latest one.
++ SessionsClientGenerated(api: CddApi, state: SessionsData)
+------
++ sessions: SessionData[]
++ current: SessionData
++ isActiveOnly: boolean
++ switch(name: string, create: boolean): SessionsClientGenerated
+	-> Sessions.switch
++ restrictToActive(isOn: boolean): SessionsClientGenerated
+	// while on, no action of any window reaches a session but the active one
+	-> Sessions.restrict_to_active
 
-+ SessionClient(state: SessionData)
+## SessionsView <!-- id:cl-usrnwm -->
+
+The *SessionsView* draws the Sessions: the session picker, Create, the Active session only switch, and + Ticket, which is the BacklogItem's own new-object form. It composes `SessionsViewGenerated`, replacing the sessions field with the picker.
+
++ SessionsView(sessions: SessionsClientGenerated, api: CddApi)
+------
++ << association >> sessions: SessionsClientGenerated
+----
++ render(): Element
+	-> SessionsViewGenerated.render
+	-> BacklogItemNewViewGenerated.render
+
+## SessionClientGenerated : Session <!-- id:cl-zujluj -->
+
+The *SessionClientGenerated* is the browser's open Session, written by the installer from the Python *Session*: its name, branch and worktree, and its guidance selection.
+
++ SessionClientGenerated(api: CddApi, state: SessionData)
 ------
 + name: string
 + branch: string
 + worktree: string
-	// the Session's root: the folder the branch is checked out in
++ guidanceSelection(): GuidanceSelectionData
+	-> Session.guidance_selection
++ handoffSession(nextFocus: string): string
+	-> Session.handoff_session
 
-// Handing Off
-+ latestHandoff: Handoff
-+ handOff(): Handoff
-	-> Session.write_handoff
+## SessionView <!-- id:cl-5g2zt7 -->
 
-## SessionsClient : SessionsClientGenerated <!-- id:cl-ss2w9b -->
+The *SessionView* draws the open Session as `session · branch · worktree` with its Hand off button. It composes `SessionViewGenerated`, which already draws each read-only field and the handoff operation as a button.
 
-The *SessionsClient* is the sessions a person can open: the one open, the others listed, and whether a window acts only on the active session. The SessionsClient switches to another session, creates one from a new ticket, and adds a backlog item; each is one call on its Python owner, and the window reads the switched session back.
-
-- **Choosing the Session.** The SessionsClient lists the sessions, switches to one, and creates one, asking the Ticket to be created and activated.
-- **Adding Work.** The SessionsClient asks a BacklogItem to be created.
-- **Active Session Only.** The SessionsClient keeps whether the windows act only on the active session.
-
-+ SessionsClient(state: SessionsData)
++ SessionView(session: SessionClientGenerated)
 ------
-+ << aggregation >> sessions: SessionData[]
-+ << association >> current: SessionClient
-
-// Choosing the Session
-+ switchTo(session: SessionData): SessionClient
-	-> Sessions.switch
-+ create(title: string): SessionClient
-	-> Ticket.create
-	-> Ticket.activate
-
-// Adding Work
-+ addTicket(title: string): BacklogItem
-	-> BacklogItem.create
-
-// Active Session Only
-+ isActiveOnly: boolean
-+ restrictToActive(isOn: boolean): void
-	// while on, no action of any window reaches a session but the active one
-	-> Sessions.restrict_to_active
-
-## SessionHeadView <!-- id:cl-sh8y3v -->
-
-The *SessionHeadView* draws the session part of the panel: `session · branch · worktree`, the session picker with Create, + Ticket, the Active session only switch and Hand off. Each control calls one operation of the SessionsClient or the SessionClient.
-
-+ SessionHeadView(sessions: SessionsClient)
-------
-+ << association >> sessions: SessionsClient
++ << association >> session: SessionClientGenerated
 ----
 + render(): Element
+	-> SessionViewGenerated.render
 
 ---
 
 # space/session/practices
 
-The guidance selection's client and views (`space/session/practices/app/`). *GuidanceSelection* is the Python owner: its stages, practices and format groups, and the version raised at every change.
+The views of the session's guidance selection and of every object it holds (`space/session/practices/app/`). *GuidanceSelection*, *StageSelection*, *PracticeSessionOutput*, *FidelitySessionOutput* and *FormatGroup* are the Python objects, modelled in `space/session/practices/.context/practices-model.md`; each turns itself through its own tool, so the session's `toggle_guidance(part, name)` goes.
 
-- **Purpose:** toggle the stages, fidelities, practices, patterns, formats and rules once, for every open window.
-- **Seam (terms):** GuidanceSelectionClient, StageTogglesView, PracticeTogglesView, FormatTogglesView, RulesToggleView.
-- **Dependencies (one-way):** harness/windows.
+- **Purpose:** toggle the stages, practices, patterns, fidelities and formats once, for every open window.
+- **Seam (terms):** GuidanceSelectionClient, GuidanceSelectionView, StageSelectionView, PracticeSessionOutputView, FidelitySessionOutputView, FormatGroupView.
+- **Dependencies (one-way):** harness/guidance, harness/windows.
 
 ## Constraint
 
-*GuidanceSelection* gains the patterns beside the practices (`PracticeSelection` of a pattern) and a `rules` part with its violations count, so `session.toggle_guidance(part, name)` toggles every choice the panel shows. The selection stays the session's: no window keeps its own copy.
+The selection stays the session's: no window keeps its own copy. A press is drawn at once, and the next answer of `GuidanceSelection.after` brings back every change made anywhere, so every window shows the same selection.
 
-## GuidanceSelectionClient : SessionClientGenerated <!-- id:cl-gs4m7x -->
+## GuidanceSelectionClientGenerated : GuidanceSelection <!-- id:cl-qxxcth -->
 
-The *GuidanceSelectionClient* is the session's guidance selection as a window shows it: the stages and fidelities chosen, the practices and patterns, the format groups, and whether rules and violations show. One press is one `toggle_guidance` call; the client draws the press at once, and one waiting read brings back every change made anywhere, so every window shows the same selection.
+The *GuidanceSelectionClientGenerated* is the browser's GuidanceSelection, written by the installer: the stages, practices and format groups as data, and the version.
 
-The GuidanceSelectionClient tells the window hub the filter the selection makes, so a window that shows nodes rather than files, such as the Knowledge Graph app, filters the same way.
++ GuidanceSelectionClientGenerated(api: CddApi, state: GuidanceSelectionData)
+------
++ version: number
++ stages: StageSelectionData[]
++ practices: PracticeSessionOutputData[]
++ formats: FormatGroupData[]
++ after(version: number): GuidanceSelectionClientGenerated
+	-> GuidanceSelection.after
 
-- **Stages and Fidelities.** The GuidanceSelectionClient toggles stages, several at once, and the fidelities under them.
-- **Practices and Patterns.** The GuidanceSelectionClient toggles practices and the patterns beside them.
-- **Formats.** The GuidanceSelectionClient toggles format groups, several at once only in a window that takes several.
-- **Rules and Violations.** The GuidanceSelectionClient toggles whether rules and violations show, and reads how many violations the selection holds.
-- **Following.** The GuidanceSelectionClient follows the session's selection version and publishes the filter it makes.
+## GuidanceSelectionClient : GuidanceSelectionClientGenerated <!-- id:cl-gyu4di -->
 
-+ GuidanceSelectionClient(window: PanelWindow, sync: WindowSync)
+The *GuidanceSelectionClient* adds what only the page knows: it keeps following the session's selection while its window is open, and it tells the window hub the filter the selection makes, so a window that shows nodes rather than files, such as the Knowledge Graph app, filters the same way.
+
++ GuidanceSelectionClient(api: CddApi, state: GuidanceSelectionData, window: PanelWindow, windows: WindowsClientGenerated)
 	// an answer older than the version drawn is never drawn, so a late read never undoes a press
 ------
 + << association >> window: PanelWindow
-+ version: number
-
-// Stages and Fidelities
-+ << composition >> stages: StageSelection[]
-+ << composition >> fidelities: FidelitySelection[]
-+ toggleStage(stage: StageSelection): void
-	-> Session.toggle_guidance
-+ toggleFidelity(fidelity: FidelitySelection): void
-	-> Session.toggle_guidance
-
-// Practices and Patterns
-+ << composition >> practices: PracticeSelection[]
-	// a pattern is a PracticeSelection marked as one, toggled beside the practices
-+ togglePractice(practice: PracticeSelection): void
-	-> Session.toggle_guidance
-
-// Formats
-+ << composition >> formats: FormatGroup[]
-+ toggleFormat(group: FormatGroup): void
-	// in a window that takes one format, choosing a group leaves it the only one chosen
-	-> Session.toggle_guidance
-
-// Rules and Violations
-+ isShowingRules: boolean
-+ violationCount: number
-+ toggleRules(): void
-	-> Session.toggle_guidance
-
-// Following
-+ << association >> sync: WindowSync
++ << association >> windows: WindowsClientGenerated
 + follow(): void
-	-> Session.guidance_selection_after
-	-> sync.publishFilter
+	-> GuidanceSelectionClientGenerated.after
+	-> WindowsClientGenerated.publish
 
-## StageTogglesView <!-- id:cl-st1q6z -->
+## GuidanceSelectionView <!-- id:cl-vm2gw5 -->
 
-The *StageTogglesView* draws one button for each stage and, under the stages chosen, one for each fidelity; each press calls `toggleStage` or `toggleFidelity` on its GuidanceSelectionClient.
+The *GuidanceSelectionView* draws the selection as the GuidanceSelection holds it: one StageSelectionView for each stage, one PracticeSessionOutputView for each practice and pattern, and one FormatGroupView for each format group. It builds each object's client from the data the selection sent, so a press goes to that object's own tool.
 
-+ StageTogglesView(guidance: GuidanceSelectionClient)
++ GuidanceSelectionView(selection: GuidanceSelectionClient, api: CddApi)
 ------
-+ << association >> guidance: GuidanceSelectionClient
++ << association >> selection: GuidanceSelectionClient
 ----
 + render(): Element
+	-> StageSelectionView.render
+	-> PracticeSessionOutputView.render
+	-> FormatGroupView.render
 
-## PracticeTogglesView <!-- id:cl-pt9e2c -->
+## StageSelectionClientGenerated : StageSelection <!-- id:cl-9g6w72 -->
 
-The *PracticeTogglesView* draws one dot for each practice and pattern in its colour, each press calling `togglePractice`.
+The *StageSelectionClientGenerated* is the browser's StageSelection, written by the installer.
 
-+ PracticeTogglesView(guidance: GuidanceSelectionClient)
++ StageSelectionClientGenerated(api: CddApi, state: StageSelectionData)
 ------
-+ << association >> guidance: GuidanceSelectionClient
++ name: string
++ title: string
++ isSelected: boolean
++ toggle(isSelected: boolean): StageSelectionClientGenerated
+	-> StageSelection.toggle
+
+## StageSelectionView <!-- id:cl-o8vosl -->
+
+The *StageSelectionView* draws one stage as a button, pressed while it is chosen; a press calls `toggle`. It composes `StageSelectionViewGenerated`, which draws `isSelected` as the input `toggle` edits.
+
++ StageSelectionView(stage: StageSelectionClientGenerated)
+------
++ << association >> stage: StageSelectionClientGenerated
 ----
 + render(): Element
+	-> StageSelectionViewGenerated.render
 
-## FormatTogglesView <!-- id:cl-ft3r8g -->
+## PracticeSessionOutputClientGenerated : PracticeSessionOutput <!-- id:cl-qchro7 -->
 
-The *FormatTogglesView* draws one chip for each format group with its glyph, each press calling `toggleFormat`. It replaces the chat bar's `formatGlyphOf`, the Files app's copy of it, the board's tile chips and the Story UI's `FormatTogglesView`.
+The *PracticeSessionOutputClientGenerated* is the browser's PracticeSessionOutput, written by the installer: one practice or pattern in the session, whether it is on, its fidelities, and its shared rules.
 
-+ FormatTogglesView(guidance: GuidanceSelectionClient)
++ PracticeSessionOutputClientGenerated(api: CddApi, state: PracticeSessionOutputData)
 ------
-+ << association >> guidance: GuidanceSelectionClient
++ name: string
++ shortName: string
++ colour: string
++ enabled: boolean
++ fidelityOutputs: FidelitySessionOutputData[]
++ rules: RulesCollectionData
++ enable(isEnabled: boolean): PracticeSessionOutputClientGenerated
+	-> PracticeSessionOutput.enable
+
+## PracticeSessionOutputView <!-- id:cl-52bzns -->
+
+The *PracticeSessionOutputView* draws one practice or pattern as the PracticeSessionOutput holds it: its dot in its colour, which turns the practice on and off, then one FidelitySessionOutputView for each of its fidelities of a chosen stage, and one RulesCollectionView for its shared rules.
+
++ PracticeSessionOutputView(practice: PracticeSessionOutputClientGenerated)
+------
++ << association >> practice: PracticeSessionOutputClientGenerated
 ----
 + render(): Element
+	-> PracticeSessionOutputViewGenerated.render
+	-> FidelitySessionOutputView.render
+	-> RulesCollectionView.render
 
-## RulesToggleView <!-- id:cl-rt5u1k -->
+## FidelitySessionOutputClientGenerated : FidelitySessionOutput <!-- id:cl-sq0ie3 -->
 
-The *RulesToggleView* draws the Rules switch and the violations count; the count opens the Violations window through the ServerHealthClient's apps.
+The *FidelitySessionOutputClientGenerated* is the browser's FidelitySessionOutput, written by the installer: one fidelity of one practice in the session, whether it is selected, its formats, and its own rules.
 
-+ RulesToggleView(guidance: GuidanceSelectionClient, health: ServerHealthClient)
++ FidelitySessionOutputClientGenerated(api: CddApi, state: FidelitySessionOutputData)
 ------
-+ << association >> guidance: GuidanceSelectionClient
-+ << association >> health: ServerHealthClient
++ name: string
++ practiceName: string
++ isEnabled: boolean
++ chosenFormats: string[]
++ offeredFormats: string[]
++ rules: RulesCollectionData
++ select(isSelected: boolean): FidelitySessionOutputClientGenerated
+	-> FidelitySessionOutput.select
++ chooseFormat(format: string, isChosen: boolean): FidelitySessionOutputClientGenerated
+	-> FidelitySessionOutput.choose_format
+
+## FidelitySessionOutputView <!-- id:cl-c4rvn4 -->
+
+The *FidelitySessionOutputView* draws one fidelity as a button under its stage, pressed while it is selected, and under it the RulesCollectionView of the fidelity's own rules.
+
++ FidelitySessionOutputView(fidelity: FidelitySessionOutputClientGenerated)
+------
++ << association >> fidelity: FidelitySessionOutputClientGenerated
 ----
 + render(): Element
+	-> FidelitySessionOutputViewGenerated.render
+	-> RulesCollectionView.render
+
+## FormatGroupClientGenerated : FormatGroup <!-- id:cl-obbsed -->
+
+The *FormatGroupClientGenerated* is the browser's FormatGroup, written by the installer.
+
++ FormatGroupClientGenerated(api: CddApi, state: FormatGroupData)
+------
++ label: string
++ formats: string[]
++ isChosen: boolean
++ choose(isChosen: boolean): FormatGroupClientGenerated
+	-> FormatGroup.choose
+
+## FormatGroupView <!-- id:cl-cmfgl0 -->
+
+The *FormatGroupView* draws one format group as a chip with its glyph, pressed while it is chosen. In a window that takes one format at a time, choosing a group unchooses the others. It replaces the chat bar's `formatGlyphOf`, the Files app's copy of it, the board's tile chips and the Story UI's `FormatTogglesView`.
+
++ FormatGroupView(group: FormatGroupClientGenerated, window: PanelWindow)
+------
++ << association >> group: FormatGroupClientGenerated
++ << association >> window: PanelWindow
+----
++ render(): Element
+	-> FormatGroupViewGenerated.render
+
+---
+
+# harness/guidance
+
+The views of a practice's rules (`harness/guidance/app/`). *RulesCollection* and *Rule* are the Python objects, modelled in `harness/guidance/.context/guidance-model.md`. They turn themselves on and off through their practice, which keeps what is off for the session: its injection and validate skip it, and the knowledge graph leaves it off the practice's nodes, so the Knowledge Graph app and every window that filters by rules show only the rules that are on.
+
+- **Purpose:** list a practice's or fidelity's rules, turn all of them or one of them on or off, and count their violations, opening the full report in its own window.
+- **Seam (terms):** RulesCollectionClientGenerated, RulesCollectionView, RuleClientGenerated, RuleView.
+- **Dependencies (one-way):** harness/apps.
+
+## Constraint
+
+*RulesCollection* and *Rule* gain `@language_adapter(language="typescript")` and an `@identity` (the session, the practice, the fidelity, and the rule's slug), so each loads by its own identity and its tool acts on that one object. The violations themselves are never listed in the panel: the count opens the Violations window, which shows the report.
+
+## RulesCollectionClientGenerated : RulesCollection <!-- id:cl-bb0q37 -->
+
+The *RulesCollectionClientGenerated* is the browser's RulesCollection, written by the installer: its rules as data, whether it is on, and how many violations its rules have.
+
++ RulesCollectionClientGenerated(api: CddApi, state: RulesCollectionData)
+------
++ practiceKey: string
++ fidelityName: string
++ rules: RuleData[]
++ isOn: boolean
++ violationCount: number
++ turnOn(isOn: boolean): RulesCollectionClientGenerated
+	-> RulesCollection.turn_on
+
+## RulesCollectionView <!-- id:cl-gn8yao -->
+
+The *RulesCollectionView* draws one collection of rules as the RulesCollection holds it: the Rules switch, which turns the whole collection on or off, its violation count, and one RuleView for each of its rules. It composes `RulesCollectionViewGenerated` and replaces its `rules` field with the list of RuleViews. The count opens the Violations window on the collection's practice and fidelity, so the report stays in its own window.
+
++ RulesCollectionView(rules: RulesCollectionClientGenerated, violations: AppClientGenerated)
+------
++ << association >> rules: RulesCollectionClientGenerated
++ << association >> violations: AppClientGenerated
+----
++ render(): Element
+	-> RulesCollectionViewGenerated.render
+	-> RuleView.render
 + openViolations(): void
-	-> health.open
+	-> AppClientGenerated.open
+
+## RuleClientGenerated : Rule <!-- id:cl-a909jo -->
+
+The *RuleClientGenerated* is the browser's Rule, written by the installer.
+
++ RuleClientGenerated(api: CddApi, state: RuleData)
+------
++ slug: string
++ body: string
++ isOn: boolean
++ turnOn(isOn: boolean): RuleClientGenerated
+	-> Rule.turn_on
+
+## RuleView <!-- id:cl-n8vzg3 -->
+
+The *RuleView* draws one rule: its slug with a switch that turns it on or off, and its body when opened. It composes `RuleViewGenerated`, which draws `isOn` as the input `turnOn` edits.
+
++ RuleView(rule: RuleClientGenerated)
+------
++ << association >> rule: RuleClientGenerated
+----
++ render(): Element
+	-> RuleViewGenerated.render
 
 ---
 
 # space/repo
 
-The repository's client and view (`space/repo/app/`). *Repo* is the Python owner.
+The view of the session's repository (`space/repo/app/`). *Repo* is the Python object.
 
 - **Purpose:** commit, push, push to main and pull the session's branch from any window.
-- **Seam (terms):** RepoClient, GitSyncView.
+- **Seam (terms):** RepoClientGenerated, RepoView.
 - **Dependencies (one-way):** *(none)*
 
 ## Constraint
 
 *Repo* gains `pull`, which no tool offers today. Stories: Sync Session Branch With Git, a later increment.
 
-## RepoClient : RepoClientGenerated <!-- id:cl-rc7i4n -->
+## RepoClientGenerated : Repo <!-- id:cl-a8ccvo -->
 
-The *RepoClient* is the session's repository as the panel shows it. Each button is one Repo tool; the RepoClient shows the commit or branch the tool answers, or the failure it was refused with.
+The *RepoClientGenerated* is the browser's Repo, written by the installer.
 
-- **Syncing the Branch.** The RepoClient commits, pushes, pushes to main and pulls the session's branch.
-
-+ RepoClient(state: RepoData)
++ RepoClientGenerated(api: CddApi, state: RepoData)
 ------
-+ lastCommit: Commit
-+ commit(message: string): Commit
++ pushCommit(message: string, paths: string[]): CommitData
 	-> Repo.push_commit
-+ push(): Branch
++ pushWork(): CommitData
 	-> Repo.push_work
-+ pushToMain(): Branch
++ pushToMain(): CommitData
 	-> Repo.push_to_main
-+ pull(): Branch
++ pull(): CommitData
 	-> Repo.pull
 
-## GitSyncView <!-- id:cl-gv2o9p -->
+## RepoView <!-- id:cl-v275pj -->
 
-The *GitSyncView* draws Commit, Push, Push to main and Pull, each calling one operation of its RepoClient. It replaces the chat bar's `PushButtonsView` and `PushDialogView`.
+The *RepoView* draws Commit, Push, Push to main and Pull, and the commit or the failure each answers. It composes `RepoViewGenerated`, which draws each operation as a button or a small form. It replaces the chat bar's `PushButtonsView` and `PushDialogView`.
 
-+ GitSyncView(repo: RepoClient)
++ RepoView(repo: RepoClientGenerated)
 ------
-+ << association >> repo: RepoClient
++ << association >> repo: RepoClientGenerated
 ----
 + render(): Element
+	-> RepoViewGenerated.render
 
 ---
 
 # space/session/fix_sending
 
-Where the panel's messages go (`space/session/fix_sending.py`, its client and view in `space/session/app/`). *FixSending* becomes the Python owner of the chat chosen and of whether a message goes straight to it.
+Where the panel's messages go (`space/session/fix_sending.py`, its view in `space/session/app/`). *FixSending* becomes the Python object for the chat chosen and for whether a message goes straight to it.
 
 - **Purpose:** choose the chat a window's messages go to, and send each straight to it or into its prompt first.
-- **Seam (terms):** FixSending, FixSendingClient, ChatChoiceView.
+- **Seam (terms):** FixSending, FixSendingClientGenerated, FixSendingView.
 - **Dependencies (one-way):** harness/chat.
 
 ## Constraint
@@ -325,7 +427,7 @@ The *FixSending* is where a window's messages go: the chat chosen for them and w
 
 // Choosing the Chat
 + << association >> chat: Chat
-+ choose_chat(chat: Chat): FixSending
++ choose_chat(chat: str): FixSending
 	-> Chats.show
 
 // Sending
@@ -335,172 +437,214 @@ The *FixSending* is where a window's messages go: the chat chosen for them and w
 + send(text: string): ChatMessage
 	-> Chat.send
 
-## FixSendingClient : FixSendingClientGenerated <!-- id:cl-fc4b6e -->
+## FixSendingClientGenerated : FixSending <!-- id:cl-aap61k -->
 
-The *FixSendingClient* is the FixSending as a window uses it. It is also the way the errors band sends a failure to be fixed: it fulfils the errors band's FailureSending, so the errors module never reaches the session.
+The *FixSendingClientGenerated* is the browser's FixSending, written by the installer. A FailureView sends a failure's fix command through it, so the errors module never reaches the session.
 
-+ FixSendingClient(state: FixSendingData)
++ FixSendingClientGenerated(api: CddApi, state: FixSendingData)
 ------
-+ send(text: string): ChatMessage
++ chat: ChatData
++ sendsDirectly: boolean
++ chooseChat(chat: string): FixSendingClientGenerated
+	-> FixSending.choose_chat
++ sendDirectly(isOn: boolean): FixSendingClientGenerated
+	-> FixSending.send_directly
++ send(text: string): ChatMessageData
 	-> FixSending.send
 
-## ChatChoiceView <!-- id:cl-cc1f7j -->
+## FixSendingView <!-- id:cl-gp7h60 -->
 
-The *ChatChoiceView* draws the chat chosen, the list to choose another from, and the Send directly switch.
+The *FixSendingView* draws the chat chosen, the list to choose another from, and the Send directly switch. It composes `FixSendingViewGenerated`, replacing the chat field with a picker of the open chats.
 
-+ ChatChoiceView(fixSending: FixSendingClient)
++ FixSendingView(fixSending: FixSendingClientGenerated)
 ------
-+ << association >> fixSending: FixSendingClient
++ << association >> fixSending: FixSendingClientGenerated
 ----
 + render(): Element
+	-> FixSendingViewGenerated.render
 
 ---
 
 # tools/error_display
 
-The errors band (`tools/error_display/app/`). *Failure* and *FailureFix* are the Python owners; `ChatToldFailures` and `FailureFixWatch` are their generated page base.
+The view of a failure and its fix (`tools/error_display/app/`). *Failure* and *FailureFix* are the Python objects.
 
-- **Purpose:** show every failure the same way in every window, send it to the chat to be fixed, and fix it there by itself when the person has said so.
-- **Seam (terms):** PanelFailures, FailureSending, FailureBandView.
-- **Dependencies (one-way):** *(none)*: it sends through FailureSending, which the session's FixSendingClient fulfils.
+- **Purpose:** show every failure the same way in every window, send it to the chat to be fixed, and show how far the fix got.
+- **Seam (terms):** FailureClient, FailureView, FailureFixClientGenerated.
+- **Dependencies (one-way):** *(none)*: a FailureView sends through the FixSendingClientGenerated its window hands it.
 
 ## Constraint
 
-`PanelFailures` replaces the board's `PageFailures`, the graph's `GraphFailures`, the Story UI's `StoryMapFailures`, the chat bar's `FailureClient` with its own `FIX_STAGES_SAID`, and the Files app's `FailureFixes`.
+`FailureClient` and `FailureView` replace the board's `PageFailures`, the graph's `GraphFailures`, the Story UI's `StoryMapFailures`, the chat bar's `FailureClient` with its own `FIX_STAGES_SAID`, and the Files app's `FailureFixes`.
 
-## FailureSending <!-- id:cl-fd5g2h -->
+## FailureClient : FailureClientGenerated <!-- id:cl-el76rx -->
 
-The *FailureSending* is what the errors band needs of a chat: one way to send a fix prompt. The session's FixSendingClient fulfils it.
+The *FailureClient* is one failure a window met, described by the Python *Failure* that names its kind, causes and fix command. It adds what only the page knows: whether the person dismissed it.
 
-FailureSending()
++ FailureClient(api: CddApi, state: FailureData)
 ------
-----
-send(text: string): ChatMessage
-
-## PanelFailures : ChatToldFailures <!-- id:cl-pf6j8l -->
-
-The *PanelFailures* are the failures one window has met, each described by the Failure that names its kind, causes and fix command. The PanelFailures show a failure once, tell it to the chat once, and watch the FailureFix the chat reports while it fixes it, so the band says how far the fix got.
-
-- **Showing Errors.** The PanelFailures keep the failures met and show each once.
-- **Fixing Errors.** The PanelFailures send a failure's fix command through their FailureSending, straight to the chat when the FixSending sends directly, and follow the FailureFix it reports.
-
-+ PanelFailures(sending: FailureSending)
-------
-
-// Showing Errors
-+ << composition >> failures: Failure[]
-+ show(failure: Failure): void
++ kind: string
++ causes: string[]
++ fixCommand: string
++ isDismissed: boolean
++ describe(failure: string, context: string): FailureClient
 	-> Failure.describe
++ dismiss(): void
 
-// Fixing Errors
-+ << association >> sending: FailureSending
-+ sendToFix(failure: Failure): FailureFix
-	-> sending.send
-+ watch(): void
+## FailureFixClientGenerated : FailureFix <!-- id:cl-aadsz6 -->
+
+The *FailureFixClientGenerated* is the browser's FailureFix, written by the installer: how far the chat got fixing one failure.
+
++ FailureFixClientGenerated(api: CddApi, state: FailureFixData)
+------
++ state: string
++ rootCause: string
++ of(failure: string): FailureFixClientGenerated
 	-> FailureFix.of
 
-## FailureBandView <!-- id:cl-fb3k9m -->
+## FailureView <!-- id:cl-t7bn0c -->
 
-The *FailureBandView* draws the band under the panel: each failure with Retry, Fix with AI Chat and Dismiss, and the fix's stage while the chat works on it.
+The *FailureView* draws one failure under the panel with Retry, Fix with AI Chat and Dismiss, and, once sent, the FailureFix's state while the chat works on it.
 
-+ FailureBandView(failures: PanelFailures)
++ FailureView(failure: FailureClient, fix: FailureFixClientGenerated, fixSending: FixSendingClientGenerated)
 ------
-+ << association >> failures: PanelFailures
++ << association >> failure: FailureClient
++ << association >> fix: FailureFixClientGenerated
++ << association >> fixSending: FixSendingClientGenerated
 ----
 + render(): Element
++ sendToFix(): void
+	-> FixSendingClientGenerated.send
+	-> FailureFixClientGenerated.of
 
 ---
 
 # harness/windows
 
-The window hub's page side (`harness/windows/app/`, moved from `harness/graph/app/sync/`). *Windows* is the Python owner.
+The window hub's browser client (`harness/windows/app/`, moved from `harness/graph/app/sync/`). *Windows* is the Python object.
 
 - **Purpose:** keep every open window of a project in step.
-- **Seam (terms):** WindowSync.
+- **Seam (terms):** WindowsClientGenerated.
 - **Dependencies (one-way):** *(none)*
 
-## WindowSync : WindowsClientGenerated <!-- id:cl-ws7n1o -->
+## WindowsClientGenerated : Windows <!-- id:cl-xx4j8u -->
 
-The *WindowSync* is one window's way to the hub: it joins as its window, says what a person selected or filtered there, and asks once a second what to follow. It never says back what it did while following another window.
+The *WindowsClientGenerated* is the browser's Windows, written by the installer: one window joins as itself, publishes what a person selected or filtered there, and reads what to follow.
 
-- **Joining.** The WindowSync joins the hub as its window and leaves it when the window closes.
-- **Following.** The WindowSync publishes the window's selection and filter and hands on what the hub says to follow.
-
-+ WindowSync(state: WindowsData)
++ WindowsClientGenerated(api: CddApi, state: WindowsData)
 ------
-
-// Joining
-+ join(window: PanelWindow): void
++ join(window: string, kind: string, title: string): WindowsClientGenerated
 	-> Windows.join
-+ leave(): void
++ leave(window: string): WindowsClientGenerated
 	-> Windows.leave
-
-// Following
-+ publishFilter(filter: FilterSelection): void
++ publish(window: string, topic: string, payload: string): WindowsClientGenerated
 	-> Windows.publish
-+ follow(): WindowMessage[]
++ since(window: string, version: number): WindowMessageData[]
 	-> Windows.since
+
+---
+
+# harness/apps
+
+The view of one CDD app (`harness/apps/app/`). *App* is the Python object.
+
+- **Purpose:** open any CDD window on the session and lane the window works on, the Violations window among them.
+- **Seam (terms):** AppClientGenerated, AppView.
+- **Dependencies (one-way):** *(none)*
+
+## AppClientGenerated : App <!-- id:cl-bqyviy -->
+
+The *AppClientGenerated* is the browser's App, written by the installer.
+
++ AppClientGenerated(api: CddApi, state: AppData)
+------
++ name: string
++ status: string
++ open(): AppClientGenerated
+	-> App.open
+
+## AppView <!-- id:cl-05s1b6 -->
+
+The *AppView* draws one app in the apps menu: its name, its status and Open.
+
++ AppView(app: AppClientGenerated)
+------
++ << association >> app: AppClientGenerated
+----
++ render(): Element
+	-> AppViewGenerated.render
 
 ---
 
 # harness/diagnostics
 
-The apps menu and the server's health (`harness/diagnostics/app/`). *ServerHealth* and *App* are the Python owners.
+The view of the server's health (`harness/diagnostics/app/`). *ServerHealth* is the Python object, holding the apps.
 
-- **Purpose:** open any CDD window, and reconnect or restart CDD when it stops answering.
-- **Seam (terms):** ServerHealthClient, AppsMenuView.
+- **Purpose:** show whether CDD answers, open any window, and reconnect or restart CDD when it stops answering.
+- **Seam (terms):** ServerHealthClientGenerated, ServerHealthView.
 - **Dependencies (one-way):** harness/apps.
 
-## ServerHealthClient : ServerHealthClientGenerated <!-- id:cl-hc2p5q -->
+## Constraint
 
-The *ServerHealthClient* is the cdd server and its apps as a window sees them. It opens an app on the session and lane the window works on, reconnects when the server stops answering, and asks the server to restart.
+*ServerHealth* gains `restart`, taking over the `cdd.restart` tool, and its `apps` as data, so the apps menu is the ServerHealth's own view.
 
-- **Opening Windows.** The ServerHealthClient lists the apps and asks an App to open.
-- **Keeping CDD Running.** The ServerHealthClient reconnects after the server stops answering and asks it to restart.
+## ServerHealthClientGenerated : ServerHealth <!-- id:cl-1i74xu -->
 
-+ ServerHealthClient(state: ServerHealthData)
+The *ServerHealthClientGenerated* is the browser's ServerHealth, written by the installer.
+
++ ServerHealthClientGenerated(api: CddApi, state: ServerHealthData)
 ------
-
-// Opening Windows
-+ << aggregation >> apps: App[]
-+ open(app: App): App
-	-> App.open
-
-// Keeping CDD Running
 + isAnswering: boolean
-+ reconnect(): void
++ apps: AppData[]
++ report(): ServerHealthClientGenerated
 	-> ServerHealth.report
-+ restart(): void
-	-> cdd.restart
++ restart(): ServerHealthClientGenerated
+	-> ServerHealth.restart
 
-## AppsMenuView <!-- id:cl-am8r3s -->
+## ServerHealthView <!-- id:cl-rbk3zt -->
 
-The *AppsMenuView* draws the menu of every window to open, with each app's status, and the Reconnect and Restart buttons.
+The *ServerHealthView* draws the apps menu as the ServerHealth holds it: one AppView for each app, then Reconnect, which reads the report again, and Restart.
 
-+ AppsMenuView(health: ServerHealthClient)
++ ServerHealthView(health: ServerHealthClientGenerated)
 ------
-+ << association >> health: ServerHealthClient
++ << association >> health: ServerHealthClientGenerated
 ----
 + render(): Element
+	-> ServerHealthViewGenerated.render
+	-> AppView.render
 
 ---
 
 # harness/release
 
-CDD's version (`harness/release/app/`). *CddVersion* is the Python owner.
+The view of CDD's version (`harness/release/app/`). *CddVersion* is the Python object.
 
-- **Purpose:** show the CDD version running and update it.
-- **Seam (terms):** CddVersionClient.
+- **Purpose:** show the CDD version running and whether it stands behind the latest release.
+- **Seam (terms):** CddVersionClientGenerated, CddVersionView.
 - **Dependencies (one-way):** *(none)*
 
-## CddVersionClient : CddVersionClientGenerated <!-- id:cl-vc4t6u -->
+## CddVersionClientGenerated : CddVersion <!-- id:cl-cu1ryk -->
 
-The *CddVersionClient* is the CDD version the server runs, the latest released, and whether it stands behind. Updating sends the install-latest command to the chat the window works with.
+The *CddVersionClientGenerated* is the browser's CddVersion, written by the installer.
 
-+ CddVersionClient(state: CddVersionData)
++ CddVersionClientGenerated(api: CddApi, state: CddVersionData)
 ------
 + version: string
 + latest: string
 + isBehind: boolean
-+ update(): void
++ check(): CddVersionClientGenerated
 	-> CddVersion.check
+
+## CddVersionView <!-- id:cl-gq2bua -->
+
+The *CddVersionView* draws the version badge, marked when it stands behind; Update sends the install-latest command through the window's FixSendingClientGenerated.
+
++ CddVersionView(version: CddVersionClientGenerated, fixSending: FixSendingClientGenerated)
+------
++ << association >> version: CddVersionClientGenerated
++ << association >> fixSending: FixSendingClientGenerated
+----
++ render(): Element
+	-> CddVersionViewGenerated.render
++ update(): void
+	-> FixSendingClientGenerated.send
