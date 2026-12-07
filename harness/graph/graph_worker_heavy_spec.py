@@ -185,6 +185,8 @@ with description("a graph built for a chat's call"):
                     return 1
 
                 KeptWorkerProcess.run = failing
+                # Written again, so the refresh has a change to read: a file held as it is now is not read again.
+                (self.root / "src" / "wallet.ts").write_text(_WALLET + "export const spent = 0;\n", encoding="utf-8")
                 try:
                     self.apart.refresh(["src/wallet.ts"], _FROM_A_CHAT)
                 except GraphBuildFailed as failure:
@@ -339,11 +341,12 @@ with description("a graph built for a chat's call"):
                 self.chained = Graph()
                 self.chained.reads.open_saved(self.every)
                 with _CountedTakes() as self.counted:
-                    for file in _READ_BY_EACH_PRACTICE:
-                        self.chained.refresh([file], _FROM_A_CHAT)
+                    answers = [self.chained.refresh([file], _FROM_A_CHAT).message for file in _READ_BY_EACH_PRACTICE]
+                # A story test is read with its examples and spec, so a refresh of one just read with it reads nothing.
+                self.refreshed = sum(answer.startswith("Refreshed") for answer in answers)
 
-            with it("should take each refresh after the first as the changes its worker answers"):
-                expect(self.counted.takes).to(equal(len(_READ_BY_EACH_PRACTICE) - 1))
+            with it("should take each refresh after the first that read a file as the changes its worker answers"):
+                expect(self.counted.takes).to(equal(self.refreshed - 1))
 
             with it("should hold every practice as a fresh build gives it"):
                 expect(graph_state(self.chained)).to(equal(self.fresh))
