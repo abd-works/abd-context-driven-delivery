@@ -23,7 +23,7 @@ button{font:inherit;cursor:pointer}
 <span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.1em; color: #9B9BA8">GUIDANCE PANEL</span>
 <span style="color: #9B9BA8">repo</span><span style="font-weight: 600">abd-cdd ▾</span>
 <span style="color: #9B9BA8">session</span><span style="font-weight: 600">graph-fixes ▾</span>
-<span style="color: #9B9BA8">stage</span>
+<span style="color: #9B9BA8">stages</span>
 <sc-for list="{{stages}}" as="stage" hint-placeholder-count="4">
 <button type="button" onClick="{{stage.pick}}" style="{{stage.style}}">{{stage.name}}</button>
 </sc-for>
@@ -188,8 +188,8 @@ const PLAYS = {
     given: s => ({ panes: only(s.panes, []), practices: Object.assign({}, s.practices, { Stories: false }) }),
     act: s => ({ panes: set(s.panes, 'files', { on: true }) }) },
   'Tell every pane when a filter changes': {
-    given: s => ({ stage: 'Discovery', panes: only(s.panes, ['board', 'kg']) }),
-    act: () => ({ stage: 'Specification', why: 'the filter changed' }) },
+    given: s => ({ stages: { Discovery: true, Specification: false, Implementation: false, Hardening: false }, panes: only(s.panes, ['board', 'kg']) }),
+    act: s => ({ stages: Object.assign({}, s.stages, { Specification: true }), why: 'the filter changed' }) },
   'Tell the following panes when the parent selects': {
     given: s => ({ selection: 'Toggle Stages', panes: set(set(only(s.panes, ['board', 'kg']), 'kg', { parent: true }), 'board', { synced: true, width: 0.5 }) }),
     act: () => ({ selection: 'Toggle Formats', why: 'the selection changed', toldOnly: ['board'] }) },
@@ -223,7 +223,7 @@ class Component extends DCLogic {
     super(props);
     this.state = {
       version: 41,
-      stage: 'Specification',
+      stages: { Discovery: false, Specification: true, Implementation: false, Hardening: false },
       notice: '',
       selection: 'Toggle Stages',
       practices: { Stories: true, UX: false, 'Clean Engineering': true, DDD: false, BDD: false },
@@ -411,8 +411,8 @@ class Component extends DCLogic {
       version: s.version,
       notice: s.notice || 'a filter, a selection or an edit to the graph tells each pane once; it reads again',
       stages: ['Discovery', 'Specification', 'Implementation', 'Hardening'].map(name => ({
-        name, pick: () => this.changed({ stage: name }, 'the filter changed'),
-        style: chip + (name === s.stage ? 'color: #0B0B0B; background: #E8E8ED; border: 1px solid #E8E8ED; font-weight: 700;' : 'color: #9B9BA8; background: transparent; border: 1px solid #2A2A2A;'),
+        name, pick: () => this.changed({ stages: { ...s.stages, [name]: !s.stages[name] } }, 'the filter changed'),
+        style: chip + (s.stages[name] ? 'color: #0B0B0B; background: #E8E8ED; border: 1px solid #E8E8ED; font-weight: 700;' : 'color: #9B9BA8; background: transparent; border: 1px solid #2A2A2A;'),
       })),
       practices: Object.keys(s.practices).map(name => ({
         name, toggle: () => this.togglePractice(name), flip: () => this.flipPractice(name),

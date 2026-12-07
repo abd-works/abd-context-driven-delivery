@@ -101,9 +101,9 @@ Three changes reach the panes: a filter, a selection, and an edit to the graph.
 #### Scenario: Tell every pane when a filter changes <!-- id:sc-ss6307 -->
 
 *Given* the [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [board and graph](#ex-4n8l3y) has the board and the Knowledge Graph app on, and the [session](../../../../space/session/.context/session-model.md#session) [filtered to Discovery](#ex-nk4eyp) shows only Discovery work <!-- id:st-arr9hj -->
-*When* the Person chooses the Specification stage in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) <!-- id:st-etumn2 -->
+*When* the Person turns the Specification stage on in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) <!-- id:st-etumn2 -->
 *Then* the board and the Knowledge Graph app are each told once that the filter changed <!-- id:st-x9ojvv -->
-*And* each shows only Specification work <!-- id:st-58kuo4 -->
+*And* each shows Discovery and Specification work, the two stages now on <!-- id:st-58kuo4 -->
 *But* nothing else passes between the panes <!-- id:st-bcaxtt -->
 
 
