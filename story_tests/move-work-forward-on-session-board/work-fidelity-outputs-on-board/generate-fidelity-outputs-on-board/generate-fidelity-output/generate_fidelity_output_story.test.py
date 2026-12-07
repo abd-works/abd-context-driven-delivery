@@ -13,8 +13,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 #
 # Acceptance criteria:
 # - When a fidelity uses a different format from the one before it, the earlier fidelity is rendered into that format first. Observed: the Generate action renders it before it generates.
-with story("Generate Fidelity Output"):
-    with scenario("Send the generate command from a tile"):
+with story("Generate Fidelity Output"):  # id:st-i4mud4
+    with scenario("Send the generate command from a tile"):  # id:sc-jp7tb5
         # Evidence: observed: tile-client.spec 'Generate Fidelity Output' — 'should send the generate command for the picked formats', 'should clear the picks'; story-actions.spec 'should send the generate command from Run on an opened card'.
         with given("billing-report is the active [ticket](../../../.context/kanban-model.md#ticket--card) with nothing generated and a chat is connected"):
             pass
@@ -32,7 +32,7 @@ with story("Generate Fidelity Output"):
             pass
         with and_("Claude Code goes on to Resolve Fidelity Output Paths for stories-story-map"):
             pass
-    with scenario("Render the earlier fidelity into a new format first"):
+    with scenario("Render the earlier fidelity into a new format first"):  # id:sc-jn3uxx
         # Evidence: the Generate action renders the earlier fidelity before it generates (cdd_guidance/actions/generate).
         with given("pet-visits' story map is docs/.context/story-map.md, generated in markdown only"):
             pass
@@ -44,7 +44,7 @@ with story("Generate Fidelity Output"):
             pass
         with and_("the last is /actions-generate stories-scenarios format=drawio"):
             pass
-    with scenario("Count a generate line as Generate done"):
+    with scenario("Count a generate line as Generate done"):  # id:sc-115aoi
         # Evidence: observed: kanban_spec 'should show Generate done and Validate remaining for that fidelity'.
         with given("the [session log](../../../.context/kanban-model.md#session) of pet-visits has no generate line for story_map"):
             pass

@@ -13,8 +13,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 #
 # Acceptance criteria:
 # - Start Backlog Item: the → arrow on a backlog card opens a ticket in Discovery, and a ticket that was moved to the Backlog comes back with its work. Observed: `BacklogItem.start`.
-with story("Add Backlog Item"):
-    with scenario("Add an idea to the Backlog"):
+with story("Add Backlog Item"):  # id:st-zop5l9
+    with scenario("Add an idea to the Backlog"):  # id:sc-wsbhep
         # Evidence: observed: kanban_tools_spec 'that adds a backlog item' — 'should show the item in the Backlog with its text', 'should write the title and text to one markdown file'; backlog-item-client.spec 'with a title and text typed'.
         with given("the Backlog [column](../../../.context/kanban-model.md#column) has no [backlog item](../../../.context/kanban-model.md#backlogitem--card) titled Gift cards"):
             pass
@@ -30,7 +30,7 @@ with story("Add Backlog Item"):
             pass
         with and_("a toast says Gift cards added to Backlog"):
             pass
-    with scenario("Keep Add off with no title"):
+    with scenario("Keep Add off with no title"):  # id:sc-k94zfb
         # Evidence: observed: backlog-item-client.spec 'should stay off with no title'; story-actions.spec 'should keep Add off with no title'.
         with given("the new backlog item form is open"):
             pass
@@ -43,7 +43,7 @@ with story("Add Backlog Item"):
             pass
         with and_("no [backlog item](../../../.context/kanban-model.md#backlogitem--card) is written"):
             pass
-    with scenario("Refuse an idea whose title another idea's file has"):
+    with scenario("Refuse an idea whose title another idea's file has"):  # id:sc-4noll2
         # Evidence: tested by maintain-tickets.story.shared.py, replayed by the domain spec.
         with given("the Backlog keeps the idea Gift cards, with the text Sell gift cards."):
             pass
@@ -54,7 +54,7 @@ with story("Add Backlog Item"):
             pass
         with and_("that file still says Sell gift cards."):
             pass
-    with scenario("Refuse an idea whose title gives its file no name"):
+    with scenario("Refuse an idea whose title gives its file no name"):  # id:sc-1x1w10
         # Evidence: tested by maintain-tickets.story.shared.py, replayed by the domain spec.
         with given("the [board](../../../.context/kanban-model.md#board) shows the Backlog"):
             pass

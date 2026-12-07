@@ -33,7 +33,7 @@ format: md
 
 # Story: Display Plans
 
-#### Scenario: See the plan catalog
+#### Scenario: See the plan catalog <!-- id:sc-plcat1 -->
 
 *Given* the **Customer** has an ++empty cart++
   *And* the ++[plan](../../../../src/.context/domain-model.md#plan)++ repository holds ++Atlas++
@@ -57,7 +57,7 @@ _ADD_LINE = "tests/story_tests/choose-lines/add-line-to-cart/add_line_to_cart_st
 _ADD_LINE_TEXT = """\
 # Story: Add Line To Cart
 
-#### Scenario: Add a first line
+#### Scenario: Add a first line <!-- id:sc-adln01 -->
 
 *Given* the **Customer** has an ++empty cart++
 *When* the **Customer** adds ++Atlas++
@@ -70,7 +70,7 @@ _SHARED_TEXT = """\
 import { scenario, shareStory } from 'test-utils/story-test/story-test';
 
 shareStory('Display Plans', () => {
-  scenario('See the plan catalog', ({ given, when, then }) => {
+  scenario('See the plan catalog', ({ given, when, then }) => {  // id:sc-plcat1
     given('the Customer has an empty cart', () => {});
     when('the Customer opens My Paradise', () => { plans = PlanRepository.list(); });
     then('the catalog shows plan Atlas', () => {});
@@ -78,7 +78,7 @@ shareStory('Display Plans', () => {
 });
 
 shareStory('Add Line To Cart', () => {
-  scenario('Add a first line', ({ given, when, then }) => {
+  scenario('Add a first line', ({ given, when, then }) => {  // id:sc-adln01
     given('the Customer has an empty cart', () => {});
     when('the Customer adds Atlas', () => {});
     then('the cart holds one line', () => {});

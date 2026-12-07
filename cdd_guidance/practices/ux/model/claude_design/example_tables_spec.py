@@ -1,7 +1,8 @@
 """Mamba spec for the examples a story explorer class box shows, read only from the knowledge graph's edges: each class
 holds the rows that demonstrate it, those of a table whose heading links the class as well as those a step writes
 beside a linked term, never a table whose heading only says the class's name; and a step group names the rows its
-steps observe themselves, not those a Then observes through its Givens."""
+steps observe themselves, each named straight after a term the step links, not those a Then observes through its
+Givens."""
 
 from expects import contain, equal, expect
 from mamba import before, description, it
@@ -60,7 +61,7 @@ _SCENARIOS = f"""## Story: Upgrade Device
 
 *Given* the Customer holds a {_DEVICE_TERM} ++old phone++
 *When* the Customer upgrades the {_DEVICE_TERM}
-*Then* the {_DEVICE_TERM} is a ++new phone++
+*Then* the Customer holds the {_DEVICE_TERM} ++new phone++
 """
 
 
@@ -76,7 +77,7 @@ with description("the examples of a class whose story names one of its table's r
     with it("should hold every row of the table whose heading links the class, the one written beside its term and the one written apart, and none of a table whose heading only says its name"):
         expect([row["n"] for row in self.rows]).to(equal(["old phone", "new phone"]))
 
-    with it("should name the row a Then writes away from its term among the rows that Then names"):
+    with it("should name the row a Then writes straight after its linked term among the rows that Then names"):
         then = [step for step in self.steps if "new phone" in step.name]
         places = self.tables.named_by(then).get(_DEVICE, [])
         expect([self.rows[place]["n"] for place in places]).to(contain("new phone"))

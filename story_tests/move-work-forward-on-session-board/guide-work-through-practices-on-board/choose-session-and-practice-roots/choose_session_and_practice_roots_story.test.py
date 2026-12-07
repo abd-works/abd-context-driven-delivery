@@ -30,8 +30,8 @@ from story_test import and_, given, scenario, story, then, when
 
 # Story: Choose Session And Practice Roots
 # Actor: Agent
-with story("Choose Session And Practice Roots"):
-    with scenario("Root a session on one aggregate's pieces in every practice"):
+with story("Choose Session And Practice Roots"):  # id:st-vx1kyh
+    with scenario("Root a session on one aggregate's pieces in every practice"):  # id:sc-vzvlze
         with given("the ticket refund-order names the Refund aggregate, which the repository keeps in domain/orders/refund, implements in src/orders/refund, and covers in story_tests/manage-orders/refund-order"):
             self.refund = RefundOrderSession(REFUND_ORDER_CHANGES)
         with and_("domain/orders/payment, src/orders/payment and story_tests/manage-orders/place-order sit beside them"):
@@ -56,7 +56,7 @@ with story("Choose Session And Practice Roots"):
             expect([root for root in every if root in (PAYMENT_DOMAIN, PAYMENT_CODE, PLACE_ORDER_STORIES)]).to(equal([]))
             self.refund.close()
 
-    with scenario("Add a folder found later beside the roots a fidelity has"):
+    with scenario("Add a folder found later beside the roots a fidelity has"):  # id:sc-cqdvm9
         with given("refund-order's acceptance tests are rooted at story_tests/manage-orders/refund-order"):
             self.refund = RefundOrderSession()
             self.refund.output("stories", "acceptance_tests").choose_root(REFUND_STORIES)
@@ -69,7 +69,7 @@ with story("Choose Session And Practice Roots"):
             expect(self.refund.roots("stories", "acceptance_tests")).to(equal([REFUND_STORIES, RETURN_PARCEL_STORIES]))
             self.refund.close()
 
-    with scenario("Propose roots from the ticket and its branch, then confirm them with the person"):
+    with scenario("Propose roots from the ticket and its branch, then confirm them with the person"):  # id:sc-th9b1u
         with given("refund-order's ticket text names Refund"):
             self.names = ["Refund"]
         with and_("its branch changed domain/orders/refund/refund.py and story_tests/manage-orders/refund-order/refund-order.story.shared.py"):
@@ -86,7 +86,7 @@ with story("Choose Session And Practice Roots"):
             expect(self.instructions).to(contain("set nothing before they answer"))
             self.refund.close()
 
-    with scenario("Refuse a file or an empty path as a root"):
+    with scenario("Refuse a file or an empty path as a root"):  # id:sc-lxnt8t
         with given("refund-order's acceptance tests are rooted at story_tests/manage-orders/refund-order"):
             self.refund = RefundOrderSession()
             self.refund.output("stories", "acceptance_tests").choose_root(REFUND_STORIES)

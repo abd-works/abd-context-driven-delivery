@@ -10,8 +10,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 
 # Story: Set Stage WIP Limit
 # Actor: Person
-with story("Set Stage WIP Limit"):
-    with scenario("Set a stage's limit"):
+with story("Set Stage WIP Limit"):  # id:st-0sbk95
+    with scenario("Set a stage's limit"):  # id:sc-gkan9w
         # Evidence: observed: board-client.spec 'Set Stage WIP Limit' — 'should save a whole number', 'should read the board again'; BoardFile.set_wip_limit.
         with given("the Discovery [stage](../../../../.context/kanban-model.md#stage--column) has the limit 3"):
             pass
@@ -24,7 +24,7 @@ with story("Set Stage WIP Limit"):
             pass
         with and_("the limit is still 4 when the board is read again"):
             pass
-    with scenario("Give every stage a limit of 3 until a person sets one"):
+    with scenario("Give every stage a limit of 3 until a person sets one"):  # id:sc-ayotjs
         # Evidence: observed: kanban_tools_spec and wip_limits.spec.shared 'should give every stage a limit of 3 tickets until a person sets one'.
         with given("the [repository](../../../../.context/kanban-model.md#repo) has no .sessions/_board.json"):
             pass
@@ -34,7 +34,7 @@ with story("Set Stage WIP Limit"):
             pass
         with then("Discovery, Specification, and Implementation each show the limit 3"):
             pass
-    with scenario("Show a stage over its limit"):
+    with scenario("Show a stage over its limit"):  # id:sc-lfatzj
         # Evidence: observed: kanban_tools_spec 'that sets a stage's limit below the tickets it holds' — 'should show the stage over its limit'; Stage.is_over_limit.
         with given("the Discovery [stage](../../../../.context/kanban-model.md#stage--column) holds the [tickets](../../../../.context/kanban-model.md#ticket--card) billing-report, move-me, and back-to-backlog"):
             pass
@@ -44,7 +44,7 @@ with story("Set Stage WIP Limit"):
             pass
         with then("Discovery's count shows in red, over its limit"):
             pass
-    with scenario("Change nothing for a limit that is not a whole number"):
+    with scenario("Change nothing for a limit that is not a whole number"):  # id:sc-qz1phd
         # Evidence: observed: board-client.spec 'should change nothing for a limit that is not a number'; story-actions.spec 'should close the field on Escape without changing the limit'.
         with given("the Discovery [stage](../../../../.context/kanban-model.md#stage--column) has the limit 3"):
             pass

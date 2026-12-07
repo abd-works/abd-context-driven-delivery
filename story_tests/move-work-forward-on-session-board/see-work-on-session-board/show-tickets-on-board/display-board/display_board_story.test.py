@@ -15,8 +15,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 # - Draw Board Columns: Backlog, Discovery, Specification, Implementation, and Complete, in that order, with In progress and Done inside each stage. Observed: `board-columns-view.tsx`.
 # - Refresh Board After Tool Calls: after a cdd tool call finishes, the board, an open tile, and an open report show the state they are in then. Observed.
 # - Announce Ticket Changes: a toast shows when a ticket moves, including from In progress to Done and to the Backlog, or a fidelity is done. Observed.
-with story("Display Board"):
-    with scenario("Draw the columns of the board"):
+with story("Display Board"):  # id:st-r14sv5
+    with scenario("Draw the columns of the board"):  # id:sc-67bvgv
         # Evidence: observed: kanban_spec 'should have the columns Backlog, Discovery, Specification, Implementation, and Complete, in that order', 'should have story_map, bounded_context, and ia as Discovery's work required', 'should give every stage Generate and Validate, in that order'.
         with given("a [board](../../../../.context/kanban-model.md#board) with the Stories, DDD, and UX [practices](../../../../.context/kanban-model.md#practiceguidance) chosen"):
             pass
@@ -33,7 +33,7 @@ with story("Display Board"):
             pass
         with and_("the Discovery [stage](../../../../.context/kanban-model.md#stage--column) requires story_map, bounded_context, and ia, each through Generate and Validate"):
             pass
-    with scenario("Keep the newer board when an older read answers late"):
+    with scenario("Keep the newer board when an older read answers late"):  # id:sc-dn40fn
         # Evidence: observed: board-client.spec 'Refresh Board After Tool Calls' — 'should keep the newer board when an older read answers late'; board-reader.ts refresh.
         with given("the [ticket](../../../../.context/kanban-model.md#ticket--card) move-me is In progress in the Discovery [stage](../../../../.context/kanban-model.md#stage--column)"):
             pass
@@ -47,7 +47,7 @@ with story("Display Board"):
             pass
         with then("the session board shows move-me in Discovery's Done even though the older read answered last"):
             pass
-    with scenario("Announce a ticket that moved"):
+    with scenario("Announce a ticket that moved"):  # id:sc-xc0qu5
         # Evidence: observed: board-client.spec 'Announce Ticket Changes' — 'should name the new column of a ticket that moves', 'should raise nothing on the first read', 'should raise nothing on each read of a session open and closed under one name'.
         with given("the session board shows the [ticket](../../../../.context/kanban-model.md#ticket--card) move-me In progress in Discovery"):
             pass
@@ -59,7 +59,7 @@ with story("Display Board"):
             pass
         with then("a toast says Move me moved to Discovery · Done"):
             pass
-    with scenario("Announce a fidelity done"):
+    with scenario("Announce a fidelity done"):  # id:sc-ogllbd
         # Evidence: observed: board-client.spec 'should name a fidelity that is done'.
         with given("the [ticket](../../../../.context/kanban-model.md#ticket--card) billing-report has the story_map [fidelity](../../../../.context/kanban-model.md#fidelityguidance) generated and validated with no violations"):
             pass
@@ -70,7 +70,7 @@ with story("Display Board"):
             pass
         with then("a toast says stories-story-map done on billing-report"):
             pass
-    with scenario("Show the other tickets when one ticket's session file does not read"):
+    with scenario("Show the other tickets when one ticket's session file does not read"):  # id:sc-yjgi1t
         # Evidence: tested by see-work-on-session-board.story.shared.py, replayed by the domain spec; unit: space/kanban/kanban_tools_spec.py.
         with given("the [session](../../../../.context/kanban-model.md#session) folder .sessions/broken holds a session.json that is not JSON"):
             pass

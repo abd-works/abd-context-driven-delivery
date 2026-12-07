@@ -10,8 +10,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 
 # Story: List Ticket Files
 # Actor: Person
-with story("List Ticket Files"):
-    with scenario("List a fidelity's files with whether each exists"):
+with story("List Ticket Files"):  # id:st-yhev2p
+    with scenario("List a fidelity's files with whether each exists"):  # id:sc-rdlkj1
         # Evidence: observed: kanban_tools_spec 'with a fidelity's markdown generated' — 'should list the file with whether it exists', 'should list only the fidelities asked for'; side-panel-client.spec 'should list the files that exist'.
         with given("checkout-flow's story map .context/story-map.md is there and .context/story-map.drawio is not"):
             pass
@@ -24,7 +24,7 @@ with story("List Ticket Files"):
             pass
         with but_("no file of another fidelity is listed"):
             pass
-    with scenario("List only what the ticket's branch changed"):
+    with scenario("List only what the ticket's branch changed"):  # id:sc-d0nikj
         # Evidence: observed: kanban_tools_spec 'with specs in the repository and one changed on the ticket's branch' — 'should list only the files the ticket's branch changed'.
         with given("the [ticket](../../../.context/kanban-model.md#ticket--card) pet-visits works on the whole [repository](../../../.context/kanban-model.md#repo) on its own branch pet-visits"):
             pass
@@ -38,7 +38,7 @@ with story("List Ticket Files"):
             pass
         with but_("src/theirs_spec.py is not listed"):
             pass
-    with scenario("Say in a toast when the list cannot be read"):
+    with scenario("Say in a toast when the list cannot be read"):  # id:sc-e28xem
         # Evidence: observed: side-panel-client.spec 'with a list that cannot be read' — 'should say so in a toast', 'should open no panel'.
         with given("the board shows no ticket named no-such-ticket"):
             pass

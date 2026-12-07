@@ -43,8 +43,8 @@ const seedChild = (name: string, title: string, extra: { log?: string[]; pulledO
 test.beforeEach(() => resetSessions(fixtureRoot))
 test.afterAll(() => resetSessions(fixtureRoot))
 
-test.describe('Add Child Ticket', () => {
-  test('Add a child ticket by hand', async ({ page }) => {
+test.describe('Add Child Ticket', () => {  // id:st-jcqiem
+  test('Add a child ticket by hand', async ({ page }) => {  // id:sc-d97h2v
     await openWholeBoard(page)
     await card(page, 'checkout-flow').getByRole('button', { name: 'Add child' }).first().click()
     const field = page.getByRole('textbox', { name: 'Child title' })
@@ -55,7 +55,7 @@ test.describe('Add Child Ticket', () => {
     await expect(card(page, 'enter-card-details')).toHaveCount(0)
   })
 
-  test('Drag a ticket onto a parent', async ({ page }) => {
+  test('Drag a ticket onto a parent', async ({ page }) => {  // id:sc-lxo86b
     writeSession(fixtureRoot, { name: 'pet-visits', title: 'Pet visits' })
     await openWholeBoard(page)
     await dragCard(page, card(page, 'pet-visits'), card(page, 'checkout-flow'))
@@ -64,8 +64,8 @@ test.describe('Add Child Ticket', () => {
   })
 })
 
-test.describe('Display Child Tickets In Parent', () => {
-  test("Stack a parent's children inside its card", async ({ page }) => {
+test.describe('Display Child Tickets In Parent', () => {  // id:st-euqvw8
+  test("Stack a parent's children inside its card", async ({ page }) => {  // id:sc-s9neuw
     seedChild('enter-card-details', 'Enter card details')
     seedChild('confirm-order', 'Confirm order')
     await openWholeBoard(page)
@@ -78,14 +78,14 @@ test.describe('Display Child Tickets In Parent', () => {
     await expect(card(page, 'confirm-order')).toHaveCount(0)
   })
 
-  test('Keep a dashed row for a child pulled out of its parent', async ({ page }) => {
+  test('Keep a dashed row for a child pulled out of its parent', async ({ page }) => {  // id:sc-yd7ikl
     seedChild('enter-card-details', 'Enter card details', { pulledOut: true, log: [IN_SPECIFICATION] })
     await openWholeBoard(page)
     await expect(cardIn(page, 'Specification', 'enter-card-details')).toBeVisible()
     await expect(row(page, 'checkout-flow', 'enter-card-details')).toHaveCSS('border-top-style', 'dashed')
   })
 
-  test("Show a child's text when the pointer rests on it", async ({ page }) => {
+  test("Show a child's text when the pointer rests on it", async ({ page }) => {  // id:sc-e7hhyh
     seedChild('confirm-order', 'Confirm order')
     writeInto(join(sessions, 'confirm-order', 'confirm-order.md'), '# Confirm order\n\nShow the order and take the payment.\n')
     await openWholeBoard(page)
@@ -94,13 +94,13 @@ test.describe('Display Child Tickets In Parent', () => {
   })
 })
 
-test.describe('Expand Parent Ticket', () => {
+test.describe('Expand Parent Ticket', () => {  // id:st-5w5xmn
   test.beforeEach(() => {
     seedChild('enter-card-details', 'Enter card details')
     seedChild('confirm-order', 'Confirm order')
   })
 
-  test('Expand a parent to show its children', async ({ page }) => {
+  test('Expand a parent to show its children', async ({ page }) => {  // id:sc-7ut6ua
     await openWholeBoard(page)
     await childrenLine(page, 'checkout-flow').click()
     await expect(childrenLine(page, 'checkout-flow')).toHaveText('+ 2 children')
@@ -109,7 +109,7 @@ test.describe('Expand Parent Ticket', () => {
     await expect(childrenLine(page, 'checkout-flow')).toHaveText('- 2 children')
   })
 
-  test('Collapse a parent to its own card', async ({ page }) => {
+  test('Collapse a parent to its own card', async ({ page }) => {  // id:sc-b9xat1
     await openWholeBoard(page)
     await expect(rowsOf(page, 'checkout-flow')).toHaveCount(2)
     await childrenLine(page, 'checkout-flow').click()
@@ -118,8 +118,8 @@ test.describe('Expand Parent Ticket', () => {
   })
 })
 
-test.describe('Detach Child Ticket', () => {
-  test('Pull a child out of its parent', async ({ page }) => {
+test.describe('Detach Child Ticket', () => {  // id:st-t3gk3f
+  test('Pull a child out of its parent', async ({ page }) => {  // id:sc-62qsan
     seedChild('enter-card-details', 'Enter card details')
     await openWholeBoard(page)
     await dragCard(page, row(page, 'checkout-flow', 'enter-card-details'), listOf(page, 'Discovery'), BY_ITS_ROW)
@@ -128,7 +128,7 @@ test.describe('Detach Child Ticket', () => {
     await expect(row(page, 'checkout-flow', 'enter-card-details')).toHaveCSS('border-top-style', 'dashed')
   })
 
-  test('Move a pulled-out child like any ticket', async ({ page }) => {
+  test('Move a pulled-out child like any ticket', async ({ page }) => {  // id:sc-coy925
     seedChild('enter-card-details', 'Enter card details', { pulledOut: true, log: [DONE_IN_DISCOVERY] })
     await openWholeBoard(page)
     const specification = listOf(page, 'Specification')
@@ -139,8 +139,8 @@ test.describe('Detach Child Ticket', () => {
   })
 })
 
-test.describe('Reassign Ticket Parent', () => {
-  test('Move a child to another parent', async ({ page }) => {
+test.describe('Reassign Ticket Parent', () => {  // id:st-ksg8wj
+  test('Move a child to another parent', async ({ page }) => {  // id:sc-83qdmm
     seedChild('enter-card-details', 'Enter card details')
     await openWholeBoard(page)
     await dragCard(page, row(page, 'checkout-flow', 'enter-card-details'), card(page, 'billing-report'), BY_ITS_ROW)
@@ -149,7 +149,7 @@ test.describe('Reassign Ticket Parent', () => {
     await expect.poll(() => sessionJson('enter-card-details').parent).toBe('billing-report')
   })
 
-  test('Take a child off its parent', async ({ page }) => {
+  test('Take a child off its parent', async ({ page }) => {  // id:sc-dkah3f
     seedChild('enter-card-details', 'Enter card details')
     await openWholeBoard(page)
     await page.keyboard.down('Alt')
@@ -160,14 +160,14 @@ test.describe('Reassign Ticket Parent', () => {
     await expect.poll(() => sessionJson('enter-card-details').parent ?? '').toBe('')
   })
 
-  test('Start a Backlog item under a ticket', async ({ page }) => {
+  test('Start a Backlog item under a ticket', async ({ page }) => {  // id:sc-m1bl4h
     await openWholeBoard(page)
     await dragCard(page, page.locator('.ticket-card[data-item="Search the catalog"]'), card(page, 'checkout-flow'))
     await expect(row(page, 'checkout-flow', 'search-the-catalog')).toBeVisible({ timeout: 10_000 })
     await expect(toast(page, 'Search the catalog started as a child of checkout-flow')).toBeVisible()
   })
 
-  test('Refuse to make a ticket a child of its own child', async ({ page }) => {
+  test('Refuse to make a ticket a child of its own child', async ({ page }) => {  // id:sc-s45fao
     seedChild('enter-card-details', 'Enter card details')
     await openWholeBoard(page)
     const childRow = row(page, 'checkout-flow', 'enter-card-details')
@@ -179,8 +179,8 @@ test.describe('Reassign Ticket Parent', () => {
   })
 })
 
-test.describe('Place Parent At Leftmost Child Stage', () => {
-  test("Show a parent in its earliest child's stage", async ({ page }) => {
+test.describe('Place Parent At Leftmost Child Stage', () => {  // id:st-j97a83
+  test("Show a parent in its earliest child's stage", async ({ page }) => {  // id:sc-je63c2
     seedChild('enter-card-details', 'Enter card details', { log: [IN_SPECIFICATION] })
     seedChild('confirm-order', 'Confirm order')
     await openWholeBoard(page)
@@ -189,7 +189,7 @@ test.describe('Place Parent At Leftmost Child Stage', () => {
 
   // A child stacked in its parent's card leaves it when dragged onto a column, so confirm-order is a card of its own
   // here, pulled out, and moves on as any ticket does.
-  test('Move a parent on when its last child moves on', async ({ page }) => {
+  test('Move a parent on when its last child moves on', async ({ page }) => {  // id:sc-y5808y
     seedChild('enter-card-details', 'Enter card details', { log: [IN_SPECIFICATION] })
     seedChild('confirm-order', 'Confirm order', { pulledOut: true, log: [DONE_IN_DISCOVERY] })
     await openWholeBoard(page)
@@ -200,7 +200,7 @@ test.describe('Place Parent At Leftmost Child Stage', () => {
     await expect(cardIn(page, 'Specification', 'checkout-flow')).toBeVisible({ timeout: 10_000 })
   })
 
-  test('Refuse to move a parent by hand', async ({ page }) => {
+  test('Refuse to move a parent by hand', async ({ page }) => {  // id:sc-zdgjy7
     seedChild('confirm-order', 'Confirm order')
     await openWholeBoard(page)
     const specification = listOf(page, 'Specification')

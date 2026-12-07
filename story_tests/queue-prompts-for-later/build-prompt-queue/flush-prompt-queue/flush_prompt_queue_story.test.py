@@ -21,8 +21,8 @@ FLUSHED_COPY_NAME = r"^prompt-queue-\d{8}T\d{6}Z\.json$"
 
 # Story: Flush Prompt Queue
 # Actor: Person
-with story("Flush Prompt Queue"):
-    with scenario("Flush keeps a copy of the whole queue file, then takes the done prompts off"):
+with story("Flush Prompt Queue"):  # id:st-5a25mt
+    with scenario("Flush keeps a copy of the whole queue file, then takes the done prompts off"):  # id:sc-38e0ck
         with given("the chat's prompt queue holds WRITE_THE_SCENARIOS, done, then RUN_THE_UNIT_TIER"):
             self.folder = Path(tempfile.mkdtemp())
             self.queue = seed_queue_in(self.folder, WRITE_THE_SCENARIOS, RUN_THE_UNIT_TIER)
@@ -37,7 +37,7 @@ with story("Flush Prompt Queue"):
             expect(kept).to(equal([(True, self.as_it_stood)]))
         with and_("the queue holds only RUN_THE_UNIT_TIER"):
             expect([prompt.text for prompt in self.flushed.prompts]).to(equal([RUN_THE_UNIT_TIER]))
-    with scenario("Flush with no prompt done keeps the copy and takes nothing off"):
+    with scenario("Flush with no prompt done keeps the copy and takes nothing off"):  # id:sc-2vjgkb
         with given("the chat's prompt queue holds WRITE_THE_SCENARIOS, then RUN_THE_UNIT_TIER, neither done"):
             self.folder = Path(tempfile.mkdtemp())
             self.queue = seed_queue_in(self.folder, WRITE_THE_SCENARIOS, RUN_THE_UNIT_TIER)

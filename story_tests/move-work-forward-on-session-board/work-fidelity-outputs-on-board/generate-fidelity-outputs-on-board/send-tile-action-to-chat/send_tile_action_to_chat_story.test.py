@@ -10,8 +10,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 
 # Story: Send Tile Action To Chat
 # Actor: Person
-with story("Send Tile Action To Chat"):
-    with scenario("Send sketch, iterate, or document as its own command"):
+with story("Send Tile Action To Chat"):  # id:st-4s5ra2
+    with scenario("Send sketch, iterate, or document as its own command"):  # id:sc-7kbbsq
         # Evidence: observed: tile-client.spec 'Send Tile Action To Chat' — 'should send %s as its own command' for sketch, iterate, and document; story-actions.spec 'should send the chosen action on a tile'.
         with given("billing-report is the active [ticket](../../../.context/kanban-model.md#ticket--card) and a chat is connected"):
             pass
@@ -32,7 +32,7 @@ with story("Send Tile Action To Chat"):
             pass
         with then("the chat receives the command /actions-document stories-story-map"):
             pass
-    with scenario("Tell the person which chat got the command"):
+    with scenario("Tell the person which chat got the command"):  # id:sc-492bqp
         # Evidence: observed: chat-client.spec 'should choose the only chat connected', 'should choose none among several', 'should send once a person picks one of several', 'should send nothing with no chat chosen', 'should show the refusal of a chat that has gone'; Chat.send raises ChatNotConnectedError.
         with given("two chats are connected and none is picked"):
             pass

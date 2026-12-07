@@ -13,8 +13,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 #
 # Acceptance criteria:
 # - Each fidelity shows Generate and Validate as to do, in progress, or done; a fidelity whose latest validate passes is done. Observed.
-with story("Display Fidelity Progress"):
-    with scenario("Show Generate done"):
+with story("Display Fidelity Progress"):  # id:st-vk5yhd
+    with scenario("Show Generate done"):  # id:sc-u0f2cj
         # Evidence: observed: kanban_spec 'with a fidelity generated' — 'should show Generate done and Validate remaining for that fidelity', 'should still find the practice and fidelity by name'.
         with given("pet-visits' [session log](../../../.context/kanban-model.md#session) has generate /work, /work/docs stories story_map markdown stories"):
             pass
@@ -25,7 +25,7 @@ with story("Display Fidelity Progress"):
             pass
         with then("the story_map tile marks Generate ✓ and Validate ○"):
             pass
-    with scenario("Show violations held on Validate"):
+    with scenario("Show violations held on Validate"):  # id:sc-rvibc9
         # Evidence: observed: kanban_spec 'that has a validate naming graph-rule violations' — 'should still need Validate for that fidelity'; FidelityProgress.action_states marks validate in_progress.
         with given("pet-visits' story_map is generated"):
             pass
@@ -37,7 +37,7 @@ with story("Display Fidelity Progress"):
             pass
         with then("the story_map tile marks Validate as violations and its segment shows in the violations colour"):
             pass
-    with scenario("Show Validate done after a clean validate"):
+    with scenario("Show Validate done after a clean validate"):  # id:sc-ek81rv
         # Evidence: observed: kanban_spec 'that has a validate with no violations' — 'should show Validate done for that fidelity', 'should match the practice's class name in the validate line to its folder name'.
         with given("pet-visits' story_map is generated"):
             pass
@@ -48,7 +48,7 @@ with story("Display Fidelity Progress"):
             pass
         with then("the story_map tile marks Generate ✓ and Validate ✓, and the fidelity is done"):
             pass
-    with scenario("Complete a stage's work"):
+    with scenario("Complete a stage's work"):  # id:sc-9ni3q7
         # Evidence: observed: kanban_spec 'with every required fidelity in its stage done' — 'should have no next'.
         with given("pet-visits has every Discovery fidelity generated and validated with no violations"):
             pass
@@ -58,7 +58,7 @@ with story("Display Fidelity Progress"):
             pass
         with and_("it has no next step"):
             pass
-    with scenario("Show each fidelity of the stage on the ticket"):
+    with scenario("Show each fidelity of the stage on the ticket"):  # id:sc-h54vob
         # Evidence: observed: kanban_tools_spec 'should show each fidelity's Generate and Validate'; Ticket.stage_work for a stage head.
         with given("billing-report has nothing recorded in its [session log](../../../.context/kanban-model.md#session)"):
             pass

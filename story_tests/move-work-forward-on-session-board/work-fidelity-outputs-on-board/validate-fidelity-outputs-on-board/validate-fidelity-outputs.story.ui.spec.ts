@@ -289,8 +289,8 @@ test.describe('with a chat connected', () => {
 })
 
 // Accepting needs no chat: the board's Python keeps the acceptance, and the page draws the report it answers.
-test.describe('Accept Report Violation', () => {
-  test('Accept a violation as it is', async ({ page }) => {
+test.describe('Accept Report Violation', () => {  // id:st-y9g849
+  test('Accept a violation as it is', async ({ page }) => {  // id:sc-3ap8iu
     let opened: Locator
     await step(page, "Given checkout-flow's story_map report lists verb-noun-format at .context/story-map.md line 6, on the story node-1, saying Name the story with a verb", async () => {
       await openBoard(page)
@@ -314,7 +314,7 @@ test.describe('Accept Report Violation', () => {
     })
   })
 
-  test('Show an accepted violation again once its finding changes', async ({ page }) => {
+  test('Show an accepted violation again once its finding changes', async ({ page }) => {  // id:sc-ism4aq
     let opened: Locator
     await step(page, 'Given the Person accepted verb-noun-format on node-1 saying Name the story with a verb', async () => {
       await openBoard(page)
@@ -334,7 +334,7 @@ test.describe('Accept Report Violation', () => {
     })
   })
 
-  test('Take an acceptance back', async ({ page }) => {
+  test('Take an acceptance back', async ({ page }) => {  // id:sc-1puaea
     let opened: Locator
     await step(page, 'Given the Person accepted verb-noun-format on node-1 saying Name the story with a verb', async () => {
       await openBoard(page)

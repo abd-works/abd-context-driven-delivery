@@ -10,8 +10,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 
 # Story: Choose Action And Formats
 # Actor: Person
-with story("Choose Action And Formats"):
-    with scenario("Pick the fidelity's default format"):
+with story("Choose Action And Formats"):  # id:st-j9yk4t
+    with scenario("Pick the fidelity's default format"):  # id:sc-u1iuwq
         # Evidence: observed: tile-client.spec 'should give each fidelity its default format'; kanban_tools_spec 'should give each fidelity its default format'.
         with given("billing-report's story_map [fidelity](../../../.context/kanban-model.md#fidelityguidance) has no file generated"):
             pass
@@ -30,7 +30,7 @@ with story("Choose Action And Formats"):
             pass
         with then("the markdown chip is green and not picked"):
             pass
-    with scenario("Stand one chip for a group of formats"):
+    with scenario("Stand one chip for a group of formats"):  # id:sc-q9dqbv
         # Evidence: observed: tile-client.spec 'should let a chip stand for a group', 'should give each fidelity its default format from a chip', 'with a format generated on one fidelity of two'.
         with given("billing-report's story map is generated in markdown and its bounded context is not"):
             pass
@@ -41,7 +41,7 @@ with story("Choose Action And Formats"):
             pass
         with and_("the markdown chip reads 1 of 2 with the hint markdown: 1 of 2 done, selected"):
             pass
-    with scenario("Keep the last format picked"):
+    with scenario("Keep the last format picked"):  # id:sc-j6xwq4
         # Evidence: observed: practice_session_output_spec 'with one format chosen, left out'; generate-fidelity-outputs.story.ui.spec 'Keep the last format picked'.
         with given("billing-report's story map is already in markdown"):
             pass
@@ -54,7 +54,7 @@ with story("Choose Action And Formats"):
             pass
         with and_("the markdown chip stays picked"):
             pass
-    with scenario("Choose a format for a practice switched off"):
+    with scenario("Choose a format for a practice switched off"):  # id:sc-byac0f
         # Evidence: observed: practice_session_output_spec 'of a practice switched off'.
         with given("UX is switched off for billing-report's session"):
             pass

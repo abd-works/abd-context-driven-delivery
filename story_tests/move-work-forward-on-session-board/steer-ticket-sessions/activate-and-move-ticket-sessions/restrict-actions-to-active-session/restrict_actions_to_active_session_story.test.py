@@ -10,8 +10,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 
 # Story: Restrict Actions To Active Session
 # Actor: Person
-with story("Restrict Actions To Active Session"):
-    with scenario("Lock tickets that are not the active session"):
+with story("Restrict Actions To Active Session"):  # id:st-vgt4y8
+    with scenario("Lock tickets that are not the active session"):  # id:sc-08fsgc
         # Evidence: observed: ticket-client.spec 'should lock a ticket that is not the active session', 'should leave the active ticket open'; tile-client.spec 'should keep Run off on a locked ticket'; ticket-client.tsx runNextHint for a locked ticket; story-actions.spec 'should keep its practice switches off until Active session only is turned off'.
         with given("Active session only is on"):
             pass
@@ -26,7 +26,7 @@ with story("Restrict Actions To Active Session"):
             pass
         with and_("checkout-flow's actions stay on"):
             pass
-    with scenario("Keep information and moves open on a locked ticket"):
+    with scenario("Keep information and moves open on a locked ticket"):  # id:sc-iiiejg
         # Evidence: observed: story-actions.spec 'should let a ticket that is not active be dragged, activated, and its files opened'; ticket-card-view.tsx keeps every card draggable.
         with given("Active session only is on"):
             pass
@@ -44,7 +44,7 @@ with story("Restrict Actions To Active Session"):
             pass
         with and_("Activate stays on for billing-report"):
             pass
-    with scenario("Unlock every ticket"):
+    with scenario("Unlock every ticket"):  # id:sc-roaldv
         # Evidence: observed: ticket-client.spec 'should unlock every ticket with Active session only off'.
         with given("Active session only is on"):
             pass
