@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 
 from harness.hooks.hook_daemon import HookDaemon
 from harness.git.git import RepoConnectError
-from space.repo.folder_deletion import FolderDeletion
+from harness.git.folder_deletion import FolderDeletion
 
 if TYPE_CHECKING:
     from space.repo.repo import Branch, Repo, ServedCheckouts

@@ -82,8 +82,10 @@ def _add_serving_options(parser: argparse.ArgumentParser) -> None:
     serving.add_argument(
         "--pin-runtime",
         action="store_true",
-        help="Serve this checkout's current commit from ~/.cdd/runtime to every chat, restarting the cdd server. "
-        "Only pins, skipping the full install; a plain install from the main checkout pins as well.",
+        help="Serve this checkout's current commit to every chat from a build of its own, ~/.cdd/runtime-<commit>, never "
+        "from uncommitted files, once every toolset there imports; then restart the cdd server. A commit with a toolset "
+        "that does not import is refused, exit 5, and the lane keeps what it served. Only pins, skipping the full install; "
+        "a plain install from the main checkout pins as well.",
     )
     serving.add_argument(
         "--update",
@@ -171,6 +173,8 @@ def _install_from_chat_checkout(args: argparse.Namespace, chat_checkout: Path) -
 REFUSED_EXIT = 2
 # The exit of an install stopped by a file a person keeps that cannot be read, such as the cdd home's runtime.json.
 UNREADABLE_EXIT = 4
+# The exit of a pin or a switch refused because a toolset of the code it would serve does not import.
+NOT_IMPORTABLE_EXIT = 5
 
 
 def _install(args: argparse.Namespace) -> int:
@@ -180,6 +184,7 @@ def _install(args: argparse.Namespace) -> int:
     from harness.installation.install_target import NotAnInstallFolder
     from harness.installation.installer import Installer
     from harness.installation.json_file import JsonFileUnreadable
+    from harness.installation.toolset_import_check import ToolsetsDoNotImport
     from harness.mcp.mcp_server import McpInstallation
 
     try:
@@ -197,6 +202,10 @@ def _install(args: argparse.Namespace) -> int:
         # The file names itself and says how to repair it; a traceback would hide that line among thirty others.
         print(f"not installed: {unreadable}; the last install was left as it was", file=sys.stderr)
         return UNREADABLE_EXIT
+    except ToolsetsDoNotImport as refusal:
+        # The lane and its server were left as they were; the refusal names each toolset and why it does not import.
+        print(f"not served: {refusal}; the lane keeps serving the code it served", file=sys.stderr)
+        return NOT_IMPORTABLE_EXIT
 
 
 def _install_in_full(args: argparse.Namespace, installer: Installer, server: McpInstallation) -> int:

@@ -1,0 +1,123 @@
+"""A pin builds the commit into a folder of its own and swaps the lane to it only when every toolset there imports, in a
+separate Python, from real code: this checkout's harness, copied into a throwaway repository. The lane's home is a
+throwaway folder, and the server is a double that records a restart, so no real lane or server is touched."""
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+from types import SimpleNamespace
+
+_REPO = Path(__file__).resolve().parents[2]
+if str(_REPO) not in sys.path:
+    sys.path.insert(0, str(_REPO))
+
+from expects import contain, equal, expect, raise_error
+from mamba import after, before, context, description, it
+
+from harness.installation.cdd_code_examples import BROKEN_TOOLSET_MODULE, MISSING_MODULE, cdd_checkout, commit_all, write_broken_toolset
+from harness.installation.toolset_import_check import ToolsetsDoNotImport
+from harness.mcp.cdd_home import CddHome
+from harness.mcp.mcp_daemon import ServedCheckout
+
+
+def served_checkout(home: CddHome, checkout: Path) -> SimpleNamespace:
+    """The checkout served through a server double that counts its restarts."""
+    daemon = SimpleNamespace(home=home, restarts=[])
+    daemon.restart = lambda: daemon.restarts.append(home.source) or "restarted"
+    daemon.status = lambda running: running
+    return SimpleNamespace(served=ServedCheckout(daemon, checkout), daemon=daemon)
+
+
+with description("a lane pinned to a commit") as self:
+    with before.all:
+        self.root = Path(tempfile.mkdtemp(prefix="cdd-pin-"))
+        self.checkout = cdd_checkout(self.root / "checkout")
+        self.home = CddHome(self.root / ".cdd")
+        self.lane = served_checkout(self.home, self.checkout)
+        self.answer = self.lane.served.pin()
+        self.good_commit = self.home._runtime()["commit"]
+        self.record = self.home.runtime_record.read_text(encoding="utf-8")
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should serve the commit from a build of its own"):
+        expect(self.home.source).to(equal(self.home.folder / f"runtime-{self.good_commit[:12]}"))
+
+    with it("should hold the commit's code in that build"):
+        expect((self.home.source / "harness" / "mcp" / "mcp_server.py").is_file()).to(equal(True))
+
+    with it("should restart the server onto it"):
+        expect(self.lane.daemon.restarts).to(equal([self.home.source]))
+
+    with it("should name the commit it pinned"):
+        expect(self.answer).to(contain(f"pinned {self.good_commit[:12]}"))
+
+    with context("with a later commit holding a toolset that does not import"):
+        with before.all:
+            write_broken_toolset(self.checkout)
+            self.broken_commit = commit_all(self.checkout, "a toolset whose module was never committed")
+            try:
+                self.lane.served.pin()
+                self.refusal = None
+            except ToolsetsDoNotImport as refusal:
+                self.refusal = refusal
+
+        with it("should refuse the pin, naming the toolset's module and its error"):
+            expect(str(self.refusal)).to(contain(BROKEN_TOOLSET_MODULE, "ModuleNotFoundError", MISSING_MODULE))
+
+        with it("should leave the lane's runtime record as it was"):
+            expect(self.home.runtime_record.read_text(encoding="utf-8")).to(equal(self.record))
+
+        with it("should leave the lane serving the build it served"):
+            expect((self.home.source, self.home.source.is_dir())).to(equal((self.home.folder / f"runtime-{self.good_commit[:12]}", True)))
+
+        with it("should leave no build of the refused commit"):
+            expect(sorted(path.name for path in self.home.folder.glob(f"runtime-{self.broken_commit[:12]}*"))).to(equal([]))
+
+        with it("should not restart the server"):
+            expect(len(self.lane.daemon.restarts)).to(equal(1))
+
+    with context("with the missing module written in the working copy but not committed"):
+        with before.all:
+            (self.checkout / "harness" / "never_committed.py").write_text("class Missing:\n    pass\n", encoding="utf-8")
+
+        with it("should still refuse the pin, since the pin builds the commit"):
+            expect(lambda: self.lane.served.pin()).to(raise_error(ToolsetsDoNotImport))
+
+        with it("should serve the working copy from disk, where the toolset now imports"):
+            # The fix makes the working copy import, so the disk serve goes through; the commit still holds the break.
+            expect(self.lane.served.serve_on_disk()).to(equal("restarted"))
+
+    with context("with the missing module committed and an uncommitted change beside it"):
+        with before.all:
+            (self.checkout / "harness" / "broken" / "__init__.py").unlink()
+            commit_all(self.checkout, "the missing module")
+            (self.checkout / "harness" / "broken" / "__init__.py").write_text("", encoding="utf-8")
+            self.answer = self.lane.served.pin()
+
+        with it("should pin the commit, saying which uncommitted change it left out"):
+            expect(self.answer).to(contain("left out the uncommitted changes to harness/broken/__init__.py"))
+
+        with it("should build the commit without the uncommitted change"):
+            expect((self.home.source / "harness" / "broken" / "__init__.py").exists()).to(equal(False))
+
+
+with description("a lane serving a checkout from disk") as self:
+    with before.all:
+        self.root = Path(tempfile.mkdtemp(prefix="cdd-disk-"))
+        self.checkout = cdd_checkout(self.root / "checkout")
+        self.home = CddHome(self.root / ".cdd")
+        self.lane = served_checkout(self.home, self.checkout)
+        self.lane.served.serve_on_disk()
+        self.record = self.home.runtime_record.read_text(encoding="utf-8")
+        write_broken_toolset(self.checkout)
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should refuse to serve it again while a toolset there does not import"):
+        expect(lambda: self.lane.served.serve_on_disk()).to(raise_error(ToolsetsDoNotImport))
+
+    with it("should leave the lane's runtime record as it was"):
+        expect(self.home.runtime_record.read_text(encoding="utf-8")).to(equal(self.record))

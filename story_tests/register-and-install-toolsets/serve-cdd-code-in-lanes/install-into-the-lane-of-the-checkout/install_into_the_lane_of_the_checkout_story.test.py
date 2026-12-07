@@ -8,6 +8,7 @@ from expects import equal, expect
 from harness.installation.ide_layout import IdeLayout
 from harness.installation.install_record import InstallRecord
 from harness.installation.install_target import InstallTarget
+from harness.installation.json_file import JsonFile
 from harness.mcp.mcp_address import DEV_LANE_FOLDER
 from harness.mcp.mcp_server import McpInstallation
 from harness.mcp.server_lanes import ServerLanes
@@ -62,15 +63,19 @@ with story("Install Into The Lane Of The Checkout"):  # id:st-0gy61k
             root = self.lanes.stable.home.folder.parent
             self.worktree = seed_ticket_worktree(root, seed_main_checkout(root))
             self.adapters = seed_written_language_adapters(self.worktree)
+            # The dev lane's runtime record as a pin of the worktree's commit leaves it: serving that commit's build.
+            dev = self.lanes.dev.home
+            dev.folder.mkdir(parents=True, exist_ok=True)
+            JsonFile(dev.runtime_record).write({"source": str(dev.folder / "runtime-0123456789ab"), "mode": dev.PINNED, "commit": "0123456789ab"})
         with when("the Person pins it, and its lane takes the adapters its install wrote"):
             # install.py -> McpInstallation.served.take_language_adapters(installer adapters, IDE folder)
             self.served = self.lanes.for_project(self.worktree).served_checkout(self.worktree)
             self.served.take_language_adapters(self.adapters, IDE_FOLDER)
         with then("the dev lane's runtime holds them, where the apps it serves import them"):
-            copied = self.lanes.dev.home.pinned_checkout / IDE_FOLDER / "language-adapters" / ADAPTER_FILE
+            copied = self.lanes.dev.home.source / IDE_FOLDER / "language-adapters" / ADAPTER_FILE
             expect(copied.read_text(encoding="utf-8")).to(equal(ADAPTER_TEXT))
         with and_("the stable lane's runtime holds none"):
-            expect((self.lanes.stable.home.pinned_checkout / IDE_FOLDER).exists()).to(equal(False))
+            expect(list(self.lanes.stable.home.folder.glob(f"runtime*/{IDE_FOLDER}"))).to(equal([]))
     # Answered 2026-11-23 (bolt-07): an install into another project uses the stable lane unless asked for the dev lane.
     with scenario("Install into another project from a ticket's worktree onto the stable lane"):
         with given("checkout-flow's worktree seed_ticket_worktree, and the folder notes seed_folder_outside_any_checkout"):

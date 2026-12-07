@@ -9,6 +9,7 @@ import time
 from pathlib import Path
 
 from harness.git.checkout import Checkout
+from harness.installation.toolset_import_check import ToolsetImportCheck
 from harness.mcp.cdd_home import CddHome
 from harness.mcp.mcp_address import RESTART_WAIT_SECONDS, McpAddress
 from harness.process.capped_log_file import CappedLogFile
@@ -94,7 +95,7 @@ class McpDaemon(ServerDaemon):
 class ServedCheckout:
     """The checkout the one cdd server is installed from and serves, and the ways an install switches the server onto
     its code: ``~/.cdd/`` is installed from it on first use, and the server serves either its current commit, pinned
-    in ``~/.cdd/runtime``, or the checkout as it is on disk."""
+    in its build ``~/.cdd/runtime-<commit>``, or the checkout as it is on disk."""
 
     def __init__(self, daemon: McpDaemon, checkout: Path) -> None:
         self.daemon = daemon
@@ -113,20 +114,32 @@ class ServedCheckout:
         return self.daemon.status(self.daemon.ensure())
 
     def pin(self) -> str:
-        """Serve the checkout's current commit from ``~/.cdd/runtime``, restarting the server onto it."""
-        self._installed_home().pin(self.checkout)
-        return self._restarted_status()
+        """Serve the checkout's current commit from its build, ``~/.cdd/runtime-<commit>``, restarting the server onto it;
+        a commit with a toolset that does not import is refused before the server is touched."""
+        pinned = self._installed_home().pin(self.checkout)
+        return f"pinned {pinned}; {self._restarted_status()}"
 
     def update(self) -> str:
         """Serve the checkout's current code the way the server already serves it, pinned or as it is on disk,
-        restarting the server onto it."""
-        self._installed_home().serve_current(self.checkout)
+        restarting the server onto it; either way the code is refused before the server is touched when a toolset there
+        does not import."""
+        home = self._installed_home()
+        if home.mode == home.CHECKOUT:
+            self._check_on_disk()
+        home.serve_current(self.checkout)
         return self._restarted_status()
 
     def serve_on_disk(self) -> str:
-        """Serve the checkout as it is on disk, for working on CDD itself, restarting the server onto it."""
+        """Serve the checkout as it is on disk, for working on CDD itself, restarting the server onto it, once every toolset
+        there imports in a separate Python; one that does not is refused before the lane or the server is touched."""
+        self._check_on_disk()
         self._installed_home().serve_from(self.checkout)
         return self._restarted_status()
+
+    def _check_on_disk(self) -> None:
+        """Refuse the checkout as it is on disk with *ToolsetsDoNotImport* unless every toolset there imports, in a
+        separate Python on the one the server runs on."""
+        ToolsetImportCheck(self._home.interpreter, self.checkout).require()
 
     def _installed_home(self) -> CddHome:
         """The home, once ``~/.cdd/`` is installed from the checkout, which every way of serving it starts with."""
@@ -143,7 +156,7 @@ class ServedCheckout:
         import the CDD domain through those adapters, which git never copies there. A server started from the runtime
         keeps its folders open on Windows, so they outlive the removal empty and the copy writes into them. Answers
         where they went."""
-        target = self._home.pinned_checkout / ide_folder / "language-adapters"
+        target = self._home.source / ide_folder / "language-adapters"
         # An install run from the runtime itself wrote them there already; removing the target would remove the source.
         if target.resolve() == written.resolve():
             return target

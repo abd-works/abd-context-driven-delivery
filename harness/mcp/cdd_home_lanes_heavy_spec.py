@@ -51,6 +51,10 @@ with description("a cdd home's Claude Code plugins") as self:
             self.dev.marketplace.publish_cdd_plugin({"type": "http"})
             self.dev.serve_from(self.feature)
             self.queue_of = lambda home: (home.marketplace.folder / "prompt-queue" / "hooks" / "register.tsx").read_text(encoding="utf-8")
+            # These checkouts hold mods and no toolsets, so a restart's import check, a separate Python each time, is
+            # passed here; cdd_home_pin_heavy_spec runs it on real code.
+            self.home.check_served = lambda: None
+            self.dev.check_served = lambda: None
 
         with context("that a dev-lane install installs its plugins"):
             with before.each:

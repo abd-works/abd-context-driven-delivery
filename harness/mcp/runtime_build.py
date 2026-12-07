@@ -1,0 +1,105 @@
+"""One commit of a checkout, built for a lane into a folder of its own, and checked before the lane serves it."""
+from __future__ import annotations
+
+from pathlib import Path
+
+from harness.git.folder_deletion import FolderDeletion
+from harness.git.git import Git, RepoConnectError
+from harness.installation.toolset_import_check import ToolsetImportCheck, ToolsetsDoNotImport
+from harness.process.process import PythonInterpreter
+
+# Each pinned commit is built into a folder of its own, runtime-<commit>, so a pin never writes over the code a server runs.
+BUILD_PREFIX = "runtime-"
+# How much of the commit names its build: enough to tell commits apart, short enough to keep Windows paths in bounds.
+BUILD_COMMIT_CHARS = 12
+# The folder a build is written into until every toolset in it imports.
+_BUILDING_SUFFIX = ".building"
+
+
+class PinFailed(Exception):
+    """git could not copy the checkout's commit into its build."""
+
+    def __init__(self, checkout: Path, detail: str) -> None:
+        super().__init__(f"could not pin the cdd runtime to {checkout}: {detail}")
+        self.checkout = checkout
+
+
+class BuildNotChecked(Exception):
+    """A lane was asked to serve a build whose toolsets were never checked to import."""
+
+    def __init__(self, folder: Path) -> None:
+        super().__init__(f"{folder} was not served: its toolsets were not checked to import; check the build first")
+        self.folder = folder
+
+
+class RuntimeBuild:
+    """The current commit of one checkout, built for a lane into ``runtime-<commit>`` in the lane's home, never from the
+    checkout's uncommitted files. ``check`` writes the commit there and imports every toolset the server enrols in a
+    separate Python; a build whose toolsets do not all import is removed and refused with *ToolsetsDoNotImport*, so only
+    a checked build exists to serve."""
+
+    def __init__(self, lane_folder: Path, checkout: Path, interpreter: PythonInterpreter) -> None:
+        self.checkout = checkout.resolve()
+        self._checkout_git = Git(self.checkout)
+        self._interpreter = interpreter
+        self.commit = self._git(self._checkout_git, "rev-parse", "HEAD")
+        self.folder = lane_folder / f"{BUILD_PREFIX}{self.commit[:BUILD_COMMIT_CHARS]}"
+
+    def __str__(self) -> str:
+        """The commit, and the uncommitted changes to the checkout's code the build leaves out."""
+        left_out = self.left_out
+        short = self.commit[:BUILD_COMMIT_CHARS]
+        return f"{short}; left out the uncommitted changes to {', '.join(left_out)}" if left_out else short
+
+    @property
+    def is_checked(self) -> bool:
+        """True once the build holds its commit and every toolset there imported; only then does its folder exist."""
+        return self.folder.is_dir()
+
+    @property
+    def left_out(self) -> list[str]:
+        """The checkout's Python files with changes no commit holds, which the build serves without."""
+        changed = self._git(self._checkout_git, "status", "--porcelain", "--untracked-files=all")
+        paths = [line[3:].strip('"') for line in changed.splitlines()]
+        return [path for path in paths if path.endswith(".py")]
+
+    def check(self) -> None:
+        """Write the commit into a building folder, import every toolset there, and keep it as the build only when all
+        of them import; otherwise remove it and refuse with *ToolsetsDoNotImport*. A build already checked is kept."""
+        if self.is_checked:
+            return
+        building = self.folder.with_name(self.folder.name + _BUILDING_SUFFIX)
+        self._write_commit_into(building)
+        try:
+            ToolsetImportCheck(self._interpreter, building).require()
+        except ToolsetsDoNotImport:
+            FolderDeletion(building).delete()
+            raise
+        building.rename(self.folder)
+
+    def require_checked(self) -> None:
+        """Refuse a build whose toolsets were never checked, before a lane serves it."""
+        if not self.is_checked:
+            raise BuildNotChecked(self.folder)
+
+    def _write_commit_into(self, building: Path) -> None:
+        FolderDeletion(building).delete()
+        built = Git(building)
+        self._git(self._checkout_git, "init", "--quiet", str(building))
+        self._git(built, "config", "core.longpaths", "true")
+        self._git(built, "fetch", "--quiet", "--no-tags", str(self.checkout), self.commit)
+        self._git(built, "checkout", "--quiet", "--force", "--detach", "FETCH_HEAD")
+        self._mirror_origin(built)
+
+    def _mirror_origin(self, built: Git) -> None:
+        """Give the build the checkout's ``origin``: tools that cite the repository, such as the catalog, read it."""
+        if not self._checkout_git.succeeds("remote", "get-url", "origin"):
+            return
+        self._git(built, "remote", "add", "origin", self._git(self._checkout_git, "remote", "get-url", "origin"))
+
+    def _git(self, git: Git, *arguments: str) -> str:
+        """Run git for this build; a failure is the pin's failure."""
+        try:
+            return git.run(*arguments)
+        except RepoConnectError as failure:
+            raise PinFailed(self.checkout, str(failure)) from failure

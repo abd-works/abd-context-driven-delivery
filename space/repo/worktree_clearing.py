@@ -11,7 +11,7 @@ from typing import TYPE_CHECKING
 from harness.git.git import RepoConnectError
 from harness.installation.data_class import data_field, data_fields
 from harness.installation.json_file import JsonFile
-from space.repo.folder_deletion import FolderDeletion
+from harness.git.folder_deletion import FolderDeletion
 from space.repo.worktree import WorktreeNotRemovedError, Worktrees
 from space.work_state import COMPLETE_FOLDER, SESSIONS_FOLDER
 

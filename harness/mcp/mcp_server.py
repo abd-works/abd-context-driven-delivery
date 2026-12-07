@@ -930,6 +930,10 @@ class McpHost:  # id:cl-6o12tu
     def restart(self) -> dict[str, Any]:
         """Swap in a server on the code as it is now, for every chat. Connections, and this host object holding them,
         stay. Each project's toolsets start again on the new code the next time a call names it."""
+        # A checkout served from disk is checked before the server takes it: one with a toolset that does not import is
+        # refused, and the server keeps serving the code it loaded.
+        if self._home is not None and self._home.is_installed and self._home.mode == self._home.CHECKOUT:
+            self._home.check_served()
         # A call running on the old classes would find their modules gone, so the restart waits for it to end.
         with self._restart_gate.restarting():
             self._checkout_toolsets = self._checkout_toolsets.restarted()
