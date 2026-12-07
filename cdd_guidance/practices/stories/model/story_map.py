@@ -278,7 +278,7 @@ class StoryNode(ModelNode, ABC):
         siblings = target.parent.holding(target)
         siblings.insert(siblings.index(target), self)
         _renumber(siblings)
-        return self.story_map.opened.save()
+        return self.story_map.opened.save_moved(self, target)
 
     @mcp
     @agent_tool

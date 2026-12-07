@@ -231,7 +231,10 @@ interface DragState { kind: DragKind; id: string; originListKey: string; }
 interface DragList { listKey: string; kind: DragKind; }
 
 /** What a drag under way shows: the node dragged and the edge it would land on. */
-type DragPreview = { dragState: DragState | null; dropEdge: DropEdge | null };
+/** A node dropped in a new place, kept drawn there until its own save answers, or, refused, until the map shows it
+ *  there or the person lets it go. */
+type HeldDrop = { dragState: DragState; dropEdge: DropEdge; unsaved: boolean };
+type DragPreview = { dragState: DragState | null; dropEdge: DropEdge | null; held?: readonly HeldDrop[] };
 
 /** Shared top-level "list key" for Epics — Epics have only one list (there's no parent
  *  to move between), so every Epic-kind drag/drop always targets this same key. */
@@ -250,10 +253,11 @@ interface DragVisualControls {
    *  answer draws it. A save the map's file refused keeps it there too, marked unsaved, while the chat told of the
    *  failure fixes it and saves the edit, until the map shows it there or the person lets it go (``end``). */
   holdUntilSaved: (saving: Promise<boolean | void>) => void;
-  /** True while a dropped node is held where it landed for its save. */
-  saving: boolean;
-  /** True while a dropped node whose save was refused is held where it landed. */
-  unsaved: boolean;
+  /** Let go of the drops whose saves were refused, so each is drawn where the map holds it. */
+  releaseUnsaved: () => void;
+  /** Every node dropped and still held where it landed: each for its own save, so a drag started while one saves
+   *  leaves the others where they were dropped. */
+  held: readonly HeldDrop[];
   dragState: DragState | null;
   dropEdge: DropEdge | null;
   /** Synchronously-updated mirror of `dropEdge` for reading inside native drag event
@@ -281,13 +285,19 @@ function suppressNativeDragImage(dragStart: React.DragEvent<Element>) {
 // makes Chrome abort the native drag outright — no dragover, no drop, nothing moves.
 // Synthetic dispatchEvent-driven tests never hit this, only a real mouse does.
 function startDragOnNextTask(
+  dragStateRef: { current: DragState | null },
   setDragState: (state: DragState) => void,
   dropEdgeRef: { current: DropEdge | null },
   writeEdge: (next: DropEdge | null) => void,
 ): DragVisualControls['start'] {
   return (kind, id, originListKey) => {
+    // Known at once, so a drop made before the next task still holds the node dropped; drawn on the next task only
+    // while that drag is still the one under way.
+    const started: DragState = { kind, id, originListKey };
+    dragStateRef.current = started;
     setTimeout(() => {
-      setDragState({ kind, id, originListKey });
+      if (dragStateRef.current !== started) return;
+      setDragState(started);
       // Only seeds the "in place" edge — a dragover that already landed keeps its edge.
       if (dropEdgeRef.current === null) writeEdge({ listKey: originListKey, beforeId: id });
     }, 0);
@@ -297,37 +307,33 @@ function startDragOnNextTask(
 function useDragVisuals(): DragVisualControls {
   const [dragState, setDragState] = useState<DragState | null>(null);
   const [dropEdge, setDropEdge] = useState<DropEdge | null>(null);
-  const [saving, setSaving] = useState(false);
-  const [unsaved, setUnsaved] = useState(false);
+  const [held, setHeld] = useState<readonly HeldDrop[]>([]);
+  const dragStateRef = useRef<DragState | null>(null);
   const dropEdgeRef = useRef<DropEdge | null>(null);
-  // The save a held drop waits on: a drag started while it runs takes the preview over, and the old save settling
-  // then leaves the new drag alone.
-  const heldFor = useRef<Promise<unknown> | null>(null);
   const writeEdge = (next: DropEdge | null) => { dropEdgeRef.current = next; setDropEdge(next); };
-  const end = () => { heldFor.current = null; setSaving(false); setUnsaved(false); setDragState(null); writeEdge(null); };
+  const writeDragState = (next: DragState | null) => { dragStateRef.current = next; setDragState(next); };
+  const end = () => { writeDragState(null); writeEdge(null); };
   return {
     start: (kind, id, originListKey) => {
-      // A drag started while a drop is held for its save drops that hold; restyling waits for the next task, as the
-      // drag's own does, since restyling the source inside dragstart aborts the drag.
-      if (heldFor.current) {
-        heldFor.current = null;
-        dropEdgeRef.current = null;
-        setTimeout(() => { setSaving(false); setUnsaved(false); }, 0);
-      }
-      startDragOnNextTask(setDragState, dropEdgeRef, writeEdge)(kind, id, originListKey);
+      // A node dragged again lets go of its own held drop; every other held drop stays where it was dropped.
+      setHeld((now) => now.filter((each) => !(each.dragState.kind === kind && each.dragState.id === id)));
+      startDragOnNextTask(dragStateRef, setDragState, dropEdgeRef, writeEdge)(kind, id, originListKey);
     },
     end,
     holdUntilSaved: (pending) => {
-      heldFor.current = pending;
-      setSaving(true);
-      const kept = (saved: boolean | void) => {
-        if (heldFor.current !== pending) return;
-        if (saved === false) { setSaving(false); setUnsaved(true); } else end();
-      };
-      pending.then(kept, () => kept(false));
+      const dragged = dragStateRef.current;
+      const landed = dropEdgeRef.current;
+      end();
+      if (!dragged || !landed) return;
+      const drop: HeldDrop = { dragState: dragged, dropEdge: landed, unsaved: false };
+      setHeld((now) => [...now, drop]);
+      const settled = (saved: boolean | void) => setHeld((now) => (saved === false
+        ? now.map((each) => (each === drop ? { ...each, unsaved: true } : each))
+        : now.filter((each) => each !== drop)));
+      pending.then(settled, () => settled(false));
     },
-    saving,
-    unsaved,
+    releaseUnsaved: () => setHeld((now) => (now.some((each) => each.unsaved) ? now.filter((each) => !each.unsaved) : now)),
+    held,
     setEdge: (listKey, beforeId) => {
       const shown = dropEdgeRef.current;
       if (shown?.listKey === listKey && shown?.beforeId === beforeId) return;
@@ -363,7 +369,15 @@ function insertBeforeId(ids: string[], draggedId: string, beforeId: string | nul
  *  and whichever list is the current drop target gains it, inserted at the precise
  *  edge (isTarget) — so exactly one list ever shows the dragged id at a time. */
 function computeDisplayIds(realIds: string[], list: DragList, preview: DragPreview): string[] {
-  const { dragState, dropEdge } = preview;
+  const shown = (preview.held ?? [])
+    .filter((each) => !isBeingDragged(preview.dragState, each.dragState.kind, each.dragState.id))
+    .reduce((ids, each) => movedInList(ids, list, each.dragState, each.dropEdge), realIds);
+  return movedInList(shown, list, preview.dragState, preview.dropEdge);
+}
+
+/** One list's order with one dragged or dropped node shown where it lands: taken out of the list it left, put in
+ *  the list it lands in. A list the map has already redrawn with the node in its new place reads the same. */
+function movedInList(realIds: string[], list: DragList, dragState: DragState | null, dropEdge: DropEdge | null): string[] {
   if (!dragState || dragState.kind !== list.kind) return realIds;
   if (dropEdge?.listKey === list.listKey) {
     return insertBeforeId(realIds.filter((id) => id !== dragState.id), dragState.id, dropEdge.beforeId);
@@ -897,10 +911,15 @@ export function StoryHierarchyView({
 
   const dragVisuals = useDragVisuals();
   const { dragState } = dragVisuals;
-  // A drop held for its save shows no edge to drop on: it has landed.
-  const dropEdge = dragVisuals.saving ? null : dragVisuals.dropEdge;
-  // The node dragged, dashed where it would land; once dropped, pulsing there too until its save answers.
-  const draggedClass = (kind: DragKind, id: string) => (isBeingDragged(dragState, kind, id) ? ` being-dragged${dragVisuals.saving ? ' saving-move' : ''}${dragVisuals.unsaved ? ' unsaved-move' : ''}` : '');
+  const { dropEdge } = dragVisuals;
+  // The node dragged, dashed where it would land; once dropped, outlined there until its own save answers, and marked
+  // unsaved there when the save was refused.
+  const draggedClass = (kind: DragKind, id: string) => {
+    if (isBeingDragged(dragState, kind, id)) return ' being-dragged';
+    const drop = dragVisuals.held.find((each) => isBeingDragged(each.dragState, kind, id));
+    if (!drop) return '';
+    return drop.unsaved ? ' unsaved-move' : ' saving-move';
+  };
   const layout = computeColumnLayout(epics, dragVisuals, folded);
   const { epicCols, subEpicCols, storyCol, totalCols } = layout;
   const gridCols = colTemplate(layout, widths);
@@ -944,14 +963,14 @@ export function StoryHierarchyView({
     if (list.kind === 'epic') return getEpicIds();
     return list.kind === 'sub-epic' ? getEpicSubEpicIds(list.listKey) : getSubEpicStoryIds(list.listKey);
   };
-  const heldEdge = dragVisuals.unsaved ? dragVisuals.dropEdge : null;
-  const heldKind = dragVisuals.unsaved ? dragState?.kind : undefined;
-  const heldShownInMap = !!heldEdge && !!heldKind && (() => {
-    const real = realIdsOf({ listKey: heldEdge.listKey, kind: heldKind });
-    return real.join(' ') === computeDisplayIds(real, { listKey: heldEdge.listKey, kind: heldKind }, dragVisuals).join(' ');
-  })();
+  const unsavedDrops = dragVisuals.held.filter((each) => each.unsaved);
+  const shownInMap = (drop: HeldDrop) => {
+    const list = { listKey: drop.dropEdge.listKey, kind: drop.dragState.kind };
+    const real = realIdsOf(list);
+    return real.join(' ') === movedInList(real, list, drop.dragState, drop.dropEdge).join(' ');
+  };
   useEffect(() => {
-    if (dragVisuals.unsaved && (heldShownInMap || !failureShown)) dragVisuals.end();
+    if (unsavedDrops.length && (!failureShown || unsavedDrops.every(shownInMap))) dragVisuals.releaseUnsaved();
   });
 
   // Each move answers its save, so a drop can stay where it landed until the save settles.

@@ -17,6 +17,7 @@ from harness.markdown.identity_mark import IdentityMark
 
 from cdd_guidance.practices.stories.model.node_changes import FilesWritten, NodeChanges, said
 from cdd_guidance.practices.stories.model.merged_line_edits import MergedLineEdits
+from cdd_guidance.practices.stories.model.moved_lines import MovedLines
 from cdd_guidance.practices.stories.model.node_line_edits import NodeLineEdits
 from cdd_guidance.practices.stories.model.story_map_files import THIN_SLICING_FILES, StoryMapFiles, is_story_map_file
 
@@ -273,6 +274,31 @@ class OpenedStoryMap:
                 raise
             return self.shown()
 
+    def save_moved(self, moved: StoryNode, before: StoryNode) -> StoryMap:
+        """Save the move of moved to just before before, made on the map last shown, by moving the lines moved is written
+        on in the file (*MovedLines*), every other line left as it was, and drawing the drawings chosen beside it again;
+        answer the map as edited, which the knowledge graph reads from the file the next time it is read. A move leaves
+        every increment as it was, so the thin slice is not written. Saved as any other edit (``save``) when the file is
+        not markdown, a part of the map carries no identity yet, or the file with the lines moved does not read as the
+        map edited."""
+        if self.refusal:
+            raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+        with self._edits:
+            self._refuse_when_changed_since_shown()
+            text = self._text_now()
+            moved_text = MovedLines(text).moved(moved.identity, before.identity) if self.own_format == Format("markdown") and not self._unsaved else None
+            if moved_text is None or _headed_names(self._stories.formats.parse(self.own_format, moved_text)) != _headed_names(self._story_map):
+                return self.save()
+            written = FilesWritten()
+            try:
+                written.save(self._path, self.own_format, Rendered(self.own_format, moved_text), as_read=True)
+                self._drawn(self._as_read(self._story_map), NodeChanges(self._parts_shown, self._story_map), written)
+            except StoryMapEditRefused:
+                written.put_back()
+                raise
+            self._shown_text = moved_text
+            return self._story_map
+
     def _others_holding(self, changes: NodeChanges) -> list[OpenedStoryMap]:
         """Each other Stories file of the session that holds a node the edit changed, opened in the session: the file
         the graph read each changed node from and each other place it is written, such as a story's scenarios file, and
@@ -424,8 +450,20 @@ class OpenedStoryMap:
             sliced = taken.slicing.text(taken.increments)
             if sliced != taken.slicing.text_as_read and (taken.increments or taken.slicing.path.is_file()):
                 written.save(taken.slicing.path, Format("markdown"), Rendered(Format("markdown"), self._slice_merged(taken.slicing.path, sliced)), as_read=True)
-        if self._identities_only:
-            return
+        if not self._identities_only:
+            self._drawn(taken, changes, written)
+
+    def _as_read(self, edited: StoryMap) -> StoryMap:
+        """edited, as the map its format reads the file as says it once edited (*StoryMapAsRead*)."""
+        # The map as read imports the story map's module, which imports this one.
+        from cdd_guidance.practices.stories.model.story_map_as_read import StoryMapAsRead
+
+        return StoryMapAsRead(self._stories.reading.maps_as_read.of(self._path, self._session.checkout.root)).take(edited)
+
+    def _drawn(self, taken: StoryMap, changes: NodeChanges, written: FilesWritten) -> None:
+        """Draw taken, the map edited as read, in each format chosen beside the file but its own, such as its drawio
+        drawing; a drawing that names a part otherwise than the map shown, edited in the drawing alone, is never drawn
+        over."""
         for chosen in self.fidelity.session_output.chosen_formats:
             format = Format(chosen)
             path = self._path.with_suffix(format.extension)
@@ -556,6 +594,19 @@ def _first_difference(read: list[tuple], kept: list[tuple]) -> str:
     return f"it reads back {len(read)} nodes where the edit holds {len(kept)}"
 
 
+def _headed_names(story_map: StoryMap) -> list[tuple[str, str]]:
+    """Every epic, sub-epic and story of story_map, the parts a heading of its file writes, as its kind and name, in
+    map order."""
+    held: list[tuple[str, str]] = []
+    pending = list(reversed(story_map.epics))
+    while pending:
+        node = pending.pop()
+        if node.semantic_type() in _HEADED_KINDS:
+            held.append((node.semantic_type(), node.name))
+        pending.extend(reversed(node.parts))
+    return held
+
+
 def _headed_parts(story_map: StoryMap) -> int:
     """How many epics, sub-epics and stories story_map holds: the parts a heading of its file writes."""
     count, pending = 0, list(story_map.epics)
@@ -595,6 +646,9 @@ class UnopenedStoryMap:
         return {}
 
     def save(self) -> StoryMap:
+        raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+
+    def save_moved(self, moved: StoryNode, before: StoryNode) -> StoryMap:
         raise StoryMapEditRefused(self._story_map, "save", self.refusal)
 
     def save_identities(self) -> StoryMap:

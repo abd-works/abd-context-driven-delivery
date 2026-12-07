@@ -755,8 +755,8 @@ describe('an epic dragged onto another epic on the page', () => {
     await waitFor(() => expect(movesSent(posted)).toEqual(MOVED))
   })
 
-  // The save reads the whole map back before it answers, so the epic is drawn where it was dropped at once, dashed and
-  // pulsing, and the map's answer draws it from then on; a save that fails draws it where it was.
+  // The save answers after the drop, so the epic is drawn where it was dropped at once, outlined
+  // until it answers, and the map's answer draws it from then on; a refused save keeps it there, marked unsaved.
   describe('with the move still saving', () => {
     const MOVED_FIRST: StoryMapData = { ...WITH_TWO_EPICS, epics: [WITH_TWO_EPICS.epics[1]!, WITH_TWO_EPICS.epics[0]!] }
     const epicsInOrder = () => [...document.querySelectorAll<HTMLElement>('.epic-lane')]
@@ -788,6 +788,15 @@ describe('an epic dragged onto another epic on the page', () => {
       await waitFor(() => expect(laneOf('Keep CDD Version Current In Chat Bar').classList.contains('saving-move')).toBe(true))
       answerNow()
       await waitFor(() => expect(laneOf('Keep CDD Version Current In Chat Bar').classList.contains('saving-move')).toBe(false))
+      expect(epicsInOrder()).toEqual(['Keep CDD Version Current In Chat Bar', 'Move Work Forward From Chat Bar'])
+    })
+
+    it('should keep it where it was dropped while another drag starts before the save answers', async () => {
+      await savingUntilAnswered(MOVED_FIRST)
+      dropVersionEpicOnFirst()
+      await waitFor(() => expect(epicsInOrder()).toEqual(['Keep CDD Version Current In Chat Bar', 'Move Work Forward From Chat Bar']))
+      fireEvent.dragStart(screen.getAllByText('Display CDD Version Badge')[0]!.closest('.story-card')!)
+      await new Promise(resolve => setTimeout(resolve, 10))
       expect(epicsInOrder()).toEqual(['Keep CDD Version Current In Chat Bar', 'Move Work Forward From Chat Bar'])
     })
 
