@@ -90,11 +90,16 @@ async function savedOnTheMapShownAgain(client: StoryMapClient, change: Change, s
 }
 
 // An edit answers the map as its file now holds it; one that fails leaves the map as it was and says why. One refused
-// only because the file changed since the page showed it is repeated on the map shown again, once by itself; refused
-// again, it is kept with its failure, whose Retry shows the map again and repeats it.
+// only because the file changed since the page showed it is repeated on the map shown again, once by itself. Every
+// refused edit is kept with its failure, whose Retry shows the map again and repeats it.
 function useStoryMapEdit(client: StoryMapClient | null, calls: StoryMapPageCalls) {
   const [status, setStatus] = useState<EditStatus>('synced');
   const [refused, setRefused] = useState<{ change: Change; failure: string } | null>(null);
+  // A save refused for any other reason has shown its failure already; the edit is kept with it for its Retry.
+  const keptWithItsFailure = useCallback((change: Change) => {
+    const failure = calls.failures.shown;
+    if (failure) setRefused({ change, failure });
+  }, [calls]);
   const save = useCallback(async (change: Change, showFirst: boolean): Promise<boolean> => {
     if (!client) return false;
     const { failures, editing } = calls;
@@ -103,6 +108,7 @@ function useStoryMapEdit(client: StoryMapClient | null, calls: StoryMapPageCalls
     try {
       const answered = await savedOnTheMapShownAgain(client, change, showFirst);
       setStatus(answered ? 'synced' : 'error');
+      if (!answered) keptWithItsFailure(change);
       return !!answered;
     } catch (thrown) {
       setStatus('error');
@@ -111,12 +117,13 @@ function useStoryMapEdit(client: StoryMapClient | null, calls: StoryMapPageCalls
         failures.fail(thrown.message, thrown.context);
       } else {
         failures.failWith(thrown, 'An edit in the Story UI');
+        keptWithItsFailure(change);
       }
       return false;
     } finally {
       editing.current = false;
     }
-  }, [client, calls]);
+  }, [client, calls, keptWithItsFailure]);
   const edit = useCallback((change: Change) => save(change, false), [save]);
   // The failure stays shown while Retry saves, so the node dropped stays where it was dropped until the map shows it.
   const retryOf = (failure: string | null) => (refused && refused.failure === failure ? async () => {

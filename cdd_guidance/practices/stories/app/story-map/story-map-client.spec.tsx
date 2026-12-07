@@ -402,6 +402,68 @@ describe("an epic's description on the page", () => {
   })
 })
 
+// Every edit the story map tools refuse shows its failure with Retry, whatever the reason, such as a save the markdown
+// does not read back: Retry shows the map again and repeats the edit, which names its nodes by identity.
+describe('an edit the story map tools refuse', () => {
+  const REFUSED = { error: 'cdd story_map.save failed: the markdown does not read it back: Open Story UI Side Panel From Chat Bar' }
+  // The board's server refusing the first call to the tool path ends with, then answering it with the map; the map from
+  // the show; recording each call.
+  const openedRefusingOnce = async (tool: string, posted: Posted[]) => {
+    let refusals = 1
+    const show = serverAnswering({ '/show': WITH_EXAMPLES }, posted)
+    vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+      if (!path.endsWith(tool)) return show(path, init)
+      posted.push({ path, body: JSON.parse(String(init.body)) })
+      const refused = refusals-- > 0
+      return new Response(JSON.stringify(refused ? REFUSED : WITH_EXAMPLES), { status: refused ? 500 : 200, headers: { 'content-type': 'application/json' } })
+    })
+    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    fireEvent.click((await screen.findAllByText('Open Story UI Side Panel From Chat Bar'))[0]!.closest('.story-card-header')!)
+  }
+  const renameEpic = () => {
+    const name = screen.getByDisplayValue('Move Work Forward From Chat Bar')
+    fireEvent.change(name, { target: { value: 'Move Work Forward From The Chat Bar' } })
+    fireEvent.keyDown(name, { key: 'Enter' })
+  }
+  const editDescription = () => {
+    fireEvent.click(screen.getAllByText('SUB-EPIC')[0]!)
+    const description = screen.getByRole('textbox', { name: 'Description of Integrate Practice Content Editor Apps In Chat Bar' })
+    fireEvent.change(description, { target: { value: 'Requested: the editor apps open from the chat bar.' } })
+    fireEvent.blur(description)
+  }
+  const addScenario = () => fireEvent.click(screen.getByTitle('Add Scenario'))
+  const deleteScenario = () => {
+    fireEvent.click(screen.getByTitle('Delete Scenario'))
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Delete Scenario dialog' })).getByRole('button', { name: 'Delete' }))
+  }
+  const edits: [string, string, () => void][] = [
+    ['a rename', '/rename', renameEpic],
+    ['a description edit', '/edit-description', editDescription],
+    ['a new scenario', '/new-scenario', addScenario],
+    ['a delete', '/remove', deleteScenario],
+  ]
+
+  for (const [edit, tool, made] of edits) {
+    describe(`that is ${edit} refused for a reason other than another edit`, () => {
+      it('should show the failure with a Retry button', async () => {
+        await openedRefusingOnce(tool, [])
+        made()
+        expect(await screen.findByRole('button', { name: 'Retry' })).toBeTruthy()
+      })
+
+      it(`should show the map again and repeat ${edit} from Retry`, async () => {
+        const posted: Posted[] = []
+        await openedRefusingOnce(tool, posted)
+        made()
+        const retry = await screen.findByRole('button', { name: 'Retry' })
+        const before = posted.length
+        fireEvent.click(retry)
+        await waitFor(() => expect(posted.slice(before).map(each => `/${each.path.split('/').at(-1)}`).slice(0, 2)).toEqual(['/show', tool]))
+      })
+    })
+  }
+})
+
 // A story's name is a field edited in place, so double-clicking its card puts the caret in that name with all of it
 // selected, as double-clicking an epic's or an increment's name does.
 describe('a story card double-clicked on the page', () => {
@@ -1026,6 +1088,28 @@ describe('an epic dragged onto another epic on the page', () => {
         const retry = await refusedTwice([], [MOVED_FIRST])
         fireEvent.click(retry)
         await waitFor(() => expect(screen.queryAllByRole('alert')).toEqual([]))
+      })
+    })
+
+    // Any other refusal, such as a save the markdown does not read back, is not repeated by itself, but its failure
+    // offers Retry all the same.
+    describe('and refused for another reason', () => {
+      const NOT_READ_BACK = { error: 'cdd epic.move_before failed: the markdown does not read it back: Keep CDD Version Current In Chat Bar' } as typeof CHANGED_SINCE_SHOWN
+
+      it('should show the failure with a Retry button', async () => {
+        await answeringMovesInTurn([NOT_READ_BACK], [])
+        dropVersionEpicOnFirst()
+        expect(await screen.findByRole('button', { name: 'Retry' })).toBeTruthy()
+      })
+
+      it('should show the map again and repeat the move from Retry', async () => {
+        const posted: Posted[] = []
+        await answeringMovesInTurn([NOT_READ_BACK, MOVED_FIRST], posted)
+        dropVersionEpicOnFirst()
+        const retry = await screen.findByRole('button', { name: 'Retry' })
+        const before = posted.length
+        fireEvent.click(retry)
+        await waitFor(() => expect(posted.slice(before).map(each => each.path.split('/').at(-1)).slice(0, 2)).toEqual(['show', 'move-before']))
       })
     })
   })
