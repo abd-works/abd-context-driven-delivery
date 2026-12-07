@@ -293,8 +293,36 @@
           "ddd:Repository:src/.context/domain-model.md:CartRepository"
          ],
          [
+          "Cart",
+          "ddd:EntityRoot:src/.context/domain-model.md:Cart"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
+         ],
+         [
           "NumberInventoryRepository",
           "ddd:Repository:src/.context/domain-model.md:NumberInventoryRepository"
+         ],
+         [
+          "NumberInventory",
+          "ddd:EntityRoot:src/.context/domain-model.md:NumberInventory"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
+         ],
+         [
+          "NumberInventory",
+          "ddd:EntityRoot:src/.context/domain-model.md:NumberInventory"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
          ],
          [
           "CartRepository",
@@ -325,7 +353,14 @@
         "ddd:Operation:src/.context/domain-model.md:update:CustomerProfileRepository",
         "ddd:Operation:src/.context/domain-model.md:update:NumberInventoryRepository",
         "ddd:Operation:src/.context/domain-model.md:create:CartRepository",
+        "ddd:Operation:src/.context/domain-model.md:addLine:Cart",
+        "ddd:Operation:src/.context/domain-model.md:nameLine:Line",
         "ddd:Operation:src/.context/domain-model.md:load:NumberInventoryRepository",
+        "ddd:Operation:src/.context/domain-model.md:hold:NumberInventory",
+        "ddd:Operation:src/.context/domain-model.md:recordHeldNumbers:Line",
+        "ddd:Operation:src/.context/domain-model.md:reserve:NumberInventory",
+        "ddd:Operation:src/.context/domain-model.md:reserveSelectedNumber:Line",
+        "ddd:Operation:src/.context/domain-model.md:selectSim:Line",
         "ddd:Operation:src/.context/domain-model.md:update:CartRepository"
        ]
       },
@@ -388,6 +423,10 @@
           "ddd:Repository:src/.context/domain-model.md:AppliedVoucherRepository"
          ],
          [
+          "AppliedVoucher",
+          "ddd:EntityRoot:src/.context/domain-model.md:AppliedVoucher"
+         ],
+         [
           "AppliedVoucherRepository",
           "ddd:Repository:src/.context/domain-model.md:AppliedVoucherRepository"
          ]
@@ -396,6 +435,7 @@
        ],
        "u": [
         "ddd:Operation:src/.context/domain-model.md:forCode:AppliedVoucherRepository",
+        "ddd:Operation:src/.context/domain-model.md:redeem:AppliedVoucher",
         "ddd:Operation:src/.context/domain-model.md:update:AppliedVoucherRepository"
        ]
       },
@@ -498,8 +538,36 @@
           "ddd:Repository:src/.context/domain-model.md:CartRepository"
          ],
          [
+          "Cart",
+          "ddd:EntityRoot:src/.context/domain-model.md:Cart"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
+         ],
+         [
           "NumberInventoryRepository",
           "ddd:Repository:src/.context/domain-model.md:NumberInventoryRepository"
+         ],
+         [
+          "NumberInventory",
+          "ddd:EntityRoot:src/.context/domain-model.md:NumberInventory"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
+         ],
+         [
+          "NumberInventory",
+          "ddd:EntityRoot:src/.context/domain-model.md:NumberInventory"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
          ],
          [
           "CartRepository",
@@ -513,7 +581,14 @@
         "ddd:Operation:src/.context/domain-model.md:update:CustomerProfileRepository",
         "ddd:Operation:src/.context/domain-model.md:update:NumberInventoryRepository",
         "ddd:Operation:src/.context/domain-model.md:create:CartRepository",
+        "ddd:Operation:src/.context/domain-model.md:addLine:Cart",
+        "ddd:Operation:src/.context/domain-model.md:nameLine:Line",
         "ddd:Operation:src/.context/domain-model.md:load:NumberInventoryRepository",
+        "ddd:Operation:src/.context/domain-model.md:hold:NumberInventory",
+        "ddd:Operation:src/.context/domain-model.md:recordHeldNumbers:Line",
+        "ddd:Operation:src/.context/domain-model.md:reserve:NumberInventory",
+        "ddd:Operation:src/.context/domain-model.md:reserveSelectedNumber:Line",
+        "ddd:Operation:src/.context/domain-model.md:selectSim:Line",
         "ddd:Operation:src/.context/domain-model.md:update:CartRepository"
        ]
       },
@@ -631,8 +706,36 @@
           "ddd:Repository:src/.context/domain-model.md:CartRepository"
          ],
          [
+          "Cart",
+          "ddd:EntityRoot:src/.context/domain-model.md:Cart"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
+         ],
+         [
           "NumberInventoryRepository",
           "ddd:Repository:src/.context/domain-model.md:NumberInventoryRepository"
+         ],
+         [
+          "NumberInventory",
+          "ddd:EntityRoot:src/.context/domain-model.md:NumberInventory"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
+         ],
+         [
+          "NumberInventory",
+          "ddd:EntityRoot:src/.context/domain-model.md:NumberInventory"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
          ],
          [
           "CartRepository",
@@ -659,7 +762,14 @@
         "ddd:Operation:src/.context/domain-model.md:update:CustomerProfileRepository",
         "ddd:Operation:src/.context/domain-model.md:update:NumberInventoryRepository",
         "ddd:Operation:src/.context/domain-model.md:create:CartRepository",
+        "ddd:Operation:src/.context/domain-model.md:addLine:Cart",
+        "ddd:Operation:src/.context/domain-model.md:nameLine:Line",
         "ddd:Operation:src/.context/domain-model.md:load:NumberInventoryRepository",
+        "ddd:Operation:src/.context/domain-model.md:hold:NumberInventory",
+        "ddd:Operation:src/.context/domain-model.md:recordHeldNumbers:Line",
+        "ddd:Operation:src/.context/domain-model.md:reserve:NumberInventory",
+        "ddd:Operation:src/.context/domain-model.md:reserveSelectedNumber:Line",
+        "ddd:Operation:src/.context/domain-model.md:selectSim:Line",
         "ddd:Operation:src/.context/domain-model.md:update:CartRepository"
        ]
       },
@@ -727,8 +837,36 @@
           "ddd:Repository:src/.context/domain-model.md:CartRepository"
          ],
          [
+          "Cart",
+          "ddd:EntityRoot:src/.context/domain-model.md:Cart"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
+         ],
+         [
           "NumberInventoryRepository",
           "ddd:Repository:src/.context/domain-model.md:NumberInventoryRepository"
+         ],
+         [
+          "NumberInventory",
+          "ddd:EntityRoot:src/.context/domain-model.md:NumberInventory"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
+         ],
+         [
+          "NumberInventory",
+          "ddd:EntityRoot:src/.context/domain-model.md:NumberInventory"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
          ],
          [
           "CartRepository",
@@ -755,7 +893,14 @@
         "ddd:Operation:src/.context/domain-model.md:update:CustomerProfileRepository",
         "ddd:Operation:src/.context/domain-model.md:update:NumberInventoryRepository",
         "ddd:Operation:src/.context/domain-model.md:create:CartRepository",
+        "ddd:Operation:src/.context/domain-model.md:addLine:Cart",
+        "ddd:Operation:src/.context/domain-model.md:nameLine:Line",
         "ddd:Operation:src/.context/domain-model.md:load:NumberInventoryRepository",
+        "ddd:Operation:src/.context/domain-model.md:hold:NumberInventory",
+        "ddd:Operation:src/.context/domain-model.md:recordHeldNumbers:Line",
+        "ddd:Operation:src/.context/domain-model.md:reserve:NumberInventory",
+        "ddd:Operation:src/.context/domain-model.md:reserveSelectedNumber:Line",
+        "ddd:Operation:src/.context/domain-model.md:selectSim:Line",
         "ddd:Operation:src/.context/domain-model.md:update:CartRepository"
        ]
       },
@@ -822,8 +967,36 @@
           "ddd:Repository:src/.context/domain-model.md:CartRepository"
          ],
          [
+          "Cart",
+          "ddd:EntityRoot:src/.context/domain-model.md:Cart"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
+         ],
+         [
           "NumberInventoryRepository",
           "ddd:Repository:src/.context/domain-model.md:NumberInventoryRepository"
+         ],
+         [
+          "NumberInventory",
+          "ddd:EntityRoot:src/.context/domain-model.md:NumberInventory"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
+         ],
+         [
+          "NumberInventory",
+          "ddd:EntityRoot:src/.context/domain-model.md:NumberInventory"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
+         ],
+         [
+          "Line",
+          "ddd:Entity:src/.context/domain-model.md:Line"
          ],
          [
           "CartRepository",
@@ -843,7 +1016,14 @@
         "ddd:Operation:src/.context/domain-model.md:update:CustomerProfileRepository",
         "ddd:Operation:src/.context/domain-model.md:update:NumberInventoryRepository",
         "ddd:Operation:src/.context/domain-model.md:create:CartRepository",
+        "ddd:Operation:src/.context/domain-model.md:addLine:Cart",
+        "ddd:Operation:src/.context/domain-model.md:nameLine:Line",
         "ddd:Operation:src/.context/domain-model.md:load:NumberInventoryRepository",
+        "ddd:Operation:src/.context/domain-model.md:hold:NumberInventory",
+        "ddd:Operation:src/.context/domain-model.md:recordHeldNumbers:Line",
+        "ddd:Operation:src/.context/domain-model.md:reserve:NumberInventory",
+        "ddd:Operation:src/.context/domain-model.md:reserveSelectedNumber:Line",
+        "ddd:Operation:src/.context/domain-model.md:selectSim:Line",
         "ddd:Operation:src/.context/domain-model.md:update:CartRepository"
        ]
       },
@@ -1329,6 +1509,10 @@
           "ddd:Repository:src/.context/domain-model.md:AppliedVoucherRepository"
          ],
          [
+          "AppliedVoucher",
+          "ddd:EntityRoot:src/.context/domain-model.md:AppliedVoucher"
+         ],
+         [
           "AppliedVoucherRepository",
           "ddd:Repository:src/.context/domain-model.md:AppliedVoucherRepository"
          ]
@@ -1416,6 +1600,10 @@
          [
           "AppliedVoucherRepository",
           "ddd:Repository:src/.context/domain-model.md:AppliedVoucherRepository"
+         ],
+         [
+          "AppliedVoucher",
+          "ddd:EntityRoot:src/.context/domain-model.md:AppliedVoucher"
          ],
          [
           "AppliedVoucherRepository",

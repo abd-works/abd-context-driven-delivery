@@ -21,7 +21,9 @@ if TYPE_CHECKING:
 # `self.session`), then the operation's name and its opening bracket.
 _REALIZED_CALL = re.compile(r"^(?P<receiver>.+?)\.(?P<operation>[A-Za-z_$][\w$]*)\s*\(")
 # The name a realization gives the value a call returns, written before the call (``line = cart.addLine(plan)``).
-_ASSIGNED_NAME = re.compile(r"^[A-Za-z_$][\w$]*\s*=\s*")
+_ASSIGNED_NAME = re.compile(r"^(?P<name>[A-Za-z_$][\w$]*)\s*=\s*")
+# The class a return type names, read from its first word: ``AppliedVoucher``, ``Line[]``, ``Plan | null``.
+_RETURNED_CLASS = re.compile(r"^\s*(?P<name>[A-Za-z_$][\w$]*)")
 # The fact a step with a realization records once a model is read: whether its realization names an operation of it.
 REALIZATION_REACH_FACT = "realization_reach"
 REALIZATION_REACHES_MODEL = "model"
@@ -82,20 +84,31 @@ class LinkedModel:
         return bool(self._names)
 
     def operations_called_by_any(self, calls: list[str]) -> list["Node"]:
-        """The operations calls name, each once, in the order the calls name them."""
+        """The operations calls name, each once, in the order the calls name them. A name a call gives what it returns
+        (``voucher = AppliedVoucherRepository.forCode(code)``) stands, in the calls after it, for the class the called
+        operation's return type names, so ``voucher.redeem(plans)`` is that class's operation; the model says the
+        class, never the operation's name alone."""
         found: list["Node"] = []
+        locals_: dict[str, str] = {}
         for call in calls:
-            found.extend(operation for operation in self._operations_called_by(call) if operation not in found)
+            operations = self._operations_called_by(call, locals_)
+            assigned = _ASSIGNED_NAME.match(call.strip())
+            if assigned is not None and len(operations) == 1:
+                returned = _RETURNED_CLASS.match(str(operations[0].get_fact("return_type") or ""))
+                if returned is not None and returned.group("name") in self._names:
+                    locals_[assigned.group("name")] = returned.group("name")
+            found.extend(operation for operation in operations if operation not in found)
         return found
 
-    def _operations_called_by(self, call: str) -> list["Node"]:
-        """The operations call names, after the name it gives what the call returns: of the class it is called on, when
-        the linked documents hold that class; none for a call on anything else, and for a call that is not on an object,
-        a constructor among them."""
+    def _operations_called_by(self, call: str, locals_: dict[str, str]) -> list["Node"]:
+        """The operations call names, after the name it gives what the call returns: of the class it is called on, or
+        of the class a name an earlier call gave stands for (locals_), when the linked documents hold that class; none
+        for a call on anything else, and for a call that is not on an object, a constructor among them."""
         found = _REALIZED_CALL.match(_ASSIGNED_NAME.sub("", call.strip(), count=1))
         if found is None:
             return []
         receiver = found.group("receiver").rsplit(".", 1)[-1].strip()
+        receiver = locals_.get(receiver, receiver)
         named = found.group("operation")
         return self._declared(named, {receiver}) if receiver in self._names else []
 

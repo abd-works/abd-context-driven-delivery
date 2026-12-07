@@ -188,3 +188,36 @@ with description("a markdown Background Given whose realization names model oper
         with it("should be reported by code-steps-invoke-code, naming the Given"):
             expect(_realization_findings(self.project)).to(have_len(1))
             expect(_realization_findings(self.project)[0]).to(contain(_SELLS_TINY_TALES))
+
+
+class _Operation:
+    """A model operation as the graph keeps it: its name, the class that owns it and its return type."""
+
+    def __init__(self, name: str, owner: str, return_type: str) -> None:
+        self.name = name
+        self._facts = {"owner": owner, "return_type": return_type}
+
+    def get_fact(self, name: str):
+        return self._facts.get(name)
+
+
+def _linked_model(*operations: _Operation):
+    """The model a step's links reach, holding operations and their classes."""
+    from cdd_guidance.practices.stories.model.realization_links import LinkedModel
+
+    linked = LinkedModel.__new__(LinkedModel)
+    linked._operations = list(operations)
+    linked._names = {operation.name for operation in operations} | {operation.get_fact("owner") for operation in operations}
+    return linked
+
+
+_FOR_CODE = _Operation("forCode", "AppliedVoucherRepository", "AppliedVoucher")
+_REDEEM = _Operation("redeem", "AppliedVoucher", "void")
+
+with description("a realization whose call names what it returns"):
+    with it("should invoke an operation called on that name, of the class the returning operation's type names"):
+        calls = ["voucher = AppliedVoucherRepository.forCode(code)", "voucher.redeem(plans)"]
+        expect([operation.name for operation in _linked_model(_FOR_CODE, _REDEEM).operations_called_by_any(calls)]).to(equal(["forCode", "redeem"]))
+
+    with it("should invoke nothing on a name no earlier call gave"):
+        expect(_linked_model(_FOR_CODE, _REDEEM).operations_called_by_any(["voucher.redeem(plans)"])).to(equal([]))
