@@ -100,6 +100,8 @@ async function lane(page: Page, selector: string, name: string): Promise<Locator
   expect(values).toContain(name)
   return page.locator(selector).nth(values.indexOf(name))
 }
+// What a person reads as at once: well before a save on this repository's map answers.
+const AT_ONCE_MILLISECONDS = 1_000
 const failureShown = (page: Page) => page.locator('.edit-failure')
 
 // Delete asks whether the person is sure: press the node's Delete, and answer its question with answer.
@@ -240,7 +242,8 @@ test.describe("Add, Remove And Rename Map Nodes, on this repository's real story
     })
     const before = unmarked(fileText(MAP_FILE))
     await step(page, `When the Story Designer deletes ${deleted}, sure of it`, () => pressDelete(page, storyCard(page, deleted), 'Delete Story'))
-    await step(page, `Then the Story UI no longer shows ${deleted}`, () => expect(storyCard(page, deleted)).toHaveCount(0, { timeout: SAVED_MILLISECONDS }))
+    // The save takes seconds on a map this size; the page takes the story off as the yes is clicked.
+    await step(page, `Then the Story UI no longer shows ${deleted}, at once`, () => expect(storyCard(page, deleted)).toHaveCount(0, { timeout: AT_ONCE_MILLISECONDS }))
     await step(page, `And the story map file no longer holds ${deleted}, saved in seconds`, async () => {
       await expect.poll(storiesOfFirst, { timeout: SAVED_MILLISECONDS }).not.toContain(deleted)
     })

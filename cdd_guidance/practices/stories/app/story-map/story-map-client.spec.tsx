@@ -1275,5 +1275,42 @@ describe('a node deleted on the page', () => {
       await saved
       expect(rowsOf(client)[0]!.stories.map(each => each.name)).toEqual(['Open Story UI Side Panel From Chat Bar', 'Trace Story Through Artifacts'])
     })
+
+    // The page's own Delete, answered yes: the story leaves the page as the yes is clicked, as a dropped node shows
+    // where it was dropped, while the page keeps reading the map every two seconds.
+    async function deletedOnThePage(answer: unknown) {
+      const removing = savingUntilAnswered(answer)
+      const answering = serverAnswering({ '/show': WITH_EXAMPLES })
+      vi.stubGlobal('fetch', (path: string, init: RequestInit) => (path.endsWith('/remove') ? removing.send() : answering(path, init)))
+      render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures(CHAT, apiSending())} />)
+      await screen.findAllByText(STORY_NAME_DELETED)
+      fireEvent.click(screen.getAllByTitle('Delete Story')[0]!)
+      fireEvent.click(within(await screen.findByRole('dialog', { name: 'Delete Story dialog' })).getByRole('button', { name: 'Delete' }))
+      return removing
+    }
+    const STORY_NAME_DELETED = 'Open Story UI Side Panel From Chat Bar'
+    const storiesShown = () => [...document.querySelectorAll('.story-name-input')].map(each => each.textContent)
+
+    it('should take the story off the page as soon as the person says yes', async () => {
+      await deletedOnThePage(WITH_EXAMPLES)
+      await waitFor(() => expect(storiesShown()).not.toContain(STORY_NAME_DELETED), { timeout: 100 })
+    })
+
+    it('should keep the story off the page while the map is read again before the save answers', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true })
+      try {
+        await deletedOnThePage(WITH_EXAMPLES)
+        await vi.advanceTimersByTimeAsync(4_500)
+        expect(storiesShown()).not.toContain(STORY_NAME_DELETED)
+      } finally {
+        vi.useRealTimers()
+      }
+    })
+
+    it('should show the story again, with the failed save, when the save is refused', async () => {
+      const removing = await deletedOnThePage(null)
+      removing.answerNow()
+      await waitFor(() => expect([storiesShown().includes(STORY_NAME_DELETED), document.querySelector('.edit-failure') !== null]).toEqual([true, true]))
+    })
   })
 })
