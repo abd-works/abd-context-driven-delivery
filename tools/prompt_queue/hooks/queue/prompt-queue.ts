@@ -476,10 +476,16 @@ export async function clearQueue($: EngineInterface): Promise<void> {
 }
 
 /** Flush: the cdd server keeps a timestamped copy of the whole queue file in the chat's queue archive, then takes the
- * finished cards off, as prompt-queue.flush does; the button asks for nothing more. */
+ * finished cards off, as prompt-queue.flush does; the button asks for nothing more. A toast says what it did, as a
+ * flush with no card done changes nothing on the queue the person can see. */
 export async function flushQueue($: EngineInterface): Promise<void> {
+  const before = (await heldQueue($)).prompts.length
   if (await changeQueue($, 'flush')) {
     await forgetRobotsNoCardNames($)
+    const taken = before - (await heldQueue($)).prompts.length
+    $.ui.toast(taken > 0
+      ? `Flushed: kept a copy of the queue and took off ${taken} done card${taken === 1 ? '' : 's'}.`
+      : 'Flushed: kept a copy of the queue. No card is done, so none was taken off.')
   }
 }
 
