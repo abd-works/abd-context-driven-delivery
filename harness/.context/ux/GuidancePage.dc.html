@@ -64,6 +64,7 @@ button{font:inherit;cursor:pointer}
 </sc-if>
 <sc-for list="{{columns}}" as="column" hint-placeholder-count="3">
 <div style="{{column.style}}">
+<div style="flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: 6px; min-height: 0">
 <sc-for list="{{column.panes}}" as="pane" hint-placeholder-count="1">
 <div style="{{pane.style}}">
 <div style="{{pane.titleStyle}}">
@@ -86,11 +87,14 @@ button{font:inherit;cursor:pointer}
 </div>
 </sc-for>
 </div>
+</div>
 <sc-if value="{{column.hasSplitter}}" hint-placeholder-val="{{true}}">
-<div style="width: 14px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px">
-<button type="button" title="Splitter: widen the pane on the left" onClick="{{column.widen}}" style="color: #9B9BA8; background: #1B1B20; border: 1px solid #2A2A2A; border-radius: 3px; padding: 0 1px; font-size: 9px">▸</button>
-<div style="width: 2px; flex-grow: 1; background: #2A2A2A"></div>
-<button type="button" title="Splitter: narrow the pane on the left" onClick="{{column.narrow}}" style="color: #9B9BA8; background: #1B1B20; border: 1px solid #2A2A2A; border-radius: 3px; padding: 0 1px; font-size: 9px">◂</button>
+<div title="Splitter: drag, or use its arrows, to change the widths of the panes on each side" style="width: 18px; flex-shrink: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; cursor: col-resize">
+<button type="button" title="Widen the pane on the left" onClick="{{column.widen}}" style="color: #E8E8ED; background: #1B1B20; border: 1px solid #3A3A44; border-radius: 3px; padding: 1px 2px; font-size: 10px">▸</button>
+<div style="width: 3px; flex-grow: 1; background: #3A3A44; border-radius: 2px"></div>
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 9px; color: #9B9BA8; writing-mode: vertical-rl">{{column.widthLabel}}</span>
+<div style="width: 3px; flex-grow: 1; background: #3A3A44; border-radius: 2px"></div>
+<button type="button" title="Narrow the pane on the left" onClick="{{column.narrow}}" style="color: #E8E8ED; background: #1B1B20; border: 1px solid #3A3A44; border-radius: 3px; padding: 1px 2px; font-size: 10px">◂</button>
 </div>
 </sc-if>
 </div>
@@ -334,13 +338,14 @@ class Component extends DCLogic {
         style: 'flex: ' + (p.width / total).toFixed(3) + ' 1 0; min-width: 0; display: flex; flex-direction: row; min-height: 0;',
         panes: [{ ...paneVals(p), stackedBelow: s.panes.filter(o => o.on && o.stackedOn === p.kind).map(paneVals) }],
         hasSplitter: !!next,
+        widthLabel: Math.round(100 * p.width / total) + '% · ' + Math.round(100 * (next ? next.width : 0) / total) + '%',
         widen: () => next && this.resize(p.kind, next.kind, 0.05),
         narrow: () => next && this.resize(p.kind, next.kind, -0.05),
       };
     }).map(c => {
       const own = c.panes[0];
       const all = [own, ...own.stackedBelow];
-      return { ...c, panes: all, style: c.style.replace('flex-direction: row', 'flex-direction: column; gap: 6px') };
+      return { ...c, panes: all };
     });
     return {
       version: s.version,

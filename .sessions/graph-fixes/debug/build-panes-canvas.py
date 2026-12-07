@@ -144,10 +144,6 @@ for i,k in enumerate('ABC'):
     n='GuidancePanelOption%s.dc.html' % k
     canvas["boards"][n]={"x":0,"y":i*620,"w":1600,"h":560,"title":OPTIONS[k],"is_interactive":True,"page":"panel-options"}
     canvas["order"].append(n)
-canvas["notes"]["options"]={"x":1680,"y":0,"w":460,"fill":"orange","page":"panel-options","text":"Three ways to lay out the guidance panel. Each plays: a practice's switch enables or disables it for the session (disabled is dimmed); shown/hidden, its name or its eye turns an enabled practice on or off in every pane. Panes turn on and off, ◇ makes a pane the parent, Sync all.
-
-A follows the filter-bar pattern (search-filter + tooltip-popover): few controls showing, the rest in popovers, applied filters as removable chips.
-B follows comparison-matrix: every practice and stage visible at once, like the board's practice grid.
-C follows top-header + drawer: one quiet line by default, every option one click away."}
+canvas["notes"]["options"]={"x":1680,"y":0,"w":460,"fill":"orange","page":"panel-options","text":"Three ways to lay out the guidance panel. Each plays: a practice's switch enables or disables it for the session (disabled is dimmed); shown/hidden, its name or its eye turns an enabled practice on or off in every pane. Panes turn on and off, ◇ makes a pane the parent, Sync all.\n\nA follows the filter-bar pattern (search-filter + tooltip-popover): few controls showing, the rest in popovers, applied filters as removable chips.\nB follows comparison-matrix: every practice and stage visible at once, like the board's practice grid.\nC follows top-header + drawer: one quiet line by default, every option one click away."}
 json.dump(canvas,open(os.path.join(R,'project','canvas.json'),'w',encoding='utf-8'),indent=1)
 print('ok', sum(len(c['steps']) for e in epics for s in e['stories'] for c in s['scenarios']))
