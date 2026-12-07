@@ -59,7 +59,7 @@ section: body
 - *Sketch Rough Draft*
 - *Iterate One Slice At A Time*
 - *Record Context Decision*
-- *enG*
+- *Generate Fidelity Artifact*
 - *Render Artifact Into Another Format*
 - *Generate From Previous Fidelity*
 - *Generate Several Practices In One Command*
@@ -84,56 +84,39 @@ section: body
 - *Activate Ticket*
 - *Close Active Session*
 - *Move Ticket*
-- *Write Ticket Handoff*
 - *Display Latest Handoff*
-- *Restrict Actions To Active Session*
 - *Add Backlog Item*
 - *Archive Ticket*
 - *Split Ticket Into Child Tickets*
 - *Display Fidelity Progress*
 - *Open Practice Tile*
-- *Choose Ticket Practices*
 - *Send Next Fidelity Action*
 - *Send Action To Stage Practices*
 - *Mark Ticket Done In Stage*
 - *Open Help*
-- *Choose Action And Formats*
 - *Resolve Fidelity Output Paths*
 - *Generate Fidelity Output*
 - *Render Fidelity Format*
-- *Send Tile Action To Chat*
 - *Validate Fidelity*
 - *Save Validation Report*
 - *Open Validation Report*
 - *Fix Report Violations*
-- *Display Violations Band*
 - *List Ticket Files*
 - *View Fidelity Files*
 - *Review Fidelity*
 - *Display Server Health Mark*
 - *Open Server Health Panel*
-- *Reconnect CDD Server*
 - *Reinstall CDD Tools*
-- *Open Board From Chat*
-- *Display Stage Strip*
 - *Display Session Fidelity Dots*
-- *Display Stage Fidelities*
-- *Display Session Card*
 - *Show Active Session On Status Line*
 - *Add Active Ticket To System Prompt*
-- *Create New Session*
-- *Open Session*
-- *Write Session Handoff*
 - *Close Session From Chat Bar*
 - *Move Session To Next Stage*
-- *Select Fidelity*
 - *Choose Action*
 - *Generate Session Fidelity Output*
 - *Resolve Session Fidelity Output Paths*
-- *Fill Prompt With Fidelity Action*
 - *List Session Files*
 - *View Session Files*
-- *Open Validation Report From Violation Count*
 - *Review Session Fidelity*
 - *Browse Story Hierarchy*
 - *Adjust Workspace View*
@@ -201,7 +184,6 @@ section: body
 - *Open Node Source*
 - *Unfold Calls And Classes In Source*
 - *Show Load Steps While Loading*
-- *Copy Load Failure For Agent*
 - *Switch Display Theme*
 - *Return Matching Nodes With Relationships*
 - *Return Only Failing Nodes And Rules*
@@ -226,8 +208,6 @@ section: body
 - *Refuse Missing Path*
 - *Save Checked Graph Beside Report*
 - *Count Graph Hits From Report*
-- *Select Several Fidelities*
-- *Choose Format*
 - *Open Ticket Chat On Session Open*
 - *Display Report Without Header Noise*
 - *Display Report Errors In Code Fences*
@@ -254,11 +234,7 @@ section: body
 - *Detach Child Ticket*
 - *Reassign Ticket Parent*
 - *Place Parent At Leftmost Child Stage*
-- *Open Editor App From App Status Row*
-- *Open Stories File In Story UI Editor*
-- *Open Story UI On Ticket Scope*
 - *Show Agent's Ticket Changes On Board*
-- *Invoke Claude Design Story Explorer From Chat Bar*
 - *Save Story Map Edit Through Domain*
 - *Record Code Metrics As Node Facts*
 - *Record Module Measures As Node Facts*
@@ -268,7 +244,6 @@ section: body
 - *Report Disconnected Class*
 - *Report One-Class Package*
 - *Judge Clean Engineering Rules Across Files*
-- *Keep Chosen Formats Across Actions In A Fidelity*
 - *Check Graph Rules When An Artifact Changes*
 - *Open UX Design In Claude Design*
 - *Check Ticket Branches Once Per Board Build*
@@ -283,16 +258,12 @@ section: body
 - *Switch File Bar Between Folders And List*
 - *Resize File Bar*
 - *List Only The Files The Branch Changed*
-- *Select Guidance On The Session*
 - *View File In Source View*
 - *Fold Classes And Operations*
 - *Mark Lines A Broken Rule Names*
-- *Browse Files Without Reading Rules*
 - *Show Changed File After Comment*
-- *Add File Or Selection To Chat Context*
 - *Open Several Files From Graph Nodes*
 - *Fold Open Files To Selected Nodes*
-- *Apply Pattern Overlays In Files App*
 - *Screenshot Each Step Of A Walk*
 - *Judge A Step's Screen Against Its Step Text*
 - *Write The Walk Report*
@@ -365,7 +336,6 @@ section: body
 - *Join A Step Without A Screen To The Next Step* (built in the design canvas explorer only, not in the Story UI)
 - *Show A Screenshot When No Screen Runs* (built in the design canvas explorer only, not in the Story UI)
 - *Keep Each Screen's Own Stylesheets* (built in the design canvas explorer only, not in the Story UI)
-- *Invoke Story Explorer In Session Context*
 - *Add Swim Lane*
 - *Remove Swim Lane*
 - *Display Swim Lanes*
@@ -419,7 +389,6 @@ section: body
 - *Take View Code To Another Language And Back*
 - *Read Validated Files As Their Practice Writes Them*
 - *Check A Class's Members Are Gathered By Concept*
-- *Select Pattern Overlays For Session*
 - *Inject Overlay Guidance Into Fidelity Instructions*
 - *Generate With Overlay Rules*
 - *Validate With Overlay Rules*
@@ -427,7 +396,6 @@ section: body
 - *Choose Ticket Workpath And Roots*
 - *Refuse Unusable Ticket Title*
 - *Find Ticket Branch And Worktree*
-- *Switch Session*
 - *Protect Work When Closing Session*
 - *Delete Ticket Branch*
 - *Clear Done Worktrees*
@@ -436,19 +404,12 @@ section: body
 - *Nest Child Branch And Session*
 - *Run Chosen Formats*
 - *Create Git Repository First*
-- *Open App From Health Panel*
 - *Say Why App Did Not Open*
-- *Display CDD Version Badge*
 - *Set Next CDD Version*
-- *Update CDD From Chat Bar*
 - *Show Backlog Items In Session List*
-- *Debug A Failure From Chat Bar*
-- *Push Work From Chat Bar*
-- *Push Session To Main From Chat Bar*
 - *Invoke Next Fidelity Action*
 - *Choose Fidelity Action*
 - *Open Fidelity Help*
-- *Choose Session Practices*
 - *Choose Graph Overlays*
 - *Display Overlay Icons*
 - *Apply Chosen Overlays To Fidelity Action*
@@ -487,7 +448,6 @@ section: body
 - *Add File Or Folder To Practice*
 - *List Every File In Session Folders*
 - *Keep Folders Open In Files App*
-- *Send Failure To Be Fixed*
 - *Diagnose And Align Session Formats*
 - *Render Formats Into Their Files*
 - *Diagnose Drawings And Callouts*
@@ -499,7 +459,6 @@ section: body
 - *Open Calls Across Files In Files App*
 - *Expand A Class's Concepts In Files App*
 - *Follow Links And Callouts In A File*
-- *Filter Callouts Like The Graph*
 - *Filter Step Callouts By Node Filter*
 - *Add, Rename, Reorder And Remove Increments*
 - *Assign Stories To Increments*
@@ -552,7 +511,40 @@ section: body
 
 - *Enable Or Disable Synchronization Across UIs*
 - *Select Parent UI To Drive Synchronization*
-- *Filter Fidelity Format And Practice Across All UIs*
+- *Display Session Branch And Worktree*
+- *Switch Session*
+- *Create Session*
+- *Add Ticket*
+- *Restrict Actions To Active Session*
+- *Hand Off Session*
+- *Toggle Stages*
+- *Toggle Fidelities*
+- *Show Only Chosen Stages And Fidelities In Every Open UI*
+- *Toggle Practices And Patterns*
+- *Show Only Chosen Practices And Patterns In Every Open UI*
+- *Toggle Formats*
+- *Keep Chosen Formats Across Actions*
+- *Show Only Chosen Formats In Every Open UI*
+- *Toggle Rules And Violations*
+- *Count Violations*
+- *Open Violations Window*
+- *Choose Chat For Messages*
+- *Send To Chat Directly Or To Prompt First*
+- *Add File Or Selection To Chat Context*
+- *Display Error In Every UI*
+- *Send Error To Chat To Fix*
+- *Fix Error Automatically In Chat*
+- *Open Any UI*
+- *Reconnect And Restart CDD*
+- *Update CDD*
+- *Put Guidance Panel On Chat Bar*
+- *Put Guidance Panel On Board*
+- *Put Guidance Panel On Story UI*
+- *Put Guidance Panel On File Explorer And Content Viewer*
+- *Put Guidance Panel On Story Explorer*
+- *Put Guidance Panel On KG App*
+- *Refactor Every Window Head Onto The Guidance Panel*
+- *Refactor Error Display And Fixes Into One Errors Package*
 - *Filter Other Practice Node Children To Items Linked To Parent UI Selected Node*
 - *Refactor File Explorer To Be Independent And Synchronized*
 - *Refactor Content Viewer To Be Independent And Synchronized*
@@ -562,7 +554,6 @@ section: body
 - *Display Node In Practice Explorer From Explorer Selection*
 - *Link To Other Nodes In Open Practice Explorer*
 - *Filter Node Children To Edges From Selected Node In Explorer UI*
-- *Sync Filters With Practice Explorer And Other Open UIs*
 - *Sync And Filter Across Stories UX And Clean Engineering Practice Views*
 - *Edit Stories Graph In Practice Explorer*
 - *Edit Story Map In Practice Explorer*
@@ -589,6 +580,10 @@ section: body
 - *Edit Descriptions And Increments On Story Map*
 - *Link Story To Its Acceptance Tests*
 - *Edit Scenario Files Through Story Model*
+- *Commit Work*
+- *Push Work*
+- *Push Session To Main*
+- *Pull Latest*
 
 ### Increment 3: Edit And Search Context Using Graph Tools <!-- id:in-aprj5y -->
 
@@ -683,7 +678,6 @@ section: body
 - *Announce CDD Tool Calls*
 - *Suggest Next Command*
 - *Write Handoff When Session Ends*
-- *Display Latest Session Handoff*
 - *Offer Correction Log Entry*
 - *Offer Decision Record*
 
@@ -716,8 +710,6 @@ section: body
 
 - *Save Edited File*
 - *Fix Graph Violations From Chat Bar*
-- *Count Session Violations From Live Graph*
-- *Count Fidelity Violations From Live Graph*
 - *Test Knowledge Graph Explorer On Session Files* (partly built: the Graph app opens on the session's folder and shows violations; no spec runs on a session's files)
 - *Display Drawio File As Diagram* (partly built: the Files app shows the draw.io editor; no Source tab, no red shape for a violation, and a pressed shape does not open its lines)
 

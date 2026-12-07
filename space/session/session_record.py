@@ -112,8 +112,8 @@ class PracticeFields:
 
 
 class SelectionFields:
-    """The session's guidance selection as session.json keeps it: the stages selected (none before anyone chose), and
-    the version every change raises."""
+    """The session's guidance selection as session.json keeps it: the stages selected (none before anyone chose), each
+    format chip as last pressed, and the version every change raises."""
 
     def __init__(self, raw: dict) -> None:
         self._raw = raw
@@ -126,6 +126,16 @@ class SelectionFields:
     @stages.setter
     def stages(self, chosen: list[str]) -> None:
         self._raw["stages"] = list(chosen)
+
+    @property
+    def chips(self) -> dict[str, bool]:
+        """Each format chip pressed on the chat bar, by its group's label, on or off as last pressed: a chip never
+        pressed reads from the formats its fidelities keep."""
+        return {str(label): bool(is_on) for label, is_on in (self._raw.get("chips") or {}).items()}
+
+    @chips.setter
+    def chips(self, pressed: dict[str, bool]) -> None:
+        self._raw["chips"] = dict(pressed)
 
     @property
     def version(self) -> int:

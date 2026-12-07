@@ -1147,15 +1147,31 @@ class PracticeNodes:  # id:cl-0gopbs
                 held.append(node)
 
     def node_at_path(self, path: str) -> Node | None:
-        """The practice's node at path (``Node.path``), matched exactly; none when no node is there, or when two are,
-        since two siblings of one local name are a fault ``duplicate_paths`` reports, never a choice to guess."""
-        held = self._by_path().get(path, [])
-        return held[0] if len(held) == 1 else None
+        """The practice's node at path (``Node.path``), matched exactly: the first held of those read from each file it
+        is written in, as ``node_with_identity`` answers; none when no node is there, or when two in one file are, since
+        two siblings of one local name are a fault ``duplicate_paths`` reports, never a choice to guess."""
+        held = self.nodes_at_path(path)
+        files = [node.source.file if node.source is not None else "" for node in held]
+        return held[0] if held and len(files) == len(set(files)) else None
+
+    def nodes_at_path(self, path: str) -> list[Node]:
+        """Every node of the practice at path, in the order they were held: one node as each file it is written in reads
+        it, such as a story on the story map and in its scenarios file; none for a path no node is at."""
+        return list(self._by_path().get(path, []))
 
     def duplicate_paths(self) -> dict[str, list[Node]]:
-        """Each path two or more of the practice's nodes are at, with those nodes in the order they were held: siblings
-        whose names have one kebab case, which nothing can tell apart by path."""
-        return {path: held for path, held in self._by_path().items() if len(held) > 1}
+        """Each path two or more of the practice's nodes read from one file are at, with those nodes in the order they
+        were held: siblings whose names have one kebab case, which nothing can tell apart by path. One node read from
+        two files is one node written twice, not a duplicate."""
+        found: dict[str, list[Node]] = {}
+        for path, held in self._by_path().items():
+            by_file: dict[str, list[Node]] = {}
+            for node in held:
+                by_file.setdefault(node.source.file if node.source is not None else "", []).append(node)
+            twins = [node for nodes in by_file.values() if len(nodes) > 1 for node in nodes]
+            if twins:
+                found[path] = twins
+        return found
 
     def _by_path(self) -> dict[str, list[Node]]:
         """The practice's nodes by path; a File node stands for a whole file, not a part of the model, so it has none."""

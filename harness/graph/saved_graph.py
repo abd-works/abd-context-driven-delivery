@@ -702,15 +702,6 @@ class PracticeChanges:
         return not (self.dropped_nodes or self.nodes or self.dropped_edges or self.edges or self.violations_by_node or self.root_facts is not None)
 
 
-def _parents_whose_edges_changed(before: list[Edge[str]], after: list[Edge[str]]) -> set[str]:
-    """The ids of the nodes whose edges leaving them, in order, are not the same after as before."""
-    leaving: dict[str, list[list[tuple]]] = {}
-    for side, edges in enumerate((before, after)):
-        for edge in edges:
-            leaving.setdefault(edge.parent, [[], []])[side].append((edge.key, edge.record))
-    return {parent for parent, (was, now) in leaving.items() if was != now}
-
-
 class RecordChanges:
     """How saved records, each by the key that tells it apart, changed between two builds: the keys gone, the records new
     or different, and the keys of those different."""

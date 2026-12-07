@@ -204,15 +204,6 @@ Requested (2026-11-06, as the Chat Bar does): a panel listing MCP host, Tools, K
 - Built: the board's server band shows a failure headline (`board-page-view.tsx`); the full health panel exists only on the chat bar (`server-health-view.tsx`).
 - Missing: a board panel listing MCP host, Tools, Kanban app and Graph app.
 
-### (S) Person --> Reconnect CDD Server From Board <!-- id:st-j17bi5 -->
-
-Requested (2026-11-06, as the Chat Bar does): the board retries `cdd` and reads the board again. Built today (checked 2026-11-10): the board reads itself again every 2 s while cdd is down (`board-page-view.tsx:22`) and the board server opens a new session on the next call after a restart (`cdd-connection.ts:125`). Missing: a Reconnect button.
-
-**Partly built** (checked 2026-12-06):
-
-- Built: the board reads itself again while cdd is down, and its server opens a new session after a restart.
-- Missing: a Reconnect button.
-
 ### (S) Person --> Reinstall CDD Tools From Board <!-- id:st-y7fs38 -->
 
 Requested (2026-11-06, as the Chat Bar does): the board runs the installer and says installing, installed or failed.
@@ -220,15 +211,6 @@ Requested (2026-11-06, as the Chat Bar does): the board runs the installer and s
 ### (S) Person --> [Update Board And CDD](../story_tests/move-work-forward-on-session-board/check-cdd-server-health-on-board/check_cdd_server_health_on_board_story.test.md#story-update-board-and-cdd) <!-- id:st-w9onzd -->
 
 Observed (2026-11-12): Update in the header installs the Kanban app again through its generated client (`App.install`, `app.install`): npm install and build in the board's folder, then the page loads the new build; a failed install says why and how to fix it (`AppNotStarted`). It no longer gets the latest commit or re-pins cdd; `scripts/install.py --update` does that.
-
-### (S) Person --> Reload Everything With One Button <!-- id:st-85tj0z -->
-
-Intended (`.sessions/_backlog/guard-work-and-recover-fast.md` "restart refresh -> one button reloads plugins mcp everything"): Update also reloads the Claude Code plugins and the cdd server, so one press brings every part to the new code. Built today (checked 2026-11-10): Update pulls the code, pins and restarts the cdd server, reinstalls the cdd-board plugin, rebuilds the page and restarts the board server (`board-update.ts:59-62`). Missing: reloading the plugins in open chats, and reinstalling skills, rules and commands.
-
-**Partly built** (checked 2026-12-06):
-
-- Built: Update pulls the code and restarts the cdd and board servers; the chat bar asks a chat to run `/reload-plugins`.
-- Missing: reloading plugins in every open chat and reinstalling skills, rules and commands from one button.
 
 ## (E) See Work On Session Board <!-- id:ep-my6vxg -->
 
@@ -324,14 +306,6 @@ Observed: Activate opens a dialog with what to do on leaving (commit, push, merg
 
 Observed: activating a ticket finds the branch and worktree its work is on when its session records none or a wrong one, says which branches could be its own rather than guess, leaves a branch named as another ticket to that ticket, and refuses to open onto a folder that is not its checkout (`Ticket.activate`; `space/repo/worktree.py`). Split from Activate Ticket on 2026-11-24.
 
-#### (S) Person --> [Switch Session](../story_tests/move-work-forward-on-session-board/steer-ticket-sessions/activate-and-move-ticket-sessions/activate_and_move_ticket_sessions_story.test.md#story-switch-session) <!-- id:st-vpdxzc -->
-
-Observed: a chat switches to the session it names (`sessions.switch`, `OpenSessions.switch` in `space/session/open_sessions.py`); a chat in a ticket's own worktree always works on that ticket's session, and a new chat started for a ticket first switches to it. A name no session has is refused, naming the sessions there are, unless the switch asks for a new session (`create=true`), which makes its folder and so its card on the board (exploratory-testing question gizmo-10, answered 2026-11-23). Scenarios moved from Activate Ticket on 2026-11-24.
-
-#### (S) Person --> [Restrict Actions To Active Session](../story_tests/move-work-forward-on-session-board/steer-ticket-sessions/activate-and-move-ticket-sessions/activate_and_move_ticket_sessions_story.test.md#story-restrict-actions-to-active-session) <!-- id:st-vgt4y8 -->
-
-Observed: with Active session only on, a ticket that is not the active session disables what sends commands to a chat; moving, activating and information stay open.
-
 #### (S) Person --> [Move Ticket](../story_tests/move-work-forward-on-session-board/steer-ticket-sessions/activate-and-move-ticket-sessions/activate_and_move_ticket_sessions_story.test.md#story-move-ticket) <!-- id:st-gouvj8 -->
 
 Observed: the arrows or a drag move a ticket one column on (`Ticket.move_next`) or back (`Ticket.move_previous`); out of Implementation it closes into Complete, and back out of Discovery it goes to the Backlog with its work.
@@ -355,10 +329,6 @@ Observed (requested 2026-11-09: deleting a branch only deletes the branch, and m
 #### (S) Person --> [Clear Done Worktrees](../story_tests/move-work-forward-on-session-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md#story-clear-done-worktrees) <!-- id:st-ypgwqd -->
 
 Built (2026-11-24, the person: clear away what was cleared by hand that day): `/clear-worktrees` calls `repo.clear_worktrees` (`Repo.clear_worktrees`, *WorktreeClearing* in `space/repo/worktree_clearing.py`), which removes each worktree whose work is all on main and holds nothing uncommitted, its branch kept; deletes each folder beside the main clone named as its worktrees are that git no longer lists, keeping a repository of its own; and deletes git's record of each worktree whose folder is gone, clearing read-only flags and taking the folder over when Windows refuses (*FolderDeletion*). It keeps the main clone, the worktree the call works in, every worktree whose branch has commits not on main, even when its session is closed, and every worktree holding work not committed, and answers each folder removed and kept with why. Test: `space/repo/worktree_clearing_heavy_spec.py`.
-
-#### (S) Person --> [Write Ticket Handoff](../story_tests/move-work-forward-on-session-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md#story-write-ticket-handoff) <!-- id:st-egqdrw -->
-
-Observed: Handoff fills the prompt with `/space-handoff-handoff-session`.
 
 #### (S) Board App --> [Display Latest Handoff](../story_tests/move-work-forward-on-session-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md#story-display-latest-handoff) <!-- id:st-oxjw2f -->
 
@@ -471,10 +441,6 @@ Observed: each fidelity on a tile shows Generate and Validate as ○ to do, … 
 ### (S) Person --> [Open Practice Tile](../story_tests/move-work-forward-on-session-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-open-practice-tile) <!-- id:st-5xs6bh -->
 
 Observed: a tile opens after a short hover, closes on leaving, and a press keeps it open.
-
-### (S) Person --> [Choose Ticket Practices](../story_tests/move-work-forward-on-session-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-choose-ticket-practices) <!-- id:st-d2ge8h -->
-
-Observed: `Ticket.enable_practice` saves the choice to the ticket's `session.json`.
 
 ### (S) Person --> [Send Next Fidelity Action](../story_tests/move-work-forward-on-session-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-send-next-fidelity-action) <!-- id:st-13qy4e -->
 
@@ -618,10 +584,6 @@ Intended (`.sessions/_backlog/show-board-quickly.md` cause 3): `session.json` is
 
 ### (E) Generate Fidelity Outputs On Board <!-- id:ep-e0yfxs -->
 
-#### (S) Person --> [Choose Action And Formats](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/generate_fidelity_outputs_on_board_story.test.md#story-choose-action-and-formats) <!-- id:st-j9yk4t -->
-
-Observed: the tile's action bar lists the actions and format chips, with the default format picked unless that output exists.
-
 #### (S) Person --> [Run Chosen Formats](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/generate_fidelity_outputs_on_board_story.test.md#story-run-chosen-formats) <!-- id:st-ggz5fz -->
 
 Observed: a tile's Run stays off on a render with nothing to render, with no chat, and on a locked ticket, and a stage's Run sends the formats picked so each fidelity writes the first it takes (`tile-client.spec.ts`; `choose_action_and_formats_story.test.py`, `run_chosen_formats_story.test.py`). Split from Choose Action And Formats on 2026-11-24.
@@ -637,10 +599,6 @@ Observed: Run sends `/actions-generate <fidelities> format=<formats>`, rendering
 #### (S) Person --> [Render Fidelity Format](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/generate_fidelity_outputs_on_board_story.test.md#story-render-fidelity-format) <!-- id:st-xl007a -->
 
 Observed: Render sends `/actions-render`.
-
-#### (S) Person --> [Send Tile Action To Chat](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/generate_fidelity_outputs_on_board_story.test.md#story-send-tile-action-to-chat) <!-- id:st-4s5ra2 -->
-
-Observed: Run sends `/actions-sketch`, `/actions-iterate` or `/actions-document` to the chosen chat.
 
 #### (S) Person --> Add Comment To Sent Command <!-- id:st-mdy0fb -->
 
@@ -663,10 +621,6 @@ Observed: Validate sends `/actions-validate`; a validate line counts as done onl
 #### (S) Claude Code --> [Save Validation Report](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate_fidelity_outputs_on_board_story.test.md#story-save-validation-report) <!-- id:st-jdzczx -->
 
 Observed: `Validate` saves `.sessions/<session>/validation-reports/<practice>-<fidelity>-<date>.md` and the graph it checked beside it in `.json`.
-
-#### (S) Board App --> [Display Violations Band](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate_fidelity_outputs_on_board_story.test.md#story-display-violations-band) <!-- id:st-udj91m -->
-
-Observed: the band shows the active ticket's violations, only when it has some, and sends them to satisfy.
 
 ### (E) Review Fidelity Outputs On Board <!-- id:ep-x9xck6 -->
 
@@ -694,10 +648,6 @@ Intended (`.sessions/_backlog/review-work-in-board-files.md` "session informatio
 
 ### (E) Integrate Practice Content Editor Apps On Board <!-- id:ep-pwdzfs -->
 
-#### (S) Person --> [Open Story UI On Ticket Scope](../story_tests/move-work-forward-on-session-board/integrate-practice-content-editor-apps-on-board/integrate_practice_content_editor_apps_on_board_story.test.md#story-open-story-ui-on-ticket-scope) <!-- id:st-cszqbp -->
-
-Requested (2026-11-06, "board --> story ui for ticket's scope"): the board opens the Story UI editor on the part of the story map the ticket covers, from its session folder. Also Intended (`.sessions/_backlog/integrate-practice-content-editor-apps.md` "view story map / ux design canvas for a session"). Requested (2026-11-12): a small editor widget on the ticket's Stories story-map row opens it.
-
 #### (S) Board App --> Show Agent's Ticket Changes On Board <!-- id:st-2q0sgu -->
 
 Requested (2026-11-12, non-functional, "like above but for kanban board"): the CDD Kanban, like the Story UI app, follows the cdd_architecture and lern_domain_driven patterns: its backend is the MCP-generated domain objects through the TypeScript adapter, not calls of its own. The repeatable behaviour: a change the agent makes through the tools shows on the board with no copy kept in the page, and a board whose cdd server is down says so.
@@ -706,15 +656,7 @@ Requested (2026-11-12, non-functional, "like above but for kanban board"): the C
 
 Observed (checked 2026-11-10; commit 23e3d037e): `GraphClient extends GraphClientGenerated` (`harness/graph/app/graph/GraphClient.ts:1-6`), with `GraphApi implements CddApi` as transport and the server mounting the generated `graphRoutes` (`server.ts:8,50`). Was: Requested (2026-11-06, non-functional): the Graph app reaches the CDD domain through the TypeScript language adapter generated by the cdd_architecture pattern, instead of its own calls.
 
-#### (S) Person --> [Invoke Story Explorer In Session Context](../story_tests/move-work-forward-on-session-board/integrate-practice-content-editor-apps-on-board/integrate_practice_content_editor_apps_on_board_story.test.md#story-invoke-story-explorer-in-session-context) <!-- id:st-mprdks -->
-
-Intended (`.sessions/_backlog/fully-integrated-app-flow.md` "view story map / ux design canvas for a session", requested on 2026-11-06): the board opens the browser story explorer on the ticket's story map, framed by its design canvas screens.
-
 # (E) Customize Board <!-- id:ep-2oi2yp -->
-
-## (E) ew <!-- id:ep-tbxf9g -->
-
-## (E) ew <!-- id:ep-5wq3eq -->
 
 # (E) Move Work Forward From Chat Bar <!-- id:ep-5nojoi -->
 
@@ -736,10 +678,6 @@ Observed: `ServerHealthBandView` draws ✓ connected, ⟳ reconnecting, ✕ disc
 
 Observed: the session card shows one line of icons, the MCP host and each app the health report names (Graph, Files, Kanban, Story UI), each icon's tip giving its name and state, the tool count in the MCP host's; above them the panel gives a headline saying what is wrong, only while something is; pressing the mark pins the card open.
 
-#### (S) Person --> [Reconnect CDD Server](../story_tests/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/check_cdd_server_and_apps_in_chat_bar_story.test.md#story-reconnect-cdd-server) <!-- id:st-t94skn -->
-
-Observed: Reconnect retries `cdd` up to three times (`RECONNECT_TRIES`), then reads the active session again.
-
 #### (S) Person --> [Create Git Repository First](../story_tests/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/check_cdd_server_and_apps_in_chat_bar_story.test.md#story-create-git-repository-first) <!-- id:st-2435nw -->
 
 Built (2026-11-18), not seen (the coordinator, relaying the person: "A git repository is required: remove every way to choose or work in a plain folder, and in a plain folder the chat bar asks to create the git repository first"): CDD works in a git repository. In a session whose project is no git repository, the chat bar's line holds only the folder's path, "is no git repository, and CDD works in one", a Create the git repository button, the health mark and the version badge: no stages, fidelities, actions, session card or lists. The press calls `repo.make_repository` (`Repo.make_repository`, `NewRepository.make_from_folder`): the folder's `.gitignore` takes what the CDD checkout ignores, then `git init -b main` and a first commit of the folder's own files with a README, leaving `.claude` and `.sessions` out; the bar is read again and draws the session. The repository list's Folder Only (No Repo) section and the `repos.open_folder` tool and `/open-folder` command, which opened a folder as it was, are gone. Tests: `harness/chat-ui/pane/hooks/chat-bar/make-repository.test.ts` (`claude plugin test`), `space/repo/new_repository_heavy_spec.py`.
@@ -750,69 +688,23 @@ Observed: Run install runs the installer and says installing, installed (open a 
 
 Built (2026-11-18), not seen (the person: "When the plugin starts in a chat, run the installer into that chat's folder if its .claude, skills and commands are missing"): when the board mod starts in a chat whose folder has no `.claude/skills` or no `.claude/commands`, it runs the same install Run install runs (`installWhenMissing`, `health/server-health-client.ts`), beside the board's first read, and the health panel says installing, installed or failed. `scripts/install.py --from-chat FOLDER` for a folder that is no CDD checkout now installs into `FOLDER/.claude`, where it had installed into the served checkout's own `.claude`. It refuses the home folder, a folder in the temporary folder and the desktop app's spare folders (exit 3, `NOT_A_PROJECT_EXIT`), so a chat started there never writes CDD's skills into `~/.claude` or a folder that is thrown away; at chat start the refusal shows nothing, and a pressed Run install shows why on the failure line. Observed (2026-11-18, a headless chat loading the worktree's mod): a chat in an empty folder that is no git repository got `.claude` with skills and commands; the same chat without the mod got none; a chat in a temporary folder got none. Tests: `harness/chat-ui/pane/hooks/health/install-on-start.test.ts` (`claude plugin test`), `scripts/install_spec.py`.
 
-#### (S) Person --> [Open App From Health Panel](../story_tests/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/check_cdd_server_and_apps_in_chat_bar_story.test.md#story-open-app-from-health-panel) <!-- id:st-m8m26n -->
-
-Observed: pressing the Kanban app or the Graph app on the server health panel opens it in the browser, and starts it first when it reads not running (requested 2026-11-10, "clicking on app in chat ui starts it if down, opens it if up"). The Kanban app starts as `/board` starts it (`startedBoard` in `board-server.ts`) and opens on this repository's board page; the Graph app starts with the repository's own `scripts/start_graph_web.py` and `scripts/start_graph_app.py` and opens where the second says it answers. A start that fails says why in a toast (`health/open-app-client.ts`). Its scenarios about the chat's session and lane, and about an app that did not open, became stories of their own on 2026-11-24.
-
-#### (S) Person --> [Open App On The Chat's Session And Lane](../story_tests/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/check_cdd_server_and_apps_in_chat_bar_story.test.md#story-open-app-on-the-chats-session-and-lane) <!-- id:st-fho440 -->
-
-Observed: an app opened from the chat bar names the checkout the chat works in, so a ticket's worktree is answered by the dev lane and the main checkout by the stable lane; the Kanban app opens with the chat's ticket selected and the Graph app on the chat's session path (`health/open-app-client.ts`). Split from Open App From Health Panel on 2026-11-24.
-
-**Partly built** (checked 2026-12-06):
-
-- Built: the app opens from the chat bar (`app-client.ts`).
-- Missing: opening it on the chat's own ticket, session and lane is not confirmed.
-
 #### (S) Chat Bar --> [Say Why App Did Not Open](../story_tests/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/check_cdd_server_and_apps_in_chat_bar_story.test.md#story-say-why-app-did-not-open) <!-- id:st-a49ic9 -->
 
 Observed: when the Graph app's start script fails, the chat has no browser pane, or the app's page does not load in the pane, nothing opens elsewhere and the Person is told why, naming the failing script and its log or in the pane's own words (`health/open-app-client.ts`). Split from Open App From Health Panel on 2026-11-24.
-
-#### (S) Person --> Restart Parts From Chat Bar <!-- id:st-lniapt -->
-
-Intended (`.sessions/_backlog/guard-work-and-recover-fast.md` "restart buttons not on panel"): the restart controls sit on the chat bar itself, not only inside the server health panel.
-
-**Partly built** (checked 2026-12-06):
-
-- Built: the chat bar restarts the cdd server.
-- Missing: restart buttons for the other parts, on the chat bar itself.
 
 ### (E) Keep CDD Version Current In Chat Bar <!-- id:ep-vebhdj -->
 
 The version badge, the next version a person sets, and the update the badge runs. Grouped on 2026-11-24 from Check CDD Server Health In Chat Bar; these stories have no scenarios yet.
 
-#### (S) Chat Bar --> Display CDD Version Badge <!-- id:st-89onkq -->
-
-Observed (requested 2026-11-14, "a small button with v.<major.minor> ... green current version; yellow behind minor; red behind major"): as the chat opens, `cdd-version.check` (`CddVersion.check`, `harness/release/cdd_version.py`) fetches origin main and answers the version the cdd server runs, read as major and minor from `pyproject.toml`, the version on origin main, and how the two stand; the badge at the end of the line shows `v0.1` green when current, yellow a minor version behind, red a major version behind, grey when origin main was never fetched, with the summary on hover (`health/cdd-version-view.tsx`). Specs: `harness/release/cdd_version_spec.py`.
-
 #### (S) Person --> Set Next CDD Version <!-- id:st-y6xbeh -->
 
 Observed (requested 2026-11-14, "/version --> enters the next version to repo config e.g. push", "dont version automatically"): `/version` (`cdd-version.set_next`, `CddVersion.set_next`) writes the next version into the `version` of the repository's `pyproject.toml`: the version given, such as `0.2` or `1.0.1`, or with none given the next minor version; text that is not a version is refused (*VersionNotValid*). Nothing raises the version by itself, so a person runs it when a change is a release, before pushing to main; the version badge in other chats turns yellow or red once that push reaches origin main. Specs: `harness/release/cdd_version_spec.py`.
 
-#### (S) Person --> Update CDD From Chat Bar <!-- id:st-2izi99 -->
-
-Observed (requested 2026-11-14, "click opens dialog update and reinstall? use above script if yes"): pressing the version badge asks to update and reinstall; Update and reinstall runs `/harness:installation:install-latest` in the chat (`updateToLatest`, `health/cdd-version-client.ts`), so the chat lists its seven steps and ticks each off as it finishes: pull origin main, stop every app, restart the cdd server, install every toolset, ping the server; once the command's turn ends the badge reads the version again; hovering the badge says updating…, up to date, or update failed, and a failure shows why on the failure line. The agent does the same with `/install-latest` (`Installer.install_latest`), which ticks off each step as `scripts/install.py` reports it.
-
 ## (E) See Work In Chat Bar <!-- id:ep-bz85zx -->
-
-### (S) Person --> Open Board From Chat <!-- id:st-64emf2 -->
-
-Observed: the `/board` command in `harness/chat-ui/pane/hooks/register.ts` opens the board, starting it when it is not running.
-
-### (S) Chat Bar --> [Display Stage Strip](../story_tests/move-work-forward-from-chat-bar/see-work-in-chat-bar/see_work_in_chat_bar_story.test.md#story-display-stage-strip) <!-- id:st-7pl5a2 -->
-
-Observed (read in `chat-bar-view.tsx` `LineView`, 2026-11-23): one line with the stage icons, a separator, the practice dots, the overlay and format chips, the action button, the files, handoff and debug buttons, then at the right the session name, the session buttons, the health mark and the version badge. A draw that throws shows "chat bar failed to draw" and why, in red, in place of the line (`register.ts`; plugin test `chat-bar-draw.test.ts`).
 
 ### (S) Chat Bar --> [Display Session Fidelity Dots](../story_tests/move-work-forward-from-chat-bar/see-work-in-chat-bar/see_work_in_chat_bar_story.test.md#story-display-session-fidelity-dots) <!-- id:st-f2icaw -->
 
 Observed (read in `PracticeDotView` and `PracticeDotClient`, 2026-11-23): one square per practice with a fidelity in the shown stages, in its practice's colour shaded by its least advanced fidelity, faint while the practice is turned off for the session, with the practice's violation count in red beside it while it is on; the practice's fidelities show above it on hover, each opening its help. Pressing the square turns the practice on or off for the session.
-
-### (S) Person --> Display Stage Fidelities <!-- id:st-29nv9y -->
-
-Observed: pressing a stage icon shows that stage's fidelities on the dots, tinted while it is not the stage in progress, and drops an action picked from the menu (`stage-client.ts` `selectStage`).
-
-### (S) Person --> [Display Session Card](../story_tests/move-work-forward-from-chat-bar/see-work-in-chat-bar/see_work_in_chat_bar_story.test.md#story-display-session-card) <!-- id:st-gy69qq -->
-
-Observed: the pointer on the session name shows the card, with each fidelity's name and state over its dot and its folder as a chip that opens its files; pressing the name pins the card open and ✕ closes it (`session-card-view.tsx`). The folder chip covers `.sessions/_backlog/bring-chat-bar-level-with-board.md` "Click a practice to get its file list".
 
 ### (S) Chat Bar --> [Show Active Session On Status Line](../story_tests/move-work-forward-from-chat-bar/see-work-in-chat-bar/see_work_in_chat_bar_story.test.md#story-show-active-session-on-status-line) <!-- id:st-55gqej -->
 
@@ -823,22 +715,6 @@ Observed (`register.ts` `showStatus` and its `PromptHint` hook, `chat-bar-client
 Inferred: the `prompt.compose` hook in `register.ts` adds the active session and its next guidance, and leaves the prompt unchanged with no active session. Intended (`.sessions/session-board/ticket-enhancements.md`): the prompt also names the file that holds the ticket's text (increment Maintain Tickets On Board).
 
 ## (E) Steer Sessions <!-- id:ep-6l46bc -->
-
-### (S) Person --> Create New Session <!-- id:st-ndhslm -->
-
-Observed: the ▾ beside the session name opens the session list, whose field names a new session that `ticket.create` creates (`session-client.ts` `createSession`). Requested (2026-11-06, as the CDD Kanban does): choose the session root.
-
-### (S) Person --> [Open Session](../story_tests/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md#story-open-session) <!-- id:st-oc0fxw -->
-
-Observed: picking a session from the list opens a dialog saying the active session is committed and pushed, with merge off, and that the new one opens on its own branch and worktree, then calls `board.activate` (`session-dialogs-view.tsx` `ActivateView`).
-
-### (S) Person --> Write Session Handoff <!-- id:st-i280ng -->
-
-Observed: the ⇥ handoff icon adds "Write a handoff for ticket <session> with /space-handoff-handoff-session." to the prompt (`chat-bar-client.ts` `runHandoff`).
-
-### (S) Chat Bar --> [Display Latest Session Handoff](../story_tests/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md#story-display-latest-session-handoff) <!-- id:st-zwt4jb -->
-
-Requested (2026-11-06, as the CDD Kanban does): the chat bar shows the active session's latest handoff.
 
 ### (S) Person --> [Show Backlog Items In Session List](../story_tests/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md#story-show-backlog-items-in-session-list) <!-- id:st-e6mc5a -->
 
@@ -856,34 +732,6 @@ Requested (2026-11-25, the person: "If a backlog ticket is started, that is iden
 ### (S) Person --> Close Session From Chat Bar <!-- id:st-guj8gt -->
 
 Observed: the ✕ icon opens a dialog saying the session's work is committed and pushed first when it has a branch, then Close session calls `ticket.close` (`session-dialogs-view.tsx` `CloseView`).
-
-### (S) Person --> Add Backlog Item From Chat Bar <!-- id:st-x2yb6n -->
-
-Requested (2026-11-10, "add feature to backlog widget in chat ui --> have add feature to backlog button and buttons for common repo actions eg push, pull, commit"), from `.sessions/_backlog/bring-chat-bar-level-with-board.md`: an Add to backlog button on the chat bar adds a feature to the backlog, as the board's Add Backlog Item does.
-
-### (S) Person --> [Debug A Failure From Chat Bar](../story_tests/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md#story-debug-a-failure-from-chat-bar) <!-- id:st-6a11df -->
-
-Requested (the person, 2026-11-15): a debug button right after handoff sends the agent to capture what went wrong as fully as it can, stack traces included, then asks for more detail and whether to fix the bug or request help; help emails jeff.anderson@abdworks.com, and a fix is made in a sub-agent and pushed to main, or sent as a pull request to the CDD repository where the person cannot push there. The chat bar's Fix buttons take the same fix. Built (2026-11-15): the 🐞 icon after ⇥ puts `/space-session-debug-session` in the prompt box (`Session.debug_session`); it writes `debug/debug-{time}.md` in the session's folder, asks with AskUserQuestion, opens the help email as a draft in the person's mail program for them to send, and checks `gh api repos/<owner>/<repo> --jq .permissions.push` before pushing or opening the pull request. Fix on a failure line starts it with `choice=fix` and the failure as its details; Fix on a board that did not answer adds it as a last step.
-
-## (E) Sync Session Work With Git From Chat Bar <!-- id:ep-14u1o0 -->
-
-The chat bar's buttons that commit the session's work, push its branch, merge it to main and pull the latest commits. Grouped on 2026-11-24 from Steer Sessions, which had grown to eleven stories.
-
-### (S) Person --> Commit Work From Chat Bar <!-- id:st-2y2d6c -->
-
-Requested (2026-11-10, "add feature to backlog widget in chat ui --> have add feature to backlog button and buttons for common repo actions eg push, pull, commit"): a Commit button commits the active session's changes (`WorkingTree.commit`, `repo.working_tree`, in `space/repo/repo.py`).
-
-### (S) Person --> [Push Work From Chat Bar](../space/repo/session_to_main_spec.py) <!-- id:st-m1j73g -->
-
-Observed (2026-11-14): the ⤴ icon, first of the session buttons, calls `repo.push_work` (`Repo.push_work`) for the folder the chat works in: the checkout commits its work on its branch and pushes the branch; nothing is merged. Was Requested (2026-11-10): a Push button pushes the active session's branch.
-
-### (S) Person --> [Push Session To Main From Chat Bar](../space/repo/session_to_main_heavy_spec.py) <!-- id:st-tckfoa -->
-
-Observed (2026-11-14): the ⇪ icon after ⤴, "push & merge to origin/main", asks "Push <session> and merge it to origin/main?", and yes calls `repo.push_to_main` (`Repo.push_to_main`) for the folder the chat works in, whichever repository holds it: the checkout commits its work on its branch and pushes the branch, the main clone merges that branch into the repository's default branch (`Branch.merge_into_default`; `Repo.default_branch` is the branch origin's HEAD names, else main or master), pushes it, and goes back to the branch it had. On main itself it commits and pushes main. The version is not raised; `/version` does that when the person chooses. `repo.merge_to_main` does the same without pushing, for an agent; the chat bar has no button for it (2026-11-14: "we only need the other button").
-
-### (S) Person --> Pull Latest From Chat Bar <!-- id:st-vnrsuk -->
-
-Requested (2026-11-10, "add feature to backlog widget in chat ui --> have add feature to backlog button and buttons for common repo actions eg push, pull, commit"): a Pull button pulls the latest commits into the active session's checkout (`Repo.pull` in `space/repo/repo.py`).
 
 ## (E) Guide Work Through Practices In Chat Bar <!-- id:ep-9y762x -->
 
@@ -925,10 +773,6 @@ Requested (2026-11-06, as the CDD Kanban does): the chat bar opens the same help
 
 What a session works with, chosen from the chat bar: its practices, its folders, and the pattern overlays its graph applies. Grouped on 2026-11-24 from Guide Work Through Practices In Chat Bar, which had grown to eleven stories.
 
-### (S) Person --> [Choose Session Practices](../story_tests/move-work-forward-from-chat-bar/choose-session-practices-and-overlays-in-chat-bar/choose_session_practices_and_overlays_in_chat_bar_story.test.md#story-choose-session-practices) <!-- id:st-l195sl -->
-
-Requested (2026-11-06, as the CDD Kanban does): the chat bar turns the active session's practices on and off through `ticket.enable_practice`. Observed (`session-card-view.tsx` `FidelityCellView`): on the session card, one button holds a fidelity's coloured square and its name, and its press turns that fidelity's practice off for the session, or on again, through `session.toggle_guidance`; picking a fidelity from the dots on the line is Select Fidelity. Intended (`.sessions/_backlog/bring-chat-bar-level-with-board.md` "Toggle practices on and off from the card"): the practices turn on and off from the expanded session card.
-
 ### (S) Person --> Choose Session Folders From Chat Bar <!-- id:st-0jdfil -->
 
 Requested (2026-11-10, "new session or session where folders aren't set on switch --> probably one dialog box, eg expand above chat bar"): when the chat bar creates a session that does not come from a backlog item, or switches to a session whose workpath and practice roots are not set, one dialog opens above the chat bar to choose the workpath and each practice's root, as the board's Choose Where A Backlog Item Works and Choose Session And Practice Roots do.
@@ -937,10 +781,6 @@ Requested (2026-11-10, "new session or session where folders aren't set on switc
 
 - Built: the server sets the workpath and practice roots (`session.set_up_roots`, `session.choose_workpath`); the chat bar reads the workpath.
 - Missing: a chat bar dialog to choose them.
-
-### (S:system) Ticket --> [List Available Patterns](../story_tests/move-work-forward-from-chat-bar/choose-session-practices-and-overlays-in-chat-bar/choose_session_practices_and_overlays_in_chat_bar_story.test.md#story-list-available-patterns) <!-- id:st-6few8s -->
-
-Requested (2026-11-11, "opens a list box for LERN, MERN eg all patterns we have ... set this list dynamically based on contents of folder"): a ticket's `overlay_choices` answers one choice per pattern, each with its icon and whether the session chose it. The patterns are every one registered from `cdd_guidance/patterns/`, where each subfolder whose module of the same name defines a pattern class registers itself (`PatternOverlays.names`), so a pattern folder added there is offered with no change to the chat bar.
 
 ### (S) Person --> [Choose Graph Overlays](../story_tests/move-work-forward-from-chat-bar/choose-session-practices-and-overlays-in-chat-bar/choose_session_practices_and_overlays_in_chat_bar_story.test.md#story-choose-graph-overlays) <!-- id:st-j4whq9 -->
 
@@ -954,25 +794,13 @@ Requested (2026-11-11, "adds a new icon to bar, pushing action and format", "ico
 
 ### (E) Generate Fidelity Outputs In Chat Bar <!-- id:ep-4vunvw -->
 
-#### (S) Person --> Select Fidelity <!-- id:st-k3je7g -->
-
-Observed: pressing a dot selects that fidelity, and the action button then shows its next action, such as ▶ generate for a fidelity still to do; selecting another drops an action picked for the one before, and nothing is sent to the chat (`fidelity-client.ts` `selectFidelity`).
-
 #### (S) Chat Bar --> Display Action Before Fidelity Dots <!-- id:st-kd4ljb -->
 
 Requested (2026-11-06, "reorder buttons; action then practices"): the action button and its picker come first on the line, then the practices' fidelity dots, so the person chooses what to do before choosing where.
 
-#### (S) Person --> Select Several Fidelities <!-- id:st-pt2lsb -->
-
-Observed (commit a585473e3; `fidelity-progress-client.ts` `selectFidelity`): a press on a fidelity, on the line or on the session card, adds it to or takes it out of the selection, and the action button runs one command on every selected fidelity. Requested on 2026-11-06 ("multi select").
-
 #### (S) Person --> Choose Action <!-- id:st-h5y3o5 -->
 
 Observed: the ▾ on the action button opens a list of generate, validate, review, iterate, sketch, render and document, with the fidelity's next one marked next; picking one puts it on the button in place of the next action (`action-button-view.tsx` `PickerView`).
-
-#### (S) Person --> Choose Format <!-- id:st-n8ernw -->
-
-Observed (commits a6ddef81c, 21a87f4a7; `chat-bar-view.tsx`, `format-choices-client.ts`): one chip per format group the fidelities offer sits just before the action button, as on a board ticket; a press turns it on or off, and the picked formats go into generate and render. Requested on 2026-11-06 ("add format multi select"). Intended (`.sessions/_backlog/bring-chat-bar-level-with-board.md` "Toggle formats on the card, as the format chips do on the bar"): the session card carries the same chips.
 
 #### (S) Person --> Generate Session Fidelity Output <!-- id:st-6xukk8 -->
 
@@ -982,10 +810,6 @@ Observed: pressing the button on generate puts the commands of `ticket.generate_
 
 Observed: `Generate` and `Session.fidelity_outputs` take the outputs the fidelity declares, with the session's `session.json` overrides, as on the CDD Kanban.
 
-#### (S) Person --> Fill Prompt With Fidelity Action <!-- id:st-mqzo6f -->
-
-Observed: pressing the button on validate, render, iterate, sketch or document puts `/actions-<action> <guidance>` in the prompt box for the person to send (`fidelity-client.ts` `runAction`).
-
 #### (S) Person --> [Apply Chosen Overlays To Fidelity Action](../story_tests/move-work-forward-from-chat-bar/generate-fidelity-outputs-in-chat-bar/generate_fidelity_outputs_in_chat_bar_story.test.md#story-apply-chosen-overlays-to-fidelity-action) <!-- id:st-r4a2ap -->
 
 Requested (2026-11-11, "doesnt result in LERN being passed in as a param? shouldnt it?"): the command the action button puts in the prompt names the session's chosen overlays in an `overlays=` word beside `format=` (`overlay-choices-client.ts` `overlayArgumentOf`); an action run with that word chooses those overlays on the session first (`WorkList.take`), and Generate adds each overlay's shared rules on top of the practices' rules (`Generate._overlay_rules`).
@@ -994,10 +818,6 @@ Requested (2026-11-11, "doesnt result in LERN being passed in as a param? should
 #### (S) Person --> List Session Files, View Session Files <!-- id:st-flc7od -->
 
 Moved (2026-11-15) to [Review Generated Work In File Viewer](#e-review-generated-work-in-file-viewer) as Open Stage Files From Chat Bar, Open Session Folder From Chat Bar and List Files The Link Names: the chat bar's files button and session name open the Files app beside the chat, no longer a tab per file in the chat bar.
-
-#### (S) Person --> Open Validation Report From Violation Count <!-- id:st-q1a46k -->
-
-Observed (chat-ui story map, View Fidelity Files): pressing a fidelity's red violation count opens its latest report, from `fidelity-progress.report`, in its own tab drawn as markdown. Intended (`.sessions/_backlog/bring-chat-bar-level-with-board.md` "open its validation report"): the session card opens a practice's report too.
 
 #### (S) Person --> Fix Violations From Chat Bar <!-- id:st-xnzyn2 -->
 
@@ -1009,18 +829,6 @@ Requested (2026-11-06, as the CDD Kanban does): the chat bar sends Fix and Fix a
 - Missing: Fix and Fix All buttons on the chat bar.
 
 ### (E) Integrate Practice Content Editor Apps In Chat Bar <!-- id:ep-9gilgf -->
-
-#### (S) Person --> Open Editor App From App Status Row <!-- id:st-04mcld -->
-
-Requested (2026-11-06, "chat band -> story UI side panel"; 2026-11-12, "same but for KG"; 2026-11-12, the CDD Kanban): the chat bar's app status row lists each editor app with its status; clicking one installs it when it is not installed, launches it when it is down, and opens it in the side panel. Examples: the Story UI editor, the Graph app, the CDD Kanban.
-
-#### (S) Person --> Open Stories File In Story UI Editor <!-- id:st-8dtsmy -->
-
-Requested (2026-11-12): the file viewer shows a story-map editor tile for every Stories file, which opens that file in the Story UI editor on the active session's story map.
-
-#### (S) Person --> [Invoke Claude Design Story Explorer From Chat Bar](../story_tests/move-work-forward-from-chat-bar/integrate-practice-content-editor-apps-in-chat-bar/integrate_practice_content_editor_apps_in_chat_bar_story.test.md#story-invoke-claude-design-story-explorer-from-chat-bar) <!-- id:st-ysi68n -->
-
-Intended (requested on 2026-11-06, as the CDD Kanban): the chat bar opens the Claude Design story explorer the design canvas draws today (`explorer.dc.html`) on the active session's story map and screens. Requested (2026-11-12, for now): the file viewer has a link that opens the design view attached to the session.
 
 #### (S) Person --> [Open UX Design In Claude Design](../story_tests/move-work-forward-from-chat-bar/integrate-practice-content-editor-apps-in-chat-bar/integrate_practice_content_editor_apps_in_chat_bar_story.test.md#story-open-ux-design-in-claude-design) <!-- id:st-wuslct -->
 
@@ -1181,7 +989,7 @@ Grouped on 2026-11-24 into four sub-epics, as splitting its stories into stories
 
 The agent writes each listed guidance's artifact at its fidelity, from the fidelity before it, and records the test tiers of the modules it writes tests for. Grouped on 2026-11-24 from Produce Formal Artifacts.
 
-#### (S) Agent --> [enG](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/generate-fidelity-artifacts/generate_fidelity_artifacts_story.test.md#story-generate-fidelity-artifact) <!-- id:st-jmvgla -->
+#### (S) Agent --> [Generate Fidelity Artifact](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/generate-fidelity-artifacts/generate_fidelity_artifacts_story.test.md#story-generate-fidelity-artifact) <!-- id:st-jmvgla -->
 
 Observed: `/generate` writes each listed guidance's artifact at its fidelity, such as a story map, a class model or acceptance tests, into the session workpath's `.context/` or code folder, then validates what it wrote (`actions/generate`).
 
@@ -1302,10 +1110,6 @@ Requested (2026-12-02, (group-members-by-concept-in-the-knowledge-graph, Discove
 ## (E) Deliver Work With Overlays <!-- id:ep-7vcaxr -->
 
 An overlay is guidance laid on top of the practices rather than a practice of its own. Today every overlay is a stack pattern under `cdd_guidance/patterns/`, such as lern_domain_driven, registered with `PatternOverlays` (`harness/graph/pattern_overlays.py`): it holds `practices/<practice>/` folders whose schema and rules the graph adds, and shared rules that Generate and Validate add on top of the practices' rules. The person asked on 2026-11-14 for overlays in general, such as a TDD overlay that adds one common test-first guideline to Clean Engineering `code`, Stories `acceptance_tests` and BDD `development`, at those fidelities only. Today that testing advice is spread over `cdd_guidance/practices/clean_engineering/rules/testing-approach.md` (the test shape ladder, not installed), `cdd_guidance/rules/test-timing.md`, `cdd_guidance/references/language-tools.md`, and red-green-refactor and boundary-stub rules restated in `bdd.md` and `stories.md` (session tdd-practice).
-
-### (S) Person --> [Select Pattern Overlays For Session](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/deliver_work_with_overlays_story.test.md#story-select-pattern-overlays-for-session) <!-- id:st-ty5z4s -->
-
-Observed: an action run with an `overlays=` word, such as `overlays=lern_domain_driven,mern_domain_driven`, chooses those overlays on the session first, and the session keeps them in its `session.json`; a word with nothing after it clears them (`guidance_actions.py` `GuidanceCommand.from_guidance`, `ticket.choose_overlays`). Requested (2026-11-14, "select pattern overlay(s) for session"): one or more overlays chosen for the session, whatever kind of overlay each is. The chat bar's + button is Choose Graph Overlays in Move Work Forward From Chat Bar.
 
 ### (S:system) CDD Server --> [Decorate Practice Fidelity With Overlay Guidance](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/deliver_work_with_overlays_story.test.md#story-decorate-practice-fidelity-with-overlay-guidance) <!-- id:st-ktwtb7 -->
 
@@ -1560,10 +1364,6 @@ Observed: `graph.set_overlays` applies the overlays, reloads the open folder, an
 
 Inferred: the app stores the applied overlays in browser storage and sends them with the next load (`App.tsx` `LAST_OVERLAYS`, `readSavedOverlays`).
 
-### (S) Person --> [Apply Pattern Overlays In Files App](../story_tests/review-generated-work-in-file-viewer/explore-graph-in-files-app/explore_graph_in_files_app_story.test.md#story-apply-pattern-overlays-in-files-app) <!-- id:st-kdfgq4 -->
-
-Brings in the graph's Apply Pattern Overlays: the graph view shows the overlays the session has chosen, the same choice as the chat bar's overlay chips (`ticket.choose_overlays`), with each overlay's nodes and rules in the tree.
-
 ## (E) Set Up Graph App <!-- id:ep-pg4nfq -->
 
 Retires (2026-11-15) into [Explore Graph In Files App](#e-explore-graph-in-files-app) once the Files app's graph view works.
@@ -1583,10 +1383,6 @@ Observed: calls, classes and blocks in the source fold and unfold in place, open
 ### (S) Graph App --> Show Load Steps While Loading <!-- id:st-0576v8 -->
 
 Observed: while a load runs the app polls `/cdd/progress` and shows the current step, elapsed time, a meter and a log of steps (`App.tsx`, `GraphView.tsx`, `graph/query-progress.ts`, `app.test.tsx` "should show each load step while the graph is loading").
-
-### (S) Person --> Copy Load Failure For Agent <!-- id:st-qccjuj -->
-
-Observed: a failed call shows the server's diagnosis and traceback instead of loading forever, with a Copy for AI button (`server.ts` `diagnosis`, `GraphView.tsx`, `app.test.tsx` "should show the backend traceback instead of loading forever").
 
 ### (S) Person --> Switch Display Theme <!-- id:st-zkcu8j -->
 
@@ -1762,16 +1558,6 @@ Replaces the board and chat bar driving other apps (2026-12-06): Follow Chat Bar
 
 ### (S) Person --> Sync And Filter Across Stories UX And Clean Engineering Practice Views <!-- id:st-8jpvy8 -->
 
-## (E) Filter Every Open Window <!-- id:ep-5ujz6t -->
-
-Filtering is a global function: one choice of fidelity, format and practice applies to every open window (2026-12-06).
-
-### (S) Person --> Filter Fidelity Format And Practice Across All UIs <!-- id:st-jbpppw -->
-
-Replaces the per-app filters (2026-12-06): Filter Files By Format In Files App, Toggle Practice In Files App, Keep Chat Bar Practices In Sync, Show Stages In Files App And Chat Bar, Filter Graph Like The File List, Filter Graph By Node Type And Connector In Files App, and the Graph App filters Filter By Practice, Filter By Node Type, Filter By Connector, Select All Or No Filter Choices.
-
-### (S) Person --> Sync Filters With Practice Explorer And Other Open UIs <!-- id:st-jlji3g -->
-
 ## (E) Comment On Any Window <!-- id:ep-znnker -->
 
 Comments are a global function: a comment goes on any node, edge or part of any open window and is sent to the chat (2026-12-06).
@@ -1898,6 +1684,198 @@ Observed: hovering a violating rule shows its violation messages (`GraphView.tsx
 
 Replaces Render Node With Its Kind Component (2026-12-06).
 
+# (E) Interact With Generated Content Using Guidance Panel <!-- id:ep-2gt7jx -->
+
+Every window opens with the same guidance panel at its head (`harness/guidance/panel`, *GuidancePanel*): the CDD Kanban, the Story UI, the File Explorer, the Content Viewer, the Knowledge Graph app and the Story Explorer, which works with the mockup canvas and later with the working site. It replaces the head each app draws for itself today (2026-12-07).
+
+The panel gathers the operations every window shared, each written once: choosing the session, filtering every open window by stage, fidelity, practice, pattern, format and rules, sending work to a chat, showing and fixing errors, and opening the other windows. A choice made in one window's panel updates what every open window shows (2026-12-07).
+
+## (E) Work In A Session <!-- id:ep-0adfku -->
+
+### (E) Choose And Hand Off Session <!-- id:ep-1de31w -->
+
+#### (S) Person --> Display Session Branch And Worktree <!-- id:st-kbhx71 -->
+
+Requested (2026-12-07, "displays session, branch, work tree"): the panel names the open session, its branch and its worktree, as the Files app's head does today (`abd-cdd-graph-fixes · graph-fixes · C:\dev\abd-cdd-graph-fixes`).
+
+Replaces [Display Session Card](../story_tests/move-work-forward-from-chat-bar/see-work-in-chat-bar/see_work_in_chat_bar_story.test.md#story-display-session-card); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+#### (S) Person --> Switch Session <!-- id:st-crkr41 -->
+
+Requested (2026-12-07, "change, select ... like the chat ui does").
+
+Replaces [Switch Session](../story_tests/move-work-forward-on-session-board/steer-ticket-sessions/activate-and-move-ticket-sessions/activate_and_move_ticket_sessions_story.test.md#story-switch-session), [Open Session](../story_tests/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md#story-open-session); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+#### (S) Person --> Create Session <!-- id:st-9yggeh -->
+
+Requested (2026-12-07, "create also like the chat ui does").
+
+Replaces Create New Session; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+#### (S) Person --> Add Ticket <!-- id:st-vzovsp -->
+
+Requested (2026-12-07, the chat bar's + Ticket).
+
+Replaces Add Backlog Item From Chat Bar; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+#### (S) Person --> Restrict Actions To Active Session <!-- id:st-d8lojb -->
+
+Requested (2026-12-07, the chat bar's Active session only).
+
+Replaces [Restrict Actions To Active Session](../story_tests/move-work-forward-on-session-board/steer-ticket-sessions/activate-and-move-ticket-sessions/activate_and_move_ticket_sessions_story.test.md#story-restrict-actions-to-active-session); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+#### (S) Person --> Hand Off Session <!-- id:st-8aizcr -->
+
+Replaces Write Session Handoff, [Display Latest Session Handoff](../story_tests/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md#story-display-latest-session-handoff), [Write Ticket Handoff](../story_tests/move-work-forward-on-session-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md#story-write-ticket-handoff); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (E) Sync Session Branch With Git <!-- id:ep-w5zbvt -->
+
+#### (S) Person --> Commit Work <!-- id:st-2y2d6c -->
+
+Requested (2026-11-10, "add feature to backlog widget in chat ui --> have add feature to backlog button and buttons for common repo actions eg push, pull, commit"): a Commit button commits the active session's changes (`WorkingTree.commit`, `repo.working_tree`, in `space/repo/repo.py`).
+
+#### (S) Person --> [Push Work](../space/repo/session_to_main_spec.py) <!-- id:st-m1j73g -->
+
+Observed (2026-11-14): the ⤴ icon, first of the session buttons, calls `repo.push_work` (`Repo.push_work`) for the folder the chat works in: the checkout commits its work on its branch and pushes the branch; nothing is merged. Was Requested (2026-11-10): a Push button pushes the active session's branch.
+
+#### (S) Person --> [Push Session To Main](../space/repo/session_to_main_heavy_spec.py) <!-- id:st-tckfoa -->
+
+Observed (2026-11-14): the ⇪ icon after ⤴, "push & merge to origin/main", asks "Push <session> and merge it to origin/main?", and yes calls `repo.push_to_main` (`Repo.push_to_main`) for the folder the chat works in, whichever repository holds it: the checkout commits its work on its branch and pushes the branch, the main clone merges that branch into the repository's default branch (`Branch.merge_into_default`; `Repo.default_branch` is the branch origin's HEAD names, else main or master), pushes it, and goes back to the branch it had. On main itself it commits and pushes main. The version is not raised; `/version` does that when the person chooses. `repo.merge_to_main` does the same without pushing, for an agent; the chat bar has no button for it (2026-11-14: "we only need the other button").
+
+#### (S) Person --> Pull Latest <!-- id:st-vnrsuk -->
+
+Requested (2026-11-10, "add feature to backlog widget in chat ui --> have add feature to backlog button and buttons for common repo actions eg push, pull, commit"): a Pull button pulls the latest commits into the active session's checkout (`Repo.pull` in `space/repo/repo.py`).
+
+## (E) Filter All UIs By Stage And Fidelity <!-- id:ep-iobxnl -->
+
+### (S) Person --> Toggle Stages <!-- id:st-d34dn6 -->
+
+Requested (2026-12-07, "toggle stages (select multiple if desired)"): one stage or several at once.
+
+Replaces [Display Stage Strip](../story_tests/move-work-forward-from-chat-bar/see-work-in-chat-bar/see_work_in_chat_bar_story.test.md#story-display-stage-strip), Display Stage Fidelities; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Toggle Fidelities <!-- id:st-1s9xac -->
+
+Replaces Select Fidelity, Select Several Fidelities; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Show Only Chosen Stages And Fidelities In Every Open UI <!-- id:st-jbpppw -->
+
+Replaces the per-app filters (2026-12-06): Filter Files By Format In Files App, Toggle Practice In Files App, Keep Chat Bar Practices In Sync, Show Stages In Files App And Chat Bar, Filter Graph Like The File List, Filter Graph By Node Type And Connector In Files App, and the Graph App filters Filter By Practice, Filter By Node Type, Filter By Connector, Select All Or No Filter Choices.
+
+## (E) Filter All UIs By Practice And Pattern <!-- id:ep-rsz74j -->
+
+### (S) Person --> Toggle Practices And Patterns <!-- id:st-q7jdsi -->
+
+Requested (2026-12-07, "toggle practices ... but patterns need to be included"): the patterns, such as LERN and MERN, toggle beside the practices.
+
+Replaces [Choose Session Practices](../story_tests/move-work-forward-from-chat-bar/choose-session-practices-and-overlays-in-chat-bar/choose_session_practices_and_overlays_in_chat_bar_story.test.md#story-choose-session-practices), [List Available Patterns](../story_tests/move-work-forward-from-chat-bar/choose-session-practices-and-overlays-in-chat-bar/choose_session_practices_and_overlays_in_chat_bar_story.test.md#story-list-available-patterns), [Choose Ticket Practices](../story_tests/move-work-forward-on-session-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-choose-ticket-practices), [Select Pattern Overlays For Session](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/deliver_work_with_overlays_story.test.md#story-select-pattern-overlays-for-session), [Apply Pattern Overlays In Files App](../story_tests/review-generated-work-in-file-viewer/explore-graph-in-files-app/explore_graph_in_files_app_story.test.md#story-apply-pattern-overlays-in-files-app), Select Guidance On The Session; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Show Only Chosen Practices And Patterns In Every Open UI <!-- id:st-jlji3g -->
+
+## (E) Filter All UIs By Format <!-- id:ep-oznw0w -->
+
+### (S) Person --> Toggle Formats <!-- id:st-5f55wl -->
+
+Requested (2026-12-07, "toggle formats (only multiple allowed for file explorer)"): the File Explorer takes several formats at once; every other window takes one.
+
+Replaces Choose Format, [Choose Action And Formats](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/generate_fidelity_outputs_on_board_story.test.md#story-choose-action-and-formats), Pick Whiteboard Format Chip; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Chat Bar --> [Keep Chosen Formats Across Actions](../story_tests/connect-sessions-across-channels-and-apps/connect-chat-bar-board-and-story-ui/connect_chat_bar_board_and_story_ui_story.test.md#story-keep-chosen-formats-across-actions-in-a-fidelity) <!-- id:st-bfap0z -->
+
+Requested (2026-11-06, "have format saved across actions in fidelity"): the formats picked for a fidelity stay picked when the person switches between generate, render, sketch, iterate, document and fix, so each action writes the same formats without picking them again. Built (2026-11-23): the formats picked for a fidelity are saved on its session (`guidance_selection.py` `select`), and the chat bar and the board show those same chips for every action (`format-choices-client.ts`). Generate, iterate, sketch, render and document each take them (`@on_stage(..., TAKES_FORMATS)`), so every one of their commands names the same `format=` (`GuidanceSelection.commands_on`; `session_spec.py` "should name the same chosen formats for sketch, iterate and document as for generate", `action_catalogue_spec.py`). Fix is not an action on a fidelity's stage, so it has no command of its own to name formats in; validate reads the files in the formats they already have.
+
+### (S) Person --> Show Only Chosen Formats In Every Open UI <!-- id:st-oibygu -->
+
+## (E) Filter All UIs By Rules And Violations <!-- id:ep-wl18a7 -->
+
+### (S) Person --> Toggle Rules And Violations <!-- id:st-tkc42h -->
+
+Requested (2026-12-07, "display rules and violations toggle"): the Files app's Rules and Cross-file switches, in every window.
+
+Replaces Browse Files Without Reading Rules, [Filter Callouts Like The Graph](../story_tests/review-generated-work-in-file-viewer/switch-files-app-between-files-and-graph/switch_files_app_between_files_and_graph_story.test.md#story-filter-callouts-like-the-graph); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Count Violations <!-- id:st-e3hwhy -->
+
+Replaces [Count Session Violations From Live Graph](../story_tests/review-generated-work-in-file-viewer/review-graph-violations-in-files-app/review_graph_violations_in_files_app_story.test.md#story-count-session-violations-from-live-graph), [Count Fidelity Violations From Live Graph](../story_tests/review-generated-work-in-file-viewer/review-graph-violations-in-files-app/review_graph_violations_in_files_app_story.test.md#story-count-fidelity-violations-from-live-graph), [Display Violations Band](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate_fidelity_outputs_on_board_story.test.md#story-display-violations-band); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Open Violations Window <!-- id:st-cofljw -->
+
+Requested (2026-12-07, "show violations pane"): opens the violations window of Review Violations In A Violations Window.
+
+Replaces Open Validation Report From Violation Count; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+## (E) Send Work To Chat <!-- id:ep-29b475 -->
+
+### (S) Person --> Choose Chat For Messages <!-- id:st-2d2qma -->
+
+Requested (2026-12-07, the chat bar's Chat picker): the chat every message, fix and comment from any window goes to.
+
+### (S) Person --> Send To Chat Directly Or To Prompt First <!-- id:st-3gy38y -->
+
+Requested (2026-12-07, "send chat messages to user first (same as toggle fixes)"): with Send fixes directly off, every message a window sends to the chat, a fix or not, waits in the chat's prompt for the person to edit and send; on, it is sent. Today the switch is the repository's one setting in the Files app's head and the CDD Kanban's, and covers fixes and comments only (`space/session/fix_sending.py` *FixSending*).
+
+Replaces Fill Prompt With Fidelity Action, [Send Tile Action To Chat](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/generate_fidelity_outputs_on_board_story.test.md#story-send-tile-action-to-chat); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> [Add File Or Selection To Chat Context](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-add-file-or-selection-to-chat-context) <!-- id:st-a2t9nc -->
+
+Requested (2026-11-15, "on right click of file we also need an add to context option; same with selected text in file viewer; adds to chat context like Claude functionality does in file viewer"). Intended: Add to context, in the right-click menu of a file in the file bar and, beside Add comment, of lines selected in the source view, attaches the file by its path from the session's root, or the path, line range and selected text, to the chat that opened the Files app. As Claude's own file viewer does, it goes with the chat's next prompt rather than being sent on its own. One mechanic, so a file and a selection are two scenarios of this story.
+
+Built (2026-11-15): Add to context on a file's or folder's right-click menu in the file bar, and beside Add comment on the source view's right-click menu for selected lines, calls `session.add_to_chat_context` (`Session.add_to_chat_context`), which queues a fill for the chat that opened the Files app: `@path ` for a whole file, the path, the range and each line quoted (`Range.context`) for a selection. A chat not connected refuses it, and the page says so in a toast.
+
+## (E) Show And Fix Errors <!-- id:ep-y9v1xg -->
+
+### (S) Person --> Display Error In Every UI <!-- id:st-7rzwkn -->
+
+Requested (2026-12-07, "common logic for error display and fix / send to chat / chat auto fixes (sub package / errors)"): an error in any window shows the same way, with Fix and Send to chat, and is fixed by the chat on its own when Send fixes directly is on.
+
+Replaces Copy Load Failure For Agent; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Send Error To Chat To Fix <!-- id:st-by0q4d -->
+
+Replaces [Send Failure To Be Fixed](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/send_failure_to_be_fixed_story.test.md#story-send-failure-to-be-fixed), [Debug A Failure From Chat Bar](../story_tests/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md#story-debug-a-failure-from-chat-bar), Report Refused Story Map Edit To Chat; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Fix Error Automatically In Chat <!-- id:st-1k69ap -->
+
+## (E) Open UIs And Keep CDD Running <!-- id:ep-ro75kt -->
+
+### (S) Person --> Open Any UI <!-- id:st-xake0c -->
+
+Requested (2026-12-07, "displays all UIs"): the panel offers every window, as the chat bar's Graph button and the Files app's practice buttons do.
+
+Replaces Open Board From Chat, [Open App From Health Panel](../story_tests/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/check_cdd_server_and_apps_in_chat_bar_story.test.md#story-open-app-from-health-panel), Open Editor App From App Status Row, [Open App On The Chat's Session And Lane](../story_tests/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/check_cdd_server_and_apps_in_chat_bar_story.test.md#story-open-app-on-the-chats-session-and-lane), [Open Story UI On Ticket Scope](../story_tests/move-work-forward-on-session-board/integrate-practice-content-editor-apps-on-board/integrate_practice_content_editor_apps_on_board_story.test.md#story-open-story-ui-on-ticket-scope), Open Stories File In Story UI Editor, [Invoke Story Explorer In Session Context](../story_tests/move-work-forward-on-session-board/integrate-practice-content-editor-apps-on-board/integrate_practice_content_editor_apps_on_board_story.test.md#story-invoke-story-explorer-in-session-context), [Invoke Claude Design Story Explorer From Chat Bar](../story_tests/move-work-forward-from-chat-bar/integrate-practice-content-editor-apps-in-chat-bar/integrate_practice_content_editor_apps_in_chat_bar_story.test.md#story-invoke-claude-design-story-explorer-from-chat-bar); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Reconnect And Restart CDD <!-- id:st-0hf137 -->
+
+Replaces [Reconnect CDD Server](../story_tests/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/check_cdd_server_and_apps_in_chat_bar_story.test.md#story-reconnect-cdd-server), Restart Parts From Chat Bar, Reconnect CDD Server From Board, Reload Everything With One Button; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Update CDD <!-- id:st-tds4sm -->
+
+Requested (2026-12-07, the chat bar's Update).
+
+Replaces Update CDD From Chat Bar, Display CDD Version Badge; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+## (E) Put Guidance Panel On Every UI <!-- id:ep-rfxd6k -->
+
+### (S) Person --> Put Guidance Panel On Chat Bar <!-- id:st-1pvot6 -->
+
+### (S) Person --> Put Guidance Panel On Board <!-- id:st-2wfd2y -->
+
+### (S) Person --> Put Guidance Panel On Story UI <!-- id:st-69aidr -->
+
+### (S) Person --> Put Guidance Panel On File Explorer And Content Viewer <!-- id:st-tuh0gz -->
+
+### (S) Person --> Put Guidance Panel On Story Explorer <!-- id:st-scxj3m -->
+
+### (S) Person --> Put Guidance Panel On KG App <!-- id:st-nxvkpv -->
+
+### (S:technical) Guidance Panel --> Refactor Every Window Head Onto The Guidance Panel <!-- id:st-x9vkcn -->
+
+Requested (2026-12-07, "a reskin and integration of board/story UI, file explorer top panels; applicable to ALL UIs"): the CDD Kanban, the Story UI, the File Explorer and the Story Explorer draw their heads through *GuidancePanel* (`harness/guidance/panel`), its components shaped like the generated type-safe classes over the Python they call (cdd-architecture pattern), in the same package folders.
+
+### (S:technical) Guidance Panel --> Refactor Error Display And Fixes Into One Errors Package <!-- id:st-utuhrk -->
+
+Requested (2026-12-07, "common logic for error display and fix / send to chat / chat auto fixes (sub package / errors)"): one package of the guidance panel shows an error, sends its fix and lets the chat fix it on its own, for every window.
+
 # (E) Review Generated Work In File Windows <!-- id:ep-cetvsv -->
 
 The file viewer is the Files app (`harness/files_app/`): a page of its own, opened beside the chat, where a person reads, filters and comments on the files a session generated, and, once its graph view is built, works the session's graph on those same files. Moved back (2026-11-15) from the Files app's own map, where release-2 had gathered every story about viewing a session's files on 2026-11-14 (commit 5aa8569f3); the person: "move the file viewer stories back to the main map under its own epic". Scenarios: [review_files_in_files_app_story.test.md](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md). Evidence words as there: **Observed** walked in the browser pane on 2026-11-14, **Built** in code and specs but not walked, **Intended** asked for and not done yet. The board's Review Files In Viewer sub-epic moved here on 2026-11-15; on 2026-11-21 (design proposal 24) the board's own files panel and its UI spec were removed, and the board opens the Files app instead.
@@ -1965,22 +1943,6 @@ Requested (2026-11-26): an All files button before the file bar's ▤ and Δ sco
 
 Requested (the person, 2026-12-02, from the pml-web chat): "we should only open top level folders by default - and remember open and closed state of folders when changing the filter"; "when you open a folder reveal its immediate children not the whole tree expanded". Built (2026-12-02): the file bar keeps each folder the person opened or closed, by every path its row stands for, and opens only the top folders of a folder it was never given (`file-bar.ts` *FileBar* `isOpen`, `toggleFolder`, `openFolders`).
 
-### (S) Person --> Select Guidance On The Session <!-- id:st-lnnmas -->
-
-Built (2026-11-15): the stages, practices and format groups selected are one guidance selection the session holds (`Session.guidance_selection`, `toggle_guidance`, and the waiting read `guidance_selection_after`), with a version every change raises. Changed (2026-11-21, design proposal 14): a press names one stage, practice, or format group (`session.toggle_guidance`) and the session works out the selection, applying the ticket's stage first while nobody chose stages; the selection writes each action's command (`commands`), with the formats chosen. The chat bar and the Files app each follow it with one waiting read and draw a press at once; a practice's dot is the practice on or off for the session, all its fidelities of the stages selected. The chat's own selection, stage list, chip cache and refresh messages are gone. Requested (the person, 2026-11-15): "the CDD session object should already have this; it needs to follow the domain model: session.updateGuidanceSelection({stage, practice, format}) ... subscriber.notify()".
-
-## (E) Send Files And Failures To Chat <!-- id:ep-ln2foq -->
-
-### (S) Person --> [Add File Or Selection To Chat Context](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-add-file-or-selection-to-chat-context) <!-- id:st-a2t9nc -->
-
-Requested (2026-11-15, "on right click of file we also need an add to context option; same with selected text in file viewer; adds to chat context like Claude functionality does in file viewer"). Intended: Add to context, in the right-click menu of a file in the file bar and, beside Add comment, of lines selected in the source view, attaches the file by its path from the session's root, or the path, line range and selected text, to the chat that opened the Files app. As Claude's own file viewer does, it goes with the chat's next prompt rather than being sent on its own. One mechanic, so a file and a selection are two scenarios of this story.
-
-Built (2026-11-15): Add to context on a file's or folder's right-click menu in the file bar, and beside Add comment on the source view's right-click menu for selected lines, calls `session.add_to_chat_context` (`Session.add_to_chat_context`), which queues a fill for the chat that opened the Files app: `@path ` for a whole file, the path, the range and each line quoted (`Range.context`) for a selection. A chat not connected refuses it, and the page says so in a toast.
-
-### (S) Person --> [Send Failure To Be Fixed](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/send_failure_to_be_fixed_story.test.md#story-send-failure-to-be-fixed) <!-- id:st-vbvba7 -->
-
-Requested (2026-11-20, "error in display or rendering / generation action or session roots --> fix button with most common causes listed to send to ai to fix"). Built (2026-11-20): a failure the Files app shows stays in its failure band with a Fix button; Fix lists the most common causes of that kind of failure, which Python holds (`tools/error_display/failure.py` *FailureKinds*), and sends the failure with those causes to the chat that opened the page (`FailureFixes`). The board's fidelity outputs do not raise these failures yet.
-
 ## (E) Count And Fix Violations From Chat Bar And Board <!-- id:ep-yworcu -->
 
 [Scenarios](../story_tests/review-generated-work-in-file-viewer/review-graph-violations-in-files-app/review_graph_violations_in_files_app_story.test.md). These take in the board's and the chat bar's Read Graph Violations sub-epics (2026-11-06): a violation is read from the session's live graph wherever it shows, and fixed from where it is read.
@@ -1988,14 +1950,6 @@ Requested (2026-11-20, "error in display or rendering / generation action or ses
 ### (S) Person --> [Fix Graph Violations From Chat Bar](../story_tests/review-generated-work-in-file-viewer/review-graph-violations-in-files-app/review_graph_violations_in_files_app_story.test.md#story-fix-graph-violations-from-chat-bar) <!-- id:st-1uq958 -->
 
 Requested (2026-11-06, "board and chat ... fix"): Fix in the action picker sends the Fix action for the selected fidelities, every violation the live graph holds for them by default.
-
-### (S) Chat Bar --> [Count Session Violations From Live Graph](../story_tests/review-generated-work-in-file-viewer/review-graph-violations-in-files-app/review_graph_violations_in_files_app_story.test.md#story-count-session-violations-from-live-graph) <!-- id:st-5v0tnu -->
-
-Requested (2026-11-06, "default is to have a graph and just read the violations"; "board and chat generate"): each fidelity dot's red count comes from the session's live graph, not from the last validation report, so a generate, or a file read again in the Files app, updates the dots. Takes in Read Session Violations From Latest Graph and Generate And Judge Fidelity From Chat Bar.
-
-### (S) Board App --> [Count Fidelity Violations From Live Graph](../story_tests/review-generated-work-in-file-viewer/review-graph-violations-in-files-app/review_graph_violations_in_files_app_story.test.md#story-count-fidelity-violations-from-live-graph) <!-- id:st-m4i78v -->
-
-Requested (2026-11-06, "default is to have a graph and just read the violations"; "board and chat generate"): a tile's violation count comes from the session's live graph, not from the last validation report. Also Intended (`.sessions/_backlog/fully-integrated-app-flow.md` "better graph integration - load up front on session open, show all violations as a result of graph, no need for explicit run"). Takes in Read Fidelity Violations From Latest Graph and Generate And Judge Fidelity From Board.
 
 ## (E) Align Formats In Files App <!-- id:ep-m78fhk -->
 
@@ -2022,10 +1976,6 @@ The chat bar, the CDD Kanban, the Story UI editor and the knowledge graph work o
 ### (S) Person --> [Open Board Side Panel From Chat Bar](../story_tests/connect-sessions-across-channels-and-apps/connect-chat-bar-board-and-story-ui/connect_chat_bar_board_and_story_ui_story.test.md#story-open-board-side-panel-from-chat-bar) <!-- id:st-ah8pgo -->
 
 Requested (2026-11-06, "chat band -> board side panel"): the chat bar opens the active ticket's board card and tiles in a side panel beside the chat.
-
-### (S) Chat Bar --> [Keep Chosen Formats Across Actions In A Fidelity](../story_tests/connect-sessions-across-channels-and-apps/connect-chat-bar-board-and-story-ui/connect_chat_bar_board_and_story_ui_story.test.md#story-keep-chosen-formats-across-actions-in-a-fidelity) <!-- id:st-bfap0z -->
-
-Requested (2026-11-06, "have format saved across actions in fidelity"): the formats picked for a fidelity stay picked when the person switches between generate, render, sketch, iterate, document and fix, so each action writes the same formats without picking them again. Built (2026-11-23): the formats picked for a fidelity are saved on its session (`guidance_selection.py` `select`), and the chat bar and the board show those same chips for every action (`format-choices-client.ts`). Generate, iterate, sketch, render and document each take them (`@on_stage(..., TAKES_FORMATS)`), so every one of their commands names the same `format=` (`GuidanceSelection.commands_on`; `session_spec.py` "should name the same chosen formats for sketch, iterate and document as for generate", `action_catalogue_spec.py`). Fix is not an action on a fidelity's stage, so it has no command of its own to name formats in; validate reads the files in the formats they already have.
 
 ### (S) Person --> [Start Ticket Session From Increment](../story_tests/connect-sessions-across-channels-and-apps/connect-chat-bar-board-and-story-ui/connect_chat_bar_board_and_story_ui_story.test.md#story-start-ticket-session-from-increment) <!-- id:st-88yyw0 -->
 
@@ -2112,10 +2062,6 @@ Built (2026-11-19): a markdown, HTML, SVG or JSON file opens rendered as the pag
 ### (S) Person --> [Lay Out Lines In Source View](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-lay-out-lines-in-source-view) <!-- id:st-aalcem -->
 
 Built: the source view scrolls a long line sideways or wraps it, in Cursor's default colours with an orange cursor. Split from View File In Source View on 2026-11-24.
-
-### (S) Person --> Browse Files Without Reading Rules <!-- id:st-7aa4oe -->
-
-Built (2026-11-15): Rules and Cross-file toggles at the top of the Files app, both off by default. With Rules on, `Session.file(rules=True)` reads the open file into the session's live graph when it changed (about 1.5 s) and answers its folds and broken rules, with the last validate's saved findings beside them, as the Graph app's source view shows them; Cross-file has the graph hold the whole working copy first (`Graph.hold_whole`). Fixed (2026-11-15): the two toggles are independent; Rules reads the file alone (`SessionGraph.alone`, a *DocumentGraph*, about 0.8 s), Cross-file adds only what the whole working copy finds. The person: "when loading files don't use cross file unless cross file is toggled, and vice versa". Requested (the person, 2026-11-15): "I don't see code folding in here I don't see any of the violations", then "toggle at top and have it off by default; for rules; same with cross file that way we don't incur a performance penalty when we just want to browse files".
 
 ### (S) Person --> [Save Edited File](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-save-edited-file) <!-- id:st-t4zgvp -->
 
@@ -2209,10 +2155,6 @@ Built (2026-11-16): the file view shows the rules a story test breaks: a When in
 
 - Built: the same callouts beside content.
 - Missing: stories and classes shown in them is not confirmed.
-
-### (S) Files App --> [Filter Callouts Like The Graph](../story_tests/review-generated-work-in-file-viewer/switch-files-app-between-files-and-graph/switch_files_app_between_files_and_graph_story.test.md#story-filter-callouts-like-the-graph) <!-- id:st-fszg88 -->
-
-Requested (2026-11-20, "callout filtering should be done exactly the same way knowledge graph filtering is done"). Built (2026-11-20): the session answers only the callouts the file view's filters show: the files listed for the stages, practices and formats chosen, and the graph view's node filter, decided in Python by the graph's own filter (`space/session/files/file_view_filter.py` *FileViewFilter*); the page sends its filters with `session.file` and draws what comes back.
 
 ### (S) Files App --> [Filter Step Callouts By Node Filter](../story_tests/review-generated-work-in-file-viewer/switch-files-app-between-files-and-graph/switch_files_app_between_files_and_graph_story.test.md#story-filter-step-callouts-by-node-filter) <!-- id:st-gkfpsy -->
 
@@ -2378,10 +2320,6 @@ This epic is the app's own story map, `C:/dev/story-ui/.context/story-map.md`; i
 
 **Acceptance criteria:**
 - Requested on 2026-11-06: the Story UI editor opens a CDD session's `story-map.md`, edits it and saves it back, and its tests run against that map; each gap a test finds becomes an Intended story here, fixed before the board or chat bar invokes the app.
-
-### (S) Story UI --> Report Refused Story Map Edit To Chat <!-- id:st-uwxqhc -->
-
-Built (graph-fixes, 2026-12-06): a Story UI save the cdd server refuses goes to the chat that opened the page, naming the call the page made and what it sent, so the chat can fix the cause and make the call again (commit 8da86b245, `story-map-views.tsx`). A story map edit refused because its file does not read it back names the first node that reads back otherwise and what the edit holds there (commit 1379af796, `opened_story_map.py`). The dropped node stays where the person dropped it, marked unsaved, until the map shows it there or the person dismisses the failure.
 
 ### (S:system) Session Graph --> Read Saved Story Map From Current Graph <!-- id:st-6o3lia -->
 
@@ -3074,15 +3012,6 @@ Requested: a whiteboard file in a fidelity's outputs is read into the knowledge 
 ## (E) Choose Whiteboard Format In Channels <!-- id:ep-zwb7b6 -->
 
 Requested (2026-11-15, "add claude whiteboard as a channel"): the whiteboard format is picked and run like any other format.
-
-### (S) Person --> Pick Whiteboard Format Chip <!-- id:st-j7vu3l -->
-
-Requested: the whiteboard is offered in the diagram format group (`Format.GROUPS`, `harness/markdown/format.py`), so its chip shows on the board ticket and in the chat bar for each fidelity that offers it.
-
-**Partly built** (checked 2026-12-06):
-
-- Built: the Files app's format chips (`format-chips.ts`), and whiteboard is a declared format.
-- Missing: a spec for the whiteboard chip.
 
 ### (S) Agent --> Generate Fidelity Into Whiteboard <!-- id:st-0gbmlr -->
 

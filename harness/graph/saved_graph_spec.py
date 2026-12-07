@@ -439,8 +439,8 @@ with description("the changes a build made to a practice, whose sub-epic's story
         expect([edge.child for edge in self.changes.edges]).to(equal(["Place Order", "Cancel Order By Hand", "Follow Order"]))
 
     with context("whose other nodes' edges did not change"):
-        with it("should hold no edge of theirs"):
+        with it("should hold no edge of theirs, only the sub-epic's new edge, which a graph appending it puts last"):
             unchanged = SavedPractice.from_fields("stories", ".", {}, [], [Edge(EdgeType("decomposedInto", 1, "direct"), "Pay For Orders", "Pay By Card")], [])
             both = lambda practice: SavedPractice.from_fields("stories", ".", {}, [], [*practice.edges, *unchanged.edges], [])
             changes = PracticeChanges.between(both(_sub_epic_with("Place Order")), both(_sub_epic_with("Place Order", "Cancel Order")))
-            expect([edge.parent for edge in changes.edges]).to(equal(["Place Orders", "Place Orders"]))
+            expect([edge.parent for edge in changes.edges]).to(equal(["Place Orders"]))

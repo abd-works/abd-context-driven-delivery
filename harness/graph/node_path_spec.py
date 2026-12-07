@@ -54,6 +54,10 @@ with description("a node's path"):
         with it("should have the kebab case of its name as its local name"):
             expect(_named(self.in_graph, "Story", "Cancel Order").local_name).to(equal("cancel-order"))
 
+    with context("of a scenario in the scenarios file of its sub-epic's folder"):
+        with it("should go through the epics its story sits under on the map, the folder the file is in"):
+            expect(_named(self.in_graph, "Scenario", "Order one book").path).to(equal("sell-books/take-orders/place-order/order-one-book"))
+
     with context("of a step"):
         with before.all:
             self.scenario = _named(self.in_graph, "Scenario", "Order one book")
@@ -79,7 +83,7 @@ with description("a node's path"):
         with it("should find no node for a path nobody holds"):
             expect(self.in_graph.node_at_path("sell-books/take-orders/refund-order")).to(be_none)
 
-        with it("should report no path two nodes share"):
+        with it("should report no path two nodes of one file share"):
             expect(self.in_graph.duplicate_paths()).to(equal({}))
 
     with context("on a graph saved and read back"):
