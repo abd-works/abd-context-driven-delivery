@@ -9,6 +9,8 @@ from typing import TYPE_CHECKING
 
 from harness.graph.edge import NAMED_ON_FACT, EdgeFacts
 
+from cdd_guidance.practices.stories.model.story_tree import EXAMPLE_TYPE
+
 if TYPE_CHECKING:
     from harness.graph.graph import Node
 
@@ -23,6 +25,13 @@ _QUOTES = "'\"`"
 # The suffixes of the files whose comments start with a hash, and of the markdown files whose text is all words.
 _HASH_COMMENTED = frozenset({".py"})
 _MARKDOWN = frozenset({".md", ".markdown"})
+# An identifier as code writes it.
+_CODE_WORD = re.compile(r"[A-Za-z_$][\w$]*")
+
+
+def code_words(code: str, suffix: str) -> set[str]:
+    """The identifiers code, written in a file with suffix, reads as code: never a word of a comment or a string."""
+    return set(_CODE_WORD.findall(_Blanked(code, suffix in _HASH_COMMENTED).code))
 
 
 class StepLines:
@@ -35,9 +44,13 @@ class StepLines:
         self._files: dict[str, StepFile] = {}
 
     def named_on(self, step: "Node", reached: "Node") -> EdgeFacts:
-        """The fact of the line of step's code that first names reached, what the step invokes or observes; the step's
-        own first line when none does."""
-        line = self._file(step).line_naming(step.source.start_line, reached.name)
+        """The fact of the line of step's code that first names reached, what the step invokes or observes; for an
+        example a scenarios file links, the line that links its identity; the step's own first line when none does."""
+        written = self._file(step)
+        if written.is_markdown and reached.type == EXAMPLE_TYPE and reached.identity:
+            line = written.line_linking(step.source.start_line, reached.identity)
+        else:
+            line = written.line_naming(step.source.start_line, reached.name)
         return {NAMED_ON_FACT: [str(line)]}
 
     def _file(self, step: "Node") -> "StepFile":
@@ -56,16 +69,26 @@ class StepFile:
     start on, so a name only a comment, a doc string or a step's words hold is found in no line of its code."""
 
     def __init__(self, text: str, suffix: str, step_lines: list[int]) -> None:
-        written = text if suffix in _MARKDOWN else _Blanked(text, suffix in _HASH_COMMENTED).code
+        self.is_markdown = suffix in _MARKDOWN
+        written = text if self.is_markdown else _Blanked(text, suffix in _HASH_COMMENTED).code
         self._lines = written.split("\n")
         self._step_lines = sorted(step_lines)
 
     def line_naming(self, step_line: int, name: str) -> int:
         """The first line of the step starting at step_line, before the next step starts, that names name; the step's
         own line when none does."""
-        named = re.compile(rf"\b{re.escape(name)}\b")
+        return self._first_line(step_line, re.compile(rf"\b{re.escape(name)}\b").search)
+
+    def line_linking(self, step_line: int, identity: str) -> int:
+        """The first line of the step starting at step_line that links the identity (``[the atlas](#ex-4k2p9x)``); the
+        step's own line when none does."""
+        return self._first_line(step_line, lambda line: f"(#{identity})" in line)
+
+    def _first_line(self, step_line: int, holds) -> int:
+        """The first line of the step starting at step_line, before the next step starts, that holds answers for; the
+        step's own line when none does."""
         last = min(len(self._lines), self._next_step_after(step_line) - 1)
-        return next((line for line in range(step_line, last + 1) if named.search(self._lines[line - 1])), step_line)
+        return next((line for line in range(step_line, last + 1) if holds(self._lines[line - 1])), step_line)
 
     def _next_step_after(self, step_line: int) -> int:
         return next((line for line in self._step_lines if line > step_line), len(self._lines) + 1)

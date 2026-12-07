@@ -13,11 +13,15 @@ _SEARCH_BOOKS = "story_tests/browse-books/search-books/search_books_story.test.t
 _DOMAIN_MODEL = ".context/domain-model.md"
 _BOOK_LINK = "[Book](../../../.context/domain-model.md#book-aggregate-root-entity)"
 _THEN_RULE = "then-observes-an-example"
-# A Then of the add-book story that names Grand Atlas straight after its link to the Book.
+# A Then of the add-book story that links Grand Atlas by its identity straight after its link to the Book, as it is
+# written, and as it would read with the example's name left unlinked.
 _REFUSE_GRAND_ATLAS = "then the Bookshop refuses ++Book++ ++Grand Atlas++ as out of stock"
+_REFUSE_LINKED = f"*Then* the Bookshop refuses ++{_BOOK_LINK}++ ++[Grand Atlas](#ex-grndat)++ as out of stock"
+_REFUSE_NAME_UNLINKED = f"*Then* the Bookshop refuses ++{_BOOK_LINK}++ ++Grand Atlas++ as out of stock"
+_SELL_GRAND_ATLAS = "given the Bookshop sells ++Book++ ++Grand Atlas++ with no stock"
 _NO_EXAMPLE_NAMED = (
     "Then 'the Bookshop refuses with \"order 9999 is not found\"' observes no Example, though a model is written for "
-    "its area of the story map; name an example straight after a domain term it links to the model, in it or in a Given of its scenario or of its story's Background."
+    "its area of the story map; link an example by its identity or read it in its code, in it or in a Given of its scenario or of its story's Background."
 )
 
 
@@ -29,7 +33,7 @@ def _example_gaps(project: BookshopWorkingCopy) -> list[str]:
 
 def _observed_through(project: BookshopWorkingCopy, step_name: str, file: str) -> dict[str, list[str]]:
     """The examples the step called step_name in file observes, each with the Givens it observes it through, as its
-    ``observes`` edge keeps them; an empty list for an example its own text names."""
+    ``observes`` edge keeps them; an empty list for an example its own text links."""
     steps = [node for node in project.stories.nodes() if node.name == step_name and node.source.file == file]
     edges = [edge for step in steps for edge in project.graph.edges.from_parent("observes", step)]
     return {edge.child.name: edge.facts.get(THROUGH_GIVENS_FACT, []) for edge in edges}
@@ -114,19 +118,19 @@ with description("scenarios checked against the Stories rules") as self:
         with before.all:
             self.project = BookshopWorkingCopy(("stories", "ddd"))
 
-        with it("should have a Then observe the example named after its own link, with no code read"):
+        with it("should have a Then observe the example it links, with no code read"):
             expect(self.project.observed_by(_REFUSE_GRAND_ATLAS, _ADD_BOOK)).to(contain("Grand Atlas"))
 
-        with it("should have a Then that names no example observe those named after the links of its story's Background"):
+        with it("should have a Then that links no example observe those the Givens of its story's Background link"):
             expect(self.project.observed_by("and the Cart total is *5*", _ADD_BOOK)).to(equal(["Tiny Tales", "empty cart"]))
 
-        with it("should mark each example a Then observes through a Given with the Givens that name it"):
+        with it("should mark each example a Then observes through a Given with the Givens that link it"):
             expect(_observed_through(self.project, "and the Cart total is *5*", _ADD_BOOK)).to(equal({
                 "Tiny Tales": ["given the Bookshop sells ++Book++ ++Tiny Tales++"],
                 "empty cart": ["and the Customer has ++Cart++ ++empty cart++"],
             }))
 
-        with it("should mark nothing on the example a Then's own text names"):
+        with it("should mark nothing on the example a Then's own text links"):
             expect(_observed_through(self.project, _REFUSE_GRAND_ATLAS, _ADD_BOOK)["Grand Atlas"]).to(be_empty)
 
         with it("should find every Then of that sub-epic's scenarios observing an Example"):
@@ -138,13 +142,18 @@ with description("scenarios checked against the Stories rules") as self:
     with context("with a Then that names an example in its words alone, with no link before it"):
         with before.all:
             unlinked = '*Then* the Bookshop refuses with "Grand Atlas is out of stock"'
-            self.project = BookshopWorkingCopy(("stories", "ddd"), rewritten={_ADD_BOOK: (
-                "*Then* the Bookshop refuses ++[Book](../../../.context/domain-model.md#book-aggregate-root-entity)++ "
-                "++Grand Atlas++ as out of stock", unlinked)})
+            self.project = BookshopWorkingCopy(("stories", "ddd"), rewritten={_ADD_BOOK: (_REFUSE_LINKED, unlinked)})
 
         with it("should have the Then observe the example only through the Given that links it"):
             observed = _observed_through(self.project, 'then the Bookshop refuses with "Grand Atlas is out of stock"', _ADD_BOOK)
-            expect(observed["Grand Atlas"]).to(equal(["given the Bookshop sells ++Book++ ++Grand Atlas++ with no stock"]))
+            expect(observed["Grand Atlas"]).to(equal([_SELL_GRAND_ATLAS]))
+
+    with context("with a Then that writes an example's name straight after a domain term's link, without linking the name"):
+        with before.all:
+            self.project = BookshopWorkingCopy(("stories", "ddd"), rewritten={_ADD_BOOK: (_REFUSE_LINKED, _REFUSE_NAME_UNLINKED)})
+
+        with it("should have the Then observe the example only through the Given that links it"):
+            expect(_observed_through(self.project, _REFUSE_GRAND_ATLAS, _ADD_BOOK)["Grand Atlas"]).to(equal([_SELL_GRAND_ATLAS]))
 
     with context("with a domain model written, and one epic whose scenarios link no term to it"):
         with before.all:

@@ -309,23 +309,23 @@ format: md
 
 | order | example | number | paid |
 | --- | --- | --- | --- |
-| order | paid order | 1001 | yes |
-| order | unpaid order | 1002 | no |
+| order | paid order | 1001 | yes | <!-- id:ex-pdordr -->
+| order | unpaid order | 1002 | no | <!-- id:ex-unpdor -->
 
 ### Behaviors
 
 #### Scenario: Pack a paid order
 
-*Given* the Shop keeps [Order](../.context/domain-model.md#order-aggregate-root-entity) paid order
+*Given* the Shop keeps [Order](../.context/domain-model.md#order-aggregate-root-entity) [paid order](#ex-pdordr)
 *When* the Shop Clerk packs the Order
-*Then* the [Order](../.context/domain-model.md#order-aggregate-root-entity) paid order has status packed
+*Then* the [Order](../.context/domain-model.md#order-aggregate-root-entity) [paid order](#ex-pdordr) has status packed
 
 #### Scenario: Refuse to pack an unpaid order
 
-*Given* the Shop keeps [Order](../.context/domain-model.md#order-aggregate-root-entity) unpaid order
+*Given* the Shop keeps [Order](../.context/domain-model.md#order-aggregate-root-entity) [unpaid order](#ex-unpdor)
 *When* the Shop Clerk packs the Order
 *Then* the Shop refuses with "order 1002 is not paid"
-  *And* the [Order](../.context/domain-model.md#order-aggregate-root-entity) unpaid order keeps status submitted
+  *And* the [Order](../.context/domain-model.md#order-aggregate-root-entity) [unpaid order](#ex-unpdor) keeps status submitted
 """
 
 _CANCEL_ORDER_MARKDOWN = """\
@@ -343,15 +343,15 @@ format: md
 
 | order | example | number | paid |
 | --- | --- | --- | --- |
-| order | paid order | 1001 | yes |
+| order | paid order | 1001 | yes | <!-- id:ex-pdord2 -->
 
 ### Behaviors
 
 #### Scenario: Cancel a paid order
 
-*Given* the Shop keeps [Order](../.context/domain-model.md#order-aggregate-root-entity) paid order
+*Given* the Shop keeps [Order](../.context/domain-model.md#order-aggregate-root-entity) [paid order](#ex-pdord2)
 *When* the Shop Clerk cancels the Order
-*Then* the [Order](../.context/domain-model.md#order-aggregate-root-entity) paid order has status cancelled
+*Then* the [Order](../.context/domain-model.md#order-aggregate-root-entity) [paid order](#ex-pdord2) has status cancelled
 """
 
 _SUB_EPIC = f"{TESTS_ROOT}/fulfil-order/pack-orders"
