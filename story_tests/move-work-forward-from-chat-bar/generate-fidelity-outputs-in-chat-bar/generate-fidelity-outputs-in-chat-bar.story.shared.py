@@ -45,7 +45,7 @@ def overlays_kept_by(world) -> list[str]:
     return json.loads((world.project.sessions / CHECKOUT_FLOW.name / "session.json").read_text(encoding="utf-8")).get("overlays", [])
 
 
-@shared_stories.scenario("Apply Chosen Overlays To Fidelity Action", "Choose the overlays a command names")
+@shared_stories.scenario("Apply Chosen Overlays To Fidelity Action", "Choose the overlays a command names")  # id:st-r4a2ap id:sc-p4qpxt
 def _(s):
     @s.given("checkout-flow's session overlays none")
     def _(world):
@@ -61,7 +61,7 @@ def _(s):
         expect(overlays_kept_by(world)).to(equal([LERN]))
 
 
-@shared_stories.scenario("Apply Chosen Overlays To Fidelity Action", "Follow each overlay's shared rules when generating")
+@shared_stories.scenario("Apply Chosen Overlays To Fidelity Action", "Follow each overlay's shared rules when generating")  # id:st-r4a2ap id:sc-9ir77x
 def _(s):
     @s.given("checkout-flow's session overlays lern_domain_driven and mern_domain_driven")
     def _(world):
@@ -83,7 +83,7 @@ def _(s):
         expect([opening in world.instructions for opening in OVERLAYS.values()]).to(equal([True, True]))
 
 
-@shared_stories.scenario("Apply Chosen Overlays To Fidelity Action", "Generate with no overlay chosen")
+@shared_stories.scenario("Apply Chosen Overlays To Fidelity Action", "Generate with no overlay chosen")  # id:st-r4a2ap id:sc-4jo6nd
 def _(s):
     @s.given("checkout-flow's session overlays none")
     def _(world):
@@ -99,7 +99,7 @@ def _(s):
         expect(world.instructions).not_to(contain("Pattern overlay:"))
 
 
-@shared_stories.scenario("Apply Chosen Overlays To Fidelity Action", "Judge each overlay's shared rules when validating")
+@shared_stories.scenario("Apply Chosen Overlays To Fidelity Action", "Judge each overlay's shared rules when validating")  # id:st-r4a2ap id:sc-59uq5x
 def _(s):
     @s.given("checkout-flow's session overlays lern_domain_driven and mern_domain_driven")
     def _(world):
@@ -121,7 +121,7 @@ def _(s):
         expect([opening in world.report for opening in OVERLAYS.values()]).to(equal([True, True]))
 
 
-@shared_stories.scenario("Apply Chosen Overlays To Fidelity Action", "Validate with no overlay chosen")
+@shared_stories.scenario("Apply Chosen Overlays To Fidelity Action", "Validate with no overlay chosen")  # id:st-r4a2ap id:sc-chlks6
 def _(s):
     @s.given("checkout-flow's session overlays none")
     def _(world):

@@ -56,7 +56,7 @@ def shown_in_order(column: dict, *names: str) -> list[str]:
     return [name for name in names_in(column) if name in names]
 
 
-@shared_stories.scenario("Edit Ticket Text", "Show a ticket's text from its session file")
+@shared_stories.scenario("Edit Ticket Text", "Show a ticket's text from its session file")  # id:st-oxxuwr id:sc-10oq1k
 def _(s):
     @s.given("the ticket checkout-flow's session folder holds checkout-flow.md with the text Pay for the basket.")
     def _(world):
@@ -76,7 +76,7 @@ def _(s):
         expect(ticket_in(world.board, CHECKOUT_FLOW.name)["text"]).to(equal(CHECKOUT_FLOW_TEXT))
 
 
-@shared_stories.scenario("Edit Ticket Text", "Edit a ticket's text")
+@shared_stories.scenario("Edit Ticket Text", "Edit a ticket's text")  # id:st-oxxuwr id:sc-cg440h
 def _(s):
     @s.given("the ticket checkout-flow's card shows Pay for the basket.")
     def _(world):
@@ -101,7 +101,7 @@ def _(s):
         expect(ticket_in(board_of(world), CHECKOUT_FLOW.name)["text"]).to(equal(EDITED_CHECKOUT_FLOW_TEXT))
 
 
-@shared_stories.scenario("Edit Ticket Text", "Write the text file for a ticket that has none")
+@shared_stories.scenario("Edit Ticket Text", "Write the text file for a ticket that has none")  # id:st-oxxuwr id:sc-9a0arx
 def _(s):
     @s.given('the ticket pet-visits is on the board')
     def _(world):
@@ -130,7 +130,7 @@ def _(s):
         expect(ticket_in(board_of(world), PET_VISITS.name)["text"]).to(equal(PET_VISITS_TEXT))
 
 
-@shared_stories.scenario("Edit Ticket Text", "Edit a backlog item's text")
+@shared_stories.scenario("Edit Ticket Text", "Edit a backlog item's text")  # id:st-oxxuwr id:sc-octswq
 def _(s):
     @s.given('the backlog item Gift cards has the text Sell gift cards.')
     def _(world):
@@ -155,7 +155,7 @@ def _(s):
         expect([(item["title"], item["text"]) for item in items]).to(equal([(GIFT_CARDS_IN_BACKLOG.heading, EDITED_GIFT_CARDS_TEXT)]))
 
 
-@shared_stories.scenario("Edit Ticket Text", "Edit a child's text inside its parent")
+@shared_stories.scenario("Edit Ticket Text", "Edit a child's text inside its parent")  # id:st-oxxuwr id:sc-cm4g46
 def _(s):
     @s.given('the ticket checkout-flow holds its child ticket confirm-order')
     def _(world):
@@ -185,7 +185,7 @@ def _(s):
         expect([(child["name"], child["text"]) for child in children]).to(equal([(CONFIRM_ORDER_CHILD.name, EDITED_CONFIRM_ORDER_TEXT)]))
 
 
-@shared_stories.scenario("Reorder Tickets In Column", "Keep a ticket where it was moved in its column")
+@shared_stories.scenario("Reorder Tickets In Column", "Keep a ticket where it was moved in its column")  # id:st-2buejm id:sc-n9vyo3
 def _(s):
     @s.given('the Discovery column shows the ticket pet-visits above sign-up')
     def _(world):
@@ -211,7 +211,7 @@ def _(s):
         expect(shown_in_order(discovery, SIGN_UP.name, PET_VISITS.name)).to(equal([SIGN_UP.name, PET_VISITS.name]))
 
 
-@shared_stories.scenario("Reorder Tickets In Column", "Move a ticket above a ticket in another column")
+@shared_stories.scenario("Reorder Tickets In Column", "Move a ticket above a ticket in another column")  # id:st-2buejm id:sc-mzhqzv
 def _(s):
     @s.given('the Discovery column shows the ticket pet-visits In progress')
     def _(world):
@@ -240,7 +240,7 @@ def _(s):
         expect(names_in(column_in(board_of(world), "Discovery"))).not_to(contain(PET_VISITS.name))
 
 
-@shared_stories.scenario("Reorder Tickets In Column", "Close a ticket by moving it above a closed ticket")
+@shared_stories.scenario("Reorder Tickets In Column", "Close a ticket by moving it above a closed ticket")  # id:st-2buejm id:sc-gmnonj
 def _(s):
     @s.given('the Discovery column shows the ticket pet-visits')
     def _(world):
@@ -265,7 +265,7 @@ def _(s):
         expect(shown_in_order(complete, PET_VISITS.name, SHIPPED_WORK.name)).to(equal([PET_VISITS.name, SHIPPED_WORK.name]))
 
 
-@shared_stories.scenario("Reorder Tickets In Column", "Keep a backlog item where it was moved")
+@shared_stories.scenario("Reorder Tickets In Column", "Keep a backlog item where it was moved")  # id:st-2buejm id:sc-cie07p
 def _(s):
     @s.given('the Backlog shows the backlog item Gift cards above Returns and refunds')
     def _(world):
@@ -290,7 +290,7 @@ def _(s):
         expect_backlog(board_of(world), [RETURNS_AND_REFUNDS.heading, GIFT_CARDS_IN_BACKLOG.heading])
 
 
-@shared_stories.scenario("Delete Ticket", "Delete a ticket and its session folder")
+@shared_stories.scenario("Delete Ticket", "Delete a ticket and its session folder")  # id:st-xjmcav id:sc-6219ug
 def _(s):
     @s.given('the ticket pet-visits is on the board')
     def _(world):
@@ -314,7 +314,7 @@ def _(s):
         expect((world.project.sessions / PET_VISITS.name).exists()).to(equal(False))
 
 
-@shared_stories.scenario("Delete Ticket", "Refuse to delete a ticket the board does not have")
+@shared_stories.scenario("Delete Ticket", "Refuse to delete a ticket the board does not have")  # id:st-xjmcav id:sc-1ao1hc
 def _(s):
     @s.given("the board still shows no-such-ticket's card, but its session folder is gone")
     def _(world):
@@ -336,7 +336,7 @@ def _(s):
         expect(sorted(path.name for path in world.project.sessions.iterdir())).to(equal(world.folders))
 
 
-@shared_stories.scenario("Delete Ticket", "Delete a backlog item and its file")
+@shared_stories.scenario("Delete Ticket", "Delete a backlog item and its file")  # id:st-xjmcav id:sc-6r8ng0
 def _(s):
     @s.given("the Backlog shows the backlog items Gift cards and Returns and refunds")
     def _(world):
@@ -361,7 +361,7 @@ def _(s):
         expect((world.project.sessions / "_backlog" / GIFT_CARDS_IN_BACKLOG.file_name).exists()).to(equal(False))
 
 
-@shared_stories.scenario("Delete Ticket", "Delete a parent backlog item with its children")
+@shared_stories.scenario("Delete Ticket", "Delete a parent backlog item with its children")  # id:st-xjmcav id:sc-j87uod
 def _(s):
     @s.given("the backlog item Gift cards holds its child Returns and refunds")
     def _(world):
@@ -381,7 +381,7 @@ def _(s):
         expect((world.project.sessions / "_backlog" / "gift-cards").exists()).to(equal(False))
 
 
-@shared_stories.scenario("Delete Ticket", "Delete a child backlog item, keeping its parent")
+@shared_stories.scenario("Delete Ticket", "Delete a child backlog item, keeping its parent")  # id:st-xjmcav id:sc-qknrlt
 def _(s):
     @s.given("the backlog item Gift cards holds its child Returns and refunds")
     def _(world):
@@ -402,7 +402,7 @@ def _(s):
         expect((world.project.sessions / "_backlog" / "gift-cards" / GIFT_CARDS_IN_BACKLOG.file_name).is_file()).to(equal(True))
 
 
-@shared_stories.scenario("Tag Ticket Session", "Tag a ticket's session")
+@shared_stories.scenario("Tag Ticket Session", "Tag a ticket's session")  # id:st-crwdyo id:sc-xj9fag
 def _(s):
     @s.given('the ticket pet-visits has no tags')
     def _(world):
@@ -427,7 +427,7 @@ def _(s):
         expect(saved["tags"]).to(equal([BILLING_TAG]))
 
 
-@shared_stories.scenario("Tag Ticket Session", "Add a second tag")
+@shared_stories.scenario("Tag Ticket Session", "Add a second tag")  # id:st-crwdyo id:sc-9aby9x
 def _(s):
     @s.given('the ticket pet-visits is tagged billing')
     def _(world):
@@ -448,7 +448,7 @@ def _(s):
         expect(ticket_in(board_of(world), PET_VISITS.name)["tags"]).to(equal([BILLING_TAG, URGENT_TAG]))
 
 
-@shared_stories.scenario("Add Backlog Item", "Refuse an idea whose title another idea's file has")
+@shared_stories.scenario("Add Backlog Item", "Refuse an idea whose title another idea's file has")  # id:st-zop5l9 id:sc-4noll2
 def _(s):
     @s.given("the Backlog keeps the idea Gift cards, with the text Sell gift cards.")
     def _(world):
@@ -467,7 +467,7 @@ def _(s):
         expect(world.kept.read_text(encoding="utf-8")).to(contain(GIFT_CARDS_IN_BACKLOG.text))
 
 
-@shared_stories.scenario("Add Backlog Item", "Refuse an idea whose title gives its file no name")
+@shared_stories.scenario("Add Backlog Item", "Refuse an idea whose title gives its file no name")  # id:st-zop5l9 id:sc-1x1w10
 def _(s):
     @s.given("the board shows the Backlog")
     def _(world):
@@ -486,7 +486,7 @@ def _(s):
         expect((world.project.sessions / "_backlog" / ".md").exists()).to(equal(False))
 
 
-@shared_stories.scenario("Start Backlog Item", "Refuse to start an idea whose name a ticket already has")
+@shared_stories.scenario("Start Backlog Item", "Refuse to start an idea whose name a ticket already has")  # id:st-0wl58d id:sc-b13f7b
 def _(s):
     @s.given("the ticket pet-visits is on the board")
     def _(world):
@@ -549,7 +549,7 @@ def fills_to_ticket_chat(world) -> list[str]:
     return [message["text"] for message in reversed(newest_first) if message["kind"] == "fill"]
 
 
-@shared_stories.scenario("Comment On Ticket", "Comment on a ticket and send it to the chat")
+@shared_stories.scenario("Comment On Ticket", "Comment on a ticket and send it to the chat")  # id:st-cssxmb id:sc-4c54sg
 def _(s):
     @s.given("the ticket checkout-flow's session folder holds checkout-flow.md with the text Pay for the basket.")
     def _(world):
@@ -579,7 +579,7 @@ def _(s):
         expect([comment["state"] for comment in comments_on_checkout_flow(world, world.subject["anchor"])]).to(equal(["sent"]))
 
 
-@shared_stories.scenario("Comment On Ticket", "Keep a comment on a ticket without sending it")
+@shared_stories.scenario("Comment On Ticket", "Keep a comment on a ticket without sending it")  # id:st-cssxmb id:sc-j8olro
 def _(s):
     @s.given("the ticket checkout-flow")
     def _(world):
@@ -599,7 +599,7 @@ def _(s):
         expect(fills_to_ticket_chat(world)).to(equal([]))
 
 
-@shared_stories.scenario("Comment On Ticket", "Send a kept comment on a ticket later")
+@shared_stories.scenario("Comment On Ticket", "Send a kept comment on a ticket later")  # id:st-cssxmb id:sc-9b0uzm
 def _(s):
     @s.given("the Person commented Split out the refunds on checkout-flow, not sent")
     def _(world):
@@ -624,7 +624,7 @@ def _(s):
         expect([comment["state"] for comment in comments_on_checkout_flow(world, world.subject["anchor"])]).to(equal(["sent"]))
 
 
-@shared_stories.scenario("Comment On Ticket", "Clear a ticket's comment once the chat has worked on it")
+@shared_stories.scenario("Comment On Ticket", "Clear a ticket's comment once the chat has worked on it")  # id:st-cssxmb id:sc-10oeit
 def _(s):
     @s.given("the Person sent the comment Split out the refunds on checkout-flow to the chat")
     def _(world):

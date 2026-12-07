@@ -49,7 +49,7 @@ def log_lines(world, seed) -> list[str]:
     return (world.project.sessions / seed.name / "session.log").read_text(encoding="utf-8").splitlines()
 
 
-@shared_stories.scenario("List Ticket Files", "List a fidelity's files with whether each exists")
+@shared_stories.scenario("List Ticket Files", "List a fidelity's files with whether each exists")  # id:st-yhev2p id:sc-rdlkj1
 def _(s):
     @s.given("checkout-flow's story map .context/story-map.md is there and .context/story-map.drawio is not")
     def _(world):
@@ -69,7 +69,7 @@ def _(s):
         expect(sorted(world.files)).to(equal(["drawio", "markdown", "thin_slice", "whiteboard"]))
 
 
-@shared_stories.scenario("List Ticket Files", "List every file of the fidelity, changed or not")
+@shared_stories.scenario("List Ticket Files", "List every file of the fidelity, changed or not")  # id:st-yhev2p id:sc-bqgt3k
 def _(s):
     @s.given("the ticket pet-visits works on its own branch pet-visits")
     def _(world):
@@ -94,7 +94,7 @@ def _(s):
         expect(changed).to(equal({SPEC_MINE: True, SPEC_THEIRS: False}))
 
 
-@shared_stories.scenario("View Fidelity Files", "Open one tab per format, colored by its practice, generated or not")
+@shared_stories.scenario("View Fidelity Files", "Open one tab per format, colored by its practice, generated or not")  # id:st-4chx4j id:sc-0ssj8r
 def _(s):
     @s.given("checkout-flow's story map is .context/story-map.md and .context/story-map.drawio is not there")
     def _(world):
@@ -120,7 +120,7 @@ def _(s):
         expect(world.files["drawio"][0]["exists"]).to(equal(False))
 
 
-@shared_stories.scenario("Open Session Files From Details", "Open the session folder from the session button")
+@shared_stories.scenario("Open Session Files From Details", "Open the session folder from the session button")  # id:st-0wkqcv id:sc-8sotv8
 def _(s):
     @s.given("the session button shows ticket checkout-flow's own session")
     def _(world):
@@ -141,7 +141,7 @@ def _(s):
         expect(world.files).to(contain({"path": f".sessions/{CHECKOUT_FLOW.name}/validation-reports/{STORY_MAP_REPORT}.md", "exists": True, "is_changed": False, "link": "", "published_kind": "", "published_name": "", "format": "markdown", "fidelities": [], "is_listed": True, "is_session_work": True, "hidden_by_formats": []}))
 
 
-@shared_stories.scenario("Open Session Files From Details", "Open the workpath folder from the details")
+@shared_stories.scenario("Open Session Files From Details", "Open the workpath folder from the details")  # id:st-0wkqcv id:sc-3wllkm
 def _(s):
     @s.given("the session of ticket checkout-flow works in the workpath harness/.context")
     def _(world):

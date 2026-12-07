@@ -71,8 +71,8 @@ test.beforeEach(() => resetSessions(fixtureRoot))
 test.afterAll(() => resetSessions(fixtureRoot))
 
 test.describe('with no chat connected', () => {
-  test.describe('Display Violations Band', () => {
-    test.describe("Show the active ticket's violations in a band", () => {
+  test.describe('Display Violations Band', () => {  // id:st-udj91m
+    test.describe("Show the active ticket's violations in a band", () => {  // id:sc-tcdlzd
       test.beforeEach(async ({ page }) => {
         await openBoard(page)
       })
@@ -82,7 +82,7 @@ test.describe('with no chat connected', () => {
       })
     })
 
-    test.describe('Show no band when the active ticket is clean', () => {
+    test.describe('Show no band when the active ticket is clean', () => {  // id:sc-ozzw09
       test.beforeEach(async ({ page }) => {
         seedActive('billing-report')
         await openBoard(page)
@@ -95,8 +95,8 @@ test.describe('with no chat connected', () => {
     })
   })
 
-  test.describe('Open Validation Report', () => {
-    test.describe("Open a violation's file at its line", () => {
+  test.describe('Open Validation Report', () => {  // id:st-opv2dr
+    test.describe("Open a violation's file at its line", () => {  // id:sc-xhkeb1
       test('Then the Files app opens .context/story-map.md at line 6', async ({ page }) => {
         const opened = await catchFilesAppLinks(page)
         await openBoard(page)
@@ -107,7 +107,7 @@ test.describe('with no chat connected', () => {
 
     // A validate cut off before it saved its result, such as by its cdd server restarting, leaves the report it
     // claimed: the board says so and offers to validate again, never 0 violations.
-    test('Say a validate did not finish', async ({ page }) => {
+    test('Say a validate did not finish', async ({ page }) => {  // id:sc-y5xhao
       await step(page, "Given checkout-flow's latest story_map report was left by a validate cut off before it saved its result", async () => {
         writeInto(join(REPORTS, `${CUT_OFF_REPORT}.md`), '')
       })
@@ -126,8 +126,8 @@ test.describe('with no chat connected', () => {
     })
   })
 
-  test.describe('Fix Report Violations', () => {
-    test.describe('Read an open report again after the fix', () => {
+  test.describe('Fix Report Violations', () => {  // id:st-tu5l3v
+    test.describe('Read an open report again after the fix', () => {  // id:sc-dtziha
       test.beforeEach(async ({ page }) => {
         await openBoard(page)
         await openStoryMapReport(page)
@@ -163,8 +163,8 @@ test.describe('with a chat connected', () => {
 
   // A right-click on the violation offers Add comment, as the Files app does on lines; the box is the Files app's; the comment is kept in checkout-flow's session and sent by
   // Python (file-comments.add_about, file-comments.send) to the chat working on the ticket.
-  test.describe('Comment On Report Violation', () => {
-    test('Comment on a violation and send it to the chat', async ({ page }) => {
+  test.describe('Comment On Report Violation', () => {  // id:st-8bx29q
+    test('Comment on a violation and send it to the chat', async ({ page }) => {  // id:sc-1rrxuf
       let opened: Locator
       let before = 0
       await step(page, "Given checkout-flow's story_map report lists verb-noun-format at .context/story-map.md line 6, on the story node-1, saying Name the story with a verb", async () => {
@@ -197,8 +197,8 @@ test.describe('with a chat connected', () => {
     })
   })
 
-  test.describe('Fix Report Violations', () => {
-    test.describe('Fix one violation at its line', () => {
+  test.describe('Fix Report Violations', () => {  // id:st-tu5l3v
+    test.describe('Fix one violation at its line', () => {  // id:sc-ep7yj8
       let before = 0
 
       test.beforeEach(async ({ page }) => {
@@ -214,7 +214,7 @@ test.describe('with a chat connected', () => {
       })
     })
 
-    test.describe('Fix every violation of a rule', () => {
+    test.describe('Fix every violation of a rule', () => {  // id:sc-8a7g9w
       let before = 0
 
       test.beforeEach(async ({ page }) => {
@@ -230,7 +230,7 @@ test.describe('with a chat connected', () => {
       })
     })
 
-    test.describe('Fix every violation in the report', () => {
+    test.describe('Fix every violation in the report', () => {  // id:sc-s1tsnr
       let before = 0
 
       test.beforeEach(async ({ page }) => {
@@ -250,7 +250,7 @@ test.describe('with a chat connected', () => {
     })
   })
 
-  test.describe('Validate Fidelity', () => {
+  test.describe('Validate Fidelity', () => {  // id:st-uspxr3
     async function openBillingStoryMap(page: Page): Promise<Locator> {
       await card(page, 'billing-report').getByRole('button', { name: 'Show Billing report' }).click({ position: { x: 4, y: 4 } })
       await page.locator('.details-body [data-tile="stories-story-map"] .tile-name').click()
@@ -259,7 +259,7 @@ test.describe('with a chat connected', () => {
       return bar
     }
 
-    test.describe('Send the fidelity to validate', () => {
+    test.describe('Send the fidelity to validate', () => {  // id:sc-mbzhg6
       // Opening a ticket shows its own chat at the top, and none while it has none, so the chat is picked with
       // billing-report open, which makes it billing-report's chat.
       test.beforeEach(async ({ page }) => {
@@ -276,7 +276,7 @@ test.describe('with a chat connected', () => {
       })
     })
 
-    test.describe('Keep Validate off with nothing to check', () => {
+    test.describe('Keep Validate off with nothing to check', () => {  // id:sc-obl8pb
       test.beforeEach(async ({ page }) => {
         await openWithChat(page)
       })
