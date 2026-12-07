@@ -1542,70 +1542,6 @@ Built (2026-11-15), not walked: selecting a node opens its file at its lines (`S
 
 Changed (2026-11-16): each open file collapses to its name and expands on its own, with Collapse all and Expand all above several (`OpenFiles`).
 
-## (E) Drive Child Windows From A Parent <!-- id:ep-pb3td3 -->
-
-The person names one pane as the parent; navigating the parent navigates or filters every child pane, whatever kind it is (2026-12-06). The guidance panel holds the controls: each pane's parent button and sync switch, and Sync all (2026-12-07, "panel needs active pane, parent type button to control sync, as well as sync all panes").
-
-### (S) Person --> Enable Or Disable Synchronization Across UIs <!-- id:st-lvsxbi -->
-
-Each pane's sync switch in the panel: on, the pane follows the parent; off, it keeps what it shows.
-
-### (S) Person --> Select Parent UI To Drive Synchronization <!-- id:st-01apm0 -->
-
-The parent button on a pane in the panel makes it the parent; the parent is marked, and only one pane is the parent at a time.
-
-Replaces the board and chat bar driving other apps (2026-12-06): Follow Chat Bar Selection In Files App, Filter Graph To Ticket Scope, Filter Graph To Ticket Practices, Show Board's Active Ticket In Graph, Load Session Folders In Graph, Follow Last Activated Session, Show Board's Active Ticket In Story UI.
-
-### (S) Person --> Sync All Panes With Parent <!-- id:st-e6oil2 -->
-
-Sync all in the panel turns sync on for every open pane at once, so each follows the parent.
-
-### (S) Person --> Filter Node Children To Edges From Selected Node In Explorer UI <!-- id:st-otdys9 -->
-
-### (S) Person --> Filter Other Practice Node Children To Items Linked To Parent UI Selected Node <!-- id:st-2g2wjw -->
-
-### (S) Person --> Sync And Filter Across Stories UX And Clean Engineering Practice Views <!-- id:st-8jpvy8 -->
-
-## (E) Comment On Any Window <!-- id:ep-znnker -->
-
-Comments are a global function: a comment goes on any node, edge or part of any open window and is sent to the chat (2026-12-06).
-
-### (S) Person --> [Add Comment To Node Or Edge In Any Window](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-add-comment-to-node-or-edge-in-any-window) <!-- id:st-fpcp4a -->
-
-Was Add Comment To File Selection; replaces Comment On A Story Card and Comment On A Story In Story UI (2026-12-06).
-
-Increment Decoupled And Synchronized UIs (Add Comment To Node Or Edge In Any UI): extends this from a file selection to a node, an edge or any other part of any UI.
-
-Observed (2026-11-14): select lines, right-click, Add comment; Enter adds the comment and sends it, Add keeps it unsent; a marker shows beside the selection's first line (`comment-box-view.tsx`, `file-comments.add`). The menu opened from the keyboard (Shift+F10); a right-click from the browser tool closed it at once, not yet checked by hand.
-
-### (S) Person --> [Edit And Delete Comment On Node Or Edge](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-edit-and-delete-comment-on-node-or-edge) <!-- id:st-filwwe -->
-
-Increment Decoupled And Synchronized UIs (Edit Comment On Node Or Edge, Delete Comment On Node Or Edge): extends this from a file selection to a node, an edge or any other part of any UI.
-
-Observed (2026-11-14): a press on the marker opens the comment under its lines with its state; Save keeps an edited comment, not sent again; Delete removes it.
-
-### (S) Person --> [Send Comments To Chat As Draft](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-send-comments-to-chat-as-draft) <!-- id:st-f36j3p -->
-
-Increment Decoupled And Synchronized UIs (Send Comments To Chat As Draft): extends this from a file selection to a node, an edge or any other part of any UI.
-
-Observed (2026-11-14): a sent comment lands in the prompt box of the chat that opened the page, with its file, lines and session (`file-comments.send`, a fill); Send all open comments sends every comment not yet sent in one message.
-
-### (S) Chat --> [Mark Comment Processed](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-mark-comment-processed) <!-- id:st-wrldrn -->
-
-Built: a sent comment is processed once the chat's turn that worked on it has ended; the page reads the open file again every two seconds while a comment on it is sent (`SENT_REFRESH_MILLISECONDS`).
-
-### (S) Person --> [Clear Processed Comments](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-clear-processed-comments) <!-- id:st-y2fzxj -->
-
-Built: Clear processed removes the processed comments and keeps the ones not sent or still sent. Not walked: no comment was processed on 2026-11-14.
-
-### (S) Files App --> [Show Changed File After Comment](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-show-changed-file-after-comment) <!-- id:st-atlvbw -->
-
-Built: when a comment on the open file is processed, the page shows the file as the chat changed it.
-
-### (S) Files App --> [Show AI Changes As Diff](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-show-ai-changes-as-diff) <!-- id:st-rcbyo1 -->
-
-Intended: the page marks what the chat changed in the file, as VS Code and Cursor do (`SessionFile.changes`); the board's panel draws it, the Files app does not yet.
-
 ## (E) Review Violations In A Violations Window <!-- id:ep-iyw7a4 -->
 
 The violations report is a window of its own: it lists the violations of what the parent shows and follows the global filter; every other window only marks the nodes that fail (2026-12-06).
@@ -1811,6 +1747,70 @@ Replaces [Count Session Violations From Live Graph](../story_tests/review-genera
 Requested (2026-12-07, "show violations pane"): opens the violations window of Review Violations In A Violations Window.
 
 Replaces Open Validation Report From Violation Count; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+## (E) Comment On Any Window <!-- id:ep-znnker -->
+
+Comments are a global function: a comment goes on any node, edge or part of any open window and is sent to the chat (2026-12-06).
+
+### (S) Person --> [Add Comment To Node Or Edge In Any Window](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-add-comment-to-node-or-edge-in-any-window) <!-- id:st-fpcp4a -->
+
+Was Add Comment To File Selection; replaces Comment On A Story Card and Comment On A Story In Story UI (2026-12-06).
+
+Increment Decoupled And Synchronized UIs (Add Comment To Node Or Edge In Any UI): extends this from a file selection to a node, an edge or any other part of any UI.
+
+Observed (2026-11-14): select lines, right-click, Add comment; Enter adds the comment and sends it, Add keeps it unsent; a marker shows beside the selection's first line (`comment-box-view.tsx`, `file-comments.add`). The menu opened from the keyboard (Shift+F10); a right-click from the browser tool closed it at once, not yet checked by hand.
+
+### (S) Person --> [Edit And Delete Comment On Node Or Edge](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-edit-and-delete-comment-on-node-or-edge) <!-- id:st-filwwe -->
+
+Increment Decoupled And Synchronized UIs (Edit Comment On Node Or Edge, Delete Comment On Node Or Edge): extends this from a file selection to a node, an edge or any other part of any UI.
+
+Observed (2026-11-14): a press on the marker opens the comment under its lines with its state; Save keeps an edited comment, not sent again; Delete removes it.
+
+### (S) Person --> [Send Comments To Chat As Draft](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-send-comments-to-chat-as-draft) <!-- id:st-f36j3p -->
+
+Increment Decoupled And Synchronized UIs (Send Comments To Chat As Draft): extends this from a file selection to a node, an edge or any other part of any UI.
+
+Observed (2026-11-14): a sent comment lands in the prompt box of the chat that opened the page, with its file, lines and session (`file-comments.send`, a fill); Send all open comments sends every comment not yet sent in one message.
+
+### (S) Chat --> [Mark Comment Processed](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-mark-comment-processed) <!-- id:st-wrldrn -->
+
+Built: a sent comment is processed once the chat's turn that worked on it has ended; the page reads the open file again every two seconds while a comment on it is sent (`SENT_REFRESH_MILLISECONDS`).
+
+### (S) Person --> [Clear Processed Comments](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-clear-processed-comments) <!-- id:st-y2fzxj -->
+
+Built: Clear processed removes the processed comments and keeps the ones not sent or still sent. Not walked: no comment was processed on 2026-11-14.
+
+### (S) Files App --> [Show Changed File After Comment](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-show-changed-file-after-comment) <!-- id:st-atlvbw -->
+
+Built: when a comment on the open file is processed, the page shows the file as the chat changed it.
+
+### (S) Files App --> [Show AI Changes As Diff](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-show-ai-changes-as-diff) <!-- id:st-rcbyo1 -->
+
+Intended: the page marks what the chat changed in the file, as VS Code and Cursor do (`SessionFile.changes`); the board's panel draws it, the Files app does not yet.
+
+## (E) Drive Child Windows From A Parent <!-- id:ep-pb3td3 -->
+
+The person names one pane as the parent; navigating the parent navigates or filters every child pane, whatever kind it is (2026-12-06). The guidance panel holds the controls: each pane's parent button and sync switch, and Sync all (2026-12-07, "panel needs active pane, parent type button to control sync, as well as sync all panes").
+
+### (S) Person --> Enable Or Disable Synchronization Across UIs <!-- id:st-lvsxbi -->
+
+Each pane's sync switch in the panel: on, the pane follows the parent; off, it keeps what it shows.
+
+### (S) Person --> Select Parent UI To Drive Synchronization <!-- id:st-01apm0 -->
+
+The parent button on a pane in the panel makes it the parent; the parent is marked, and only one pane is the parent at a time.
+
+Replaces the board and chat bar driving other apps (2026-12-06): Follow Chat Bar Selection In Files App, Filter Graph To Ticket Scope, Filter Graph To Ticket Practices, Show Board's Active Ticket In Graph, Load Session Folders In Graph, Follow Last Activated Session, Show Board's Active Ticket In Story UI.
+
+### (S) Person --> Sync All Panes With Parent <!-- id:st-e6oil2 -->
+
+Sync all in the panel turns sync on for every open pane at once, so each follows the parent.
+
+### (S) Person --> Filter Node Children To Edges From Selected Node In Explorer UI <!-- id:st-otdys9 -->
+
+### (S) Person --> Filter Other Practice Node Children To Items Linked To Parent UI Selected Node <!-- id:st-2g2wjw -->
+
+### (S) Person --> Sync And Filter Across Stories UX And Clean Engineering Practice Views <!-- id:st-8jpvy8 -->
 
 ## (E) Send Work To Chat <!-- id:ep-29b475 -->
 

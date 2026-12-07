@@ -181,7 +181,6 @@ section: body
 - *Remember Applied Overlays*
 - *Choose Repo Folder*
 - *Reopen Last Folder*
-- *Open Node Source*
 - *Unfold Calls And Classes In Source*
 - *Show Load Steps While Loading*
 - *Switch Display Theme*
@@ -219,10 +218,7 @@ section: body
 - *Open Session Files From Details*
 - *View Files In Rich Viewer*
 - *Browse Ticket Files By Practice*
-- *Mark Comment Processed*
 - *Show Changed File In Viewer*
-- *Clear Processed Comments*
-- *Show AI Changes As Diff*
 - *Edit Ticket Text*
 - *Reorder Tickets In Column*
 - *Tag Ticket Session*
@@ -261,7 +257,6 @@ section: body
 - *View File In Source View*
 - *Fold Classes And Operations*
 - *Mark Lines A Broken Rule Names*
-- *Show Changed File After Comment*
 - *Open Several Files From Graph Nodes*
 - *Fold Open Files To Selected Nodes*
 - *Screenshot Each Step Of A Walk*
@@ -491,6 +486,11 @@ section: body
 - *Read Board Into Whiteboard File*
 - *Generate Fidelity Into Whiteboard*
 - *Decorate Practice Fidelity With Overlay Guidance*
+- *Open Node Source*
+- *Mark Comment Processed*
+- *Clear Processed Comments*
+- *Show AI Changes As Diff*
+- *Show Changed File After Comment*
 
 **Backlog items fixed in this increment** (moved to `.sessions/_complete/` or removed from the backlog on 2026-11-23):
 
