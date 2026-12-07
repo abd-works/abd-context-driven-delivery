@@ -418,6 +418,61 @@ describe('a story card double-clicked on the page', () => {
   })
 })
 
+// A person types a name key by key: the browser puts each key in at the cursor and moves the cursor after it, and the
+// page draws the name again after each key without moving the cursor, so the next key goes in after the last one.
+describe('a name typed key by key on the page', () => {
+  const STORY_NAME = 'Open Story UI Side Panel From Chat Bar'
+  // A key typed at the end of a story's name, as the browser types it into the text the name field shows.
+  const typedAtEndOfStory = (field: HTMLElement, key: string) => {
+    const text = field.firstChild as Text
+    text.appendData(key)
+    window.getSelection()!.collapse(text, text.length)
+    fireEvent.input(field)
+  }
+  // A key typed at the end of an epic's or a sub-epic's name, as the browser types it into the text area.
+  const typedAtEndOfLane = (field: HTMLTextAreaElement, key: string) => {
+    const typed = field.value + key
+    fireEvent.change(field, { target: { value: typed } })
+    field.setSelectionRange(typed.length, typed.length)
+  }
+
+  it("should keep the cursor after the last key typed into a story's name", async () => {
+    await openedPage({}, CHAT)
+    const field = screen.getAllByText(STORY_NAME)[0]!.closest('.story-name-input') as HTMLElement
+    field.focus()
+    typedAtEndOfStory(field, ' N')
+    typedAtEndOfStory(field, 'o')
+    typedAtEndOfStory(field, 'w')
+    expect([field.textContent, window.getSelection()!.focusOffset]).toEqual([`${STORY_NAME} Now`, STORY_NAME.length + 4])
+  })
+
+  // A content-editable field gives back a space typed at its end, or beside another, as a non-breaking space.
+  it("should save a story's name typed with non-breaking and trailing spaces as plain text", async () => {
+    const posted = await openedPage({ '/rename': WITH_EXAMPLES }, CHAT)
+    const field = screen.getAllByText(STORY_NAME)[0]!.closest('.story-name-input') as HTMLElement
+    field.focus()
+    typedAtEndOfStory(field, '\u00a0Now\u00a0 \u00a0')
+    fireEvent.keyDown(field, { key: 'Enter' })
+    await waitFor(() => expect(posted.filter(each => each.path.endsWith('/rename')).map(each => each.body)).toEqual([{ name: `${STORY_NAME} Now` }]))
+  })
+
+  it("should keep the cursor after the last key typed into an epic's name", async () => {
+    await openedPage({}, CHAT)
+    const field = screen.getByDisplayValue('Move Work Forward From Chat Bar') as HTMLTextAreaElement
+    field.focus()
+    for (const key of [' N', 'o', 'w']) typedAtEndOfLane(field, key)
+    expect([field.value, field.selectionStart]).toEqual(['Move Work Forward From Chat Bar Now', 'Move Work Forward From Chat Bar Now'.length])
+  })
+
+  it("should keep the cursor after the last key typed into a sub-epic's name", async () => {
+    await openedPage({}, CHAT)
+    const field = screen.getByDisplayValue('Integrate Practice Content Editor Apps In Chat Bar') as HTMLTextAreaElement
+    field.focus()
+    for (const key of [' N', 'o', 'w']) typedAtEndOfLane(field, key)
+    expect([field.value, field.selectionStart]).toEqual(['Integrate Practice Content Editor Apps In Chat Bar Now', 'Integrate Practice Content Editor Apps In Chat Bar Now'.length])
+  })
+})
+
 // A big map is read by folding what the person is not looking at: an increment folds up to its name bar, and an epic or
 // sub-epic folds sideways to the width of its name, its stories hidden. Folding changes the page only, never the map.
 describe('a story map folded on the page', () => {

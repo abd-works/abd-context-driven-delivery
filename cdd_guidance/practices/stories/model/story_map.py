@@ -125,6 +125,14 @@ class LayerBands:
 LAYER_BANDS = LayerBands(ChildBand("children", 2, 9), ChildBand("stories", 2, 9), ChildBand("stories", 4, 9))
 # The most code scenarios a story holds before it is too big to be one interaction (`story-scenarios-at-most-seven`).
 MOST_SCENARIOS = 7
+NON_BREAKING_SPACE = "\xa0"
+
+
+def plain_name(name: str) -> str:
+    """name as the map's files read a heading back: its non-breaking spaces, which a name typed into a page's
+    content-editable field carries, made plain spaces, and its ends trimmed. A rename saved as typed would be refused,
+    since the file reads back a name other than the one the edit holds."""
+    return name.replace(NON_BREAKING_SPACE, " ").strip()
 
 
 class StoryNodeNotFound(LookupError):
@@ -255,8 +263,9 @@ class StoryNode(ModelNode, ABC):
     @mcp
     @agent_tool
     def rename(self, name: str) -> "StoryMap":
-        """Rename this node of its story map, save the map, and return it."""
-        self.name = name
+        """Rename this node of its story map, save the map, and return it. The name is saved as plain text
+        (``plain_name``), as the map's files read it back."""
+        self.name = plain_name(name)
         return self.story_map.opened.save()
 
     @mcp
@@ -1266,7 +1275,7 @@ class Story(CodeHeld):
     def rename(self, name: str) -> "StoryMap":
         """Rename this story, save its story map and return it. A name another story on the map has is refused with
         StoryMapEditRefused (``StoryMap.refuse_story_named``)."""
-        self.story_map.refuse_story_named(name, self, "rename")
+        self.story_map.refuse_story_named(plain_name(name), self, "rename")
         return super().rename(name)
 
 

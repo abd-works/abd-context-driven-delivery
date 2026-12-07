@@ -1661,24 +1661,31 @@ function StoryCardHeader({ story, row, isFirst, isExpanded, onNodeClick, onExpan
   );
 }
 
-// A story's name, edited in place and saved on Enter or when the person leaves it.
+// A story's name, edited in place and saved on Enter or when the person leaves it. The field shows the name the map
+// holds and the browser keeps what is typed into it: drawing each key's text back into the field would put the cursor
+// at its start, so the next key would go in before the last. A name the map renames draws the field anew.
+// A name as typed into a content-editable field, which gives a space at its end or beside another back as a
+// non-breaking space, made plain text: plain spaces, its ends trimmed, as the story map's file reads a name back.
+const plainName = (typed: string) => typed.replace(/\u00a0/g, ' ').trim();
+
 function StoryNameEditor({ story, edit }: Pick<StoryCardProps, 'story' | 'edit'>) {
   const [editName, setEditName] = useState(story.name);
   const saveName = () => { if (editName && editName !== story.name) edit(() => story.rename(editName)); };
   return (
     <div
+      key={story.name}
       className="story-name-input"
       contentEditable={true}
       suppressContentEditableWarning={true}
-      onInput={(e) => setEditName(e.currentTarget.textContent || '')}
+      onInput={(e) => setEditName(plainName(e.currentTarget.textContent || ''))}
       onDoubleClick={(e) => { e.stopPropagation(); e.currentTarget.focus(); selectWholeName(e.currentTarget); }}
       onKeyDown={(e) => {
         if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); saveName(); }
-        if (e.key === 'Escape') { setEditName(story.name); e.currentTarget.blur(); }
+        if (e.key === 'Escape') { e.currentTarget.textContent = story.name; setEditName(story.name); e.currentTarget.blur(); }
       }}
       onBlur={saveName}
       onClick={(e) => e.stopPropagation()}
-    >{editName}</div>
+    >{story.name}</div>
   );
 }
 

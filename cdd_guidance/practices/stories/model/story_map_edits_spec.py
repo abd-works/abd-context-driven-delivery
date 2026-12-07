@@ -13,7 +13,7 @@ from functools import cached_property
 from unittest.mock import patch
 from pathlib import Path
 
-from expects import contain, equal, expect, raise_error
+from expects import contain, equal, expect, match, raise_error
 from mamba import before, context, description, it
 
 from harness.agent_tools.agent_tools import ToolsetReference
@@ -613,6 +613,24 @@ with description("a story map edited through its tools") as self:
         with it("should keep the lines written by hand above the map"):
             expect(self.project.text(MAP_FILE)).to(contain("# Checkout notes\n\nWritten by hand above the map.\n\n# (E) Move Work Forward From Chat Bar"))
 
+    # Card cbee88f647b2: a name typed into a content-editable field arrives with non-breaking spaces and spaces at its
+    # ends, which markdown reads back trimmed, so a rename saves the name as plain text, never refused for its spaces.
+    with context("with a story, an epic and a sub-epic renamed to names typed with non-breaking and trailing spaces"):
+        with before.all:
+            self.project = StoryMapProject()
+            self.project.call("story.rename", **self.project.named("Trace Story Through Artifacts"), name="\xa0Trace Story Across\xa0Artifacts\xa0 \xa0")
+            self.project.call("epic.rename", **self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), name=" Open Editor Apps\xa0In Chat Bar\xa0")
+            self.project.call("epic.rename", **self.project.named("Move Work Forward From Chat Bar"), name="Move Work\xa0Forward \xa0")
+
+        with it("should save the story's name as plain text"):
+            expect(self.project.text(MAP_FILE)).to(match(r"### \(S\) Person --> Trace Story Across Artifacts( <!--|\n)"))
+
+        with it("should save the sub-epic's name as plain text"):
+            expect(self.project.text(MAP_FILE)).to(match(r"## \(E\) Open Editor Apps In Chat Bar( <!--|\n)"))
+
+        with it("should save the epic's name as plain text"):
+            expect(self.project.text(MAP_FILE)).to(match(r"(?m)^# \(E\) Move Work Forward( <!--|\n)"))
+
     # Card f8d2afb1682c: an edit is saved at the lines of the nodes it changed, which the knowledge graph gives each node,
     # so a map whose lines are spaced as no format writes them is edited too, and keeps its spacing.
     with context("opened on a story map whose lines are spaced as no format writes them, its nodes carrying identities"):
@@ -796,6 +814,14 @@ with description("a story map edited through its tools") as self:
                     ["### Increment 2: Maybe Later"],
                     ["### Increment 2: Later"],
                 )))
+
+        with context("with an increment renamed to a name typed with non-breaking and trailing spaces"):
+            with before.all:
+                self.project = _sliced_project()
+                self.project.call("increment.rename", **self.project.named("Maybe Later"), name="\xa0Much\xa0Later \xa0")
+
+            with it("should save its name as plain text in thin-slice.md"):
+                expect(self.project.text(THIN_SLICE_FILE)).to(match(r"### Increment 2: Much Later( <!--|\n)"))
 
         # A save reads the thin slice back from the graph too, so an increment edit its file does not keep is refused.
         # Its parts are given identities first, which a save keeps apart from the edit, so the thin slice put back is
