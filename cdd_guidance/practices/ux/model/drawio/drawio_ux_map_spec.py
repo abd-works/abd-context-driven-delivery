@@ -36,7 +36,7 @@ def drawing(detailed: str, edge_style: str = "html=1;", shared: str = "") -> str
         '<diagram id="ia-diagram" name="Detailed IA"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>'
         f"{detailed}</root></mxGraphModel></diagram>"
         '<diagram id="site-map" name="Site Map"><mxGraphModel><root><mxCell id="0"/><mxCell id="1" parent="0"/>'
-        f'{cell("5001", "Book Details", "rounded=1;")}{cell("5002", "Checkout", "rounded=1;", x=300)}'
+        f'{cell("5001", "Book Details", "rounded=1;uxId=sc-bd0001;")}{cell("5002", "Checkout", "rounded=1;uxId=sc-ck0002;", x=300)}'
         f'<mxCell id="5003" value="Check out" style="{edge_style}" edge="1" source="5001" target="5002" parent="1">'
         '<mxGeometry relative="1" as="geometry"/></mxCell>'
         f"{shared}</root></mxGraphModel></diagram></mxfile>"
@@ -116,13 +116,21 @@ _DRAWN_WITH_SERVED = drawing(
 _NOTE = "text;html=1;whiteSpace=wrap;align=left;verticalAlign=top;strokeColor=#666666;fillColor=#fafafa;"
 
 # The Site Map page with the notes the command line draws beside the screens: a content type and a nav component
-# whose destinations name one screen the map has and one it does not.
+# whose note keeps the identities of one screen the map has (Checkout) and one it does not, while its Destinations line,
+# which a person may retype, names Book Details.
 _DRAWN_WITH_SHARED = drawing(
     cell("2", "Book Details", "strokeWidth=2;", x=50, y=200),
     shared=cell("5010", "&lt;b&gt;Content type:&lt;/b&gt; Book&lt;br&gt;&lt;b&gt;Hierarchy:&lt;/b&gt; Book List &amp;gt; Book"
                 "&lt;br&gt;&lt;b&gt;Key actions:&lt;/b&gt; Add to cart · Save for later", _NOTE, x=560)
     + cell("5011", "&lt;b&gt;Nav component:&lt;/b&gt; Main Nav&lt;br&gt;&lt;b&gt;Kind:&lt;/b&gt; top nav"
-                   "&lt;br&gt;&lt;b&gt;Destinations:&lt;/b&gt; Checkout · Wish List", _NOTE, x=560, y=120),
+                   "&lt;br&gt;&lt;b&gt;Destinations:&lt;/b&gt; Book Details · Wish List", _NOTE + "uxIds=sc-ck0002,sc-wl0003;", x=560, y=120),
+)
+
+# The same nav component as a note made before the command line kept the identities of the screens it reaches.
+_DRAWN_WITH_NAMED_DESTINATIONS = drawing(
+    cell("2", "Book Details", "strokeWidth=2;", x=50, y=200),
+    shared=cell("5011", "&lt;b&gt;Nav component:&lt;/b&gt; Main Nav&lt;br&gt;&lt;b&gt;Kind:&lt;/b&gt; top nav"
+                        "&lt;br&gt;&lt;b&gt;Destinations:&lt;/b&gt; Checkout", _NOTE, x=560, y=120),
 )
 
 
@@ -242,8 +250,12 @@ with description("a UX map drawn as a draw.io information architecture"):
         with it("should read back the nav component with its kind"):
             expect([(nav.name, nav.ux_type) for nav in self.parsed.nav_components]).to(equal([("Main Nav", "top nav")]))
 
-        with it("should join the nav component to the screens it names that the map has"):
+        with it("should join the nav component to the screens of the map whose identities its note keeps, whatever its line names"):
             expect(self.parsed.nav_components[0].destinations).to(equal([self.parsed.find_screen("Checkout")]))
+
+    with context("with a nav component whose note keeps no identities, that is read back"):
+        with it("should join it to no screen, though its line names one the map has"):
+            expect(DrawioUxMap.create().parse(_DRAWN_WITH_NAMED_DESTINATIONS).nav_components[0].destinations).to(equal([]))
 
     with context("drawn without the types of its controls, that is read back"):
         with before.each:
@@ -339,7 +351,7 @@ with description("the content types and nav components of a UX map drawn as draw
     with context("that holds a content type and a nav component"):
         with before.each:
             ux_map = UxMap.create()
-            cart = Screen("Cart", 0)
+            cart = made(Screen, "Cart", 0, identity="sc-ca0001")
             ux_map.append_screen(cart)
             ux_map.content_types.append(made(ContentType, "Book", 0, hierarchy="Book List > Book", key_actions=["Add to cart"]))
             ux_map.nav_components.append(made(NavComponent, "Main Nav", 0, ux_type="top nav", destinations=[cart]))
@@ -348,5 +360,5 @@ with description("the content types and nav components of a UX map drawn as draw
         with it("should tell the command line the content type's name, hierarchy and key actions"):
             expect(self.state["contentTypes"]).to(equal([{"name": "Book", "hierarchy": "Book List > Book", "keyActions": ["Add to cart"]}]))
 
-        with it("should tell the command line the nav component's name, kind and destinations"):
-            expect(self.state["navComponents"]).to(equal([{"name": "Main Nav", "uxType": "top nav", "destinations": ["Cart"]}]))
+        with it("should tell the command line the nav component's name, kind and destinations, by name and by identity"):
+            expect(self.state["navComponents"]).to(equal([{"name": "Main Nav", "uxType": "top nav", "destinations": ["Cart"], "destinationIds": ["sc-ca0001"]}]))

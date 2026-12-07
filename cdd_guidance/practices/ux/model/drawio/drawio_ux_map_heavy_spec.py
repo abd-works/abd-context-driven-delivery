@@ -109,8 +109,8 @@ class SpecFixture:
 
     def bookshop_shared(self) -> DrawioUxMap:
         """The mockup with the Bookshop's content types, Book and Order, and its Main Nav and Checkout Steps nav
-        components, each reaching screens of the map."""
-        ux_map = self.mockup()
+        components, each reaching screens of the map by the identities they carry."""
+        ux_map = self.marked(self.mockup())
         details, checkout = ux_map.screens
         ux_map.content_types.append(made(ContentType, "Book", 0, hierarchy="Book List > Book", key_actions=["Add to cart", "Save for later"]))
         ux_map.content_types.append(made(ContentType, "Order", 1, hierarchy="Orders > Order", key_actions=[]))
