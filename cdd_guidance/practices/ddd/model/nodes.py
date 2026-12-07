@@ -825,8 +825,12 @@ class _UnplacedClasses:
         return found is not None and target != oclass.name and found.kind() != "EntityRoot"
 
     def _join_kept_root(self, oclass: OoadClass) -> None:
-        """A repository joins the root it keeps, which becomes an aggregate root when nothing marks it yet."""
-        root = self._tactical.get(self._tactical[oclass.name].kept_root_name)
+        """A repository joins the root it keeps, the first class of the model its operations return, which becomes an
+        aggregate root when nothing marks it yet; a repository that returns none of the model's classes joins none."""
+        if not self._tactical[oclass.name].is_repository:
+            return
+        returned = (name for operation in oclass.operations for name in pascal_type_names(operation.return_type or ""))
+        root = next((self._tactical[name] for name in returned if name in self._tactical and name != oclass.name), None)
         if root is None:
             return
         self._holder.setdefault(oclass.name, root.oclass.name)
