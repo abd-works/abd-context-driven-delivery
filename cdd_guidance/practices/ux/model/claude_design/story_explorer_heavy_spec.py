@@ -227,6 +227,21 @@ with description("a story explorer that a screen moves") as self:
         refused = subprocess.run(["node", "-e", _RUN, json.dumps([[_ADD_LINE, "Add one more line"]])], input=code, capture_output=True, text=True)
         expect(refused.stderr).to(contain('no scenario with the identity "Add one more line" in the story Add Line To Cart'))
 
+    with context("opened from a link that names its story and scenario by identity and its step by place"):
+        with it("should open at the step group holding that step"):
+            files = GraphCanvas.of(identified(_story_map()), _ux_map()).files()
+            code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
+            run = _RUN.replace("hash: ''", "hash: '#story=" + _ADD_LINE + "&scenario=" + _ONE_MORE + "&step=3'", 1)
+            answer = subprocess.run(["node", "-e", run, "[]"], input=code, capture_output=True, text=True, check=True)
+            expect(json.loads(answer.stdout)["step"]).to(equal("Then the cart holds Atlas and Ace"))
+
+        with it("should not open a story the link names by its name"):
+            files = GraphCanvas.of(identified(_story_map()), _ux_map()).files()
+            code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
+            run = _RUN.replace("hash: ''", "hash: '#story=Add%20Line%20To%20Cart&scenario=Add%20one%20more%20line&step=3'", 1)
+            answer = subprocess.run(["node", "-e", run, "[]"], input=code, capture_output=True, text=True, check=True)
+            expect(json.loads(answer.stdout)["step"].startswith("Given")).to(equal(True))
+
     with context("whose outline's example rows run as '<outline>: <row>'"):
         with it("should list each row under the outline, so the screen loads that row's fixture"):
             run = _RUN.replace("const explorer = new Component();", "globalThis.CanvasFixtures = { scenarios: () => " + _rows_of(_ONE_MORE, "Add one more line: Ace", "Add one more line: Atlas") + " };\nconst explorer = new Component();").replace(

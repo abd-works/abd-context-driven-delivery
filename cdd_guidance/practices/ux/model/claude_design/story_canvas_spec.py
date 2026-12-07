@@ -25,7 +25,7 @@ from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step,
 from cdd_guidance.practices.ux.model.nodes import Screen
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from harness.graph.graph import Graph
-from cdd_guidance.practices.ux.model.ux_map_spec_fixture import by_key, identified
+from cdd_guidance.practices.ux.model.ux_map_spec_fixture import by_key, identified, keyed_identity
 
 
 def _story_map() -> StoryMap:
@@ -138,7 +138,8 @@ with description("a Claude Design story map") as self:
 
         with it("puts the screen a story's step is shown on under the story, opening the explorer at that step"):
             story_map = self.files["project/Main.dc.html"]
-            expect(story_map).to(contain('href="/screens/explorer.dc.html#story=Choose%20Plan&scenario=See%20the%20plan%20catalog'))
+            story, scenario = keyed_identity("Story", "Choose Plan"), keyed_identity("Scenario", "Choose Plan › See the plan catalog")
+            expect(story_map).to(contain(f'href="/screens/explorer.dc.html#story={story}&scenario={scenario}&step='))
 
         with it("draws the thumbnail as No screenshot while the canvas's project does not hold the screen's image"):
             story_map = self.files["project/Main.dc.html"]
