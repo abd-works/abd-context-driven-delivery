@@ -378,8 +378,7 @@ function AgentQueueView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
 
 /** One robot on its own line, read as name - topic - progress: the robot, which opens its queue to the right and
  * closes it again, its name, its topic cut short so the line stays one line, how many of its items are done, such as
- * 3/5, and "not started" until an Agent call launched its sub-agent, so a robot named on a card never reads as one that
- * runs. The topic shows whether the robot's cards are open or closed, so a person can always tell the robots apart. */
+ * 3/5, and where it stands, done, working or not started, read from its cards (robotStateOf). The topic shows whether the robot's cards are open or closed, so a person can always tell the robots apart. */
 function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueState, task: SubAgentTask, place: number) {
   const elements = $.ui.resolve(e)
   const { Box, Button, Text } = elements
@@ -391,7 +390,7 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
     ? <elements.Svg key={`robot-${number}`} source={robotSvgOf(place)} alt={`${name}, a robot`} width={ROBOT_PIXELS} height={ROBOT_PIXELS} />
     : <Text key={`robot-${number}`} color={LOOK.accent}>🤖</Text>
 
-  const progress = `${items.filter(item => item.is_done).length}/${items.length}${state.startedRobots.includes(name) ? '' : ` ${NOT_STARTED}`}`
+  const progress = `${items.filter(item => item.is_done).length}/${items.length} ${robotStateOf(items, state.startedRobots.includes(name))}`
   const topic = topicOf(themeOf(state.themes, name))
   // The see-through Button lies over the whole line, robot, name, topic and count, so a press anywhere on it opens the
   // queue.
@@ -430,7 +429,20 @@ function topicOf(theme: string): string {
 /** The most columns a robot's topic takes on its line. */
 const TOPIC_COLUMNS = 32
 
-/** Beside a robot no Agent call has launched a sub-agent for: a name on a card is not a robot that runs. */
+/** Where a robot stands, read from its own cards: done once every card is done; working while the queue saw its
+ * sub-agent launched or one of its open cards has a step done or under way, since a robot launched before the queue
+ * could see it still moves its cards; not started only when none of that is so. */
+function robotStateOf(items: { is_done?: boolean; steps?: { state: string }[] }[], isLaunched: boolean): string {
+  if (items.length > 0 && items.every(item => item.is_done)) return DONE
+  const hasBegun = items.some(item => !item.is_done && (item.steps ?? []).some(step => step.state !== 'pending'))
+  return isLaunched || hasBegun ? WORKING : NOT_STARTED
+}
+
+/** Beside a robot whose cards are all done. */
+const DONE = 'done'
+/** Beside a robot that is working its cards. */
+const WORKING = 'working'
+/** Beside a robot with cards to do that nothing has begun: a name on a card is not a robot that runs. */
 const NOT_STARTED = 'not started'
 
 /** The text columns a robot's picture takes, so the row's press area reaches past it to the name and the count. */
