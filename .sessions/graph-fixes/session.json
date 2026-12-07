@@ -6,12 +6,10 @@
   "worktree": "C:\\dev\\abd-cdd-graph-fixes",
   "practices": {
     "stories": {
-      "enabled": true,
+      "enabled": false,
       "fidelities": {
         "story_map": {
-          "formats": [
-            "markdown"
-          ]
+          "formats": []
         },
         "scenarios": {
           "formats": []
@@ -129,9 +127,9 @@
     }
   },
   "guidance": {
-    "version": 25,
+    "version": 48,
     "stages": [
-      "discovery"
+      "specification"
     ]
   },
   "chat": "0443b336-2eba-4ae8-a94d-42548d4b3a24"
