@@ -88,9 +88,7 @@ The *GuidancePanelView* draws the GuidancePanel as its own pane across the top o
 	-> CddVersionView.render
 	-> FailureView.render
 
-## What each UI removes
-
-Each UI becomes a pane of the GuidancePage and removes from its own head every function the panel now draws, in the same change, so the page never shows two controls for one operation. Its `WindowSyncBar` goes too: a pane's parent and sync are on its title in the PanesView. The rest of each UI is refactored to this domain-shaped approach later; until then it keeps its own content and the functions the panel does not draw. The chat bar stays in Claude Code, outside the page.
+**What each UI removes.** Each UI becomes a pane of the GuidancePage and removes from its own head every function the panel now draws, in the same change, so the page never shows two controls for one operation. Its `WindowSyncBar` goes too: a pane's parent and sync are on its title in the PanesView. The rest of each UI is refactored to this domain-shaped approach later; until then it keeps its own content and the functions the panel does not draw. The chat bar stays in Claude Code, outside the page.
 
 | UI (pane kind) | Removes from its head | Keeps for now |
 |---|---|---|
@@ -114,7 +112,7 @@ The *StoryExplorerPane* makes the story explorer a pane of the GuidancePage as w
 + << association >> session: SessionClientGenerated
 + << composition >> explorer: StoryExplorerView
 ----
-+ select(story: string, scenario: string, row: number, group: number): void
++ select(place: StoryPlace): void
 	// the explorer's own selection, by identity and place
 	-> SessionClientGenerated.select
 + changed(): void
@@ -123,14 +121,26 @@ The *StoryExplorerPane* makes the story explorer a pane of the GuidancePage as w
 
 ## StoryExplorerView <!-- id:cl-sx7v2k -->
 
-The *StoryExplorerView* is the story explorer the UX practice renders into each canvas version (`explorer.dc.html`), loaded as it is: the live screen on the left and the story hierarchy on the right. The pane drives it through the same `go(story, scenario, row, group)` the canvas's screens call, and hears its selection through one callback, so the explorer itself does not change.
+The *StoryExplorerView* is the story explorer the UX practice renders into each canvas version (`explorer.dc.html`), loaded as it is: the live screen on the left and the story hierarchy on the right. The pane drives it through the same `go`, given a StoryPlace, that the canvas's screens call, and hears its selection through one callback, so the explorer itself does not change.
 
-+ StoryExplorerView(canvasVersion: string, onSelect: (story, scenario, row, group) => void)
++ StoryExplorerView(canvasVersion: string, onSelect: (place: StoryPlace) => void)
 ------
 + canvasVersion: string
 ----
-+ go(story: string, scenario: string, row: number, group: number): void
++ go(place: StoryPlace): void
 + render(): Element
+---<<composition>>--> StoryPlace
+
+## StoryPlace <!-- id:cl-sp3q8w -->
+
+The *StoryPlace* is where the explorer stands: the story and scenario by identity, the row of an outline's examples and the step group, the place one selection names and one `go` moves to. A value, so a place is passed whole and compared whole.
+
++ StoryPlace(story: string, scenario: string, row: number, group: number)
+------
++ story: string
++ scenario: string
++ row: number
++ group: number
 
 ---
 
