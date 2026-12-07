@@ -132,7 +132,16 @@ class MarkdownStep(Step):
         writes, and whose links the story explorer opens as class cards."""
         super()._copy_fields(original, copy_part)
         if isinstance(original, MarkdownStep):
-            self.markdown_line = original.markdown_line
+            self.markdown_line, self.text = original.markdown_line, original.text
+
+    @property
+    def written_text(self) -> str:
+        """Its words with the links its line writes, while it says what it was read with, so a story test written from
+        it links the same domain terms (``the Shop keeps [Order](domain-model.md#order-entity) paid order``); its text
+        otherwise."""
+        if self.markdown_line is None or self.markdown_line[:2] != (self.keyword, self.text):
+            return self.text
+        return STEP_LINE.sub("", IdentityMark(self.markdown_line[2]).words).strip()
 
     def line_as_read(self) -> Optional[str]:
         """The line this step was read from, carrying the step's identity, while its keyword and text are unchanged;

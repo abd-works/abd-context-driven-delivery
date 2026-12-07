@@ -167,7 +167,7 @@ Found in exploratory testing (pike-04, 2026-12-05): once the dock was full, a ne
 | --- | --- | --- | --- |
 | the story Choose Plan | empty cart, one line and two lines | in Choose Plan | Pick a cart |
 | the outline's example two lines | two lines only | for two lines | Pick a cart |
-| the step that says it is no longer an empty cart | empty cart only | in this step | Pick a cart |
+| the step that links Cart before empty cart | empty cart only | in this step | Pick a cart |
 
 #### Scenario: A step that names no example shows its story's, saying so <!-- id:sc-6bk3lr -->
 

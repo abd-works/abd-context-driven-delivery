@@ -13,9 +13,11 @@ _SEARCH_BOOKS = "story_tests/browse-books/search-books/search_books_story.test.t
 _DOMAIN_MODEL = ".context/domain-model.md"
 _BOOK_LINK = "[Book](../../../.context/domain-model.md#book-aggregate-root-entity)"
 _THEN_RULE = "then-observes-an-example"
+# A Then of the add-book story that names Grand Atlas straight after its link to the Book.
+_REFUSE_GRAND_ATLAS = "then the Bookshop refuses ++Book++ ++Grand Atlas++ as out of stock"
 _NO_EXAMPLE_NAMED = (
     "Then 'the Bookshop refuses with \"order 9999 is not found\"' observes no Example, though a model is written for "
-    "its area of the story map; name an example in it, or in a Given of its scenario or of its story's Background."
+    "its area of the story map; name an example straight after a domain term it links to the model, in it or in a Given of its scenario or of its story's Background."
 )
 
 
@@ -112,10 +114,10 @@ with description("scenarios checked against the Stories rules") as self:
         with before.all:
             self.project = BookshopWorkingCopy(("stories", "ddd"))
 
-        with it("should have a Then observe the example its own text names, with no code read"):
-            expect(self.project.observed_by('then the Bookshop refuses with "Grand Atlas is out of stock"', _ADD_BOOK)).to(contain("Grand Atlas"))
+        with it("should have a Then observe the example named after its own link, with no code read"):
+            expect(self.project.observed_by(_REFUSE_GRAND_ATLAS, _ADD_BOOK)).to(contain("Grand Atlas"))
 
-        with it("should have a Then that names no example observe those its story's Background names"):
+        with it("should have a Then that names no example observe those named after the links of its story's Background"):
             expect(self.project.observed_by("and the Cart total is *5*", _ADD_BOOK)).to(equal(["Tiny Tales", "empty cart"]))
 
         with it("should mark each example a Then observes through a Given with the Givens that name it"):
@@ -125,13 +127,24 @@ with description("scenarios checked against the Stories rules") as self:
             }))
 
         with it("should mark nothing on the example a Then's own text names"):
-            expect(_observed_through(self.project, 'then the Bookshop refuses with "Grand Atlas is out of stock"', _ADD_BOOK)["Grand Atlas"]).to(be_empty)
+            expect(_observed_through(self.project, _REFUSE_GRAND_ATLAS, _ADD_BOOK)["Grand Atlas"]).to(be_empty)
 
         with it("should find every Then of that sub-epic's scenarios observing an Example"):
             expect([found for found in self.project.findings(_THEN_RULE) if "Cart" in found]).to(be_empty)
 
         with it("should report a Then of a modelled area that names no example"):
             expect(self.project.findings(_THEN_RULE)).to(contain(_NO_EXAMPLE_NAMED))
+
+    with context("with a Then that names an example in its words alone, with no link before it"):
+        with before.all:
+            unlinked = '*Then* the Bookshop refuses with "Grand Atlas is out of stock"'
+            self.project = BookshopWorkingCopy(("stories", "ddd"), rewritten={_ADD_BOOK: (
+                "*Then* the Bookshop refuses ++[Book](../../../.context/domain-model.md#book-aggregate-root-entity)++ "
+                "++Grand Atlas++ as out of stock", unlinked)})
+
+        with it("should have the Then observe the example only through the Given that links it"):
+            observed = _observed_through(self.project, 'then the Bookshop refuses with "Grand Atlas is out of stock"', _ADD_BOOK)
+            expect(observed["Grand Atlas"]).to(equal(["given the Bookshop sells ++Book++ ++Grand Atlas++ with no stock"]))
 
     with context("with a domain model written, and one epic whose scenarios link no term to it"):
         with before.all:
