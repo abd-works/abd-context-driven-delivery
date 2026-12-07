@@ -89,7 +89,7 @@ Session.read_file("src/checkout/README.md")
 FileView renders markdown as HTML
 ```
 
-### Scenario: Fold the file's class and its operations
+### Scenario: Fold the file's class, its operations and their blocks
 
 ```realization
 FileView(file: "src/checkout/order.py")

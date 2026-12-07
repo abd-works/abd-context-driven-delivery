@@ -166,7 +166,7 @@ def _(s):
 
 
 
-@shared_stories.scenario("Fold Classes And Operations", "Fold the file's class and its operations")
+@shared_stories.scenario("Fold Classes And Operations", "Fold the file's class, its operations and their blocks")  # id:st-xxle47 id:sc-fli8vc
 def _(s):
     @s.given("checkout-flow's session holds order.py")
     def _(world):

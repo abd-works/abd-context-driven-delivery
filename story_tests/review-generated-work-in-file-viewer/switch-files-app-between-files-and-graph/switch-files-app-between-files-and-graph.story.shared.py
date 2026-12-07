@@ -385,7 +385,7 @@ def _(s):
         expect(world.lines).to(equal([(STEP_STORY, 7, 19)]))
 
 
-@shared_stories.scenario("Open Story Test Lines From Graph Nodes", "Selecting a step whose words its scenario's name holds opens only the step's function")
+@shared_stories.scenario("Open Story Test Lines From Graph Nodes", "Selecting a step whose words its scenario's name holds opens only the step's function")  # id:st-ya7ijb id:sc-pxs3tl
 def _(s):
     @s.given("the Files app shows the Stories tree of Delete Ticket's story test, whose scenario a ticket on the board is deleted holds the words of its Given a ticket on the board")
     def _(world):
