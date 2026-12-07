@@ -1868,7 +1868,7 @@ Every UI is a pane under the guidance panel; the person chooses which panes show
 
 ### (E) Show Every UI As A Pane <!-- id:ep-rfxd6k -->
 
-Each UI is a pane below the guidance panel, housed in its own app and drawn without a head of its own (2026-12-07). The chat bar stays in Claude Code and shows the panel's choices in its own bar.
+Each UI is a pane below the guidance panel, housed in its own app and drawn without its own top bar, the session picker and filters each app shows when it is opened on its own (2026-12-07). The chat bar stays in Claude Code and shows the panel's choices in its own bar.
 
 #### (S) Person --> Put Guidance Panel On Chat Bar <!-- id:st-1pvot6 -->
 
