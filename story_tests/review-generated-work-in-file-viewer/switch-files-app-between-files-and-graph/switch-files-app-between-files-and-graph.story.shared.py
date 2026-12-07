@@ -32,6 +32,7 @@ from space.kanban.graph_view_examples import (
     EXAMPLES_SCENARIOS_TEXT,
     LISTED,
     STORY_MAP,
+    STEP_STORY_THEN,
     STORY_MAP_TEXT,
     STORY_MAP_WITH_REOPEN_TEXT,
     RESTORE_TEST,
@@ -664,7 +665,7 @@ def _(s):
     def _(world):
         world.given = related_under(world, "given a ticket on the board", "invokes")
         world.when = related_under(world, "when the Person deletes it", "invokes")
-        world.then = related_under(world, "then the checkout ticket is gone", "invokes")
+        world.then = related_under(world, STEP_STORY_THEN, "invokes")
 
     @s.then("the When shows an invokes group holding delete, Ticket's operation in Clean Engineering")
     def _(world):
@@ -698,7 +699,7 @@ def _(s):
     @s.given("the Files app shows the Stories tree of Delete Ticket's Python shared story test, whose Then observes CHECKOUT_TICKET, imported from ticket_story_examples.py")
     def _(world):
         seed_checkout_flow_with_graph_files(world)
-        expect(related_under(world, "then the checkout ticket is gone", "observes")).to(equal(["CHECKOUT_TICKET"]))
+        expect(related_under(world, STEP_STORY_THEN, "observes")).to(equal(["CHECKOUT_TICKET"]))
 
     @s.when("the Person selects CHECKOUT_TICKET in the Then's observes group")
     def _(world):

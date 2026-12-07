@@ -11,11 +11,14 @@ import tempfile
 from pathlib import Path
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices a graph holds
+from cdd_guidance.practices.stories.model.markdown.links import unlink
 from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
 from cdd_guidance.practices.stories.stories import Stories
 from harness.graph.graph import Graph
 
 TESTS_ROOT = "story_tests"
+# The link every step of Pack Orders writes before the example of an Order it names, so the step observes that example.
+ORDER_LINK = "[Order](../.context/domain-model.md#order-aggregate-root-entity)"
 _STEP_TYPES = ("Given", "When", "Then", "Step")
 _PRACTICES = ("stories", "clean_engineering")
 
@@ -89,22 +92,22 @@ from src.shop.order_examples import paid_order, unpaid_order
 # Actor: Shop Clerk
 with story("Pack Order"):
     with scenario("Pack a paid order"):
-        with given("the Shop keeps Order paid order"):
+        with given("the Shop keeps [Order](../.context/domain-model.md#order-aggregate-root-entity) paid order"):
             orders = OrderRepository()
             orders.create(paid_order())
         with when("the Shop Clerk packs the Order"):
             orders.load("1001").pack()
-        with then("the Order paid order has status packed"):
+        with then("the [Order](../.context/domain-model.md#order-aggregate-root-entity) paid order has status packed"):
             expect(orders.load("1001").status).to(equal("packed"))
     with scenario("Refuse to pack an unpaid order"):
-        with given("the Shop keeps Order unpaid order"):
+        with given("the Shop keeps [Order](../.context/domain-model.md#order-aggregate-root-entity) unpaid order"):
             orders = OrderRepository()
             orders.create(unpaid_order())
         with when("the Shop Clerk packs the Order"):
             packing = lambda: orders.load("1002").pack()
         with then("the Shop refuses with \\"order 1002 is not paid\\""):
             expect(packing).to(raise_error(OrderNotPaid, "order 1002 is not paid"))
-        with and_("the Order unpaid order keeps status submitted"):
+        with and_("the [Order](../.context/domain-model.md#order-aggregate-root-entity) unpaid order keeps status submitted"):
             expect(orders.load("1002").status).to(equal("submitted"))
 '''
 
@@ -122,7 +125,7 @@ shared_stories = SharedStories("Pack Orders")
 
 @shared_stories.scenario("Cancel Order", "Cancel a paid order")
 def _(s):
-    @s.given("the Shop keeps Order paid order")
+    @s.given("the Shop keeps [Order](../.context/domain-model.md#order-aggregate-root-entity) paid order")
     def _(world):
         world.orders = OrderRepository()
         world.orders.create(paid_order())
@@ -131,7 +134,7 @@ def _(s):
     def _(world):
         world.orders.load("1001").cancel()
 
-    @s.then("the Order paid order has status cancelled")
+    @s.then("the [Order](../.context/domain-model.md#order-aggregate-root-entity) paid order has status cancelled")
     def _(world):
         expect(world.orders.load("1001").status).to(equal("cancelled"))
 '''
@@ -209,13 +212,13 @@ import { paidOrder, unpaidOrder } from "../../examples/order.examples{module}";
 story("Pack Order", () => {
   scenario("Pack a paid order", ({ given, when, then }) => {
     const orders = new OrderRepository();
-    given("the Shop keeps Order paid order", () => {
+    given("the Shop keeps [Order](../.context/domain-model.md#order-aggregate-root-entity) paid order", () => {
       orders.create(paidOrder);
     });
     when("the Shop Clerk packs the Order", () => {
       orders.load("1001").pack();
     });
-    then("the Order paid order has status packed", () => {
+    then("the [Order](../.context/domain-model.md#order-aggregate-root-entity) paid order has status packed", () => {
       expect(orders.load("1001").status).toBe("packed");
     });
   });
@@ -223,7 +226,7 @@ story("Pack Order", () => {
   scenario("Refuse to pack an unpaid order", ({ given, when, then }) => {
     const orders = new OrderRepository();
     let packing;
-    given("the Shop keeps Order unpaid order", () => {
+    given("the Shop keeps [Order](../.context/domain-model.md#order-aggregate-root-entity) unpaid order", () => {
       orders.create(unpaidOrder);
     });
     when("the Shop Clerk packs the Order", () => {
@@ -231,7 +234,7 @@ story("Pack Order", () => {
     });
     then("the Shop refuses with \\"order 1002 is not paid\\"", () => {
       expect(packing).toThrow(OrderNotPaid);
-    }).and("the Order unpaid order keeps status submitted", () => {
+    }).and("the [Order](../.context/domain-model.md#order-aggregate-root-entity) unpaid order keeps status submitted", () => {
       expect(orders.load("1002").status).toBe("submitted");
     });
   });
@@ -249,13 +252,13 @@ import { paidOrder } from "../examples/order.examples{module}";
 export function packOrdersStories(orders) {
   story("Cancel Order", () => {
     scenario("Cancel a paid order", ({ given, when, then }) => {
-      given("the Shop keeps Order paid order", () => {
+      given("the Shop keeps [Order](../.context/domain-model.md#order-aggregate-root-entity) paid order", () => {
         orders.create(paidOrder);
       });
       when("the Shop Clerk cancels the Order", () => {
         orders.load("1001").cancel();
       });
-      then("the Order paid order has status cancelled", () => {
+      then("the [Order](../.context/domain-model.md#order-aggregate-root-entity) paid order has status cancelled", () => {
         expect(orders.load("1001").status).toBe("cancelled");
       });
     });
@@ -313,16 +316,16 @@ format: md
 
 #### Scenario: Pack a paid order
 
-*Given* the Shop keeps Order paid order
+*Given* the Shop keeps [Order](../.context/domain-model.md#order-aggregate-root-entity) paid order
 *When* the Shop Clerk packs the Order
-*Then* the Order paid order has status packed
+*Then* the [Order](../.context/domain-model.md#order-aggregate-root-entity) paid order has status packed
 
 #### Scenario: Refuse to pack an unpaid order
 
-*Given* the Shop keeps Order unpaid order
+*Given* the Shop keeps [Order](../.context/domain-model.md#order-aggregate-root-entity) unpaid order
 *When* the Shop Clerk packs the Order
 *Then* the Shop refuses with "order 1002 is not paid"
-  *And* the Order unpaid order keeps status submitted
+  *And* the [Order](../.context/domain-model.md#order-aggregate-root-entity) unpaid order keeps status submitted
 """
 
 _CANCEL_ORDER_MARKDOWN = """\
@@ -346,9 +349,9 @@ format: md
 
 #### Scenario: Cancel a paid order
 
-*Given* the Shop keeps Order paid order
+*Given* the Shop keeps [Order](../.context/domain-model.md#order-aggregate-root-entity) paid order
 *When* the Shop Clerk cancels the Order
-*Then* the Order paid order has status cancelled
+*Then* the [Order](../.context/domain-model.md#order-aggregate-root-entity) paid order has status cancelled
 """
 
 _SUB_EPIC = f"{TESTS_ROOT}/fulfil-order/pack-orders"
@@ -434,9 +437,10 @@ class StoryTestProject:
         return [edge.child.name for edge in self._edges("scenarios", self._one(("Story",), story))]
 
     def steps(self, scenario: str) -> list[tuple]:
-        """The scenario's steps in order, each as its kind, its words, and the words of the steps chained onto it."""
+        """The scenario's steps in order, each as its kind, its words, and the words of the steps chained onto it, a
+        link read as its term."""
         steps = [edge.child for edge in self._edges("steps", self._one(("Scenario",), scenario))]
-        return [(step.type, step.name, [edge.child.name for edge in self._edges("ands", step)]) for step in steps]
+        return [(step.type, unlink(step.name), [unlink(edge.child.name) for edge in self._edges("ands", step)]) for step in steps]
 
     def phases(self, scenario: str) -> list[str]:
         """The phase each step of the scenario saves, its chained steps after it."""
@@ -478,7 +482,7 @@ class StoryTestProject:
     def _step(self, scenario: str, step: str):
         held = [edge.child for edge in self._edges("steps", self._one(("Scenario",), scenario))]
         held += [edge.child for each in list(held) for edge in self._edges("ands", each)]
-        return next(each for each in held if each.name == step)
+        return next(each for each in held if unlink(each.name) == step)
 
     def _one(self, types: tuple, name: str):
         return next(node for node in self.stories.nodes() if node.type in types and node.name == name)

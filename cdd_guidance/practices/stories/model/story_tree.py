@@ -146,11 +146,14 @@ class StoryTree:
         return self.stories.in_graph.nodes("Example")
 
     def examples_by_file(self) -> dict[str, list[Node]]:
-        """The examples by the story file each is recorded for: a step means its own file's."""
-        by_file: dict[str, list[Node]] = {}
-        for example in self.examples():
-            by_file.setdefault(example.source.file, []).append(example)
-        return by_file
+        """The examples by the story file each is recorded for, the file of each scenario or background whose
+        ``examples`` edge holds it, though an examples module declares it: a step means its own file's."""
+        by_file: dict[str, dict[str, Node]] = {}
+        for holder in self.stories.in_graph.nodes():
+            if holder.type in LINKED_TYPES["Scenario"] and holder.source is not None:
+                for edge in self._edges.from_parent("examples", holder):
+                    by_file.setdefault(holder.source.file, {})[edge.child.node_id] = edge.child
+        return {file: list(held.values()) for file, held in by_file.items()}
 
     ## the map, bottom up
 
