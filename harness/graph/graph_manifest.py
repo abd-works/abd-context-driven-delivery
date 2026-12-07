@@ -155,6 +155,19 @@ class FileKey:
         removed = [name for name in self._states if name not in states]
         return FileCheck(changed, added, removed, FileKey(self._project, states, checked_ns))
 
+    def changed_among(self, files: Iterable[Path]) -> list[str]:
+        """Each of files, by its path from the project, whose content is not what this key keeps, or that the key does
+        not keep, hashing only those whose size or time changed: what a graph reading only files must read again. A file
+        the key keeps outside files is not looked at, so it stays as kept until a check of every file."""
+        found: list[str] = []
+        for path in files:
+            name = self._name_of(Path(path))
+            kept = self._states.get(name)
+            state = self._state_now(Path(path), kept, every=False)
+            if state is not None and (kept is None or state.content_hash != kept.content_hash):
+                found.append(name)
+        return sorted(set(found))
+
     def read_again(self, files: Iterable[Path]) -> FileKey:
         """This key after the graph read files again outside a check, as a refresh of the files an action wrote reads
         them: each file it keeps that is still there hashed now, before the read, and each that is gone left out. A file

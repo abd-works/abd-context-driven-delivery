@@ -40,10 +40,24 @@ class GraphSources:
     def files(self) -> list[Path]:
         """Every file a full read of the graph reads, once each, sorted: each chosen practice's candidate files under its
         root, and each overlay's under the graph's folder. None when no folder is open."""
-        graph = self._graph
-        folder = graph.scope.folder
+        folder = self._graph.scope.folder
         if folder is None:
             return []
-        found = {path for practice in graph.practices.chosen for path in practice.reading.files_read(practice.reading.in_graph.source_root_path or folder)}
+        found = {path for practice in self._graph.practices.chosen for path in self._candidates_of(practice, folder)}
         found.update(path for overlay in self.overlays for path in overlay.candidate_files(folder))
         return sorted(found)
+
+    def files_of(self, practices: list[str]) -> list[Path]:
+        """Every file the chosen practices keyed practices read under their roots, once each, sorted: the candidate
+        files each may read (``PracticeReading.may_read``), since Stories lists every code file a story test could be
+        written in and reads only the story tests among them. None when no folder is open."""
+        folder = self._graph.scope.folder
+        if folder is None:
+            return []
+        chosen = [practice for practice in self._graph.practices.chosen if practice.key in practices]
+        return sorted({path for practice in chosen for path in self._candidates_of(practice, folder) if practice.reading.may_read([path])})
+
+    def _candidates_of(self, practice, folder: Path) -> list[Path]:
+        """Every file a full read of practice reads under its root, or folder when it names none."""
+        reading = practice.reading
+        return reading.files_read(reading.in_graph.source_root_path or folder)

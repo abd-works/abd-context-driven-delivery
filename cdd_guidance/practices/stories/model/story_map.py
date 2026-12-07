@@ -1581,8 +1581,9 @@ class StoryMap(StoryNode, MintedIdentities, FormatAdapter):
         """Return the story map of the session open in the project: the first story map file the session's knowledge
         graph read the map's epics from, so a page that follows the open session shows the ticket activated last."""
         session = call.session
-        session.session_graph.current()
-        read = session.graph.practices.of(cls.practice_class).reading.story_tree.story_map_files()
+        stories = session.graph.practices.of(cls.practice_class)
+        session.session_graph.current_of(stories.key)
+        read = stories.reading.story_tree.story_map_files()
         if not read:
             raise StoryNodeNotFound(f"{session.name}: no story map", cls)
         return cls.load(session.paths.from_project(read[0]), call=call).show()

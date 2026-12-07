@@ -235,7 +235,7 @@ class OpenedStoryMap:
         reads the session's files: what a file given identities takes for the epics and stories another file, such as
         the story map, already gave one. A name two nodes of one kind carry with different identities is left out, since
         it names neither alone."""
-        self._session.session_graph.current()
+        self._session.session_graph.current_of(self._stories.key)
         return self._identities_held
 
     @property
@@ -678,7 +678,7 @@ class OpenedStoryMap:
         from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
 
         with self._edits:
-            self._session.session_graph.current()
+            self._session.session_graph.current_of(self._stories.key)
             shown = GraphStoryMap(self._stories.reading.story_tree, [self._path], self._session.checkout.root).story_map()
             if self._holds_unread_headings():
                 self._session.session_graph.read_again([self._path])
@@ -856,7 +856,7 @@ class OpenedStoryMap:
 
     def _lines_of_nodes(self) -> dict[str, int]:
         """The line of the file each node the session's knowledge graph read from it is written at, by its identity."""
-        self._session.session_graph.current()
+        self._session.session_graph.current_of(self._stories.key)
         reading = self._stories.reading
         file = Path(self._path).resolve().relative_to(Path(reading.in_graph.source_root).resolve()).as_posix()
         written = (node for node in reading.in_graph.nodes() if node.identity and node.source is not None)

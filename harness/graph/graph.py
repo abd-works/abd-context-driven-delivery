@@ -1667,13 +1667,14 @@ class Graph(GraphExplorer):
         saves it; or the whole graph read again when what it was read from cannot be trusted, answering why."""
         return self.reads.current(_builds_apart(call))
 
-    def load_json(self, folder: str | Path, call: ToolCall | None = None) -> GraphRebuilt | None:
+    def load_json(self, folder: str | Path, call: ToolCall | None = None, practices: list[str] | None = None) -> GraphRebuilt | None:
         """Hold the graph saved in its JSON file for folder, as ``save_json`` wrote it, and read again only the files
         changed, added, or removed since it was written; a graph open on folder already is only made current. The whole
         working copy is read instead, answering why, when the file is missing, cannot be read, is in another shape, or
         was read from other practices, roots, or overlays. The file is held as saved, with its rule results, whatever
-        code saved it, so a cdd server restarted for any reason, a repin onto other code included, answers in seconds."""
-        return self.reads.load_saved(Path(folder), _builds_apart(call))
+        code saved it, so a cdd server restarted for any reason, a repin onto other code included, answers in seconds.
+        With practices named, only the files they read are checked and read again (``GraphReads.current``)."""
+        return self.reads.load_saved(Path(folder), _builds_apart(call), practices)
 
     @mcp
     @agent_tool

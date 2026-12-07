@@ -172,7 +172,17 @@ class SessionGraph:
         the JSON file it was saved in, as after a restart of the cdd server, with only the files changed since it was
         read read again. When the whole graph had to be read again, write a ``graph`` line in the session log, pointing
         at the chat whose call read it, so a rebuild is never silent, and answer why."""
-        rebuilt = self.graph.load_json(self._session.work_root, call)
+        return self._made_current(call, None)
+
+    def current_of(self, practice_key: str, call: ToolCall | None = None) -> GraphRebuilt | None:
+        """Make the session's graph hold the files of the practice keyed practice_key as they are now, as a view drawing
+        that practice alone needs, such as the Story UI: only its changed files are read again, never the code a repin
+        brought, which the next *current* reads. The whole graph is read again only when it cannot be trusted, logged
+        as *current* logs it."""
+        return self._made_current(call, [practice_key])
+
+    def _made_current(self, call: ToolCall | None, practices: list[str] | None) -> GraphRebuilt | None:
+        rebuilt = self.graph.load_json(self._session.work_root, call, practices)
         if rebuilt is not None:
             self._session.log.by(call.request.chat if call is not None else None).graph_rebuilt(rebuilt)
         return rebuilt
