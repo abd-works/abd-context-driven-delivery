@@ -49,6 +49,38 @@ class DrawIOStoryMapFixture:
         return story_map
 
 
+def _thin_slice_boxes(text: str) -> dict:
+    """Each header of a thin slice drawing by its words, as (x, y, width, height), and its cards under "cards" as
+    (words, box)."""
+    boxes = {"cards": []}
+    for cell in ET.fromstring(text).findall(".//mxCell[@vertex='1']"):
+        geo = cell.find("mxGeometry")
+        box = tuple(float(geo.attrib.get(side, 0)) for side in ("x", "y", "width", "height"))
+        style = cell.attrib.get("style", "")
+        if style.startswith("increment-story;"):
+            boxes["cards"].append((cell.attrib["value"], box))
+        elif style.startswith(("epic", "subepic")):
+            boxes[cell.attrib["value"]] = box
+    return boxes
+
+
+def _within(card: tuple, header: tuple) -> bool:
+    return header[0] <= card[0] and card[0] + card[2] <= header[0] + header[2]
+
+
+def _cards_outside_their_headers(boxes: dict, header_of: dict) -> list:
+    return [name for name, card in boxes["cards"] if not _within(card, boxes[header_of[name]])]
+
+
+def _with_geometry(text: str, moved: dict) -> str:
+    """text with the geometry of each cell moved names set as it gives, as a drawing laid out before stands."""
+    page = ET.fromstring(text)
+    for cell in page.iter("mxCell"):
+        for side, value in moved.get(cell.get("id"), {}).items():
+            cell.find("mxGeometry").set(side, value)
+    return ET.tostring(page, encoding="unicode")
+
+
 with description("a DrawIO Story Map") as self:
     with before.each:
         self.drawio = DrawIOStoryMap()
@@ -192,6 +224,83 @@ with description("a DrawIO Story Map") as self:
 
         with it("should place each story under its own sub-epic"):
             expect(len({c.find("mxGeometry").attrib["x"] for c in self.stories})).to(equal(2))
+
+    with context("rendering the thin-slice view with sub-epics nested two deep under a sub-epic"):
+        with before.each:
+            self.source = DrawIOStoryMap()
+            epic = DrawIOEpic("Create Hero", 1)
+            compose = DrawIOEpic("Compose Powers", 1)
+            compose.stories.append(DrawIOStory("Name Power", 1, StoryType.USER))
+            attack = DrawIOEpic("Compose Attack Power", 1)
+            attack.stories.append(DrawIOStory("Compose Damage Effect", 1, StoryType.USER))
+            extras = DrawIOEpic("Apply Power Extra", 2)
+            extras.stories.append(DrawIOStory("Apply Area Extra", 1, StoryType.USER))
+            delivery = DrawIOEpic("Apply Delivery Extra", 1)
+            delivery.stories.append(DrawIOStory("Apply Accurate Extra", 1, StoryType.USER))
+            extras.epics.append(delivery)
+            compose.epics.extend([attack, extras])
+            epic.epics.append(compose)
+            self.source.epics.append(epic)
+            stories = {story.name: story for story in self.source.descendants.stories()}
+            self.source.increments.append(Increment("Walking skeleton", 1, [stories[name] for name in stories]))
+            self.source.increments.append(Increment("Ranged", 2, [stories["Apply Accurate Extra"], stories["Compose Damage Effect"]]))
+            self.boxes = _thin_slice_boxes(self.source.save_thin_slice())
+            self.row_pitch = SUBEPIC_HEIGHT + SUBEPIC_DEPTH_GAP
+
+        with it("should draw a header for each nested sub-epic one row below the sub-epic it is nested in"):
+            compose, attack = self.boxes["Compose Powers"], self.boxes["Compose Attack Power"]
+            expect(attack[1] - compose[1]).to(equal(self.row_pitch))
+
+        with it("should draw a header two deep one row further down"):
+            extras, delivery = self.boxes["Apply Power Extra"], self.boxes["Apply Delivery Extra"]
+            expect(delivery[1] - extras[1]).to(equal(self.row_pitch))
+
+        with it("should put each story under the header of the sub-epic that holds it, in every lane"):
+            expect(_cards_outside_their_headers(self.boxes, {
+                "Name Power": "Compose Powers", "Compose Damage Effect": "Compose Attack Power",
+                "Apply Area Extra": "Apply Power Extra", "Apply Accurate Extra": "Apply Delivery Extra",
+            })).to(equal([]))
+
+        with it("should keep a sub-epic's own stories out from under its nested sub-epics' headers"):
+            nested = [self.boxes[name] for name in ("Compose Attack Power", "Apply Power Extra", "Apply Delivery Extra")]
+            own = [card for card in self.boxes["cards"] if card[0] == "Name Power"]
+            expect([card for card in own if any(_within(card[1], header) for header in nested)]).to(equal([]))
+
+        with it("should lay no header over another of its row"):
+            rows = {}
+            for name in ("Compose Attack Power", "Apply Power Extra"):
+                rows.setdefault(self.boxes[name][1], []).append(self.boxes[name])
+            expect([pair for row in rows.values() for pair in zip(row, row[1:]) if pair[0][0] + pair[0][2] > pair[1][0]]).to(equal([]))
+
+        with it("should start the first lane below the deepest header row"):
+            deepest = self.boxes["Apply Delivery Extra"]
+            expect(min(card[1][1] for card in self.boxes["cards"]) > deepest[1] + deepest[3]).to(be_true)
+
+    with context("rendering the thin-slice view again over a drawing whose headers stand where the map no longer puts them"):
+        with before.each:
+            self.source = DrawIOStoryMapFixture().with_4_epics_and_3_epics_and_1_story()
+            stories = {story.name: story for story in self.source.descendants.stories()}
+            self.source.increments.append(Increment("Increment A", 1, [stories["Story 1.1.1"], stories["Story 1.3.1"]]))
+            self.source.increments.append(Increment("Increment B", 2, [stories["Story 1.2.1"]]))
+            self.clean = self.source.save_thin_slice()
+            self.messed = _with_geometry(self.clean, {
+                "epic-1": {"x": "5000", "width": "41850"},
+                "epic-1/epic-1-2": {"x": "60000", "width": "19648"},
+                "epic-4": {"x": "20"},
+                "inc-lane/increment-a/story-1-3-1": {"x": "61000"},
+            })
+            self.drawn = DrawIOStoryMap().copy_of(self.source).render_thin_slice(Written(previous=self.messed))
+            self.boxes = _thin_slice_boxes(self.drawn)
+
+        with it("should draw every epic and sub-epic header where a clean render draws it"):
+            clean = _thin_slice_boxes(self.clean)
+            names = [f"Epic {i}" for i in range(1, 5)] + [f"Epic 1.{j}" for j in range(1, 4)]
+            expect({name: self.boxes[name] for name in names}).to(equal({name: clean[name] for name in names}))
+
+        with it("should keep every card under the header of the sub-epic that holds it"):
+            expect(_cards_outside_their_headers(self.boxes, {
+                "Story 1.1.1": "Epic 1.1", "Story 1.2.1": "Epic 1.2", "Story 1.3.1": "Epic 1.3",
+            })).to(equal([]))
 
     with context("that holds a Story with an actor under a nested sub-epic"):
         with before.each:
