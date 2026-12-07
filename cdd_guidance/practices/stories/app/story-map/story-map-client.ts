@@ -3,7 +3,7 @@ import { EpicClientGenerated } from '@cdd/practices/stories/model/epic'
 import { StoryMapClientGenerated, type StoryMapData } from '@cdd/practices/stories/model/story-map'
 import { FidelitySessionOutputClientGenerated } from '@cdd/space/session/practices/fidelity-session-output'
 
-import { EpicOnPage, IncrementOnPage, addedBefore, addedIn, withAdding, type Adding, type Answer, type StoryNodeOnPage } from './story-map-nodes'
+import { EpicOnPage, IncrementOnPage, addedBefore, addedIn, withAdding, withAddingIncrements, type Adding, type Answer, type StoryNodeOnPage } from './story-map-nodes'
 
 type Edit = Promise<StoryMapData | null>
 
@@ -187,8 +187,9 @@ export class StoryMapClient extends StoryMapClientGenerated {
     return this.added({ parent: null, kind: 'epic', name, before: before?.id }, () => addedBefore(this, this.newEpic(name).then(map => map?.toJSON() ?? null), answered => answered.epics.at(-1), before, added => EpicClientGenerated.named(this.api, added.file, added.identity)))
   }
 
+  // A new increment, shown last at once.
   addIncrement(name: string): Answer {
-    return this.answerTo(this.newIncrement(name).then(map => map?.toJSON() ?? null))
+    return this.added({ parent: null, kind: 'increment', name }, () => this.answerTo(this.newIncrement(name).then(map => map?.toJSON() ?? null)))
   }
 
   // A drag reports the order the siblings take: the node dropped goes before the one now after it. Dropped last, every
@@ -224,7 +225,7 @@ export class StoryMapClient extends StoryMapClientGenerated {
     const state = this.toJSON()
     if (this.made?.state !== state) {
       const shown = withAdding(state.epics.filter(epic => !this.isRemoving(epic.identity)), this.addingUnder(null, 'epic'), state.file)
-      const increments = state.increments.map(increment => new IncrementOnPage(this, increment))
+      const increments = withAddingIncrements(state.increments.filter(increment => !this.isRemoving(increment.identity)), this.addingUnder(null, 'increment'), state.file).map(increment => new IncrementOnPage(this, increment))
       const moving = this.incrementsMoving
       this.made = { state, epics: shown.map(epic => EpicOnPage.of(this, epic)), increments: moving ? increments.sort((one, other) => moving.indexOf(one.id) - moving.indexOf(other.id)) : increments }
     }

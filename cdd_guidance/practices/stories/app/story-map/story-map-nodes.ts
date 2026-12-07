@@ -37,9 +37,9 @@ interface NodeTools {
   moveBefore(other: NodeReference): Edit
 }
 
-// An epic, sub-epic or story whose add is still saving: where the page shows it, under the epic carrying parent (the
-// map's top for null) and ahead of the node carrying before, else last, and the identity the page shows it with.
-export type Adding = { parent: string | null; kind: 'epic' | 'story'; name: string; before?: string; identity: string }
+// An epic, sub-epic, story, scenario or increment whose add is still saving: where the page shows it, under the epic or
+// story carrying parent (the map's top for null) and ahead of the node carrying before, else last, and the identity the page shows it with.
+export type Adding = { parent: string | null; kind: 'epic' | 'story' | 'scenario' | 'increment'; name: string; before?: string; identity: string }
 
 // nodes with a node shown for each of adding, ahead of the node it was added before, else last; made by made.
 function placed<Sent extends { identity: string }>(nodes: Sent[], adding: Adding[], made: (added: Adding) => Sent): Sent[] {
@@ -56,12 +56,19 @@ export function withAdding(epics: EpicData[], adding: Adding[], file: string): E
   return placed(epics, adding, added => ({ ...addedNode(added, file), type: added.parent ? 'SubEpic' : 'Epic', epics: [], stories: [] }))
 }
 
+// The increments with each increment being added shown last among them.
+export function withAddingIncrements(increments: IncrementData[], adding: Adding[], file: string): IncrementData[] {
+  return placed(increments, adding, added => ({ ...addedNode(added, file), type: 'Increment', stories: [] }))
+}
+
 // The identity the file gave the node added, read from the map its add answered: the node of its kind under its parent
 // that the map shown before held no node of, the one carrying its name when several are new; null when none is.
 export function addedIn(answered: StoryMapData, added: Adding, shownBefore: StoryMapData): string | null {
   const under = (map: StoryMapData): { identity: string; name: string }[] => {
-    const parent = added.parent === null ? undefined : epicIn(map.epics, added.parent)
+    if (added.kind === 'increment') return map.increments
     if (added.parent === null) return map.epics
+    if (added.kind === 'scenario') return storyIn(map.epics, added.parent)?.scenarios ?? []
+    const parent = epicIn(map.epics, added.parent)
     return (added.kind === 'epic' ? parent?.epics : parent?.stories) ?? []
   }
   const held = new Set(under(shownBefore).map(each => each.identity))
@@ -75,6 +82,15 @@ export async function addedBefore(map: StoryMapClient, addition: Edit, created: 
   const answered = await map.answerTo(addition)
   const added = answered && before ? created(answered.toJSON()) : undefined
   return before && added && added.identity !== before.id ? map.answerTo(moved(added).moveBefore(before.reference)) : answered
+}
+
+// The story an answered map holds with identity, under an epic at any depth; none once it is gone.
+function storyIn(epics: EpicData[], identity: string): StoryData | undefined {
+  for (const epic of epics) {
+    const story = epic.stories.find(each => each.identity === identity) ?? storyIn(epic.epics, identity)
+    if (story) return story
+  }
+  return undefined
 }
 
 // The epic an answered map holds with identity, at any depth; none once it is gone.
@@ -233,7 +249,9 @@ export class StoryOnPage extends StoryNodeOnPage {
   }
 
   static of(map: StoryMapClient, story: StoryData): StoryOnPage {
-    return new StoryOnPage(map, story, story.scenarios.map(scenario => ScenarioOnPage.of(map, scenario)))
+    const shown = story.scenarios.filter(scenario => !map.isRemoving(scenario.identity))
+    const scenarios = placed(shown, map.addingUnder(story.identity, 'scenario'), (added): ScenarioData => ({ ...addedNode(added, story.file), type: 'Scenario', steps: [], examples: [] }))
+    return new StoryOnPage(map, story, scenarios.map(scenario => ScenarioOnPage.of(map, scenario)))
   }
 
   protected get kind(): string {
@@ -263,8 +281,9 @@ export class StoryOnPage extends StoryNodeOnPage {
     return this.map.isSavingDelivery(this.id)
   }
 
+  // A new scenario, shown last under the story at once.
   newScenario(name: string): Answer {
-    return this.map.answerTo(this.map.afterAdded(this.id, saved => this.tools(saved).newScenario(name)))
+    return this.map.added({ parent: this.id, kind: 'scenario', name }, () => this.map.answerTo(this.map.afterAdded(this.id, saved => this.tools(saved).newScenario(name))))
   }
 
   // The story's scenarios in the order a drag left them.

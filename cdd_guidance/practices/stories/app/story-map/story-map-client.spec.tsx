@@ -1420,6 +1420,19 @@ describe('a node added on the page that is still saving', () => {
     expect(client.epicsOnPage.map(each => each.name)).toEqual(['Move Work Forward From Chat Bar', 'New Epic'])
   })
 
+  it('should show a new scenario last under its story before its save answers', () => {
+    const server = savingUntilAnswered(WITH_EXAMPLES)
+    const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), WITH_EXAMPLES)
+    void rowsOf(client)[0]!.stories[0]!.newScenario('A second press closes the editor')
+    expect(rowsOf(client)[0]!.stories[0]!.scenarios.map(each => each.name)).toEqual(['A press opens the editor', 'A second press closes the editor'])
+  })
+
+  it('should show a new increment last before its save answers', () => {
+    const { client } = savingClient(CHECKOUT_FLOW)
+    void client.addIncrement('Later Still')
+    expect(client.incrementsOnPage.map(each => each.name)).toEqual(['Integrate Practice Content Editor Apps', 'Later Still'])
+  })
+
   it('should no longer show the new story once its save is refused', async () => {
     const { server, client } = savingClient(null)
     const saved = rowsOf(client)[0]!.newStory('New Story')
@@ -1484,6 +1497,23 @@ describe('a node added on the page that is still saving', () => {
       await Promise.all([saved, renamed])
       expect(posted.map(each => each.path)).toEqual([toolPath('epic', 'ep-epic01', 'new-epic')])
     })
+  })
+})
+
+// A scenario or an increment deleted is taken off the page while its save runs, as an epic, sub-epic or story is.
+describe('a scenario or an increment deleted on the page that is still saving', () => {
+  it('should take the scenario off its story at once', () => {
+    const server = savingUntilAnswered(WITH_EXAMPLES)
+    const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), WITH_EXAMPLES)
+    void rowsOf(client)[0]!.stories[0]!.scenarios[0]!.remove()
+    expect(rowsOf(client)[0]!.stories[0]!.scenarios).toEqual([])
+  })
+
+  it('should take the increment off at once', () => {
+    const server = savingUntilAnswered(CHECKOUT_FLOW)
+    const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
+    void client.incrementsOnPage[0]!.remove()
+    expect(client.incrementsOnPage).toEqual([])
   })
 })
 
