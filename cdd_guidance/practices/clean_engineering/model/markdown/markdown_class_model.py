@@ -32,8 +32,10 @@ Relationships:
 """
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import TYPE_CHECKING, List, Optional
 
 from cdd_guidance.practices.clean_engineering.model.class_stereotypes import marks_in, without_marks
@@ -51,6 +53,7 @@ from harness.markdown.markdown import heading_anchor
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph
+    from harness.guidance.link_target import LinkTarget
 
 
 _HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
@@ -565,18 +568,24 @@ class MarkdownCleanEngineeringModel(CleanEngineeringModel):  # id:cl-7iavxf
         own.translate_from(canonical)
         if not canonical.writes_prose:
             own.take_words_from(earlier)
-        own._link_callees()
+        own._link_callees(written.folder)
         return own._written()
 
-    def _link_callees(self) -> None:
+    def _link_callees(self, folder: Optional[Path]) -> None:
         """Write each call a member makes on a class this document holds as a link to that class's heading,
-        `[Ledger](#ledger).record`, which tells the graph which class the call means; a call on a class the document
-        does not hold under a heading of its own stays in the code's words, since the document has no heading for it."""
+        `[Ledger](#ledger).record`, and each call on a class another model document describes as a link to the heading
+        of its card there, `[Ledger](../billing/.context/billing-model.md#ledger).record`, linked from folder, the folder
+        the document is written in; either link tells the graph which class the call means. An operation drawn from the
+        knowledge graph knows the card of each class it calls (``Operation.callee_cards``). A call on a class neither
+        this document nor another describes stays in the code's words, since no heading is written for it."""
         headed = (oclass for oclass in self.every_class() if isinstance(oclass, MarkdownOoadClass) and oclass.has_own_heading)
-        anchors = {oclass.name: heading_anchor(oclass.heading([]).card_text()) for oclass in headed}
+        anchors = {oclass.name: f"#{heading_anchor(oclass.heading([]).card_text())}" for oclass in headed}
         for oclass in self.every_class():
-            for member in [*oclass.operations, *oclass.properties]:
+            for member in oclass.properties:
                 member.callees = [_linked_call(callee, anchors) for callee in member.callees]
+            for operation in oclass.operations:
+                cards = {callee: _linked_from(folder, card) for callee, card in operation.callee_cards.items() if card is not None}
+                operation.callees = [_linked_call(callee, anchors, cards.get(callee)) for callee in operation.callees]
 
 
     def _written(self) -> str:
@@ -586,10 +595,38 @@ class MarkdownCleanEngineeringModel(CleanEngineeringModel):  # id:cl-7iavxf
         return "\n".join(module.render() for module in self.modules)
 
 
-def _linked_call(callee: str, anchors: dict[str, str]) -> str:
-    """callee as a link to the heading of the class it is made on, when anchors, each class's heading anchor by its
-    name, holds that class; callee as written otherwise."""
+def calls_without_card(model: CleanEngineeringModel) -> List[str]:
+    """Each call an operation of model, drawn from the knowledge graph, makes on a class the graph joined it to that no
+    model document describes and model does not hold, as `Cart.add -> Audit.note`: a model document written from model
+    writes those calls in the code's words, since no heading is written for their classes."""
+    held = {oclass.name for oclass in model.every_class()}
+    return [
+        f"{oclass.name}.{operation.name} -> {callee}"
+        for oclass in model.every_class()
+        for operation in oclass.operations
+        for callee, card in operation.callee_cards.items()
+        if card is None and _CALL_ON_CLASS.match(callee) and _CALL_ON_CLASS.match(callee).group("owner") not in held
+    ]
+
+
+def _linked_from(folder: Optional[Path], card: "LinkTarget") -> str:
+    """The link to card, a class card's heading in a model document, from folder; the document's whole path when no
+    folder is known or it sits on another drive."""
+    path = card.path.as_posix()
+    if folder is not None:
+        try:
+            path = Path(os.path.relpath(card.path, folder)).as_posix()
+        except ValueError:  # another drive on Windows
+            pass
+    return f"{path}#{card.anchor}"
+
+
+def _linked_call(callee: str, anchors: dict[str, str], card: Optional[str] = None) -> str:
+    """callee as a link to the heading of the class it is made on: the one anchors, each heading of this document by its
+    class's name, holds for that class, else card, the heading of its card in another model document; callee as
+    written when neither is known."""
     call = _CALL_ON_CLASS.match(callee)
-    if call is None or call.group("owner") not in anchors:
+    if call is None:
         return callee
-    return f"[{call.group('owner')}](#{anchors[call.group('owner')]}).{call.group('rest')}"
+    target = anchors.get(call.group("owner")) or card
+    return f"[{call.group('owner')}]({target}).{call.group('rest')}" if target else callee

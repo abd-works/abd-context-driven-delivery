@@ -153,7 +153,8 @@ class Rendered:  # id:cl-fz1riv
 
     @property
     def unlinked(self) -> str:
-        """Why a render that draws links drew none (``UNLINKED``); empty for one that drew its links, or draws none."""
+        """Why a render that draws links drew none (``UNLINKED``), or which of them it drew without; empty for one that
+        drew its links, or draws none."""
         return self._unlinked
 
     @property
