@@ -1,4 +1,5 @@
-"""A story map's markdown with one node moved, or removed, by moving or taking out the lines it is written on."""
+"""A story map's markdown with one node moved, removed or added, by moving, taking out or putting in the lines it is
+written on."""
 
 from __future__ import annotations
 
@@ -54,6 +55,33 @@ class MovedLines:
             start -= 1
         self._span = (start, end, 0, start)
         return "".join(self._lines[:start] + self._lines[end:])
+
+    def added(self, rendered: str, identity: str) -> str | None:
+        """The text with the node identity added where rendered, the whole map as its format writes it with that node,
+        writes it: its heading, the one line a node just added is written on, put just after the lines of the heading
+        rendered writes before it, before the next heading of the text, every other line left as it was. None when
+        rendered does not write the node, or writes before it a heading the text does not carry the identity of."""
+        written = MovedLines(rendered)
+        start = written._headings().get(identity)
+        before = written._identity_above(start) if start is not None else None
+        after = self._headings().get(before) if before is not None else None
+        if after is None:
+            return None
+        block = [written._lines[start]]
+        lines = list(self._lines)
+        at = next((each for each in self._heading_lines() if each > after), len(lines))
+        if at == len(lines) and lines and not lines[-1].endswith("\n"):
+            lines[-1] += "\n"
+        lead = ["\n"] if at and lines[at - 1].strip() else []
+        block = [*lead, *self._ended(block)] if at < len(lines) else [*lead, *self._ended(block)[:-1]]
+        self._lines, self._span = lines, (at, at, len(block), at)
+        return "".join(lines[:at] + block + lines[at:])
+
+    def _identity_above(self, line: int) -> str | None:
+        """The identity of the nearest heading above line; none when that heading carries none, or no heading is."""
+        above = [at for at in self._heading_lines() if at < line]
+        mark = re.search(r"<!-- id:([\w-]+) -->\s*$", self._lines[above[-1]]) if above else None
+        return mark.group(1) if mark else None
 
     def line_after(self, line: int) -> int:
         """The line, counted from 1, that line of the text is at once the last node was moved or removed: a line moved

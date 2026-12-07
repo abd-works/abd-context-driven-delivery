@@ -1065,13 +1065,14 @@ class PracticeNodes:
     def node_with_identity(self, identity: str) -> Node | None:
         """The practice's node that carries identity, the first held of those read from each format it is written in;
         none when no node does."""
-        held = self._by_identity.get(identity)
+        held = self.nodes_with_identity(identity)
         return held[0] if held else None
 
     def nodes_with_identity(self, identity: str) -> list[Node]:
         """Every node of the practice that carries identity, in the order they were held: the node as each format it
-        is written in reads it; none for an identity no node carries."""
-        return list(self._by_identity.get(identity, []))
+        is written in reads it; none for an identity no node carries. A node another node of its id has taken the
+        place of, as a file read again makes its nodes anew, is no longer one of them."""
+        return [node for node in self._by_identity.get(identity, []) if self._by_id.get(node.node_id) is node]
 
     def release(self, node: Node) -> None:
         """Let go of node when the practice holds it, so another practice can take it; nothing when another node holds

@@ -1,16 +1,22 @@
-"""A move or a removal of one node of a story map made on the session's knowledge graph as its markdown was changed,
-without reading the file again."""
+"""A move, a removal or an addition of one node of a story map made on the session's knowledge graph as its markdown
+was changed, without reading the file again."""
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.graph.saved_graph import WRITTEN_IN_FACT
+from harness.markdown.markdown import MarkdownText
 
 from cdd_guidance.practices.stories.model.moved_lines import MovedLines
+from cdd_guidance.practices.stories.model.story_recording import StoryRecording
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node, PracticeNodes
+    from harness.guidance.guidance import PracticeGuidance
+
+    from cdd_guidance.practices.stories.model.story_map import StoryMap, StoryNode
 
 # The edges a story map file's read records for a node: under its epic, and under the file it is read from.
 _MOVED_KINDS = ("decomposedInto", "holds")
@@ -69,6 +75,64 @@ class MovedInGraph:
             self._count_children_of(parent)
         self._nodes.root.tree.rebuild()
         return True
+
+    def added(self, identity: str, parent: str | None, practice: PracticeGuidance) -> bool:
+        """Make the addition of the node carrying identity under the node carrying parent (``_parent_node``), the map's
+        root when none, as its lines were put in (*MovedLines* ``added``): every line the graph names in the file after them moved down,
+        the node read from the file as it is now and recorded under its parent as a read records it (*StoryRecording*),
+        put among the nodes the file holds where its heading is, its parent's count of children counted again and the
+        file's heading sections read again. Whether the graph held the parent, read from this file, and the file writes
+        the node, and so took the addition."""
+        # The markdown story map imports the story map's module, which imports this one.
+        from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
+        from cdd_guidance.practices.stories.model.story_map import StoryNodeNotFound
+
+        if self._nodes.node_with_identity(identity) is not None:
+            return False
+        root = Path(self._nodes.source_root)
+        read = MarkdownStoryMap().opened_from(root / self._file, root)
+        try:
+            made = read.part_with(identity)
+            parent_node = self._parent_node(read, made, parent)
+        except StoryNodeNotFound:
+            return False
+        if parent_node is None:
+            return False
+        for each in self._nodes.nodes():
+            self._move_lines_of(each)
+        with read.batch_schema_sync():
+            made.record(StoryRecording(read, practice, None), parent_node)
+        node = self._read_here(identity)
+        if node is None:
+            return False
+        self._place_among_held(node)
+        self._count_children_of(parent_node)
+        self._nodes.root.tree.rebuild()
+        return True
+
+    def _parent_node(self, read: StoryMap, made: StoryNode, parent: str | None) -> Node | None:
+        """The node made goes under: the one the node written just before it among its siblings is under, since a
+        sub-epic whose stories are read from a scenarios file is recorded as the node of that file's folder; else the
+        node carrying parent read from this file, or the map's root for an epic."""
+        siblings = (read.part_with(parent) if parent is not None else read).holding(made)
+        place = next(at for at, each in enumerate(siblings) if each is made)
+        previous = self._read_here(siblings[place - 1].identity) if place else None
+        if previous is not None:
+            return self._nodes.edge_index.direct_parent(previous)
+        return self._nodes.root if parent is None else self._read_here(parent)
+
+    def _place_among_held(self, node: Node) -> None:
+        """Put node among the nodes its file's File node holds just before the first one written below it, and keep the
+        file's heading sections as the file now reads, as a read of the file would."""
+        held = self._nodes.file_node(self._file)
+        if held is None:
+            return
+        below = [edge.child for edge in self._nodes.edge_index.from_parent(_MOVED_KINDS[1], held) if edge.child is not node and edge.child.source is not None and edge.child.source.start_line > node.source.start_line]
+        if below:
+            self._nodes.edge_index.move_before(_MOVED_KINDS[1], node, min(below, key=lambda each: each.source.start_line))
+        if held.has_fact(_SECTIONS_FACT):
+            text = (Path(self._nodes.source_root) / self._file).read_text(encoding="utf-8")
+            held.data[_SECTIONS_FACT] = [list(section) for section in MarkdownText(text).sections()]
 
     def _read_here_under(self, node: Node) -> list[Node]:
         """node and every node under it that the graph read from this file."""

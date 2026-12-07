@@ -28,6 +28,7 @@ from cdd_guidance.practices.stories.model.opened_story_map import OpenedStoryMap
 from cdd_guidance.practices.stories.model.story_map import StoryMap, StoryNodeNotFound  # noqa: E402
 from cdd_guidance.practices.stories.stories import Stories  # noqa: E402
 from space.session.practices.practice_session_output import FormatNotOfferedError  # noqa: E402
+from space.session.session_graph import SessionGraph  # noqa: E402
 from harness.guidance.practice_formats import RenderRequest  # noqa: E402
 from harness.installation.data_class import data_of  # noqa: E402
 from harness.markdown.format import Format  # noqa: E402
@@ -1197,6 +1198,57 @@ with description("a story map edited through its tools") as self:
 
             with it("should answer the map without the story"):
                 expect(lambda: self.project.story_at(self.shown, "Open Story UI Side Panel From Chat Bar")).to(raise_error(LookupError))
+
+        with context("with a story added to a sub-epic"):
+            with before.all:
+                self.project = _snapshot_project()
+                self.project.copy(CHAT_BAR_SCENARIOS, SCENARIO_FILE)
+                self.project.call("story-map.give_identities", file=SCENARIO_FILE)
+                self.scenarios = self.project.text(SCENARIO_FILE)
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.adding = _failure(lambda: setattr(self, "shown", self.project.call("epic.new_story", **self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), name="Close Story UI Side Panel")))
+
+            with it("should save the new story"):
+                _again(self.adding)
+
+            with it("should take the new story onto the knowledge graph without reading the map's files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should add only the story's heading, after the sub-epic's last story"):
+                removed, added = _changed(self.project.written, self.project.text(MAP_FILE))
+                expect((removed, [line for line in added if line])).to(equal(([], ["#### (S) --> Close Story UI Side Panel"])))
+
+            with it("should give the new story its identity in the file"):
+                expect(_identity_on(self.project.text(MAP_FILE), "Close Story UI Side Panel")).to(equal(self.project.story_at(self.shown, "Close Story UI Side Panel")["identity"]))
+
+            with it("should leave the scenarios file as it was"):
+                expect(self.project.text(SCENARIO_FILE)).to(equal(self.scenarios))
+
+        with context("with a sub-epic added to an epic"):
+            with before.all:
+                self.project = _snapshot_project()
+                self.adding = _failure(lambda: setattr(self, "shown", self.project.call("epic.new_epic", **self.project.named("Move Work Forward From Chat Bar"), name="Close Editor Apps")))
+
+            with it("should add only the sub-epic's heading"):
+                _again(self.adding)
+                removed, added = _changed(self.project.written, self.project.text(MAP_FILE))
+                expect((removed, [line for line in added if line])).to(equal(([], ["## (E) Close Editor Apps"])))
+
+            with it("should answer the map with the new sub-epic last under its epic"):
+                expect(_part_named(self.shown, "Move Work Forward From Chat Bar")["epics"][-1]["name"]).to(equal("Close Editor Apps"))
+
+        with context("with an epic added to the map"):
+            with before.all:
+                self.project = _snapshot_project()
+                self.adding = _failure(lambda: setattr(self, "shown", self.project.call("story-map.new_epic", file=MAP_FILE, name="Retire Old Boards")))
+
+            with it("should add only the epic's heading, at the end of the map"):
+                _again(self.adding)
+                removed, added = _changed(self.project.written, self.project.text(MAP_FILE))
+                expect((removed, [line for line in added if line])).to(equal(([], ["# (E) Retire Old Boards"])))
+
+            with it("should answer the map with the new epic last"):
+                expect(self.shown["epics"][-1]["name"]).to(equal("Retire Old Boards"))
 
         with context("with a sub-epic removed"):
             with before.all:

@@ -135,3 +135,30 @@ with description("a story map's markdown with one node moved by the lines it is 
 
         with it("should answer none"):
             expect(MovedLines(MAP).removed("st-nosuch")).to(be_none)
+
+    # Card 359712e8a55f: a node the Story UI adds writes only its own lines, where the map as rendered writes it.
+    with context("with a story added after its sub-epic's last story"):
+
+        with before.all:
+            rendered = MAP.replace("Observed: a search lists the books whose titles hold the words.\n\n", "").replace("### (S) Shopper --> View Book <!-- id:st-view01 -->\n\n", "### (S) Shopper --> View Book <!-- id:st-view01 -->\n\n#### (S) --> Close Book <!-- id:st-clos01 -->\n\n")
+            self.lines = MovedLines(MAP)
+            self.added = self.lines.added(rendered, "st-clos01")
+
+        with it("should put in only the story's heading, before the next heading, every other line as it was"):
+            expect(self.added).to(equal(MAP.replace("## (E) Keep Wishlist", "#### (S) --> Close Book <!-- id:st-clos01 -->\n\n## (E) Keep Wishlist")))
+
+        with it("should answer a line after the story where it is now"):
+            expect(self.lines.line_after(MAP.split(NL).index("## (E) Keep Wishlist <!-- id:ep-wish01 -->") + 1)).to(equal(self.added.split(NL).index("## (E) Keep Wishlist <!-- id:ep-wish01 -->") + 1))
+
+    with context("with an epic added at the end of the file"):
+
+        with before.all:
+            self.added = MovedLines(MAP).added(MAP + "\n# (E) Retire Boards <!-- id:ep-reti01 -->\n", "ep-reti01")
+
+        with it("should put its heading after the file's last line, a blank line above it"):
+            expect(self.added).to(equal(MAP + "\n# (E) Retire Boards <!-- id:ep-reti01 -->\n"))
+
+    with context("with a node added after a heading the file does not carry the identity of"):
+
+        with it("should answer none"):
+            expect(MovedLines(MAP).added("# (E) Shop For Books\n\n## (E) Close Shop <!-- id:ep-clos01 -->\n", "ep-clos01")).to(be_none)

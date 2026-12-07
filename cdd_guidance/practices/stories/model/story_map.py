@@ -1336,8 +1336,9 @@ class Epic(CodeHeld):
     @agent_tool
     def new_epic(self, name: str) -> "StoryMap":
         """Add a sub-epic called name after this epic's sub-epics; save its story map and return it."""
-        self.epics.append(type(self)(name, len(self.epics) + 1))
-        return self.story_map.opened.save()
+        added = type(self)(name, len(self.epics) + 1)
+        self.epics.append(added)
+        return self.story_map.opened.save_added(added, self)
 
     @mcp
     @agent_tool
@@ -1345,8 +1346,9 @@ class Epic(CodeHeld):
         """Add a story called name after this epic's stories; save its story map and return it. A name another story on
         the map has is refused with StoryMapEditRefused (``StoryMap.refuse_story_named``)."""
         self.story_map.refuse_story_named(name, self, "new_story")
-        self.stories.append(self.story_map.story_class(name, len(self.stories) + 1))
-        return self.story_map.opened.save()
+        added = self.story_map.story_class(name, len(self.stories) + 1)
+        self.stories.append(added)
+        return self.story_map.opened.save_added(added, self)
 
     @property
     def is_sub_epic(self) -> bool:
@@ -1590,8 +1592,9 @@ class StoryMap(StoryNode, MintedIdentities, FormatAdapter):
     @agent_tool
     def new_epic(self, name: str) -> "StoryMap":
         """Add an epic called name after the map's epics; save the map and return it."""
-        self.epics.append(self.epic_class(name, len(self.epics) + 1))
-        return self.opened.save()
+        added = self.epic_class(name, len(self.epics) + 1)
+        self.epics.append(added)
+        return self.opened.save_added(added, self)
 
     @mcp
     @agent_tool

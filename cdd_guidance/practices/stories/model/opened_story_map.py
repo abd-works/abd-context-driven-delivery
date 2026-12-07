@@ -310,10 +310,10 @@ class OpenedStoryMap:
             return self._story_map
 
     def _read_changed(self, written: FilesWritten, lines: MovedLines, change: Callable[[MovedInGraph], bool]) -> None:
-        """Have the session's knowledge graph hold the files written for a move or a removal, which lines made in the
-        file: change made on the nodes it read from this file (*MovedInGraph*), or, when it cannot make it there or the
-        map it then shows does not read back as edited, the files read again; refused when even that does not read the
-        edit back."""
+        """Have the session's knowledge graph hold the files written for a move, a removal or an addition, which lines
+        made in the file: change made on the nodes it read from this file (*MovedInGraph*), or, when it cannot make it
+        there or the map it then shows does not read back as edited, the files read again; refused when even that does
+        not read the edit back."""
         file = self._path.relative_to(Path(self._stories.reading.in_graph.source_root).resolve()).as_posix()
         graph, edited = self._session.session_graph, self._story_map
         in_place = graph.changed_in_place(written.paths, lambda: change(MovedInGraph(self._stories.reading.in_graph, file, lines)))
@@ -356,6 +356,37 @@ class OpenedStoryMap:
                 changes.made_on_increments(self._story_map)
                 self._drawn(self._as_read(self._story_map), changes, written)
                 self._read_changed(written, lines, lambda in_graph: in_graph.removed(removed.identity))
+            except StoryMapEditRefused:
+                written.put_back()
+                raise
+            return self._story_map
+
+    def save_added(self, added: StoryNode, parent: StoryNode) -> StoryMap:
+        """Save added, an epic, sub-epic or story the edit put under parent (the map itself for an epic), made on the map
+        last shown, by putting in only the lines the map as its format writes it gives the new node, where it writes
+        them (*MovedLines* ``added``), every other line left as it was, given an identity first, and drawing the drawings
+        chosen beside it again; the knowledge graph takes the addition on the nodes it read from the file
+        (``_read_changed``) and answers the map as it then holds it. A new node is delivered by no increment and has no
+        scenarios file, so neither is written. Saved as any other edit (``save``) when the file is not markdown, a part
+        of the map carries no identity yet, or the file with the lines put in does not read as the map edited."""
+        if self.refusal:
+            raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+        with self._edits:
+            self._refuse_when_changed_since_shown()
+            if self.own_format != Format("markdown") or self._unsaved:
+                return self.save()
+            added.identity = added.identity or minted_identity(added.semantic_type())
+            taken = self._as_read(self._story_map)
+            lines = MovedLines(self._text_now())
+            added_text = lines.added(str(self._rendered(self.own_format, taken).content), added.identity)
+            if added_text is None or _headed_names(self._stories.formats.parse(self.own_format, added_text)) != _headed_names(self._story_map):
+                return self.save()
+            under = None if parent is self._story_map else parent.identity
+            written = FilesWritten()
+            try:
+                written.save(self._path, self.own_format, Rendered(self.own_format, added_text), as_read=True)
+                self._drawn(taken, NodeChanges(self._parts_shown, self._story_map), written)
+                self._read_changed(written, lines, lambda in_graph: in_graph.added(added.identity, under, self._stories))
             except StoryMapEditRefused:
                 written.put_back()
                 raise
@@ -771,6 +802,9 @@ class UnopenedStoryMap:
         raise StoryMapEditRefused(self._story_map, "save", self.refusal)
 
     def save_removed(self, removed: StoryNode) -> StoryMap:
+        raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+
+    def save_added(self, added: StoryNode, parent: StoryNode) -> StoryMap:
         raise StoryMapEditRefused(self._story_map, "save", self.refusal)
 
     def save_delivered(self, story: StoryNode, increment: Increment) -> StoryMap:
