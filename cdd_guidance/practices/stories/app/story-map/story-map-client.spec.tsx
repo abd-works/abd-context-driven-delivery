@@ -932,6 +932,17 @@ describe('an epic dragged onto another epic on the page', () => {
       expect(epicsInOrder()).toEqual(['Keep CDD Version Current In Chat Bar', 'Move Work Forward From Chat Bar'])
     })
 
+    // The page does not move a node a drag starts on: Chrome lets go of a drag whose source is drawn elsewhere as it
+    // starts, so the person's second drag of a node still saving would put it back and drop nothing.
+    it('should keep it where it was dropped while it is dragged again before the save answers', async () => {
+      await savingUntilAnswered(MOVED_FIRST)
+      dropVersionEpicOnFirst()
+      await waitFor(() => expect(epicsInOrder()).toEqual(['Keep CDD Version Current In Chat Bar', 'Move Work Forward From Chat Bar']))
+      fireEvent.dragStart(laneOf('Keep CDD Version Current In Chat Bar'))
+      await new Promise(resolve => setTimeout(resolve, 10))
+      expect(epicsInOrder()).toEqual(['Keep CDD Version Current In Chat Bar', 'Move Work Forward From Chat Bar'])
+    })
+
     // A refused save leaves the epic where the person dropped it, marked unsaved, while the chat told of the failure
     // fixes it and saves the edit; dismissing the failure lets it go back to where the map holds it.
     describe('with the save refused', () => {

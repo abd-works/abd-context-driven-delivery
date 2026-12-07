@@ -346,11 +346,9 @@ function useDragVisuals(): DragVisualControls {
   const writeDragState = (next: DragState | null) => { dragStateRef.current = next; setDragState(next); };
   const end = () => { writeDragState(null); writeEdge(null); };
   return {
-    start: (kind, id, originListKey) => {
-      // A node dragged again lets go of its own held drop; every other held drop stays where it was dropped.
-      setHeld((now) => now.filter((each) => !(each.dragState.kind === kind && each.dragState.id === id)));
-      startDragOnNextTask(dragStateRef, setDragState, dropEdgeRef, writeEdge)(kind, id, originListKey);
-    },
+    // A node dragged again keeps its held drop, so the drag starts where it was dropped: drawn elsewhere as the drag
+    // starts, Chrome lets go of the drag. Its next drop takes the held drop's place; a drag let go of leaves it held.
+    start: startDragOnNextTask(dragStateRef, setDragState, dropEdgeRef, writeEdge),
     end,
     holdUntilSaved: (pending) => {
       const dragged = dragStateRef.current;
@@ -358,7 +356,7 @@ function useDragVisuals(): DragVisualControls {
       end();
       if (!dragged || !landed) return;
       const drop: HeldDrop = { dragState: dragged, dropEdge: landed, unsaved: false };
-      setHeld((now) => [...now, drop]);
+      setHeld((now) => [...now.filter((each) => !isBeingDragged(dragged, each.dragState.kind, each.dragState.id)), drop]);
       const settled = (saved: boolean | void) => setHeld((now) => (saved === false
         ? now.map((each) => (each === drop ? { ...each, unsaved: true } : each))
         : now.filter((each) => each !== drop)));
@@ -402,7 +400,6 @@ function insertBeforeId(ids: string[], draggedId: string, beforeId: string | nul
  *  edge (isTarget) — so exactly one list ever shows the dragged id at a time. */
 function computeDisplayIds(realIds: string[], list: DragList, preview: DragPreview): string[] {
   const shown = (preview.held ?? [])
-    .filter((each) => !isBeingDragged(preview.dragState, each.dragState.kind, each.dragState.id))
     .reduce((ids, each) => movedInList(ids, list, each.dragState, each.dropEdge), realIds);
   return movedInList(shown, list, preview.dragState, preview.dropEdge);
 }
@@ -412,6 +409,8 @@ function computeDisplayIds(realIds: string[], list: DragList, preview: DragPrevi
 function movedInList(realIds: string[], list: DragList, dragState: DragState | null, dropEdge: DropEdge | null): string[] {
   if (!dragState || dragState.kind !== list.kind) return realIds;
   if (dropEdge?.listKey === list.listKey) {
+    // Before itself is where it is: the edge a drag starts with, in place.
+    if (dropEdge.beforeId === dragState.id && realIds.includes(dragState.id)) return realIds;
     return insertBeforeId(realIds.filter((id) => id !== dragState.id), dragState.id, dropEdge.beforeId);
   }
   if (dragState.originListKey === list.listKey && dropEdge) {
