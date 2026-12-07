@@ -79,6 +79,16 @@ def _tree_of(explorer: str) -> list:
     return json.loads(explorer.split("tree() {\nreturn ", 1)[1].split(";\n}", 1)[0])
 
 
+def _shown_on(explorer: str, scenario: str) -> tuple:
+    entries = list(_tree_of(explorer))
+    while entries:
+        entry = entries.pop()
+        if entry.get("n") == scenario and "b" in entry:
+            return entry["b"], entry["p"]
+        entries.extend(entry.get("e", []) + entry.get("s", []) + entry.get("c", []))
+    raise AssertionError(f"the explorer holds no scenario {scenario}")
+
+
 with description("a Claude Design story map") as self:
     # The first canvas a process draws reads the canvas's templates and imports its writers, which later draws use as
     # they are; draw one here, so the first example does not pay for that.
@@ -538,13 +548,13 @@ with description("a Claude Design story map") as self:
             self.explorer = files["project/screens/explorer.dc.html"]
 
         with it("shows a scenario whose steps show no screen on its own shownOn screen"):
-            expect(self.explorer).to(contain('"n": "Pick from the cart", "b": false, "p": "select-plan"'))
+            expect(_shown_on(self.explorer, "Pick from the cart")).to(equal((False, "select-plan")))
 
         with it("shows a scenario with no screen of its own on its story's screen"):
-            expect(self.explorer).to(contain('"n": "Display Create Account", "b": false, "p": "create-credentials"'))
+            expect(_shown_on(self.explorer, "Display Create Account")).to(equal((False, "create-credentials")))
 
         with it("shows a scenario whose steps have only a screenshot on its story's screen, not the screenshot"):
-            expect(self.explorer).to(contain('"n": "Email already registered", "b": false, "p": "create-credentials"'))
+            expect(_shown_on(self.explorer, "Email already registered")).to(equal((False, "create-credentials")))
 
     with context("rendered with the story code's locations"):
         with before.each:
