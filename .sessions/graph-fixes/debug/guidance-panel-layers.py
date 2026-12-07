@@ -1,245 +1,183 @@
-"""Draw the Guidance Panel's rules and master panel in the three layers of cdd-architecture:
-the Python domain, the type-safe language adapter the installer generates from it, and the application's own views."""
+"""Draw the Guidance Panel's rules and master panel in the three layers of cdd-architecture, on a grid:
+one row for each domain object, its application view on the left, the generated type-safe client in the middle,
+the Python object on the right, so every call runs straight across its row and every containment straight down."""
 import sys
 from xml.sax.saxutils import escape
 
 OUT = sys.argv[1]
-
-PY, GEN, VIEW, PAGEONLY = "#d5e8d4", "#dae8fc", "#fff2cc", "#ffe6cc"
-STROKE = {PY: "#82b366", GEN: "#6c8ebf", VIEW: "#d6b656", PAGEONLY: "#d79b00"}
+PY, GEN, VIEW, PAGE = "#d5e8d4", "#dae8fc", "#fff2cc", "#ffe6cc"
+STROKE = {PY: "#82b366", GEN: "#6c8ebf", VIEW: "#d6b656", PAGE: "#d79b00"}
+COL_GAP, ROW_GAP, TOP = 90, 70, 110
 
 
 class Page:
-    def __init__(self, name):
-        self.name, self.cells, self.n = name, [], 0
-        self.lanes, self.boxes = [], []
+    def __init__(self, name, columns, lanes):
+        self.name, self.columns, self.lanes = name, columns, lanes  # lanes: (title, note, fill, [columns])
+        self.boxes, self.edges = {}, []
 
-    def id(self, base):
-        self.n += 1
-        return f"{base}-{self.n}"
-
-    def lane(self, title, x, y, w, h, fill, note):
-        self.lanes.append(dict(id=self.id("lane"), title=title, note=note, x=x, w=w, fill=fill))
-
-    def box(self, key, name, stereo, fields, ops, x, y, w, fill, path=""):
-        rows = [f"<b>{escape(name)}</b>"]
-        if stereo:
-            rows.insert(0, f"<i>«{escape(stereo)}»</i>")
-        if path:
-            rows.append(f"<span style='font-size:9px;color:#555'>{escape(path)}</span>")
-        head = "<div style='text-align:center'>" + "<br>".join(rows) + "</div>"
-        body = ""
+    def box(self, key, col, row, name, stereo, fields, ops, fill):
+        rows = ([f"<i>«{escape(stereo)}»</i>"] if stereo else []) + [f"<b>{escape(name)}</b>"]
+        value = "<div style='text-align:center'>" + "<br>".join(rows) + "</div>"
         if fields:
-            body += "<hr>" + "<br>".join(escape(f) for f in fields)
+            value += "<hr>" + "<br>".join(escape(f) for f in fields)
         if ops:
-            body += "<hr>" + "<br>".join(escape(o) for o in ops)
-        lines = [name, stereo, path, *fields, *ops]
-        h = 20 + 16 * (len(rows) + len(fields) + len(ops)) + (12 if fields else 0) + (12 if ops else 0)
-        w = int(max(w, 6.6 * max(len(l) for l in lines if l) + 30))
-        self.boxes.append(dict(id=key, value=head + body, x=x, y=y, w=w, h=h, fill=fill))
-        return y + h
+            value += "<hr>" + "<br>".join(escape(o) for o in ops)
+        lines = [name, stereo or "", *fields, *ops]
+        w = int(6.4 * max(len(l) for l in lines) + 30)
+        h = 22 + 16 * (len(rows) + len(fields) + len(ops)) + (12 if fields else 0) + (12 if ops else 0)
+        self.boxes[key] = dict(col=col, row=row, value=value, w=w, h=h, fill=fill)
 
-    def edge(self, src, dst, label, kind="call"):
-        style = {
-            "call": "endArrow=open;endFill=0;dashed=1;",
-            "extends": "endArrow=block;endFill=0;",
-            "owns": "startArrow=diamondThin;startFill=1;endArrow=open;endFill=0;",
-            "holds": "endArrow=open;endFill=0;",
-            "mcp": "endArrow=open;endFill=0;strokeWidth=2;strokeColor=#b85450;fontColor=#b85450;",
-            "start": "endArrow=open;endFill=0;dashed=1;dashPattern=1 4;strokeColor=#999999;fontColor=#777777;",
-        }[kind]
-        cid = self.id("e")
-        self.cells.append(
-            f'<mxCell id="{cid}" value="{escape(label)}" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;'
-            f'labelBackgroundColor=#ffffff;{style}" edge="1" parent="1" source="{src}" target="{dst}">'
-            f'<mxGeometry relative="1" as="geometry"/></mxCell>')
-
-    def layout(self):
-        cells = []
-        lane_x = 20
-        bottom = 0
-        for lane in sorted(self.lanes, key=lambda l: l["x"]):
-            mine = [b for b in self.boxes if lane["x"] <= b["x"] < lane["x"] + lane["w"]]
-            cols = sorted({b["x"] for b in mine})
-            x = lane_x + 20
-            for c in cols:
-                col = sorted([b for b in mine if b["x"] == c], key=lambda b: b["y"])
-                y = 100
-                for b in col:
-                    b["nx"], b["ny"] = x, y
-                    y += b["h"] + 40
-                bottom = max(bottom, y)
-                x += max(b["w"] for b in col) + 60
-            lane["nx"], lane["nw"] = lane_x, x - lane_x - 40
-            lane_x = x + 20
-        for lane in self.lanes:
-            label = f"<b style='font-size:15px'>{escape(lane['title'])}</b><br><i>{escape(lane['note'])}</i>"
-            cells.append(f'<mxCell id="{lane["id"]}" value="{escape(label)}" style="rounded=1;arcSize=2;whiteSpace=wrap;html=1;verticalAlign=top;align=center;'
-                         f'fillColor={lane["fill"]};opacity=35;strokeColor={STROKE[lane["fill"]]};dashed=1;fontColor=#000000;" vertex="1" parent="1">'
-                         f'<mxGeometry x="{lane["nx"]}" y="20" width="{lane["nw"]}" height="{bottom}" as="geometry"/></mxCell>')
-        for b in self.boxes:
-            cells.append(f'<mxCell id="{b["id"]}" value="{escape(b["value"])}" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;'
-                         f'spacingLeft=6;spacingTop=2;fontSize=11;fillColor={b["fill"]};strokeColor={STROKE[b["fill"]]};" vertex="1" parent="1">'
-                         f'<mxGeometry x="{b["nx"]}" y="{b["ny"]}" width="{b["w"]}" height="{b["h"]}" as="geometry"/></mxCell>')
-        return cells
+    def edge(self, src, dst, label, kind, ports=""):
+        self.edges.append((src, dst, label, kind, ports))
 
     def xml(self, pid):
-        self.cells = self.layout() + self.cells
-        return (f'<diagram id="{pid}" name="{escape(self.name)}"><mxGraphModel dx="1600" dy="900" grid="1" gridSize="10" '
-                f'page="0" math="0" shadow="0"><root><mxCell id="0"/><mxCell id="1" parent="0"/>'
-                + "".join(self.cells) + "</root></mxGraphModel></diagram>")
+        widths = {c: max([b["w"] for b in self.boxes.values() if b["col"] == c] or [200]) for c in self.columns}
+        nrows = max(b["row"] for b in self.boxes.values()) + 1
+        heights = [max([b["h"] for b in self.boxes.values() if b["row"] == r] or [40]) for r in range(nrows)]
+        xs, x = {}, 40
+        for c in self.columns:
+            xs[c] = x
+            x += widths[c] + COL_GAP
+        ys, y = [], TOP
+        for h in heights:
+            ys.append(y)
+            y += h + ROW_GAP
+        bottom = y
+        cells = []
+        for i, (title, note, fill, cols) in enumerate(self.lanes):
+            lx = xs[cols[0]] - 25
+            lw = xs[cols[-1]] + widths[cols[-1]] + 25 - lx
+            label = f"<b style='font-size:15px'>{escape(title)}</b><br><i>{escape(note)}</i>"
+            cells.append(f'<mxCell id="lane{i}" value="{escape(label)}" style="rounded=1;arcSize=1;whiteSpace=wrap;html=1;verticalAlign=top;'
+                         f'fillColor={fill};opacity=30;strokeColor={STROKE[fill]};dashed=1;" vertex="1" parent="1">'
+                         f'<mxGeometry x="{lx}" y="20" width="{lw}" height="{bottom - 20}" as="geometry"/></mxCell>')
+        for key, b in self.boxes.items():
+            cells.append(f'<mxCell id="{key}" value="{escape(b["value"])}" style="rounded=0;whiteSpace=wrap;html=1;align=left;verticalAlign=top;'
+                         f'spacingLeft=6;fontSize=11;fillColor={b["fill"]};strokeColor={STROKE[b["fill"]]};" vertex="1" parent="1">'
+                         f'<mxGeometry x="{xs[b["col"]]}" y="{ys[b["row"]]}" width="{widths[b["col"]]}" height="{heights[b["row"]]}" as="geometry"/></mxCell>')
+        styles = {
+            "call": "endArrow=open;endFill=0;dashed=1;",
+            "extends": "endArrow=block;endFill=0;endSize=12;",
+            "owns": "startArrow=diamondThin;startFill=1;startSize=14;endArrow=open;endFill=0;",
+            "holds": "endArrow=open;endFill=0;",
+            "mcp": "endArrow=open;endFill=0;strokeWidth=2;strokeColor=#b85450;fontColor=#b85450;",
+        }
+        for i, (src, dst, label, kind, ports) in enumerate(self.edges):
+            cells.append(f'<mxCell id="e{i}" value="{escape(label)}" style="edgeStyle=orthogonalEdgeStyle;rounded=1;html=1;fontSize=10;'
+                         f'labelBackgroundColor=#ffffff;{styles[kind]}{ports}" edge="1" parent="1" source="{src}" target="{dst}">'
+                         f'<mxGeometry relative="1" as="geometry"/></mxCell>')
+        return (f'<diagram id="{pid}" name="{escape(self.name)}"><mxGraphModel grid="1" gridSize="10" page="0"><root>'
+                f'<mxCell id="0"/><mxCell id="1" parent="0"/>' + "".join(cells) + "</root></mxGraphModel></diagram>")
 
 
-LANE_PY = "Python domain: every rule, decision and piece of state"
-LANE_GEN = "Generated type-safe language adapter: the installer writes it from the Python, never edited"
-LANE_VIEW = "Application views: written once in the application's source, started from the generated view, kept"
+def across(y=0.5):
+    return f"exitX=1;exitY={y};entryX=0;entryY={y};"
 
-# ---------------------------------------------------------------- page 1: rules
-p = Page("Rules and RulesCollection")
-p.lane("Python domain", 20, 20, 520, 1260, PY, "harness/guidance · rule.py, guidance.py")
-p.lane("Generated language adapter", 580, 20, 900, 1260, GEN, ".claude/language-adapters/typescript/harness/guidance/ · rule.ts, rules-collection.ts, *-views.tsx")
-p.lane("Application views", 1520, 20, 420, 1260, VIEW, "space/guidance_panel/app/ · written by hand, never regenerated")
 
-y = p.box("py-guidance", "Guidance", "AgentToolSet", ["+ name: str", "+ listed_rules: list[Rule]"], ["+ rules(): RulesCollection"], 40, 80, 230, PY)
-y = p.box("py-practice", "PracticeGuidance : Guidance", "", ["+ fidelities: GuidanceCollection", "+ reading: PracticeReading", "+ rules_off: set[str]  (this session)"],
-          ["+ rules(): RulesCollection  (shared rules)", "+ turn_rules(slugs, is_on)"], 40, 210, 280, PY)
-p.box("py-fidelity", "FidelityGuidance : Guidance", "", ["+ name: str", "+ practice_guidance: PracticeGuidance"], ["+ rules(): RulesCollection  (its own rules)"], 290, 80, 230, PY)
-p.box("py-reading", "PracticeReading", "", ["+ graph: the session's knowledge graph"], ["+ show_rules(slugs_off)", "+ violations_of(rules): int"], 290, 230, 230, PY)
-p.box("py-rules", "RulesCollection", "@language_adapter · @identity(session, practice, fidelity)",
-      ["+ practice_key: str  @data_field", "+ fidelity_name: str  @data_field", "+ rules: list[Rule]  @data_field", "+ is_on: bool  @data_field",
-       "+ violation_count: int  @data_field", "+ applies_to: AppliesTo"],
-      ["+ load(session, practice, fidelity): RulesCollection", "+ turn_on(is_on): RulesCollection  @mcp rules-collection.turn_on",
-       "+ inject_rules(payload)  @hook, skips rules off", "+ validate(): str"], 40, 440, 480, PY, "harness/guidance/rule.py")
-p.box("py-rule", "Rule", "@language_adapter · @identity(session, practice, fidelity, slug)",
-      ["+ slug: str  @data_field", "+ body: str  @data_field", "+ is_on: bool  @data_field"],
-      ["+ load(session, practice, fidelity, slug): Rule", "+ turn_on(is_on): Rule  @mcp rule.turn_on", "+ validate(): str"], 40, 790, 480, PY, "harness/guidance/rule.py")
+def down(x=0.5):
+    return f"exitX={x};exitY=1;entryX={x};entryY=0;"
 
-p.edge("py-practice", "py-guidance", "", "extends")
-p.edge("py-fidelity", "py-guidance", "", "extends")
-p.edge("py-practice", "py-fidelity", "fidelities", "owns")
-p.edge("py-practice", "py-rules", "rules (shared)", "owns")
-p.edge("py-fidelity", "py-rules", "rules (its own)", "owns")
-p.edge("py-rules", "py-rule", "rules", "owns")
-p.edge("py-practice", "py-reading", "reading", "owns")
-p.edge("py-rules", "py-practice", "turn_on → turn_rules", "call")
-p.edge("py-rule", "py-practice", "turn_on → turn_rules", "call")
-p.edge("py-practice", "py-reading", "show_rules", "call")
 
-# generated: RulesCollection
-p.box("ts-rules-data", "RulesCollectionData", "interface", ["practice_key: string", "fidelity_name: string", "rules: RuleData[]", "is_on: boolean", "violation_count: number"], [], 600, 80, 200, GEN)
-p.box("ts-rules", "RulesCollection", "generated base · nothing uses it directly", ["#state: RulesCollectionData", "+ practiceKey · fidelityName", "+ rules: RuleData[]", "+ isOn · violationCount"],
-      ["# changed(data): this", "+ onChanged(listener)"], 830, 80, 270, GEN, "rules-collection.ts · browser and server")
-p.box("ts-rules-client", "RulesCollectionClientGenerated", "generated · browser", ["# api: CddApi"],
-      ["+ named(api, session, practice, fidelity)", "+ turnOn(isOn): this", "   POST /rules-collection/:session/:practice/:fidelity/turn-on"], 600, 330, 330, GEN)
-p.box("ts-rules-routes", "rulesCollectionRoutes", "generated · server", [], ["/rules-collection/:session/:practice/:fidelity/turn-on", "   reads the body against the tool's schema"], 960, 330, 300, GEN)
-p.box("ts-rules-adapter", "RulesCollectionAdapter", "generated · server", ["# cdd: CddConnection"],
-      ["+ fromRequest(cdd, request)", "+ turnOn(isOn): this", "   cdd.call('rules-collection.turn_on', {session, practice, fidelity, is_on})"], 960, 480, 470, GEN)
-p.box("ts-rules-hook", "useRulesCollection(client)", "generated · browser", [], ["re-renders a view when the client takes on new state"], 600, 480, 330, GEN, "rules-collection-views.tsx")
-p.box("ts-rules-viewgen", "RulesCollectionViewGenerated", "generated starting point · never deployed as is", ["fields: rules, isOn (input turnOn edits), violationCount (read-only)"], [], 600, 590, 330, GEN, "rules-collection-views.tsx")
+def up(x=0.5):
+    return f"exitX={x};exitY=0;entryX={x};entryY=1;"
 
-# generated: Rule
-p.box("ts-rule-data", "RuleData", "interface", ["slug: string", "body: string", "is_on: boolean"], [], 600, 760, 200, GEN)
-p.box("ts-rule", "Rule", "generated base · nothing uses it directly", ["#state: RuleData", "+ slug · body · isOn"], ["# changed(data): this", "+ onChanged(listener)"], 830, 760, 270, GEN, "rule.ts")
-p.box("ts-rule-client", "RuleClientGenerated", "generated · browser", ["# api: CddApi"], ["+ named(api, session, practice, fidelity, slug)", "+ turnOn(isOn): this", "   POST /rule/:session/:practice/:fidelity/:slug/turn-on"], 600, 960, 330, GEN)
-p.box("ts-rule-routes", "ruleRoutes", "generated · server", [], ["/rule/:session/:practice/:fidelity/:slug/turn-on"], 960, 960, 300, GEN)
-p.box("ts-rule-adapter", "RuleAdapter", "generated · server", ["# cdd: CddConnection"], ["+ fromRequest(cdd, request)", "+ turnOn(isOn): this", "   cdd.call('rule.turn_on', {session, practice, fidelity, slug, is_on})"], 960, 1080, 470, GEN)
-p.box("ts-rule-hook", "useRule(client) · RuleViewGenerated", "generated · browser", [], ["RuleViewGenerated: slug, body read-only; isOn the input turnOn edits"], 600, 1110, 330, GEN, "rule-views.tsx")
-p.box("ts-cdd", "CddConnection", "generated once per install · server", [], ["+ call(tool, args): data", "knows no tool by name"], 1190, 650, 240, GEN, "cdd-connection.ts")
 
-p.edge("ts-rules", "ts-rules-data", "state", "holds")
-p.edge("ts-rules-client", "ts-rules", "", "extends")
-p.edge("ts-rules-adapter", "ts-rules", "", "extends")
-p.edge("ts-rules-client", "ts-rules-routes", "POST turn-on", "call")
-p.edge("ts-rules-routes", "ts-rules-adapter", "fromRequest(cdd, request).turnOn", "call")
-p.edge("ts-rules-adapter", "ts-cdd", "call('rules-collection.turn_on')", "call")
-p.edge("ts-rule", "ts-rule-data", "state", "holds")
-p.edge("ts-rule-client", "ts-rule", "", "extends")
-p.edge("ts-rule-adapter", "ts-rule", "", "extends")
-p.edge("ts-rule-client", "ts-rule-routes", "POST turn-on", "call")
-p.edge("ts-rule-routes", "ts-rule-adapter", "fromRequest(cdd, request).turnOn", "call")
-p.edge("ts-rule-adapter", "ts-cdd", "call('rule.turn_on')", "call")
-p.edge("ts-cdd", "py-rules", "MCP rules-collection.turn_on", "mcp")
-p.edge("ts-cdd", "py-rule", "MCP rule.turn_on", "mcp")
+# ---------------------------------------------------------------- page 1: Rules and RulesCollection
+p = Page("Rules and RulesCollection", ["V", "C", "P1", "P2"], [
+    ("Application views", "space/guidance_panel/app/ · written by hand once, started from the generated view, kept", VIEW, ["V"]),
+    ("Generated type-safe client", "written by the installer from the Python, never edited · calls the object's own MCP tool", GEN, ["C"]),
+    ("Python domain", "harness/guidance · every rule, decision and piece of state", PY, ["P1", "P2"]),
+])
+p.box("reading", "P1", 0, "PracticeReading", "", ["+ graph: the session's knowledge graph"], ["+ show_rules(slugs_off)", "+ violations_of(rules): int"], PY)
+p.box("guidance", "P2", 0, "Guidance", "AgentToolSet", ["+ name: str"], ["+ rules(): RulesCollection"], PY)
+p.box("app", "C", 1, "AppClientGenerated", "generated client", ["+ name · status"], ["+ open()  MCP app.open", "   opens the Violations window,", "   which shows the full report"], GEN)
+p.box("practice", "P1", 1, "PracticeGuidance : Guidance", "", ["+ fidelities: GuidanceCollection", "+ reading: PracticeReading", "+ rules_off: set[str]  (this session)"],
+      ["+ rules(): RulesCollection  (shared rules)", "+ turn_rules(slugs, is_on)", "   → reading.show_rules"], PY)
+p.box("fidelity", "P2", 1, "FidelityGuidance : Guidance", "", ["+ name: str"], ["+ rules(): RulesCollection  (its own rules)"], PY)
+p.box("rules-view", "V", 2, "RulesCollectionView", "application view", ["+ client: RulesCollectionClientGenerated", "+ violations: AppClientGenerated"],
+      ["+ render(): Element", "   useRulesCollection(client)", "   Rules switch → client.turnOn(isOn)", "   count → violations.open()", "   one RuleView per rule",
+       "   started from RulesCollectionViewGenerated"], VIEW)
+p.box("rules-client", "C", 2, "RulesCollectionClientGenerated", "generated client", ["+ practiceKey · fidelityName", "+ rules: RuleData[]", "+ isOn: boolean", "+ violationCount: number"],
+      ["+ turnOn(isOn): this"], GEN)
+p.box("rules", "P1", 2, "RulesCollection", "@language_adapter · @identity(session, practice, fidelity)",
+      ["+ practice_key · fidelity_name  @data_field", "+ rules: list[Rule]  @data_field", "+ is_on: bool  @data_field", "+ violation_count: int  @data_field"],
+      ["+ turn_on(is_on)  @mcp rules-collection.turn_on", "   → owner practice.turn_rules", "+ inject_rules(payload)  skips rules off"], PY)
+p.box("rule-view", "V", 3, "RuleView", "application view", ["+ client: RuleClientGenerated"],
+      ["+ render(): Element", "   useRule(client)", "   switch → client.turnOn(isOn)", "   started from RuleViewGenerated"], VIEW)
+p.box("rule-client", "C", 3, "RuleClientGenerated", "generated client", ["+ slug · body", "+ isOn: boolean"], ["+ turnOn(isOn): this"], GEN)
+p.box("rule", "P1", 3, "Rule", "@language_adapter · @identity(session, practice, fidelity, slug)",
+      ["+ slug · body  @data_field", "+ is_on: bool  @data_field"], ["+ turn_on(is_on)  @mcp rule.turn_on", "   → practice.turn_rules"], PY)
 
-# views
-p.box("v-rules", "RulesCollectionView", "application view", ["+ client: RulesCollectionClientGenerated", "+ violations: AppClientGenerated"],
-      ["+ render(): Element", "   useRulesCollection(client)", "   Rules switch → client.turnOn(isOn)", "   one RuleView per rule", "   count → violations.open()  (Violations window)"], 1540, 330, 380, VIEW)
-p.box("v-rule", "RuleView", "application view", ["+ client: RuleClientGenerated"], ["+ render(): Element", "   useRule(client)", "   switch → client.turnOn(isOn)", "   body shown when opened"], 1540, 960, 380, VIEW)
-p.box("v-app", "AppClientGenerated", "generated · browser", [], ["+ open(): opens the Violations window", "   which shows the full report"], 1540, 640, 380, GEN)
-
-p.edge("v-rules", "ts-rules-client", "holds", "holds")
-p.edge("v-rules", "ts-rules-hook", "use", "call")
-p.edge("v-rules", "ts-rules-viewgen", "started from", "start")
-p.edge("v-rules", "v-rule", "one per rule", "owns")
-p.edge("v-rules", "v-app", "count opens", "call")
-p.edge("v-rule", "ts-rule-client", "holds", "holds")
-p.edge("v-rule", "ts-rule-hook", "started from · use", "start")
+p.edge("rules-view", "rules-client", "holds", "holds", across(0.3))
+p.edge("rules-client", "rules", "MCP rules-collection.turn_on", "mcp", across(0.3))
+p.edge("rule-view", "rule-client", "holds", "holds", across(0.3))
+p.edge("rule-client", "rule", "MCP rule.turn_on", "mcp", across(0.3))
+p.edge("rules-view", "rule-view", "one per rule", "owns", down(0.3))
+p.edge("rules-view", "app", "count opens", "call", "exitX=0.8;exitY=0;entryX=0;entryY=0.5;")
+p.edge("practice", "reading", "reading", "owns", up(0.3))
+p.edge("practice", "guidance", "", "extends", "exitX=1;exitY=0.15;entryX=0.2;entryY=1;")
+p.edge("fidelity", "guidance", "", "extends", up(0.7))
+p.edge("practice", "fidelity", "fidelities", "owns", across(0.6))
+p.edge("practice", "rules", "rules (shared)", "owns", down(0.3))
+p.edge("fidelity", "rules", "rules (its own)", "owns", "exitX=0.5;exitY=1;entryX=1;entryY=0.5;")
+p.edge("rules", "rule", "rules", "owns", down(0.3))
 page1 = p
 
-# ---------------------------------------------------------------- page 2: master panel
-q = Page("Guidance Panel (master)")
-q.lane("Python domain", 20, 20, 520, 1000, PY, "space/session · space/session/practices · harness/guidance")
-q.lane("Generated language adapter", 580, 20, 620, 1000, GEN, "each client with its own routes and adapter, as on the Rules page")
-q.lane("Application views", 1240, 20, 760, 1000, VIEW, "space/guidance_panel/app/ and each package's app/ · written by hand, kept")
+# ---------------------------------------------------------------- page 2: Guidance Panel (master)
+q = Page("Guidance Panel (master)", ["V0", "V1", "CP", "C", "P"], [
+    ("Application views", "space/guidance_panel/app/ and each package's app/ · written by hand once, kept", VIEW, ["V0", "V1", "CP"]),
+    ("Generated type-safe clients", "written by the installer from the Python, never edited", GEN, ["C"]),
+    ("Python domain", "space/session · space/session/practices · harness/guidance", PY, ["P"]),
+])
+q.box("panelview", "V0", 0, "GuidancePanelView", "application view · the master panel", ["+ panel: GuidancePanel"],
+      ["+ render(): session, git, guidance selection,", "   chat, apps, version, then the failures"], VIEW)
+q.box("panel", "V1", 0, "GuidancePanel", "application", ["+ window: PanelWindow (kind, title)", "+ session: SessionClientGenerated", "+ guidance: GuidanceSelectionClient", "+ windows: WindowsClientGenerated"],
+      ["+ open(): joins the hub, starts following", "+ close(): leaves the hub"], VIEW)
+q.box("windows", "CP", 0, "WindowsClientGenerated", "generated client", [], ["+ join · leave  MCP windows.join / leave", "+ publish(topic, payload)  MCP windows.publish"], GEN)
+q.box("session-client", "C", 0, "SessionClientGenerated", "generated client", ["+ name · branch · worktree"], ["+ guidanceSelection(): GuidanceSelectionData"], GEN)
+q.box("session", "P", 0, "Session", "@language_adapter · @identity(session_file)", ["+ name · branch · worktree  @data_field"], ["+ guidance_selection()  @mcp"], PY)
 
-q.box("py-session", "Session", "@language_adapter · @identity(session_file)", ["+ name · branch · worktree  @data_field", "+ guidance: GuidanceSelection"], ["+ guidance_selection(): GuidanceSelection  @mcp"], 40, 80, 480, PY, "space/session/session.py")
-q.box("py-selection", "GuidanceSelection", "@language_adapter · @identity(session)", ["+ version: int  @data_field", "+ stages: list[StageSelection]  @data_field", "+ practices: list[PracticeSessionOutput]  @data_field", "+ formats: list[FormatGroup]  @data_field"],
-      ["+ after(version): GuidanceSelection  @mcp guidance-selection.after"], 40, 230, 480, PY, "space/session/practices/guidance_selection.py")
-q.box("py-pso", "PracticeSessionOutput", "@language_adapter · @identity(session_file, name)", ["+ name · short_name · colour · enabled  @data_field", "+ fidelity_outputs: list[FidelitySessionOutput]  @data_field", "+ rules: RulesCollection  @data_field", "+ guidance: PracticeGuidance"],
-      ["+ enable(is_enabled)  @mcp practice-session-output.enable"], 40, 440, 480, PY, "space/session/practices/practice_session_output.py")
-q.box("py-fso", "FidelitySessionOutput", "@language_adapter · @identity(session_file, practice_name, name)", ["+ name · is_enabled · chosen_formats  @data_field", "+ rules: RulesCollection  @data_field", "+ fidelity: FidelityGuidance"],
-      ["+ select(is_selected)  @mcp fidelity-session-output.select"], 40, 650, 480, PY)
-q.box("py-rules", "RulesCollection", "see the Rules page", ["+ rules: list[Rule]  @data_field"], ["+ turn_on(is_on)  @mcp rules-collection.turn_on"], 40, 840, 480, PY, "harness/guidance/rule.py")
+q.box("sel-view", "V1", 1, "GuidanceSelectionView", "application view", ["+ selection: GuidanceSelectionClient"], ["+ render(): one view per practice", "   and pattern, stage, format group"], VIEW)
+q.box("sel-page", "CP", 1, "GuidanceSelectionClient", "application · page-only subclass", ["+ window: PanelWindow", "+ windows: WindowsClientGenerated"], ["+ follow(): after(version),", "   then windows.publish(filter)"], PAGE)
+q.box("sel-client", "C", 1, "GuidanceSelectionClientGenerated", "generated client", ["+ version", "+ stages · practices · formats"], ["+ after(version): this"], GEN)
+q.box("selection", "P", 1, "GuidanceSelection", "@language_adapter · @identity(session)", ["+ version  @data_field", "+ practices: list[PracticeSessionOutput]  @data_field"], ["+ after(version)  @mcp guidance-selection.after"], PY)
 
-q.edge("py-session", "py-selection", "guidance", "owns")
-q.edge("py-selection", "py-pso", "practices", "owns")
-q.edge("py-pso", "py-fso", "fidelity_outputs", "owns")
-q.edge("py-pso", "py-rules", "rules (shared)", "holds")
-q.edge("py-fso", "py-rules", "rules (its own)", "holds")
+q.box("pso-view", "V1", 2, "PracticeSessionOutputView", "application view", ["+ client: PracticeSessionOutputClientGenerated"], ["+ render(): dot → client.enable", "   one FidelitySessionOutputView per fidelity", "   RulesCollectionView (shared rules)"], VIEW)
+q.box("pso-client", "C", 2, "PracticeSessionOutputClientGenerated", "generated client", ["+ name · colour · enabled", "+ fidelityOutputs · rules"], ["+ enable(isEnabled): this"], GEN)
+q.box("pso", "P", 2, "PracticeSessionOutput", "@language_adapter · @identity(session_file, name)", ["+ enabled  @data_field", "+ fidelity_outputs  @data_field", "+ rules: RulesCollection  @data_field"], ["+ enable(is_enabled)  @mcp practice-session-output.enable"], PY)
 
-q.box("ts-session", "SessionClientGenerated", "generated · browser", ["+ name · branch · worktree"], ["+ guidanceSelection(): GuidanceSelectionData"], 600, 80, 330, GEN)
-q.box("ts-selection", "GuidanceSelectionClientGenerated", "generated · browser", ["+ version", "+ stages · practices · formats (data)"], ["+ after(version): this"], 600, 230, 330, GEN)
-q.box("ts-pso", "PracticeSessionOutputClientGenerated", "generated · browser", ["+ name · shortName · colour · enabled", "+ fidelityOutputs: FidelitySessionOutputData[]", "+ rules: RulesCollectionData"], ["+ enable(isEnabled): this"], 600, 440, 330, GEN)
-q.box("ts-fso", "FidelitySessionOutputClientGenerated", "generated · browser", ["+ name · isEnabled · chosenFormats", "+ rules: RulesCollectionData"], ["+ select(isSelected): this"], 600, 650, 330, GEN)
-q.box("ts-rules", "RulesCollectionClientGenerated", "generated · browser · see the Rules page", ["+ rules · isOn · violationCount"], ["+ turnOn(isOn): this"], 600, 840, 330, GEN)
-q.box("ts-windows", "WindowsClientGenerated", "generated · browser", [], ["+ join(window, kind, title)", "+ leave(window)", "+ publish(window, topic, payload)"], 960, 80, 220, GEN)
-q.box("ts-cdd", "routes → Adapter → CddConnection", "generated · server", [], ["one route and one adapter operation", "for each MCP tool, as on the Rules page"], 960, 440, 220, GEN)
+q.box("fso-view", "V1", 3, "FidelitySessionOutputView", "application view", ["+ client: FidelitySessionOutputClientGenerated"], ["+ render(): button → client.select", "   RulesCollectionView (its own rules)"], VIEW)
+q.box("fso-client", "C", 3, "FidelitySessionOutputClientGenerated", "generated client", ["+ name · isEnabled · rules"], ["+ select(isSelected): this"], GEN)
+q.box("fso", "P", 3, "FidelitySessionOutput", "@language_adapter · @identity(session_file, practice_name, name)", ["+ is_enabled  @data_field", "+ rules: RulesCollection  @data_field"], ["+ select(is_selected)  @mcp fidelity-session-output.select"], PY)
 
-for k in ("ts-session", "ts-selection", "ts-pso", "ts-fso", "ts-rules"):
-    q.edge(k, "ts-cdd", "POST", "call")
-q.edge("ts-cdd", "py-session", "MCP session.guidance_selection", "mcp")
-q.edge("ts-cdd", "py-selection", "MCP guidance-selection.after", "mcp")
-q.edge("ts-cdd", "py-pso", "MCP practice-session-output.enable", "mcp")
-q.edge("ts-cdd", "py-fso", "MCP fidelity-session-output.select", "mcp")
-q.edge("ts-cdd", "py-rules", "MCP rules-collection.turn_on", "mcp")
+q.box("rules-view", "V1", 4, "RulesCollectionView", "application view · see the Rules page", ["+ client: RulesCollectionClientGenerated"], ["+ render(): switch, count, one RuleView per rule"], VIEW)
+q.box("rules-client", "C", 4, "RulesCollectionClientGenerated", "generated client", ["+ rules · isOn · violationCount"], ["+ turnOn(isOn): this"], GEN)
+q.box("rules", "P", 4, "RulesCollection", "see the Rules page", ["+ rules: list[Rule]  @data_field"], ["+ turn_on(is_on)  @mcp rules-collection.turn_on"], PY)
 
-q.box("v-window", "PanelWindow", "application", ["+ kind · title", "+ takesSeveralFormats"], [], 1260, 80, 220, VIEW)
-q.box("v-panel", "GuidancePanel", "application", ["+ window: PanelWindow", "+ session: SessionClientGenerated", "+ guidance: GuidanceSelectionClient", "+ windows: WindowsClientGenerated"],
-      ["+ open(): joins the hub, starts following", "+ close(): leaves the hub"], 1510, 80, 470, VIEW)
-q.box("v-panelview", "GuidancePanelView", "application view · the master panel", ["+ panel: GuidancePanel"], ["+ render(): session, git, guidance selection,", "   chat, apps, version, then the failures"], 1510, 260, 470, VIEW)
-q.box("v-selclient", "GuidanceSelectionClient : GuidanceSelectionClientGenerated", "application · only what the page knows", ["+ window: PanelWindow", "+ windows: WindowsClientGenerated"], ["+ follow(): after(version) → windows.publish(filter)"], 1260, 400, 470, PAGEONLY)
-q.box("v-selview", "GuidanceSelectionView", "application view", ["+ selection: GuidanceSelectionClient"], ["+ render(): one view per stage, practice,", "   format group, as the selection holds them"], 1260, 560, 330, VIEW)
-q.box("v-psoview", "PracticeSessionOutputView", "application view", ["+ client: PracticeSessionOutputClientGenerated"], ["+ render(): dot → client.enable", "   one FidelitySessionOutputView per fidelity", "   RulesCollectionView (shared rules)"], 1620, 560, 360, VIEW)
-q.box("v-fsoview", "FidelitySessionOutputView", "application view", ["+ client: FidelitySessionOutputClientGenerated"], ["+ render(): button → client.select", "   RulesCollectionView (its own rules)"], 1620, 760, 360, VIEW)
-q.box("v-rulesview", "RulesCollectionView", "application view · see the Rules page", ["+ client: RulesCollectionClientGenerated"], ["+ render(): switch, count, one RuleView per rule"], 1260, 860, 330, VIEW)
+q.edge("panelview", "panel", "panel", "holds", across(0.3))
+q.edge("panel", "windows", "windows", "holds", across(0.3))
+q.edge("panel", "session-client", "session", "holds", "exitX=0.5;exitY=0;entryX=0.5;entryY=0;")
+q.edge("panel", "sel-page", "guidance", "holds", "exitX=1;exitY=0.85;entryX=0;entryY=0.2;")
+q.edge("panelview", "sel-view", "draws", "owns", "exitX=0.85;exitY=1;entryX=0;entryY=0.5;")
+q.edge("sel-view", "sel-page", "holds", "holds", across(0.6))
+q.edge("sel-page", "windows", "publish", "call", up(0.5))
+q.edge("sel-page", "sel-client", "", "extends", across(0.5))
+q.edge("sel-view", "pso-view", "one per practice", "owns", down(0.3))
+q.edge("pso-view", "fso-view", "one per fidelity", "owns", down(0.3))
+q.edge("fso-view", "rules-view", "its own rules", "owns", down(0.3))
+q.edge("pso-view", "rules-view", "shared rules", "owns", "exitX=0;exitY=0.8;entryX=0;entryY=0.3;")
+for view, client in (("pso-view", "pso-client"), ("fso-view", "fso-client"), ("rules-view", "rules-client")):
+    q.edge(view, client, "holds", "holds", across(0.3))
+for client, obj, tool in (("session-client", "session", "MCP session.guidance_selection"), ("sel-client", "selection", "MCP guidance-selection.after"),
+                          ("pso-client", "pso", "MCP practice-session-output.enable"), ("fso-client", "fso", "MCP fidelity-session-output.select"),
+                          ("rules-client", "rules", "MCP rules-collection.turn_on")):
+    q.edge(client, obj, tool, "mcp", across(0.3))
+q.edge("session", "selection", "guidance", "owns", down(0.3))
+q.edge("selection", "pso", "practices", "owns", down(0.3))
+q.edge("pso", "fso", "fidelity_outputs", "owns", down(0.3))
+q.edge("fso", "rules", "rules (its own)", "holds", down(0.3))
+q.edge("pso", "rules", "rules (shared)", "holds", "exitX=1;exitY=0.8;entryX=1;entryY=0.3;")
 
-q.edge("v-panelview", "v-panel", "panel", "holds")
-q.edge("v-panel", "v-window", "window", "holds")
-q.edge("v-panel", "ts-session", "session", "holds")
-q.edge("v-panel", "ts-windows", "windows", "holds")
-q.edge("v-panel", "v-selclient", "guidance", "holds")
-q.edge("v-selclient", "ts-selection", "", "extends")
-q.edge("v-selclient", "ts-windows", "publish", "call")
-q.edge("v-panelview", "v-selview", "draws", "owns")
-q.edge("v-selview", "v-selclient", "holds", "holds")
-q.edge("v-selview", "v-psoview", "one per practice", "owns")
-q.edge("v-psoview", "ts-pso", "holds", "holds")
-q.edge("v-psoview", "v-fsoview", "one per fidelity", "owns")
-q.edge("v-psoview", "v-rulesview", "shared rules", "owns")
-q.edge("v-fsoview", "ts-fso", "holds", "holds")
-q.edge("v-fsoview", "v-rulesview", "its own rules", "owns")
-q.edge("v-rulesview", "ts-rules", "holds", "holds")
-
-doc = ('<?xml version="1.0" encoding="UTF-8"?><mxfile host="app.diagrams.net">' + page1.xml("rules") + q.xml("panel") + "</mxfile>")
-open(OUT, "w", encoding="utf-8").write(doc)
+open(OUT, "w", encoding="utf-8").write('<?xml version="1.0" encoding="UTF-8"?><mxfile host="app.diagrams.net">'
+                                       + page1.xml("rules") + q.xml("panel") + "</mxfile>")
 print("written", OUT)
