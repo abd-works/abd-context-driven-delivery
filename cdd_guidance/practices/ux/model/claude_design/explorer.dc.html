@@ -78,8 +78,8 @@ a.sm-btn{text-decoration:none;color:#E8E8ED}
 .sm-box-resize:hover{background:#E8A46B}
 .sm-card{flex:1 1 auto;min-width:0;height:100%;box-sizing:border-box;padding:8px 10px;border:1px solid #E8A46B;border-radius:6px;background:#18181B;overflow-y:auto;overscroll-behavior:contain}
 .sm-card-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
-.sm-card-title{flex:1 1 auto;font:600 13px/18px 'Inter',system-ui,sans-serif;color:#F0BC8C}
-.sm-card-close{cursor:pointer;color:#9B9BA8;font:600 16px/1 'Inter',system-ui,sans-serif;padding:0 4px}
+.sm-card-title{flex:1 1 auto;min-width:0;overflow-wrap:anywhere;font:600 13px/18px 'Inter',system-ui,sans-serif;color:#F0BC8C}
+.sm-card-close{flex-shrink:0;cursor:pointer;color:#9B9BA8;font:600 16px/1 'Inter',system-ui,sans-serif;padding:0 4px}
 .sm-card-close:hover{color:#E8E8ED}
 .sm-card-body{white-space:pre-wrap;font:11px/16px 'JetBrains Mono',ui-monospace,monospace;color:#C8C8D0}
 .sm-card-section{margin:8px 0 4px;padding-top:6px;border-top:1px solid #2A2A2A;font:600 10px/14px 'JetBrains Mono',ui-monospace,monospace;letter-spacing:0.08em;text-transform:uppercase;color:#E8A46B}
@@ -95,7 +95,7 @@ a.sm-btn{text-decoration:none;color:#E8E8ED}
 .sm-member:hover{background:rgba(232,164,107,0.08)}
 .sm-member-detail{padding-left:24px;white-space:pre-wrap;color:#9B9BA8}
 .sm-card-scope{margin-left:6px;letter-spacing:0;text-transform:none;font-weight:400;color:#9B9BA8}
-.sm-card-none{font:11px/16px 'Inter',system-ui,sans-serif;color:#6B6B76;font-style:italic}
+.sm-card-none{overflow-wrap:anywhere;font:11px/16px 'Inter',system-ui,sans-serif;color:#6B6B76;font-style:italic}
 .sm-ex-title{margin:4px 0 2px;font:600 11px/16px 'Inter',system-ui,sans-serif;color:#C8C8D0}
 .sm-ex-grid{display:grid;gap:1px;background:#2A2A2A;border:1px solid #2A2A2A;border-radius:3px;overflow-x:auto;font:11px/15px 'JetBrains Mono',ui-monospace,monospace}
 .sm-ex-h{padding:2px 6px;background:#202024;color:#E8A46B;font-weight:600;white-space:nowrap}
@@ -225,27 +225,50 @@ window.addEventListener('pointerup', stop);
 }
 openBox(key) {
 // A class box opens to the right of those already open, as many as are opened; a class already open stays where it is.
+// Either way the dock scrolls to show the box once it is drawn, so a click past the dock's edge is never lost from sight.
 const open = (this.state && this.state.boxes) || [];
-if (open.indexOf(key) < 0) this.setState({ boxes: open.concat([key]) });
+this.boxToShow = key;
+this.setState({ boxes: open.indexOf(key) < 0 ? open.concat([key]) : open });
+}
+showOpenedBox() {
+// The box just opened, scrolled into the dock's sight, nearest edge first, so the dock moves no further than it needs to.
+const key = this.boxToShow;
+if (!key) return;
+const card = Array.from(document.querySelectorAll('.sm-dock .sm-card')).find((one) => one.getAttribute('data-box') === key);
+if (!card) return;
+this.boxToShow = null;
+card.parentElement.scrollIntoView({ block: 'nearest', inline: 'nearest' });
 }
 closeBox(key) {
-this.setState({ boxes: ((this.state && this.state.boxes) || []).filter((open) => open !== key) });
+// A box closed forgets the width it was dragged to, so it opens again a card's width.
+const widths = Object.assign({}, (this.state && this.state.widths) || {});
+delete widths[key];
+this.setState({ boxes: ((this.state && this.state.boxes) || []).filter((open) => open !== key), widths: widths });
 }
 boxWidth(key) {
 return ((this.state && this.state.widths) || {})[key] || 360;
 }
 startBoxResize(key, event) {
-// A box's right-hand edge drags its width, no narrower than 240px; the boxes to its right move along, inside the dock.
+// A box's right-hand edge drags its width, no narrower than 240px and no wider than the dock it sits in, so its edge
+// stays in reach; the boxes to its right move along, inside the dock.
 if (event && event.preventDefault) event.preventDefault();
 const startX = event.clientX;
 const startWidth = this.boxWidth(key);
-const move = (moved) => this.setState({ widths: Object.assign({}, (this.state && this.state.widths) || {}, { [key]: Math.max(240, startWidth + (moved.clientX - startX)) }) });
+const widest = this.widestBox(event.target);
+const move = (moved) => this.setState({ widths: Object.assign({}, (this.state && this.state.widths) || {}, { [key]: Math.min(widest, Math.max(240, startWidth + (moved.clientX - startX))) }) });
 const stop = () => {
 window.removeEventListener('pointermove', move);
 window.removeEventListener('pointerup', stop);
 };
 window.addEventListener('pointermove', move);
 window.addEventListener('pointerup', stop);
+}
+widestBox(edge) {
+// The widest a box may be: the dock's width inside its padding, less the box's own edge, so the edge stays in sight.
+const dock = edge && edge.closest ? edge.closest('.sm-dock') : null;
+if (!dock) return Infinity;
+const style = window.getComputedStyle(dock);
+return dock.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight) - edge.offsetWidth;
 }
 foldSection(section) {
 // A section heading folds its section away or unfolds it, in its own box alone; each starts unfolded.
@@ -283,21 +306,32 @@ row.v.forEach((value) => table.cells.push({ text: value, cls: 'sm-ex-v' }));
 });
 return tables.map((table) => ({ title: table.title, cells: table.cells, grid: 'grid-template-columns: repeat(' + Math.max(1, table.columns.length) + ', minmax(48px, auto))' }));
 }
-termParts(text, terms) {
-// A step's text as plain words and the domain terms it links, longest term first, whole words only.
-const names = Object.keys(terms || {}).sort((a, b) => b.length - a.length);
+termParts(text, links, once) {
+// Text as plain words and the terms links names, each [term, card key], longest term first, whole words only. A step
+// links each term once, where its own link sits, so each pair marks one saying of its term, in order, and a word said
+// again without a link stays plain; a class box links every saying of the classes its class works with.
+const names = Array.from(new Set(links.map((link) => link[0]))).sort((a, b) => b.length - a.length);
 if (!names.length) return [{ text: text, isText: true, isTerm: false }];
 const pattern = new RegExp('(?<!\\w)(' + names.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?!\\w)', 'g');
+const unused = links.slice();
 const parts = [];
 let at = 0;
 let found;
 while ((found = pattern.exec(text)) !== null) {
+const place = unused.findIndex((link) => link[0] === found[1]);
+if (place < 0) continue;
+const card = unused[place][1];
+if (once) unused.splice(place, 1);
 if (found.index > at) parts.push({ text: text.slice(at, found.index), isText: true, isTerm: false });
-parts.push({ text: found[1], isText: false, isTerm: true, card: terms[found[1]] });
+parts.push({ text: found[1], isText: false, isTerm: true, card: card });
 at = found.index + found[1].length;
 }
 if (at < text.length) parts.push({ text: text.slice(at), isText: true, isTerm: false });
 return parts;
+}
+stepParts(text, lines) {
+// A step group's text, line for line, each line with the terms its own step links (l), each opening its own class.
+return text.split('\n').flatMap((line, k) => [...(k ? [{ text: '\n', isText: true, isTerm: false }] : []), ...this.termParts(line, (lines || [])[k] || [], true)]);
 }
 componentDidMount() {
 this.followHash = () => this.forceUpdate();
@@ -316,6 +350,7 @@ window.removeEventListener('focus', this.followHash);
 document.removeEventListener('visibilitychange', this.followHash);
 }
 componentDidUpdate() {
+this.showOpenedBox();
 const selected = document.querySelector('.sm-step-on') || document.querySelector('.sm-box-top');
 const key = selected ? selected.textContent : '';
 if (!selected || key === this.shownSelection) return;
@@ -474,7 +509,7 @@ const stepRow = (row, tp, key, place) => {
 const pick = row.pick;
 const realized = () => (this.state && this.state.realized) || {};
 return Object.assign(row, {
-parts: this.termParts(row.label, tp.m),
+parts: this.stepParts(row.label, tp.l),
 hasRealization: Boolean(tp.z),
 realization: tp.z || '',
 realizationOpen: Boolean(realized()[key]),
@@ -581,11 +616,11 @@ const conceptOpen = !folded['concept ' + at + ' ' + key];
 return { name: section.n, named: Boolean(section.n), open: conceptOpen, mark: conceptOpen ? '▾' : '▸', fold: 'concept ' + at + ' ' + key,
 members: section.m.map((member, place) => ({ member: member, place: place })).filter((one) => inScope(one.member, shown.used)).map(({ member, place }) => {
 const memberOpen = Boolean(folded['member ' + at + '.' + place + ' ' + key]);
-return { parts: this.termParts(member.x, card.links), detail: this.termParts(member.d, card.links), hasDetail: Boolean(member.d), open: memberOpen,
+return { parts: this.termParts(member.x, Object.entries(card.links || {}), false), detail: this.termParts(member.d, Object.entries(card.links || {}), false), hasDetail: Boolean(member.d), open: memberOpen,
 showDetail: memberOpen && Boolean(member.d), mark: member.d ? (memberOpen ? '▾' : '▸') : ' ', fold: 'member ' + at + '.' + place + ' ' + key };
 }) };
 }).filter((section) => !scopedOnly || section.members.length);
-return { key: key, title: card.title, language: this.termParts(card.language, card.links), hasLanguage: Boolean(card.language), noLanguage: !card.language,
+return { key: key, title: card.title, language: this.termParts(card.language, Object.entries(card.links || {}), false), hasLanguage: Boolean(card.language), noLanguage: !card.language,
 tables: shown.tables, scope: shown.where, noExamples: !shown.tables.length,
 examplesNote: 'No examples of ' + card.title.split('«')[0].trim() + ' ' + shown.where,
 languageOpen: open('language'), examplesOpen: open('examples'), modelOpen: open('model'),
@@ -651,7 +686,8 @@ scopeLabel: scopedOnly ? 'In scope only' : 'Showing everything',
 scopePressed: scopedOnly ? 'true' : 'false',
 toggleScope: () => this.setState({ scopedOnly: !scopedOnly, hash: hash }),
 collapseAll: () => this.setState({ hash: hash, open: { e0: true } }),
-reset: () => this.setState({ g: first, c: scenarioOf(first, 0), t: 0, i: 0, hash: hash, open: startOpen() }),
+// Reset goes back to the first step with the tree as it started; the open class boxes follow it, as they follow Play next.
+reset: () => { const c = scenarioOf(first, 0); this.setState({ g: first, c: c, t: 0, x: null, i: 0, hash: hash, open: startOpen(), scope: { kind: 'step', g: first, c: c, t: 0 } }); },
 next: () => { const f = flat[(at + 1) % flat.length]; go(f[0], f[1], f[2]); }
 };
 }

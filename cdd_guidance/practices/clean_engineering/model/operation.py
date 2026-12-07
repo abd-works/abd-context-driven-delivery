@@ -104,6 +104,7 @@ class Operation(InvariantHolder, OoadNode):
         "card_line",
         "card_notes",
         "description",
+        "outside_groups",
         "line_count",
         "is_static",
         "is_private",
@@ -142,6 +143,9 @@ class Operation(InvariantHolder, OoadNode):
         # The concept of its class it serves, the section of the class card it sits in (`// Lines`); none when its
         # class gathers its members under no concept. The concept sets it as it groups the operation.
         self.concept: Concept | None = None
+        # Whether a person wrote it after a concept's members while it serves none, below a `----` or an empty `//`
+        # between groups or after the last: it keeps that place in every format, and gather-members-by-concept reports it.
+        self.outside_groups = False
         # The class that declares it, once kept (keep_owner).
         self._declared_by = ""
         self._start_modifiers()
@@ -337,6 +341,7 @@ class Operation(InvariantHolder, OoadNode):
             "invariants": [item.text for item in self.invariants],
             "callees": list(self.callees),
             "concept": self.concept.name if self.concept is not None else "",
+            "outside_groups": self.outside_groups,
         }
 
     def update_self(self, source: OoadNode) -> None:

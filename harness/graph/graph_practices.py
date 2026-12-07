@@ -47,6 +47,9 @@ class GraphPractices:
         # What switches the practices on for the graph's views: the session the graph works for, which holds every
         # practice it has in the graph and shows those switched on; none for a graph no session holds, which shows all.
         self.switched_on_by: SwitchedOn | None = None
+        # Whether the practices' explorer trees are placed as they change: false for a worker's graph, whose trees no
+        # one reads, since the graph that holds the worker's answer places them again from it (``GraphBuild.carry_out``).
+        self.places_trees = True
 
     @property
     def shown(self) -> dict[str, PracticeGuidance]:
@@ -150,7 +153,10 @@ class GraphPractices:
 
     def rebuild_trees(self, changed: Iterable[PracticeGuidance] | None = None) -> None:
         """Rebuild the explorer tree of each open practice, or of those of changed only, as a refresh names those whose
-        nodes or edges it changed: a tree is placed from its practice's nodes and edges alone."""
+        nodes or edges it changed: a tree is placed from its practice's nodes and edges alone. A graph that places no
+        trees rebuilds none."""
+        if not self.places_trees:
+            return
         for practice in self.opened.values() if changed is None else changed:
             practice.reading.in_graph.root.tree.rebuild()
 

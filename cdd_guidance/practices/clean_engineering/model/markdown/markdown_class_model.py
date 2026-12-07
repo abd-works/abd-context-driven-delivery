@@ -516,9 +516,11 @@ class MarkdownCleanEngineeringModel(CleanEngineeringModel):
         return self.keeping_read_parts()
 
     def _read_modules(self, text: str) -> None:
-        """A plain model document: a module under each `#` heading."""
+        """A plain model document: a module under each `#` heading. The heading names it on its own line: code holds
+        no module name, so markdown written from code has a heading with no words, and the class heading under it is a
+        class, never the module's name."""
         for block in re.split(r"(?m)^(?=#\s)", text):
-            heading = re.match(r"^#\s+(.+)", block.strip())
+            heading = re.match(r"^#[ \t]*(.*)", block.strip())
             if heading is None:
                 continue
             module = MarkdownModule(name=_heading_words(heading.group(1)), sequential_order=len(self.modules) + 1)

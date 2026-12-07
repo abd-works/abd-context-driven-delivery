@@ -1142,8 +1142,9 @@ class ChatProtocol:
 
     def _progress_reporter(self) -> Callable[[str], None] | None:
         """Sends a tool's progress reports as notifications for its call, when the caller asked for them with a progress
-        token. The tool runs on a worker thread, so each report goes back through the event loop, at most four a
-        second (*ThrottledReporter*), however often the tool reports."""
+        token, on the stream that answers the call: a client that opens no stream of its own, as a page's connection
+        opens none, hears them there. The tool runs on a worker thread, so each report goes back through the event
+        loop, at most four a second (*ThrottledReporter*), however often the tool reports."""
         context = self._request_context()
         if context is None:
             return None
@@ -1155,7 +1156,7 @@ class ChatProtocol:
         def report(message: str) -> None:
             import anyio.from_thread
 
-            anyio.from_thread.run(context.session.send_progress_notification, token, next(reported), None, message)
+            anyio.from_thread.run(context.session.send_progress_notification, token, next(reported), None, message, context.request_id)
 
         return ThrottledReporter(report)
 

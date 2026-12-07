@@ -291,9 +291,9 @@ with description("a story explorer whose steps link domain terms to their classe
     with after.all:
         self.project.remove()
 
-    with it("should draw each linked term in a step as a part naming its class card"):
+    with it("should draw each linked term in a step as a part naming the class card its own link names, and a word said without a link as plain words"):
         parts = _clicked(self.explorer, "return steps()[1].parts.filter((part) => part.isTerm).map((part) => [part.text, part.card]);")
-        expect([tuple(part) for part in parts]).to(equal([("cart", CART_CARD), ("line", LINE_CARD), ("cart", CART_CARD), ("cart", CART_CARD), ("cart", CART_CARD)]))
+        expect([tuple(part) for part in parts]).to(equal([("cart", CART_CARD), ("line", LINE_CARD), ("cart", LINE_CARD), ("cart", CART_CARD)]))
 
     with it("should draw an epic, story or scenario name as plain words, with no term"):
         counts = _clicked(self.explorer, "return explorer.renderVals().rows.filter((row) => String(row.cls).indexOf('sm-k4') < 0).map((row) => row.parts.filter((part) => part.isTerm).length);")
@@ -425,6 +425,10 @@ with description("a story explorer whose steps link domain terms to their classe
         with it("should show only the outline's row picked when an outline's example is picked"):
             shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + CART_CARD + "')); row('" + OUTLINE + "').pick(); row('two lines').pick(); return [boxes()[0].scope, rowsOf(boxes()[0])];")
             expect(shown).to(equal(["for two lines", [[OUTLINE, ["two lines", "Line 1, Line 2"]]]]))
+
+        with it("should follow Reset to the step it shows, not keep the outline's step and row picked before"):
+            shown = _clicked(self.explorer, "row('" + OUTLINE + "').pick(); row('two lines').pick(); steps().find((one) => one.label.indexOf('Line 1, Line 2') >= 0).pick(click('sm-term', '" + CART_CARD + "')); const picked = boxes()[0].scope; explorer.renderVals().reset(); return [picked, boxes()[0].scope];")
+            expect(shown).to(equal(["in this step", "in Choose Plan, since this step names none"]))
 
         with it("should say a class has no examples where the reader picked none of its"):
             shown = _clicked(self.explorer, "steps()[1].pick(click('sm-term', '" + LINE_CARD + "')); const box = boxes()[0]; return [box.noExamples, box.examplesNote];")

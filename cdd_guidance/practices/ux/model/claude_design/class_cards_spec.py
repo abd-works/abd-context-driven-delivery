@@ -71,8 +71,9 @@ with description("the class cards of the classes a story's steps name, written f
     with it("should hold a card for the class a step names and for each class that class depends on, by its node"):
         expect(sorted(self.cards)).to(equal([_CART_LINE, _CART]))
 
-    with it("should open the card of the class a step names by the term its link writes, wherever a step says it"):
-        expect(self.cards_read.terms_in("the Cart holds no Carts")).to(equal({"Cart": _CART}))
+    with it("should open from a step's linked term the card of the class its link names"):
+        step = StoryTree.of_graph(self.fixture.practice.reading.graph).every_step()[0]
+        expect(self.cards_read.links_of(step)).to(equal([["Cart", _CART]]))
 
     with it("should title the card with the class's name and its stereotypes, without the bold marks"):
         expect(self.cards[_CART]["title"]).to(equal("Cart «Aggregate Root» «Entity»"))
@@ -111,3 +112,75 @@ with description("the class cards of a model file written over since the graph r
 
     with it("should keep on the member's node the line its class card writes for it and the lines set in under it"):
         expect((self.member.get_fact("card_line"), self.member.get_fact("card_notes"))).to(equal(("+ cartId: CartId", ["\t// identity"])))
+
+
+_CHAIN_MODEL = """# Domain Model - Shop
+
+## Shop | custom
+
+### Cart
+
+#### Cart <<Aggregate Root>> <<Entity>>
+
+------
++ << association >> line: CartLine
+
+#### CartLine <<Entity>>
+
+------
++ << association >> book: Book
+
+#### Book <<Entity>>
+
+------
++ << association >> author: Author
+
+#### Author <<Entity>>
+
+------
++ name: Name
+"""
+
+_BOOK = "ddd:Entity:.context/domain-model.md:Book"
+_AUTHOR = "ddd:Entity:.context/domain-model.md:Author"
+
+
+with description("the class cards of a chain of classes, each associating the next, whose first a step names") as self:
+    with before.all:
+        self.fixture = RuleFixture(Stories, {".context/domain-model.md": _CHAIN_MODEL, ".context/story-map.md": _STORY_MAP,
+                                             "story_tests/fill_cart_story.test.md": _SCENARIOS}, beside=(Ddd,))
+        graph = self.fixture.practice.reading.graph
+        self.cards = ClassCards(graph).read(StoryTree.of_graph(graph).every_step()).shown()
+
+    with it("should hold a card for every class along the chain, however many associations from the step"):
+        expect(sorted(self.cards)).to(equal(sorted([_CART, _CART_LINE, _BOOK, _AUTHOR])))
+
+    with it("should link each class's card to the next class along the chain, so a box opens the next box"):
+        expect([sorted(set(self.cards[key]["links"].values())) for key in (_CART, _CART_LINE, _BOOK, _AUTHOR)]).to(equal([
+            [_CART_LINE], [_BOOK], [_AUTHOR], []]))
+
+
+_LINKED_TO_LINE = """## Story: Fill Cart
+
+#### Scenario: Add a book
+
+*When* the Customer adds a book to the ++[Cart](../.context/domain-model.md#cart-aggregate-root-entity)++
+*And* the ++[Cart](../.context/domain-model.md#cart-aggregate-root-entity)++ shows the book
+*Then* the ++[cart](../.context/domain-model.md#cartline-entity)++ holds the book's price
+*And* the cart is not empty
+"""
+
+
+with description("the class cards of a word two steps link to Cart and a third step links to Line") as self:
+    with before.all:
+        self.fixture = RuleFixture(Stories, {".context/domain-model.md": _DOMAIN_MODEL, ".context/story-map.md": _STORY_MAP,
+                                             "story_tests/fill_cart_story.test.md": _LINKED_TO_LINE}, beside=(Ddd,))
+        graph = self.fixture.practice.reading.graph
+        self.steps = list(StoryTree.of_graph(graph).every_step())
+        self.cards = ClassCards(graph).read(self.steps)
+
+    with it("should open from the step that links cart to Line the card of Line, though more steps link the word to Cart"):
+        expect(self.cards.links_of(self.steps[2])).to(equal([["cart", _CART_LINE]]))
+
+    with it("should open no card from a step that says the word without a link"):
+        expect(self.cards.links_of(self.steps[3])).to(equal([]))

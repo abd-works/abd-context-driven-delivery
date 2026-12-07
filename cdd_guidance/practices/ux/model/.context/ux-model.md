@@ -463,7 +463,7 @@ A class as a story explorer class box shows it (`claude_design/class_cards.py`):
 
 ## ClassCards
 
-The class card each term a step names a class by opens, read from the knowledge graph, by the class node's id: each class a step `names` through a linked term, keeping the term the link writes, and each class holding an operation the step `invokes`, by its name; with the card of each class those depend on or associate with, so a class a box names opens its own box. A term linked to more than one class opens the one it is linked to most often.
+The class card each term a step names a class by opens, read from the knowledge graph, by the class node's id: each class a step `names` through a linked term, keeping the term the link writes, and each class holding an operation the step `invokes`, by its name; with the card of each class those depend on or associate with, so a class a box names opens its own box. Each linked term opens the class its own step's edge names, never a class found by its words: a word linked to Cart in one step and to Line in another opens each step's own class, and a word a step says without a link opens no box.
 
 + ClassCards(graph: Graph = None)
 ------
@@ -473,14 +473,14 @@ The class card each term a step names a class by opens, read from the knowledge 
 + read(steps: Iterable[Node]): ClassCards
 + key_of(class_node: Node): str
 + classes(): list[Node]
-+ terms_in(text: str): dict[str, str]
++ links_of(step: Node): list[list[str]]
 	// each term text says as a whole word, longest first, with its card key
 + shown(): dict[str, dict]
 	// each card once, by its key
 
 ## ExampleTables
 
-The examples a story explorer class box shows (`claude_design/example_tables.py`), read from the knowledge graph: each class a card shows holds the examples that demonstrate it (`demonstratedThrough`), a row each from the row the example saves, named by its name. A step group names the rows of the examples its steps observe (`observes`); an outline's rows join the examples of each class a step that fills their placeholders links.
+The examples a story explorer class box shows (`claude_design/example_tables.py`), read from the knowledge graph: read only from its edges, never by matching words: each class a card shows holds the examples that demonstrate it (`demonstratedThrough`): an example a step writes beside a linked term, and each row of a table whose heading or column header links the class; a row each from the row the example saves, named by its name. A step group names the rows of the examples its steps observe themselves (`observes` with no `through_givens` fact), not those a Then observes through its Givens; an outline's rows join the examples of each class a step that fills their placeholders links.
 
 + ExampleTables(cards: ClassCards)
 ------

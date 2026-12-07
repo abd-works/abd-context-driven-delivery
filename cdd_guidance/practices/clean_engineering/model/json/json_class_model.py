@@ -6,7 +6,7 @@ a property's relationship on the property), and it reads back everything it writ
 from __future__ import annotations
 
 import json
-from typing import Any, Dict, List
+from typing import Any, Dict, List, Optional
 
 from cdd_guidance.practices.clean_engineering.model.base_class_model import (
     CleanEngineeringModel,
@@ -79,6 +79,13 @@ class JsonOperation(Operation):
         return loaded
 
 
+def _concept_of(record: JsonRecord) -> Optional[str]:
+    """The name of the concept a member's record says it serves; an empty name for a member written outside every
+    group after one, and none for the class's identity. A record written before members could stand outside every
+    group says nothing of it, and serves as identity."""
+    return record["concept"] or ("" if record.get("outside_groups") else None)
+
+
 class JsonOoadClass(OoadClass):
     def load_property(self, source: Property) -> JsonProperty:
         loaded = JsonProperty(name=source.name)
@@ -101,8 +108,8 @@ class JsonOoadClass(OoadClass):
         loaded.collaborators = list(record["collaborators"])
         loaded.dependencies = [JsonRelationship.from_record(item) for item in record["dependencies"]]
         loaded.node_place = LinkTarget.from_record(record["place"]) if record["place"] else None
-        members = [(JsonProperty.from_record(item), item["concept"]) for item in record["properties"]]
-        members.extend((JsonOperation.from_record(item), item["concept"]) for item in record["operations"])
+        members = [(JsonProperty.from_record(item), _concept_of(item)) for item in record["properties"]]
+        members.extend((JsonOperation.from_record(item), _concept_of(item)) for item in record["operations"])
         loaded.properties = [member for member, _name in members if isinstance(member, JsonProperty)]
         loaded.operations = [member for member, _name in members if isinstance(member, JsonOperation)]
         gather_concepts(loaded, members)

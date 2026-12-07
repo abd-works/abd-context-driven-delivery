@@ -279,21 +279,20 @@ with description("a Claude Design story map") as self:
             scenario = self.drawn.descendants.stories()[0].scenarios[0]
             expect(self.drawn.story_graph.place_of(scenario)).to(equal(f"{(self.project.root / SCENARIOS_FILE).as_posix()}:14"))
 
-        with it("gives each step group the linked terms its steps name, each with the key of its class card"):
-            expect(self.groups[1]["m"]).to(equal({"cart": CART_CARD, "line": LINE_CARD}))
+        with it("gives each line of a step group the terms its own step links, each with the key of the card its link names"):
+            expect(self.groups[1]["l"]).to(equal([[["cart", CART_CARD], ["line", LINE_CARD]], [["cart", LINE_CARD]], [["cart", CART_CARD]]]))
 
         with it("finds a linked term in a Given as well as a When or Then"):
-            expect(self.groups[0]["m"]).to(equal({"cart": CART_CARD}))
+            expect(self.groups[0]["l"][0]).to(equal([["cart", CART_CARD]]))
 
-        with it("opens the class a term is linked to most often when it links to more than one"):
-            expect(self.groups[1]["m"]["cart"]).to(equal(CART_CARD))
+        with it("opens from a step that links cart to Line the class Line, though other steps link the word to Cart"):
+            expect(self.groups[1]["l"][1]).to(equal([["cart", LINE_CARD]]))
 
-        with it("matches whole words only, so a word holding a term is no term"):
-            expect(self.groups[1]["x"]).to(contain("carts"))
-            expect(list(self.groups[1]["m"])).to(equal(["cart", "line"]))
+        with it("gives a step that says a word with no link no term for it"):
+            expect((self.groups[0]["x"].split("\n")[1], self.groups[0]["l"][1])).to(equal(("When the Customer opens My Paradise to fill the Cart", [])))
 
         with it("gives epics, stories and scenarios no terms"):
-            expect(("m" in self.story, "m" in self.story["c"][0])).to(equal((False, False)))
+            expect(("l" in self.story, "l" in self.story["c"][0])).to(equal((False, False)))
 
         with it("writes each class card once, by its node's id, with the class's name as its title and stereotypes in guillemets"):
             expect({key: card["title"] for key, card in self.cards.items()}).to(equal({
@@ -350,8 +349,8 @@ with description("a Claude Design story map") as self:
                 invoked = self.project.explorer()
                 self.invoked = _tree_of(invoked)[0]["e"][0]["s"][0]["c"][0]["t"][0]
 
-            with it("names the class that holds the operation by its name, opening its card"):
-                expect(self.invoked["m"]).to(equal({"cart": CART_CARD, "Cart": CART_CARD}))
+            with it("names the class that holds the operation by its name on the step that invokes it, opening its card"):
+                expect(self.invoked["l"][1]).to(equal([["Cart", CART_CARD]]))
 
     with context("drawn as the explorer's page"):
         with before.each:
