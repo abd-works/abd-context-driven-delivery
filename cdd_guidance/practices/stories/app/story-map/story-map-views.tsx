@@ -306,9 +306,11 @@ interface DragState { kind: DragKind; id: string; originListKey: string; }
 /** One list a drag can reorder or land in: its key, and the kind of node it holds. */
 interface DragList { listKey: string; kind: DragKind; }
 
-/** What a drag under way shows: the node dragged and the edge it would land on. A node dropped is drawn where it
- *  landed by the map itself, which shows every edit at once while its save runs (StoryMapClient.edited). */
-type DragPreview = { dragState: DragState | null; dropEdge: DropEdge | null };
+/** What a drag under way shows: the node dragged and the edge it would land on. */
+/** A node dropped in a new place, kept drawn there until its own save answers, or, refused, until the map shows it
+ *  there or the person lets it go. */
+type HeldDrop = { dragState: DragState; dropEdge: DropEdge; unsaved: boolean };
+type DragPreview = { dragState: DragState | null; dropEdge: DropEdge | null; held?: readonly HeldDrop[] };
 
 /** Shared top-level "list key" for Epics — Epics have only one list (there's no parent
  *  to move between), so every Epic-kind drag/drop always targets this same key. */
@@ -323,6 +325,15 @@ interface DragVisualControls {
    *  target that can't accept the current kind, so the container shows the not-allowed
    *  cursor (dropEffect none) instead of a stale "move" from the last valid hover. */
   clearEdge: () => void;
+  /** Keep the dropped node where it landed, its siblings reflowed around it, until the save settles; then the map's
+   *  answer draws it. A save the map's file refused keeps it there too, marked unsaved, while the chat told of the
+   *  failure fixes it and saves the edit, until the map shows it there or the person lets it go (``end``). */
+  holdUntilSaved: (saving: Promise<boolean | void>) => void;
+  /** Let go of the drops whose saves were refused, so each is drawn where the map holds it. */
+  releaseUnsaved: () => void;
+  /** Every node dropped and still held where it landed: each for its own save, so a drag started while one saves
+   *  leaves the others where they were dropped. */
+  held: readonly HeldDrop[];
   dragState: DragState | null;
   dropEdge: DropEdge | null;
   /** Synchronously-updated mirror of `dropEdge` for reading inside native drag event
@@ -372,14 +383,31 @@ function startDragOnNextTask(
 function useDragVisuals(): DragVisualControls {
   const [dragState, setDragState] = useState<DragState | null>(null);
   const [dropEdge, setDropEdge] = useState<DropEdge | null>(null);
+  const [held, setHeld] = useState<readonly HeldDrop[]>([]);
   const dragStateRef = useRef<DragState | null>(null);
   const dropEdgeRef = useRef<DropEdge | null>(null);
   const writeEdge = (next: DropEdge | null) => { dropEdgeRef.current = next; setDropEdge(next); };
   const writeDragState = (next: DragState | null) => { dragStateRef.current = next; setDragState(next); };
   const end = () => { writeDragState(null); writeEdge(null); };
   return {
+    // A node dragged again keeps its held drop, so the drag starts where it was dropped: drawn elsewhere as the drag
+    // starts, Chrome lets go of the drag. Its next drop takes the held drop's place; a drag let go of leaves it held.
     start: startDragOnNextTask(dragStateRef, setDragState, dropEdgeRef, writeEdge),
     end,
+    holdUntilSaved: (pending) => {
+      const dragged = dragStateRef.current;
+      const landed = dropEdgeRef.current;
+      end();
+      if (!dragged || !landed) return;
+      const drop: HeldDrop = { dragState: dragged, dropEdge: landed, unsaved: false };
+      setHeld((now) => [...now.filter((each) => !isBeingDragged(dragged, each.dragState.kind, each.dragState.id)), drop]);
+      const settled = (saved: boolean | void) => setHeld((now) => (saved === false
+        ? now.map((each) => (each === drop ? { ...each, unsaved: true } : each))
+        : now.filter((each) => each !== drop)));
+      pending.then(settled, () => settled(false));
+    },
+    releaseUnsaved: () => setHeld((now) => (now.some((each) => each.unsaved) ? now.filter((each) => !each.unsaved) : now)),
+    held,
     setEdge: (listKey, beforeId) => {
       const shown = dropEdgeRef.current;
       if (shown?.listKey === listKey && shown?.beforeId === beforeId) return;
@@ -420,7 +448,9 @@ function insertBeforeId(ids: string[], draggedId: string, beforeId: string | nul
  *  and whichever list is the current drop target gains it, inserted at the precise
  *  edge (isTarget) — so exactly one list ever shows the dragged id at a time. */
 function computeDisplayIds(realIds: string[], list: DragList, preview: DragPreview): string[] {
-  return movedInList(realIds, list, preview.dragState, preview.dropEdge);
+  const shown = (preview.held ?? [])
+    .reduce((ids, each) => movedInList(ids, list, each.dragState, each.dropEdge), realIds);
+  return movedInList(shown, list, preview.dragState, preview.dropEdge);
 }
 
 /** One list's order with one dragged or dropped node shown where it lands: taken out of the list it left, put in
@@ -922,6 +952,8 @@ interface RowOfCards {
   // For epics and sub-epics, whose description shows apart from what they hold: whether every card shows it, and the
   // call that shows every one for editing, or hides them all when every one already shows.
   descriptions?: { shown: boolean; toggle: () => void };
+  // The class that places the buttons: a nested sub-epic row scrolls with the map rather than sticking under the epics.
+  placement?: string;
 }
 
 // The buttons at the left of a row: collapse and expand every card in it, and for epics and sub-epics show or hide
@@ -932,7 +964,7 @@ function RowButtons({ row, gridRow }: { row: RowOfCards; gridRow: number }) {
   );
   const { descriptions } = row;
   return (
-    <div className={`row-buttons ${row.descriptions ? `${row.kind}-row-buttons` : 'story-row-buttons'}`} style={{ gridRow, gridColumn: 1 }}>
+    <div className={`row-buttons ${row.placement ?? (row.descriptions ? `${row.kind}-row-buttons` : 'story-row-buttons')}`} style={{ gridRow, gridColumn: 1 }}>
       {button(`Collapse every ${row.kind}`, SIDEWAYS[0], row.collapse)}
       {button(`Expand every ${row.kind}`, SIDEWAYS[1], row.expand)}
       {descriptions && button(`${descriptions.shown ? 'Hide' : 'Edit'} the description of every ${row.kind}`, '✎', descriptions.toggle)}
@@ -970,6 +1002,8 @@ interface StoryHierarchyViewProps {
   onOpenFile?: (path: string) => void;
   // The epics, sub-epics and increments folded and the widths nodes were dragged to, shared with the toolbar.
   folds: FoldsAndWidths;
+  // Whether the page shows a failure: a refused drop stays where it landed only while it does.
+  failureShown?: boolean;
 }
 
 // The new name a person typed for a node, else the name a new node of its kind takes.
@@ -988,6 +1022,7 @@ export function StoryHierarchyView({
   edit,
   onOpenFile,
   folds,
+  failureShown = false,
 }: StoryHierarchyViewProps) {
   const { folded, toggleFold, foldOnly, fold, unfold, widths, setWidth } = folds;
   const laneControls: LaneControls = { folds, expandedNodeIds, onNodeClick, onExpand, edit };
@@ -996,7 +1031,7 @@ export function StoryHierarchyView({
   // one, so it is called only on the nodes a button changes. An open story shows its scenarios.
   const openAll = (nodes: { id: string }[]) => nodes.filter((node) => !expandedNodeIds.has(node.id)).forEach((node) => onExpand(node.id, []));
   const closeAll = (nodes: { id: string }[]) => nodes.filter((node) => expandedNodeIds.has(node.id)).forEach((node) => onExpand(node.id, []));
-  const rowOf = (kind: 'epic' | 'sub-epic', cards: EpicOnPage[], storiesUnder: (card: EpicOnPage) => StoryOnPage[]): RowOfCards => {
+  const rowOf = (kind: string, cards: EpicOnPage[], storiesUnder: (card: EpicOnPage) => StoryOnPage[]): RowOfCards => {
     const shown = cards.length > 0 && cards.every((card) => expandedNodeIds.has(card.id));
     return {
       kind,
@@ -1013,7 +1048,8 @@ export function StoryHierarchyView({
   const storyRowOf = (kind: string, stories: StoryOnPage[]): RowOfCards => ({ kind, collapse: () => closeAll(stories), expand: () => openAll(stories) });
   const epicRow = rowOf('epic', epics, (epic) => epic.storiesShown);
   // The sub-epic row holds the sub-epics drawn under unfolded epics; an epic's lane of its own stories is the epic.
-  const subEpicRow = rowOf('sub-epic', epics.filter((epic) => !folded.has(epic.id)).flatMap((epic) => epic.lanes.filter((lane) => lane.id !== epic.id)), (sub) => sub.stories);
+  const subEpicLanes = epics.filter((epic) => !folded.has(epic.id)).flatMap((epic) => epic.lanes.filter((lane) => lane.id !== epic.id));
+  const subEpicRow = rowOf('sub-epic', subEpicLanes, (sub) => sub.stories);
   const gridRef = useStickySubEpicRow();
   const increments = map.incrementsOnPage;
   // Focusing an increment unfolds it, folds every other increment, Unassigned among them, and folds each epic and
@@ -1051,11 +1087,13 @@ export function StoryHierarchyView({
   const dragVisuals = useDragVisuals();
   const { dragState } = dragVisuals;
   const { dropEdge } = dragVisuals;
-  // The node dragged, dashed where it would land; once dropped, drawn there by the map and outlined until its save
-  // answers.
+  // The node dragged, dashed where it would land; once dropped, outlined there until its own save answers, and marked
+  // unsaved there when the save was refused.
   const draggedClass = (kind: DragKind, id: string) => {
     if (isBeingDragged(dragState, kind, id)) return ' being-dragged';
-    return map.isSaving(id) ? ' saving-move' : '';
+    const drop = dragVisuals.held.find((each) => isBeingDragged(each.dragState, kind, id));
+    if (!drop) return '';
+    return drop.unsaved ? ' unsaved-move' : ' saving-move';
   };
   const layout = computeColumnLayout(epics, dragVisuals, folded);
   const { epicCols, subEpicCols, storyCol, totalCols, subEpicRows } = layout;
@@ -1098,11 +1136,27 @@ export function StoryHierarchyView({
   const getSubEpicStoryIds = (subEpicId: string) => rowsById.get(subEpicId)?.stories.map((st) => st.id) ?? [];
   const getEpicIds = () => epics.map((e) => e.id);
   const getSubEpicIdsOf = (holderId: string) => holdersById.get(holderId)?.epics.map((s) => s.id) ?? [];
-  // A node dropped into a list goes before the node that follows it there, else last in it; the map shows it there at
-  // once while the move saves.
+  // A node dropped into a list goes before the node that follows it there; dropped last, it stays where it was.
+  // A drop whose save was refused stays where it landed until the map shows it there, once the chat told of the failure
+  // has saved the edit, or until the person dismisses the failure.
+  const realIdsOf = (list: DragList) => {
+    if (list.kind === 'epic') return getEpicIds();
+    return list.kind === 'sub-epic' ? getSubEpicIdsOf(list.listKey) : getSubEpicStoryIds(list.listKey);
+  };
+  const unsavedDrops = dragVisuals.held.filter((each) => each.unsaved);
+  const shownInMap = (drop: HeldDrop) => {
+    const list = { listKey: drop.dropEdge.listKey, kind: drop.dragState.kind };
+    const real = realIdsOf(list);
+    return real.join(' ') === movedInList(real, list, drop.dragState, drop.dropEdge).join(' ');
+  };
+  useEffect(() => {
+    if (unsavedDrops.length && (!failureShown || unsavedDrops.every(shownInMap))) dragVisuals.releaseUnsaved();
+  });
+
+  // Each move answers its save, so a drop can stay where it landed until the save settles.
   const moveInto = (siblings: StoryNodeOnPage[], dragged: StoryNodeOnPage | undefined, order: string[]) => {
     const next = siblings.find((each) => each.id === order[order.indexOf(dragged?.id ?? '') + 1]);
-    return dragged ? edit(() => dragged.moveInto(siblings, next)) : undefined;
+    return dragged && next ? edit(() => dragged.moveBefore(next)) : undefined;
   };
   const onMoveStory = (storyId: string, rowId: string, order: string[]) => moveInto(rowsById.get(rowId)?.stories ?? [], storiesById.get(storyId), order);
   const onMoveSubEpic = (subEpicId: string, holderId: string, order: string[]) => moveInto(holdersById.get(holderId)?.epics ?? [], holdersById.get(subEpicId), order);
@@ -1124,8 +1178,11 @@ export function StoryHierarchyView({
     const edge = dragVisuals.dropEdgeRef.current; // ref, not render-closure state — always current
     dragRef.current = null;
     dragKindRef.current = null;
-    dragVisuals.end();
-    if (draggedId && kind && edge) savedMove(kind, draggedId, edge);
+    if (!draggedId || !kind || !edge) return dragVisuals.end();
+    // The dropped node stays where it landed while the save runs, rather than jumping back until the map answers.
+    const saving = savedMove(kind, draggedId, edge);
+    if (saving) dragVisuals.holdUntilSaved(Promise.resolve(saving));
+    else dragVisuals.end();
   };
   const savedMove = (kind: DragKind, draggedId: string, edge: DropEdge) => {
     if (kind === 'story') return onMoveStory(draggedId, edge.listKey, insertBeforeId(getSubEpicStoryIds(edge.listKey), draggedId, edge.beforeId));
@@ -1264,6 +1321,12 @@ export function StoryHierarchyView({
       {/* ── Rows 1–2: the buttons at the left of the epic row and the sub-epic row, in the first column ── */}
       {epics.length > 0 && <RowButtons row={epicRow} gridRow={ROW_EPICS} />}
       {epics.length > 0 && <RowButtons row={subEpicRow} gridRow={ROW_SUB_EPICS} />}
+      {/* Each row of sub-epics nested under another sub-epic has its own buttons at its left. */}
+      {Array.from({ length: nestedRows }, (_, index) => index + 2).map((level) => {
+        const cards = subEpicLanes.filter((lane) => (layout.subEpicRow.get(lane.id) ?? 1) === level);
+        if (!cards.length) return null;
+        return <RowButtons key={`nested-row-${level}`} row={{ ...rowOf(`sub-epic in row ${level}`, cards, (sub) => sub.stories), placement: 'nested-sub-epic-row-buttons' }} gridRow={ROW_SUB_EPICS + level - 1} />;
+      })}
 
       {/* ── Row 1: Epic lanes ─────────────────────────────────────────── */}
       {epics.length === 0
@@ -1542,11 +1605,7 @@ function EpicLane({ lane, kind, laneClass, style, dragHandlers, onAddAfter, onAd
           >
             ⠿
           </span>
-        </div>
-        <div className="type-label-center">
           <span className="type-label type-label-epic-subepic">{names.label}</span>
-        </div>
-        <div className="type-label-right">
           <span className="node-actions">
             <FoldButton kind={kind} name={lane.name} isFolded={folded.has(lane.id)} onToggle={() => toggleFold(lane.id)} glyphs={SIDEWAYS} />
             <button className="node-btn" title="Expand descendants" onClick={(e) => { e.stopPropagation(); onExpand(lane.id, opened.map((story) => story.id)); }}>↕</button>
@@ -1676,7 +1735,7 @@ interface StoryCardProps {
 function StoryCard(props: StoryCardProps) {
   const { story, isExpanded, dragHandlers, dropIndicatorClass = '' } = props;
   return (
-    <div className={`story-card${isExpanded ? ' expanded' : ''}${story.isSaving ? ' saving-delivery' : ''}${dropIndicatorClass}`} title={story.isSaving ? 'Saving the move between increments…' : undefined} {...dragHandlers}>
+    <div className={`story-card${isExpanded ? ' expanded' : ''}${story.isSavingDelivery ? ' saving-delivery' : ''}${dropIndicatorClass}`} title={story.isSavingDelivery ? 'Saving the move between increments…' : undefined} {...dragHandlers}>
       <StoryCardHeader {...props} />
       {/* Expansion panel — always visible when expanded, regardless of Show Scenarios toggle */}
       {isExpanded && <StoryExpansionPanel {...props} />}
@@ -2275,7 +2334,7 @@ function StoryMapCanvasView(props: StoryMapCanvasProps) {
       {failure && <FailureBandView failure={failure} fix={fix} onDismiss={dismissFailure} onRetry={retry} onSendToChat={sendToChat} sentToChat={sentToChat} />}
       {map.refusal && <div className="edit-refusal" role="note">Read only: {map.refusal}</div>}
       <div ref={panning.canvasRef} className="story-map-canvas" style={{ cursor: panning.isPanning ? 'grabbing' : 'grab' }} onMouseDown={panning.onMouseDown} onContextMenu={panning.onContextMenu}>
-        <StoryHierarchyView map={map} epics={epics} expandedNodeIds={expandedNodeIds} showScenarios={showScenarios} showIncrements={viewMode === 'increment'} hugTitles={hugTitles} storyWidth={storyWidth} onNodeClick={expandNode} onExpand={handleExpand} edit={edit} onOpenFile={chat ? showInChat : undefined} folds={folds} />
+        <StoryHierarchyView map={map} epics={epics} expandedNodeIds={expandedNodeIds} showScenarios={showScenarios} showIncrements={viewMode === 'increment'} hugTitles={hugTitles} storyWidth={storyWidth} onNodeClick={expandNode} onExpand={handleExpand} edit={edit} onOpenFile={chat ? showInChat : undefined} folds={folds} failureShown={!!failure} />
       </div>
       <SaveStatusView status={status} map={map} />
     </main>

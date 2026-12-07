@@ -917,10 +917,12 @@ body {
   gap: 0;
 }
 
-/* Lanes span child width; keep controls aligned to lane end there. */
-.epic-lane .node-actions,
-.sub-epic-lane .node-actions {
-  margin-left: auto;
+/* A lane's controls sit at its left, beside its drag handle and type, where a story card's sit, so a lane wider
+   than the screen still shows them. */
+.epic-lane .type-label-left,
+.sub-epic-lane .type-label-left {
+  position: sticky;
+  left: var(--space-sm);
 }
 
 .add-node-popover {
@@ -1332,6 +1334,7 @@ body {
   background: var(--bg);
 }
 .sub-epic-row-buttons { top: calc(var(--epic-row-height, 0px) + var(--row-gap)); }
+.nested-sub-epic-row-buttons { position: sticky; top: auto; z-index: 5; align-self: start; }
 .story-row-buttons { position: sticky; top: auto; z-index: 5; align-self: start; }
 .col-resize {
   position: absolute;
