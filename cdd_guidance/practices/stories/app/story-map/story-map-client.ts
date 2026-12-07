@@ -3,7 +3,8 @@ import { EpicClientGenerated } from '@cdd/practices/stories/model/epic'
 import { StoryMapClientGenerated, type StoryMapData } from '@cdd/practices/stories/model/story-map'
 import { FidelitySessionOutputClientGenerated } from '@cdd/space/session/practices/fidelity-session-output'
 
-import { EpicOnPage, IncrementOnPage, addedBefore, addedIn, withAdding, withAddingIncrements, type Adding, type Answer, type StoryNodeOnPage } from './story-map-nodes'
+import { EpicOnPage, IncrementOnPage, addedBefore, addedIn, shownAdding, type Adding, type Answer, type StoryNodeOnPage } from './story-map-nodes'
+import { added as addedTo, type ShownEdit } from './story-map-shown-edits'
 
 type Edit = Promise<StoryMapData | null>
 
@@ -13,95 +14,47 @@ type Edit = Promise<StoryMapData | null>
 // and how a drag the views report as a new order becomes one move before a sibling.
 export class StoryMapClient extends StoryMapClientGenerated {
   private made: { state: StoryMapData; epics: EpicOnPage[]; increments: IncrementOnPage[] } | null = null
-  // The increment each story dropped on one is shown in while its save runs, by the story's identity: the increment's
-  // identity, or null for a story taken out of every increment. A save reads the whole map back before it answers, so
-  // the drop shows at once instead of when the answer arrives.
-  private readonly delivering = new Map<string, string | null>()
-  // The identity of each node a Delete's save is removing, shown off the page until the save answers.
-  private readonly removing = new Set<string>()
-  // The name and the description each node renamed or described is shown with while its save runs, by its identity.
-  private readonly naming = new Map<string, string>()
-  private readonly describing = new Map<string, string>()
-  // The order increments are shown in while a drop's save moves one, each by its identity; null while none moves.
-  private incrementsMoving: string[] | null = null
-  // Each epic, sub-epic or story an add's save is making, shown where it was added until the save answers.
-  private readonly adding: Adding[] = []
+  // Each edit made on the page whose save has not answered yet, in the order made: the page draws the map last answered
+  // with each of them made on it, so an edit shows the moment it is made and stays shown whatever the page reads
+  // meanwhile (story-map-shown-edits.ts).
+  private readonly shownEdits: ShownEdit[] = []
+  // The identity of the node each edit still saving was made on, once for each such edit.
+  private readonly saving: string[] = []
   private addedSoFar = 0
   // The identity the file gives each node an add's save makes, by the identity the page shows it with until the add
   // answers: null once the add is refused. An edit made on a node still being added waits on it.
   private readonly addedAs = new Map<string, Promise<string | null>>()
+  // The identity the file gave each node added, by the identity the page showed it with while its add saved, so an
+  // edit shown on it then is shown on the node the answered map holds.
+  private readonly savedAs = new Map<string, string>()
 
-  // The increment a story is shown in while a drop's save runs: its identity, null for none, undefined for a story
-  // no save is moving.
-  deliveringTo(story: string): string | null | undefined {
-    return this.delivering.has(story) ? this.delivering.get(story)! : undefined
+  // Whether an edit's save on the node carrying identity is still running.
+  isSaving(identity: string): boolean {
+    return this.saving.includes(identity)
   }
 
-  isSavingDelivery(story: string): boolean {
-    return this.delivering.has(story)
-  }
-
-  // A story moved to increment, or out of every increment, shown there until edit answers; a failed edit shows it
-  // where it was again.
-  async delivered(story: string, increment: string | null, edit: Edit): Answer {
-    this.delivering.set(story, increment)
+  // The one way every edit on the page is made, whatever its node and kind: shown made on the map the page draws at
+  // once, kept shown while save runs, then dropped once save answers, since the map it answers holds the edit; a
+  // refused save answers null and the page shows the map as it was, its failure shown by the page (useStoryMapEdit).
+  // settled is told the answer before the edit is dropped.
+  async edited(identity: string, shown: ShownEdit, save: () => Answer, settled: (answered: StoryMapClient | null) => void = () => {}): Answer {
+    this.shownEdits.push(shown)
+    this.saving.push(identity)
+    this.made = null
+    let answered: StoryMapClient | null = null
     try {
-      return await this.answerTo(edit)
+      answered = await save()
+      return answered
     } finally {
-      this.delivering.delete(story)
+      settled(answered)
+      this.shownEdits.splice(this.shownEdits.indexOf(shown), 1)
+      this.saving.splice(this.saving.indexOf(identity), 1)
+      this.made = null
     }
   }
 
-  // Whether a Delete's save is removing the node carrying identity, so the page no longer shows it.
-  isRemoving(identity: string): boolean {
-    return this.removing.has(identity)
-  }
-
-  // A node removed, taken off the page until edit answers; a failed edit shows it again.
-  removed(identity: string, edit: Edit): Answer {
-    return this.heldWhileSaving(identity, each => { this.removing.add(each); this.made = null }, each => { this.removing.delete(each); this.made = null }, edit)
-  }
-
-  // The name the node carrying identity is shown with while its rename saves; undefined for a node none renames.
-  nameWhileSaving(identity: string): string | undefined {
-    return this.naming.get(identity)
-  }
-
-  // The description the node carrying identity is shown with while its edit saves; undefined for a node none edits.
-  descriptionWhileSaving(identity: string): string | undefined {
-    return this.describing.get(identity)
-  }
-
-  // A node renamed, shown under name until edit answers; a failed edit shows it under its old name again.
-  renamed(identity: string, name: string, edit: Edit): Answer {
-    return this.shownWhileSaving(this.naming, identity, name, edit)
-  }
-
-  // A node described, shown with description until edit answers; a failed edit shows its old description again.
-  described(identity: string, description: string, edit: Edit): Answer {
-    return this.shownWhileSaving(this.describing, identity, description, edit)
-  }
-
-  private shownWhileSaving(shown: Map<string, string>, identity: string, value: string, edit: Edit): Answer {
-    return this.heldWhileSaving(identity, each => shown.set(each, value), each => shown.delete(each), edit)
-  }
-
-  // An edit on the node shown as identity, held by hold until edit answers and then released: under identity, and for
-  // a node still being added under the identity its file gave it too, once its add answers, so the page keeps showing
-  // the edit on the node the answered map holds.
-  private async heldWhileSaving(identity: string, hold: (held: string) => void, release: (held: string) => void, edit: Edit): Answer {
-    const held = [identity]
-    hold(identity)
-    void this.addedAs.get(identity)?.then(saved => {
-      if (saved) held.push(saved)
-      if (saved) hold(saved)
-    })
-    try {
-      return await this.answerTo(edit)
-    } finally {
-      held.forEach(release)
-    }
-  }
+  // The identity a node is shown with now: the one its file gave it, for a node the page showed as being added.
+  private readonly saved = (identity: string): string => this.savedAs.get(identity) ?? identity
 
   // made on the node the page shows as identity: at once for a node saved, and for one still being added once its add
   // answers, under the identity its file gave it; an edit on a node whose add was refused goes with the add, answering
@@ -111,37 +64,20 @@ export class StoryMapClient extends StoryMapClientGenerated {
     return adding ? adding.then(saved => (saved ? made(saved) : null)) : made(identity)
   }
 
-  // The epics or the stories being added under the epic carrying parent, or at the top of the map for null.
-  addingUnder(parent: string | null, kind: Adding['kind']): Adding[] {
-    return this.adding.filter(each => each.parent === parent && each.kind === kind)
-  }
-
-  // A node added, shown where it was added until save answers; a failed save takes it off again. The node shown
-  // carries an identity of the page's own until the map answered names the one its file gives it.
-  // An edit made on it before then waits for the answer and goes out under the identity its file gave it.
+  // A node added, shown where it was added at once, as every edit is (edited). The node shown carries an identity of the
+  // page's own until the map answered names the one its file gives it; an edit made on it before then waits for the
+  // answer and goes out under the identity its file gave it.
   async added(added: Omit<Adding, 'identity'>, save: () => Answer): Answer {
     const shown: Adding = { ...added, identity: `adding-${++this.addedSoFar}` }
     const shownBefore = this.toJSON()
     let identified: (saved: string | null) => void = () => {}
     this.addedAs.set(shown.identity, new Promise(resolve => { identified = resolve }))
-    this.adding.push(shown)
-    this.made = null
-    let answered: StoryMapClient | null = null
-    try {
-      answered = await save()
-      return answered
-    } finally {
-      this.identify(shown, answered ? addedIn(answered.toJSON(), shown, shownBefore) : null, identified)
-    }
-  }
-
-  // The node shown being added named by saved, the identity its file gave it, or null when its add was refused: the
-  // edits waiting on it go out, a node added under it is shown under it still, and it is shown as the map answered it.
-  private identify(shown: Adding, saved: string | null, identified: (saved: string | null) => void): void {
-    identified(saved)
-    for (const child of this.adding) if (child.parent === shown.identity && saved) child.parent = saved
-    this.adding.splice(this.adding.indexOf(shown), 1)
-    this.made = null
+    const placed = addedTo(shownAdding(shown, shownBefore.file), shown.parent, shown.before)
+    return this.edited(shown.identity, placed, () => this.afterAdded(shown.parent ?? '', save), answered => {
+      const saved = answered ? addedIn(answered.toJSON(), { ...shown, parent: shown.parent && this.saved(shown.parent) }, shownBefore) : null
+      if (saved) this.savedAs.set(shown.identity, saved)
+      identified(saved)
+    })
   }
 
   // The story map of the session open in the project: the page with no file to open follows it, so a ticket activated
@@ -192,42 +128,23 @@ export class StoryMapClient extends StoryMapClientGenerated {
     return this.added({ parent: null, kind: 'increment', name }, () => this.answerTo(this.newIncrement(name).then(map => map?.toJSON() ?? null)))
   }
 
-  // A drag reports the order the siblings take: the node dropped goes before the one now after it. Dropped last, every
-  // sibling it passed goes before it in turn, since a node moves only before another.
-  // Increments reordered show in their new order at once, as a dropped epic or story does, until the save answers.
+  // A drag reports the order the siblings take: the node dropped goes before the one now after it, else last.
   async reorder(siblings: StoryNodeOnPage[], order: string[]): Answer {
-    if (!siblings.some(node => node instanceof IncrementOnPage)) return this.reordered(siblings, order)
-    this.incrementsMoving = order
-    this.made = null
-    try {
-      return await this.reordered(siblings, order)
-    } finally {
-      this.incrementsMoving = null
-      this.made = null
-    }
-  }
-
-  private async reordered(siblings: StoryNodeOnPage[], order: string[]): Answer {
     const before = siblings.map(node => node.id)
     const byId = new Map(siblings.map(node => [node.id, node]))
     const without = (nodes: string[], node: string) => nodes.filter(each => each !== node).join('\n')
     const moved = byId.get(order.find((node, index) => node !== before[index] && without(before, node) === without(order, node)) ?? '')
     if (!moved) return this
-    const next = byId.get(order[order.indexOf(moved.id) + 1] ?? '')
-    if (next) return moved.moveBefore(next)
-    let answered: StoryMapClient | null = this
-    for (const passed of before.slice(before.indexOf(moved.id) + 1)) answered = await byId.get(passed)!.moveBefore(moved)
-    return answered
+    return moved.moveInto(siblings, byId.get(order[order.indexOf(moved.id) + 1] ?? ''))
   }
 
-  // The nodes made from the answer the map holds now, made again only once another answer arrives.
+  // The nodes of the map the page draws: the map last answered with every edit still saving made on it, made again
+  // once another answer arrives or an edit is made or answered.
   private nodes(): { epics: EpicOnPage[]; increments: IncrementOnPage[] } {
     const state = this.toJSON()
     if (this.made?.state !== state) {
-      const shown = withAdding(state.epics.filter(epic => !this.isRemoving(epic.identity)), this.addingUnder(null, 'epic'), state.file)
-      const increments = withAddingIncrements(state.increments.filter(increment => !this.isRemoving(increment.identity)), this.addingUnder(null, 'increment'), state.file).map(increment => new IncrementOnPage(this, increment))
-      const moving = this.incrementsMoving
-      this.made = { state, epics: shown.map(epic => EpicOnPage.of(this, epic)), increments: moving ? increments.sort((one, other) => moving.indexOf(one.id) - moving.indexOf(other.id)) : increments }
+      const shown = this.shownEdits.reduce((map, edit) => edit(map, this.saved), state)
+      this.made = { state, epics: shown.epics.map(epic => EpicOnPage.of(this, epic)), increments: shown.increments.map(increment => new IncrementOnPage(this, increment)) }
     }
     return this.made
   }

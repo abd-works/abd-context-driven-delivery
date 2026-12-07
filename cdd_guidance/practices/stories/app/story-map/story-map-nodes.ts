@@ -12,6 +12,7 @@ import { StoryClientGenerated, type StoryData } from '@cdd/practices/stories/mod
 import type { StoryMapData } from '@cdd/practices/stories/model/story-map'
 
 import type { StoryMapClient } from './story-map-client'
+import { changed, delivered, described, movedAfter, movedBefore, removed, renamed, type ShownEdit } from './story-map-shown-edits'
 
 type Edit = Promise<StoryMapData | null>
 export type Answer = Promise<StoryMapClient | null>
@@ -41,24 +42,14 @@ interface NodeTools {
 // story carrying parent (the map's top for null) and ahead of the node carrying before, else last, and the identity the page shows it with.
 export type Adding = { parent: string | null; kind: 'epic' | 'story' | 'scenario' | 'increment'; name: string; before?: string; identity: string }
 
-// nodes with a node shown for each of adding, ahead of the node it was added before, else last; made by made.
-function placed<Sent extends { identity: string }>(nodes: Sent[], adding: Adding[], made: (added: Adding) => Sent): Sent[] {
-  return adding.reduce((shown, added) => {
-    const at = shown.findIndex(each => each.identity === added.before)
-    return at < 0 ? [...shown, made(added)] : [...shown.slice(0, at), made(added), ...shown.slice(at)]
-  }, nodes)
-}
-
-const addedNode = (added: Adding, file: string) => ({ node_id: added.identity, name: added.name, type: '', identity: added.identity, source: null, type_label: '', practice: 'stories', file, description_text: '' })
-
-// The epics with each epic being added under parent shown among them, as the data a saved epic is sent with.
-export function withAdding(epics: EpicData[], adding: Adding[], file: string): EpicData[] {
-  return placed(epics, adding, added => ({ ...addedNode(added, file), type: added.parent ? 'SubEpic' : 'Epic', epics: [], stories: [] }))
-}
-
-// The increments with each increment being added shown last among them.
-export function withAddingIncrements(increments: IncrementData[], adding: Adding[], file: string): IncrementData[] {
-  return placed(increments, adding, added => ({ ...addedNode(added, file), type: 'Increment', stories: [] }))
+// The node an add shows while its save runs, as the data a saved node of its kind is sent with, carrying the identity
+// the page shows it with.
+export function shownAdding(added: Adding, file: string): StoryMapData['epics'][number] | StoryData | ScenarioData | IncrementData {
+  const node = { node_id: added.identity, name: added.name, type: '', identity: added.identity, source: null, type_label: '', practice: 'stories', file, description_text: '' }
+  if (added.kind === 'story') return { ...node, type: 'Story', scenarios: [], story_type: 'user', acceptance_tests: [] }
+  if (added.kind === 'scenario') return { ...node, type: 'Scenario', steps: [], examples: [] }
+  if (added.kind === 'increment') return { ...node, type: 'Increment', stories: [] }
+  return { ...node, type: added.parent ? 'SubEpic' : 'Epic', epics: [], stories: [] }
 }
 
 // The identity the file gave the node added, read from the map its add answered: the node of its kind under its parent
@@ -119,30 +110,37 @@ export abstract class StoryNodeOnPage {
     return { file: this.sentNode.file, identity: this.sentNode.identity }
   }
 
-  // Its name: the one a rename still saving gives it, else the one the map answered.
+  // Whether an edit's save on the node is still running.
+  get isSaving(): boolean {
+    return this.map.isSaving(this.id)
+  }
+
+  // Its name, as the page shows the map: with every edit still saving made on it.
   get name(): string {
-    return this.map.nameWhileSaving(this.id) ?? this.sentNode.name
+    return this.sentNode.name
   }
 
-  // What the story map says about the node, under its heading in the map's file: what an edit still saving says, else
-  // what the map answered.
+  // What the story map says about the node, under its heading in the map's file.
   get description(): string {
-    return this.map.descriptionWhileSaving(this.id) ?? this.sentNode.description_text
+    return this.sentNode.description_text
   }
 
-  // Shown under name at once, and under its old name again when its save fails.
+  // Each edit below is shown on the page at once and saved through the node's own tool (StoryMapClient.edited).
   rename(name: string): Answer {
-    return this.map.renamed(this.id, name, this.map.afterAdded(this.id, saved => this.tools(saved).rename(name)))
+    return this.edited(renamed(this.id, name), tools => tools.rename(name))
   }
 
-  // Shown with description at once, and with its old description again when its save fails.
   describe(description: string): Answer {
-    return this.map.described(this.id, description, this.map.afterAdded(this.id, saved => this.tools(saved).editDescription(description)))
+    return this.edited(described(this.id, description), tools => tools.editDescription(description))
   }
 
-  // Taken off the page at once, and shown again when its save fails.
   remove(): Answer {
-    return this.map.removed(this.id, this.map.afterAdded(this.id, saved => this.tools(saved).remove()))
+    return this.edited(removed(this.id), tools => tools.remove())
+  }
+
+  // shown made on the page at once, and save made with the node's tools, naming it as its file does.
+  protected edited(shown: ShownEdit, save: (tools: NodeTools) => Edit): Answer {
+    return this.map.edited(this.id, shown, () => this.map.answerTo(this.map.afterAdded(this.id, saved => save(this.tools(saved)))))
   }
 
   // What Delete asks before it removes the node: its kind, its name, and what goes with it.
@@ -160,6 +158,21 @@ export abstract class StoryNodeOnPage {
 
   // Moving a node under another parent drops it before the node that follows it there.
   moveBefore(other: StoryNodeOnPage): Answer {
+    return this.edited(movedBefore(this.id, other.id), tools => tools.moveBefore(other.reference))
+  }
+
+  // Dropped in a list of siblings, the node goes before the node before names, else last: after the last of them,
+  // saved as a move before it and that node's move before this one, as a node moves only before another. A list with
+  // no other node is moved into by epic.move_under.
+  moveInto(siblings: StoryNodeOnPage[], before?: StoryNodeOnPage): Answer {
+    if (before) return this.moveBefore(before)
+    const last = siblings.filter(each => each.id !== this.id).at(-1)
+    if (!last) return Promise.resolve(this.map)
+    return this.map.edited(this.id, movedAfter(this.id, last.id), async () => ((await this.savedBefore(last)) ? last.savedBefore(this) : null))
+  }
+
+  // The node's move before other saved, with nothing more shown than what the edit it is part of shows.
+  savedBefore(other: StoryNodeOnPage): Answer {
     return this.map.answerTo(this.map.afterAdded(this.id, saved => this.tools(saved).moveBefore(other.reference)))
   }
 
@@ -180,12 +193,8 @@ export class EpicOnPage extends StoryNodeOnPage {
     super(map, epic)
   }
 
-  // The epic with the epics and stories under it that no save is removing.
   static of(map: StoryMapClient, epic: EpicData, depth = 0): EpicOnPage {
-    const shown = <Sent extends { identity: string }>(nodes: Sent[]) => nodes.filter(each => !map.isRemoving(each.identity))
-    const epics = withAdding(shown(epic.epics), map.addingUnder(epic.identity, 'epic'), epic.file)
-    const stories = placed(shown(epic.stories), map.addingUnder(epic.identity, 'story'), (added): StoryData => ({ ...addedNode(added, epic.file), type: 'Story', scenarios: [], story_type: 'user', acceptance_tests: [] }))
-    return new EpicOnPage(map, epic, epics.map(nested => EpicOnPage.of(map, nested, depth + 1)), stories.map(story => StoryOnPage.of(map, story)), depth)
+    return new EpicOnPage(map, epic, epic.epics.map(nested => EpicOnPage.of(map, nested, depth + 1)), epic.stories.map(story => StoryOnPage.of(map, story)), depth)
   }
 
   protected get kind(): string {
@@ -280,9 +289,7 @@ export class StoryOnPage extends StoryNodeOnPage {
   }
 
   static of(map: StoryMapClient, story: StoryData): StoryOnPage {
-    const shown = story.scenarios.filter(scenario => !map.isRemoving(scenario.identity))
-    const scenarios = placed(shown, map.addingUnder(story.identity, 'scenario'), (added): ScenarioData => ({ ...addedNode(added, story.file), type: 'Scenario', steps: [], examples: [] }))
-    return new StoryOnPage(map, story, scenarios.map(scenario => ScenarioOnPage.of(map, scenario)))
+    return new StoryOnPage(map, story, story.scenarios.map(scenario => ScenarioOnPage.of(map, scenario)))
   }
 
   protected get kind(): string {
@@ -305,11 +312,6 @@ export class StoryOnPage extends StoryNodeOnPage {
   // The increment that delivers the story, if one does: a story is delivered by one increment at most.
   get increment(): IncrementOnPage | undefined {
     return this.map.incrementsOnPage.find(increment => increment.delivers(this))
-  }
-
-  // Whether a drop's save is still moving the story between increments.
-  get isSavingDelivery(): boolean {
-    return this.map.isSavingDelivery(this.id)
   }
 
   // A new scenario, shown last under the story at once.
@@ -414,7 +416,7 @@ export class StepOnPage extends StoryNodeOnPage {
   }
 
   editText(text: string): Answer {
-    return this.map.answerTo(this.tools().editText(text))
+    return this.map.edited(this.id, changed(this.id, step => ({ ...step, text, name: text })), () => this.map.answerTo(this.tools().editText(text)))
   }
 
   protected tools(identity = this.sentNode.identity): StepClientGenerated {
@@ -444,11 +446,11 @@ export class ExampleOnPage {
 
   // A cell of the example's row; the column that names it renames it.
   editField(field: string, cellText: string): Answer {
-    return this.map.answerTo(this.tools.editField(field, cellText))
+    return this.map.edited(this.id, changed(this.id, example => ({ ...example, row: { ...(example.row as Record<string, string>), [field]: cellText } })), () => this.map.answerTo(this.tools.editField(field, cellText)))
   }
 
   remove(): Answer {
-    return this.map.answerTo(this.tools.remove())
+    return this.map.edited(this.id, removed(this.id), () => this.map.answerTo(this.tools.remove()))
   }
 
   get removalQuestion(): string {
@@ -478,20 +480,18 @@ export class IncrementOnPage extends StoryNodeOnPage {
     return `Delete the increment "${this.name}"? Its stories stay on the map. Are you sure?`
   }
 
-  // Whether the increment delivers story: the one a drop's save is moving it to, while that save runs.
+  // Whether the increment delivers story, as the page shows the map.
   delivers(story: StoryOnPage): boolean {
-    const moving = this.map.deliveringTo(story.id)
-    if (moving !== undefined) return moving === this.id
     return this.increment.stories.some(delivered => delivered.identity === story.id)
   }
 
   // A story given to an increment leaves the increment that delivered it, as the story model keeps it in one at most.
   deliver(story: StoryOnPage): Answer {
-    return this.map.delivered(story.id, this.id, this.tools().addStory(story.reference))
+    return this.map.edited(story.id, delivered(story.reference, this.id), () => this.map.answerTo(this.tools().addStory(story.reference)))
   }
 
   stopDelivering(story: StoryOnPage): Answer {
-    return this.map.delivered(story.id, null, this.tools().removeStory(story.reference))
+    return this.map.edited(story.id, delivered(story.reference, null), () => this.map.answerTo(this.tools().removeStory(story.reference)))
   }
 
   protected tools(identity = this.sentNode.identity): IncrementClientGenerated {

@@ -217,10 +217,10 @@ describe('an edit through the story map tools', () => {
       const server = savingUntilAnswered(CHECKOUT_FLOW)
       const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
       const saved = client.incrementsOnPage[0]!.deliver(storyNamed(client, 'Trace Story Through Artifacts'))
-      const whileSaving = storyNamed(client, 'Trace Story Through Artifacts').isSavingDelivery
+      const whileSaving = storyNamed(client, 'Trace Story Through Artifacts').isSaving
       server.answerNow()
       await saved
-      expect([whileSaving, storyNamed(client, 'Trace Story Through Artifacts').isSavingDelivery]).toEqual([true, false])
+      expect([whileSaving, storyNamed(client, 'Trace Story Through Artifacts').isSaving]).toEqual([true, false])
     })
 
     it('should show the story where it was again when the save fails', async () => {
@@ -991,7 +991,7 @@ describe('an epic dragged onto another epic on the page', () => {
   })
 
   // The save answers after the drop, so the epic is drawn where it was dropped at once, outlined
-  // until it answers, and the map's answer draws it from then on; a refused save keeps it there, marked unsaved.
+  // until it answers, and the map's answer draws it from then on; a refused save puts it back.
   describe('with the move still saving', () => {
     const MOVED_FIRST: StoryMapData = { ...WITH_TWO_EPICS, epics: [WITH_TWO_EPICS.epics[1]!, WITH_TWO_EPICS.epics[0]!] }
     const savingUntilAnswered = async (answer: StoryMapData | null) => {
@@ -1043,26 +1043,25 @@ describe('an epic dragged onto another epic on the page', () => {
       expect(epicsInOrder()).toEqual(['Keep CDD Version Current In Chat Bar', 'Move Work Forward From Chat Bar'])
     })
 
-    // A refused save leaves the epic where the person dropped it, marked unsaved, while the chat told of the failure
-    // fixes it and saves the edit; dismissing the failure lets it go back to where the map holds it.
+    // A refused save puts the epic back where the map holds it, and the failure is shown with Retry, which moves it
+    // again.
     describe('with the save refused', () => {
       const refused = async () => {
         const answerNow = await savingUntilAnswered(null)
         dropVersionEpicOnFirst()
         await waitFor(() => expect(laneOf('Keep CDD Version Current In Chat Bar').classList.contains('saving-move')).toBe(true))
         answerNow()
-        await waitFor(() => expect(laneOf('Keep CDD Version Current In Chat Bar').classList.contains('unsaved-move')).toBe(true))
+        await waitFor(() => expect(laneOf('Keep CDD Version Current In Chat Bar').classList.contains('saving-move')).toBe(false))
       }
 
-      it('should keep it where it was dropped', async () => {
+      it('should draw it where it was again', async () => {
         await refused()
-        expect(epicsInOrder()).toEqual(['Keep CDD Version Current In Chat Bar', 'Move Work Forward From Chat Bar'])
+        expect(epicsInOrder()).toEqual(['Move Work Forward From Chat Bar', 'Keep CDD Version Current In Chat Bar'])
       })
 
-      it('should draw it where it was again once the failure is dismissed', async () => {
+      it('should show the failure with Retry', async () => {
         await refused()
-        fireEvent.click(screen.getByRole('button', { name: 'Dismiss' }))
-        await waitFor(() => expect(epicsInOrder()).toEqual(['Move Work Forward From Chat Bar', 'Keep CDD Version Current In Chat Bar']))
+        expect(await screen.findByRole('button', { name: 'Retry' })).toBeTruthy()
       })
     })
   })
@@ -1440,6 +1439,63 @@ describe('a failure on a Story UI page a chat opened', () => {
 
 // Card 359712e8a55f: Delete asks whether the person is sure, naming the node and what goes with it, and deletes only on
 // yes; the node deleted leaves the page at once and comes back if its save fails.
+// Every edit the person makes on the page, whatever node and whatever kind, shows the moment it is made, stays shown
+// while the page reads the map again before the save answers, and is put back only when the save is refused.
+describe('an edit on the page that is still saving', () => {
+  const CLOSE_SUB_EPIC = 'ep-subep2'
+  const CLOSE_STORY = 'st-close1'
+  const TWO_SUB_EPICS: StoryMapData = {
+    ...CHECKOUT_FLOW,
+    epics: [{ ...CHECKOUT_FLOW.epics[0]!, epics: [...CHECKOUT_FLOW.epics[0]!.epics, { ...node(CLOSE_SUB_EPIC, 'Close Editor Apps In Chat Bar', 'Epic'), epics: [], stories: [story(CLOSE_STORY, 'Close Story UI Side Panel')] }] }],
+  }
+  // What the page draws: each sub-epic with its stories, and each increment with the stories it delivers.
+  const drawn = (client: StoryMapClient) => ({
+    lanes: rowsOf(client).map(lane => [lane.name, lane.description, ...lane.stories.map(each => each.name)]),
+    increments: client.incrementsOnPage.map(increment => [increment.name, ...rowsOf(client).flatMap(lane => lane.stories).filter(each => increment.delivers(each)).map(each => each.name)]),
+  })
+  const lane = (client: StoryMapClient, name: string) => rowsOf(client).find(each => each.name === name)!
+  const EDITS: [string, (client: StoryMapClient) => Promise<unknown>][] = [
+    ['a story renamed', client => storyNamed(client, 'Trace Story Through Artifacts').rename('Trace Story Across Artifacts')],
+    ['a sub-epic described', client => lane(client, 'Close Editor Apps In Chat Bar').describe('Requested: close the editor apps.')],
+    ['a story deleted', client => storyNamed(client, 'Trace Story Through Artifacts').remove()],
+    ['a story added', client => lane(client, 'Close Editor Apps In Chat Bar').newStory('Reopen Story UI Side Panel')],
+    ['a story moved before a story of another sub-epic', client => storyNamed(client, 'Trace Story Through Artifacts').moveBefore(storyNamed(client, 'Close Story UI Side Panel'))],
+    ['a story dropped last in another sub-epic', client => storyNamed(client, 'Trace Story Through Artifacts').moveInto(lane(client, 'Close Editor Apps In Chat Bar').stories)],
+    ['a sub-epic dropped last among its sub-epics', client => lane(client, 'Integrate Practice Content Editor Apps In Chat Bar').moveInto(client.epicsOnPage[0]!.epics)],
+    ['a story taken into an increment', client => client.incrementsOnPage[0]!.deliver(storyNamed(client, 'Close Story UI Side Panel'))],
+  ]
+
+  for (const [edit, made] of EDITS) {
+    describe(`with ${edit}`, () => {
+      // The page with the edit made and its save not yet answered, and what it drew the moment the edit was made.
+      const editedOnce = () => {
+        const client = new StoryMapClient(new StoryMapApi(() => {}, savingUntilAnswered(TWO_SUB_EPICS).send), TWO_SUB_EPICS)
+        void made(client)
+        return { client, shown: drawn(client) }
+      }
+
+      it('should show it the moment it is made', () => {
+        expect(editedOnce().shown).not.toEqual(drawn(mapOf(TWO_SUB_EPICS)))
+      })
+
+      it('should keep showing it while the map is read again before the save answers', () => {
+        const { client, shown } = editedOnce()
+        client.takeOn(new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({})), { ...TWO_SUB_EPICS, refusal: ' ' }))
+        expect(drawn(client)).toEqual(shown)
+      })
+
+      it('should show the map as it was once the save is refused', async () => {
+        const server = savingUntilAnswered(null)
+        const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), TWO_SUB_EPICS)
+        const saving = made(client)
+        server.answerNow()
+        await saving
+        expect(drawn(client)).toEqual(drawn(mapOf(TWO_SUB_EPICS)))
+      })
+    })
+  }
+})
+
 describe('a node deleted on the page', () => {
   const SUB_EPIC_NAME = 'Integrate Practice Content Editor Apps In Chat Bar'
   const pressDelete = async (title: string) => {

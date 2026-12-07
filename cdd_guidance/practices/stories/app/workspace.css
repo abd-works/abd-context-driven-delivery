@@ -1379,15 +1379,7 @@ body {
   50% { opacity: 0.35; }
 }
 
-/* A dropped epic, sub-epic or story whose save was refused, kept where it was dropped while the chat fixes the failure
-   and saves the edit. */
-.unsaved-move {
-  outline: 2px dashed var(--danger, #c0392b);
-  outline-offset: 1px;
-}
-
-/* An epic, sub-epic or story dropped in a new place, kept there, drawn as it will be, with a thin outline while its
-   save runs. */
+/* An epic, sub-epic or story dropped in a new place, drawn there by the map, with a thin outline while its save runs. */
 .saving-move {
   outline: 1px solid var(--accent-soft);
   outline-offset: 1px;
