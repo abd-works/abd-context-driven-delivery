@@ -23,7 +23,7 @@
     },
     "ux": {
       "enabled": false,
-      "root": "cdd_guidance/practices/ux/model/claude_design",
+      "root": "harness/.context/ux",
       "fidelities": {
         "ia": {
           "roots": [
