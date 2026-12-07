@@ -177,25 +177,30 @@ class Source:
             self.end_line = closed
         self._text = None
 
-    def align_to_example_export(self, name: str, files: Iterable[Path]) -> None:
-        """Point this slice at the fixture named ``name`` in one of ``files``, the TypeScript files under its root the
-        read is scoped to: a fixture function, or an exported constant such as ``export const DONE = {...}``. A story
-        test imports both from its examples file, so an example it names belongs there, not at the test that uses it.
-        Only the files given are searched, so a read limited to the files being edited never opens any other file."""
-        if not self.root or not name:
+    def align_to_example_export(self, name: str, declared_in: Path) -> None:
+        """Point this slice at the fixture named ``name`` in declared_in, the file the story test imports it from, or
+        the story test itself when it declares the fixture: a script's fixture function or exported constant
+        (``export const DONE = {...}``), or a Python module's function or constant. Only that file is read, so an
+        example is never placed at a declaration of the same name in a file the story test does not import."""
+        if not self.root or not name or FileLines(declared_in).kind is not PathKind.FILE:
             return
-        root_path = Path(self.root)
-        function = re.compile(rf"(?:export\s+)?function\s+{re.escape(name)}\b")
-        constant = re.compile(rf"\bexport\s+const\s+{re.escape(name)}\b")
-        for path in sorted(files):
-            if FileLines(path).kind is not PathKind.FILE:
+        try:
+            relative = Path(declared_in).resolve().relative_to(Path(self.root).resolve())
+        except ValueError:
+            return
+        lines = FileLines(declared_in).lines
+        python = relative.suffix.lower() == ".py"
+        function = re.compile(rf"^(?:async\s+)?def\s+{re.escape(name)}\b" if python else rf"(?:export\s+)?function\s+{re.escape(name)}\b")
+        constant = re.compile(rf"^{re.escape(name)}\s*(?::[^=\n]+)?=(?!=)" if python else rf"\bexport\s+const\s+{re.escape(name)}\b")
+        for index, line in enumerate(lines):
+            if function.search(line):
+                end = self._indented_end(lines, index) if python else self._call_end(lines, index)
+            elif constant.search(line):
+                end = self._declaration_end(lines, index)
+            else:
                 continue
-            lines = FileLines(path).lines
-            for index, line in enumerate(lines):
-                if function.search(line) or constant.search(line):
-                    end = self._call_end(lines, index) if function.search(line) else self._declaration_end(lines, index)
-                    self._point_at(Location(path.relative_to(root_path).as_posix(), index + 1, end))
-                    return
+            self._point_at(Location(relative.as_posix(), index + 1, end))
+            return
 
     def align_to_declaration(self, declared_in: Path, start_line: int, end_line: int) -> None:
         """Point this slice at lines start_line to end_line of declared_in, a file under its root its reader already
@@ -280,6 +285,11 @@ class Source:
         found = next((index for index in range(after, len(lines)) if not lines[index].lstrip().startswith("@")), None)
         if found is None or not re.match(r"\s*(async\s+)?(def|class)\b", lines[found]):
             return after
+        return self._indented_end(lines, found)
+
+    def _indented_end(self, lines: list[str], found: int) -> int:
+        """The last line, counted from 1, of the Python def or class on line found, counted from 0: the last line
+        indented under it."""
         indent = len(lines[found]) - len(lines[found].lstrip())
         end = found
         for index in range(found + 1, len(lines)):

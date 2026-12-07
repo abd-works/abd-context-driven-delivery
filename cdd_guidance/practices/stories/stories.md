@@ -225,6 +225,7 @@ CartRepository.update(cart)
 
 - **Markdown:** a ` ```realization ` fenced block immediately after the last line of the **Given** group (a Background's Givens included) or the **When** group it realizes, its And and But lines included (`templates/md/scenarios.md`).
 - **Code channels:** the same statements as comments at the top of the matching `given` / `when` step in story tests, which the stories model reads back as the step's realization (`practices/stories/model`).
+- **A separate scenario realizations document** (`templates/md/scenario-realizations.md`): link each `### Scenario:` heading to the scenario it realizes, by the scenarios file and the anchor of the scenario's heading there (`[Pack a paid order](../story_tests/fulfil-order/pack-orders/pack_order_story.test.md#scenario-pack-a-paid-order)`), because the graph places the document with that scenario only through the link; a heading that only writes the scenario's name is joined to nothing.
 
 The graph reads a Given's block as it reads a When's: each operation a statement calls is matched, through the step's domain-term links, to that operation in the domain model or class model, and the step `invokes` it (`code-steps-invoke-code`, `gwt-steps-trace-to-domain-operations`).
 

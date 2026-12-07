@@ -245,6 +245,10 @@ with description("a file of the code read"):
         with it("should read the local as the class the called operation returns"):
             expect(self.called("line = cart.add('a')\nexpect(line.quantity)", "cart = Cart()")).to(equal(["Cart.add", "CartLine.quantity"]))
 
+    with context("whose code before the span assigns a field on an object of no class the code says"):
+        with it("should read the field as the class it was assigned"):
+            expect(self.called("world.cart.add('a')", "world.cart = Cart()")).to(equal(["Cart.add"]))
+
     with context("whose code before the span opens a block on the line above a built local"):
         with it("should type the local, not the block's name"):
             expect(self.called("cart.add('a')", "with before.each:\n    cart = Cart()")).to(equal(["Cart.add"]))

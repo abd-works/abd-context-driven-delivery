@@ -22,9 +22,9 @@ with description("a TypeScript story test read alone"):
     with it("should read the examples the story test imports"):
         expect([node.name for node in self.stories.nodes("Example")]).to(contain("emailedValidationCode"))
 
-    with it("should give each example the names its examples file declares it with"):
+    with it("should place each example at its declaration in the examples file the story test imports it from"):
         example = next(node for node in self.stories.nodes("Example") if node.name == "unverifiedAccountCredentials")
-        expect(example.get_fact("source_names")).to(contain("AccountCredentials"))
+        expect((example.source.file, example.source.start_line)).to(equal(("tests/onboard-a-customer/authenticate-user/examples/account-credentials.examples.ts", 14)))
 
     with it("should read none of the domain code its steps call"):
         expect(self.graph.practices.named("clean_engineering").reading.in_graph.nodes("OoadClass")).to(be_empty)

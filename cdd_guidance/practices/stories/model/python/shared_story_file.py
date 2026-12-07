@@ -33,7 +33,6 @@ _SHARED_MARK = re.compile(r"@\w+\.scenario\(")
 _SCENARIO = "scenario"
 _PHASES = {"given": StepType.GIVEN, "when": StepType.WHEN, "then": StepType.THEN}
 _CONTINUATIONS = {"and_": "And", "but_": "But"}
-_IDENTIFIER = re.compile(r"[A-Za-z_]\w*")
 _EXAMPLES_MODULE = re.compile(r"examples$")
 
 
@@ -72,11 +71,9 @@ class StepCode:
 
 @dataclass(frozen=True)
 class Fixture:
-    """One fixture of an examples module: the fields it is built with, the names its definition holds, and the first and
-    last line of its definition."""
+    """One fixture of an examples module: the fields it is built with, and the first and last line of its definition."""
 
     cells: dict
-    names: tuple[str, ...]
     lines: tuple[int, int] = (0, 0)
 
 
@@ -94,8 +91,7 @@ class FixtureModule:
         found: dict[str, Fixture] = {}
         for node in self._tree.body:
             if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
-                definition = ast.get_source_segment(self._text, node) or ""
-                found[node.targets[0].id] = Fixture(self._cells(node.value), tuple(dict.fromkeys(_IDENTIFIER.findall(definition))), (node.lineno, node.end_lineno or node.lineno))
+                found[node.targets[0].id] = Fixture(self._cells(node.value), (node.lineno, node.end_lineno or node.lineno))
         return found
 
     @cached_property
@@ -226,7 +222,7 @@ class SharedStoryFile(StoryFile):
             fixtures = FixtureModule(path.read_text(encoding="utf-8") if path is not None else "").fixtures
             for name in (imported for imported in names if imported in fixtures):
                 declared = (path, *fixtures[name].lines)
-                found[name] = FixtureExample(name, fixtures[name].cells, facts=self._facts_of(name, fixtures[name]), declared=declared)
+                found[name] = FixtureExample(name, fixtures[name].cells, facts=self._facts_of(name), declared=declared)
         return found
 
     def _imports(self) -> list[tuple[str, list[str]]]:
@@ -241,18 +237,10 @@ class SharedStoryFile(StoryFile):
         relative = Path(*module.split(".")).with_suffix(".py")
         return next((folder / relative for folder in self._search if (folder / relative).is_file()), None)
 
-    def _facts_of(self, name: str, fixture: Fixture) -> dict:
-        """The names an example shows and the members read off it: the names of its definition and of every statement
-        of the file that uses it, and each ``NAME.member`` the file reads."""
-        statements = [
-            ast.get_source_segment(self.text, node) or ""
-            for node in ast.walk(self._tree)
-            if isinstance(node, (ast.Expr, ast.Assign, ast.AugAssign, ast.AnnAssign, ast.Return))
-            and any(isinstance(inner, ast.Name) and inner.id == name for inner in ast.walk(node))
-        ]
-        names = {*fixture.names, *(found for statement in statements for found in _IDENTIFIER.findall(statement))}
+    def _facts_of(self, name: str) -> dict:
+        """The members read off an example: each ``NAME.member`` the file reads."""
         reads = re.findall(rf"\b{re.escape(name)}\.(\w+)", self.text)
-        return {"source_names": sorted(names), "source_reads": sorted(set(reads))}
+        return {"source_reads": sorted(set(reads))}
 
     def _decorated_with(self, node: ast.AST, names: frozenset[str]) -> list[str] | None:
         """The string arguments of node's decorator called one of names; none for any other node."""

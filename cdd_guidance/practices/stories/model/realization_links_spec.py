@@ -104,8 +104,8 @@ with description("a markdown When whose realization names a model operation") as
         with before.all:
             self.project = BookshopWorkingCopy(("stories", "ddd"), rewritten={_ADD_BOOK: (_REALIZED_CALL, "empty cart.addBook(book, 1)")})
 
-        with it("should invoke the operation of the one linked class that declares it"):
-            expect(_invoked_by(self.project, _when(self.project, _ADD_TINY_TALES))).to(equal([_DDD_ADD_BOOK]))
+        with it("should invoke nothing, not guessing the one linked class that declares the operation's name"):
+            expect(_invoked_by(self.project, _when(self.project, _ADD_TINY_TALES))).to(equal([]))
 
     with context("whose realization names an operation the model has since renamed"):
         with before.all:

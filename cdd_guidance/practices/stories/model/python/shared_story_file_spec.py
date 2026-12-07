@@ -111,9 +111,6 @@ with description("a Python shared story file"):
         with it("should take each fixture the scenario names as an example with its fields"):
             expect(self.scenario.examples["CHECKOUT_FLOW"].cells()).to(equal({"group": "SessionSeed", "name": "checkout-flow", "title": "Checkout flow"}))
 
-        with it("should give an example the names of the statements that use it"):
-            expect(self.scenario.examples["CHECKOUT_FLOW"].fixture_facts["source_names"]).to(contain("Ticket"))
-
         with it("should give an example the members read off it"):
             expect(self.scenario.examples["CHECKOUT_FLOW"].fixture_facts["source_reads"]).to(equal(["name"]))
 

@@ -61,9 +61,10 @@ _BARE_CALL = re.compile(r"(?:(?<![\w.$])|(?<=\.\.\.))([A-Za-z_$][\w$]*)\s*\(")
 # A script's element that renders a component, `<Boundary>` or `<Banner />`: a capitalised name after an opening angle
 # bracket no name comes before, which a generic's `Array<Line>` has.
 _ELEMENT = re.compile(r"(?<![\w$.])<([A-Z][\w$]*)(?=[\s/>])")
-# A local the code assigns: `order = `, `const order = `, `order: Order = `, `root, board = `, `(root, board) = `.
+# A local the code assigns: `order = `, `const order = `, `order: Order = `, `root, board = `, `(root, board) = `; and a
+# field it assigns on an object, `world.order = `, kept as a local by its holder's name and its own.
 _ASSIGNMENT = re.compile(
-    r"(?:^|(?<=[;{]))[ \t]*(?:(?:const|let|var)\s+)?(\(?[A-Za-z_$][\w$]*(?:[ \t]*,[ \t]*[A-Za-z_$][\w$]*)*\)?)"
+    r"(?:^|(?<=[;{]))[ \t]*(?:(?:const|let|var)\s+)?(\(?[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)?(?:[ \t]*,[ \t]*[A-Za-z_$][\w$]*)*\)?)"
     r"[ \t]*(?::[ \t]*([^=\n]+?))?[ \t]*=(?![=>])[ \t]*",
     re.MULTILINE,
 )
@@ -131,6 +132,8 @@ _INTERPOLATED = re.compile(r"(?<!\{)\{([^{}]+)\}(?!\})")
 # The parts of a union that say a value may be missing, which say nothing of its class.
 _NO_VALUE = frozenset({"None", "null", "undefined"})
 _OWN_OBJECT = frozenset({"self", "this", "cls"})
+# What joins a field's name to its holder's in the name a field assigned on an object of no known class is kept by.
+_FIELD_MARK = "."
 # The names that always mean the object itself; `cls` means its class only where no parameter's hint says otherwise.
 _THE_OBJECT = frozenset({"self", "this"})
 _BASE_OBJECT = frozenset({"super"})
@@ -1075,6 +1078,8 @@ class _Locals:
         """Keep what read says the local name is, the first time the code types it."""
         if name in _THE_OBJECT or name in self._types:
             return
+        if read.value is None and _FIELD_MARK in name:
+            return
         if read.value is None:
             self._unjoined.keep_local(name, read.cause)
             return
@@ -1364,6 +1369,10 @@ class _Heads:
         if scoped is not None:
             return scoped.value, 0, scoped.reach
         value, at, reach = self._typed(head, steps)
+        field = f"{head}{_FIELD_MARK}{steps[0].text}" if value is None and at == 0 and steps and steps[0].kind == "member" else ""
+        if field in self._locals:
+            # A field the code before assigned on an object of no class the code says, `world.order = Order()`.
+            return self._locals.typed(field), 1, self._locals.reach(field)
         if value is None and at == 0 and steps and steps[0].kind == "member" and head not in self._locals and head not in _OWN_OBJECT:
             return self._function_reached(head, steps, found) or self._through_module(head, steps, found)
         return value, at, reach

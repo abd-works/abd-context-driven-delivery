@@ -1263,14 +1263,14 @@ with description("an example a story test imports"):
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(body, encoding="utf-8")
         self.story_test = "verify-account/verify_account_story.test.ts"
-        self.files = [root / relative for relative in files if relative.endswith(".ts")]
+        self.examples = root / "examples/account.examples.ts"
 
     with after.each:
         self.temp.cleanup()
 
-    def _aligned(self, name: str, files: list[Path] | None = None) -> Source:
+    def _aligned(self, name: str, declared_in: Path | None = None) -> Source:
         source = Source.from_root(self.temp.name, Location(self.story_test, 4, 4))
-        source.align_to_example_export(name, self.files if files is None else files)
+        source.align_to_example_export(name, self.examples if declared_in is None else declared_in)
         return source
 
     with context("that is a fixture function"):
@@ -1290,17 +1290,24 @@ with description("an example a story test imports"):
             source = self._aligned("STAGES")
             expect((source.start_line, source.end_line)).to(equal((9, 12)))
 
-    with context("that is a constant the story test declares itself"):
+    with context("that the examples file does not declare"):
         with it("should stay at the story test"):
             expect(self._aligned("LOCAL").file).to(equal(self.story_test))
 
-    with context("that is declared only in a file outside the files the read is scoped to"):
+    with context("whose name a file the story test does not import it from declares"):
         with it("should stay at the story test"):
-            expect(self._aligned("VERIFIED", [Path(self.temp.name) / self.story_test]).file).to(equal(self.story_test))
+            expect(self._aligned("VERIFIED", Path(self.temp.name) / self.story_test).file).to(equal(self.story_test))
 
-    with context("that names a file the read was scoped to but that is gone"):
+    with context("that names a file that is gone"):
         with it("should stay at the story test"):
-            expect(self._aligned("VERIFIED", [Path(self.temp.name) / "gone/gone.examples.ts"]).file).to(equal(self.story_test))
+            expect(self._aligned("VERIFIED", Path(self.temp.name) / "gone/gone.examples.ts").file).to(equal(self.story_test))
+
+    with context("that a Python examples module declares as a function"):
+        with it("should span the function to its last indented line"):
+            module = Path(self.temp.name) / "examples/account_examples.py"
+            module.write_text("from shop import Account\n\n\ndef verified() -> Account:\n    return Account(\n        'verified')\n\n\nOTHER = 1\n", encoding="utf-8")
+            source = self._aligned("verified", module)
+            expect((source.file, source.start_line, source.end_line)).to(equal(("examples/account_examples.py", 4, 6)))
 
 
 with description("a graph's practice"):

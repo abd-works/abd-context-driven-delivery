@@ -214,7 +214,7 @@ def path_aliases(file: Path, root: Path) -> dict[str, str]:
     its own source by them as it does by a relative path. An alias of a folder outside the source root, and the
     language adapters' alias, keep their spelling, and so does every import of a file under no tsconfig."""
     folder = file.parent
-    while folder != root and root in folder.parents:
+    while folder == root or root in folder.parents:
         if (folder / "tsconfig.json").is_file():
             return dict(_aliases_named_in(str(folder / "tsconfig.json"), str(root)))
         folder = folder.parent

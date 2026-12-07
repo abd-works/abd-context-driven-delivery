@@ -1,6 +1,5 @@
-"""An example's facts, read from the code that declares it in each language a story test is written in: the names it
-shows, which link it to the classes it demonstrates, and the members read off it, which link it to the properties it is
-retrieved through."""
+"""An example's facts, read from the code that declares it in each language a story test is written in: the members
+read off it, which link it to the properties it is retrieved through on the classes its code reaches."""
 
 import functools
 
@@ -36,23 +35,12 @@ with description("the facts of an example"):
         _stories_practice()
 
     with description("declared as a TypeScript or JavaScript function"):
-        with it("should name the class it builds"):
-            expect(_facts("validCart")["source_names"]).to(contain("Cart"))
-
-    with description("declared as a TypeScript or JavaScript constant"):
-        with it("should name the class it builds"):
-            expect(_facts("EMPTY_CART")["source_names"]).to(contain("Cart"))
+        with it("should read the members read in its declaration"):
+            expect(_facts("validCart")["source_reads"]).to(contain("first"))
 
     with description("declared as a Python module constant"):
-        with it("should name the class it builds"):
-            expect(_facts("VALID_CART")["source_names"]).to(contain("Cart"))
-
         with it("should read the members read in its declaration"):
             expect(_facts("VALID_CART")["source_reads"]).to(contain("first"))
-
-    with description("declared as a Python function"):
-        with it("should name the class it builds"):
-            expect(_facts("empty_cart")["source_names"]).to(contain("Cart"))
 
     with description("of an examples module a Python story test imports from its package root"):
         with it("should be looked for under each folder above the story test"):

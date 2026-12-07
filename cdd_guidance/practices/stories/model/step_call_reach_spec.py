@@ -1,5 +1,6 @@
-"""Which operation a step of a story test in code invokes, when its story file does not import the operation's class:
-the class its seed's package holds, the class the file built the receiver as, and never a class the file cannot reach."""
+"""Which operation a step of a story test in code invokes, as its story file's parsed code reaches it: the class the
+file built the receiver as, the class its seed returns, and never a class the file cannot reach, nor one guessed because
+it alone declares the operation's name."""
 
 import tempfile
 from pathlib import Path
@@ -12,7 +13,11 @@ from harness.graph.graph import Graph
 
 _TICKET = "class Ticket:\n    def delete(self, board) -> None:\n        board.reread()\n"
 _BOARD = "class Board:\n    def reread(self) -> None:\n        return None\n\n    def delete(self) -> None:\n        return None\n"
-_EXAMPLES = 'def ticket_on_board(world) -> str:\n    return "checkout"\n'
+_EXAMPLES = (
+    "from space.kanban.ticket import Ticket\n\n\n"
+    'def ticket_on_board(world) -> str:\n    return "checkout"\n\n\n'
+    "def a_ticket() -> Ticket:\n    return Ticket()\n"
+)
 # A class of another package, which no import of the story tests below leads to, with operations of the same names.
 _ARCHIVE = "class Archive:\n    def delete(self) -> None:\n        return None\n\n    def reread(self) -> None:\n        return None\n"
 
@@ -33,6 +38,19 @@ _THROUGH_A_SEED = (
     '    @s.when("the Person deletes it")\n'
     "    def _(world):\n"
     "        world.ticket.reread()\n"
+)
+# A story test whose Given takes a ticket from a seed whose return hint names its class, and whose When deletes it.
+_FROM_A_TYPED_SEED = (
+    "from space.kanban.board import Board\n"
+    "from space.kanban.ticket_story_examples import a_ticket\n"
+    "from story_test import given, scenario, story, when\n"
+    "\n"
+    'with story("Bin Ticket"):\n'
+    '    with scenario("a seeded ticket is binned"):\n'
+    '        with given("a seeded ticket"):\n'
+    "            ticket = a_ticket()\n"
+    '        with when("the Person bins it"):\n'
+    "            ticket.delete(Board())\n"
 )
 # The same package holds two classes with a delete; the file builds the receiver as one of them.
 _BUILT_IN_THE_FILE = (
@@ -70,6 +88,7 @@ _FILES = {
     "story_tests/manage-tickets/clear-board/clear_board_story.test.py": _BUILT_IN_THE_FILE,
     "story_tests/manage-tickets/empty-board/empty_board_story.test.py": _UNKNOWN_AMONG_TWO,
     "story_tests/manage-tickets/drop-ticket/drop_ticket_story.test.py": _NOTHING_IN_REACH,
+    "story_tests/manage-tickets/bin-ticket/bin_ticket_story.test.py": _FROM_A_TYPED_SEED,
 }
 
 
@@ -97,9 +116,13 @@ with description("a step of a story test in code that calls an operation") as se
         self.graph = Graph()
         self.graph.load_files(str(root), ["stories", "clean_engineering"], ["space", "story_tests"])
 
-    with context("on what its world holds, in a file that imports only a seed from the package of the code it tests"):
-        with it("should invoke the one class of that package that declares the operation, not a class of a package it never imports"):
-            expect(_invoked_by(self.graph, "when the Person deletes it")).to(equal(["space/kanban/board.py:Board.reread"]))
+    with context("on what its world holds, whose class no line of the file gives"):
+        with it("should invoke nothing, not the one class of the seed's package that declares the operation's name"):
+            expect(_invoked_by(self.graph, "when the Person deletes it")).to(equal([]))
+
+    with context("on a local its Given took from a seed whose return hint names its class"):
+        with it("should invoke the operation of that class"):
+            expect(_invoked_by(self.graph, "when the Person bins it")).to(equal(["space/kanban/ticket.py:Ticket.delete"]))
 
     with context("that two classes it imports declare, on a receiver the file builds as one of them"):
         with it("should invoke the operation of the class the file built the receiver as"):

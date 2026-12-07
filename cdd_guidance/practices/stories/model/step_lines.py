@@ -29,6 +29,11 @@ _MARKDOWN = frozenset({".md", ".markdown"})
 _CODE_WORD = re.compile(r"[A-Za-z_$][\w$]*")
 
 
+def is_markdown(file: str) -> bool:
+    """Whether file is a markdown file, whose text is all words."""
+    return PurePosixPath(file).suffix.lower() in _MARKDOWN
+
+
 def code_words(code: str, suffix: str) -> set[str]:
     """The identifiers code, written in a file with suffix, reads as code: never a word of a comment or a string."""
     return set(_CODE_WORD.findall(_Blanked(code, suffix in _HASH_COMMENTED).code))

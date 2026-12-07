@@ -33,9 +33,9 @@ class RealizationLinks:
     they name: the step ``invokes`` each, which is ``invokedBy`` the step. A call is matched only inside the model
     documents the step's own domain-term links lead to (*ModelHeadings*), never by its name across the whole model: a
     call on a class those documents hold (``Cart.addBook``) is that class's operation of that name; a call on anything
-    else, an example or a field (``checkout-flow.edit_text``), is the operation of that name of the one class the step's
-    links name that declares it. An operation the model no longer declares and a call two linked classes could answer
-    leave the step unlinked. Each step with a realization whose links lead to a document the graph read records whether
+    else, an example or a field (``checkout-flow.edit_text``), names no class, so it is never guessed to be the
+    operation of a linked class that declares the name. An operation the model no longer declares leaves the step
+    unlinked. Each step with a realization whose links lead to a document the graph read records whether
     it reached the model (``realization_reach``), which the rule code-steps-invoke-code reads; a step whose links lead
     to no document read records nothing, as scenarios are often written before the model they will join."""
 
@@ -64,12 +64,11 @@ class RealizationLinks:
 
 
 class LinkedModel:
-    """What one step's domain-term links reach in the model: the classes they name, and the operations of every class
-    in the documents they lead to."""
+    """What one step's domain-term links reach in the model: the nodes and the operations of every class in the
+    documents they lead to."""
 
     def __init__(self, step: "Node", headings: list[ModelHeadings]) -> None:
         links = [(heading, link) for heading in headings for link in heading.links_of(step)]
-        self._linked_classes = {node.name for heading, link in links for node in heading.nodes_at(link)}
         documents = {(heading, link.document) for heading, link in links}
         read = [node for heading, document in documents for node in heading.nodes_in(document)]
         self._operations = [node for node in read if node.type == "Operation"]
@@ -91,17 +90,14 @@ class LinkedModel:
 
     def _operations_called_by(self, call: str) -> list["Node"]:
         """The operations call names, after the name it gives what the call returns: of the class it is called on, when
-        the linked documents hold that class, else of the one linked class that declares an operation of that name; none
-        for a call that is not on an object, a constructor among them."""
+        the linked documents hold that class; none for a call on anything else, and for a call that is not on an object,
+        a constructor among them."""
         found = _REALIZED_CALL.match(_ASSIGNED_NAME.sub("", call.strip(), count=1))
         if found is None:
             return []
         receiver = found.group("receiver").rsplit(".", 1)[-1].strip()
         named = found.group("operation")
-        if receiver in self._names:
-            return self._declared(named, {receiver})
-        declared = self._declared(named, self._linked_classes)
-        return declared if len({operation.get_fact("owner") for operation in declared}) == 1 else []
+        return self._declared(named, {receiver}) if receiver in self._names else []
 
     def _declared(self, name: str, owners: set[str]) -> list["Node"]:
         return [operation for operation in self._operations if operation.name == name and operation.get_fact("owner") in owners]

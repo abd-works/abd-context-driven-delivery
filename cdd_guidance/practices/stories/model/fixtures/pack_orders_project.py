@@ -181,7 +181,11 @@ export class OrderRepository {
   }
 
   load(number) {
-    return this.orders.get(number);
+    const order = this.orders.get(number);
+    if (!(order instanceof Order)) {
+      throw new Error(`no order ${number}`);
+    }
+    return order;
   }
 }
 """
@@ -249,17 +253,18 @@ import { scenario, story } from "../../story-test{module}";
 import { OrderRepository } from "../../../src/shop/order{module}";
 import { paidOrder } from "../examples/order.examples{module}";
 
-export function packOrdersStories(orders) {
+export function packOrdersStories(world) {
   story("Cancel Order", () => {
     scenario("Cancel a paid order", ({ given, when, then }) => {
       given("the Shop keeps [Order](../.context/domain-model.md#order-aggregate-root-entity) paid order", () => {
-        orders.create(paidOrder);
+        world.orders = new OrderRepository();
+        world.orders.create(paidOrder);
       });
       when("the Shop Clerk cancels the Order", () => {
-        orders.load("1001").cancel();
+        world.orders.load("1001").cancel();
       });
       then("the [Order](../.context/domain-model.md#order-aggregate-root-entity) paid order has status cancelled", () => {
-        expect(orders.load("1001").status).toBe("cancelled");
+        expect(world.orders.load("1001").status).toBe("cancelled");
       });
     });
   });
@@ -269,10 +274,9 @@ export function packOrdersStories(orders) {
 _DOMAIN_TIER_SCRIPT = """\
 /** Pack Orders at the domain tier: the shared scenarios on Order itself. */
 
-import { OrderRepository } from "../../../src/shop/order{module}";
 import { packOrdersStories } from "./pack-orders.story.shared{module}";
 
-packOrdersStories(new OrderRepository());
+packOrdersStories({});
 """
 
 _SCREEN_SPEC_SCRIPT = """\

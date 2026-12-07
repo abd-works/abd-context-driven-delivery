@@ -67,8 +67,13 @@ class ModelHeadings:
 
     def links_in(self, node: "Node", written: str) -> Iterator[TermLink]:
         """Each domain term written, text of node's file, links to a heading of a model document, in its order."""
+        return self.links_written_in(node.source.file or "", written)
+
+    def links_written_in(self, file: str, written: str) -> Iterator[TermLink]:
+        """Each link written, text of the file at file named from the stories root, makes to a heading of a document,
+        in its order."""
         for found in _TERM_LINK.finditer(written):
-            yield TermLink(found.group("term"), self._target(node, found.group("file")), found.group("anchor"), found.group("identity") or "")
+            yield TermLink(found.group("term"), self._target(file, found.group("file")), found.group("anchor"), found.group("identity") or "")
 
     def nodes_at(self, link: TermLink) -> list["Node"]:
         """The model's nodes read from the heading the link names; none when its document has no such heading, or the
@@ -83,9 +88,9 @@ class ModelHeadings:
         """Every node the model read from document."""
         return self._nodes_by_file.get(document, [])
 
-    def _target(self, node: "Node", linked_file: str) -> Path:
-        """The file a link in node's file names, the link's path taken from the folder of that file."""
-        folder = posixpath.dirname(node.source.file or "")
+    def _target(self, file: str, linked_file: str) -> Path:
+        """The file a link in file names, the link's path taken from the folder of that file."""
+        folder = posixpath.dirname(file)
         return (self._stories_root / posixpath.normpath(posixpath.join(folder, linked_file))).resolve()
 
     def _document(self, document: Path) -> MarkdownText | None:
