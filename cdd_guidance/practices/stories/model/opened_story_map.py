@@ -636,13 +636,19 @@ class OpenedStoryMap:
     def shown(self) -> StoryMap:
         """The map as the session's knowledge graph holds its file (*GraphStoryMap*), made current first, so the files
         changed since the graph read them, by an edit or by hand, are read again: what the Story UI shows, and what its
-        tools edit and save. It is shown while no other call is saving the file (``MAP_FILE_EDITS``)."""
+        tools edit and save. A file holding epic or story headings the map made from the graph does not, such as one
+        changed by hand while another call held the graph, so the graph was read as last held, is read again on its own
+        first, so an edit is made on the file as it is and keeps those headings. It is shown while no other call is
+        saving the file (``MAP_FILE_EDITS``)."""
         # The story map's module imports this one, so the map made from the graph is imported when it is shown.
         from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
 
         with self._edits:
             self._session.session_graph.current()
             shown = GraphStoryMap(self._stories.reading.story_tree, [self._path], self._session.checkout.root).story_map()
+            if self._holds_unread_headings():
+                self._session.session_graph.read_again([self._path])
+                shown = GraphStoryMap(self._stories.reading.story_tree, [self._path], self._session.checkout.root).story_map()
             shown.opened = self
             self._story_map = shown
             self._nodes_identified = self._identifies_every_node()
@@ -653,6 +659,17 @@ class OpenedStoryMap:
             self._parts_shown = {part.identity: said(part) for part in shown.written_parts if part.identity}
             self._names_shown = {part.identity: part.name for part in shown.written_parts if part.identity and part.semantic_type() in _HEADED_KINDS}
             return shown
+
+    def _holds_unread_headings(self) -> bool:
+        """Whether the file, a markdown story map that writes its nodes' identities, writes an epic or story heading the
+        knowledge graph did not read from it: one carrying an identity no node of the graph carries, or, among headings
+        that carry theirs, one carrying none."""
+        if self.own_format != Format("markdown"):
+            return False
+        headings = [line for line in self._text_now().splitlines() if _EPIC_OR_STORY_HEADING.match(line)]
+        marks = [IdentityMark(line).identity for line in headings]
+        in_graph = self._stories.reading.in_graph
+        return any(marks) and any(not mark or in_graph.node_with_identity(mark) is None for mark in marks)
 
     @property
     def in_scope(self) -> set[str]:
