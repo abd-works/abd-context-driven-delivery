@@ -4,7 +4,7 @@
  * summary (*Run*). The command line (`review.ts`) and the pages (`report.ts`) both read runs through here, and Python
  * reads a run's summary, which every command that changes a run writes beside it.
  *
- * A run's steps are paired with another run's by the identity of the story step each tested, as the knowledge graph's
+ * A run's steps are paired with another run's by the path of the story step each tested, as the knowledge graph's
  * test runs link each result to its step (`story-tree.ts`); a step the graph places nowhere is paired by its key.
  *
  * A sub-epic's folder (`<epic>/<sub-epic>/`) holds its runs and `baseline.json`, naming the accepted run. A run's folder
@@ -45,8 +45,8 @@ export type StepRow = {
   by: 'walked by hand' | 'run by a test';
   /** `<file>:<line>` from the project the step ran from: its browser story test's `step(...)` call, or the line a walk names. */
   place?: string;
-  /** The identity of the story step it tested, kept once the knowledge graph linked its result to that step. */
-  identity?: string;
+  /** The path of the story step it tested, kept once the knowledge graph linked its result to that step. */
+  path?: string;
   /** A test's result; a walk by hand has none. */
   result?: StepResult;
   verdict?: Verdict;
@@ -177,24 +177,24 @@ export class Run {
   }
 
   /**
-   * The identity of the story step `row`, one of this run's, tested: the one it keeps, else the one the knowledge
+   * The path of the story step `row`, one of this run's, tested: the one it keeps, else the one the knowledge
    * graph's test run links its result to; none for a step the graph places nowhere.
    */
-  identityOf(row: StepRow): string | undefined {
-    return row.identity || this.subEpic.stories?.identityOf(this.name, row.key);
+  pathOf(row: StepRow): string | undefined {
+    return row.path || this.subEpic.stories?.pathOf(this.name, row.key);
   }
 
   /**
-   * Keep on each step that has no identity yet the identity of the story step the knowledge graph links its result
-   * to, so a step keeps the identity it ran as when its file moves on. Answer how many steps were placed now.
+   * Keep on each step that has no path yet the path of the story step the knowledge graph links its result
+   * to, so a step keeps the path it ran as when its file moves on. Answer how many steps were placed now.
    */
   placeSteps(): number {
     const rows = this.steps;
     let placed = 0;
     for (const row of rows) {
-      const identity = row.identity ? undefined : this.identityOf(row);
-      if (!identity) continue;
-      row.identity = identity;
+      const tested = row.path ? undefined : this.pathOf(row);
+      if (!tested) continue;
+      row.path = tested;
       placed++;
     }
     if (placed) this.keep(rows);
@@ -328,9 +328,9 @@ export class Run {
     return summary;
   }
 
-  /** What tells one of this run's steps from another across runs: the identity of the story step it tested, or its key when none is known. */
+  /** What tells one of this run's steps from another across runs: the path of the story step it tested, or its key when none is known. */
   private sameStep(row: StepRow): string {
-    return this.identityOf(row) || row.key;
+    return this.pathOf(row) || row.key;
   }
 
   private keep(rows: StepRow[]): void {

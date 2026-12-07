@@ -33,8 +33,8 @@ def _entry(key: str, line: int, **kept: str) -> dict:
 
 
 _RUN_1 = [_entry("Gift Order › Gift an order › 1 Given a Customer", 5), _entry("Gift Order › Gift an order › 2 When the Customer gifts it", 6)]
-# The When renamed since run-1, and kept with the identity its review gave it; a step that ran from no step's line.
-_RUN_2 = [_entry("Gift Order › Gift an order › 2 When the Customer gifts it now", 99, identity="wh-000006"),
+# The When renamed since run-1, and kept with the path its review gave it; a step that ran from no step's line.
+_RUN_2 = [_entry("Gift Order › Gift an order › 2 When the Customer gifts it now", 99, path="sell-books/take-orders/gift-order/gift-an-order/step-2"),
           _entry("Gift Order › Gift an order › 9 Then nowhere", 40)]
 _FILES = {"story-map.md": _MAP, f"{_FOLDER}/take_orders_story.test.md": _SCENARIOS, f"{_FOLDER}/take-orders.story.ui.spec.ts": _UI_SPEC,
           f"{_RUNS}/run-1/results.json": json.dumps(_RUN_1), f"{_RUNS}/run-2/results.json": json.dumps(_RUN_2),
@@ -70,15 +70,15 @@ with description("the test runs of the stories in the knowledge graph") as self:
         with it("should say which run its sub-epic accepted"):
             expect([run.get_fact("accepted") for run in self.runs]).to(equal([True, False]))
 
-        with it("should give a result the identity of the step written where it ran from"):
-            expect(self._result("run-1", 2).get_fact("step")).to(equal("wh-000006"))
+        with it("should give a result the path of the step written where it ran from"):
+            expect(self._result("run-1", 2).get_fact("step")).to(equal("sell-books/take-orders/gift-order/gift-an-order/step-2"))
 
-        with it("should give a result the identities of its step's scenario, story, sub-epic and epic"):
+        with it("should give a result the paths of its step's scenario, story, sub-epic and epic"):
             result = self._result("run-1", 2)
-            expect([result.get_fact(name) for name in ("scenario", "story", "sub_epic", "epic")]).to(equal(["sc-000004", "st-000003", "ep-000002", "ep-000001"]))
+            expect([result.get_fact(name) for name in ("scenario", "story", "sub_epic", "epic")]).to(equal(["sell-books/take-orders/gift-order/gift-an-order", "sell-books/take-orders/gift-order", "sell-books/take-orders", "sell-books"]))
 
-        with it("should keep a renamed step's result with the step whose identity it kept"):
-            expect(self._result("run-2", 1).get_fact("step")).to(equal("wh-000006"))
+        with it("should keep a renamed step's result with the step whose path it kept"):
+            expect(self._result("run-2", 1).get_fact("step")).to(equal("sell-books/take-orders/gift-order/gift-an-order/step-2"))
 
         with it("should give a result that ran from no step's line no step"):
             expect(self._result("run-2", 2).has_fact("step")).to(be_false)
@@ -87,10 +87,10 @@ with description("the test runs of the stories in the knowledge graph") as self:
             expect(self._result("run-1", 1).get_fact("screen")).to(equal(f"{_RUNS}/run-1/screens/5.png"))
 
         with it("should put no screen on the step"):
-            expect(self.part.node_with_identity("gi-000005").has_fact("screen")).to(be_false)
+            expect(self.part.node_at_path("sell-books/take-orders/gift-order/gift-an-order/step-1").has_fact("screen")).to(be_false)
 
         with it("should link a result to the step it tested"):
-            expect([edge.child.identity for edge in self.graph.edges.from_parent("tested", self._result("run-1", 1))]).to(equal(["gi-000005"]))
+            expect([edge.child.path for edge in self.graph.edges.from_parent("tested", self._result("run-1", 1))]).to(equal(["sell-books/take-orders/gift-order/gift-an-order/step-1"]))
 
         with it("should hold each run's results under it"):
             expect(self.graph.edges.from_parent("results", self.runs[0])).to(have_len(2))

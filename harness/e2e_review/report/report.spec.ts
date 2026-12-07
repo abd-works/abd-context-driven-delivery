@@ -46,18 +46,18 @@ const MISSES: StepRow = {
  * scenario, whose Then is shown on the ticket board, a story with no scenario yet, and a sub-epic with no run.
  */
 function storyTree(root: string): void {
-  const step = (identity: string, text: string, line: number, links: object[] = []) => ({ identity, keyword: text.split(' ')[0], text, place: `${SCENARIOS}:${line}`, links });
+  const step = (path: string, text: string, line: number, links: object[] = []) => ({ path, keyword: text.split(' ')[0], text, place: `${SCENARIOS}:${line}`, links });
   const shown = { kind: 'shownOn', type: 'Screen', name: 'Ticket Board', owner: '', place: 'ux/board.md:12' };
-  const scenario = { identity: 'sc-000002', name: SCENARIO, place: `${SCENARIOS}:5`, steps: [step('gi-000003', MEETS.step, 7), step('th-000004', MISSES.step, 8, [shown])] };
+  const scenario = { path: 'move-work-forward-on-session-board/maintain-tickets/maintain-tickets/rename-a-ticket', name: SCENARIO, place: `${SCENARIOS}:5`, steps: [step('move-work-forward-on-session-board/maintain-tickets/maintain-tickets/rename-a-ticket/step-1', MEETS.step, 7), step('move-work-forward-on-session-board/maintain-tickets/maintain-tickets/rename-a-ticket/step-2', MISSES.step, 8, [shown])] };
   const stories = [
-    { identity: 'st-000001', name: STORY, place: 'story-map.md:3', scenarios: [scenario] },
-    { identity: 'st-000007', name: 'Archive Ticket', place: 'story-map.md:4', scenarios: [] },
+    { path: 'move-work-forward-on-session-board/maintain-tickets/maintain-tickets', name: STORY, place: 'story-map.md:3', scenarios: [scenario] },
+    { path: 'move-work-forward-on-session-board/maintain-tickets/archive-ticket', name: 'Archive Ticket', place: 'story-map.md:4', scenarios: [] },
   ];
   // Every run the specs write took the Given and the Then, and the knowledge graph linked each result to its step.
-  const results = [{ key: MEETS.key, step: 'gi-000003' }, { key: MISSES.key, step: 'th-000004' }];
+  const results = [{ key: MEETS.key, step: 'move-work-forward-on-session-board/maintain-tickets/maintain-tickets/rename-a-ticket/step-1' }, { key: MISSES.key, step: 'move-work-forward-on-session-board/maintain-tickets/maintain-tickets/rename-a-ticket/step-2' }];
   const runs = ['walk-1', 'walk-2', 'run-1', 'run-2'].map(name => ({ name, report: `${FOLDER}/${name}/report.html`, accepted: false, results }));
-  const subEpic = (folder: string, name: string, held: object[], ran: object[] = []) => ({ folder, identity: `ep-${name.length}`, name, epic: { identity: 'ep-000009', name: 'Move Work Forward' }, place: 'story-map.md:2', stories: held, runs: ran });
-  const closing = [{ identity: 'st-000008', name: 'Close Ticket', place: 'story-map.md:6', scenarios: [] }];
+  const subEpic = (folder: string, name: string, held: object[], ran: object[] = []) => ({ folder, path: `move-work-forward-on-session-board/${name.toLowerCase().replaceAll(' ', '-')}`, name, epic: { path: 'move-work-forward-on-session-board', name: 'Move Work Forward' }, place: 'story-map.md:2', stories: held, runs: ran });
+  const closing = [{ path: 'move-work-forward-on-session-board/steer-ticket-sessions/close-ticket', name: 'Close Ticket', place: 'story-map.md:6', scenarios: [] }];
   writeFileSync(path.join(root, 'story-tree.json'), JSON.stringify({ sub_epics: [subEpic(FOLDER, 'Maintain Tickets', stories, runs), subEpic('move-work-forward-on-session-board/close-tickets', 'Close Tickets', closing)] }));
 }
 

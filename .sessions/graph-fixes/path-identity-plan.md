@@ -144,3 +144,17 @@ moved to `story-ui.ts`. Describes marked "…, on this repository's real story m
 name. Their `// id:` comments are gone. Playwright story-ui tier on the moved files: 166 pass. Stories no longer on
 the map whose specs stay where they were: Choose Ticket Practices, Nest Backlog Items, Write Ticket Handoff, Choose
 Action And Formats, Send Tile Action To Chat, Display Violations Band, Fold Epics And Sub-Epics.
+
+**Card 3c, test results by path (2026-12-07):** a Test Result names its step and the scenario, story, sub-epic and
+epic above it by path (`test_runs.py`), a reviewed run keeps its step's `path` in `results.json` (was `identity`), and
+the end-to-end story tree and reports (`e2e_story_tree.py`, `report/*.ts`) pair a run's steps by path (`pathOf`).
+Specs: `test_runs_spec`, `e2e_story_tree_spec`, `e2e_review_spec` 64 pass; the report's vitest specs were not run
+(its folder has no node_modules), its TypeScript type-checks. **Still to do in card 3c:** UX screen links
+(`story_link.py`, `slice_links.py`, `explorer_tree.py`), the design canvas's row anchors and kept positions
+(`story_canvas.py`, `project_story_canvas.py`, `screen_walk.py`, `render.answer_board_comment`), and rename and move
+tools rewriting every reference in the same change.
+
+**Card 916c80a21834 (2026-12-07):** the three failures the merge from main (82235b384) left — two same-named stories
+under two sub-epics refused on show, a renamed story or sub-epic not renamed in its scenarios file, and
+`saved_graph_spec` counting an unchanged node's edges as changed — no longer fail: card 2's commits after the merge
+(4cb9e514c, 46c3491f8, 19040dd71) find nodes by path. Stories model and graph unit specs: 1950 pass.

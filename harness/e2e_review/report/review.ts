@@ -1,7 +1,7 @@
 /**
  * The command line of an end-to-end run's review: list the changed pairs, record a verdict on one, record a judge's
  * verdict or a walked step, accept a run as its sub-epic's baseline, and write a run's summary. Each command first gives
- * the run's steps the identity of the story step the story tree places where each ran from (*Run* `placeSteps`), reads
+ * the run's steps the path of the story step the story tree places where each ran from (*Run* `placeSteps`), reads
  * and changes the run through *Run* (`run.ts`), and then keeps the run's summary beside it, which Python reads.
  *
  * `npx tsx review.ts pairs <run> [--against <run>]`: the changed pairs as JSON.

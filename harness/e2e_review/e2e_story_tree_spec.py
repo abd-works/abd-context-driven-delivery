@@ -60,8 +60,8 @@ with description("the story tree of the end-to-end runs, read from the knowledge
         with it("should keep a story that has no scenario yet"):
             expect([story["name"] for story in self.sub_epic["stories"]]).to(equal(["Gift Order", "Return Order"]))
 
-        with it("should give each step its identity"):
-            expect([step["identity"] for step in self._steps()]).to(equal(["gi-000005", "wh-000006", "th-000007"]))
+        with it("should give each step its path"):
+            expect([step["path"] for step in self._steps()]).to(equal(["sell-books/take-orders/gift-order/gift-an-order/step-1", "sell-books/take-orders/gift-order/gift-an-order/step-2", "sell-books/take-orders/gift-order/gift-an-order/step-3"]))
 
         with it("should place each step at its line in its scenarios file"):
             expect(self._steps()[1]["place"]).to(equal(f"{_SCENARIOS_FILE}:8"))
@@ -69,8 +69,8 @@ with description("the story tree of the end-to-end runs, read from the knowledge
         with it("should give each test run of the sub-epic its report"):
             expect(self.sub_epic["runs"][0]["report"]).to(equal(".sessions/local/e2e-test-results/sell-books/take-orders/run-1/report.html"))
 
-        with it("should give each result the identity of the step it tested"):
-            expect(self.sub_epic["runs"][0]["results"]).to(equal([{"key": "Gift Order › Gift an order › 2 When the Customer gifts it", "step": "wh-000006"}]))
+        with it("should give each result the path of the step it tested"):
+            expect(self.sub_epic["runs"][0]["results"]).to(equal([{"key": "Gift Order › Gift an order › 2 When the Customer gifts it", "step": "sell-books/take-orders/gift-order/gift-an-order/step-2"}]))
 
         with it("should link a step to what its relationship edges reach"):
             expect(self._steps()[1]["links"]).to(contain({"kind": "shownOn", "type": "Story", "name": "Return Order", "owner": "", "place": "story-map.md:4"}))
