@@ -1379,7 +1379,9 @@ with description("a story map edited through its tools") as self:
                 self.project.copy(CHAT_BAR_SCENARIOS, SCENARIO_FILE)
                 self.project.call("story-map.give_identities", file=SCENARIO_FILE)
                 self.scenarios = self.project.text(SCENARIO_FILE)
-                self.removing = _failure(lambda: setattr(self, "shown", self.project.call("story.remove", **self.project.named("Open Story UI Side Panel From Chat Bar"))))
+                story = self.project.named("Open Story UI Side Panel From Chat Bar")
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again, patch.object(FilesWritten, "save", autospec=True, side_effect=FilesWritten.save) as self.rendered:
+                    self.removing = _failure(lambda: setattr(self, "shown", self.project.call("story.remove", **story)))
 
             with it("should save the removal"):
                 _again(self.removing)
@@ -1389,6 +1391,13 @@ with description("a story map edited through its tools") as self:
                 expect(([line for line in removed if line], added)).to(equal((["#### (S) Person --> Open Story UI Side Panel From Chat Bar", 'Requested (2026-11-06, "chat band -> story UI side panel"): the chat bar opens the Story UI editor in a side panel on the active session\'s story map. Also Intended (the chat bar, as the CDD Kanban).'], [])))
 
             with it("should take only the story's line out of the thin slice"):
+            # Card d18804959547: a removal takes out only the node's own lines.
+            with it("should render no file whole"):
+                expect(self.rendered.call_count).to(equal(0))
+
+            with it("should take it off the knowledge graph without reading the files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
                 removed, added = _changed(self.project.sliced, self.project.text(THIN_SLICE_FILE))
                 expect(([line for line in removed if line], added)).to(equal((["- *Open Story UI Side Panel From Chat Bar*"], [])))
 

@@ -108,3 +108,20 @@ with description("the heading and description an outline story map writes a node
 
         with it("should keep the estimate line and write the paragraph after it"):
             expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP.replace("* 3 increments\n\n", "* 3 increments\n\nWork moves across the board.\n\n")))
+
+    with context("of an epic taken out with every node under it"):
+        with before.each:
+            self.lines["Display Board"].taken_out_with_under()
+
+        with it("should take out its heading and every story under it, up to the document's own sections"):
+            expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP.replace(_STORY_MAP[_STORY_MAP.index("## (E) Display Board"):_STORY_MAP.index("---")], "")))
+
+    with context("of a story taken out"):
+        with before.each:
+            self.lines["Open Board"].taken_out_with_under()
+
+        with it("should take out only its heading and the paragraph under it"):
+            expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP.replace("### (S) Person --> [Open Board](open-board.md) <!-- id:st-cccccc -->\n\nThe board opens on the person's columns.\n\n", "")))
+
+        with it("should move every node below it up by the lines taken out"):
+            expect(self.nodes["Draw Columns"].source.start_line).to(equal(9))

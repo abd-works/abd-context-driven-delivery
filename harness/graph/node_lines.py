@@ -52,6 +52,16 @@ class NodeLines:
         self._replace(at, at - 1, lines)
         self._node.source.file, self._node.source.start_line, self._node.source.end_line = self._file, at, at
 
+    def rewrite_file(self, lines: list[str]) -> None:
+        """Write its file as lines, without their line endings, as a format writes a change it makes in it, such as a
+        thin slice's bullet taken out: only the lines between those both texts start and end with are written over, so
+        every node below them moves by as many lines as the change added or took out."""
+        held = [line.rstrip("\r\n") for line in self._file_lines]
+        same = min(len(held), len(lines))
+        start = next((at for at in range(same) if held[at] != lines[at]), same)
+        tail = next((back for back in range(same - start) if held[-1 - back] != lines[-1 - back]), same - start)
+        self._replace(start + 1, len(held) - tail, lines[start:len(lines) - tail])
+
     def move_before(self, other: NodeLines) -> None:
         """Move its block of lines to just before other's, every node of the file between them moved with the block."""
         start, end = self._span

@@ -46,6 +46,20 @@ class OutlineNodeLines(NodeLines):
         ending = [""] * (len(under) - len(_without_blank_end(under)))
         self.write_over([heading, *kept, *paragraph, *ending])
 
+    def taken_out_with_under(self) -> None:
+        """Take out its heading, the lines under it and every epic or story under it, up to the next heading as high
+        as its own or the first of the document's own sections; the last node of the file takes the blank lines above
+        it with it, so the file ends as it did."""
+        lines = [line.rstrip("\r\n") for line in self._file_lines]
+        start = self._node.source.start_line
+        level = _level(lines[start - 1])
+        end = start
+        while end < len(lines) and not _DOCUMENT_SECTION.match(lines[end]) and not (_heads_next(lines[end]) and _level(lines[end]) <= level):
+            end += 1
+        while end == len(lines) and start > 1 and not lines[start - 2].strip():
+            start -= 1
+        self._replace(start, end, [])
+
 
 def _without_blank_end(lines: list[str]) -> list[str]:
     """lines without the blank lines they end with."""
@@ -53,6 +67,13 @@ def _without_blank_end(lines: list[str]) -> list[str]:
     while end and not lines[end - 1].strip():
         end -= 1
     return lines[:end]
+
+
+def _level(line: str) -> int:
+    """How high the epic or story heading line stands: its count of heading marks, or, for an outline written as
+    indented lines, below every marked heading by its indent."""
+    found = _OUTLINE_EPIC_PATTERN.match(line) or _OUTLINE_STORY_PATTERN.match(line)
+    return len(found.group("marks")) if found.group("marks") else 7 + len(found.group("indent"))
 
 
 def _heads_next(line: str) -> bool:

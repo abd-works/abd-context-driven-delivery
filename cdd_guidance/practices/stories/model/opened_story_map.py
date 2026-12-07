@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
 from harness.graph.file_texts import FileChangedOutside
+from harness.graph.node_lines import NodeLines
 from harness.graph.node_filter import Filter
 from harness.graph.saved_graph import minted_identity
 from harness.installation.json_file import JsonFile
@@ -302,6 +303,27 @@ class OpenedStoryMap:
         """The thin slice beside the file, and the write of it with each bullet naming the story called old naming new
         (*DeliveredLines* ``renamed``), answering whether it held such a bullet; none when the file keeps no thin
         slice."""
+        return self._slice_written(lambda lines: lines.renamed(old, new))
+
+    def _slice_undelivered(self, delivered: list[tuple[str, Increment]]) -> tuple[Path, Callable[[], bool]] | None:
+        """The thin slice beside the file, and the write of it with the bullet of each story named in delivered taken
+        out of the increment delivered names with it (*DeliveredLines* ``undelivered``), answering whether it writes
+        each such increment once; none when the file keeps no thin slice."""
+        # The thin slice's markdown imports the story map's module, which imports this one.
+        from cdd_guidance.practices.stories.model.markdown.thin_slice import DeliveredLines
+
+        def undelivered(lines: DeliveredLines) -> str | None:
+            text = lines.undelivered(*delivered[0])
+            for story, increment in delivered[1:]:
+                text = DeliveredLines(text).undelivered(story, increment) if text is not None else None
+            return text
+
+        return self._slice_written(undelivered)
+
+    def _slice_written(self, change: Callable[[DeliveredLines], str | None]) -> tuple[Path, Callable[[], bool]] | None:
+        """The thin slice beside the file, and the write of the text change makes of it, through the lines the knowledge
+        graph keeps of the file (*NodeLines* ``rewrite_file`` on its File node), so the graph's nodes read from it below
+        the change move with it, answering whether change made one; none when the file keeps no thin slice."""
         # The thin slice's markdown imports the story map's module, which imports this one.
         from cdd_guidance.practices.stories.model.markdown.thin_slice import DeliveredLines
 
@@ -309,12 +331,17 @@ class OpenedStoryMap:
         if path is None:
             return None
         path, texts = path.resolve(), self._session.graph.file_texts
+        held = self._stories.reading.in_graph.file_node(self._named_in_graph(path))
 
         def write() -> bool:
-            renamed = DeliveredLines("".join(texts.of(path))).renamed(old, new)
-            if renamed is not None:
-                texts.write(path, renamed.splitlines(keepends=True))
-            return renamed is not None
+            text = change(DeliveredLines("".join(texts.of(path))))
+            if text is None:
+                return False
+            if held is not None:
+                NodeLines(held, texts).rewrite_file(text.splitlines())
+            else:
+                texts.write(path, text.splitlines(keepends=True))
+            return True
 
         return path, write
 
@@ -507,41 +534,34 @@ class OpenedStoryMap:
 
     def save_removed(self, removed: StoryNode) -> StoryMap:
         """Save the removal of removed, and every node under it, made on the map last shown, by taking out the lines it
-        is written on in the file (*MovedLines*), every other line left as it was, the bullet of each story removed out
-        of the increments of the thin slice that delivered it (*DeliveredLines*), and drawing the drawings chosen beside
-        it again; the knowledge graph takes the removal on the nodes it read from the file (``_read_changed``) and answers
-        the map as it then holds it. A story's
-        scenarios file is left as it was: what a person wrote of the story there is theirs to keep or delete. Saved as
-        any other edit (``save``) when the file is not markdown, a part of the map carries no identity yet, the file with
-        the lines taken out does not read as the map edited, or the thin slice does not write an increment once. An
-        increment is written in the thin slice alone (``save_sliced``)."""
+        and they are written on in this file (*OutlineNodeLines* ``taken_out_with_under``), every other line left as it
+        was, and the bullet of each story removed out of the increments of the thin slice that delivered it
+        (*DeliveredLines* ``undelivered``), and having the knowledge graph drop those nodes (*MovedInGraph*
+        ``removed``); answer the map as it then holds it. A story's scenarios file is left as it was: what a person
+        wrote of the story there is theirs to keep or delete. Saved as any other edit (``save``) when this file is not a
+        markdown outline or its graph holds no node of removed read from it. An increment is written in the thin slice
+        alone (``save_sliced``)."""
         if self.refusal:
             raise StoryMapEditRefused(self._story_map, "save", self.refusal)
         if removed in self._story_map.increments:
             return self.save_sliced()
-        with self._edits:
-            self._refuse_when_changed_since_shown()
-            lines = MovedLines(self._text_now())
-            removed_text = lines.removed(removed.identity) if self.own_format == Format("markdown") and not self._unsaved else None
-            if removed_text is None or _headed_names(self._stories.formats.parse(self.own_format, removed_text)) != _headed_names(self._story_map):
-                return self.save()
-            changes = NodeChanges(self._parts_shown, self._story_map)
-            delivered = [(story.name, increment) for increment in self._story_map.increments for story in increment.stories if story.identity in changes.removed]
-            sliced = self._slice_without(delivered) if delivered else None
-            if delivered and sliced is None:
-                return self.save()
-            written = FilesWritten()
-            try:
-                written.save(self._path, self.own_format, Rendered(self.own_format, removed_text), as_read=True)
-                if sliced is not None:
-                    written.save(StoryMapFiles(self._path.parent).thin_slicing(), Format("markdown"), Rendered(Format("markdown"), sliced), as_read=True)
-                changes.made_on_increments(self._story_map)
-                self._drawn(self._as_read(self._story_map), changes, written)
-                self._read_changed(written, lines, lambda in_graph: in_graph.removed(removed.identity))
-            except StoryMapEditRefused:
-                written.put_back()
-                raise
-            return self._story_map
+        nodes = self._nodes_read_here(removed)
+        if not nodes or not is_story_map_file(self._path):
+            return self.save()
+        changes = NodeChanges(self._parts_shown, self._story_map)
+        delivered = [(story.name, increment) for increment in self._story_map.increments for story in increment.stories if story.identity in changes.removed]
+        changes.made_on_increments(self._story_map)
+        also = self._slice_undelivered(delivered) if delivered else None
+        if delivered and also is None:
+            return self.save()
+        return self._save_on_own_lines(removed, nodes, lambda lines, node: lines.taken_out_with_under() is None, lambda in_graph: in_graph.removed(removed.identity), also)
+
+    def _nodes_read_here(self, part: StoryNode) -> list[Node]:
+        """The knowledge graph's node of part's identity read from this file, a markdown file, when the map shown gave
+        part no identity unsaved; none otherwise."""
+        if self.refusal or self._unsaved or not part.identity or self.own_format != Format("markdown"):
+            return []
+        return [node for node in self._stories.reading.in_graph.nodes_with_identity(part.identity) if node.source is not None and node.source.file == self._file_in_graph]
 
     def save_added(self, added: StoryNode, parent: StoryNode) -> StoryMap:
         """Save added, an epic, sub-epic or story the edit put under parent (the map itself for an epic), made on the map
@@ -606,18 +626,6 @@ class OpenedStoryMap:
                 written.put_back()
                 raise
             return self._story_map
-
-    def _slice_without(self, delivered: list[tuple[str, Increment]]) -> str | None:
-        """The thin slice beside the file with the bullet of each story named in delivered taken out of the increment
-        delivered names with it; none when the file keeps no thin slice or it does not write such an increment once."""
-        # The thin slice's markdown imports the story map's module, which imports this one.
-        from cdd_guidance.practices.stories.model.markdown.thin_slice import DeliveredLines
-
-        path = StoryMapFiles(self._path.parent).thin_slicing() if self.keeps_increments else None
-        text = path.read_text(encoding="utf-8") if path is not None and path.is_file() else None
-        for story, increment in delivered:
-            text = DeliveredLines(text).undelivered(story, increment) if text is not None else None
-        return text
 
     def save_delivered(self, story: StoryNode, increment: Increment) -> StoryMap:
         """Save story delivered by increment and by no other increment, made on the map last shown, by writing only the
