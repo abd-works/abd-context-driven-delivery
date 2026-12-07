@@ -10,8 +10,6 @@
       "fidelities": {
         "story_map": {
           "formats": [
-            "drawio",
-            "whiteboard",
             "markdown"
           ]
         },
@@ -131,7 +129,7 @@
     }
   },
   "guidance": {
-    "version": 23,
+    "version": 25,
     "stages": [
       "discovery"
     ]
