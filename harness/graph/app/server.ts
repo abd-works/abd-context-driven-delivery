@@ -7,6 +7,7 @@ import { CddConnection, ProjectConnections } from '@cdd/cdd-connection';
 import { CddRequestError, cddProgressRoutes, type CddRoute } from '@cdd/cdd-shared';
 import { chatRoutes } from '@cdd/harness/chat/chat';
 import { graphRoutes } from '@cdd/harness/graph/graph';
+import { windowsRoutes } from '@cdd/harness/windows/windows';
 import ports from './ports.json';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -57,7 +58,7 @@ function unanswered(route: string, failure: unknown): void {
   console.error(`Error: the Graph web server could not answer ${route}:`, failure);
 }
 
-const routes = [...graphRoutes, ...cddProgressRoutes, ...chatRoutes.filter((route) => CHAT_ROUTES.includes(route.path))];
+const routes = [...graphRoutes, ...windowsRoutes, ...cddProgressRoutes, ...chatRoutes.filter((route) => CHAT_ROUTES.includes(route.path))];
 for (const route of routes) {
   app.post(`${API_ROOT}${route.path}`, (request, response) => {
     answer(route, request, response).catch((failure) => unanswered(route.path, failure));

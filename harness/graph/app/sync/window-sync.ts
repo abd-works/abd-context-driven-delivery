@@ -1,0 +1,168 @@
+import type { CddApi } from '@cdd/cdd-shared';
+import { WindowsClientGenerated, type WindowMessageData, type WindowsData } from '@cdd/harness/windows/windows';
+
+import type { FilterSelection } from '../filter/filter-selection';
+
+// The kinds of UI that open as windows of their own and follow each other.
+export type WindowKind = 'file-explorer' | 'content-viewer' | 'knowledge-graph' | 'practice-explorer';
+
+// A file a person selected, or the lines of it a selected node covers, with that node's id.
+export type SyncedFile = { path: string; start?: number; end?: number; nodeId?: string };
+
+// What a person selected in a window: the graph's nodes, by the ids every window reads from the session's graph, and
+// the files and lines they sit in, so a window that shows files and not nodes can follow it too.
+export type SyncedSelection = { nodeIds: string[]; files: SyncedFile[] };
+
+// How often a window asks the hub what it should follow. A second keeps the windows in step as a person works.
+export const FOLLOW_EVERY_MILLISECONDS = 1_000;
+
+type Follower<Payload> = (payload: Payload) => Promise<void> | void;
+
+// One window's way to the others: it joins its project's windows on the cdd server (harness/windows *Windows*), says
+// what a person selected and filtered in it, and follows what the hub answers it should, which the hub decides from
+// whether synchronization is on and the parent a person chose. What a window does while it follows another is never
+// said back to the others, so two windows never answer each other for ever.
+export class WindowSync {
+  readonly windows: WindowsClientGenerated;
+  readonly id: string;
+  private version = 0;
+  private following = 0;
+  private timer: ReturnType<typeof setTimeout> | null = null;
+  private last: WindowsData | null = null;
+  private readonly listeners = new Set<() => void>();
+  private readonly followers = { selection: [] as Follower<SyncedSelection>[], filter: [] as Follower<FilterSelection>[] };
+
+  constructor(
+    api: CddApi,
+    readonly kind: WindowKind,
+    readonly title: string,
+    private readonly failed: (reason: string) => void,
+    id: string = windowIdOf(kind),
+  ) {
+    this.windows = new WindowsClientGenerated(api);
+    this.id = id;
+  }
+
+  // The hub as it last answered: whether the windows follow each other, the parent, and the windows open.
+  get state(): WindowsData | null {
+    return this.last;
+  }
+
+  // A view subscribes here to draw the hub's state whenever it answers again; the answer unsubscribes.
+  onChanged(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => {
+      this.listeners.delete(listener);
+    };
+  }
+
+  // Joins the project's windows and follows them until the answer is called, which leaves them.
+  start(): () => void {
+    void this.attempt('Joining the other windows', async () => {
+      this.version = (await this.answered(this.windows.join(this.id, this.kind, this.title)))?.version ?? 0;
+      this.schedule();
+    });
+    const leave = () => void this.windows.leave(this.id);
+    window.addEventListener('pagehide', leave);
+    return () => {
+      window.removeEventListener('pagehide', leave);
+      if (this.timer) clearTimeout(this.timer);
+      this.timer = null;
+      leave();
+    };
+  }
+
+  // A person selected nodes or files in this window.
+  selected(selection: SyncedSelection): void {
+    this.say('selection', selection);
+  }
+
+  // A person changed this window's node filter.
+  filtered(filter: FilterSelection): void {
+    this.say('filter', filter);
+  }
+
+  onSelection(follower: Follower<SyncedSelection>): () => void {
+    return this.add(this.followers.selection, follower);
+  }
+
+  onFilter(follower: Follower<FilterSelection>): () => void {
+    return this.add(this.followers.filter, follower);
+  }
+
+  // Turns synchronization on or off for every window of the project.
+  async turn(isOn: boolean): Promise<void> {
+    await this.attempt('Turning synchronization across windows', () => this.answered(this.windows.turn(isOn)));
+  }
+
+  // Chooses the window that drives the others' selection; none, and every window drives the others.
+  async chooseParent(window: string): Promise<void> {
+    await this.attempt('Choosing the window that drives the others', () => this.answered(this.windows.chooseParent(window)));
+  }
+
+  // Reads what to follow now, rather than at the next second: a spec, or a window coming back into view. Joining
+  // again tells the hub this window is still open and answers which others are.
+  async followNow(): Promise<void> {
+    await this.answered(this.windows.join(this.id, this.kind, this.title));
+    const messages = (await this.windows.since(this.id, this.version)) ?? [];
+    for (const message of messages) await this.follow(message);
+  }
+
+  private async answered(asked: Promise<WindowsClientGenerated | null>): Promise<WindowsData | null> {
+    const answer = await asked;
+    if (!answer) return null;
+    this.last = answer.toJSON();
+    for (const listener of this.listeners) listener();
+    return this.last;
+  }
+
+  private say(topic: string, payload: unknown): void {
+    if (this.following > 0) return;
+    void this.attempt(`Telling the other windows of a ${topic}`, () => this.windows.publish(this.id, topic, JSON.stringify(payload)));
+  }
+
+  private async follow(message: WindowMessageData): Promise<void> {
+    this.version = Math.max(this.version, message.version);
+    const payload = JSON.parse(message.payload || '{}');
+    const followers: Follower<never>[] = message.topic === 'selection' ? this.followers.selection : this.followers.filter;
+    this.following += 1;
+    try {
+      for (const follower of followers) await follower(payload as never);
+    } finally {
+      this.following -= 1;
+    }
+  }
+
+  private schedule(): void {
+    this.timer = setTimeout(() => {
+      void this.attempt('Following the other windows', () => this.followNow()).then(() => {
+        if (this.timer) this.schedule();
+      });
+    }, FOLLOW_EVERY_MILLISECONDS);
+  }
+
+  private add<Payload>(followers: Follower<Payload>[], follower: Follower<Payload>): () => void {
+    followers.push(follower);
+    return () => {
+      followers.splice(followers.indexOf(follower), 1);
+    };
+  }
+
+  private async attempt(what: string, work: () => Promise<unknown>): Promise<void> {
+    try {
+      await work();
+    } catch (cause) {
+      this.failed(`${what} failed: ${cause instanceof Error ? cause.message : String(cause)}`);
+    }
+  }
+}
+
+// A window keeps its id while its tab is open, across a reload, so the hub does not count it twice.
+function windowIdOf(kind: WindowKind): string {
+  const key = `cdd-window-id:${kind}`;
+  const kept = sessionStorage.getItem(key);
+  if (kept) return kept;
+  const made = `${kind}-${Math.random().toString(36).slice(2, 8)}`;
+  sessionStorage.setItem(key, made);
+  return made;
+}

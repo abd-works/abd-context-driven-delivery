@@ -14,6 +14,7 @@ import { ticketRoutes } from '@cdd/space/kanban/ticket'
 import { fileCommentsRoutes } from '@cdd/space/session/files/file-comments'
 import { practiceSessionOutputRoutes } from '@cdd/space/session/practices/practice-session-output'
 import { sessionRoutes } from '@cdd/space/session/session'
+import { windowsRoutes } from '@cdd/harness/windows/windows'
 
 import { DrawioViewer } from './drawio-viewer'
 import { FileExplorer } from './file-explorer'
@@ -46,6 +47,7 @@ const TICKET_ROUTES = ['/ticket/:ticket/fidelity-files', '/ticket/:ticket/root-f
 // Claude.
 export const filesRoutes: CddRoute[] = [
   ...sessionRoutes,
+  ...windowsRoutes,
   ...formatAlignmentRoutes,
   ...cddProgressRoutes,
   ...fileCommentsRoutes,

@@ -40,7 +40,8 @@ export class SourcePane {
     return this.state.note[0];
   }
 
-  async choose(selection: GraphSelection): Promise<void> {
+  // Shows the node selection names and its source; answers the source shown, none when the graph holds none.
+  async choose(selection: GraphSelection): Promise<NodeSourceData | null> {
     this.state.selectedId[1](selection.nodeId);
     this.state.activeRule[1](selection.rule ?? '');
     this.state.violation[1](selection.violation ?? null);
@@ -50,10 +51,12 @@ export class SourcePane {
       const shown = opened?.text != null && opened.node.source != null ? opened : null;
       this.state.source[1](shown);
       if (!shown) this.state.note[1]('The graph holds no source for this node. Load the folder again if it should.');
+      return shown;
     } catch (cause) {
       this.state.source[1](null);
       this.state.note[1](`The source did not open: ${reasonOf(cause)}`);
       failures.fail(reasonOf(cause), `Opening the source of ${selection.nodeId} in the Graph app`);
+      return null;
     }
   }
 

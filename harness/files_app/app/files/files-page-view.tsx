@@ -7,6 +7,7 @@ import type { SourceCallout } from '@source-view/source-callouts'
 
 import { FailureBandView } from './failure-band-view'
 import { FormatAlignmentView } from './format-alignment-view'
+import { WindowSyncBar } from '@graph-app/sync/WindowSyncBar'
 import { FileView } from './file-view'
 import { FilesGraphView } from './files-graph-view'
 import type { FilesPage } from './files-page'
@@ -665,7 +666,7 @@ function ThemeToggleView({ page }: { page: FilesPage }) {
 function FilesHeadView({ page }: { page: FilesPage }) {
   return (
     <header className="files-head">
-      <span className="files-kind">FILES</span>
+      <span className="files-kind">{page.link.windowTitle.toUpperCase()}</span>
       <span className="files-subject">{page.heading}</span>
       <ScopeTogglesView page={page} />
       <StageTogglesView page={page} />
@@ -674,6 +675,7 @@ function FilesHeadView({ page }: { page: FilesPage }) {
       <ReadsTogglesView page={page} />
       <SendsDirectlyView page={page} />
       <ThemeToggleView page={page} />
+      <WindowSyncBar sync={page.sync} />
     </header>
   )
 }
@@ -689,17 +691,42 @@ export function FilesPageView({ page }: { page: FilesPage }) {
       <FailureBandView page={page} />
       <ViolationsPanelView page={page} />
       <FormatAlignmentView page={page} />
-      <div className={`files-body ${fileBar.isOpen ? '' : 'is-bar-collapsed'}`} style={fileBar.isOpen ? { gridTemplateColumns: `${fileBar.width}px auto 1fr` } : undefined}>
-        <nav className="files-side">
-          <FileBarButtonsView page={page} />
-          {fileBar.isOpen ? <FileListView page={page} /> : null}
-        </nav>
-        {fileBar.isOpen ? <FileBarDividerView page={page} /> : null}
-        <FilePanesView page={page} />
-      </div>
+      <FilesBodyView page={page} isBarOpen={fileBar.isOpen} barWidth={fileBar.width} />
       <FileMenuView page={page} />
       <ToastsView page={page} />
     </main>
+  )
+}
+
+// The file list and graph beside the open files; the File Explorer shows the list across the page and the Content Viewer
+// the open files alone, each following the other through the project's windows.
+function FilesBodyView({ page, isBarOpen, barWidth }: { page: FilesPage; isBarOpen: boolean; barWidth: number }) {
+  if (!page.showsFiles) {
+    return (
+      <div className="files-body is-explorer-alone">
+        <nav className="files-side">
+          <FileBarButtonsView page={page} />
+          <FileListView page={page} />
+        </nav>
+      </div>
+    )
+  }
+  if (!page.showsFileBar) {
+    return (
+      <div className="files-body is-viewer-alone">
+        <FilePanesView page={page} />
+      </div>
+    )
+  }
+  return (
+    <div className={`files-body ${isBarOpen ? '' : 'is-bar-collapsed'}`} style={isBarOpen ? { gridTemplateColumns: `${barWidth}px auto 1fr` } : undefined}>
+      <nav className="files-side">
+        <FileBarButtonsView page={page} />
+        {isBarOpen ? <FileListView page={page} /> : null}
+      </nav>
+      {isBarOpen ? <FileBarDividerView page={page} /> : null}
+      <FilePanesView page={page} />
+    </div>
   )
 }
 

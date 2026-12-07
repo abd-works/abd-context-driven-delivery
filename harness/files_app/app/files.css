@@ -264,3 +264,17 @@ a.file-entry.is-published:hover { text-decoration: underline; }
 /* Send fixes directly in the page's head (files/fix-sending.ts), as the CDD Kanban's header shows it. */
 .files-head .sends-directly { display: inline-flex; align-items: center; gap: var(--space-2xs); font-size: var(--text-xs); color: var(--muted); cursor: pointer; white-space: nowrap; }
 .files-head .sends-directly input { accent-color: var(--accent); cursor: pointer; }
+
+/* The File Explorer alone fills the page with its list; the Content Viewer alone gives the open files the page. */
+.files-body.is-explorer-alone,
+.files-body.is-viewer-alone {
+  grid-template-columns: 1fr;
+}
+
+/* The switch and the parent window chooser every window shows in its head. */
+.window-sync-bar {
+  display: inline-flex;
+  gap: 0.75rem;
+  align-items: center;
+  font-size: 0.8rem;
+}

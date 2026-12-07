@@ -1,9 +1,13 @@
 import { chatOfPage, projectOfPage } from '@cdd/cdd-shared'
 
-import { ANCHOR_QUERY, FIDELITY_QUERY, FILE_QUERY, FILES_QUERY, LINE_QUERY, SESSION_FOLDER_QUERY, SESSION_QUERY, WORKPATH_FOLDER_QUERY } from './files-paths'
+import { ANCHOR_QUERY, FIDELITY_QUERY, FILE_QUERY, FILES_QUERY, LINE_QUERY, SESSION_FOLDER_QUERY, SESSION_QUERY, WINDOW_QUERY, WORKPATH_FOLDER_QUERY } from './files-paths'
 
 // The folder a link lists every file of: the ticket's session folder, or the folder its session works in.
 export type LinkedFolder = 'session' | 'workpath' | ''
+
+// The window the link opens: the File Explorer, which lists the files and the graph and opens nothing itself, the Content
+// Viewer, which shows what the windows driving it select, or both on one page.
+export type FilesWindow = 'explorer' | 'viewer' | ''
 
 // What the page's link names it to show: a session's folder (?session-folder=<ticket>), the folder that session works in
 // (?workpath-folder=<ticket>), or the files of a ticket's fidelities (?files=<ticket>&fidelity=<slug,slug>); the
@@ -20,6 +24,7 @@ export class FilesLink {
   readonly anchor: string
   readonly chat: string
   readonly project: string
+  readonly window: FilesWindow
 
   constructor(search: string) {
     const query = new URLSearchParams(search)
@@ -36,6 +41,17 @@ export class FilesLink {
     this.anchor = this.file ? (query.get(ANCHOR_QUERY) ?? '') : ''
     this.chat = chatOfPage(search)
     this.project = projectOfPage(search)
+    const asked = query.get(WINDOW_QUERY) ?? ''
+    this.window = asked === 'explorer' || asked === 'viewer' ? asked : ''
+  }
+
+  // The window's kind and title among the project's windows: a page showing both is the File Explorer, since it drives.
+  get windowKind(): 'file-explorer' | 'content-viewer' {
+    return this.window === 'viewer' ? 'content-viewer' : 'file-explorer'
+  }
+
+  get windowTitle(): string {
+    return this.window === 'viewer' ? 'Content Viewer' : this.window === 'explorer' ? 'File Explorer' : 'Files'
   }
 
   get namesFiles(): boolean {
