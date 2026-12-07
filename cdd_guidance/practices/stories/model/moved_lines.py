@@ -77,6 +77,17 @@ class MovedLines:
         self._lines, self._span = lines, (at, at, len(block), at)
         return "".join(lines[:at] + block + lines[at:])
 
+    def rewritten(self, text: str) -> str:
+        """text, the file once an edit wrote some of its lines anew, such as the description under one heading: the
+        lines between those both texts start and end with taken as written over by the lines text has there, so
+        ``line_after`` moves every line below them by as many lines as the edit added or took out."""
+        written = text.splitlines(keepends=True)
+        same = min(len(self._lines), len(written))
+        start = next((at for at in range(same) if self._lines[at] != written[at]), same)
+        tail = next((back for back in range(same - start) if self._lines[-1 - back] != written[-1 - back]), same - start)
+        self._span = (start, len(self._lines) - tail, len(written) - tail - start, start)
+        return text
+
     def _identity_above(self, line: int) -> str | None:
         """The identity of the nearest heading above line; none when that heading carries none, or no heading is."""
         above = [at for at in self._heading_lines() if at < line]
@@ -92,7 +103,8 @@ class MovedLines:
         start, end, put, at = self._span
         index = line - 1
         if start <= index < end:
-            return at + (index - start) + 1
+            # A line written over goes no further than the last line written in its place.
+            return at + (min(index - start, put - 1) if put else index - start) + 1
         left = index if index < start else index - (end - start)
         return (left if left < at else left + put) + 1
 

@@ -23,6 +23,8 @@ _MOVED_KINDS = ("decomposedInto", "holds")
 # The facts a story map file's File node keeps of each heading's lines.
 _SECTIONS_FACT = "sections"
 _CHILD_COUNT_FACT = "child_count"
+# The fact a story map node keeps the paragraphs under its heading in.
+_DESCRIPTION_FACT = "description_text"
 
 
 class MovedInGraph:
@@ -131,6 +133,31 @@ class MovedInGraph:
             self._read_sections_of(file)
         self._nodes.root.tree.rebuild()
         return True
+
+    def described(self, descriptions: dict[str, str]) -> bool:
+        """Make the description edit of each node carrying an identity in descriptions, as the lines under its heading
+        in this file were written anew (*MovedLines* ``rewritten``): the node read from this file given its new
+        description, every line the graph names in the file below the lines written moved by as many as were added or
+        taken out, and the file's heading sections read again. Whether the graph held each, read from this file, and so
+        took the edit."""
+        held = {identity: self._read_here(identity) for identity in descriptions}
+        if not all(held.values()):
+            return False
+        for identity, node in held.items():
+            self._describe(node, descriptions[identity])
+        for node in self._nodes.nodes():
+            self._move_lines_of(node)
+        self._read_sections_of(self._file)
+        self._nodes.root.tree.rebuild()
+        return True
+
+    def _describe(self, node: Node, description: str) -> None:
+        """Give node description: on the parsed part it is, or among its facts for a node a saved graph made."""
+        if _DESCRIPTION_FACT in node.graph_facts:
+            setattr(node, _DESCRIPTION_FACT, description)
+        else:
+            node.set_fact(_DESCRIPTION_FACT, description)
+        node.forget_rules()
 
     def _taken(self, node: Node, name: str) -> bool:
         """Whether another node already holds the id node takes once called name."""

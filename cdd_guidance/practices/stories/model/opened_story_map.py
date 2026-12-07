@@ -283,13 +283,14 @@ class OpenedStoryMap:
 
     def _read_saved(self, written: FilesWritten, changes: NodeChanges, holding: list[OpenedStoryMap]) -> None:
         """Have the session's knowledge graph hold the files a save wrote, each of holding refused unless it reads them
-        back as edited. An edit that only renamed nodes is taken on the nodes the graph holds (*MovedInGraph*
-        ``renamed``), since reading the map again reads every story file with it, which on a real map takes most of a
-        minute; the files are read again when the graph cannot take it there or does not then read the edit back."""
+        back as edited. An edit that only renamed nodes, or only wrote descriptions anew in this file, is taken on the
+        nodes the graph holds (``_change_in_place``), since reading the map again reads every story file with it, which
+        on a real map takes most of a minute; the files are read again when the graph cannot take it there or does not
+        then read the edit back."""
         edited = [(opened, opened._story_map) for opened in holding]
         graph = self._session.session_graph
-        renamed_only = bool(changes.renamed) and changes.changed == set(changes.renamed)
-        if renamed_only and graph.changed_in_place(written.paths, lambda: MovedInGraph(self._stories.reading.in_graph, self._file_in_graph, MovedLines(self._text_now())).renamed(changes.renamed)):
+        change = self._change_in_place(written, changes)
+        if change is not None and graph.changed_in_place(written.paths, change):
             try:
                 for opened in holding:
                     opened._refuse_unless_read_back()
@@ -300,6 +301,23 @@ class OpenedStoryMap:
         graph.read_again(written.paths)
         for opened in holding:
             opened._refuse_unless_read_back()
+
+    def _change_in_place(self, written: FilesWritten, changes: NodeChanges) -> Callable[[], bool] | None:
+        """The change that makes a save's edit on the nodes the graph holds (*MovedInGraph*): the rename of an edit that
+        only renamed nodes, or the new descriptions of an edit that only wrote descriptions anew and wrote no markdown
+        file but this one, its lines moved as the file's were (*MovedLines* ``rewritten``); none for any other edit."""
+        in_graph = self._stories.reading.in_graph
+        if changes.renamed and changes.changed == set(changes.renamed):
+            return lambda: MovedInGraph(in_graph, self._file_in_graph, MovedLines(self._text_now())).renamed(changes.renamed)
+        parts = {part.identity: part for part in self._story_map.written_parts if part.identity in changes.changed}
+        described_only = changes.changed and not changes and all(said(part)[::2] == self._parts_shown[identity][::2] for identity, part in parts.items())
+        markdown = {path.resolve() for path in written.paths if path.suffix == ".md"}
+        if not described_only or markdown != {self._path} or self._shown_text is None:
+            return None
+        lines = MovedLines(self._shown_text)
+        lines.rewritten(self._text_now())
+        descriptions = {identity: part.description_text for identity, part in parts.items()}
+        return lambda: MovedInGraph(in_graph, self._file_in_graph, lines).described(descriptions)
 
     def save_moved(self, moved: StoryNode, before: StoryNode) -> StoryMap:
         """Save the move of moved to just before before, made on the map last shown, by moving the lines moved is written

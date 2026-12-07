@@ -58,6 +58,8 @@ CHAT_BAR_FOLDER = "move-work-forward-from-chat-bar/integrate-practice-content-ed
 # The snapshot of the chat bar's scenarios file, kept under a short name: its path in story_tests, under this folder,
 # is longer than Windows opens a file by.
 CHAT_BAR_SCENARIOS = STORIES / "chat-bar-scenarios.md"
+# The description under the chat bar epic in the snapshot of this repository's story map.
+CHAT_BAR_EPIC_DESCRIPTION = 'The Chat Bar is the line above the chat prompt for the one session the chat works in, so where the board says ticket it says session (CDR `harness/chat-ui/.context/cdr/0001-stage-strip-band.md`). Acceptance tests are under `harness/chat-ui/pane/test/move-work-forward-from-chat-bar/`.'
 SCENARIO_FILE = f"story_tests/{CHAT_BAR_FOLDER}/integrate_practice_content_editor_apps_in_chat_bar_story.test.md"
 STORY_TEST_FILE = f"story_tests/{CHAT_BAR_FOLDER}/open-story-ui-side-panel-from-chat-bar/open_story_ui_side_panel_from_chat_bar_story.test.py"
 STORY_TEST = """from story_test import given, scenario, story
@@ -1403,6 +1405,34 @@ with description("a story map edited through its tools") as self:
 
             with it("should answer the map with the epic renamed"):
                 expect(_part_named(self.shown, "Advance Work From Chat Bar")["identity"]).to(equal(_identity_on(self.project.written, "Move Work Forward From Chat Bar")))
+
+        # A description edit writes only the lines under the node's heading, and the graph takes it, moving the lines of
+        # every node below, so the next edit is written at the right lines.
+        with context("with an epic's description edited, then a story below it renamed"):
+            with before.all:
+                self.project = _snapshot_project()
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.describing = _failure(lambda: setattr(self, "described", self.project.call("epic.edit_description", **self.project.named("Move Work Forward From Chat Bar"), description="Work moves forward from the chat bar.\n\nIt opens the board and the Story UI beside the chat.")))
+                    self.described_text = self.project.text(MAP_FILE)
+                    self.renaming = _failure(lambda: self.project.call("story.rename", **self.project.named("Open Story UI Side Panel From Chat Bar"), name="Open Story UI Beside The Chat"))
+
+            with it("should save the description"):
+                _again(self.describing)
+
+            with it("should take the description onto the knowledge graph without reading the map's files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should change only the lines under the epic's heading"):
+                removed, added = _changed(self.project.written, self.described_text)
+                expect(([line for line in removed if line], [line for line in added if line])).to(equal(([CHAT_BAR_EPIC_DESCRIPTION], ["Work moves forward from the chat bar.", "It opens the board and the Story UI beside the chat."])))
+
+            with it("should answer the map with the new description"):
+                expect(_part_named(self.described, "Move Work Forward From Chat Bar")["description_text"]).to(equal("Work moves forward from the chat bar.\n\nIt opens the board and the Story UI beside the chat."))
+
+            with it("should rename the story below at its own heading"):
+                _again(self.renaming)
+                removed, added = _changed(self.described_text, self.project.text(MAP_FILE))
+                expect(([re.sub(r" <!-- id:\S+ -->", "", line) for line in removed], [re.sub(r" <!-- id:\S+ -->", "", line) for line in added])).to(equal((["#### (S) Person --> Open Story UI Side Panel From Chat Bar"], ["#### (S) Person --> Open Story UI Beside The Chat"])))
 
     # Scout-9 (ee30a80e12d4): a renamed story whose heading is a link keeps the link.
     with context("whose story heading is a link, renamed"):
