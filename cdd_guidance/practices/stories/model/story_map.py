@@ -1360,6 +1360,23 @@ class Epic(CodeHeld):
         self.stories.append(added)
         return self.story_map.opened.save_added(added, self)
 
+    @mcp
+    @agent_tool
+    def move_under(self, parent: "Epic") -> "StoryMap":
+        """Move this epic or sub-epic, with every node under it, to be the last sub-epic of parent, an epic or sub-epic
+        of the same story map that need hold no sub-epics yet; save the map and return it. A parent under this epic is
+        refused with StoryMapEditRefused."""
+        holder = self.story_map.part_with(parent.identity)
+        if not isinstance(holder, Epic):
+            raise StoryMapEditRefused(self, "move_under", f"{holder.name} is a {holder.semantic_type()}, not an Epic or SubEpic")
+        if self._holds(holder):
+            raise StoryMapEditRefused(self, "move_under", f"{holder.name} is under {self.name}, so {self.name} cannot go under it")
+        self.leave()
+        siblings = holder.holding(self)
+        siblings.append(self)
+        _renumber(siblings)
+        return self.story_map.opened.save_moved_under(self, holder)
+
     @property
     def is_sub_epic(self) -> bool:
         """An epic nested under another epic."""

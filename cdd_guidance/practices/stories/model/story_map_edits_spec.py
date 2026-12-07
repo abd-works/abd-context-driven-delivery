@@ -602,6 +602,60 @@ with description("a story map edited through its tools") as self:
             with it("should leave the file as it was"):
                 expect(self.project.text(MAP_FILE)).to(equal(self.was))
 
+        # Card e6a161f30471: an epic dragged into another epic in the Story UI, one holding no sub-epics included,
+        # becomes its last sub-epic, every node under it going with it.
+        with context("that moves an epic under an epic holding no sub-epics"):
+            with before.all:
+                self.project = StoryMapProject()
+                self.project.call("story-map.new_epic", file=MAP_FILE, name="Deploy Story UI App")
+                self.was = self.project.text(MAP_FILE)
+                self.story_map = self.project.call("epic.move_under", **self.project.named("Move Work Forward From Chat Bar"), parent=self.project.named("Deploy Story UI App"))
+
+            with it("should show the epic as the last sub-epic of the epic it went under"):
+                deploy = self.story_map["epics"][0]
+                expect(([epic["name"] for epic in self.story_map["epics"]], [epic["name"] for epic in deploy["epics"]])).to(equal((["Deploy Story UI App"], ["Move Work Forward From Chat Bar"])))
+
+            with it("should write every heading it held one level deeper under that epic, each keeping its identity"):
+                headings = [line for line in self.project.text(MAP_FILE).splitlines() if line.startswith("#") and "<!-- id:" in line]
+                expect(headings).to(equal([
+                    f"# (E) Deploy Story UI App <!-- id:{_identity_on(self.was, 'Deploy Story UI App')} -->",
+                    f"## (E) Move Work Forward From Chat Bar <!-- id:{_identity_on(self.was, 'Move Work Forward From Chat Bar')} -->",
+                    f"### (E) Integrate Practice Content Editor Apps In Chat Bar <!-- id:{_identity_on(self.was, 'Integrate Practice Content Editor Apps In Chat Bar')} -->",
+                    f"#### (S) Person --> Open Story UI Side Panel From Chat Bar <!-- id:{_identity_on(self.was, 'Open Story UI Side Panel From Chat Bar')} -->",
+                    f"#### (S) Person --> Open Kanban Side Panel From Chat Bar <!-- id:{_identity_on(self.was, 'Open Kanban Side Panel From Chat Bar')} -->",
+                    f"#### (S) Person --> Trace Story Through Artifacts <!-- id:{_identity_on(self.was, 'Trace Story Through Artifacts')} -->",
+                ]))
+
+            with it("should keep the lines below the map's epics after them"):
+                expect(self.project.text(MAP_FILE).index("## Scope boundary") > self.project.text(MAP_FILE).index("Trace Story Through Artifacts")).to(equal(True))
+
+            with it("should show the map as the file now reads"):
+                expect(self.project.call("story-map.show", file=MAP_FILE)).to(equal(self.story_map))
+
+        with context("that moves a sub-epic under another epic"):
+            with before.all:
+                self.project = StoryMapProject()
+                self.project.call("story-map.new_epic", file=MAP_FILE, name="Deploy Story UI App")
+                self.story_map = self.project.call("epic.move_under", **self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), parent=self.project.named("Deploy Story UI App"))
+
+            with it("should show it as that epic's last sub-epic, with its stories, the epic it left holding none"):
+                left, deploy = self.story_map["epics"]
+                moved = deploy["epics"][0]
+                expect((left["epics"], moved["name"], [story["name"] for story in moved["stories"]])).to(equal(([], "Integrate Practice Content Editor Apps In Chat Bar", ["Open Story UI Side Panel From Chat Bar", "Open Kanban Side Panel From Chat Bar", "Trace Story Through Artifacts"])))
+
+        with context("that moves an epic under a sub-epic of its own"):
+            with before.all:
+                self.project = StoryMapProject()
+                self.was = self.project.text(MAP_FILE)
+                epic, sub_epic = self.project.named("Move Work Forward From Chat Bar"), self.project.named("Integrate Practice Content Editor Apps In Chat Bar")
+                self.moving = _failure(lambda: self.project.call("epic.move_under", **epic, parent=sub_epic))
+
+            with it("should refuse, naming the sub-epic under it"):
+                expect(lambda: _again(self.moving)).to(raise_error(StoryMapEditRefused, contain("Integrate Practice Content Editor Apps In Chat Bar is under Move Work Forward From Chat Bar")))
+
+            with it("should leave the file as it was"):
+                expect(self.project.text(MAP_FILE)).to(equal(self.was))
+
         with context("that renames a story the map does not hold"):
             with before.all:
                 project = self.read_only.project

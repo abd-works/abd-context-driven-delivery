@@ -386,6 +386,26 @@ body {
   background: var(--accent-dim);
 }
 
+/* The place inside every epic and sub-epic lane that takes an epic or sub-epic dropped on it as the lane's last
+   sub-epic: a thin dashed strip along the lane's foot, which says so while a lane is dragged over it. */
+.lane-drop-inside {
+  height: 10px;
+  margin-top: 4px;
+  border: 1px dashed transparent;
+  border-radius: var(--radius-sm);
+}
+.lane-drop-inside:hover,
+.lane-drop-inside.drop-target-active {
+  border-color: var(--accent);
+}
+.lane-drop-inside.drop-target-active::after {
+  content: 'Drop inside';
+  display: block;
+  font-size: 10px;
+  line-height: 8px;
+  text-align: center;
+}
+
 /* Full-height drop band behind an Increment's story cards — lets a Story be
    dropped anywhere in the Increment's row, not just on its thin label bar. */
 .increment-cards-dropzone.drag-over {

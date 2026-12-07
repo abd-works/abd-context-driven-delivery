@@ -36,13 +36,56 @@ class MovedLines:
         end = self._end_of(start, level)
         if start < target < end:
             return None
-        headed = set(self._heading_lines())
-        shift = self._level(target) - level
-        block = self._ended([self._shifted(self._lines[at], shift) if at in headed else self._lines[at] for at in range(start, end)])
+        block = self._ended(self._block_shifted(start, end, self._level(target) - level))
         rest = self._lines[:start] + self._lines[end:]
         at = target if target < start else target - (end - start)
         self._span = (start, end, len(block), at)
         return "".join(rest[:at] + block + rest[at:])
+
+    def moved_under(self, identity: str, parent: str) -> str | None:
+        """The text with the node identity moved to be the last node under the node parent, after every line parent and
+        the nodes under it are written on, its headings one level below parent's; none when either is not written in it
+        or parent is written under the node moved, which no move can put under itself."""
+        headings = self._headings()
+        start, holder = headings.get(identity), headings.get(parent)
+        if start is None or holder is None or start == holder:
+            return None
+        end = self._end_of_nodes(start)
+        if start < holder < end:
+            return None
+        block = self._ended(self._block_shifted(start, end, self._level(holder) + 1 - self._level(start)))
+        # The node that ended the file takes the blank lines above it, which parted it from the node before, with it.
+        while end == len(self._lines) and start and not self._lines[start - 1].strip():
+            start -= 1
+        rest = self._lines[:start] + self._lines[end:]
+        holder_end = self._end_of_nodes(holder)
+        at = min(holder_end, start) if holder_end <= end else holder_end - (end - start)
+        if at == len(rest):
+            block = self._at_the_end(rest, block)
+        self._span = (start, end, len(block), at)
+        return "".join(rest[:at] + block + rest[at:])
+
+    def _end_of_nodes(self, start: int) -> int:
+        """The line after the last line of the node whose heading is at start and of the nodes under it, each found by
+        its identity mark: a heading below them that carries none, such as a map's closing ``## Scope boundary``, is no
+        node of theirs, whatever its level."""
+        marked, end = set(self._headings().values()), self._end_of(start, self._level(start))
+        last = max((at for at in marked if start < at < end), default=start)
+        return next((at for at in self._heading_lines() if at > last and (at not in marked or self._level(at) <= self._level(last))), len(self._lines))
+
+    def _block_shifted(self, start: int, end: int, shift: int) -> list[str]:
+        """The lines start to end, each heading among them raised or lowered by shift levels."""
+        headed = set(self._heading_lines())
+        return [self._shifted(self._lines[at], shift) if at in headed else self._lines[at] for at in range(start, end)]
+
+    @staticmethod
+    def _at_the_end(rest: list[str], block: list[str]) -> list[str]:
+        """block as the file's last lines once put after rest: a blank line between it and the line above, and none after
+        it, so the file ends as it did."""
+        if rest and not rest[-1].endswith("\n"):
+            rest[-1] += "\n"
+        lead = ["\n"] if rest and rest[-1].strip() else []
+        return [*lead, *block[:-1]] if block and not block[-1].strip() else [*lead, *block]
 
     def removed(self, identity: str) -> str | None:
         """The text with the node identity, and every node under it, taken out; none when it is not written in it. The

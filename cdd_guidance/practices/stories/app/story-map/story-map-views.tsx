@@ -552,6 +552,7 @@ function makeSubEpicDragHandlers(
     },
     onDragOver: (e: React.DragEvent<Element>) => {
       e.preventDefault(); // always suppress native drop behavior (e.g. text pasted into a nearby input)
+      if (overDropInsidePlace(e)) return;
       if (dragKindRef.current !== 'sub-epic') { // a Story hovering a SubEpic's title bar is not a valid drop — Stories can't live at that level
         if (e.dataTransfer) e.dataTransfer.dropEffect = 'none'; // honest not-allowed cursor for the mismatched kind
         visuals.clearEdge();
@@ -595,6 +596,7 @@ function makeEpicDragHandlers(
     },
     onDragOver: (e: React.DragEvent<Element>) => {
       e.preventDefault(); // always suppress native drop behavior (e.g. text pasted into a nearby input)
+      if (overDropInsidePlace(e)) return;
       if (dragKindRef.current !== 'epic') {
         if (e.dataTransfer) e.dataTransfer.dropEffect = 'none'; // honest not-allowed cursor for the mismatched kind
         visuals.clearEdge();
@@ -611,20 +613,18 @@ function makeEpicDragHandlers(
   };
 }
 
-/** Drop-only zone for an EMPTY SubEpic/Epic — there is no sibling card to drop onto,
- *  so the "+"-button placeholder itself accepts the drop and appends at the end. */
-function makeEmptyParentDropZone(
-  dragRef: { current: string | null },
-  dragKindRef: { current: DragKind | null },
-  expectedKind: DragKind,
+/** Drop-only zone that puts the node dropped last under one parent: the place an EMPTY SubEpic/Epic shows, where there
+ *  is no sibling card to drop onto, and the place inside every epic and sub-epic lane that takes an epic or sub-epic
+ *  dropped there as its last sub-epic. `accepts` says whether the drag under way may land there. */
+function makeDropLastZone(
+  accepts: () => boolean,
   targetParentId: string,
-  onMove: (draggedId: string, targetParentId: string, orders: string[]) => void,
   visuals: DragVisualControls,
 ) {
   return {
     onDragOver: (e: React.DragEvent<Element>) => {
       e.preventDefault(); // always suppress native drop behavior (e.g. text pasted into a nearby input)
-      if (dragKindRef.current !== expectedKind) {
+      if (!accepts()) {
         if (e.dataTransfer) e.dataTransfer.dropEffect = 'none'; // honest not-allowed cursor for the mismatched kind
         visuals.clearEdge();
         return;
@@ -633,8 +633,14 @@ function makeEmptyParentDropZone(
       visuals.setEdge(targetParentId, null);
     },
     // Commit handled once at the container level (see containerDragHandlers); the
-    // dragover above records this empty parent as the drop edge (beforeId: null → append).
+    // dragover above records this parent as the drop edge (beforeId: null → last under it).
   };
+}
+
+/** True for a drag event over a lane's place to drop inside it: that place records the edge, and the lane holding it
+ *  leaves it be rather than putting the node before or after the lane. */
+function overDropInsidePlace(dragOver: React.DragEvent<Element>): boolean {
+  return (dragOver.target as Element | null)?.closest?.('.lane-drop-inside') != null;
 }
 
 /** True while `listKey` is the active cross-parent drop scope — highlights the lane/column. */
@@ -1111,6 +1117,16 @@ export function StoryHierarchyView({
   const onMoveStory = (storyId: string, rowId: string, order: string[]) => moveInto(rowsById.get(rowId)?.stories ?? [], storiesById.get(storyId), order);
   const onMoveSubEpic = (subEpicId: string, holderId: string, order: string[]) => moveInto(holdersById.get(holderId)?.epics ?? [], holdersById.get(subEpicId), order);
   const onReorderEpics = (order: string[]) => edit(() => map.reorder(epics, order));
+  // An epic or sub-epic dropped last under an epic or sub-epic, inside it or after its last sub-epic, becomes its last
+  // sub-epic through one move naming it, whether it held sub-epics or none; never under itself or an epic under it.
+  const lanesDragged = () => (dragKindRef.current === 'epic' || dragKindRef.current === 'sub-epic' ? holdersById.get(dragRef.current ?? '') : undefined);
+  const acceptsInside = (holder: EpicOnPage) => lanesDragged()?.canMoveUnder(holder) ?? false;
+  const isDroppedInside = (holderId: string) => dragState?.kind !== 'story' && isDropScopeActive(dropEdge, holderId) && dropEdge?.beforeId === null;
+  const onMoveUnder = (draggedId: string, holderId: string) => {
+    const dragged = holdersById.get(draggedId);
+    const holder = holdersById.get(holderId);
+    return dragged && holder && dragged.canMoveUnder(holder) ? edit(() => dragged.moveUnder(holder)) : undefined;
+  };
 
   // ── Authoritative container-level drop commit ──────────────────────────────
   // Native HTML5 drag only fires `drop` on an element whose `dragover` called
@@ -1133,6 +1149,7 @@ export function StoryHierarchyView({
   };
   const savedMove = (kind: DragKind, draggedId: string, edge: DropEdge) => {
     if (kind === 'story') return onMoveStory(draggedId, edge.listKey, insertBeforeId(getSubEpicStoryIds(edge.listKey), draggedId, edge.beforeId));
+    if (edge.listKey !== EPIC_LIST_KEY && edge.beforeId === null) return onMoveUnder(draggedId, edge.listKey);
     if (kind === 'sub-epic') return onMoveSubEpic(draggedId, edge.listKey, insertBeforeId(getSubEpicIdsOf(edge.listKey), draggedId, edge.beforeId));
     return onReorderEpics(insertBeforeId(getEpicIds(), draggedId, edge.beforeId));
   };
@@ -1296,6 +1313,8 @@ export function StoryHierarchyView({
                 style={{ gridRow: ROW_EPICS, gridColumn: `${at.start} / span ${at.span}` }}
                 dragHandlers={makeEpicDragHandlers(dragRef, dragKindRef, epic.id, () => epics.map((e) => e.id), onReorderEpics, dragVisuals)}
                 onAddAfter={(name) => map.addEpic(name, epics[epicIdx + 1])}
+                dropInside={makeDropLastZone(() => acceptsInside(epic), epic.id, dragVisuals)}
+                dropInsideActive={isDroppedInside(epic.id)}
                 controls={laneControls}
               />
             );
@@ -1317,7 +1336,7 @@ export function StoryHierarchyView({
               className={`empty-parent-dropzone${isDropScopeActive(dropEdge, epic.id) ? ' drop-target-active' : ''}`}
               data-epic-id={epic.id}
               style={{ gridRow: ROW_SUB_EPICS, gridColumn: `${epicAt.start} / span ${epicAt.span}`, alignSelf: 'stretch' }}
-              {...makeEmptyParentDropZone(dragRef, dragKindRef, 'sub-epic', epic.id, onMoveSubEpic, dragVisuals)}
+              {...makeDropLastZone(() => acceptsInside(epic), epic.id, dragVisuals)}
             >
               <AddNodePopoverButton
                 className="node-btn plus-btn row-lead-plus"
@@ -1350,6 +1369,8 @@ export function StoryHierarchyView({
               dragHandlers={dragHandlers}
               onAddAfter={(name) => epic.newSubEpicAfter(sub, name)}
               onAddAtHead={head ? (name) => head.newSubEpic(name, head.epics[0]) : null}
+              dropInside={makeDropLastZone(() => acceptsInside(sub), sub.id, dragVisuals)}
+              dropInsideActive={isDroppedInside(sub.id)}
               controls={laneControls}
             />
           );
@@ -1396,7 +1417,7 @@ export function StoryHierarchyView({
                 className={`empty-parent-dropzone${isDropScopeActive(dropEdge, sub.id) ? ' drop-target-active' : ''}`}
                 data-sub-epic-id={sub.id}
                 style={{ gridRow: ROW_SPINE, gridColumn: `${subAt.start} / span ${subAt.span}`, alignSelf: 'stretch' }}
-                {...makeEmptyParentDropZone(dragRef, dragKindRef, 'story', sub.id, onMoveStory, dragVisuals)}
+                {...makeDropLastZone(() => dragKindRef.current === 'story', sub.id, dragVisuals)}
               >
                 <AddNodePopoverButton
                   className="node-btn plus-btn row-lead-plus"
@@ -1512,13 +1533,16 @@ type EpicLaneProps = {
   // A new epic or sub-epic after this lane; and, when the lane heads a row of sub-epics, one at the head of that row.
   onAddAfter: (name: string) => Answer;
   onAddAtHead?: ((name: string) => Answer) | null;
+  // The place inside the lane an epic or sub-epic is dropped on to become its last sub-epic.
+  dropInside: ReturnType<typeof makeDropLastZone>;
+  dropInsideActive: boolean;
   controls: LaneControls;
 };
 
 // One epic's or sub-epic's lane, whatever its depth: its drag handle, fold, open, add, delete, name, description and
 // width. An epic's own stories, drawn as a lane named for the epic in the sub-epic row, open only those stories there,
 // and leave its description to the epic's lane.
-function EpicLane({ lane, kind, laneClass, style, dragHandlers, onAddAfter, onAddAtHead, controls }: EpicLaneProps) {
+function EpicLane({ lane, kind, laneClass, style, dragHandlers, onAddAfter, onAddAtHead, dropInside, dropInsideActive, controls }: EpicLaneProps) {
   const { folds: { folded, toggleFold, widths, setWidth }, expandedNodeIds, onNodeClick, onExpand, edit } = controls;
   const names = LANE_KINDS[kind];
   const newName = kind === 'epic' ? NEW_NAMES.epic : NEW_NAMES.subEpic;
@@ -1571,6 +1595,9 @@ function EpicLane({ lane, kind, laneClass, style, dragHandlers, onAddAfter, onAd
       {folded.has(lane.id) && <span className="folded-holds">{lane.holds}</span>}
       {!isEpicsOwnStories && expandedNodeIds.has(lane.id) && (
         <DescriptionEditor key={lane.description} node={lane} edit={edit} />
+      )}
+      {!isEpicsOwnStories && (
+        <div className={`lane-drop-inside${dropInsideActive ? ' drop-target-active' : ''}`} aria-label={`Drop inside ${lane.name}`} title={`Drop an epic or sub-epic here to put it inside ${lane.name}`} {...dropInside} />
       )}
       <ResizeHandle name={lane.name} onResize={(width) => setWidth(lane.id, width)} />
     </div>

@@ -1908,6 +1908,71 @@ describe('a sub-epic holding sub-epics on the page', () => {
   })
 })
 
+// Card e6a161f30471: every epic and sub-epic lane has a place to drop an epic or sub-epic inside it, an epic holding no
+// sub-epics yet such as Customize Board included; the node dropped there becomes its last sub-epic, drawn there at once
+// with every node under it, through one move naming the epic it went under.
+describe('an epic or sub-epic dropped inside another epic on the page', () => {
+  const VERSION_EPIC = 'ep-epic02'
+  const VERSION = 'Keep CDD Version Current In Chat Bar'
+  const SHOW_VERSION = 'Show CDD Version In Chat Bar'
+  const CUSTOMIZE = 'ep-custom1'
+  const CUSTOMIZE_BOARD = 'Customize Board'
+  const WITH_CUSTOMIZE_BOARD: StoryMapData = { ...CHECKOUT_FLOW, epics: [...CHECKOUT_FLOW.epics,
+    { ...node(VERSION_EPIC, VERSION, 'Epic'), stories: [], epics: [{ ...node('ep-subep2', SHOW_VERSION, 'Epic'), epics: [], stories: [story('st-badge1', 'Display CDD Version Badge')] }] },
+    { ...node(CUSTOMIZE, CUSTOMIZE_BOARD, 'Epic'), epics: [], stories: [story('st-column', 'Choose Board Columns')] },
+  ] }
+  const laneOf = (name: string) => screen.getByDisplayValue(name).closest('.epic-lane, .sub-epic-lane') as HTMLElement
+  const rowOf = (name: string) => Number(laneOf(name).style.gridRow)
+  const epicLaneOf = (name: string) => screen.getAllByDisplayValue(name).map(field => field.closest('.epic-lane')).find(lane => lane !== null) as HTMLElement
+  const insideOf = (name: string) => screen.getByLabelText(`Drop inside ${name}`)
+  const droppedInside = async (posted: Posted[], dragged: string, holder: string) => {
+    const show = serverAnswering({ '/show': WITH_CUSTOMIZE_BOARD }, posted)
+    vi.stubGlobal('fetch', (path: string, init: RequestInit) => (path.endsWith('/show') ? show(path, init) : (posted.push({ path, body: JSON.parse(String(init.body)) }), new Promise(() => {}))))
+    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    await screen.findAllByText('Choose Board Columns')
+    fireEvent.dragStart(laneOf(dragged))
+    fireEvent.dragOver(insideOf(holder))
+    fireEvent.drop(insideOf(holder))
+  }
+  const movesSent = (posted: Posted[]) => posted.filter(each => /\/move-(under|before)$/.test(each.path))
+
+  describe('with an epic dropped inside an epic holding no sub-epics', () => {
+    it('should send one move of it naming the epic it went under', async () => {
+      const posted: Posted[] = []
+      await droppedInside(posted, VERSION, CUSTOMIZE_BOARD)
+      await waitFor(() => expect(movesSent(posted)).toEqual([{ path: toolPath('epic', VERSION_EPIC, 'move-under'), body: { parent: { file: FILE, identity: CUSTOMIZE } } }]))
+    })
+
+    it('should draw it at once as a sub-epic of that epic, its sub-epic in the row under it', async () => {
+      await droppedInside([], VERSION, CUSTOMIZE_BOARD)
+      await waitFor(() => expect([laneOf(VERSION).className.includes('sub-epic-lane'), rowOf(SHOW_VERSION)]).toEqual([true, rowOf(VERSION) + 1]))
+    })
+  })
+
+  describe('with a sub-epic dropped inside an epic holding no sub-epics', () => {
+    it('should send one move of it naming the epic it went under', async () => {
+      const posted: Posted[] = []
+      await droppedInside(posted, SHOW_VERSION, CUSTOMIZE_BOARD)
+      await waitFor(() => expect(movesSent(posted)).toEqual([{ path: toolPath('epic', 'ep-subep2', 'move-under'), body: { parent: { file: FILE, identity: CUSTOMIZE } } }]))
+    })
+
+    it('should draw it at once under that epic, with its stories', async () => {
+      await droppedInside([], SHOW_VERSION, CUSTOMIZE_BOARD)
+      await waitFor(() => expect(Number.parseInt(laneOf(SHOW_VERSION).style.gridColumn)).toBeGreaterThan(Number.parseInt(epicLaneOf(CUSTOMIZE_BOARD).style.gridColumn)))
+      expect(screen.getAllByText('Display CDD Version Badge')).toHaveLength(1)
+    })
+  })
+
+  describe('with an epic dropped inside a sub-epic of its own', () => {
+    it('should send no move', async () => {
+      const posted: Posted[] = []
+      await droppedInside(posted, 'Move Work Forward From Chat Bar', 'Integrate Practice Content Editor Apps In Chat Bar')
+      await new Promise(resolve => setTimeout(resolve, 50))
+      expect(movesSent(posted)).toEqual([])
+    })
+  })
+})
+
 // Card 37b1f6022747: an increment dragged before another shows there the moment it is dropped, as a dropped epic or story
 // does, while its save runs, and goes back only when the save is refused.
 describe('increments reordered on the page that are still saving', () => {

@@ -12,7 +12,7 @@ import { StoryClientGenerated, type StoryData } from '@cdd/practices/stories/mod
 import type { StoryMapData } from '@cdd/practices/stories/model/story-map'
 
 import type { StoryMapClient } from './story-map-client'
-import { changed, delivered, described, movedAfter, movedBefore, removed, renamed, type ShownEdit } from './story-map-shown-edits'
+import { changed, delivered, described, movedAfter, movedBefore, movedUnder, removed, renamed, type ShownEdit } from './story-map-shown-edits'
 
 type Edit = Promise<StoryMapData | null>
 export type Answer = Promise<StoryMapClient | null>
@@ -94,7 +94,9 @@ function epicIn(epics: EpicData[], identity: string): EpicData | undefined {
   return undefined
 }
 
-export abstract class StoryNodeOnPage {
+// A node's tools are its kind's generated client (Tools), so an edit only some kinds take, such as an epic's move under
+// another, is saved through the same one way as every other edit (edited).
+export abstract class StoryNodeOnPage<Tools extends NodeTools = NodeTools> {
   constructor(
     protected readonly map: StoryMapClient,
     protected readonly sentNode: SentNode,
@@ -139,7 +141,7 @@ export abstract class StoryNodeOnPage {
   }
 
   // shown made on the page at once, and save made with the node's tools, naming it as its file does.
-  protected edited(shown: ShownEdit, save: (tools: NodeTools) => Edit): Answer {
+  protected edited(shown: ShownEdit, save: (tools: Tools) => Edit): Answer {
     return this.map.edited(this.id, shown, () => this.map.answerTo(this.map.afterAdded(this.id, saved => save(this.tools(saved)))))
   }
 
@@ -178,11 +180,11 @@ export abstract class StoryNodeOnPage {
 
   // The node's own tools, naming it by identity: the one it is shown with, else the one its file gave it once its add
   // answered.
-  protected abstract tools(identity?: string): NodeTools
+  protected abstract tools(identity?: string): Tools
 }
 
 // An epic, holding the epics nested under it and its own stories at the depth the story map holds them.
-export class EpicOnPage extends StoryNodeOnPage {
+export class EpicOnPage extends StoryNodeOnPage<EpicClientGenerated> {
   constructor(
     map: StoryMapClient,
     epic: SentNode,
@@ -262,6 +264,17 @@ export class EpicOnPage extends StoryNodeOnPage {
     const holder = this.holderOf(lane)
     const followsOwnLane = holder.id === this.id && this.stories.length > 0
     return holder.epics[0]?.id === lane.id && !followsOwnLane ? holder : undefined
+  }
+
+  // Moved, with every node under it, to be the last sub-epic of parent, which may hold none yet: shown there at once,
+  // and saved as one move naming parent. An epic moved under another becomes its sub-epic.
+  moveUnder(parent: EpicOnPage): Answer {
+    return this.edited(movedUnder(this.id, parent.id), tools => tools.moveUnder(parent.reference))
+  }
+
+  // Whether this epic can be moved under parent: parent is neither this epic nor any epic under it.
+  canMoveUnder(parent: EpicOnPage): boolean {
+    return parent.id !== this.id && !this.idsWithin.has(parent.id)
   }
 
   // The epic, this one or one nested under it at any depth, that holds lane: this epic for its own lane.

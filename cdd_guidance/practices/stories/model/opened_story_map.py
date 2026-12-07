@@ -344,17 +344,34 @@ class OpenedStoryMap:
             raise StoryMapEditRefused(self._story_map, "save", self.refusal)
         if any(moved is increment for increment in self._story_map.increments):
             return self._save_increment_moved(moved, before)
+        return self._save_lines_moved(lambda lines: lines.moved(moved.identity, before.identity), lambda in_graph: in_graph.made(moved.identity, before.identity))
+
+    def save_moved_under(self, moved: StoryNode, parent: StoryNode) -> StoryMap:
+        """Save the move of moved to be the last node of its kind under parent, made on the map last shown, as
+        ``save_moved`` saves a move before another node (*MovedLines* ``moved_under``). The knowledge graph reads the file
+        again rather than moving its nodes in place: an epic moved under another becomes a sub-epic, which the graph
+        records as a node of another type."""
+        if self.refusal:
+            raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+        return self._save_lines_moved(lambda lines: lines.moved_under(moved.identity, parent.identity), lambda in_graph: False)
+
+    def _save_lines_moved(self, move: Callable[[MovedLines], str | None], change: Callable[[MovedInGraph], bool]) -> StoryMap:
+        """Save a move by writing the file with the lines move moves, every other line left as it was, drawing the
+        drawings chosen beside it again, and having the knowledge graph take change on the nodes it read from the file
+        (``_read_changed``); answer the map as it then holds it. Saved as any other edit (``save``) when the file is not
+        markdown, a part of the map carries no identity yet, or the file with the lines moved does not read as the map
+        edited."""
         with self._edits:
             self._refuse_when_changed_since_shown()
             lines = MovedLines(self._text_now())
-            moved_text = lines.moved(moved.identity, before.identity) if self.own_format == Format("markdown") and not self._unsaved else None
+            moved_text = move(lines) if self.own_format == Format("markdown") and not self._unsaved else None
             if moved_text is None or _headed_names(self._stories.formats.parse(self.own_format, moved_text)) != _headed_names(self._story_map):
                 return self.save()
             written = FilesWritten()
             try:
                 written.save(self._path, self.own_format, Rendered(self.own_format, moved_text), as_read=True)
                 self._drawn(self._as_read(self._story_map), NodeChanges(self._parts_shown, self._story_map), written)
-                self._read_changed(written, lines, lambda in_graph: in_graph.made(moved.identity, before.identity))
+                self._read_changed(written, lines, change)
             except StoryMapEditRefused:
                 written.put_back()
                 raise
@@ -940,6 +957,9 @@ class UnopenedStoryMap:
         raise StoryMapEditRefused(self._story_map, "save", self.refusal)
 
     def save_moved(self, moved: StoryNode, before: StoryNode) -> StoryMap:
+        raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+
+    def save_moved_under(self, moved: StoryNode, parent: StoryNode) -> StoryMap:
         raise StoryMapEditRefused(self._story_map, "save", self.refusal)
 
     def save_removed(self, removed: StoryNode) -> StoryMap:

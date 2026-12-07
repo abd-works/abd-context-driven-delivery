@@ -96,6 +96,41 @@ with description("a story map's markdown with one node moved by the lines it is 
         with it("should keep a fenced line that looks like a heading inside the epic it was written under"):
             expect(self.moved.index("# (E) Not A Heading")).to(equal(self.moved.index("```text") + len("```text\n")))
 
+    # Card e6a161f30471: an epic or sub-epic dragged into another epic, one holding no sub-epics included, goes last
+    # under it.
+    with context("with an epic moved under an epic holding no sub-epics"):
+
+        with it("should write it and every node under it after that epic's lines, one level deeper"):
+            expect(MovedLines(MAP).moved_under("ep-shop01", "ep-buyb01")).to(equal(
+                "# Bookshop\n\n# (E) Buy Books <!-- id:ep-buyb01 -->\n\n### (S) Shopper --> Add Book To Cart <!-- id:st-addb01 -->\n\n"
+                "```text\n# (E) Not A Heading\n```\n\n"
+                "## (E) Shop For Books <!-- id:ep-shop01 -->\n\n### (E) Browse Catalogue <!-- id:ep-brow01 -->\n\n"
+                "#### (S) Shopper --> Search Books <!-- id:st-sear01 -->\n\nObserved: a search lists the books whose titles hold the words.\n\n"
+                "#### (S) Shopper --> View Book <!-- id:st-view01 -->\n\n### (E) Keep Wishlist <!-- id:ep-wish01 -->\n\n"
+                "#### (S) Shopper --> Share Wishlist <!-- id:st-shar01 -->\n"
+            ))
+
+    with context("with the file's last epic moved under the epic before it"):
+
+        with it("should write it after that epic's last node, the file ending as it did"):
+            expect(MovedLines(MAP).moved_under("ep-buyb01", "ep-shop01")).to(equal(MAP.replace(
+                "# (E) Buy Books <!-- id:ep-buyb01 -->\n\n### (S) Shopper --> Add Book To Cart",
+                "## (E) Buy Books <!-- id:ep-buyb01 -->\n\n#### (S) Shopper --> Add Book To Cart",
+            )))
+
+    with context("with a sub-epic moved under a sub-epic of another epic"):
+
+        with it("should write it after that sub-epic's lines, before the lines below them"):
+            expect(MovedLines(MAP).moved_under("ep-wish01", "ep-brow01")).to(equal(MAP.replace(
+                "## (E) Keep Wishlist <!-- id:ep-wish01 -->\n\n### (S) Shopper --> Share Wishlist",
+                "### (E) Keep Wishlist <!-- id:ep-wish01 -->\n\n#### (S) Shopper --> Share Wishlist",
+            )))
+
+    with context("with an epic moved under a sub-epic of its own"):
+
+        with it("should answer none"):
+            expect(MovedLines(MAP).moved_under("ep-shop01", "ep-wish01")).to(be_none)
+
     with context("with a sub-epic moved before a story under it"):
 
         with it("should answer none, since nothing can be put before itself"):
