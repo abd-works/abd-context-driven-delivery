@@ -2013,6 +2013,8 @@ This epic is the app's own story map, `C:/dev/story-ui/.context/story-map.md`; i
 - Observed: dropping a Story on another SubEpic, or a SubEpic on another Epic, moves it there with everything under it (`StoryMapModel.moveStory`, `moveSubEpic`).
 - Observed: an empty Epic or SubEpic accepts a dropped node (`makeEmptyParentDropZone`).
 - Observed: the dragged card shows full-size at the spot it would land, with no browser drag image (`useDragVisuals`, `computeDisplayIds`, `suppressNativeDragImage`).
+- Built (graph-fixes, 2026-12-06): an epic, sub-epic or story dropped in the Story UI is saved to the session's story map file through the cdd server, which writes only the moved node's lines: its heading and everything under it are cut and put back before the node it now goes before, every other line staying as written (commit 630b403c7, `moved_lines.py`, `opened_story_map.py`).
+- Built (graph-fixes, 2026-12-06): each dropped node stays where it landed, outlined thinly, until its own save answers, so a second drag made before the first save answers does not put the first node back; a failed save draws the node where it was (commits 02fc65441 and 630b403c7, `story-map-views.tsx`; `build-expand-rearrange-and-plan-story-map.story.ui.spec.ts`).
 
 ### (S) Story Designer --> Add, Rename, Reorder And Remove Increments <!-- id:st-sdyn3r -->
 
@@ -2125,6 +2127,14 @@ This epic is the app's own story map, `C:/dev/story-ui/.context/story-map.md`; i
 
 **Acceptance criteria:**
 - Requested on 2026-11-06: the Story UI editor opens a CDD session's `story-map.md`, edits it and saves it back, and its tests run against that map; each gap a test finds becomes an Intended story here, fixed before the board or chat bar invokes the app.
+
+### (S) Story UI --> Report Refused Story Map Edit To Chat <!-- id:st-uwxqhc -->
+
+Built (graph-fixes, 2026-12-06): a Story UI save the cdd server refuses goes to the chat that opened the page, naming the call the page made and what it sent, so the chat can fix the cause and make the call again (commit 8da86b245, `story-map-views.tsx`). A story map edit refused because its file does not read it back names the first node that reads back otherwise and what the edit holds there (commit 1379af796, `opened_story_map.py`). The dropped node stays where the person dropped it, marked unsaved, until the map shows it there or the person dismisses the failure.
+
+### (S:system) Session Graph --> Read Saved Story Map From Current Graph <!-- id:st-6o3lia -->
+
+Built (graph-fixes, 2026-12-06): a story map save reads the files it wrote into the session's graph again before it reads them back, waiting for any other call that is changing the graph, so the Story UI's two-second read or the check after an edit no longer answers the map from before the write (commit b7a0a4572, `session_graph.py`, `opened_story_map.py`). A read of the session's graph waits while the whole working copy is read again, as after the code changed, instead of answering from practices still empty, where a Story UI move found no node of the story it named (commit 35fc3def0, `graph_reads.py`, `graph_current_spec.py`).
 
 # (E) Explore Stories In Story UI <!-- id:ep-tx6s91 -->
 
