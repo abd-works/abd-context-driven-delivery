@@ -1,7 +1,7 @@
 """Heavy: a real background start from a starter inside a Windows job that kills every process it holds when it closes
 and refuses breakaway, as a chat's job does. The start goes through the CDD launcher, a scheduled task Task Scheduler
-runs outside every job; the started process is outside the job and outlives it, its id is kept in its pid file, and a
-stop through that pid file ends it. Windows only.
+runs outside every job; the started process is outside the job and outlives it, and the launched process that started
+it, which keeps it in its pid file, stops it. Windows only.
 
 The starter runs the base Python, not the virtual environment's ``python.exe``: that one is a small program that starts
 the base Python inside a job of its own, which lets its children break away into the job above it, so a starter run
@@ -14,6 +14,7 @@ Story: story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/keep-a-
 import ctypes
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -24,7 +25,8 @@ from pathlib import Path
 from expects import be_below, be_false, be_none, be_true, contain, equal, expect
 from mamba import after, before, description, it
 
-from harness.process.process import OutsideJobLauncher, PidFile, RunningProcess
+from harness.process.launcher import LAUNCHER_ANSWER_SECONDS, LaunchedProcess, OutsideJobLauncher
+from harness.process.process import RunningProcess
 
 REPO = Path(__file__).resolve().parents[2]
 # A job whose processes all end when its last handle closes, and which lets none of them break away.
@@ -41,13 +43,12 @@ _TEST_TASK = f"CDD Launcher heavy spec {os.getpid()}"
 _STARTER = """
 import json, os, sys, time
 from pathlib import Path
-from harness.process.process import BackgroundStart, OutsideJobLauncher, OutsideJobStartFailed, PidFile
-folder, task, log_path, pid_path, cwd, command = json.loads(sys.stdin.readline())
+from harness.process.launcher import LaunchedProcess, OutsideJobLauncher, OutsideJobStartFailed
+folder, task, python, log_path, pid_path, cwd, command = json.loads(sys.stdin.readline())
 began = time.monotonic()
 try:
-    with open(log_path, "a", encoding="utf-8") as log:
-        start = BackgroundStart(log, PidFile(Path(pid_path), "probe"), OutsideJobLauncher(Path(folder), task))
-        answer = {"pid": start.run(command, cwd, dict(os.environ, CDD_PROBE="%s")).pid}
+    probe = LaunchedProcess("probe", Path(pid_path), OutsideJobLauncher(Path(folder), task, python))
+    answer = {"pid": probe.start(command, Path(cwd), dict(os.environ, CDD_PROBE="%s"), Path(log_path)).pid}
 except OutsideJobStartFailed as failed:
     answer = {"failed": str(failed)}
 answer["seconds"] = time.monotonic() - began
@@ -108,6 +109,12 @@ class ChatJob:
         self._kernel.CloseHandle(wintypes.HANDLE(self.handle))
 
 
+def _launcher_folder() -> Path:
+    """A launcher folder in the home folder, as the user's launcher has: Windows gives a packaged app, such as the
+    Claude desktop app, a private copy of the local application data, which Task Scheduler does not see."""
+    return Path(tempfile.mkdtemp(prefix=".cdd-launcher-spec-", dir=Path.home()))
+
+
 def _wait_for(done, seconds: float) -> bool:
     deadline = time.monotonic() + seconds
     while not done():
@@ -117,11 +124,12 @@ def _wait_for(done, seconds: float) -> bool:
     return True
 
 
-def _start_from_a_chat_job(launcher_folder: Path, folder: Path, command: list[str], cwd: Path | None = None) -> tuple[ChatJob, subprocess.Popen, dict]:
+def _start_from_a_chat_job(launcher_folder: Path, folder: Path, command: list[str], cwd: Path | None = None,
+                           python: str | None = None) -> tuple[ChatJob, subprocess.Popen, dict]:
     """Start command from a starter inside a chat's job, in cwd (folder when none), its log and pid file in folder."""
     job = ChatJob()
     starter = job.starter()
-    request = [str(launcher_folder), _TEST_TASK, str(folder / "server.log"), str(folder / "server.pid"), str(cwd or folder), command]
+    request = [str(launcher_folder), _TEST_TASK, python, str(folder / "server.log"), str(folder / "server.pid"), str(cwd or folder), command]
     starter.stdin.write(json.dumps(request) + "\n")
     starter.stdin.flush()
     return job, starter, json.loads(starter.stdout.readline())
@@ -131,7 +139,7 @@ with description("a background start from a chat's Windows job that refuses brea
     with before.all:
         self.windows = sys.platform == "win32"
         if self.windows:
-            self.launcher_folder = Path(tempfile.mkdtemp(prefix="cdd-launcher-"))
+            self.launcher_folder = _launcher_folder()
             self.folder = Path(tempfile.mkdtemp(prefix="outside-job-"))
             command = [sys.executable, "-c", f"import os,time; print(os.environ['CDD_PROBE'], os.getcwd(), flush=True); time.sleep({_RUN_SECONDS})"]
             self.job, self.starter, self.answer = _start_from_a_chat_job(self.launcher_folder, self.folder, command)
@@ -143,6 +151,7 @@ with description("a background start from a chat's Windows job that refuses brea
     with after.all:
         if self.windows:
             OutsideJobLauncher(self.launcher_folder, _TEST_TASK).remove()
+            shutil.rmtree(self.launcher_folder, ignore_errors=True)
 
     with it("should start the process in under five seconds through the launcher"):
         if self.windows:
@@ -161,13 +170,13 @@ with description("a background start from a chat's Windows job that refuses brea
             _wait_for(lambda: _PROBE in log.read_text(encoding="utf-8"), _WAIT_SECONDS)
             expect(log.read_text(encoding="utf-8")).to(contain(f"{_PROBE} {self.folder}"))
 
-    with it("should name the started process in its pid file"):
+    with it("should keep the started process as the launched process's own"):
         if self.windows:
-            expect(PidFile(self.folder / "server.pid", "probe").process().pid).to(equal(self.started.pid))
+            expect(LaunchedProcess("probe", self.folder / "server.pid").running.pid).to(equal(self.started.pid))
 
-    with it("should stop the process its pid file names"):
+    with it("should stop the started process when the launched process is stopped"):
         if self.windows:
-            PidFile(self.folder / "server.pid", "probe").stop(_WAIT_SECONDS)
+            LaunchedProcess("probe", self.folder / "server.pid").stop(_WAIT_SECONDS)
             expect(self.started.alive).to(be_false)
 
 
@@ -175,7 +184,7 @@ with description("a background start from a chat's job, in a folder that is not 
     with before.all:
         self.windows = sys.platform == "win32"
         if self.windows:
-            self.launcher_folder = Path(tempfile.mkdtemp(prefix="cdd-launcher-"))
+            self.launcher_folder = _launcher_folder()
             folder = Path(tempfile.mkdtemp(prefix="outside-job-"))
             job, starter, self.answer = _start_from_a_chat_job(self.launcher_folder, folder, [sys.executable, "-c", "pass"], folder / "not-there")
             job.close()
@@ -183,8 +192,33 @@ with description("a background start from a chat's job, in a folder that is not 
     with after.all:
         if self.windows:
             OutsideJobLauncher(self.launcher_folder, _TEST_TASK).remove()
+            shutil.rmtree(self.launcher_folder, ignore_errors=True)
 
     with it("should refuse with OutsideJobStartFailed naming the folder, within five seconds"):
         if self.windows:
             expect(self.answer.get("failed", "")).to(contain("not-there"))
             expect(self.answer["seconds"]).to(be_below(_START_LIMIT_SECONDS))
+
+
+with description("a background start from a chat's job, through a launcher whose Python is gone") as self:
+    with before.all:
+        self.windows = sys.platform == "win32"
+        if self.windows:
+            self.launcher_folder = _launcher_folder()
+            folder = Path(tempfile.mkdtemp(prefix="outside-job-"))
+            gone = str(folder / "no-python" / "pythonw.exe")
+            job, starter, self.answer = _start_from_a_chat_job(self.launcher_folder, folder, [sys.executable, "-c", "pass"], python=gone)
+            job.close()
+
+    with after.all:
+        if self.windows:
+            OutsideJobLauncher(self.launcher_folder, _TEST_TASK).remove()
+            shutil.rmtree(self.launcher_folder, ignore_errors=True)
+
+    with it("should refuse with OutsideJobStartFailed within the launcher's wait, saying how to repair the task"):
+        if self.windows:
+            expect(self.answer.get("failed", "")).to(contain("schtasks /delete"))
+
+    with it("should give up within the launcher's wait rather than hang"):
+        if self.windows:
+            expect(self.answer["seconds"]).to(be_below(LAUNCHER_ANSWER_SECONDS + _START_LIMIT_SECONDS))

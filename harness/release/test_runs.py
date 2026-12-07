@@ -25,7 +25,8 @@ from harness.installation.data_class import data_field
 from harness.mcp.cdd_home import CddHome
 from harness.git.git import Git, RepoConnectError
 from harness.process.lock_file import LockFile
-from harness.process.process import BackgroundStart, PythonInterpreter, RunningProcess
+from harness.process.launcher import LaunchedProcess
+from harness.process.process import PythonInterpreter, RunningProcess
 from harness.process.starter_bound_job import StarterBoundJob
 from harness.release.run_worktree import RunWorktree
 
@@ -377,9 +378,10 @@ class TestRunner:  # id:cl-cbqwc2
         record.folder.mkdir(parents=True, exist_ok=True)
         command = [PythonInterpreter().windowless, "-m", "harness.release.test_runs", run.tier.value, str(checkout), str(record.folder),
                    "--started", run.started]
-        with record.log_path(run.tier).open("w", encoding="utf-8") as log:
-            env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[2]), "PYTHONIOENCODING": "utf-8"}
-            return BackgroundStart(log).run(command, checkout, env)
+        log_path = record.log_path(run.tier)
+        log_path.write_text("", encoding="utf-8")
+        env = {**os.environ, "PYTHONPATH": str(Path(__file__).resolve().parents[2]), "PYTHONIOENCODING": "utf-8"}
+        return LaunchedProcess(f"{run.tier.value} test run", log_path.with_suffix(".pid")).start(command, Path(checkout), env, log_path)
 
     def run(self, run: TestRun, env: dict[str, str] | None = None) -> tuple[int, str]:
         """Run the tier to its end on the files of the commit run records, its output going to this process's output
@@ -489,7 +491,7 @@ class TestCadence:  # id:cl-5hm80k
 
     def start_due_in_background(self) -> None:
         """Start the first overdue tier as start_due does, on a thread of its own, so a caller that only reads the runs,
-        such as the server health report, answers at once: a start through WMI can take a minute, and a cdd server
+        such as the server health report, answers at once: a start through the launcher can wait its 10 seconds, and a cdd server
         thread held that long keeps other chats' calls waiting. Nothing starts while an earlier start still runs."""
         with self._starting_lock:
             if self._starting is not None and self._starting.is_alive():

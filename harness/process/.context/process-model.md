@@ -1,27 +1,29 @@
 # harness/process
 
-*BackgroundStart* and *PythonInterpreter* start a server without a console window, *RunningProcess* asks about and ends one by its id, *ExclusivePort* is the one port a server may hold, *CappedLogFile* keeps a log a server or the session writes under a size, so it cannot fill the disk, *LockFile* is a file the operating system locks for one holder at a time, and *ServerDaemon* is the one model of a long-running server that the hook daemon and the cdd server both are.
+*LaunchedProcess* is one process CDD keeps under a name, started through the per-user launcher (*OutsideJobLauncher*) outside every chat's Windows job and stopped only as the process it started, *BackgroundStart* and *PythonInterpreter* say how to start one without a console window, *RunningProcess* asks about and ends one by its id, *ExclusivePort* is the one port a server may hold, *CappedLogFile* keeps a log a server or the session writes under a size, so it cannot fill the disk, *LockFile* is a file the operating system locks for one holder at a time, and *ServerDaemon* is the one model of a long-running server that the hook daemon and the cdd server both are.
 
 - **Purpose:** Start, name, and stop the processes the framework keeps, the same way on Windows and elsewhere.
-- **Seam (terms):** BackgroundStart, CallerJob, OutsideJobLauncher, OutsideJobStartFailed, PidFile, PidFileUnreadable, PythonInterpreter, ExclusivePort, RunningProcess, ProcessNotStopped, StarterBoundJob, JobNotMade, CappedLogFile, LockFile, LockFileHeld, ServerDaemon, RunningServer, ServerDidNotStart
+- **Seam (terms):** LaunchedProcess, OutsideJobLauncher, OutsideJobStartFailed, PidFileUnreadable, BackgroundStart, PythonInterpreter, ExclusivePort, RunningProcess, ProcessNotStopped, StarterBoundJob, JobNotMade, CappedLogFile, LockFile, LockFileHeld, ServerDaemon, RunningServer, ServerDidNotStart, ServerPortHeldByAnother
 - **Dependencies (one-way):** *(none)*
 
-## BackgroundStart <!-- id:cl-nbfxsj -->
+## LaunchedProcess <!-- id:cl-p1df1e -->
 
-How a background server is started so it keeps running without a console window, past the chat that started it: a starter inside a Windows job, as every chat is, has the CDD launcher start it outside every job; any other starter starts it itself. Its id goes into the start's pid file.
+One process CDD keeps under a name, such as a lane's cdd server, its front door, or a test run (`launcher.py`). It starts through the launcher, and its own pid file names the process it started by its id and start time; a stop ends that process and no other.
 
-+ BackgroundStart(log: IO[str] | None = None, pid_file: PidFile | None = None, launcher: OutsideJobLauncher | None = None, job: CallerJob | None = None)
++ LaunchedProcess(name: str, pid_file: Path, launcher: OutsideJobLauncher | None = None)
 ------
-+ log: IO[str] | None
-+ pid_file: PidFile | None
-+ creationflags: int
-+ startupinfo: subprocess.STARTUPINFO | None
++ name: str
++ running: RunningProcess | None
+	// the process it started, while that still runs; raises PidFileUnreadable when its pid file holds something else
 ----
-+ run(command: list[str], cwd: str | Path, env: dict[str, str]): RunningProcess
++ start(command: list[str], folder: Path, environment: dict[str, str], log_path: Path): RunningProcess
+	// raises OutsideJobStartFailed, saying what failed and how to fix it
++ stop(wait_seconds: float): None
+---<<starts through>>--> OutsideJobLauncher
 
 ## OutsideJobLauncher <!-- id:cl-l4unch -->
 
-The CDD launcher: a per-user scheduled task that Task Scheduler runs outside every Windows job. A start writes a request into its folder, runs the task, and waits up to 10 seconds for the answer; the task and its copy of `outside_job_launcher.py` are made on the first start or by the installer.
+The per-user CDD launcher (`launcher.py`). A starter no Windows job holds starts the process itself; a starter inside a job, as every chat is, has a scheduled task Task Scheduler runs outside every job start it from a request file in `~/.cdd-launcher`, and waits up to 10 seconds for the answer. The task and its copy of `outside_job_launcher.py` are made by the installer or the first start.
 
 + OutsideJobLauncher(folder: Path, task_name: str, python: str | None = None)
 + for_this_user(): OutsideJobLauncher
@@ -30,30 +32,18 @@ The CDD launcher: a per-user scheduled task that Task Scheduler runs outside eve
 + task_name: str
 ----
 + ensure(): None
-+ start(command: list[str], cwd: str | Path, env: dict[str, str], log_path: str): RunningProcess
++ start(command: list[str], folder: Path, environment: dict[str, str], log_path: Path): RunningProcess
 	// raises OutsideJobStartFailed, saying what failed and how to fix it
 + remove(): None
+---<<starts with>>--> BackgroundStart
 
-## CallerJob <!-- id:cl-c4llrj -->
+## BackgroundStart <!-- id:cl-nbfxsj -->
 
-The Windows job, if any, holding this process; a start from inside one goes through the launcher.
+The creation flags and window settings that start a background process with no console window, past the process that started it.
 
-----
-+ holds_this_process: bool
-
-## PidFile <!-- id:cl-p1df1e -->
-
-The file naming the one process CDD started under a name, by its id and start time; a stop ends only that process.
-
-+ PidFile(path: Path, name: str)
 ------
-+ path: Path
-+ name: str
-----
-+ record(process: RunningProcess): None
-+ process(): RunningProcess | None
-	// raises PidFileUnreadable when the file holds something other than a process
-+ stop(wait_seconds: float): None
++ creationflags: int
++ startupinfo: subprocess.STARTUPINFO | None
 
 ## RunningProcess <!-- id:cl-faz5pq -->
 
@@ -179,18 +169,20 @@ A server that keeps running past the command that started it, on the one port it
 ------
 + port: int
 + << composition >> log: CappedLogFile
++ << composition >> process: LaunchedProcess
 ----
 + running(): RunningServer | None          abstract
 + is_running(): bool
 + ensure(): RunningServer
 	// starts the server when none answers and waits until it answers, else raises ServerDidNotStart with the log's last lines
 + stop(): None
-	// stops the process that answers, else the one holding the port
+	// stops the process that answers, else the one it started; never another program's process holding the port
 + restart(): RunningServer
 + spawn(): RunningProcess
----<<starts with>>--> BackgroundStart
+---<<starts through>>--> LaunchedProcess
 ---<<one start at a time through>>--> LockFile
 ---<<raises>>--> ServerDidNotStart
+---<<raises>>--> ServerPortHeldByAnother
 
 ## RunningServer <!-- id:cl-0g74oz -->
 

@@ -23,7 +23,7 @@ from mamba import after, before, context, description, it
 from harness.mcp.cdd_home import CddHome
 from harness.mcp.mcp_address import McpAddress
 from harness.mcp.mcp_daemon import McpDaemon
-from harness.mcp.mcp_daemon_doubles import PortStub, RecordingProcess
+from harness.mcp.mcp_daemon_doubles import PortStub, RecordingProcess, StartedProcess
 from harness.mcp.spec_support import SpecServer
 from harness.process.process import RunningProcess
 from harness.process.server_daemon import ServerDidNotStart
@@ -84,6 +84,7 @@ class _StartsRecorded(McpDaemon):
     def __init__(self, port: int, holder: RecordingProcess) -> None:
         self.home_folder = Path(tempfile.mkdtemp(prefix="cdd-busy-home-"))
         super().__init__(CddHome(self.home_folder), McpAddress(port), PortStub(port, holder))
+        self.process = StartedProcess(holder)
         self.BUSY_SECONDS = _BUSY_SECONDS
         self.START_SECONDS = 0
         self.spawned = 0

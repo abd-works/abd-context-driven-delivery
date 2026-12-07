@@ -13,7 +13,7 @@ from harness.release.test_runs import TestCadence, TestRunRecord, TestTier
 
 
 class SlowStartRunner(RunnerStub):
-    """A runner whose start waits until the spec lets it go, as a start through WMI can take a minute."""
+    """A runner whose start waits until the spec lets it go, as a start through the launcher can wait its 10 seconds."""
 
     def __init__(self, record):
         super().__init__(record)

@@ -15,7 +15,7 @@ from mamba import after, before, context, description, it
 from harness.mcp.cdd_home import CddHome
 from harness.mcp.mcp_address import RESTART_WAIT_SECONDS, McpAddress
 from harness.mcp.mcp_daemon import McpDaemon, ServingProcess
-from harness.mcp.mcp_daemon_doubles import BusyAddress, PortStub, RecordingProcess, SilentAddress
+from harness.mcp.mcp_daemon_doubles import BusyAddress, PortStub, RecordingProcess, SilentAddress, StartedProcess
 
 PORT = 47999
 SERVED = Path("C:/dev/served")
@@ -34,20 +34,24 @@ with description("the cdd server stopped") as self:
     with after.each:
         shutil.rmtree(self.home.folder, ignore_errors=True)
 
-    def daemon_with(self, holder: RecordingProcess | None) -> McpDaemon:
+    def daemon_with(self, holder: RecordingProcess | None, started: RecordingProcess | None) -> McpDaemon:
         self.port_stub = PortStub(PORT, holder)
-        return McpDaemon(self.home, self.address, self.port_stub)
+        daemon = McpDaemon(self.home, self.address, self.port_stub)
+        daemon.process = StartedProcess(started)
+        return daemon
 
     with context("that holds its port without answering"):
-        with it("should stop the process listening on its port"):
+        with it("should stop the process it started"):
             hung = RecordingProcess()
-            self.daemon_with(hung).stop()
-            expect((hung.stopped, self.port_stub.asked)).to(equal((True, [PORT])))
+            self.daemon_with(hung, hung).stop()
+            expect(hung.stopped).to(equal(True))
 
-    with context("that is not running at all"):
+    # connect.py --start stopped whatever held the lane's port, even another program's server (failure 15).
+    with context("whose port another program holds"):
         with it("should stop nothing"):
-            self.daemon_with(None).stop()
-            expect(self.port_stub.asked).to(equal([PORT]))
+            other = RecordingProcess()
+            self.daemon_with(other, None).stop()
+            expect(other.stopped).to(equal(False))
 
 
 # A repin or an install restarts the server; a call it is answering, such as a validate, must not be cut off half way.

@@ -1,8 +1,12 @@
 """Test doubles for *McpDaemon*'s boundaries, shared by its unit spec and its heavy spec: the server's address, which
-answers no ping or answers as a server with calls running, and the server's port, which names the process holding it."""
+answers no ping or answers as a server with calls running, the server's port, which names the process holding it, and
+the process the server's own start started."""
 from __future__ import annotations
 
+from pathlib import Path
+
 from harness.mcp.mcp_address import McpAddress
+from harness.process.launcher import LaunchedProcess
 
 
 class SilentAddress(McpAddress):
@@ -38,6 +42,18 @@ class RecordingProcess:
 
     def stop(self, wait_seconds: float) -> None:
         self.stopped = True
+
+
+class StartedProcess(LaunchedProcess):
+    """The process the server's own start started, or none."""
+
+    def __init__(self, named: RecordingProcess | None) -> None:
+        super().__init__("the cdd server", Path("cdd-server.pid"))
+        self.named = named
+
+    @property
+    def running(self) -> RecordingProcess | None:
+        return self.named
 
 
 class PortStub:
