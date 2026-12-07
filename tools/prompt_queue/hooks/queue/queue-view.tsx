@@ -376,9 +376,10 @@ function AgentQueueView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
   )
 }
 
-/** One robot on its own line: the robot, which opens its queue to the right and closes it again, its name, how many
- * of its items are done, such as 3/5, and "not started" until an Agent call launched its sub-agent, so a robot named
- * on a card never reads as one that runs. */
+/** One robot on its own line, read as name - topic - progress: the robot, which opens its queue to the right and
+ * closes it again, its name, its topic cut short so the line stays one line, how many of its items are done, such as
+ * 3/5, and "not started" until an Agent call launched its sub-agent, so a robot named on a card never reads as one that
+ * runs. The topic shows whether the robot's cards are open or closed, so a person can always tell the robots apart. */
 function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueState, task: SubAgentTask, place: number) {
   const elements = $.ui.resolve(e)
   const { Box, Button, Text } = elements
@@ -391,10 +392,10 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
     : <Text key={`robot-${number}`} color={LOOK.accent}>🤖</Text>
 
   const progress = `${items.filter(item => item.is_done).length}/${items.length}${state.startedRobots.includes(name) ? '' : ` ${NOT_STARTED}`}`
-  const theme = isOpen ? '' : themeOf(state.themes, name)
-  // The see-through Button lies over the whole row, robot, name, count and theme, so a press anywhere on it opens the
+  const topic = topicOf(themeOf(state.themes, name))
+  // The see-through Button lies over the whole line, robot, name, topic and count, so a press anywhere on it opens the
   // queue.
-  const rowBlanks = ' '.repeat(ROBOT_COLUMNS + 1 + [...name].length + 1 + progress.length + (theme ? 1 + [...theme].length : 0))
+  const rowBlanks = ' '.repeat(ROBOT_COLUMNS + 1 + [...name].length + (topic ? 3 + [...topic].length : 0) + 3 + progress.length)
 
   return (
     <Box key={`agent-robot-${number}`} flexDirection="row" alignItems="center" gap={1}>
@@ -402,8 +403,10 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
         {picture}
       </Box>
       <Text bold color={isOpen ? LOOK.accent : LOOK.muted}>{name}</Text>
+      {topic && <Text color={LOOK.muted}>-</Text>}
+      {topic && <Text key={`agent-theme-${number}`} color={LOOK.muted}>{topic}</Text>}
+      <Text color={LOOK.muted}>-</Text>
       <Text key={`agent-progress-${number}`} color={LOOK.muted}>{progress}</Text>
-      {theme && <Text key={`agent-theme-${number}`} color={LOOK.muted}>{theme}</Text>}
       <Box position="absolute" top={0} left={0}>
         <Button key={`collapse-agent-${number}`} plain label={rowBlanks} onPress={() => toggleAgentQueue($, place)} />
       </Box>
@@ -417,6 +420,15 @@ function themeOf(themes: Record<string, string>, name: string): string {
   const named = name.trim().toLowerCase()
   return Object.entries(themes).find(([robot]) => robot.trim().toLowerCase() === named)?.[1] ?? ''
 }
+
+/** A robot's theme cut to TOPIC_COLUMNS, ending in an ellipsis when it was longer, so its line stays one line. */
+function topicOf(theme: string): string {
+  const characters = [...theme.trim()]
+  return characters.length <= TOPIC_COLUMNS ? characters.join('') : `${characters.slice(0, TOPIC_COLUMNS - 1).join('').trimEnd()}…`
+}
+
+/** The most columns a robot's topic takes on its line. */
+const TOPIC_COLUMNS = 32
 
 /** Beside a robot no Agent call has launched a sub-agent for: a name on a card is not a robot that runs. */
 const NOT_STARTED = 'not started'

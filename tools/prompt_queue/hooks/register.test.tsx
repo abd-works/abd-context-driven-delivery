@@ -2455,13 +2455,25 @@ test("a robot whose cards are closed shows its theme beside its name", async ($,
   await ui.unmount()
 })
 
-test("a robot whose cards are open shows its name and count, not its theme", async ($, on) => {
+test("a robot whose cards are open still shows its topic, as name - topic - progress", async ($, on) => {
   themedQueue(on, [0])
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const robot = await ui.find({ type: 'Box', key: 'agent-robot-1' })
 
-  expect(robot?.text.includes(SPARKY_THEME)).toBe(false)
+  expect(robot?.text).toMatch(/Sparky\s*-\s*Writes the story map.*-\s*\d+\/\d+/)
+  await ui.unmount()
+})
+
+test("a robot's long topic is cut short with an ellipsis, so the line stays one line", async ($, on) => {
+  const seeded = themedQueue(on, [])
+  const held = seeded.stored.queue!.value as Record<string, unknown>
+  seeded.stored.queue = { value: { ...held, themes: { Sparky: 'Writes the story map, its scenarios, its acceptance tests and every drawing of them' } }, version: 2 }
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const topic = await ui.find({ type: 'Text', key: 'agent-theme-1' })
+
+  expect([String(topic?.text).length <= 32, String(topic?.text).endsWith('…')]).toEqual([true, true])
   await ui.unmount()
 })
 
