@@ -20,9 +20,11 @@ from harness.agent_tools.tool_call import ToolCall
 from harness.installation.data_class import data_field, language_adapter
 from harness.mcp.mcp_annotations import mcp
 
-# A window that has not asked for a while is closed, such as a tab a person shut: it drops from the list, and a parent
+# A window that has not asked for two minutes is closed, such as a tab a person shut without its leave reaching the
+# hub; a browser slows the timers of a tab out of view to about one a minute, so a shorter wait would drop a window
+# a person only looked away from: it drops from the list, and a parent
 # that closed drives nothing, so the others follow each other again.
-WINDOW_CLOSED_AFTER_SECONDS = 30.0
+WINDOW_CLOSED_AFTER_SECONDS = 120.0
 # How many messages a project keeps for windows that ask late; a window further behind starts from the newest.
 KEPT_MESSAGES = 500
 # The topics a window publishes. A selection is followed from the parent alone; a filter from any window. The stages,

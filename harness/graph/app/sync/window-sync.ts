@@ -29,6 +29,8 @@ export class WindowSync {
   private following = 0;
   private timer: ReturnType<typeof setTimeout> | null = null;
   private last: WindowsData | null = null;
+  private hasJoined = false;
+  private isStarted = false;
   private readonly listeners = new Set<() => void>();
   private readonly followers = { selection: [] as Follower<SyncedSelection>[], filter: [] as Follower<FilterSelection>[] };
 
@@ -56,18 +58,22 @@ export class WindowSync {
     };
   }
 
-  // Joins the project's windows and follows them until the answer is called, which leaves them.
+  // Joins the project's windows and follows them until the answer is called, which leaves them. A join that fails, as
+  // while the cdd server restarts, is made again at the next ask, so the window still joins once the server answers.
   start(): () => void {
-    void this.attempt('Joining the other windows', async () => {
-      this.version = (await this.answered(this.windows.join(this.id, this.kind, this.title)))?.version ?? 0;
-      this.schedule();
-    });
+    this.isStarted = true;
+    void this.attempt('Joining the other windows', () => this.rejoin()).finally(() => this.schedule());
     const leave = () => void this.windows.leave(this.id);
+    const comeBack = () => {
+      if (document.visibilityState === 'visible') void this.attempt('Following the other windows', () => this.followNow());
+    };
     window.addEventListener('pagehide', leave);
+    document.addEventListener('visibilitychange', comeBack);
     return () => {
       window.removeEventListener('pagehide', leave);
+      document.removeEventListener('visibilitychange', comeBack);
+      this.isStarted = false;
       if (this.timer) clearTimeout(this.timer);
-      this.timer = null;
       leave();
     };
   }
@@ -103,9 +109,18 @@ export class WindowSync {
   // Reads what to follow now, rather than at the next second: a spec, or a window coming back into view. Joining
   // again tells the hub this window is still open and answers which others are.
   async followNow(): Promise<void> {
+    if (!this.hasJoined) return this.rejoin();
     await this.answered(this.windows.join(this.id, this.kind, this.title));
     const messages = (await this.windows.since(this.id, this.version)) ?? [];
     for (const message of messages) await this.follow(message);
+  }
+
+  // The first join answers the version the window starts from, so it follows only what is said after it opened.
+  private async rejoin(): Promise<void> {
+    const joined = await this.answered(this.windows.join(this.id, this.kind, this.title));
+    if (!joined) return;
+    this.version = joined.version;
+    this.hasJoined = true;
   }
 
   private async answered(asked: Promise<WindowsClientGenerated | null>): Promise<WindowsData | null> {
@@ -134,9 +149,10 @@ export class WindowSync {
   }
 
   private schedule(): void {
+    if (!this.isStarted) return;
     this.timer = setTimeout(() => {
       void this.attempt('Following the other windows', () => this.followNow()).then(() => {
-        if (this.timer) this.schedule();
+        this.schedule();
       });
     }, FOLLOW_EVERY_MILLISECONDS);
   }
