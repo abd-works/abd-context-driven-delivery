@@ -188,11 +188,6 @@ with description("a project's guidelines"):
         with it("should keep the class it imported first"):
             expect([each.__name__ for each in self.held.of(self.root).own_classes]).to(equal(["Acme"]))
 
-        with context("with its imports forgotten, as a restart forgets them"):
-            with it("should import the module as it is now"):
-                self.held.forget_imports()
-                expect([each.__name__ for each in self.held.of(self.root).own_classes]).to(equal(["AcmeSecond"]))
-
     with context("that lists a guideline CDD renamed and one CDD never had"):
         with before.each:
             self.root = _project(["ddd", "Cdd-Web-Domain-Access", "lern_domain_driven", "acme_domain_driven", "no_such_pattern"])

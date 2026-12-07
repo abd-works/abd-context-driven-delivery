@@ -1,4 +1,4 @@
-"""BDD spec — the gate that keeps tool calls and a cdd restart apart."""
+"""BDD spec — the gate that keeps tool calls and a stop of the cdd server apart."""
 import sys
 import threading
 import time
@@ -11,7 +11,7 @@ if str(_REPO_ROOT) not in sys.path:
 from expects import contain, equal, expect, raise_error
 from mamba import before, description, context, it
 
-from harness.mcp.restart_gate import ServerStopping, _RestartGate
+from harness.mcp.stop_gate import ServerStopping, _StopGate
 
 # How long the holder stays inside the gate: long enough for this thread, which goes to the gate as soon as the holder
 # is inside, to reach it before the holder lets go.
@@ -35,46 +35,10 @@ def _hold(enter, events: list[str], name: str, seconds: float) -> threading.Thre
     return thread
 
 
-with description("a restart gate") as self:
+with description("a stop gate") as self:
     with before.each:
-        self.gate = _RestartGate()
+        self.gate = _StopGate()
         self.events = []
-
-    with context("with a tool call running"):
-        with it("should start a restart only after the call ends"):
-            call = _hold(self.gate.running_call, self.events, "call", HOLD_SECONDS)
-            restarting = self.gate.restarting
-            with restarting():
-                self.events.append("restart started")
-            call.join()
-            expect(self.events).to(equal(["call started", "call ended", "restart started"]))
-
-    with context("with a restart running"):
-        with it("should start a tool call only after the restart ends"):
-            restart = _hold(self.gate.restarting, self.events, "restart", HOLD_SECONDS)
-            running_call = self.gate.running_call
-            with running_call():
-                self.events.append("call started")
-            restart.join()
-            expect(self.events).to(equal(["restart started", "restart ended", "call started"]))
-
-    with context("with a call waiting for news running"):
-        with it("should start a restart without waiting for the call"):
-            waiting = _hold(self.gate.waiting_for_news, self.events, "waiting call", HOLD_SECONDS)
-            restarting = self.gate.restarting
-            with restarting():
-                self.events.append("restart started")
-            waiting.join()
-            expect(self.events).to(equal(["waiting call started", "restart started", "waiting call ended"]))
-
-    with context("with a restart running, and a call that waits for news"):
-        with it("should start the call only after the restart ends"):
-            restart = _hold(self.gate.restarting, self.events, "restart", HOLD_SECONDS)
-            waiting_for_news = self.gate.waiting_for_news
-            with waiting_for_news():
-                self.events.append("waiting call started")
-            restart.join()
-            expect(self.events).to(equal(["restart started", "restart ended", "waiting call started"]))
 
     with context("with two tool calls"):
         with it("should run them at the same time"):
@@ -85,11 +49,18 @@ with description("a restart gate") as self:
             first.join()
             expect(self.events).to(equal(["first started", "second started", "first ended"]))
 
+    with context("with a call waiting for news running"):
+        with it("should close for a stop without waiting for the call"):
+            waiting = _hold(self.gate.waiting_for_news, self.events, "waiting call", HOLD_SECONDS)
+            self.events.append(f"calls left {self.gate.close_for_stop(5)}")
+            waiting.join()
+            expect(self.events).to(equal(["waiting call started", "calls left 0", "waiting call ended"]))
+
 
 # A repin or an install stops the whole server process; the gate keeps the calls it is answering from being cut off.
-with description("a restart gate closed for a stop of the server") as self:
+with description("a stop gate closed for a stop of the server") as self:
     with before.each:
-        self.gate = _RestartGate()
+        self.gate = _StopGate()
         self.events = []
 
     with context("with a tool call running"):
@@ -138,13 +109,3 @@ with description("a restart gate closed for a stop of the server") as self:
             started = time.monotonic()
             self.gate.close_for_stop(5)
             expect(time.monotonic() - started < HOLD_SECONDS).to(equal(True))
-
-    with context("with a restart of the tools running"):
-        with it("should leave the restart holding calls when opened"):
-            restart = _hold(self.gate.restarting, self.events, "restart", HOLD_SECONDS)
-            self.gate.reopen()
-            running_call = self.gate.running_call
-            with running_call():
-                self.events.append("call started")
-            restart.join()
-            expect(self.events).to(equal(["restart started", "restart ended", "call started"]))

@@ -14,7 +14,7 @@ for _cat in ("tools", "cdd_guidance/practices", "cdd_guidance/actions"):
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
-from expects import contain, equal, expect, start_with
+from expects import contain, equal, expect, raise_error, start_with
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.parameter_schema import ParameterSchema
@@ -22,7 +22,7 @@ from harness.installation.installer import Installer
 from harness.mcp._examples.parameter_types.parameter_types import ParameterTypes
 from harness.mcp.cdd_home import CddHome
 from harness.mcp.mcp_daemon import McpDaemon
-from harness.mcp.mcp_server import ChatProtocol, McpHost, McpInstallation
+from harness.mcp.mcp_server import ChatProtocol, McpHost, McpInstallation, NoLaneToRestart
 from harness.mcp.spec_support import UserHome
 from harness.graph.graph import Graph
 from harness.guidance.fixtures.agentic_ops.agentic_ops import SampleMcpOps
@@ -495,43 +495,10 @@ with description("an MCP host") as self:
         with it("should start the other project's toolsets fresh"):
             expect(self.host.dispatch("hosting-demo.read_count", {}, self.second)).to(equal(0))
 
-        with context("that has been restarted"):
-            with before.each:
-                self.host.dispatch("cdd.restart", {})
-
-            with it("should start every project's toolsets again on the code as it is now"):
-                expect(self.host.dispatch("hosting-demo.read_count", {}, self.first)).to(equal(0))
-
-
-# A restart imports the checkout again; a package folder with no __init__.py must be imported again with it.
-with description("an MCP host over every toolset of the checkout") as self:
-    with context("that has been restarted"):
-        with before.all:
-            self.host = McpHost.from_repo(_REPO_ROOT)
-            self.restarted = self.host.dispatch("cdd.restart", {})
-
-        with it("should start every toolset again"):
-            expect(self.restarted["exceptions"]).to(equal([]))
-
-
-# A restart imports the checkout again but the host stays, so a call the host builds must open its session from the code
-# the tools now run. Built from the code the host was first imported with, the call hands the tool a session whose
-# practices are of classes the tool no longer knows, and generate fails on the first fidelity it works at.
-with description("an MCP host that has been restarted, on a project with a session open") as self:
-    with before.each:
-        self.project = Path(tempfile.mkdtemp(prefix="mcp-host-restarted-"))
-        (self.project / ".git").mkdir()
-        sessions = Sessions(self.project)
-        sessions.opened.open(sessions.create("alpha", self.project), "")
-        self.host = McpHost.from_refs(("cdd_guidance.actions.generate.generate:Generate",), repo=str(_REPO_ROOT), project=str(self.project))
-        self.host.dispatch("cdd.restart", {})
-
-    with after.each:
-        shutil.rmtree(self.project, ignore_errors=True)
-
-    with it("should still generate the fidelity a call names"):
-        reply = self.host.dispatch("generate.generate", {"guidance": "stories-story-map"}, self.project)
-        expect(reply).to(contain("story-map.md"))
+        # A restart starts a new server behind a lane's front door; a host made in process serves no lane.
+        with context("that is asked to restart"):
+            with it("should refuse, saying it serves no lane"):
+                expect(lambda: self.host.dispatch("cdd.restart", {})).to(raise_error(NoLaneToRestart, contain("serves no lane")))
 
 
 with description("an MCP host tool ping") as self:

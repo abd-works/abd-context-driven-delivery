@@ -1,6 +1,8 @@
 """The cdd servers a lane runs behind its front door: started on a private port each, swapped in, and retired."""
 from __future__ import annotations
 
+import os
+import threading
 import time
 import uuid
 from typing import TYPE_CHECKING
@@ -52,6 +54,16 @@ class ServersBehind:
             self._retire(previous)
         return started
 
+    def swap_in_for_this_server(self) -> BackServer:
+        """``swap_in``, asked by the server the door forwards to, as ``cdd.restart`` asks it: that server is retired on
+        a thread of its own, once its calls end, the restart among them, so it answers the restart first; then its
+        process ends, since no process stops itself through its pid file."""
+        started = self._started()
+        previous = self._daemon.front_door.swap(started)
+        if previous is not None:
+            threading.Thread(target=self._retire_this_process, args=(previous,), name="cdd-server-retiring", daemon=True).start()
+        return started
+
     def stop(self, reason: str) -> None:
         """Stop the server behind the door at once, as a stop of the whole lane does."""
         status = self._daemon.front_door.status()
@@ -100,6 +112,15 @@ class ServersBehind:
         more from the server the door now forwards to."""
         left = McpAddress(previous.port).calls_left_after_waiting(self.restart_wait_seconds)
         self._stopped(previous, f"the front door swapped to a new server; calls still running when it stopped: {left or 0}")
+
+    def _retire_this_process(self, previous: BackServer) -> None:
+        """Retire this process as ``_retire`` retires another, then end it: a virtual environment's Python that started
+        it ends with it, and the server's own stop already stopped every worker process it started."""
+        left = McpAddress(previous.port).calls_left_after_waiting(self.restart_wait_seconds)
+        self._daemon.log.write_line(f"ending {previous}: the front door swapped to a new server; calls still running when it ended: {left or 0}")
+        previous.heartbeat.path.with_suffix(".pid").unlink(missing_ok=True)
+        previous.heartbeat.path.unlink(missing_ok=True)
+        os._exit(0)
 
     def _stopped(self, server: BackServer, reason: str) -> None:
         heartbeat = server.heartbeat

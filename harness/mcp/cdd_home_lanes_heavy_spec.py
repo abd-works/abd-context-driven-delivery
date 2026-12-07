@@ -24,10 +24,16 @@ FEATURE_QUEUE = "export default { feature: true }\n"
 
 
 def restartable_toolsets(project: Path) -> SimpleNamespace:
-    """A checkout's toolsets whose restart answers themselves, so a host restarts without loading any toolset."""
-    toolsets = SimpleNamespace(project=project, tools={}, prompts={}, skipped=SimpleNamespace(as_data=[]))
-    toolsets.restarted = lambda: toolsets
-    return toolsets
+    """A checkout's toolsets as a host holds them, loading no toolset."""
+    return SimpleNamespace(project=project, tools={}, prompts={}, skipped=SimpleNamespace(as_data=[]))
+
+
+class ServersSwapped:
+    """The servers behind a lane's front door, as a restart asks them to swap a new one in: here the new server is only
+    its ping, so a host restarts without starting a front door or a server."""
+
+    def swap_in_for_this_server(self) -> SimpleNamespace:
+        return SimpleNamespace(ping=lambda: {"tools": 0, "exceptions": []})
 
 
 with description("a cdd home's Claude Code plugins") as self:
@@ -86,6 +92,7 @@ with description("a cdd home's Claude Code plugins") as self:
 
         with context("that the dev lane's server restarts"):
             with before.each:
+                self.lanes.dev.daemon.servers = ServersSwapped()
                 McpHost(restartable_toolsets(self.feature), self.lanes, self.dev).restart()
 
             with it("should leave the stable lane's mods as the stable lane's code has them"):
@@ -97,6 +104,7 @@ with description("a cdd home's Claude Code plugins") as self:
         with context("that the stable server restarts"):
             with before.each:
                 (self.home.marketplace.folder / "prompt-queue" / "hooks" / "register.tsx").write_text(FEATURE_QUEUE, encoding="utf-8")
+                self.lanes.stable.daemon.servers = ServersSwapped()
                 McpHost(restartable_toolsets(self.home.source), self.lanes, self.home).restart()
 
             with it("should publish the stable lane's own mods"):

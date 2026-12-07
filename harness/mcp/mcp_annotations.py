@@ -30,10 +30,9 @@ long_call = LongCall
 
 class WaitsForNews(Annotation):  # id:cl-ohthe1
     """Annotate an MCP operation that holds its call open only to wait for news, until something changes or its wait
-    runs out, such as the long-poll a page keeps open for the session's guidance selection. A cdd server restart does
-    not wait for such a call to end: a page holds one open all the time, so waiting would hold up every restart, and
-    every call made meanwhile, for the whole wait. The operation reads files and waits; it imports nothing as it runs,
-    since the restart imports the checkout again around it."""
+    runs out, such as the long-poll a page keeps open for the session's guidance selection. A cdd server being
+    stopped, as a restart retires the server it replaced, does not wait for such a call to end: a page holds one open
+    all the time, so waiting would hold up every restart for the whole wait."""
 
     flag = "_waits_for_news"
 

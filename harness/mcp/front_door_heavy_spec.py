@@ -8,12 +8,15 @@ import threading
 import time
 from pathlib import Path
 
-from expects import be_above, be_empty, equal, expect
+from expects import be_above, be_below, be_empty, equal, expect
 from mamba import after, before, description, it
 
+from harness.mcp._examples.news_wait.news_wait import WAIT_SECONDS as _NEWS_WAIT_SECONDS
 from harness.mcp.spec_support import SpecChat, SpecServer, UserHome
+from harness.process.process import RunningProcess
 
 _CALL_OUTCOMES = "harness.mcp._examples.call_outcomes.call_outcomes:CallOutcomes"
+_NEWS_WAIT = "harness.mcp._examples.news_wait.news_wait:NewsWait"
 # How long the busy call holds the server's interpreter: longer than a ping's wait and the old busy wait together.
 _HELD_SECONDS = 20
 # How long the cut-off read takes: longer than a new server takes to start through the CDD launcher, so the read is
@@ -26,7 +29,7 @@ _JOIN_SECONDS = 120
 def _started(spec) -> None:
     spec.user_home = UserHome()
     spec.user_home.enter()
-    spec.server = SpecServer((_CALL_OUTCOMES,))
+    spec.server = SpecServer((_CALL_OUTCOMES, _NEWS_WAIT))
     spec.server.start()
     spec.server.daemon.servers.restart_wait_seconds = _RESTART_WAIT_SECONDS
     spec.chat = SpecChat(spec.server, Path(tempfile.mkdtemp(prefix="cdd-front-door-project-")))
@@ -131,3 +134,37 @@ with description("a read still running on the cdd server when the lane restarts"
 
     with it("should have been cut off on the old server"):
         expect(self.new_server).not_to(equal(self.old_server))
+
+
+# cdd.restart is asked of the server it replaces: that server answers it, then ends, without waiting for a call that
+# only waits for news, such as the chat bar's guidance read, which would hold the restart for its whole wait.
+with description("a chat restarting its lane's cdd server while another chat waits for news") as self:
+    with before.all:
+        _started(self)
+        self.old_server = _server_behind(self)
+        waiting_chat = SpecChat(self.server, Path(tempfile.mkdtemp(prefix="cdd-front-door-waiting-")))
+        _on_a_thread(lambda: waiting_chat.call("news-wait.news_after", version=1))
+        time.sleep(1)
+        restarting = time.monotonic()
+        self.restarted = self.chat.answer("cdd.restart")
+        self.new_server = _server_behind(self)
+        old = RunningProcess(self.old_server)
+        while old.alive and time.monotonic() - restarting < _JOIN_SECONDS:
+            time.sleep(0.2)
+        self.old_ended_after = time.monotonic() - restarting
+        self.balance = self.chat.answer("call-outcomes.balance")
+
+    with after.all:
+        _stopped(self)
+
+    with it("should answer the restart with how many tools the new server lists"):
+        expect(self.restarted["tools"]).to(be_above(0))
+
+    with it("should swap a new server in"):
+        expect(self.new_server).not_to(equal(self.old_server))
+
+    with it("should end the server it replaced without waiting for the call that waits for news"):
+        expect(self.old_ended_after).to(be_below(_NEWS_WAIT_SECONDS - 1))
+
+    with it("should answer the chat's next call from the new server"):
+        expect(self.balance).to(equal(42))
