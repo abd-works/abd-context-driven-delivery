@@ -61,11 +61,11 @@ _STORY_MAP = """\
         (S) Customer --> Browse Product Catalog
 """
 _MARKDOWN_STORY_MAP = """\
-# (E) Manage Customer Orders
+# (E) Manage Customer Orders <!-- id:ep-mngcso -->
 
-## (E) Place New Order
+## (E) Place New Order <!-- id:ep-plcnwo -->
 
-### (S) Customer --> Browse Product Catalog
+### (S) Customer --> Browse Product Catalog <!-- id:st-brwprd -->
 """
 _OTHER_STORY_MAP = """# (E) Manage Customer Returns
 
@@ -203,7 +203,7 @@ MarkdownParseError: Not a valid Markdown story map: no recognised structure foun
 _STORY_TEST = '''\
 from story_test import given, scenario, story, then, when
 
-with story("Browse Product Catalog"):
+with story("Browse Product Catalog"):  # id:st-brwprd
     with scenario("Show the products in stock"):
         with given("the catalog holds a kettle in stock"):
             pass
@@ -316,7 +316,7 @@ with description("Render"):
         story_map.write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
         story_file = folder / "orders" / "browse_product_catalog_story.test.md"
         story_file.parent.mkdir(parents=True)
-        story_file.write_text("## Story: Browse Product Catalog\n", encoding="utf-8")
+        story_file.write_text("## Story: Browse Product Catalog <!-- id:st-brwprd -->\n", encoding="utf-8")
         results = Render().render(_STORIES, format="drawio", paths=[str(story_map)], source="markdown")
         expect((results[0].unlinked, 'link="' in (folder / "story-map.drawio").read_text(encoding="utf-8"))).to(equal((UNLINKED, False)))
 
@@ -805,7 +805,7 @@ with description("Render asked for a path, in a session") as self:
             self.own = _SessionProject()
             story_file = self.own.folder / "orders" / "browse_product_catalog_story.test.md"
             story_file.parent.mkdir()
-            story_file.write_text("## Story: Browse Product Catalog\n", encoding="utf-8")
+            story_file.write_text("## Story: Browse Product Catalog <!-- id:st-brwprd -->\n", encoding="utf-8")
             self.own.action.render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown")
 
         with after.all:
@@ -827,7 +827,7 @@ with description("Render asked for a path, in a session") as self:
             story_file = folder / "orders" / "browse_product_catalog_story.test.md"
             story_file.parent.mkdir(parents=True)
             (folder / "story-map.md").write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
-            story_file.write_text("## Story: Browse Product Catalog\n", encoding="utf-8")
+            story_file.write_text("## Story: Browse Product Catalog <!-- id:st-brwprd -->\n", encoding="utf-8")
             (self.unsaved.root / "shop").mkdir()
             (self.unsaved.root / "shop" / "cart.py").write_text(_PYTHON, encoding="utf-8")
             action = Render().for_call(ToolCall({}, self.unsaved.root))

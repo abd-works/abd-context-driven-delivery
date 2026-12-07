@@ -390,13 +390,13 @@ with description("DDD's reading of aggregates written in two languages, in folde
             expect(self.carded.practice.reading.graph.edges.from_parent("isA", catalogue)).to(equal([]))
 
 
-with description("DDD's reading of a domain model beside the code of the aggregate it describes"):
+with description("DDD's reading of a domain model beside the code of the aggregate it describes, the root's card and class carrying one identity"):
     with before.all:
         self.fixture = RuleFixture(
             Ddd,
             {
-                "src/.context/domain-model.md": _SHOP_DOMAIN_MODEL,
-                "src/cart/cart.py": "@aggregate_root\nclass Cart:\n    def total(self) -> int:\n        return 1\n",
+                "src/.context/domain-model.md": _domain_model_naming_root("#### Cart <<Aggregate Root>> <<Entity>> <!-- id:cl-c4rt01 -->"),
+                "src/cart/cart.py": "@aggregate_root\nclass Cart:  # id:cl-c4rt01\n    def total(self) -> int:\n        return 1\n",
             },
         )
         self.roots = blocks_of(self.fixture, "EntityRoot")
