@@ -64,7 +64,6 @@ button{{font:inherit;cursor:pointer}}
 </div>
 </div>
 <div style="flex-grow: 1; min-width: 0; display: flex; flex-direction: column">
-<div style="padding: 6px 12px; border-bottom: 1px solid #2A2A2A; color: #9B9BA8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{{{stepLine}}}}</div>
 <div style="flex-grow: 1; min-height: 0">
 <dc-import name="GuidancePage" story="{{{{story}}}}" scenario="{{{{scenario}}}}" example="{{{{example}}}}" step="{{{{step}}}}" acted="{{{{acted}}}}" hint-size="100%,100%"></dc-import>
 </div>
