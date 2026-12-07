@@ -65,13 +65,13 @@ with description("a merged story map whose two maps each hold a story a story te
         for order, file in enumerate(["story-map.md", "story-map.drawio"], start=1):
             story = Story("Submit Order")
             story.source, story.identity = Source(file, 1, 1), "st-sbmord"
-            epic = Epic(f"Place Orders {order}", order)
+            # The markdown and the drawio of one map each hold the epic, so the story sits at one path in both.
+            epic = Epic("Place Orders", order)
             epic.stories.append(story)
             model.epics.append(epic)
         read = Story("Submit Order")
-        read.identity = "st-sbmord"
         read.scenarios = [Scenario("Happy path")]
-        model.test_scenarios.take([read], "tests/submit_order_story.test.ts")
+        model.test_scenarios.take([read], "tests/story_tests/place-orders/submit_order_story.test.ts")
         graph = Graph()
         graph.reads.open(Path(self.tmp.name))
         self.practice = graph.practices.named("stories")

@@ -11,6 +11,7 @@ from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.markdown.markdown import MarkdownText
 
 from cdd_guidance.practices.stories.model.story_recording import StoryRecording
+from cdd_guidance.practices.stories.model.story_map_files import story_path_in
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node, PracticeNodes
@@ -218,7 +219,6 @@ class MovedInGraph:
         schema; below a story of a scenarios file, after the story's path, which the file's folders under
         ``story_tests`` and the story's heading give (``story_path_in``), since the file writes none of the epics above."""
         # The story map's module imports this one.
-        from cdd_guidance.practices.stories.model.markdown.scenario_parts import story_path_in
         from cdd_guidance.practices.stories.model.story_map import Story
 
         schema, story = self._nodes.root.schema, part

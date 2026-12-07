@@ -1,11 +1,11 @@
-"""A story map's story and the story test in code that writes it are known as one by the identity both carry, not by
-the name each gives it, and a sub-epic by the scenarios file its folder holds: a story renamed in its story test still
-takes the heading a view opens it at. A scenarios file in markdown joins the map by path alone (``StorySection.names``)."""
+"""A story map's sub-epic and the scenarios file that writes it again are known as one by the identity both carry, not
+by the name each gives it, until the identity marks come out of the files. A story's scenarios file and its story test
+in code join the map by path alone (``StorySection.names``, ``same_story``)."""
 
 import tempfile
 from pathlib import Path
 
-from expects import contain, equal, expect
+from expects import equal, expect
 from mamba import after, before, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices a graph holds
@@ -14,7 +14,6 @@ from harness.graph.graph import Graph
 from cdd_guidance.practices.stories.model.fixtures.scenario_layouts import (
     MAP,
     PAY_SCENARIO,
-    PYTHON_STORY_TEST,
     SUB_EPIC_FILE,
 )
 
@@ -33,23 +32,14 @@ _SCENARIOS = (
     f"## Story: Settle Order <!-- id:{_PAY} -->\n\n{PAY_SCENARIO}\n"
     "## Story: Cancel Order <!-- id:st-0th3r1 -->\n\n#### Scenario: Cancel a paid order\n\n*Given* a paid order\n"
 )
-# The story test names Pay For Order Settle Order too, carrying its identity.
-_STORY_TEST = f'''\
-from story_test import given, scenario, story, then, when
-
-with story("Settle Order"):  # id:{_PAY}
-    with scenario("Pay with a voucher"):
-        with given("a cart"):
-            cart = Cart()
-'''
 
 
-with description("a story map whose stories its story test names otherwise, by the same identities") as self:
+with description("a story map whose sub-epic its scenarios file names otherwise, by the same identity") as self:
     with before.all:
         self.folder = tempfile.TemporaryDirectory()
         root = Path(self.folder.name)
         (root / ".git").mkdir()
-        for name, text in {MAP: _MAP, SUB_EPIC_FILE: _SCENARIOS, PYTHON_STORY_TEST: _STORY_TEST}.items():
+        for name, text in {MAP: _MAP, SUB_EPIC_FILE: _SCENARIOS}.items():
             (root / name).parent.mkdir(parents=True, exist_ok=True)
             (root / name).write_text(text, encoding="utf-8")
         graph = Graph()
@@ -64,9 +54,6 @@ with description("a story map whose stories its story test names otherwise, by t
 
     def headings(self, node_type, identity):
         return [(place.file, place.line) for place in self.reading.headings_of(self.node(node_type, identity))]
-
-    with it("should keep the story call the story test writes Pay For Order with, named Settle Order"):
-        expect(self.headings("Story", _PAY)).to(contain((PYTHON_STORY_TEST, 3)))
 
     with it("should keep the Sub-epic heading the scenarios file writes Pay under, named Paying"):
         expect(self.headings("SubEpic", _SUB_EPIC)).to(equal([(SUB_EPIC_FILE, 1)]))

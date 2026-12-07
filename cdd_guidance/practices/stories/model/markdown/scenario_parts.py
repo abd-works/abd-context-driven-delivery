@@ -5,7 +5,6 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from pathlib import PurePosixPath
 from typing import Dict, List, Optional
 
 from harness.annotations.name import Name
@@ -16,10 +15,10 @@ from cdd_guidance.practices.stories.model.markdown.links import LINK
 from cdd_guidance.practices.stories.model.markdown.markup import TABLE_LINE, strip_markup
 from cdd_guidance.practices.stories.model.markdown.read_lines import HeadingLine, ReadLine
 from cdd_guidance.practices.stories.model.story_map import Background, Scenario, Step, Story
+from cdd_guidance.practices.stories.model.story_map_files import story_path_in
 
 
 # The folder every scenarios file sits under, in the folders of the epic and sub-epic that hold its story.
-_STORY_TESTS = "story_tests"
 
 
 @dataclass(frozen=True)
@@ -83,21 +82,6 @@ class StorySection:
     def path(self) -> str:
         """The path of the story this section holds (``story_path_in``)."""
         return story_path_in(self.file, self.name)
-
-
-def story_path_in(file: str, name: str) -> str:
-    """The path of the story called name in the scenarios file file: the folders file sits in under ``story_tests``,
-    the epic and sub-epic that hold the story, then the kebab case of name; empty for a file outside ``story_tests``,
-    whose folders name no epic. A last folder named as the story is the story's own folder, as the acceptance tests
-    fidelity declares it (``{epic}/{sub-epic}/{story}/{story_snake}_story.test.md``), and no epic."""
-    folders = PurePosixPath(file.replace("\\", "/")).parent.parts
-    if _STORY_TESTS not in folders:
-        return ""
-    under = list(folders[len(folders) - folders[::-1].index(_STORY_TESTS):])
-    own = Name(name.strip()).kebab
-    if under and under[-1] == own:
-        under.pop()
-    return "/".join([*under, own])
 
 
 class RealizationFence:

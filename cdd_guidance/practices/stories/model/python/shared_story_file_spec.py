@@ -67,13 +67,18 @@ _MAP = """\
 """
 
 
+_SHARED_FILE = "story_tests/move-work-forward/maintain-tickets/edit-ticket-text.story.shared.py"
+
+
 def _project() -> tempfile.TemporaryDirectory:
-    """A folder holding the shared story file, its examples module, and its story map."""
+    """A folder holding the shared story file, in the folder of its sub-epic under story_tests, which joins its story to
+    the map's by path, its examples module, and its story map."""
     folder = tempfile.TemporaryDirectory()
     root = Path(folder.name)
     (root / "shop").mkdir()
     (root / "shop" / "shop_examples.py").write_text(_EXAMPLES, encoding="utf-8")
-    (root / "shop" / "edit-ticket-text.story.shared.py").write_text(_SHARED, encoding="utf-8")
+    (root / _SHARED_FILE).parent.mkdir(parents=True)
+    (root / _SHARED_FILE).write_text(_SHARED, encoding="utf-8")
     (root / "story-map.md").write_text(_MAP, encoding="utf-8")
     return folder
 
@@ -126,7 +131,7 @@ with description("a Python shared story file"):
             # A render draws the story map the knowledge graph of the session its practice works in holds.
             practice = PRACTICE_CATALOGUE.create("stories", fidelity="scenarios")
             practice.work_in(Sessions(root).named("main").practice("stories"))
-            paths = [str(root / "shop" / "edit-ticket-text.story.shared.py"), str(root / "story-map.md")]
+            paths = [str(root / _SHARED_FILE), str(root / "story-map.md")]
             # The render answers a scenarios file for each story; the examples read them one after another.
             self.markdown = "\n".join(practice.fidelities.current.render_files("markdown", paths, "python").content.values())
             folder.cleanup()

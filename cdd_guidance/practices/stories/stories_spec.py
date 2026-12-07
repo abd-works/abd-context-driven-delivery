@@ -104,7 +104,7 @@ with description("Stories"):
                 story_map = self.root / Stories(fidelity="story_map").fidelities.current.outputs["markdown"]
                 story_map.parent.mkdir(parents=True)
                 story_map.write_text("# (E) Move Work On Board\n\n## (E) Display Board\n\n### (S) Person --> Open Board <!-- id:st-opnbrd -->\n", encoding="utf-8")
-                story_test = self.root / "move-work-on-board" / "display-board" / "open-board" / "open_board_story.test.py"
+                story_test = self.root / "story_tests" / "move-work-on-board" / "display-board" / "open-board" / "open_board_story.test.py"
                 story_test.parent.mkdir(parents=True)
                 story_test.write_text('with story("Open Board"):  # id:st-opnbrd\n    with scenario("Open it"):\n        with given("a board"):\n            pass\n', encoding="utf-8")
                 self.model = Stories().story_files(self.root).story_map_of([story_test])

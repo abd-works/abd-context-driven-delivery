@@ -6,6 +6,7 @@ A nested epic is an epic whose parent is an epic. Each node keeps its fields in 
 from __future__ import annotations
 
 import os
+import re
 from dataclasses import dataclass
 from pathlib import Path
 from abc import ABC, abstractmethod
@@ -25,6 +26,7 @@ from harness.installation.data_class import SourceFile, attribute_data, data_fie
 from harness.mcp.mcp_annotations import mcp
 
 from cdd_guidance.practices.source_code import CallGraph
+from cdd_guidance.practices.stories.model.story_map_files import story_path_in
 from cdd_guidance.practices.stories.model.term_links import term_targets
 from cdd_guidance.practices.source_code import CodeBody, WrittenBlock
 
@@ -82,6 +84,10 @@ def _as_part_class(part: "StoryNode", part_class: type) -> "StoryNode":
 def _as_own_class(part: "StoryNode", part_class: type) -> "StoryNode":
     """part cloned as the class it has: a clone keeps each part's own class."""
     return part.clone()
+
+
+# The row placeholder an outline's name may end with, in markdown or in code: ``: ${example}``, ``: ${row.example}``.
+_ROW_PLACEHOLDER = re.compile(r":?\s*\$\{[^}]*\}\s*$")
 
 
 @dataclass(frozen=True)
@@ -1859,10 +1865,10 @@ class StoryTestScenarios:  # id:cl-nvhu6l
     takes its scenarios. A Story the map does not have takes nothing.
 
     Markdown and code that write the same story write the same scenarios, so they merge, whatever file the markdown is:
-    the map's markdown gives each scenario and its steps, and a story test's scenario carrying its identity gives that
+    the map's markdown gives each scenario and its steps, and a story test's scenario of the same name gives that
     scenario's steps their bodies and, where the markdown writes none, their realizations, and the examples it uses; a
     scenario only the code writes is added after the story's own. No scenario the markdown writes is lost to the code. A
-    scenario the map only lists, with no steps, is the code's scenario carrying its identity."""
+    scenario the map only lists, with no steps, is the code's scenario of its name."""
 
     def __init__(self, story_map: "StoryMap") -> None:
         self._story_map = story_map
@@ -1888,7 +1894,7 @@ class StoryTestScenarios:  # id:cl-nvhu6l
 
     def _merged(self, held: List["Scenario"], read: List["Scenario"], file: str) -> List["Scenario"]:
         """held, a story's scenarios, with each of read, a story test's, merged into the one the map's markdown writes
-        carrying its identity, put in the place of one that writes no steps, or added after them. Two story files in code that
+        of its name (``_same_scenario``), put in the place of one that writes no steps, or added after them. Two story files in code that
         write one scenario, such as a shared story and its screen spec, each keep their own."""
         for scenario in read:
             index = next((at for at, own in enumerate(held) if _written_in_markdown(own) and _same_scenario(own, scenario)), None)
@@ -1901,14 +1907,14 @@ class StoryTestScenarios:  # id:cl-nvhu6l
         return held
 
     def _same_stories(self, stories: List["Story"], file: str) -> List[tuple]:
-        """Each read story beside each Story of the map it writes (``same_story``), never by its name; its scenarios
-        placed in file at the lines they were read from."""
+        """Each read story beside each Story of the map at its path (``same_story``); its scenarios placed in file at
+        the lines they were read from."""
         for read in stories:
             for scenario in read.scenarios:
                 read_at = scenario.source or source_at(file)
                 scenario.source = source_at(file, read_at.start_line, read_at.end_line)
         held = self._story_map.descendants.stories()
-        return [(read, story) for read in stories for story in held if same_story(story, read)]
+        return [(read, story) for read in stories for story in held if same_story(story, read, file)]
 
 
 def _written_in_markdown(scenario: "Scenario") -> bool:
@@ -1916,21 +1922,25 @@ def _written_in_markdown(scenario: "Scenario") -> bool:
     return scenario.source is not None and Path(scenario.source.file or "").suffix.lower() in MARKDOWN_SUFFIXES
 
 
-def same_story(own: "Story", written_again: "Story") -> bool:
-    """Whether written_again, a story read from another file, writes own again: both carry one identity, whatever each
-    is named; or, where either carries none, as a shared story file writes its story only as a name in each scenario's
-    decorator, one of its scenarios carries the identity of one of own's. Its name never joins it to own."""
-    if own.identity and written_again.identity:
-        return own.identity == written_again.identity
-    held = {scenario.identity for scenario in own.scenarios if scenario.identity}
-    return any(scenario.identity in held for scenario in written_again.scenarios)
+def same_story(own: "Story", written_again: "Story", file: str) -> bool:
+    """Whether written_again, a story read from the story file in code file, writes own again: it is at own's path,
+    which the file's folders under ``story_tests`` and the story's name give (``story_path_in``), since the file writes
+    none of the epics above it. A story file outside ``story_tests`` names no path, and writes no story of the map."""
+    path = story_path_in(file, written_again.name)
+    return bool(path) and path == own.path_by(None)
 
 
 def _same_scenario(own: "Scenario", written_again: "Scenario") -> bool:
-    """Whether written_again, a story test's scenario, writes own again: it carries own's identity, whatever either is
-    named. A story test's scenario carrying no identity, or another, is a scenario of its own; its name never joins it to
-    the map's."""
-    return bool(own.identity) and own.identity == written_again.identity
+    """Whether written_again, a story test's scenario, writes own again: it has own's name under the same story, its
+    local name in the story's path (``Node.local_name``), however either writes its words' case, and an outline's
+    name without the row placeholder either writes after it (``: ${example}``)."""
+    return _scenario_name(own.name) == _scenario_name(written_again.name)
+
+
+def _scenario_name(written: str) -> str:
+    """The kebab name of a scenario written as written, with the row placeholder an outline's name may end with left
+    out: ``Port the number: ${example}`` is ``port-the-number``."""
+    return Name(_ROW_PLACEHOLDER.sub("", written)).kebab
 
 
 def _renumber(nodes: List[StoryNode]) -> None:

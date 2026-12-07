@@ -96,11 +96,35 @@ Each card is a part that can be finished, tested and shipped by itself.
 
 ## Progress (2026-12-07)
 
-- **Card 3 done (4cb9e514c, 46c3491f8):** a story map edit finds every part by path (`read_path`), never by identity
+- **Card 2 done (4cb9e514c, 46c3491f8):** a story map edit finds every part by path (`read_path`), never by identity
   mark; a scenarios file joins the map's story by path alone (a story's own folder not counted); a rename of an epic,
   sub-epic or story moves its `story_tests` folder and renames the file named for it, and the graph reads again only
   the moved files. Stories and graph unit specs: 2517 pass. Shipped to dev with `cdd.restart`.
-- **Still to do:** links hold paths and moves rewrite them (card 4); strip the identity marks and delete
-  `give_identities`, `UnsavedIdentities` and KeptDocument's drop-by-mark (card 5); the code formats (Python,
+- **Still to do:** links hold paths and moves rewrite them (card 3); strip the identity marks and delete
+  `give_identities`, `UnsavedIdentities` and KeptDocument's drop-by-mark (card 4); the code formats (Python,
   TypeScript, JavaScript story tests) still join the map by identity comment (`same_story`).
 - The node-edit model, base node to specific nodes, is drawn at `harness/graph/.context/node-edit-model.drawio`.
+
+## Card 3: every reference to a story node from another file
+
+| Reference | Where it is kept | How it resolves now | What it becomes |
+|---|---|---|---|
+| Story test in code (Python, TypeScript, JavaScript) joined to the map | the `# id:` / `// id:` comment on each `story(...)`, `scenario(...)`, `test.describe` line: 845 comments in 100 files under `story_tests/` | `same_story` / `_same_scenario` in `story_map.py` (`StoryTestScenarios`), by identity | by path: the file's folders under `story_tests` give the epic and sub-epic, as for a scenarios file; a scenario by its kebab name under its story |
+| UX screen link to a story, scenario or step | `ux.json` links, `[key](file#heading)`, or `[key](#identity)` for a node no heading holds; a step by its identity or its scenario plus `>N` place (`StoryLink`, `slice_links.py`) | heading first, identity for the rest (`StoryLink.found_in`) | `[key](#path)`, the node's full path; a step `.../step-2` |
+| Test result of a step | the test runs record, each entry keeping the step's identity once reviewed (`test_runs.py`) | `node_with_identity` | the step's path |
+| Design canvas row anchor | `id:` text ending each story explorer row (`render.answer_board_comment`) | identity on the graph | the row's path |
+| Whiteboard and design canvas positions | `canvas.json` of a published version | by identity | by path |
+
+A reference whose path nobody holds is reported with its file and line. A rename or move through a tool rewrites every
+reference the graph's edges name, in the same change.
+
+**Story tests in code, 2026-12-07:** they join the map by path (`same_story`, `story_path_in`), and a scenario by its
+kebab name with an outline's `: ${...}` placeholder left out. Stories, UX and graph unit specs: 3295 pass. This
+repository's own story tests are not all where their path says: the shared tier files (`*.story.shared.py`) hold
+the stories of several sub-epics in one file, many stories have moved on the map since their tests were written, and
+some describes add a mark to the story's name (`…, on this repository's real story map`). Those need either a path
+comment on the story's line (`# path:<slash path>`) or the files moved and split to their stories' folders: the
+person's call.
+
+Order: story tests in code first (the bulk, and this repository's own), then UX links, then test results, then canvas
+anchors and positions.

@@ -190,3 +190,18 @@ class StoryMapFiles:
 
     def _is_project(self, folder: Path) -> bool:
         return any((folder / mark).exists() for mark in _PROJECT_MARKS)
+
+
+def story_path_in(file: str, name: str) -> str:
+    """The path of the story called name in the story file file, a scenarios file or a story test in code: the folders
+    file sits in under ``story_tests``, the epic and sub-epic that hold the story, then the kebab case of name; empty
+    for a file outside ``story_tests``, whose folders name no epic. A last folder named as the story is the story's own folder, as the acceptance tests
+    fidelity declares it (``{epic}/{sub-epic}/{story}/{story_snake}_story.test.md``), and no epic."""
+    folders = PurePosixPath(file.replace("\\", "/")).parent.parts
+    if STORY_TESTS_FOLDER not in folders:
+        return ""
+    under = list(folders[len(folders) - folders[::-1].index(STORY_TESTS_FOLDER):])
+    own = Name(name.strip()).kebab
+    if under and under[-1] == own:
+        under.pop()
+    return "/".join([*under, own])

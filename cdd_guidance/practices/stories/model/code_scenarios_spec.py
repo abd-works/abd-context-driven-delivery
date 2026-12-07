@@ -76,8 +76,8 @@ with description("the stories a graph reads at acceptance tests"):
         files = {
             "story-map.md": _MAP,
             "story_tests/check-out/pay/pay_story.test.md": _MARKDOWN_TEST,
-            "pay.story.shared.py": _SHARED,
-            "pay.story.ui.spec.ts": _SCREEN_SPEC,
+            "story_tests/check-out/pay/pay.story.shared.py": _SHARED,
+            "story_tests/check-out/pay/pay.story.ui.spec.ts": _SCREEN_SPEC,
         }
         for name, text in files.items():
             (root / name).parent.mkdir(parents=True, exist_ok=True)
