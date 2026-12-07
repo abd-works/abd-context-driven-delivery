@@ -11,7 +11,7 @@ The panes of the GuidancePage: every CDD UI is a pane under the guidance panel, 
 The panes of one project, in their order from left to right, and the one that is the parent. It is kept in the project's CDD folder, so the page opens as the person left it, and tells the open Session at every change, so every page waiting on the Session's version draws the new layout.
 
 - **Laying Out the Panes.** The PaneLayout holds every pane in order; a pane moved, resized or stacked changes its place in it.
-- **Following the Practices.** Turning a practice on turns on the panes that show it, and turning it off turns them off, except a pane turned on by hand and a pane that shows every practice.
+- **Turning On Their Practice.** Turning a pane on turns on the practice it shows: the Story UI and the Story Explorer turn Stories on; a pane that shows every practice turns none on.
 - **Driving From the Parent.** At most one pane is the parent; Sync all makes every pane on follow it.
 
 + PaneLayout(project: Path, session: Session)
@@ -23,8 +23,6 @@ The panes of one project, in their order from left to right, and the one that is
 ----
 + load(project: Path, session: Session): PaneLayout
 	// an MCP tool, pane-layout.load; a project with no layout yet opens every pane, side by side, in equal shares
-+ show_practice(practice: str, is_on: bool): PaneLayout
-	// called by PracticeSessionOutput.enable
 + sync_all(): PaneLayout
 	// an MCP tool, pane-layout.sync_all
 + changed(): None
@@ -49,13 +47,14 @@ One UI as a pane of the page: its kind, its title, the app that houses it, wheth
 + title: str
 + app: str
 + practices: list[str]
-	// empty for a pane that shows every practice: the board, the File Explorer, the Content Viewer
+	// empty for a pane that shows every practice: the board, the File Explorer, the Content Viewer, the Knowledge Graph app
 
 // Showing the Pane
 + is_on: bool
 + is_on_by_hand: bool
 + turn_on(is_on: bool): Pane
-	// an MCP tool, pane.turn_on
+	// an MCP tool, pane.turn_on; turning on a pane that shows a practice enables that practice and turns it on
+	-> PracticeSessionOutput.enable
 
 // Placing the Pane
 + width: float

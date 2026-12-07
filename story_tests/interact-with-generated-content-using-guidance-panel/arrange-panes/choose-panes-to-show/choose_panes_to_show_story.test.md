@@ -68,44 +68,29 @@ The panel turns each pane on or off, by hand or with the practices it shows, and
 *And* the board and the Knowledge Graph app share the row <!-- id:st-hxfqi4 -->
 
 
-## Story: Show Panes Of Selected Practices <!-- id:st-28bel5 -->
+## Story: Turn On Practice With Its Pane <!-- id:st-28bel5 -->
 
 
-#### Scenario Outline: Turn on the panes that show a practice <!-- id:sc-vun5ms -->
+#### Scenario Outline: Turn on Stories with a pane that shows it <!-- id:sc-vun5ms -->
 
-*Given* the session saved ${practice} disabled, and the [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [every pane off](#ex-fdnx2p) has every pane off <!-- id:st-77sbb8 -->
-*When* the Person enables ${practice} in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) <!-- id:st-go1i1m -->
-*Then* ${panes on} turn on <!-- id:st-lpsq44 -->
-*And* their switches show ${practice}'s colour <!-- id:st-sfanz6 -->
+*Given* the session saved Stories disabled, and the [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [every pane off](#ex-fdnx2p) has every pane off <!-- id:st-77sbb8 -->
+*When* the Person turns ${pane} on in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) <!-- id:st-go1i1m -->
+*Then* ${pane} shows <!-- id:st-lpsq44 -->
+*And* ${practice} is enabled and on in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) <!-- id:st-sfanz6 -->
 
 ##### Examples
 
-| [practice](../../../../space/session/practices/.context/practices-model.md#practicesessionoutput) | panes on |
+| pane | [practice](../../../../space/session/practices/.context/practices-model.md#practicesessionoutput) |
 | --- | --- |
-| Stories | the Story UI and the Story Explorer | <!-- id:ex-4bqy8k -->
-| UX | the Story Explorer | <!-- id:ex-v2qti4 -->
-| Clean Engineering | the Knowledge Graph app | <!-- id:ex-r14erz -->
-| DDD | the Knowledge Graph app | <!-- id:ex-tjgeje -->
+| the Story UI | Stories | <!-- id:ex-4bqy8k -->
+| the Story Explorer | Stories | <!-- id:ex-v2qti4 -->
 
-#### Scenario: Keep a pane another practice still shows <!-- id:sc-ximv5n -->
+#### Scenario: Turn on no practice with a pane that shows every practice <!-- id:sc-nfgyvs -->
 
-*Given* the session saved Clean Engineering and DDD both enabled, and the [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [board and graph](#ex-4n8l3y) has the Knowledge Graph app on <!-- id:st-ziq4oy -->
-*When* the Person disables DDD <!-- id:st-xoald7 -->
-*Then* the Knowledge Graph app stays on, as Clean Engineering still shows in it <!-- id:st-sx72zx -->
-
-
-#### Scenario: Keep a pane the person turned on by hand <!-- id:sc-dczqot -->
-
-*Given* the session saved Stories disabled, and the [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [Story UI on by hand](#ex-dk4vc3) has the Story UI the Person turned on with its switch <!-- id:st-srh9ta -->
-*When* the Person enables Stories and then disables it again <!-- id:st-x5bltm -->
-*Then* the Story UI stays on <!-- id:st-93trls -->
-
-
-#### Scenario: Leave the panes that show every practice alone <!-- id:sc-nfgyvs -->
-
-*Given* the [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [three panes on](#ex-ox8aq1) has the board on and the File Explorer off <!-- id:st-b5kgm2 -->
-*When* the Person disables Stories <!-- id:st-sgwfgr -->
-*Then* the board stays on and the File Explorer stays off <!-- id:st-ckjoog -->
+*Given* the session saved Stories disabled, and the [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [every pane off](#ex-fdnx2p) has every pane off <!-- id:st-b5kgm2 -->
+*When* the Person turns the File Explorer on <!-- id:st-sgwfgr -->
+*Then* the File Explorer shows <!-- id:st-ckjoog -->
+*But* Stories stays disabled <!-- id:st-xoald7 -->
 
 
 ## Story: Notify Panes Of Change <!-- id:st-93pub5 -->

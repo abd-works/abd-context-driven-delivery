@@ -552,7 +552,7 @@ section: body
 - *Reorder Panes*
 - *Stack Panes*
 - *Toggle Pane On Or Off*
-- *Show Panes Of Selected Practices*
+- *Turn On Practice With Its Pane*
 - *Notify Panes Of Change*
 - *Filter Other Practice Node Children To Items Linked To Parent UI Selected Node*
 - *Refactor File Explorer To Be Independent And Synchronized*

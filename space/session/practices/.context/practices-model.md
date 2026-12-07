@@ -33,8 +33,7 @@ What one practice has in one session: the session's one instance of the practice
 + of_fidelity(fidelity: FidelityGuidance): FidelitySessionOutput
 + change(change: Callable[[PracticeFields], object], said: str): None
 + enable(is_enabled: bool): PracticeSessionOutput
-	-> PaneLayout.show_practice
-	// turning a practice on or off turns on or off the panes that show it, but never a pane the person turned on by hand or one that shows every practice
+	// called by Pane.turn_on when the pane turned on shows this practice
 + choose_root(path: str): PracticeSessionOutput
 + root_named(path: str): Path
 	// an empty path, a path to a file, and a folder outside the project raise OutputRootRefused; a folder that is not there yet is a root the practice writes into

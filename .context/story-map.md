@@ -1924,9 +1924,9 @@ Requested (2026-12-07): "the panel needs the ability to toggle any other window 
 
 The panel lists every pane; turning one on shows it in the row below, and turning it off takes it out.
 
-#### (S) Person --> Show Panes Of Selected Practices <!-- id:st-28bel5 -->
+#### (S) Person --> Turn On Practice With Its Pane <!-- id:st-28bel5 -->
 
-Turning a practice on in the panel turns on the panes that show it where one does: Stories the Story UI and the Story Explorer, UX the Story Explorer, Clean Engineering and DDD the Knowledge Graph app; turning it off turns them off unless another practice still on shows them. The board, the File Explorer and the Content Viewer show every practice and are turned on and off only by hand.
+Turning a pane on turns on the practice it shows: the Story UI and the Story Explorer turn Stories on (2026-12-07, "if you activate Story UI or Story Explorer then the Stories practice also turns on"). The board, the File Explorer, the Content Viewer and the Knowledge Graph app show every practice and turn none on.
 
 #### (S:system) Guidance Panel --> Notify Panes Of Change <!-- id:st-93pub5 -->
 

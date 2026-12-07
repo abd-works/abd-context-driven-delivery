@@ -150,17 +150,12 @@ const PLAYS = {
     act: s => ({ panes: set(set(s.panes, 'content', { stackedOn: null }), 'files', { width: 0.2 }) }) },
   'Turn a pane on from the panel': { act: s => ({ panes: order(set(s.panes, 'files', { on: true, byHand: true }), ['board', 'story-ui', 'kg', 'files']) }) },
   'Turn a pane off from its title': { act: s => ({ panes: set(s.panes, 'story-ui', { on: false }) }) },
-  'Turn on the panes that show a practice': {
-    given: s => ({ panes: only(s.panes, []), practices: { Stories: false, UX: false, 'Clean Engineering': false, DDD: false, BDD: false } }),
-    act: s => ({ practices: Object.assign({}, s.practices, { Stories: true }), panes: set(set(s.panes, 'story-ui', { on: true }), 'explorer', { on: true }) }) },
-  'Keep a pane another practice still shows': {
-    given: s => ({ practices: Object.assign({}, s.practices, { 'Clean Engineering': true, DDD: true }) }),
-    act: s => ({ practices: Object.assign({}, s.practices, { DDD: false }) }) },
-  'Keep a pane the person turned on by hand': {
-    given: s => ({ practices: Object.assign({}, s.practices, { Stories: false }), panes: set(s.panes, 'story-ui', { on: true, byHand: true }) }),
-    act: s => ({ practices: Object.assign({}, s.practices, { Stories: false }) }) },
-  'Leave the panes that show every practice alone': {
-    act: s => ({ practices: Object.assign({}, s.practices, { Stories: false }), panes: set(s.panes, 'story-ui', { on: false }) }) },
+  'Turn on Stories with a pane that shows it': {
+    given: s => ({ panes: only(s.panes, []), practices: Object.assign({}, s.practices, { Stories: false }) }),
+    act: s => ({ practices: Object.assign({}, s.practices, { Stories: true }), practiceOn: Object.assign({}, s.practiceOn, { Stories: true }), panes: set(s.panes, 'story-ui', { on: true }) }) },
+  'Turn on no practice with a pane that shows every practice': {
+    given: s => ({ panes: only(s.panes, []), practices: Object.assign({}, s.practices, { Stories: false }) }),
+    act: s => ({ panes: set(s.panes, 'files', { on: true }) }) },
   'Tell every pane when the guidance changes': {
     given: s => ({ stage: 'Discovery', panes: only(s.panes, ['board', 'kg']), version: 41 }),
     act: s => ({ stage: 'Specification', version: 42, told: true }) },
@@ -203,10 +198,10 @@ class Component extends DCLogic {
       panes: [
         { kind: 'board', title: 'Board', app: 'kanban app · every practice', practices: [], on: true, byHand: false, width: 0.4, stackedOn: null, parent: false, synced: false, changed: 0 },
         { kind: 'story-ui', title: 'Story UI', app: 'story ui app · Stories', practices: ['Stories'], on: true, byHand: false, width: 0.3, stackedOn: null, parent: false, synced: true, changed: 0 },
-        { kind: 'kg', title: 'Knowledge Graph', app: 'kg app · Clean Engineering, DDD', practices: ['Clean Engineering', 'DDD'], on: true, byHand: false, width: 0.3, stackedOn: null, parent: true, synced: false, changed: 0 },
+        { kind: 'kg', title: 'Knowledge Graph', app: 'kg app · every practice', practices: [], on: true, byHand: false, width: 0.3, stackedOn: null, parent: true, synced: false, changed: 0 },
         { kind: 'files', title: 'File Explorer', app: 'files app · every practice', practices: [], on: false, byHand: false, width: 0.2, stackedOn: null, parent: false, synced: false, changed: 0 },
         { kind: 'content', title: 'Content Viewer', app: 'files app · every practice', practices: [], on: false, byHand: false, width: 0.2, stackedOn: null, parent: false, synced: false, changed: 0 },
-        { kind: 'explorer', title: 'Story Explorer', app: 'story explorer · Stories, UX', practices: ['Stories', 'UX'], on: false, byHand: false, width: 0.3, stackedOn: null, parent: false, synced: true, changed: 0 },
+        { kind: 'explorer', title: 'Story Explorer', app: 'story explorer · Stories', practices: ['Stories'], on: false, byHand: false, width: 0.3, stackedOn: null, parent: false, synced: true, changed: 0 },
       ],
     };
   }
@@ -252,19 +247,19 @@ class Component extends DCLogic {
     });
     const order = panes.filter(p => p.kind !== kind);
     const moved = panes.find(p => p.kind === kind);
-    this.changed({ panes: turningOn ? [...order, moved] : panes }, pane.title + (turningOn ? ' on' : ' off'));
+    // Pane.turn_on: turning on a pane that shows a practice enables that practice and turns it on
+    const next = { panes: turningOn ? [...order, moved] : panes };
+    if (turningOn) pane.practices.forEach(name => {
+      next.practices = { ...(next.practices || this.state.practices), [name]: true };
+      next.practiceOn = { ...(next.practiceOn || this.state.practiceOn), [name]: true };
+    });
+    this.changed(next, pane.title + (turningOn ? ' on' : ' off') + (turningOn && pane.practices.length ? ', ' + pane.practices.join(', ') + ' on' : ''));
   }
-  // PaneLayout.show_practice: a practice turns on or off the panes that show it,
-  // never a pane turned on by hand, nor one that shows every practice
+  // PracticeSessionOutput.enable: enables or disables a practice; the panes stay as they are
   togglePractice(name) {
     const practices = { ...this.state.practices, [name]: !this.state.practices[name] };
-    const panes = this.state.panes.map(p => {
-      if (!p.practices.length || p.byHand) return p;
-      const on = p.practices.some(n => practices[n]);
-      return on === p.on ? p : { ...p, on, stackedOn: on ? p.stackedOn : null, parent: on ? p.parent : false };
-    });
     const practiceOn = { ...this.state.practiceOn, [name]: true };
-    this.changed({ practices, practiceOn, panes }, name + (practices[name] ? ' enabled' : ' disabled'));
+    this.changed({ practices, practiceOn }, name + (practices[name] ? ' enabled' : ' disabled'));
   }
   // an enabled practice is turned on or off by a click; a disabled one ignores it
   flipPractice(name) {
@@ -395,7 +390,7 @@ class Component extends DCLogic {
       })),
       toggles: s.panes.map(p => ({
         title: p.title, mark: p.on ? '◉' : '○', toggle: () => this.turn(p.kind),
-        hand: p.byHand && p.on ? ' · by hand' : p.practices.length ? '' : ' · every practice',
+        hand: p.practices.length ? '' : ' · every practice',
         handStyle: 'color: #6B6B78; font-weight: 400;',
         style: chip + 'background: ' + (p.on ? '#1B1B20' : 'transparent') + '; border: 1px solid ' + paneColor(p) + '; color: ' + (p.on ? '#E8E8ED' : '#6B6B78') + ';',
       })),
