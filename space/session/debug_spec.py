@@ -46,6 +46,13 @@ with description("a session's debug instructions, which the chat bar's debug but
     with it("should suggest a fix in the debug report and in the issue"):
         expect(self.prompt).to(contain("Suggested fix"))
 
+    with context("with the failures it found"):
+        with it("should group them into themes, each one cause with one fix that removes it"):
+            expect([part in self.prompt for part in ("## Theme", "What happens", "The fix", "Failures this removes")]).to(equal([True] * 4))
+
+        with it("should list every failure found with the theme it belongs to"):
+            expect(self.prompt).to(contain("Every failure found"))
+
     with it("should give the defect a status of raised, resolved or to come later"):
         expect([status in self.prompt for status in ("raised", "resolved", "to come later")]).to(equal([True, True, True]))
 
