@@ -59,7 +59,7 @@ section: body
 - *Sketch Rough Draft*
 - *Iterate One Slice At A Time*
 - *Record Context Decision*
-- *Generate Fidelity Artifact*
+- *enG*
 - *Render Artifact Into Another Format*
 - *Generate From Previous Fidelity*
 - *Generate Several Practices In One Command*
@@ -170,7 +170,7 @@ section: body
 - *Keep A Published Version As A Release*
 - *Start Numbering Again From A Release*
 - *Find A Release's Canvas Folder*
-- *Load Working Copy Into Graph*
+- *Load Graph For Repo*
 - *Reuse Saved Graph*
 - *Rebuild Graph After Source Or Rule Changes*
 - *Force Graph Reload*
@@ -609,10 +609,10 @@ section: body
 - *Edit Clean Engineering Graph*
 - *Edit BDD Graph*
 - *Fill Scaffold Nodes With AI*
-- *Generate Typescript Components From Nodes*
 - *Keep Every Change To Session Record*
-- *Generate Code From Nodes*
 - *Generate Documents From Nodes*
+- *Generate Typescript Components From Nodes*
+- *Generate Code From Nodes*
 
 ### Increment 4: Simplify And Consolidate Guideline Logic And Structure <!-- id:in-i89e6a -->
 

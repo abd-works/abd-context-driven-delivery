@@ -710,6 +710,8 @@ Observed (checked 2026-11-10; commit 23e3d037e): `GraphClient extends GraphClien
 
 Intended (`.sessions/_backlog/fully-integrated-app-flow.md` "view story map / ux design canvas for a session", requested on 2026-11-06): the board opens the browser story explorer on the ticket's story map, framed by its design canvas screens.
 
+# (E) Customize Board <!-- id:ep-2oi2yp -->
+
 # (E) Move Work Forward From Chat Bar <!-- id:ep-5nojoi -->
 
 The Chat Bar is the line above the chat prompt for the one session the chat works in, so where the board says ticket it says session (CDR `harness/chat-ui/.context/cdr/0001-stage-strip-band.md`). Its scenarios are under `story_tests/move-work-forward-from-chat-bar/`; the mod's plugin tests (`claude plugin test`) sit beside the code they test in `harness/chat-ui/pane/hooks/`. The stubbed story tests that played the scenarios were removed in 8c56ab052.
@@ -1105,208 +1107,6 @@ Intended (`.sessions/_backlog/guard-work-and-recover-fast.md` "Banned word check
 
 Intended (`.sessions/_backlog/guard-work-and-recover-fast.md` "Branch guard"): a warning shows before a commit when the branch does not match the active ticket's session.
 
-# (E) Queue Prompts For Later <!-- id:ep-k471kd -->
-
-The prompt queue is its own Claude Code mod, `prompt-queue`, not part of the CDD chat bar: it sits above the chat bar, at rest only a stack image with the count drawn on it (the person, 2026-11-16: "this shouldnt be part of the cdd chat bar / it should be above it with some separation / a separate mod from chat ui"). Sources: the brief that started the simple-queue chat on 2026-11-16 (stack above the prompt, a `+` button, Ctrl+Enter, reordering, a sub-agent mode, sending on `turn.complete` ahead of Claude's own queue, a `/queue` command) and the person's directions in that chat. The mod is `tools/prompt_queue/hooks/`, published by the installer, with its `claude plugin test` specs in `register.test.tsx`. Evidence words as on the chat bar epics: **Observed** seen working in the desktop chat, **Built** in code and plugin tests but not seen, **Intended** asked for and not done.
-
-Grouped on 2026-11-17 into four sub-epics, as the epic had grown to sixteen children: Build Prompt Queue (the person puts work on the queue and shapes it), Work Through Prompt Queue (play, pause and the agent take the work in order), Nest Prompt Steps In Queue (each card's steps), and Share Queue Among Robots (sub-agent mode). The story names stay as they were. On 2026-11-24 a fifth, Keep Queue Files Safe, took the two stories exploratory testing added to Build Prompt Queue about the queue's file. Later on 2026-11-24 a sixth, Track Working Prompt From Chat, took the stories of Nest Prompt Steps In Queue about the prompt being worked following the chat, as that sub-epic had grown to eleven stories.
-
-## (E) [Build Prompt Queue](../story_tests/queue-prompts-for-later/build-prompt-queue/build_prompt_queue_story.test.md) <!-- id:ep-pnf01f -->
-
-The person puts work on the chat's queue and shapes it before it runs: queues a draft as it is, has the model place a draft or the conversation into the plan, keeps a draft's images with it, and opens, edits, reorders and removes the cards. Every change goes through the cdd server's `prompt-queue.*` tools (`tools/prompt_queue/prompt_queue.py`), and the mod draws the queue the server answers (`tools/prompt_queue/hooks/queue/prompt-queue.ts`).
-
-### (S) Person --> [Queue Draft Prompt](../story_tests/queue-prompts-for-later/build-prompt-queue/build_prompt_queue_story.test.md#story-queue-draft-prompt) <!-- id:st-f12rng -->
-
-Observed (2026-11-16): the `+` beside the stack moves the prompt box's draft to the bottom of the queue and empties the box (`queueDraft`); the `+` shows when the pointer is on the stack. Ctrl+Enter did not work on the desktop, so the key is Alt+Enter. Built: Alt+Enter queues the draft (`queueByKey`), and a submission that follows it is dropped, "Queued for later" (`isQueuedByKey`). Changed (2026-11-17, commit 54e73186a): the `+` no longer moves the draft as it is; it places the draft into the plan (Place Draft Into Plan), and Alt+Enter is the plain add.
-
-### (S) Person --> [Place Draft Into Plan](../story_tests/queue-prompts-for-later/build-prompt-queue/build_prompt_queue_story.test.md#story-place-draft-into-plan) <!-- id:st-ac2if6 -->
-
-Built (2026-11-17), not seen (commits f803207ae, 54e73186a; `register.test.tsx` "+ files the draft as a task of the goal the model picks", "/queue with a draft places it into the plan the way + does"): the `+` on the band runs /queue on the prompt box's draft (`queueDraft`). /queue given a draft has the model read this conversation and the goals on the queue, each with its id, and place each piece of the draft (`placeDraft`): a piece about a goal on the queue becomes a task of that goal, marked [interruption] (`prompt-queue.add_interruption`); a piece no goal covers becomes a card of its own (`prompt-queue.add`). Neither gives a card a robot: the agents button groups the work into robots. The prompt box empties once the draft is placed and keeps it when the model could not place it; an edited prompt goes back in its place instead. Observed (2026-11-17, a pasted list answered "Queued 0 prompt(s)"), then built: /queue given a pasted list queues each item in order without asking the model (`listedItems`).
-
-### (S) Person --> [Plan Queue From Conversation](../story_tests/queue-prompts-for-later/build-prompt-queue/build_prompt_queue_story.test.md#story-plan-queue-from-conversation) <!-- id:st-f24h4k -->
-
-Built, not seen: `/queue [what to focus on]` has the model read the conversation and adds the next prompts it lists to the queue, in order (`planFromConversation`). Built: when the model proposes none, /queue says so with what the model answered.
-
-### (S) Person --> [Attach Images To Queued Prompt](../story_tests/queue-prompts-for-later/build-prompt-queue/build_prompt_queue_story.test.md#story-attach-images-to-queued-prompt) <!-- id:st-hz1zv1 -->
-
-Built (2026-11-17), not seen (the person's /queue: "add images / attachments in chat along with text"): a plugin cannot send images with a prompt (`$.prompt.submit`: pasted images are not expanded for a plugin's prompt), so when Alt+Enter queues a draft, the images and documents pasted in it, which the dropped submission carries, are read (`$.prompt.media`) and kept as files beside the queued prompt (`prompt-queue.attach`, the chat's `attachments` folder). The queue beside a prompt lists each file for the agent to open, and the card shows 📎 with how many. The `+` button reads only the draft's text, so it queues no images. Story test: [attach_images_to_queued_prompt_story.test.py](../story_tests/queue-prompts-for-later/build-prompt-queue/attach-images-to-queued-prompt/attach_images_to_queued_prompt_story.test.py).
-
-### (S) Person --> [Open Prompt Queue](../story_tests/queue-prompts-for-later/build-prompt-queue/build_prompt_queue_story.test.md#story-open-prompt-queue) <!-- id:st-fhparf -->
-
-Observed (2026-11-16): pressing the stack image opens the queue upward: one rounded card per prompt, in the order they will be sent, with the controls staying where they were at the bottom; an empty queue shows "Add" beside Alt and ↵ key caps. Pressing it again closes it. Built (2026-11-17), not seen (the person's /queue): the open queue and each card fill the chat box's width, a card's hover buttons sit on solid grey so they read over its text, the card being worked is bright. Observed (2026-11-17, the person: "looks great"): the card being worked has an orange rounded border around its button and its text bold and underlined; a button's text takes no colour of its own, so the orange is in the border. Observed (2026-11-17, the person: "Dim, good"), asked as "dont remove done items, dim them": prompt-queue.done marks a prompt done and keeps it in its place, drawn dim with its steps; play, the stack's count and the queue the agent reads pass over done prompts, and clear takes the done prompts off first, everything only when none is done. Built (2026-11-17), not seen (the person's /queue: "use the same exception handling / fix defect button that the rest of cdd uses"): the queue draws no failure line of its own; it keeps its latest failure, numbered, and the CDD chat bar's one failure line shows it with the same Fix (`/space-session-debug-session choice=fix`) and ✕, which hide it there by its number. Only a plugin writes its own stored values, so the board reads the queue's.
-
-### (S) Person --> [Edit Queued Prompt](../story_tests/queue-prompts-for-later/build-prompt-queue/build_prompt_queue_story.test.md#story-edit-queued-prompt) <!-- id:st-7fzxrx -->
-
-Built (2026-11-16, the person: "right side of every queue item so we can edit before the arrows"; then "we should not lose positioning when we edit an item, keep it in list but shaded; adding to queue adds to the edited option"): the pencil on a card puts its prompt in the prompt box; the card keeps its place, shaded and marked editing, and is not sent while it waits; the next add, Alt+Enter or `+`, puts the changed text back in that place (`editPrompt`).
-
-### (S) Person --> [Reorder Queued Prompts](../story_tests/queue-prompts-for-later/build-prompt-queue/build_prompt_queue_story.test.md#story-reorder-queued-prompts) <!-- id:st-k9q7im -->
-
-Built: the ↑ and ↓ on a card move its prompt one place (`movePrompt`). Intended (the brief): drag a card to its new place; a drag list was built and taken out on 2026-11-16, as the desktop never drew it.
-
-### (S) Person --> [Remove Queued Prompts](../story_tests/queue-prompts-for-later/build-prompt-queue/build_prompt_queue_story.test.md#story-remove-queued-prompts) <!-- id:st-2lvzfo -->
-
-Built: the ✕ on a card takes its prompt off the queue (`removePrompt`); the bin clears the whole queue (`clearQueue`). Built (2026-11-17), not seen (the person: "when deleting a queue (eg clear all) make sure we save a copy of the json so we have an archive of the work"): every prompt clear or remove takes off is kept as JSON in the chat's `queue-archive` folder, one file for each time, named for when they were taken off, with the prompts' steps and attachments. Built (2026-11-17): in a session the copy goes to the session's work folder, `.sessions/<session>/queue-archive`, in the ticket's worktree (`PromptQueue.load`).
-
-### (S) Person --> [Flush Prompt Queue](../story_tests/queue-prompts-for-later/build-prompt-queue/build_prompt_queue_story.test.md#story-flush-prompt-queue) <!-- id:st-5a25mt -->
-
-Built (2026-11-23), not seen (the person: "add a flush button that does what I just asked when I click it, eg time stamped copy of queue file then delete finished bots"): the flush button on the queue's toolbar, beside the bin, calls `prompt-queue.flush` (`flushQueue`), which keeps a copy of the whole queue file as it stood in the queue archive, named for when, such as `prompt-queue-20261124T044511Z.json`, then takes the done cards off as clear does, leaving the work still to do in order (`PromptQueue.flush`). With no card done it still keeps the copy and takes nothing off. Story test: [flush_prompt_queue_story.test.py](../story_tests/queue-prompts-for-later/build-prompt-queue/flush-prompt-queue/flush_prompt_queue_story.test.py).
-
-## (E) [Keep Queue Files Safe](../story_tests/queue-prompts-for-later/keep-queue-files-safe/keep_queue_files_safe_story.test.md) <!-- id:ep-voet0t -->
-
-The cdd server keeps each chat's prompt queue in one file in that chat's own folder, and every caller, the mod, the agent and both lanes' cdd servers, changes that one file (`tools/prompt_queue/prompt_queue.py`). The queue stays whole however it is reached: every caller's change is kept, a file nobody can read is refused and left for a person to repair, and no queue file is written outside the chats folder. Moved out of Build Prompt Queue on 2026-11-24 (closing choice 13 of the release-1-2-fixes exploratory testing), with the scenarios of Queue Draft Prompt about callers changing the queue at once.
-
-### (S:system) Cdd Server --> [Keep Every Caller's Queue Change](../story_tests/queue-prompts-for-later/keep-queue-files-safe/keep_queue_files_safe_story.test.md#story-keep-every-callers-queue-change) <!-- id:st-j6m7st -->
-
-Observed (2026-11-19, exploratory-testing defects sparky-01, 02; `PromptQueue` holds the queue's file from its read to its write; `prompt_queue_spec.py`, `prompt_queue_processes_heavy_spec.py`): callers that change one queue at the same moment, on one cdd server or on both lanes' servers, each keep their change; a reader is shown the whole queue while another caller changes it; a caller killed while it held the file blocks nobody; and a change that waits for the file in vain is told the file is held, with its path. Split from Queue Draft Prompt on 2026-11-24.
-
-### (S) Agent --> [Refuse Queue File That Holds No Queue](../story_tests/queue-prompts-for-later/keep-queue-files-safe/keep_queue_files_safe_story.test.md#story-refuse-queue-file-that-holds-no-queue) <!-- id:st-gjkrp3 -->
-
-Observed (2026-11-19, `tools/prompt_queue/prompt_queue.py` `QueueFileUnreadable`; `prompt_queue_spec.py`, `harness/installation/json_file_spec.py`): a queue file that is cut off, is empty, holds a list, or holds cards with no id or a shared id is refused with the file's path, and nothing is written over it, so a person can repair it; a file saved with a byte-order mark is read.
-
-### (S) Agent --> [Name Queue By Chat Id](../story_tests/queue-prompts-for-later/keep-queue-files-safe/keep_queue_files_safe_story.test.md#story-name-queue-by-chat-id) <!-- id:st-lflkam -->
-
-Observed (2026-11-19, `PromptQueue.of_chat`, `ChatIdNotAnId`; `prompt_queue_spec.py`, `prompt_queue_heavy_spec.py`): a chat's queue is kept in that chat's own folder under the chats folder, and a chat id that is a path, holds a separator or a drive, or is empty is refused, so no queue file is written outside the chats folder.
-
-## (E) [Work Through Prompt Queue](../story_tests/queue-prompts-for-later/work-through-prompt-queue/work_through_prompt_queue_story.test.md) <!-- id:ep-lawwyj -->
-
-The queue is kept by the cdd server, so the mod, the agent in the chat and a session starting in it change one queue (`tools/prompt_queue/prompt_queue.py`, MCP tools `prompt-queue.*`). The agent works through it: it reads the queue, does each prompt in order, and marks each one done. The person sets the pace: plays and pauses the queue, sends a card now, and moves the queue's pointer back to rerun a card or forward to pass one.
-
-### (S) Agent --> [Queue Prompts Through The Cdd Server](../story_tests/queue-prompts-for-later/work-through-prompt-queue/work_through_prompt_queue_story.test.md#story-queue-prompts-through-the-cdd-server) <!-- id:st-7y0nb0 -->
-
-Observed (2026-11-17): this chat queued its unfinished items with `prompt-queue.add_all` and took each off with `prompt-queue.done` as it finished it; `prompt_queue_heavy_spec.py` runs them on a real cdd server.
-
-### (S:system) Cdd Server --> [Queue Handoff Steps On Session Start](../story_tests/queue-prompts-for-later/work-through-prompt-queue/work_through_prompt_queue_story.test.md#story-queue-handoff-steps-on-session-start) <!-- id:st-co1j1b -->
-
-Built (2026-11-17): switching a chat to a session queues the numbered steps of its latest handoff's Approach for Next Agent on that chat's queue, once per handoff, and the switch says so (`OpenSessions._handoff_queued_note`, `PromptQueue.queue_handoff`); `session_spec.py` checks it.
-
-### (S) Prompt Queue --> [Show Prompt Queue To Agent](../story_tests/queue-prompts-for-later/work-through-prompt-queue/work_through_prompt_queue_story.test.md#story-show-prompt-queue-to-agent) <!-- id:st-jzwqkb -->
-
-Observed (2026-11-17): while play is on, every prompt carries the queue, in order with each prompt's id, and how to work through it (`queueContext`); a paused queue carries nothing, and a prompt the person is editing is left out.
-
-### (S) Person --> [Play Prompt Queue](../story_tests/queue-prompts-for-later/work-through-prompt-queue/work_through_prompt_queue_story.test.md#story-play-prompt-queue) <!-- id:st-9b9wya -->
-
-Observed (2026-11-17, the person: "an agentic instruction with prompts to ai that they are responsible for taking the next item rather than it being forced on them ... don't remove it from the queue, have that be an operation the ai does"): while play is on, a finished turn asks the agent to take the next prompt ("Take the next prompt on the queue."), and the queue stays as it is until the agent marks a prompt done (`sendNextPrompt`). Play pauses when the agent left the prompt it was asked to take. A queued slash command runs as that command (`$.command.run`), which the agent cannot type, and the mod marks it done. Until 2026-11-17 play sent the next prompt itself and took it off the queue.
-
-### (S) Person --> [Pause Prompt Queue](../story_tests/queue-prompts-for-later/work-through-prompt-queue/work_through_prompt_queue_story.test.md#story-pause-prompt-queue) <!-- id:st-osm1p1 -->
-
-Built (2026-11-16): pause stops finished turns from sending the next prompt; the queue keeps its prompts until play is pressed again.
-
-### (S) Prompt Queue --> [Wait For Answer Before Moving On](../story_tests/queue-prompts-for-later/work-through-prompt-queue/work_through_prompt_queue_story.test.md#story-wait-for-answer-before-moving-on) <!-- id:st-0csczo -->
-
-Observed (2026-11-17): the agent ended a turn asking the person to check the robots' queues; with no answer in a minute, play sent the agent "No answer came within a minute. Put prompt [0b21ea030467] back on the queue as unfinished...", and the agent marked the card [decision required]. Built (2026-11-17), not seen (the person: "never go idle - always proceed to next item -- if blocked on task by decision put item onto queue with a flag required decision and move onto next item, maybe have a timer"; then "if i dont answer after a minute time out, back in queue as unfinished and move on to next"): while play is on, a turn the agent ends asking the person something (its wrap-up names a question or says it is blocked) does not send the next prompt at once; play waits a minute (`waitForDecision`). A turn starting in that minute, the person's answer, ends the wait. With no answer, the agent is told to put the prompt back on the queue with a text starting "[decision required]", the question and its recommendation, and take the next prompt (`decisionTimedOut`); play and the queue the agent reads pass over prompts marked that way.
-
-### (S) Person --> [Send Queued Prompt Now](../story_tests/queue-prompts-for-later/work-through-prompt-queue/work_through_prompt_queue_story.test.md#story-send-queued-prompt-now) <!-- id:st-8hy2ti -->
-
-Built (2026-11-17), not seen (the person's /queue: "send now button"): the ↵ on a card moves its prompt to the top of the queue and sends it to the chat at once, playing or not, as "Take prompt [id] on the queue now: …", so the agent knows the id to mark it done; it becomes the prompt being worked.
-
-### (S) Person --> [Move Queue Pointer](../story_tests/queue-prompts-for-later/work-through-prompt-queue/work_through_prompt_queue_story.test.md#story-move-queue-pointer) <!-- id:st-gfq7yz -->
-
-Observed (2026-11-17, commits 89c85aa52, c0e3a1875, 1ca7fc939): the run2 demo's cards were rerun through the queue's pointer, which reopened each with `prompt-queue.reopen`. Built (2026-11-17, commits c2cff7454, 0173f75bf; `register.test.tsx` "▲ on the pointer opens the done card above it again, so it runs again"): the queue's pointer stands at the left of the next card to do, the first card neither done nor marked [decision required], and under the last card when every card is done (`pointerOf`). ▲, "Set previous to current", opens the nearest done card above it again, its steps not started (`movePointerUp`, `prompt-queue.reopen`), so play runs it again; ▼, "Set next to current", marks the card it points at done (`movePointerDown`, `prompt-queue.done`), so play moves past it. The orange working mark stands on the pointer's card, whichever card the agent last touched, so it moves with the pointer. In sub-agent mode each robot's queue has its own pointer.
-
-## (E) [Nest Prompt Steps In Queue](../story_tests/queue-prompts-for-later/nest-prompt-steps-in-queue/nest_prompt_steps_in_queue_story.test.md) <!-- id:ep-gi50pp -->
-
-Intended (2026-11-17, the person: "for each action you'll come up with a task list ... I want these to be synchronized ... you nest six or seven tasks in them and check those off in a nested way"; the plan they agreed in the simple-queue-enhancements chat): the queue holds both levels, the prompts the person queued and, under each, the steps the agent planned for it, so the queue box and the agent's task list show one plan. Decided with it: the cdd server stays the one owner of the queue and its steps. The queue does not move to Claude Code's own task store, `~/.claude/tasks` (TaskCreate, TaskUpdate): those tools are undocumented, hold flat lists linked only by blockedBy, their tool-call hooks were reported not to fire, and in the desktop app the agent's task list is the app's own `update_plan`, not TaskCreate.
-
-### (S) Agent --> [Set Steps Of Queued Prompt](../story_tests/queue-prompts-for-later/nest-prompt-steps-in-queue/nest_prompt_steps_in_queue_story.test.md#story-set-steps-of-queued-prompt) <!-- id:st-7a2bhd -->
-
-Built (2026-11-17), not seen: the agent gives a queued prompt its steps, each pending, being worked, or done, through a new prompt-queue tool on the cdd server, and the queue answers the prompt with them.
-
-### (S) Agent --> [Tick Off Prompt Step](../story_tests/queue-prompts-for-later/nest-prompt-steps-in-queue/nest_prompt_steps_in_queue_story.test.md#story-tick-off-prompt-step) <!-- id:st-dumbgo -->
-
-Built (2026-11-17), not seen: the agent marks one step of a prompt done (`prompt-queue.step_done`); once every step is done the prompt is ready for `prompt-queue.done`, which still takes it off the queue.
-
-### (S) Person --> [Show Prompt Steps In Queue](../story_tests/queue-prompts-for-later/nest-prompt-steps-in-queue/nest_prompt_steps_in_queue_story.test.md#story-show-prompt-steps-in-queue) <!-- id:st-yjv56t -->
-
-Built (2026-11-17), not seen: each card shows how many of its steps are done (3/7) as a button that opens its steps under it, done ones ticked and dim and the one being worked marked; the card being worked is bright and a card whose steps are all done dim. Built (2026-11-24), not seen (main's chat-ui-defects, a goal with 77 interruption steps: "its finished steps folded away"; `register.test.tsx` "a card's finished steps fold into one line under it once there are three, the steps still to do shown"): once a card holds three or more finished steps, every step above its step pointer folds into one line, "▸ ✓ 3 done", which shows them again when pressed ("▾ ✓ 3 done") (`toggleDoneSteps`, `shownDoneSteps`).
-
-### (S) Person --> [Edit Prompt Steps](../story_tests/queue-prompts-for-later/nest-prompt-steps-in-queue/nest_prompt_steps_in_queue_story.test.md#story-edit-prompt-steps) <!-- id:st-72v7g5 -->
-
-Built (2026-11-17), not seen (the person: "i want to add steps sometimes ... 2/5 click opens + - up down just like queue"): with the pointer on a card, + adds the prompt box's draft as the card's last step, not started, empties the box and opens the steps (`addStep`); with the pointer on an open step, ↑ and ↓ move it one place (`moveStep`) and ✕ takes it off (`removeStep`). Each change gives the prompt its whole list through `prompt-queue.set_steps`; for the prompt being worked the agent's task list then carries on from the changed steps. Built (2026-11-17, commit 3d19477a7): ✎ on a step with the prompt box empty puts the step's text in the box to change; with a draft in the box, the draft becomes the step's text and the box empties (`editStep`).
-
-### (S) Person --> [Send Prompt Step Now](../story_tests/queue-prompts-for-later/nest-prompt-steps-in-queue/nest_prompt_steps_in_queue_story.test.md#story-send-prompt-step-now) <!-- id:st-25uqm8 -->
-
-Built (2026-11-17), not seen (commit 3d19477a7, the person: a step has all of a card's buttons): ↵ on a step sends that step of its prompt to the chat at once, as "Take step 2 of prompt [a] on the queue now: …", and its prompt becomes the one being worked (`sendStepNow`).
-
-**Partly built** (checked 2026-12-06):
-
-- Built: a whole prompt is sent now (`send_to_chat`), and steps are moved on (`step_on`).
-- Missing: sending a single step now.
-
-### (S) Person --> [Move Step Pointer](../story_tests/queue-prompts-for-later/nest-prompt-steps-in-queue/nest_prompt_steps_in_queue_story.test.md#story-move-step-pointer) <!-- id:st-fx2qe4 -->
-
-Built (2026-11-17, commit c2cff7454): a card's open steps have a pointer of their own at the left of the first step not done (`QueuedPrompt.step_pointer`, which the server answers). ▲ works the done step above it again and puts every step after it back to not started (`prompt-queue.step_back`); ▼ marks its step done and starts the next (`prompt-queue.step_on`). A step's ↑, ↓ and ✕ each call one tool too (`prompt-queue.move_step`, `prompt-queue.remove_step`), so the mod and the agent follow the server's one rule.
-
-## (E) [Track Working Prompt From Chat](../story_tests/queue-prompts-for-later/track-working-prompt-from-chat/track_working_prompt_from_chat_story.test.md) <!-- id:ep-siep3d -->
-
-The prompt being worked follows the chat: it takes the agent's task list, a prompt the person sends straight to the chat goes on the queue as the one being worked, and a message the person sends while a goal is worked is filed under that goal, titled by what it asks, or split off again. Grouped on 2026-11-24 from Nest Prompt Steps In Queue, which had grown to eleven stories.
-
-### (S:system) Prompt Queue --> [Copy Task List Onto Working Prompt](../story_tests/queue-prompts-for-later/track-working-prompt-from-chat/track_working_prompt_from_chat_story.test.md#story-copy-task-list-onto-working-prompt) <!-- id:st-pz8rgj -->
-
-Observed (2026-11-17): after /reload-plugins, the person's prompt "?" went first on the queue as the one being worked, and the agent's task list was copied onto it as five steps (prompt-queue.show). Built (2026-11-17): the queue mod's `tool.call` hook replays each `update_plan` call (a whole list, advance, done, start) and copies the list onto the prompt being worked with `prompt-queue.set_steps`; a `wrap_up` finishes every step. Not yet seen: whether the desktop app hands the mod's hook its own `update_plan` calls; until the mod has seen one, the queue beside a prompt tells the agent to set the steps and mark each one done itself.
-
-Built (2026-11-17), not seen (the person: the queue and task list "doesnt make sense"; the steps had landed on the person's last message, not the queue item worked): the queue tells the agent to call `prompt-queue.set_steps` with a prompt's id when it takes it, and the mod's `tool.call` hook makes that prompt the one being worked (`followTakenPrompt`), so the task list's next changes follow onto it. A wrap-up still marks every step done, as the desktop app's own wrap-up checks off the task list.
-
-### (S:system) Prompt Queue --> [Queue Sent Prompt As Running](../story_tests/queue-prompts-for-later/track-working-prompt-from-chat/track_working_prompt_from_chat_story.test.md#story-queue-sent-prompt-as-running) <!-- id:st-bojti6 -->
-
-Observed (2026-11-17): after /reload-plugins, the person's prompt "?" went first on the queue as the one being worked, and the agent's task list was copied onto it as five steps (prompt-queue.show). Built (2026-11-17): a prompt the person sends straight to the chat, not from the queue, goes on the queue first as the prompt being worked, and the agent is told its id to mark it done, so its steps have a prompt to sit under. Built (2026-11-17, `register.test.tsx` "a prompt sent straight to the chat goes above the next prompt to do, below the done ones, marked as an interruption"): the prompt goes just above the next prompt to do, below the done ones, its text starting "[interruption]"; a background task's notice arriving in the chat is not queued.
-
-Replaced (2026-11-24, commit b3d0c6d56): a prompt the person sends straight to the chat is no longer put on the queue by the mod; the agent queues it when it is work, as Title Goal From Sent Message says. The scenarios that held the mod's queueing are gone; a background task's notice and play's own request are still left off the queue.
-
-### (S:system) Prompt Queue --> [Add Interruption To Working Prompt](../story_tests/queue-prompts-for-later/track-working-prompt-from-chat/track_working_prompt_from_chat_story.test.md#story-add-interruption-to-working-prompt) <!-- id:st-co58tc -->
-
-Observed (2026-11-17): after /reload-plugins, the person's message "heavy test are written and run in a sub task tho", sent between turns, was filed by the cdd server under the goal last worked as an "[interruption]" step, and the agent was told so. Built (2026-11-17), not seen (the person: "YES and update backend for this", to filing a message sent between turns under the goal last worked): the cdd server files a message under a goal (`prompt-queue.add_interruption`): it becomes the goal's last step, not started, marked "[interruption]", and a done goal opens again; the mod calls it for every message the person sends while a goal last worked is on the queue, mid-turn or between turns, and a card of its own is made only when there is none. Built (2026-11-17), not seen (the person: "you should be putting these interruptions into one goal and adding tasks to them, add smarter organizing instructions"): the queue tells the agent to keep one card for each goal: a message that belongs to a goal already on the queue becomes a task of that goal and its own card comes off, related [interruption] cards gather under one goal card, and the order stays done, being worked, not started. Observed (2026-11-17): a message the person sent while the agent worked the sub-agent columns prompt joined it as an "[interruption]" step, and the agent was told so. Built (2026-11-17), not seen (the person: "a new chat message from the edit box doesnt go to top of queue it goes above the active or next item in queue as an interruption OR inside current queue item as a task"): a message sent when no turn runs goes on the queue just above the next prompt to do, below the done ones, its text starting "[interruption]". Built (2026-11-17), not seen (the person: "if its a simple correction or comment in flight pertaining to a current queue then add it to the queues list as a task in process, put a special annotation in front and save that it was a user interruption"): a message the person sends while a turn runs on a queued prompt becomes a step of that prompt, its text starting "[interruption]", instead of a new card (`addInterruption`); the agent is told which prompt it joined and may move it to a card of its own with `prompt-queue.add` when it is separate work. A new task list from the agent keeps interruption steps it does not list (`keptInterruptions`). Observed (2026-11-23, the person: "wth"): the main chat's queue band read "70/77 1. [interruption] <pasted_content id="7250"> ## Notes from the backlog…": the chat's first message, a paste, became the goal with the raw paste and its tags as its title, and every later message was filed under it as an [interruption] step until it held 77. Built (2026-11-23, `register.test.tsx` "a message about new work sent between turns starts a goal of its own, not another step of the goal last worked", "a goal sent as pasted text is titled by the paste's first line, without its tags"): a message is filed under the goal last worked only while a turn works it or when its turn ended asking the person something; any other message sent between turns is new work, a goal of its own.
-
-Replaced (2026-11-24, commit b3d0c6d56): the mod no longer files a message under the goal last worked; the agent files work for a goal with `prompt-queue.add_interruption` itself, as Title Goal From Sent Message says. The scenarios that held the mod's filing are gone; the cdd server's filing, and the robots' queues shown beside a message in sub-agent mode, stay. Built (2026-11-24, commit 140dba085; `register.test.tsx` "in sub-agent mode the note on a new message shows the robots' queues and lets the agent decide where it goes"), not seen: in sub-agent mode the agent is told to give a robot a card with `prompt-queue.assign`.
-
-### (S:system) Prompt Queue --> [Title Goal From Sent Message](../story_tests/queue-prompts-for-later/track-working-prompt-from-chat/track_working_prompt_from_chat_story.test.md#story-title-goal-from-sent-message) <!-- id:st-blxytm -->
-
-Built (2026-11-24), not seen (the person: "fix so messages dont create cards - the chat is notified to create the card; messages get sent to chat"; `register.test.tsx` "a message sent between turns puts nothing on the queue", "a message sent while a prompt is worked adds no step to it", "a pasted message puts nothing on the queue", "the agent is told the message is on no card and to queue it only when it is work, titled cleanly"): a message the person sends goes to the chat as sent and puts no card or step on the queue. The agent is told the message is on no card, with the goals still to do and the goal being worked, and decides: talk (a question, an answer, a complaint or a comment) is only answered; work for a goal is filed under it with `prompt-queue.add_interruption`; new work becomes a card of its own with `prompt-queue.add`, titled as a short statement of the goal with the typing mistakes and venting left out; then it reads the queue back with `prompt-queue.show` to check what it placed. A message that is only talk (`prompt-queue.is_only_talk`, `SentMessage` in `tools/prompt_queue/prompt_queue.py`) carries no note at all. This replaces the title the mod made from the message itself (`goalTitleOf`, removed), which kept the person's typing as the card's title. Split from Add Interruption To Working Prompt on 2026-11-24.
-
-Built (2026-11-24, commits 3c5dbc74b, b123d6925), not seen (the person, on a question sent while a board viewer was open, which became a card titled by the viewer's state): talk, a question, an answer or a comment that asks for no work, is answered in the chat and never queued, mid-work or between turns (`register.test.tsx` "a message that is only talk, such as …, sent mid-work is not filed on the queue" and "… sent between turns is not queued"). The board viewer's state the Claude app puts before a message (`<artifact-view-context>`) is never read as the person's words: a "?" sent from a board viewer is talk, and the cdd server queues and files only the person's words, never the viewer's state, as a card's title or a step (`prompt_queue_spec.py` "queues only the person's words of a card sent from a board viewer", "files only the person's words of a message sent from a board viewer, leaving out the viewer's state", "files nothing under a goal for a message that holds only a board viewer's state"). Scenarios: Answer Talk Without Queueing It, Read Talk Sent From A Board Viewer By The Person's Words Alone, Keep A Board Viewer's State Out Of A Card's Title And Steps, File Nothing For A Message That Holds Only A Board Viewer's State.
-
-### (S) Person --> [Split Goal Of Interruptions](../story_tests/queue-prompts-for-later/track-working-prompt-from-chat/track_working_prompt_from_chat_story.test.md#story-split-goal-of-interruptions) <!-- id:st-40kwa2 -->
-
-Built (2026-11-24), not seen (main's chat-ui-defects: "a goal holding many unrelated interruptions is split"; `prompt_queue_spec.py` "that the goal is split", `register.test.tsx` "split on a card puts each interruption still to do on a card of its own, right after it"): the cdd server splits a goal (`prompt-queue.split`, `PromptQueue.split`): each [interruption] step not done becomes a card of its own, in order, right after the goal and given the goal's robot, and comes off the goal's steps; the goal keeps its own steps and the interruptions already done, and a goal with no interruption still to do changes nothing. A card whose goal holds an interruption still to do shows split, ⑂, among its buttons (`splitGoal`); the note beside a filed message tells the agent to split a goal's interruptions about other work with `prompt-queue.split`.
-
-## (E) [Share Queue Among Robots](../story_tests/queue-prompts-for-later/share-queue-among-robots/share_queue_among_robots_story.test.md) <!-- id:ep-rufdh3 -->
-
-In sub-agent mode the queue's work is shared among robots: sub-agents that run side by side, each drawn as a Claude-orange robot with a fun name on top of its own queue of the queue's cards (the person: "visualize the use of sub agents: place tasks in columns, independent queues by sub agent name (allow naming, its fun!) with a robot on the top of each queue"). Each card keeps its robot on the cdd server's queue.
-
-### (S) Person --> [Group Queue Into Robots](../story_tests/queue-prompts-for-later/share-queue-among-robots/share_queue_among_robots_story.test.md#story-group-queue-into-robots) <!-- id:st-3fkb9h -->
-
-Observed (2026-11-17, the person: "its good"): with eight demo prompts in four independent two-step strands, switching sub-agent mode on had the model group them into four robots (Bolt, Gizmo, Rivet, Pixel) of two prompts each, side by side as the queue's own cards. Built (2026-11-17, commits bab265447, 81ae9ada6, 12e7c3a94, 52592da57): switching sub-agent mode on has the model group the work not done and given to no robot into tasks that can run side by side (`groupIntoTasks`); each task becomes a robot named apart from the robots already on the queue (Sparky, Bolt, Gizmo…), each of its cards is given that robot (`prompt-queue.assign`), and every robot's queue opens, so the work just handed out shows. The open queue draws one queue for each robot in the list's place, each with its own robot drawing (a different shade, eyes and antenna for each place), its name and what it does, the queues sharing the width evenly. A card whose text starts "[for Bolt]" shows in Bolt's queue.
-
-Built (2026-11-24, commit 3c5dbc74b; `register.test.tsx` "switching sub-agent mode off takes every robot off the queue", "switching sub-agent mode off forgets the robots and their sub-agents"), not seen: switching sub-agent mode off gives every card to no robot and forgets the robots, their sub-agents and their open queues, as the work is the chat's own again. Scenario: Take Every Robot Off The Queue When Sub-Agent Mode Is Switched Off.
-
-### (S:system) Cdd Server --> [Assign Queued Prompt To Robot](../story_tests/queue-prompts-for-later/share-queue-among-robots/share_queue_among_robots_story.test.md#story-assign-queued-prompt-to-robot) <!-- id:st-7aftgj -->
-
-Built (2026-11-17, commit 81ae9ada6; `prompt_queue_spec.py` "keeps the robot a prompt is assigned to on the queue, so its robot's queue comes back after a reload"): the cdd server keeps the robot each card is given (`prompt-queue.assign`), so each robot's queue comes back after a reload, when the mod no longer holds the grouping; an empty robot takes the card off its robot.
-
-### (S) Person --> [Send Queued Prompts To Sub-Agents](../story_tests/queue-prompts-for-later/share-queue-among-robots/share_queue_among_robots_story.test.md#story-send-queued-prompts-to-sub-agents) <!-- id:st-kvsus0 -->
-
-Observed (2026-11-17, run2 demo): pressing play sent the four robots off side by side; each wrote only into its own .sessions/simple-queue-enhancements/demo/run2/ folder and marked its own two cards done through prompt-queue.done, which stayed on the queue dimmed in its robot's queue; Pixel's timed lines show the robots ran at the same time. Built: with sub-agent mode on, sending starts one sub-agent for each robot with work not done, on its cards, described by the robot's name and what it does (`sendTasksToSubAgents`); the cards stay on the queue, so each sub-agent marks its own done. Built (2026-11-17, commit 5dcc4cf5f): a robot's card has the single queue's buttons, shown on hover; the card that opened in place under a robot is gone.
-
-Built (2026-11-24, commit b123d6925; `register.test.tsx` "a sub-agent started for a card goes by the name of the card's robot on the queue, whatever name this chat wrote", "a sub-agent started for a card is remembered as the card's robot", "a robot whose sub-agent is known is handed its next card by that sub-agent's id"), not seen: a robot goes by its sub-agent's name. The hand-out asks that each robot's sub-agent be started with its card's id; the mod renames the sub-agent's description to the card's robot, whatever name this chat wrote, remembers the sub-agent as that robot's, and hands the robot its next card through that sub-agent with SendMessage. Scenarios: Start A Robot's Sub-Agent Under The Name Of The Card's Robot, Hand A Robot Its Next Card Through The Sub-Agent It Goes By.
-
-### (S) Person --> [Rename Robot](../story_tests/queue-prompts-for-later/share-queue-among-robots/share_queue_among_robots_story.test.md#story-rename-robot) <!-- id:st-qwjdsg -->
-
-Removed for now (2026-11-17, the person: "remove the edit bot name button for now, its distracting"); the robot shows its name only. Was built, not seen (the person: "allow naming, its fun!"): ✎ beside a robot's name renames it from the prompt box's draft, gives each of its cards the new name (`renameAgent`, `prompt-queue.assign`) and empties the box; the sub-agent starts with that name in its description.
-
-**Partly built** (checked 2026-12-06):
-
-- Built: a robot's theme is named (`set_theme`).
-- Missing: renaming the robot itself.
-
-### (S) Person --> [Collapse Robot Queue](../story_tests/queue-prompts-for-later/share-queue-among-robots/share_queue_among_robots_story.test.md#story-collapse-robot-queue) <!-- id:st-ul09br -->
-
-Built (2026-11-17, commits 3320efd56, 8594772f9): pressing a robot collapses its queue to the robot alone, showing under it how many of its items are done, such as 3/5, and the other robots' queues widen to take the room; pressing it again expands it (`toggleCollapsedAgent`).
-
-Built (2026-11-24, commit b123d6925; `register.test.tsx` "pressing a closed robot whose sub-agent is running shows that sub-agent's task in the main view", "pressing the open robot goes back to the main conversation"), not seen: pressing a robot whose sub-agent is running opens that sub-agent's view, the one the background tasks panel opens, as well as its queue; pressing the open robot goes back to the main conversation and closes its queue. Scenarios: Show A Robot's Running Sub-Agent When The Robot Is Pressed, Go Back To The Main Conversation When The Open Robot Is Pressed.
-
-### (S) Person --> [Send Queued Prompts To Another Chat](../story_tests/queue-prompts-for-later/share-queue-among-robots/share_queue_among_robots_story.test.md#story-send-queued-prompts-to-another-chat) <!-- id:st-b2ps3f -->
-
-Built (2026-11-26, commit 019bbd4a4), not seen: the person selects cards in the queue band, done or not, and sends them to another chat picked from the list of chats (`prompt-queue.send_to_chat`); the other chat files each under its robot or on its own main queue, and the sent cards leave this queue, a copy kept in the queue archive. Hardened (2026-11-26, exploratory-testing defects rivet-1, 4, 5): the cards leave this queue before the message is sent and come back if the send fails, a card of several lines reads as one card, and a robot's theme goes with it whatever its spelling.
-
 # (E) Deliver Work With Context Guidance <!-- id:ep-02mja7 -->
 
 A practice is a lens on the work (Stories, DDD, UX, Clean Engineering, BDD), a fidelity is how deep that lens goes, and an action is what you do with it. A person composes the three into one command; the agent loads that practice's guidance at that fidelity and uses it to turn source material into context, shape the solution, produce the formal artifacts, and check them against the same rules. Sources: `catalog/workflow.md`, `cdd_guidance/actions/.context/module-context.md`, `.context/cdd-approach.md`.
@@ -1373,25 +1173,25 @@ Observed: `record-decisions.write_cdr` writes a decision record under the sessio
 
 Grouped on 2026-11-24 into four sub-epics, as splitting its stories into stories of seven scenarios or fewer took it past nine: Generate Fidelity Artifacts, Render Artifacts Into Other Formats, Take Practice Artifacts To Other Formats And Back, and Take UX Artifacts To Other Formats And Back.
 
-### (S) Agent --> Fill Scaffold Nodes With AI <!-- id:st-0q11ps -->
-
-### (S) User --> Generate Code From Nodes <!-- id:st-b6xz4g -->
-
-### (S) User --> Generate Documents From Nodes <!-- id:st-9z1prp -->
-
-### (S) User --> Generate Typescript Components From Nodes <!-- id:st-qlel62 -->
-
 ### (E) Generate Fidelity Artifacts <!-- id:ep-g6kbrf -->
 
 The agent writes each listed guidance's artifact at its fidelity, from the fidelity before it, and records the test tiers of the modules it writes tests for. Grouped on 2026-11-24 from Produce Formal Artifacts.
 
-#### (S) Agent --> [Generate Fidelity Artifact](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/generate-fidelity-artifacts/generate_fidelity_artifacts_story.test.md#story-generate-fidelity-artifact) <!-- id:st-jmvgla -->
+#### (S) Agent --> [enG](../story_tests/deliver-work-with-context-guidance/produce-formal-artifacts/generate-fidelity-artifacts/generate_fidelity_artifacts_story.test.md#story-generate-fidelity-artifact) <!-- id:st-jmvgla -->
 
 Observed: `/generate` writes each listed guidance's artifact at its fidelity, such as a story map, a class model or acceptance tests, into the session workpath's `.context/` or code folder, then validates what it wrote (`actions/generate`).
+
+#### (S) Agent --> Fill Scaffold Nodes With AI <!-- id:st-0q11ps -->
+
+#### (S) User --> Generate Code From Nodes <!-- id:st-b6xz4g -->
+
+#### (S) User --> Generate Documents From Nodes <!-- id:st-9z1prp -->
 
 #### (S) Agent --> Generate From Previous Fidelity <!-- id:st-jtwvdd -->
 
 Observed: generating a fidelity reads the artifact of the fidelity before it, such as scenarios from the story map, and when the two use different formats the earlier one is rendered into the new format first (`Ticket.generate_commands`; `catalog/workflow.md` Scenario 1).
+
+#### (S) User --> Generate Typescript Components From Nodes <!-- id:st-qlel62 -->
 
 #### (S) Agent --> Generate Several Practices In One Command <!-- id:st-gz8b3c -->
 
@@ -1543,9 +1343,378 @@ Observed: `PromptNotify.on_pre_tool_use` on `preToolUse` (`tools/prompt_notify/p
 
 Observed, turned off: `PromptLog` hooks `beforeSubmitPrompt`, `beforeReadFile`, `preToolUse`, `subagentStart` and `afterAgentResponse` to record what Cursor sends the model; `@Hooks(disabled=True)` keeps it from installing today (`tools/prompt_log/prompt_log.py`).
 
+# (E) Map Work Into Knowledge Graph <!-- id:ep-9vn70f -->
+
+This epic holds the Graph app's stories; its own map, harness/graph/.context/story-map.md, was folded in here on 2026-11-16. Its evidence lines name the app's files.
+## (E) Load And Save Graph <!-- id:ep-zmwzvs -->
+
+### (S) Knowledge Graph --> Reuse Saved Graph <!-- id:st-nmkekc -->
+
+Observed: a load reads `.context/graph.json` instead of scanning when the saved graph already holds the requested practices on the same roots and nothing is newer than it, and it can load a subset of the saved practices (`graph_json_spec.py` "should load the saved json", "should load a subset of the saved practices").
+
+### (S) Knowledge Graph --> Rebuild Graph After Source Or Rule Changes <!-- id:st-4ma9ii -->
+
+Observed: a source file or a rule file (`rules.py`, `schema.yaml`, `rules.yaml`) newer than the saved graph makes the load scan the folder again (`graph.py` `_saved_graph_is_current`, `graph_json_spec.py` "should reload the folder", "should reload").
+
+### (S) Person --> Force Graph Reload <!-- id:st-jyaw7i -->
+
+Observed: the Force reload button at the top right of the Graph app rebuilds the graph from source even when the saved graph is current (`App.tsx`, `app.test.tsx` "should force a reload from the top right of the page", `graph_json_spec.py` "that is forced to reload").
+
+### (S) Agent --> Load Graph For Repo <!-- id:st-tvxjsj -->
+
+Observed: `graph.load_working_copy` opens each practice on its source root in a repo folder and builds the explorer tree for every practice asked for (`graph.py` `Graph.load_working_copy`, `graph_spec.py` "loaded from the account credentials working copy").
+
+### (S) Agent --> Load Only Edited Files <!-- id:st-u49d7y -->
+
+Observed: `graph.load_files` builds each practice from only the named files or folders as they are now, runs the rules on them, keeps edges to classes declared in other files, and leaves the saved graph alone (`graph.py` `Graph.load_files`, `working_copy_scan_spec.py` "limited to the edited files", `graph_spec.py` "loaded from only the edited files").
+
+### (S) Knowledge Graph --> Skip Build And Cache Folders <!-- id:st-fds6f8 -->
+
+Observed: a scan leaves out `node_modules`, `dist`, test-run output, caches, dot-folders, and the `_examples` and `fixtures` folders, but still reads `.examples` folders (`skipped_folders.py`, `working_copy_scan_spec.py` "over build and test-run output").
+
+### (S) Knowledge Graph --> Report Load Progress <!-- id:st-ujbtjh -->
+
+Observed: a load names the saved-graph check, each source file it reads, and each rule as it runs, so whoever called it can watch (`graph.py` `report_progress`, `rules.py` `attach_rules`, `load_progress_spec.py`).
+
+### (S) Agent --> Save Graph To Context Folder <!-- id:st-0nm47m -->
+
+Observed: `graph.save_json` writes the serialized graph to the loaded folder's `.context/graph.json`, and every rebuild saves itself there (`graph.py` `Graph.save_json`, `graph_json_spec.py` "should save serialized json in the folder context").
+
+### (S) Knowledge Graph --> Keep Other Practices When Saving <!-- id:st-uv6wm4 -->
+
+Observed: saving merges into the existing `graph.json`, so practices already saved that this load did not include stay in the file (`graph.py` `_merged_graph_document`, `graph_json_spec.py` "should keep other practices when saving a different load").
+
+## (E) Edit And Validate Graph Using Agentic Operations <!-- id:ep-v0hijz -->
+
+### (S:technical) Guidance --> Refactor All Actions To Use Graph Editing Tools Rather Than Templates <!-- id:st-1jcgws -->
+
+### (S) Guidance --> Add Edit Delete And Move Practice Graph Node <!-- id:st-ltbayd -->
+
+Replaces Create Node Through Graph Tools and Edit Node Live Through Graph Tools (2026-12-06).
+
+### (S) Guidance --> Browse Search And Filter Nodes <!-- id:st-74imnn -->
+
+### (S) Guidance --> Get Rule Violations <!-- id:st-lcthnl -->
+
+### (S) Guidance --> Correct Violations <!-- id:st-bquikn -->
+
+Replaces Fix Graph Violations From Files App (2026-12-06).
+
+### (S) Action --> Generate Structure Using Node Tools <!-- id:st-6hn3dg -->
+
+## (E) Edit Each Practice Graph Using Agentic Operations <!-- id:ep-drmh4u -->
+
+### (S) Person --> Edit And Validate Stories Nodes <!-- id:st-yn77m1 -->
+
+### (S) Person --> Edit DDD Graph <!-- id:st-vp0q6u -->
+
+### (S) Person --> Edit UX Graph <!-- id:st-ijzezs -->
+
+### (S) Person --> Edit Clean Engineering Graph <!-- id:st-gu4x5t -->
+
+### (S) Person --> Edit BDD Graph <!-- id:st-bltk68 -->
+
+## (E) Find Nodes For Agent <!-- id:ep-4r96uv -->
+
+### (S) Agent --> Return Matching Nodes With Relationships <!-- id:st-1gheed -->
+
+Observed: `graph.return_nodes` (the read-graph skill) returns each node matching practice, type, name, relationship and source path with its practice, ancestors, children and rules (`graph.py` `Graph.return_nodes`, `explorer.py` `FilteredNode`, `app_smoke_spec.py` "with operations selected", `working_copy_scan_spec.py` "should keep only nodes under the given path").
+
+### (S) Agent --> Return Only Failing Nodes And Rules <!-- id:st-e00hhj -->
+
+Observed: `violations: true` returns only nodes that fail a rule, each with only its failing rule entries and their hits (`graph.py` `Node.rule_rows`, `working_copy_scan_spec.py` "returning violations", `rule_category_spec.py`).
+
+### (S) Agent --> List Practice Inventory <!-- id:st-imml5g -->
+
+Observed: `graph.inventory` returns each loaded practice's node counts, edge count, node types, edge kinds, rules and explorer tree, with the overlays applied and available, and the app shows the same counts (`graph.py` `Graph.inventory`, `app_smoke_spec.py` "should count the same nodes as the graph").
+
+### (S) Agent --> List Filter Choices <!-- id:st-ym215g -->
+
+Observed: `graph.filter_choices` returns the node types, relationships and rules a filter offers once practices and node types are chosen, and clears the graph's own filter (`graph.py` `Graph.filter_choices`, `app_smoke_spec.py` "with clean engineering chosen in the filter").
+
+### (S) Agent --> Read Node Source With Members <!-- id:st-6jpsne -->
+
+Observed: `graph.source` returns a node's file, lines and text with every class, operation and property the graph holds so calls in it can be opened, and nothing for an id with no node such as a rule entry (`graph.py` `Graph.source`, `explorer.py` `NodeSource`, `app_smoke_spec.py` "with an id the graph holds no node for").
+
+## (E) Record Graph Changes <!-- id:ep-0kna5g -->
+
+### (S:system) Knowledge Graph --> Compute Delta Of Graph Change <!-- id:st-6g2ctj -->
+
+### (S) Person --> Review Proposed Graph Change <!-- id:st-bctosj -->
+
+### (S:system) Knowledge Graph --> Record Applied Graph Change <!-- id:st-4jqo1t -->
+
+### (S:system) Knowledge Graph --> Save Change Into Split Saved Graph <!-- id:st-yde3eo -->
+
+### (S) Person --> Scan Graph Changes Over Commits <!-- id:st-6cauno -->
+
+### (S:system) Knowledge Graph --> Report Often-Changed Modules Many Import <!-- id:st-ah6fv9 -->
+
+## (E) Build Practice Trees From Source <!-- id:ep-n1hh3t -->
+
+The knowledge graph reads each practice's files into a tree of its own, then links the trees: a step to the operations it invokes, an example to the classes it shows.
+
+### (E) Read Practice Trees From Source <!-- id:ep-9phg8j -->
+
+#### (S) Knowledge Graph --> [Read Modules Classes And Operations](../story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/read-practice-trees-from-source/read_practice_trees_from_source_story.test.md#story-read-modules-classes-and-operations) <!-- id:st-0j43ec -->
+
+Observed: Clean Engineering reads modules (folders with a module card), packages, classes, operations, properties and parameters, keeps each file's top-level functions in a `_module` class, and orders their groups under each node (`working_copy.py` `_record_clean`, `graph_spec.py` "with clean engineering", `working_copy_scan_spec.py` "over module cards").
+
+#### (S) Knowledge Graph --> Read Clean Engineering Model Documents <!-- id:st-3sqnv6 -->
+
+Inferred: the load reads each scoped folder's `.context/*-model.md` beside the code so members and interactions the model document names join the graph (`working_copy.py` `_record_clean_models`, described in `cdd_guidance/practices/bdd/bdd.md`).
+
+#### (S) Knowledge Graph --> Read A Class's Concepts As Nodes <!-- id:st-hyldhb -->
+
+Requested (2026-12-02, (group-members-by-concept-in-the-knowledge-graph, Discovery decision in `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md`)): each concept a class's members serve is a Concept node between the class and those members, named as the class's responsibility bullet names it and made from the `concept` comment or `// Lines` line every format already writes; members stay the class's own, with their ids and the edges that reach them, and members under no concept stay under the class. Today the concept is a string fact on each property and operation (`property.py`, `operation.py` `graph_facts`).
+
+#### (S) Knowledge Graph --> Place DDD Building Blocks Under Aggregates <!-- id:st-9gjf87 -->
+
+Observed: DDD reads bounded contexts from folders holding `.context/bounded-context.md` and places aggregates, entity roots, value objects and repositories under them by stereotype (`working_copy.py` `_record_ddd`, `graph_spec.py` "with domain-driven design").
+
+#### (S) Knowledge Graph --> [Read Domain Documents And Code](../story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/read-practice-trees-from-source/read_domain_documents_and_code_story.test.md#story-read-domain-documents-and-code) <!-- id:st-dsq6e6 -->
+
+Observed: DDD reads the bounded contexts, aggregates, context mappings and events the bounded-context map and each domain model document write, and holds a class a document describes and the code declares, and an aggregate a document describes and a folder holds, as one node that keeps the document's place, matched by the folder the code is in and never on a name alone (`cdd_guidance/practices/ddd/reading/graph_reading.py`, `graph_reading_spec.py`; scenarios in `story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/read-practice-trees-from-source/read_domain_documents_and_code_story.test.md`).
+
+#### (S) Knowledge Graph --> [Join Domain Blocks Across Documents And Code](../story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/read-practice-trees-from-source/read_domain_documents_and_code_story.test.md#story-join-domain-blocks-across-documents-and-code) <!-- id:st-f9g1yl -->
+
+Observed: a building block is joined to the block written in its own language and to the Clean Engineering class it is, a block the domain model draws and the code declares is one node, and a bounded context is given the aggregates its file links, heads under another name, or names in plain words (`cdd_guidance/practices/ddd/reading/graph_reading.py`, `graph_reading_spec.py`). Split from Read Domain Documents And Code on 2026-11-24.
+
+#### (S) Knowledge Graph --> [Read UX Maps](../story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/read-practice-trees-from-source/read_ux_maps_story.test.md#story-read-ux-maps) <!-- id:st-mvf8uc -->
+
+Observed: UX reads each UX map file into screens, regions, controls, interactions and transitions, with edges to the stories a screen shows and the domain terms it names (`cdd_guidance/practices/ux/model/graph_reading.py`, `graph_reading_spec.py`; scenarios in `story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/read-practice-trees-from-source/read_ux_maps_story.test.md`).
+
+#### (S) Knowledge Graph --> [Join UX Controls To The Steps They Serve](../story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/read-practice-trees-from-source/read_ux_maps_story.test.md#story-join-ux-controls-to-the-steps-they-serve) <!-- id:st-d7rbeq -->
+
+Observed: a control, whether in a UX map or drawn on a mockup's board, is joined to the story, scenario and step its served link names, a link written from the project's folder or saved in an epic's `.context` is followed, a link that names no story file or heading joins nothing, what a control serves is kept when the scenarios are not read, and a Story Demo control is joined to the step it runs and the property it shows (`cdd_guidance/practices/ux/model/graph_reading.py`, `graph_reading_spec.py`). Split from Read UX Maps on 2026-11-24.
+
+#### (S) Knowledge Graph --> Give Each Node Its Fidelity <!-- id:st-kxz2ud -->
+
+Observed: each node knows the fidelity its practice's schema creates it at and every higher fidelity it belongs to (`graph.py` `Node.fidelities`, `graph_spec.py` "a node's fidelity").
+
+### (E) [Read Story And Spec Trees From Source](../story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/read-story-and-spec-trees-from-source/read_story_and_spec_trees_from_source_story.test.md) <!-- id:ep-nn95bx -->
+
+The knowledge graph reads the Stories practice's story maps and story tests, in whichever language they are written, and the BDD practice's specs, into trees that keep each node on its source lines. Grouped on 2026-11-24 from Read Practice Trees From Source, which had grown past nine stories.
+
+#### (S) Knowledge Graph --> [Read Story Maps And Story Tests](../story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/read-story-and-spec-trees-from-source/read_story_and_spec_trees_from_source_story.test.md#story-read-story-maps-and-story-tests) <!-- id:st-0tjqte -->
+
+Observed: Stories reads epics, sub-epics and stories from story map markdown and draw.io files, and scenarios, steps and examples from story tests, keeping each node's path and line (`working_copy.py` `_record_stories`, `graph_spec.py` "with stories", `working_copy_scan_spec.py` "limited to an edited story map markdown file", "limited to an edited Python story test").
+
+#### (S) Knowledge Graph --> [Report Story Files The Map Does Not Hold](../story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/read-story-and-spec-trees-from-source/read_story_and_spec_trees_from_source_story.test.md#story-report-story-files-the-map-does-not-hold) <!-- id:st-vmp2jj -->
+
+Observed (exploratory-testing defect widget-21): the stories a scenarios file or a story test in code names that the map does not hold are kept in the graph and reported by `scenarios-name-a-story-on-the-map`, and a scenarios file whose stories the map holds is reported for nothing. Split from Read Story Maps And Story Tests on 2026-11-24.
+
+#### (S) Knowledge Graph --> [Read Story Files In Any Language](../story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/read-story-and-spec-trees-from-source/read_story_and_spec_trees_from_source_story.test.md#story-read-story-files-in-any-language) <!-- id:st-5aox2s -->
+
+Observed: story files written in markdown, Python, TypeScript or JavaScript give the same graph, a JavaScript shared story file and screen spec are read as the TypeScript ones are, and JavaScript story tests are read as the map where no story map names their epics. Split from Read Story Maps And Story Tests on 2026-11-24.
+
+#### (S) Knowledge Graph --> Read BDD Spec Trees <!-- id:st-4utr11 -->
+
+Observed: BDD reads each spec file's describe tree into spec, description, context and observation nodes (`working_copy.py` `_record_bdd`, `graph_spec.py` "with behavior-driven development").
+
+#### (S) Knowledge Graph --> Place Story Nodes On Their Source Lines <!-- id:st-afhipf -->
+
+Observed: scenarios and steps sit in source-line order, a step opens on the call holding its label, a scenario runs through its closing brace, and an imported example sits in its examples file (`graph.py` `Node._edges_in_source_order`, `Source.align_to_label`, `align_to_example_export`, `graph_spec.py` "a scenario", "a step", "an example a story test imports"); `defects.md` still lists scenario and step order under Not fixed.
+
+### (E) Link Practice Trees Across Practices <!-- id:ep-us9ewl -->
+
+#### (S) Knowledge Graph --> [Link Steps And Observations To Operations](../story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/link-practice-trees-across-practices/link_steps_and_observations_to_operations_story.test.md#story-link-steps-and-observations-to-operations) <!-- id:st-r1vf5g -->
+
+Observed: a story step and a BDD observation each get an `invokes` edge to the operations their code calls, with `invokedBy` back on the operation and setup calls of the enclosing context first (`working_copy.py` `_record_story_edges`, `_record_bdd_edges`, `graph_spec.py` "with a step that invokes an operation", `bdd_invokes_spec.py`).
+
+#### (S) Knowledge Graph --> [Find The Class A Step Calls](../story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/link-practice-trees-across-practices/link_steps_and_observations_to_operations_story.test.md#story-find-the-class-a-step-calls) <!-- id:st-eizwpc -->
+
+Observed: a step's `invokes` edge goes to the class its linked domain term names, the one class its seed's package holds that declares the operation, or the class the story file built the receiver as; it links nothing when two classes in reach declare the operation and the receiver's class is not written, and a link to a heading the domain model does not hold gives no edge. Split from Link Steps And Observations To Operations on 2026-11-24.
+
+#### (S) Knowledge Graph --> Link Markdown Steps To Model Operations <!-- id:st-0uixw2 -->
+
+Observed: a When in a markdown scenarios file with a realization gets an `invokes` edge to each operation its realization's call graph names, matched in the domain model (DDD) or class model (Clean Engineering) its domain-term links lead to, with `invokedBy` back on the operation; a renamed operation or a step with no realization stays unlinked, and `code-steps-invoke-code` reports a When whose realization names no operation of that model (`realization_links.py` `RealizationLinks`, `realization_links_spec.py`).
+
+#### (S) Knowledge Graph --> Link Examples To Classes And Steps <!-- id:st-t8nljq -->
+
+Observed: an example that demonstrates a class, a then step that observes an example, and an example retrieved using a property each get their relationship edge in both directions (`schema_edges.py` `SchemaEdges.sync`, `graph_spec.py` "with an example that demonstrates a class", "with a then step that observes an example").
+
+## (E) Apply Pattern Overlays <!-- id:ep-echmp2 -->
+
+### (S) Person --> Add Named Overlay From Catalog <!-- id:st-w29bd3 -->
+
+Observed: the Graph app lists the pattern overlays under `cdd_guidance/patterns` that hold practices, such as Lern domain driven, and applying one rebuilds the graph (`FilterView.tsx`, `graph.py` `available_pattern_overlays`, `app.test.tsx` "should offer built-in overlay names from the catalog").
+
+### (S) Person --> Add Overlay Folder <!-- id:st-xhppsq -->
+
+Observed: Add folder opens a folder dialog, `graph.overlay_of` resolves the chosen folder to the overlay root that holds `practices/`, and the app applies it (`GraphClient.ts` `chooseOverlayFolder`, `app.test.tsx` "should apply overlays through the api when a folder is chosen", `pattern_overlay_spec.py`).
+
+### (S) Person --> Remove Overlay <!-- id:st-z9qnn4 -->
+
+Observed: the remove control on an applied overlay takes it off and the graph rebuilds without it (`App.tsx` `removeOverlay`, `app.test.tsx` "should remove an overlay when its remove control is clicked").
+
+### (S) Agent --> Rebuild Graph With Overlay Nodes <!-- id:st-cf3dhu -->
+
+Observed: `graph.set_overlays` applies the overlays, reloads the open folder, and adds the overlay's node types, such as LERN node roots, client roots, routes and views parented on their aggregate (`graph.py` `Graph.set_overlays`, `working_copy.py` `_record_lern`, `pattern_overlay_spec.py` "should add the lern nodes when that overlay is applied").
+
+### (S) Graph App --> Remember Applied Overlays <!-- id:st-fhuo0b -->
+
+Inferred: the app stores the applied overlays in browser storage and sends them with the next load (`App.tsx` `LAST_OVERLAYS`, `readSavedOverlays`).
+
+### (S) Person --> [Apply Pattern Overlays In Files App](../story_tests/review-generated-work-in-file-viewer/explore-graph-in-files-app/explore_graph_in_files_app_story.test.md#story-apply-pattern-overlays-in-files-app) <!-- id:st-kdfgq4 -->
+
+Brings in the graph's Apply Pattern Overlays: the graph view shows the overlays the session has chosen, the same choice as the chat bar's overlay chips (`ticket.choose_overlays`), with each overlay's nodes and rules in the tree.
+
+## (E) Set Up Graph App <!-- id:ep-pg4nfq -->
+
+Retires (2026-11-15) into [Explore Graph In Files App](#e-explore-graph-in-files-app) once the Files app's graph view works.
+
+### (S) Person --> Choose Repo Folder <!-- id:st-2tklos -->
+
+Observed: the Repo folder button opens a folder dialog on the server's machine, or the person types a path, and the app loads every practice on that folder and shows its classes (`App.tsx` `browse`, `choose_folder.py`, `app.test.tsx` "should put the chosen folder on the page and show its classes").
+
+### (S) Graph App --> Reopen Last Folder <!-- id:st-dhyvnz -->
+
+Observed: the app reloads the last loaded folder when it opens (`App.tsx` `cdd-graph-folder`, `app.test.tsx` "should reload the last folder when the app opens", `defects.md`).
+
+### (S) Person --> Unfold Calls And Classes In Source <!-- id:st-hjmyyg -->
+
+Observed: calls, classes and blocks in the source fold and unfold in place, opening the called operation or the class of a typed variable under the line, and stories, scenarios and steps fold the same way (`harness/graph/lines_reached.py` *LinesReached*, `source/reached-members.ts`, `app.test.tsx` "should fold calls, classes, and blocks in the source", "should fold a story, a scenario, and a step the way a class folds", `defects.md`).
+
+### (S) Graph App --> Show Load Steps While Loading <!-- id:st-0576v8 -->
+
+Observed: while a load runs the app polls `/cdd/progress` and shows the current step, elapsed time, a meter and a log of steps (`App.tsx`, `GraphView.tsx`, `graph/query-progress.ts`, `app.test.tsx` "should show each load step while the graph is loading").
+
+### (S) Person --> Copy Load Failure For Agent <!-- id:st-qccjuj -->
+
+Observed: a failed call shows the server's diagnosis and traceback instead of loading forever, with a Copy for AI button (`server.ts` `diagnosis`, `GraphView.tsx`, `app.test.tsx` "should show the backend traceback instead of loading forever").
+
+### (S) Person --> Switch Display Theme <!-- id:st-zkcu8j -->
+
+Inferred: the Executive and Engineering buttons switch the page and editor between light and dark themes and remember the choice (`App.tsx` `applyTheme`, `main.tsx`).
+
+### (S) Person --> [Display Drawio File As Diagram](../story_tests/map-work-into-knowledge-graph/review-violations-in-graph-app/review_violations_in_graph_app_story.test.md#story-display-drawio-file-as-diagram) <!-- id:st-g9d8mq -->
+
+Requested on 2026-11-06: a `.drawio` file opens as its diagram, with a Source tab for the XML. A violation marks the shape it names in red, and pressing a shape opens its lines in the source. Built today (checked 2026-11-10): the chat bar's files view offers Open in draw.io, which opens the file in the draw.io editor through `tools/drawio_viewer` (`drawio-viewer-client.ts:44`). Missing: a Source tab, marking the shape a violation names, and opening a pressed shape's lines.
+
+### (S) Agent --> [Test Knowledge Graph Explorer On Session Files](../story_tests/map-work-into-knowledge-graph/review-violations-in-graph-app/review_violations_in_graph_app_story.test.md#story-test-knowledge-graph-explorer-on-session-files) <!-- id:st-jp9l9n -->
+
+Requested on 2026-11-06: the Graph app loads a CDD session's files and shows their nodes and violations, and its specs run against those files. Each gap a test finds becomes an Intended story in this app's map, fixed before the board or chat bar invokes the app.
+
+## (E) Check Nodes Against Graph Rules <!-- id:ep-2g044l -->
+
+### (S) Knowledge Graph --> Attach Schema Rules To Nodes <!-- id:st-t8n902 -->
+
+Observed: each node gets the rules its practice's `schema.yaml` lists for its type, with the rule's prose and whether it has an executable check (`node_rules.py`, `schema_rules.py` `slugs_for_type`, `schema_rules_spec.py` "schema rules on a node", `rule_category_spec.py`).
+
+### (S) Knowledge Graph --> Check Nodes Against Practice Rules <!-- id:st-vvjpq7 -->
+
+Observed: each practice's rule checks run on its loaded nodes and record violations, for example Clean Engineering operation size and module depth, DDD stereotypes and repositories, Stories verb-noun names and child counts, BDD spec shape, and draw.io class titles (`rules.py` `attach_rules`, `practice_rules_registry.py`, `ce_rules_spec.py`, `ddd_rules_spec.py`, `stories_examples_spec.py`, `story_scenario_count_spec.py`, `bdd_examples_spec.py`, `drawio_rules_spec.py`).
+
+### (S) Knowledge Graph --> Inherit Clean Engineering Rules On DDD Types <!-- id:st-9xez78 -->
+
+Observed: DDD types that extend a Clean Engineering type, such as an entity on a class or a bounded context on a module, carry that type's rules too (`schema_rules.py` `ce_anchor_type`, `schema_rules_spec.py` "DDD schema extends clean engineering").
+
+### (S) Knowledge Graph --> Add Overlay Rules <!-- id:st-a7zks1 -->
+
+Observed: an applied pattern overlay adds its own rules to the node types it names, such as LERN tier rules on a node root (`practice_rules_registry.py` `pattern_rules_for_practice`, `schema_rules_spec.py` "LERN overlay rules").
+
+### (S) Knowledge Graph --> Mark Prose Rules As Prompts <!-- id:st-oyx8rh -->
+
+Observed: a rule with no executable check shows as a prompt rather than passing or violating (`graph.py` `Node.rule_rows`, `graph_spec.py` "should leave do-not-invent-requirements prompt", `stories_examples_spec.py` "vocabulary-traces-to-domain-source").
+
+### (S) Knowledge Graph --> Place Violation At Node Lines <!-- id:st-y0uhsb -->
+
+Observed: each recorded violation keeps the file and lines of the node it was found on (`graph_rules_collection.py` `GraphRule.record`, `schema_rules_spec.py` "should place a recorded violation at the node's source", `graph_spec.py` "should store the epic child-count hit on the line that names the epic").
+
+### (S) Knowledge Graph --> Name Rules By Practice Node And Rule <!-- id:st-mh4a4u -->
+
+Observed: every rule is labelled `practice.node.rule`, with the owning pattern in front for an overlay rule (`schema_rules.py` `qualified_rule_label`, `schema_rules_spec.py` "a rule label", `app.test.tsx` "should list rules as practice, node, then rule").
+
+### (E) Check Clean Engineering Code Through The Graph <!-- id:ep-5epdhi -->
+
+Validate at Clean Engineering's modules, model and code fidelities checks what one file at a time cannot see: the size and complexity of each function, class and module, and the relationships between classes across files.
+
+#### (S:system) Knowledge Graph --> [Record Code Metrics As Node Facts](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/record_code_metrics_as_node_facts_story.test.md#story-record-code-metrics-as-node-facts) <!-- id:st-7j5w6f -->
+
+Requested (2026-11-10, "when we run validation at clean model or clean code we integrate the metrics ... and add those findings onto the model itself, it's just another fact on the model: what is its cyclomatic complexity"); Built (2026-11-22, the person's decisions of that day in `.sessions/_backlog/measure-code-on-the-model.md`; [scenarios](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/record_code_metrics_as_node_facts_story.test.md)): the Clean Engineering reader takes the measures of the files a validate is given and keeps each as a fact on its function or class node: the paths through a function (cyclomatic complexity), its readability score (cognitive complexity), and a class's total complexity, classes depended on, and groups of methods sharing no data. A measure a fact on the node already gives is read from that fact with no tool: a function's lines and parameters, a class's methods. Each other measure is supplied by the tool the project's `.context/config.json` chooses for it in the code's language (`code_measures`: lizard or the practice's own reader, for Python, TypeScript and JavaScript); code in a language with no tool chosen, or a chosen tool that is not installed, is reported by name by the measure's rule (`measures/checked_measures.py`, `code_measures_spec.py`, `code_measures_heavy_spec.py`).
+
+#### (S:system) Knowledge Graph --> [Measure Code With The Project's Chosen Tools](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/record_code_metrics_as_node_facts_story.test.md#story-measure-code-with-the-projects-chosen-tools) <!-- id:st-rjr7nc -->
+
+Built (2026-11-22, `.sessions/_backlog/measure-code-on-the-model.md`): each measure is taken with the tool the project's `.context/config.json` chooses for it in the code's language (`code_measures`); code in a language with no tool chosen and a chosen tool that is not installed are reported by name, a measure the project says is not measured is left out, and a project that chose no tools takes no measure (`measures/checked_measures.py`, `code_measures_spec.py`, `code_measures_heavy_spec.py`). Split from Record Code Metrics As Node Facts on 2026-11-24.
+
+#### (S:system) Knowledge Graph --> [Record Module Measures As Node Facts](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/record_module_measures_as_node_facts_story.test.md#story-record-module-measures-as-node-facts) <!-- id:st-ngstt9 -->
+
+Requested (2026-11-22, "the item names functions, classes and modules, and listed no measure for a module"); Built (2026-11-22, the person's decisions of that day in `.sessions/_backlog/measure-code-on-the-model.md`; [scenarios](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/record_module_measures_as_node_facts_story.test.md)): the same read keeps on each module node the modules that import it, and its abstractness and instability, the last two for information only. Its import loops and the modules it imports are facts every read already keeps, and copied function bodies are the facts `eliminate-duplication` reports, so no tool repeats them. Blocks of code copied across files are written as not measured until a tool is chosen, and defects for each thousand lines of a branch are not part of this build (`measures/measuring_tools.py` `ReaderTool`).
+
+#### (S:system) Validate --> [Check Code Metrics Against Clean Engineering Limits](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/check_code_metrics_against_clean_engineering_limits_story.test.md#story-check-code-metrics-against-clean-engineering-limits) <!-- id:st-1p6tki -->
+
+Requested (2026-11-10, "when we run validation at clean model or clean code we integrate the metrics ... and add those findings onto the model itself, it's just another fact on the model: what is its cyclomatic complexity"); Built (2026-11-22, the person's decisions of that day in `.sessions/_backlog/measure-code-on-the-model.md`; [scenarios](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/check_code_metrics_against_clean_engineering_limits_story.test.md)): seven named graph rules read the measures off the nodes and report a node past its limit in the same validation report as the other rules, each naming its measure in plain English: a function over 10 paths, a readability score over 15, over 50 lines of code or over 5 parameters, a class over 100 total complexity or 30 methods, and a class whose methods fall into more than one group sharing no data. The limits are kept beside the chosen tools in the project's config. An import loop is already reported by `one-way-deps`, and a class that depends on more classes than before is kept as a fact with no rule, since it needs a base commit to compare with (`rules/code_measure_limits.py`).
+
+#### (S:system) Validate --> [Judge Clean Engineering Rules Across Files](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/judge_clean_engineering_rules_across_files_story.test.md#story-judge-clean-engineering-rules-across-files) <!-- id:st-e38lug -->
+
+Built (2026-11-22, step 2 of `.sessions/_backlog/check-clean-engineering-across-files.md`; [scenarios](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/judge_clean_engineering_rules_across_files_story.test.md)): rules of scope all compare the files of the whole codebase, each listing its candidates in the paths a validate is given and over the rest of the working copy when validate is asked for the judged pass (`judge_all`): `eliminate-duplication` lists, as one candidate, operations in different files whose bodies match once their own names are set aside; `hold-state-on-the-object-not-in-parameters` a parameter handed down unchanged to two other classes, and a class every operation of which takes one parameter; `do-not-invent-parallel-object-models` a second registry, a collection naming the classes another file's collection names; `use-consistent-naming` two verbs used for one target across classes; and `seam-names-current-code`, checked, a module card whose seam terms or dependencies no longer match the code. Global or ambient state, legacy names and dead code, and swallowed failures are left to the rules that already check them.
+
+#### (S:system) Validate --> [Judge Passed Parameters And Second Registries](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/judge_clean_engineering_rules_across_files_story.test.md#story-judge-passed-parameters-and-second-registries) <!-- id:st-awrldv -->
+
+Built (2026-11-22, step 2 of `.sessions/_backlog/check-clean-engineering-across-files.md`): `hold-state-on-the-object-not-in-parameters` lists a parameter handed down unchanged to two other classes and a class every operation of which takes the same parameter, passing one handed between a class's own operations or to a constructor; `do-not-invent-parallel-object-models` lists a second registry of the same classes, passing a list of exported names and one that spells the classes' names as labels (`cross_file_rules.py`). Split from Judge Clean Engineering Rules Across Files on 2026-11-24.
+
+### (E) Report Unused And Poorly Connected Code <!-- id:ep-l43w8d -->
+
+Validate at Clean Engineering's model and code fidelities reports code nothing uses for deletion, an operation only its own module calls, and classes and packages joined to the rest of the code too loosely or built where they should be owned. Grouped on 2026-11-24 from Check Clean Engineering Code Through The Graph, which had grown past nine stories.
+
+#### (S:system) Knowledge Graph --> [Report Unused Class For Deletion](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/report-unused-and-poorly-connected-code/report_unused_and_disconnected_code_story.test.md#story-report-unused-class-for-deletion) <!-- id:st-u634wt -->
+
+Requested (`.sessions/_backlog/check-clean-engineering-across-files.md` "Every class is used or uses something"); Built (2026-11-22; [scenarios](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/report-unused-and-poorly-connected-code/report_unused_and_disconnected_code_story.test.md)): a production class no other class uses and which uses none, which nothing calls into, and which none of the ways the project's `.context/config.json` names under `code_reach` reaches, is reported as no use, delete (`delete-unused-classes`), and so is a public operation of a used class nothing calls (`delete-unused-operations`). One a call the read could not join may reach, in a file that could reach it, is listed for a reading instead (`check-use-the-graph-cannot-see`). A class others use that uses nothing is in use (`rules/code_use.py`, `code_use_rules.py`).
+
+#### (S:system) Knowledge Graph --> [Count Indirect Uses Before Reporting Deletion](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/report-unused-and-poorly-connected-code/report_unused_and_disconnected_code_story.test.md#story-count-indirect-uses-before-reporting-deletion) <!-- id:st-fo5oax -->
+
+Built (2026-11-22, `.sessions/_backlog/check-clean-engineering-across-files.md`): before a class or member is reported for deletion, a use from example code counts only when production imports it, spec support the project's config names as test code gives no use, a call through a protocol is a use of each class that satisfies it, and a class or member a library outside the code read or a call the read could not join may use is listed as a candidate for a reading, not reported as a violation (`check-use-the-graph-cannot-see`; `rules/code_use.py`, `code_use_rules.py`). Split from Report Unused Class For Deletion on 2026-11-24.
+
+#### (S:system) Knowledge Graph --> [Report Operation Used Only Inside Its Module](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/report-unused-and-poorly-connected-code/report_unused_and_disconnected_code_story.test.md#story-report-operation-used-only-inside-its-module) <!-- id:st-q03aa4 -->
+
+Requested (`.sessions/_backlog/check-clean-engineering-across-files.md` "internal operations left public"); Built (2026-11-22; [scenarios](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/report-unused-and-poorly-connected-code/report_unused_and_disconnected_code_story.test.md)): a public operation of a class its module shows other modules, which only code inside the module calls, is listed for a reading as an operation to make private (`make-module-only-operations-private`).
+
+#### (S:system) Knowledge Graph --> [Report Runtime Dependency That Should Be Owned](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/report-unused-and-poorly-connected-code/report_runtime_dependency_that_should_be_owned_story.test.md#story-report-runtime-dependency-that-should-be-owned) <!-- id:st-oxzrsm -->
+
+Built (2026-11-22, step 2 of `.sessions/_backlog/check-clean-engineering-across-files.md`; [scenarios](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/report-unused-and-poorly-connected-code/report_runtime_dependency_that_should_be_owned_story.test.md)): `put-logic-on-the-owning-resource`, judged and of scope all, lists each class that builds another on each call from strings or dicts, or looks it up by name, naming the class as the owner to consider and the relationship it could hold instead, a part it builds once and keeps (composition) or one handed to it (association); a class it is handed, holds, or builds in its constructor, a value, a failure, a record with no behaviour, and one built from a formatted message are not listed (`cross_file_rules.py`, `reading/owned_dependencies.py`). Re-reading a file another object holds and passing the owner's data into a helper are not listed yet.
+
+#### (S:system) Knowledge Graph --> [Report Disconnected Class](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/report-unused-and-poorly-connected-code/report_unused_and_disconnected_code_story.test.md#story-report-disconnected-class) <!-- id:st-kktr25 -->
+
+Requested (`.sessions/_backlog/check-clean-engineering-across-files.md` "Disconnected classes"); Built (2026-11-22; [scenarios](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/report-unused-and-poorly-connected-code/report_unused_and_disconnected_code_story.test.md)): a used class whose family is connected to other classes only by inheritance, or not at all, is listed for a reading as a relationship the model missed or as code that is not resource-oriented, naming the composition or association it may be missing (`connect-disconnected-classes`).
+
+#### (S:system) Knowledge Graph --> [Report One-Class Package](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/report-unused-and-poorly-connected-code/report_unused_and_disconnected_code_story.test.md#story-report-one-class-package) <!-- id:st-wjg9nq -->
+
+Requested (`.sessions/_backlog/check-clean-engineering-across-files.md` "One-class packages"); Built (2026-11-22; [scenarios](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/report-unused-and-poorly-connected-code/report_unused_and_disconnected_code_story.test.md)): a package, a folder with no module card, holding one class and no folder is listed for a reading as unused (delete), part of a bigger package (merge), or not fully modelled (`merge-one-class-packages`).
+
+## (E) Report Graph Rules In Validate <!-- id:ep-tgrxd4 -->
+
+### (S) Validate --> Build Graph From Edited Files <!-- id:st-z1hev3 -->
+
+Observed: Validate given edited paths loads every graph practice from just those files and writes `edited-graph.json` beside the session, without touching the workspace graph (`validate.py` `_edited_graph_json`, `validate_spec.py` "should write the edited graph beside the session", "should not write the workspace graph").
+
+### (S) Validate --> Report Own Practice Violations <!-- id:st-8k28q2 -->
+
+Observed: the graph-rule report lists only the violations of the guidance's own practice, at each node's path and line, alongside the AI-judged rules (`validate.py` `_graph_and_ai_rule_report`, `validate_spec.py` "should report only the violations of the guidance's own practice", "should append a graph-rule report from summary JSON and still include AI rules").
+
+### (S) Validate --> Report Saved Graph Hits <!-- id:st-93hnxf -->
+
+Observed: with `graph: true` or a graph path, Validate reads the hits from the saved `graph.json` or `graph_return_nodes` JSON (`validate.py` `_resolve_graph_json_paths`, `validate_spec.py` "with the saved graph", `checked_graph_spec.py` "that was named a saved graph document").
+
+### (S) Validate --> Leave Unedited Files Out <!-- id:st-pzxsyv -->
+
+Observed: hits in files outside the named paths stay out of the report (`validate_spec.py` "should leave files outside the edited paths out of the report").
+
+### (S) Validate --> Refuse Missing Path <!-- id:st-es1kds -->
+
+Observed: a named path that is not there, or not under the session's root, is refused with the path and the root it was read from, so no graph is built from nothing (`validate.py`, `validate_spec.py` "should refuse, naming the path and the root it was read from").
+
+### (S) Validate --> Save Checked Graph Beside Report <!-- id:st-1fzrvj -->
+
+Observed: the graph a validation checked is saved beside its report under the same name, keeping the rule hits on their nodes and leaving earlier reports' graphs as they were (`validate.py` `_save_reports`, `validate_spec.py` "should save the graph it checked beside the report, under the same name").
+
+### (S) Session Board --> Count Graph Hits From Report <!-- id:st-4r3er2 -->
+
+Observed: the session board reads the graph saved beside a validation report and counts its rule hits, so a fidelity with graph-rule violations still needs Validate (`space/kanban/report.py` `ReportFile.report`, `validate_fidelity_story.test.py` "Count Validate done only with no graph-rule violations").
+
 # (E) Interact With Knowledge Graph Using UI Components <!-- id:ep-8zpnxp -->
 
-## (E) Open Practice, File And Graph Windows <!-- id:ep-eru8wy -->
+## (E) Explore Content With Practice Explorer <!-- id:ep-eru8wy -->
 
 A person opens a window of each kind: a practice window, a file window or a knowledge graph window. Clicking an edge link in any window opens a new window on the node at the other end (2026-12-06).
 
@@ -1837,6 +2006,82 @@ Built (2026-11-20, the person: "all renders should result in the final output ->
 ### (S) Person --> [Diagnose Drawings And Callouts](../story_tests/review-generated-work-in-file-viewer/align-formats-in-files-app/align_formats_in_files_app_story.test.md#story-diagnose-drawings-and-callouts) <!-- id:st-8q7jwh -->
 
 Built (2026-11-20): the diagnosis reports a drawing that cannot be read, a callout whose target is missing, and callouts and edges that do not match. Split from Diagnose And Align Session Formats on 2026-11-24.
+
+# (E) Connect Sessions Across Channels And Apps <!-- id:ep-d5l1n1 -->
+
+The chat bar, the CDD Kanban, the Story UI editor and the knowledge graph work on one ticket's session at a time, so each one opens the others on that ticket and shows what the others are doing. Validation moves into generate: the graph is rebuilt from what changed, its violations are read straight from it, and Fix is an action of its own. The stories were requested on 2026-11-06.
+
+## (E) Connect Chat Bar Board And Story UI <!-- id:ep-c2aahi -->
+
+### (S) Person --> [Open Board Side Panel From Chat Bar](../story_tests/connect-sessions-across-channels-and-apps/connect-chat-bar-board-and-story-ui/connect_chat_bar_board_and_story_ui_story.test.md#story-open-board-side-panel-from-chat-bar) <!-- id:st-ah8pgo -->
+
+Requested (2026-11-06, "chat band -> board side panel"): the chat bar opens the active ticket's board card and tiles in a side panel beside the chat.
+
+### (S) Chat Bar --> [Keep Chosen Formats Across Actions In A Fidelity](../story_tests/connect-sessions-across-channels-and-apps/connect-chat-bar-board-and-story-ui/connect_chat_bar_board_and_story_ui_story.test.md#story-keep-chosen-formats-across-actions-in-a-fidelity) <!-- id:st-bfap0z -->
+
+Requested (2026-11-06, "have format saved across actions in fidelity"): the formats picked for a fidelity stay picked when the person switches between generate, render, sketch, iterate, document and fix, so each action writes the same formats without picking them again. Built (2026-11-23): the formats picked for a fidelity are saved on its session (`guidance_selection.py` `select`), and the chat bar and the board show those same chips for every action (`format-choices-client.ts`). Generate, iterate, sketch, render and document each take them (`@on_stage(..., TAKES_FORMATS)`), so every one of their commands names the same `format=` (`GuidanceSelection.commands_on`; `session_spec.py` "should name the same chosen formats for sketch, iterate and document as for generate", `action_catalogue_spec.py`). Fix is not an action on a fidelity's stage, so it has no command of its own to name formats in; validate reads the files in the formats they already have.
+
+### (S) Person --> [Start Ticket Session From Increment](../story_tests/connect-sessions-across-channels-and-apps/connect-chat-bar-board-and-story-ui/connect_chat_bar_board_and_story_ui_story.test.md#story-start-ticket-session-from-increment) <!-- id:st-88yyw0 -->
+
+Requested (2026-11-06, "increment could be a separate ticket/session in board"; "create a ticket on board on demand in backlog with proper naming reference to story map increment"): the Story UI editor's increments view offers Create ticket on each increment; pressing it adds a ticket to the board's backlog named after the story map and the increment, with its own session holding that increment's stories.
+
+### (S) Board App --> [Show Increment Ticket In Story UI](../story_tests/connect-sessions-across-channels-and-apps/connect-chat-bar-board-and-story-ui/connect_chat_bar_board_and_story_ui_story.test.md#story-show-increment-ticket-in-story-ui) <!-- id:st-4tk1oz -->
+
+Requested (2026-11-06, "story UI -> board/chat integration"): an increment that has a ticket shows that ticket's stage and active state in the Story UI editor.
+
+## (E) Check Work In Generate <!-- id:ep-2ngwvg -->
+
+### (S:system) Session --> Load Graph And Show Violations When A Session Opens <!-- id:st-m6duiz -->
+
+Requested (`board-enhancements.md`, "better graph integration - eg load up from on session open show all violations as a result of graph no need for explicit run"; moved here on 2026-11-30 from the deleted backlog item Judge And Fix Work From Chat Bar And Board): opening a session loads its cached knowledge graph, refreshing only the files changed since the graph was saved (`SessionGraph.current()`, CDR 0005), and every violation the graph's rules find shows on the board and the chat bar, with no validate run. A file changed in the session afterwards refreshes only that file and updates the counts. The board's tiles and the chat bar's dots count those violations as Count Fidelity Violations From Live Graph and Count Session Violations From Live Graph say; this story is the load that gives them a graph to count from. Not built (checked 2026-11-30): a session's graph is opened only when a tool first asks for it (`SessionGraph.graph`), and the counts come from the latest validation report (`FidelityProgress.violation_count`, `space/kanban/ticket.py`).
+
+### (S) Generate --> [Refresh Graph After Generate](../story_tests/connect-sessions-across-channels-and-apps/check-work-in-generate/check_work_in_generate_story.test.md#story-refresh-graph-after-generate) <!-- id:st-1z0o4q -->
+
+Requested (2026-11-06, "generate --> load refreshed graph based on changes immediately"): when generate writes a fidelity's files, the knowledge graph refreshes those files at once, without a separate load or Validate run. Built today (checked 2026-11-10): generate tells the agent to call validate afterwards, and validate refreshes the graph (`generate.py:32-33`, `graph.py:1397`). Missing: generate refreshing the graph itself.
+
+### (S) Knowledge Graph --> [Attach Violations To Latest Graph](../story_tests/connect-sessions-across-channels-and-apps/check-work-in-generate/check_work_in_generate_story.test.md#story-attach-violations-to-latest-graph) <!-- id:st-b1inxf -->
+
+Observed (checked 2026-11-10): a refresh drops and re-reads the files, then `practices.check()` records each hit on its node (`harness/graph/graph_build.py:368-394`, `graph.py:1105,1131`), and violations are saved per node in graph.json (`saved_graph.py:134,153`); a refresh saves only the checked files' nodes, not the whole graph.json. Was: Requested (2026-11-06, "violations now attached to latest graph automatically"): each rebuilt node carries its graph-rule violations, so the latest graph is where every violation is read from.
+
+### (S) Generate --> [Judge Rules During Generate](../story_tests/connect-sessions-across-channels-and-apps/check-work-in-generate/check_work_in_generate_story.test.md#story-judge-rules-during-generate) <!-- id:st-lysef9 -->
+
+Requested (2026-11-06, "judge validation must be part of generate, merge the two actions"): generate ends with the agent's rule-by-rule judgment of what it wrote, saved with the graph's hits, so a generate counts as generated and validated. Built today (checked 2026-11-10): generate ends by calling validate, which runs the AI judgment and saves it with the graph hits (`generate.py:32-36`, `validate.py:80`). Missing: one action; validate is still a separate call, log line, and board and chat bar action.
+
+### (S) Agent --> [Fix Graph Violations](../story_tests/connect-sessions-across-channels-and-apps/check-work-in-generate/check_work_in_generate_story.test.md#story-fix-graph-violations) <!-- id:st-avso6b -->
+
+Requested (2026-11-06, "/fix is a first class action; fix rule; file; default across all rules / files"): Fix is an action of its own: on one rule, on one file, or by default on every violation of every rule in every file, reading the violations from the latest graph.
+
+### (S) Agent --> [Validate Fidelity On Demand](../story_tests/connect-sessions-across-channels-and-apps/check-work-in-generate/check_work_in_generate_story.test.md#story-validate-fidelity-on-demand) <!-- id:st-n6t2yl -->
+
+Requested (2026-11-06, "validate still exists as independent action"; "validate is a slash command story only now"): Validate runs on its own on any files only as the `/actions-validate` slash command, and its report is saved as today; the board and the chat bar have no Validate, since generate judges the rules. Built today (checked 2026-11-10): `/actions-validate` runs and saves its report. Missing: validate is still on the board tiles (`action-bar-view.tsx:64-70`) and in the chat bar's stage actions.
+
+### (S:system) Claude Code --> [Check Graph Rules When An Artifact Changes](../story_tests/connect-sessions-across-channels-and-apps/check-work-in-generate/check_work_in_generate_story.test.md#story-check-graph-rules-when-an-artifact-changes) <!-- id:st-9hvnfh -->
+
+Intended (`.sessions/_backlog/fully-integrated-app-flow.md` "Validate on save"): when an artifact in a session changes, the graph rules run on it and the band's violation count updates, with no explicit validate. Built on release-2 (2026-11-15) for one file: with the Files app's Rules toggle on, `SessionGraph.alone`, a *DocumentGraph* reads the open file into the session's live graph when it changed, in under a second, and answers its broken rules. Built (2026-11-24): after each Edit or Write the agent makes that goes through, the chat bar calls `session.check_changed_artifact` without holding the agent up; the session runs Validate on that file alone for each fidelity the chat bar shows that declares it (`ChangedArtifact`, `space/session/validation/changed_artifact.py`), saving a report and logging its validate line, and the bar reads the board again, so its violation count follows the edit (`harness/chat-ui/pane/hooks/chat-bar/changed-artifact-client.ts`).
+
+## (E) Change Stories From Canvas And Story UI <!-- id:ep-0jyh8n -->
+
+Intended ([integrate-stories-with-the-canvas-explorer.md](../.sessions/_backlog/integrate-stories-with-the-canvas-explorer.md)): a person adds or changes a story from the canvas or from story-ui, or comments on one, and the map updates. Both paths send commands ("add story X under Y"), never a diff of the picture, and end in the same story code.
+
+### (S:system) Design Canvas --> Give Each Map Card A Stable Node Id <!-- id:st-vfnth4 -->
+
+Intended (integrate-stories-with-the-canvas-explorer.md slice 2): each card drawn by `Place.card()` and each explorer entry carries a `data-node` derived from the story path, which every comment and command below names.
+
+### (S) Agent --> Change Story Code From A Canvas Comment <!-- id:st-dbk7gc -->
+
+Intended (integrate-stories-with-the-canvas-explorer.md slice 3): the agent reads the comment through `ArtifactComments`, changes the story code, replies on the thread and regenerates the map.
+
+### (S) Agent --> Refresh Map Artboard From A Data File <!-- id:st-5l2j8y -->
+
+Intended (integrate-stories-with-the-canvas-explorer.md slice 4): `Main.dc.html` draws from `project/data/story-map.json`, so an update publishes one data file instead of a whole new version.
+
+### (S:system) Story UI --> Save Story Map To Story Files <!-- id:st-j4m9i8 -->
+
+Intended (integrate-stories-with-the-canvas-explorer.md slice 5): a `StoryMapRepository` adapter over the CDD story graph takes the place of MongoDB, so a story added in story-ui appears on the next map refresh.
+
+### (S) Person --> Rearrange Stories Inside The Canvas <!-- id:st-b76e2o -->
+
+Intended (integrate-stories-with-the-canvas-explorer.md slice 6, after Phase 0 of the asset reuse plan): story-ui's `StoryHierarchyView` mounts in the canvas, with its drag and drop sent through a transport standing in for REST.
 
 # (E) Read Files In Content Viewer <!-- id:ep-ggfakx -->
 
@@ -2521,374 +2766,207 @@ Intended (draw-linked-models-on-the-canvas.md slice 3): a `claude_design` format
 
 Intended (draw-linked-models-on-the-canvas.md slice 6, optional): nodes the graph's `violations: true` filter returns carry a rule mark.
 
-# (E) Map Work Into Knowledge Graph <!-- id:ep-9vn70f -->
+# (E) Queue Prompts For Later <!-- id:ep-k471kd -->
 
-This epic holds the Graph app's stories; its own map, harness/graph/.context/story-map.md, was folded in here on 2026-11-16. Its evidence lines name the app's files.
-## (E) Load And Save Graph <!-- id:ep-zmwzvs -->
+The prompt queue is its own Claude Code mod, `prompt-queue`, not part of the CDD chat bar: it sits above the chat bar, at rest only a stack image with the count drawn on it (the person, 2026-11-16: "this shouldnt be part of the cdd chat bar / it should be above it with some separation / a separate mod from chat ui"). Sources: the brief that started the simple-queue chat on 2026-11-16 (stack above the prompt, a `+` button, Ctrl+Enter, reordering, a sub-agent mode, sending on `turn.complete` ahead of Claude's own queue, a `/queue` command) and the person's directions in that chat. The mod is `tools/prompt_queue/hooks/`, published by the installer, with its `claude plugin test` specs in `register.test.tsx`. Evidence words as on the chat bar epics: **Observed** seen working in the desktop chat, **Built** in code and plugin tests but not seen, **Intended** asked for and not done.
 
-### (S) Agent --> Load Working Copy Into Graph <!-- id:st-tvxjsj -->
+Grouped on 2026-11-17 into four sub-epics, as the epic had grown to sixteen children: Build Prompt Queue (the person puts work on the queue and shapes it), Work Through Prompt Queue (play, pause and the agent take the work in order), Nest Prompt Steps In Queue (each card's steps), and Share Queue Among Robots (sub-agent mode). The story names stay as they were. On 2026-11-24 a fifth, Keep Queue Files Safe, took the two stories exploratory testing added to Build Prompt Queue about the queue's file. Later on 2026-11-24 a sixth, Track Working Prompt From Chat, took the stories of Nest Prompt Steps In Queue about the prompt being worked following the chat, as that sub-epic had grown to eleven stories.
 
-Observed: `graph.load_working_copy` opens each practice on its source root in a repo folder and builds the explorer tree for every practice asked for (`graph.py` `Graph.load_working_copy`, `graph_spec.py` "loaded from the account credentials working copy").
+## (E) [Build Prompt Queue](../story_tests/queue-prompts-for-later/build-prompt-queue/build_prompt_queue_story.test.md) <!-- id:ep-pnf01f -->
 
-### (S) Knowledge Graph --> Reuse Saved Graph <!-- id:st-nmkekc -->
+The person puts work on the chat's queue and shapes it before it runs: queues a draft as it is, has the model place a draft or the conversation into the plan, keeps a draft's images with it, and opens, edits, reorders and removes the cards. Every change goes through the cdd server's `prompt-queue.*` tools (`tools/prompt_queue/prompt_queue.py`), and the mod draws the queue the server answers (`tools/prompt_queue/hooks/queue/prompt-queue.ts`).
 
-Observed: a load reads `.context/graph.json` instead of scanning when the saved graph already holds the requested practices on the same roots and nothing is newer than it, and it can load a subset of the saved practices (`graph_json_spec.py` "should load the saved json", "should load a subset of the saved practices").
+### (S) Person --> [Queue Draft Prompt](../story_tests/queue-prompts-for-later/build-prompt-queue/build_prompt_queue_story.test.md#story-queue-draft-prompt) <!-- id:st-f12rng -->
 
-### (S) Knowledge Graph --> Rebuild Graph After Source Or Rule Changes <!-- id:st-4ma9ii -->
+Observed (2026-11-16): the `+` beside the stack moves the prompt box's draft to the bottom of the queue and empties the box (`queueDraft`); the `+` shows when the pointer is on the stack. Ctrl+Enter did not work on the desktop, so the key is Alt+Enter. Built: Alt+Enter queues the draft (`queueByKey`), and a submission that follows it is dropped, "Queued for later" (`isQueuedByKey`). Changed (2026-11-17, commit 54e73186a): the `+` no longer moves the draft as it is; it places the draft into the plan (Place Draft Into Plan), and Alt+Enter is the plain add.
 
-Observed: a source file or a rule file (`rules.py`, `schema.yaml`, `rules.yaml`) newer than the saved graph makes the load scan the folder again (`graph.py` `_saved_graph_is_current`, `graph_json_spec.py` "should reload the folder", "should reload").
+### (S) Person --> [Place Draft Into Plan](../story_tests/queue-prompts-for-later/build-prompt-queue/build_prompt_queue_story.test.md#story-place-draft-into-plan) <!-- id:st-ac2if6 -->
 
-### (S) Person --> Force Graph Reload <!-- id:st-jyaw7i -->
+Built (2026-11-17), not seen (commits f803207ae, 54e73186a; `register.test.tsx` "+ files the draft as a task of the goal the model picks", "/queue with a draft places it into the plan the way + does"): the `+` on the band runs /queue on the prompt box's draft (`queueDraft`). /queue given a draft has the model read this conversation and the goals on the queue, each with its id, and place each piece of the draft (`placeDraft`): a piece about a goal on the queue becomes a task of that goal, marked [interruption] (`prompt-queue.add_interruption`); a piece no goal covers becomes a card of its own (`prompt-queue.add`). Neither gives a card a robot: the agents button groups the work into robots. The prompt box empties once the draft is placed and keeps it when the model could not place it; an edited prompt goes back in its place instead. Observed (2026-11-17, a pasted list answered "Queued 0 prompt(s)"), then built: /queue given a pasted list queues each item in order without asking the model (`listedItems`).
 
-Observed: the Force reload button at the top right of the Graph app rebuilds the graph from source even when the saved graph is current (`App.tsx`, `app.test.tsx` "should force a reload from the top right of the page", `graph_json_spec.py` "that is forced to reload").
+### (S) Person --> [Plan Queue From Conversation](../story_tests/queue-prompts-for-later/build-prompt-queue/build_prompt_queue_story.test.md#story-plan-queue-from-conversation) <!-- id:st-f24h4k -->
 
-### (S) Agent --> Load Only Edited Files <!-- id:st-u49d7y -->
+Built, not seen: `/queue [what to focus on]` has the model read the conversation and adds the next prompts it lists to the queue, in order (`planFromConversation`). Built: when the model proposes none, /queue says so with what the model answered.
 
-Observed: `graph.load_files` builds each practice from only the named files or folders as they are now, runs the rules on them, keeps edges to classes declared in other files, and leaves the saved graph alone (`graph.py` `Graph.load_files`, `working_copy_scan_spec.py` "limited to the edited files", `graph_spec.py` "loaded from only the edited files").
+### (S) Person --> [Attach Images To Queued Prompt](../story_tests/queue-prompts-for-later/build-prompt-queue/build_prompt_queue_story.test.md#story-attach-images-to-queued-prompt) <!-- id:st-hz1zv1 -->
 
-### (S) Knowledge Graph --> Skip Build And Cache Folders <!-- id:st-fds6f8 -->
+Built (2026-11-17), not seen (the person's /queue: "add images / attachments in chat along with text"): a plugin cannot send images with a prompt (`$.prompt.submit`: pasted images are not expanded for a plugin's prompt), so when Alt+Enter queues a draft, the images and documents pasted in it, which the dropped submission carries, are read (`$.prompt.media`) and kept as files beside the queued prompt (`prompt-queue.attach`, the chat's `attachments` folder). The queue beside a prompt lists each file for the agent to open, and the card shows 📎 with how many. The `+` button reads only the draft's text, so it queues no images. Story test: [attach_images_to_queued_prompt_story.test.py](../story_tests/queue-prompts-for-later/build-prompt-queue/attach-images-to-queued-prompt/attach_images_to_queued_prompt_story.test.py).
 
-Observed: a scan leaves out `node_modules`, `dist`, test-run output, caches, dot-folders, and the `_examples` and `fixtures` folders, but still reads `.examples` folders (`skipped_folders.py`, `working_copy_scan_spec.py` "over build and test-run output").
+### (S) Person --> [Open Prompt Queue](../story_tests/queue-prompts-for-later/build-prompt-queue/build_prompt_queue_story.test.md#story-open-prompt-queue) <!-- id:st-fhparf -->
 
-### (S) Knowledge Graph --> Report Load Progress <!-- id:st-ujbtjh -->
+Observed (2026-11-16): pressing the stack image opens the queue upward: one rounded card per prompt, in the order they will be sent, with the controls staying where they were at the bottom; an empty queue shows "Add" beside Alt and ↵ key caps. Pressing it again closes it. Built (2026-11-17), not seen (the person's /queue): the open queue and each card fill the chat box's width, a card's hover buttons sit on solid grey so they read over its text, the card being worked is bright. Observed (2026-11-17, the person: "looks great"): the card being worked has an orange rounded border around its button and its text bold and underlined; a button's text takes no colour of its own, so the orange is in the border. Observed (2026-11-17, the person: "Dim, good"), asked as "dont remove done items, dim them": prompt-queue.done marks a prompt done and keeps it in its place, drawn dim with its steps; play, the stack's count and the queue the agent reads pass over done prompts, and clear takes the done prompts off first, everything only when none is done. Built (2026-11-17), not seen (the person's /queue: "use the same exception handling / fix defect button that the rest of cdd uses"): the queue draws no failure line of its own; it keeps its latest failure, numbered, and the CDD chat bar's one failure line shows it with the same Fix (`/space-session-debug-session choice=fix`) and ✕, which hide it there by its number. Only a plugin writes its own stored values, so the board reads the queue's.
 
-Observed: a load names the saved-graph check, each source file it reads, and each rule as it runs, so whoever called it can watch (`graph.py` `report_progress`, `rules.py` `attach_rules`, `load_progress_spec.py`).
+### (S) Person --> [Edit Queued Prompt](../story_tests/queue-prompts-for-later/build-prompt-queue/build_prompt_queue_story.test.md#story-edit-queued-prompt) <!-- id:st-7fzxrx -->
 
-### (S) Agent --> Save Graph To Context Folder <!-- id:st-0nm47m -->
+Built (2026-11-16, the person: "right side of every queue item so we can edit before the arrows"; then "we should not lose positioning when we edit an item, keep it in list but shaded; adding to queue adds to the edited option"): the pencil on a card puts its prompt in the prompt box; the card keeps its place, shaded and marked editing, and is not sent while it waits; the next add, Alt+Enter or `+`, puts the changed text back in that place (`editPrompt`).
 
-Observed: `graph.save_json` writes the serialized graph to the loaded folder's `.context/graph.json`, and every rebuild saves itself there (`graph.py` `Graph.save_json`, `graph_json_spec.py` "should save serialized json in the folder context").
+### (S) Person --> [Reorder Queued Prompts](../story_tests/queue-prompts-for-later/build-prompt-queue/build_prompt_queue_story.test.md#story-reorder-queued-prompts) <!-- id:st-k9q7im -->
 
-### (S) Knowledge Graph --> Keep Other Practices When Saving <!-- id:st-uv6wm4 -->
+Built: the ↑ and ↓ on a card move its prompt one place (`movePrompt`). Intended (the brief): drag a card to its new place; a drag list was built and taken out on 2026-11-16, as the desktop never drew it.
 
-Observed: saving merges into the existing `graph.json`, so practices already saved that this load did not include stay in the file (`graph.py` `_merged_graph_document`, `graph_json_spec.py` "should keep other practices when saving a different load").
+### (S) Person --> [Remove Queued Prompts](../story_tests/queue-prompts-for-later/build-prompt-queue/build_prompt_queue_story.test.md#story-remove-queued-prompts) <!-- id:st-2lvzfo -->
 
-## (E) Edit And Validate Graph Using Agentic Operations <!-- id:ep-v0hijz -->
+Built: the ✕ on a card takes its prompt off the queue (`removePrompt`); the bin clears the whole queue (`clearQueue`). Built (2026-11-17), not seen (the person: "when deleting a queue (eg clear all) make sure we save a copy of the json so we have an archive of the work"): every prompt clear or remove takes off is kept as JSON in the chat's `queue-archive` folder, one file for each time, named for when they were taken off, with the prompts' steps and attachments. Built (2026-11-17): in a session the copy goes to the session's work folder, `.sessions/<session>/queue-archive`, in the ticket's worktree (`PromptQueue.load`).
 
-### (S:technical) Guidance --> Refactor All Actions To Use Graph Editing Tools Rather Than Templates <!-- id:st-1jcgws -->
+### (S) Person --> [Flush Prompt Queue](../story_tests/queue-prompts-for-later/build-prompt-queue/build_prompt_queue_story.test.md#story-flush-prompt-queue) <!-- id:st-5a25mt -->
 
-### (S) Guidance --> Add Edit Delete And Move Practice Graph Node <!-- id:st-ltbayd -->
+Built (2026-11-23), not seen (the person: "add a flush button that does what I just asked when I click it, eg time stamped copy of queue file then delete finished bots"): the flush button on the queue's toolbar, beside the bin, calls `prompt-queue.flush` (`flushQueue`), which keeps a copy of the whole queue file as it stood in the queue archive, named for when, such as `prompt-queue-20261124T044511Z.json`, then takes the done cards off as clear does, leaving the work still to do in order (`PromptQueue.flush`). With no card done it still keeps the copy and takes nothing off. Story test: [flush_prompt_queue_story.test.py](../story_tests/queue-prompts-for-later/build-prompt-queue/flush-prompt-queue/flush_prompt_queue_story.test.py).
 
-Replaces Create Node Through Graph Tools and Edit Node Live Through Graph Tools (2026-12-06).
+## (E) [Keep Queue Files Safe](../story_tests/queue-prompts-for-later/keep-queue-files-safe/keep_queue_files_safe_story.test.md) <!-- id:ep-voet0t -->
 
-### (S) Guidance --> Browse Search And Filter Nodes <!-- id:st-74imnn -->
+The cdd server keeps each chat's prompt queue in one file in that chat's own folder, and every caller, the mod, the agent and both lanes' cdd servers, changes that one file (`tools/prompt_queue/prompt_queue.py`). The queue stays whole however it is reached: every caller's change is kept, a file nobody can read is refused and left for a person to repair, and no queue file is written outside the chats folder. Moved out of Build Prompt Queue on 2026-11-24 (closing choice 13 of the release-1-2-fixes exploratory testing), with the scenarios of Queue Draft Prompt about callers changing the queue at once.
 
-### (S) Guidance --> Get Rule Violations <!-- id:st-lcthnl -->
+### (S:system) Cdd Server --> [Keep Every Caller's Queue Change](../story_tests/queue-prompts-for-later/keep-queue-files-safe/keep_queue_files_safe_story.test.md#story-keep-every-callers-queue-change) <!-- id:st-j6m7st -->
 
-### (S) Guidance --> Correct Violations <!-- id:st-bquikn -->
+Observed (2026-11-19, exploratory-testing defects sparky-01, 02; `PromptQueue` holds the queue's file from its read to its write; `prompt_queue_spec.py`, `prompt_queue_processes_heavy_spec.py`): callers that change one queue at the same moment, on one cdd server or on both lanes' servers, each keep their change; a reader is shown the whole queue while another caller changes it; a caller killed while it held the file blocks nobody; and a change that waits for the file in vain is told the file is held, with its path. Split from Queue Draft Prompt on 2026-11-24.
 
-Replaces Fix Graph Violations From Files App (2026-12-06).
+### (S) Agent --> [Refuse Queue File That Holds No Queue](../story_tests/queue-prompts-for-later/keep-queue-files-safe/keep_queue_files_safe_story.test.md#story-refuse-queue-file-that-holds-no-queue) <!-- id:st-gjkrp3 -->
 
-### (S) Action --> Generate Structure Using Node Tools <!-- id:st-6hn3dg -->
+Observed (2026-11-19, `tools/prompt_queue/prompt_queue.py` `QueueFileUnreadable`; `prompt_queue_spec.py`, `harness/installation/json_file_spec.py`): a queue file that is cut off, is empty, holds a list, or holds cards with no id or a shared id is refused with the file's path, and nothing is written over it, so a person can repair it; a file saved with a byte-order mark is read.
 
-## (E) Edit Each Practice Graph Using Agentic Operations <!-- id:ep-drmh4u -->
+### (S) Agent --> [Name Queue By Chat Id](../story_tests/queue-prompts-for-later/keep-queue-files-safe/keep_queue_files_safe_story.test.md#story-name-queue-by-chat-id) <!-- id:st-lflkam -->
 
-### (S) Person --> Edit And Validate Stories Nodes <!-- id:st-yn77m1 -->
+Observed (2026-11-19, `PromptQueue.of_chat`, `ChatIdNotAnId`; `prompt_queue_spec.py`, `prompt_queue_heavy_spec.py`): a chat's queue is kept in that chat's own folder under the chats folder, and a chat id that is a path, holds a separator or a drive, or is empty is refused, so no queue file is written outside the chats folder.
 
-### (S) Person --> Edit DDD Graph <!-- id:st-vp0q6u -->
+## (E) [Work Through Prompt Queue](../story_tests/queue-prompts-for-later/work-through-prompt-queue/work_through_prompt_queue_story.test.md) <!-- id:ep-lawwyj -->
 
-### (S) Person --> Edit UX Graph <!-- id:st-ijzezs -->
+The queue is kept by the cdd server, so the mod, the agent in the chat and a session starting in it change one queue (`tools/prompt_queue/prompt_queue.py`, MCP tools `prompt-queue.*`). The agent works through it: it reads the queue, does each prompt in order, and marks each one done. The person sets the pace: plays and pauses the queue, sends a card now, and moves the queue's pointer back to rerun a card or forward to pass one.
 
-### (S) Person --> Edit Clean Engineering Graph <!-- id:st-gu4x5t -->
+### (S) Agent --> [Queue Prompts Through The Cdd Server](../story_tests/queue-prompts-for-later/work-through-prompt-queue/work_through_prompt_queue_story.test.md#story-queue-prompts-through-the-cdd-server) <!-- id:st-7y0nb0 -->
 
-### (S) Person --> Edit BDD Graph <!-- id:st-bltk68 -->
+Observed (2026-11-17): this chat queued its unfinished items with `prompt-queue.add_all` and took each off with `prompt-queue.done` as it finished it; `prompt_queue_heavy_spec.py` runs them on a real cdd server.
 
-## (E) Find Nodes For Agent <!-- id:ep-4r96uv -->
+### (S:system) Cdd Server --> [Queue Handoff Steps On Session Start](../story_tests/queue-prompts-for-later/work-through-prompt-queue/work_through_prompt_queue_story.test.md#story-queue-handoff-steps-on-session-start) <!-- id:st-co1j1b -->
 
-### (S) Agent --> Return Matching Nodes With Relationships <!-- id:st-1gheed -->
+Built (2026-11-17): switching a chat to a session queues the numbered steps of its latest handoff's Approach for Next Agent on that chat's queue, once per handoff, and the switch says so (`OpenSessions._handoff_queued_note`, `PromptQueue.queue_handoff`); `session_spec.py` checks it.
 
-Observed: `graph.return_nodes` (the read-graph skill) returns each node matching practice, type, name, relationship and source path with its practice, ancestors, children and rules (`graph.py` `Graph.return_nodes`, `explorer.py` `FilteredNode`, `app_smoke_spec.py` "with operations selected", `working_copy_scan_spec.py` "should keep only nodes under the given path").
+### (S) Prompt Queue --> [Show Prompt Queue To Agent](../story_tests/queue-prompts-for-later/work-through-prompt-queue/work_through_prompt_queue_story.test.md#story-show-prompt-queue-to-agent) <!-- id:st-jzwqkb -->
 
-### (S) Agent --> Return Only Failing Nodes And Rules <!-- id:st-e00hhj -->
+Observed (2026-11-17): while play is on, every prompt carries the queue, in order with each prompt's id, and how to work through it (`queueContext`); a paused queue carries nothing, and a prompt the person is editing is left out.
 
-Observed: `violations: true` returns only nodes that fail a rule, each with only its failing rule entries and their hits (`graph.py` `Node.rule_rows`, `working_copy_scan_spec.py` "returning violations", `rule_category_spec.py`).
+### (S) Person --> [Play Prompt Queue](../story_tests/queue-prompts-for-later/work-through-prompt-queue/work_through_prompt_queue_story.test.md#story-play-prompt-queue) <!-- id:st-9b9wya -->
 
-### (S) Agent --> List Practice Inventory <!-- id:st-imml5g -->
+Observed (2026-11-17, the person: "an agentic instruction with prompts to ai that they are responsible for taking the next item rather than it being forced on them ... don't remove it from the queue, have that be an operation the ai does"): while play is on, a finished turn asks the agent to take the next prompt ("Take the next prompt on the queue."), and the queue stays as it is until the agent marks a prompt done (`sendNextPrompt`). Play pauses when the agent left the prompt it was asked to take. A queued slash command runs as that command (`$.command.run`), which the agent cannot type, and the mod marks it done. Until 2026-11-17 play sent the next prompt itself and took it off the queue.
 
-Observed: `graph.inventory` returns each loaded practice's node counts, edge count, node types, edge kinds, rules and explorer tree, with the overlays applied and available, and the app shows the same counts (`graph.py` `Graph.inventory`, `app_smoke_spec.py` "should count the same nodes as the graph").
+### (S) Person --> [Pause Prompt Queue](../story_tests/queue-prompts-for-later/work-through-prompt-queue/work_through_prompt_queue_story.test.md#story-pause-prompt-queue) <!-- id:st-osm1p1 -->
 
-### (S) Agent --> List Filter Choices <!-- id:st-ym215g -->
+Built (2026-11-16): pause stops finished turns from sending the next prompt; the queue keeps its prompts until play is pressed again.
 
-Observed: `graph.filter_choices` returns the node types, relationships and rules a filter offers once practices and node types are chosen, and clears the graph's own filter (`graph.py` `Graph.filter_choices`, `app_smoke_spec.py` "with clean engineering chosen in the filter").
+### (S) Prompt Queue --> [Wait For Answer Before Moving On](../story_tests/queue-prompts-for-later/work-through-prompt-queue/work_through_prompt_queue_story.test.md#story-wait-for-answer-before-moving-on) <!-- id:st-0csczo -->
 
-### (S) Agent --> Read Node Source With Members <!-- id:st-6jpsne -->
+Observed (2026-11-17): the agent ended a turn asking the person to check the robots' queues; with no answer in a minute, play sent the agent "No answer came within a minute. Put prompt [0b21ea030467] back on the queue as unfinished...", and the agent marked the card [decision required]. Built (2026-11-17), not seen (the person: "never go idle - always proceed to next item -- if blocked on task by decision put item onto queue with a flag required decision and move onto next item, maybe have a timer"; then "if i dont answer after a minute time out, back in queue as unfinished and move on to next"): while play is on, a turn the agent ends asking the person something (its wrap-up names a question or says it is blocked) does not send the next prompt at once; play waits a minute (`waitForDecision`). A turn starting in that minute, the person's answer, ends the wait. With no answer, the agent is told to put the prompt back on the queue with a text starting "[decision required]", the question and its recommendation, and take the next prompt (`decisionTimedOut`); play and the queue the agent reads pass over prompts marked that way.
 
-Observed: `graph.source` returns a node's file, lines and text with every class, operation and property the graph holds so calls in it can be opened, and nothing for an id with no node such as a rule entry (`graph.py` `Graph.source`, `explorer.py` `NodeSource`, `app_smoke_spec.py` "with an id the graph holds no node for").
+### (S) Person --> [Send Queued Prompt Now](../story_tests/queue-prompts-for-later/work-through-prompt-queue/work_through_prompt_queue_story.test.md#story-send-queued-prompt-now) <!-- id:st-8hy2ti -->
 
-## (E) Record Graph Changes <!-- id:ep-0kna5g -->
+Built (2026-11-17), not seen (the person's /queue: "send now button"): the ↵ on a card moves its prompt to the top of the queue and sends it to the chat at once, playing or not, as "Take prompt [id] on the queue now: …", so the agent knows the id to mark it done; it becomes the prompt being worked.
 
-### (S:system) Knowledge Graph --> Compute Delta Of Graph Change <!-- id:st-6g2ctj -->
+### (S) Person --> [Move Queue Pointer](../story_tests/queue-prompts-for-later/work-through-prompt-queue/work_through_prompt_queue_story.test.md#story-move-queue-pointer) <!-- id:st-gfq7yz -->
 
-### (S) Person --> Review Proposed Graph Change <!-- id:st-bctosj -->
+Observed (2026-11-17, commits 89c85aa52, c0e3a1875, 1ca7fc939): the run2 demo's cards were rerun through the queue's pointer, which reopened each with `prompt-queue.reopen`. Built (2026-11-17, commits c2cff7454, 0173f75bf; `register.test.tsx` "▲ on the pointer opens the done card above it again, so it runs again"): the queue's pointer stands at the left of the next card to do, the first card neither done nor marked [decision required], and under the last card when every card is done (`pointerOf`). ▲, "Set previous to current", opens the nearest done card above it again, its steps not started (`movePointerUp`, `prompt-queue.reopen`), so play runs it again; ▼, "Set next to current", marks the card it points at done (`movePointerDown`, `prompt-queue.done`), so play moves past it. The orange working mark stands on the pointer's card, whichever card the agent last touched, so it moves with the pointer. In sub-agent mode each robot's queue has its own pointer.
 
-### (S:system) Knowledge Graph --> Record Applied Graph Change <!-- id:st-4jqo1t -->
+## (E) [Nest Prompt Steps In Queue](../story_tests/queue-prompts-for-later/nest-prompt-steps-in-queue/nest_prompt_steps_in_queue_story.test.md) <!-- id:ep-gi50pp -->
 
-### (S:system) Knowledge Graph --> Save Change Into Split Saved Graph <!-- id:st-yde3eo -->
+Intended (2026-11-17, the person: "for each action you'll come up with a task list ... I want these to be synchronized ... you nest six or seven tasks in them and check those off in a nested way"; the plan they agreed in the simple-queue-enhancements chat): the queue holds both levels, the prompts the person queued and, under each, the steps the agent planned for it, so the queue box and the agent's task list show one plan. Decided with it: the cdd server stays the one owner of the queue and its steps. The queue does not move to Claude Code's own task store, `~/.claude/tasks` (TaskCreate, TaskUpdate): those tools are undocumented, hold flat lists linked only by blockedBy, their tool-call hooks were reported not to fire, and in the desktop app the agent's task list is the app's own `update_plan`, not TaskCreate.
 
-### (S) Person --> Scan Graph Changes Over Commits <!-- id:st-6cauno -->
+### (S) Agent --> [Set Steps Of Queued Prompt](../story_tests/queue-prompts-for-later/nest-prompt-steps-in-queue/nest_prompt_steps_in_queue_story.test.md#story-set-steps-of-queued-prompt) <!-- id:st-7a2bhd -->
 
-### (S:system) Knowledge Graph --> Report Often-Changed Modules Many Import <!-- id:st-ah6fv9 -->
+Built (2026-11-17), not seen: the agent gives a queued prompt its steps, each pending, being worked, or done, through a new prompt-queue tool on the cdd server, and the queue answers the prompt with them.
 
-## (E) Build Practice Trees From Source <!-- id:ep-n1hh3t -->
+### (S) Agent --> [Tick Off Prompt Step](../story_tests/queue-prompts-for-later/nest-prompt-steps-in-queue/nest_prompt_steps_in_queue_story.test.md#story-tick-off-prompt-step) <!-- id:st-dumbgo -->
 
-The knowledge graph reads each practice's files into a tree of its own, then links the trees: a step to the operations it invokes, an example to the classes it shows.
+Built (2026-11-17), not seen: the agent marks one step of a prompt done (`prompt-queue.step_done`); once every step is done the prompt is ready for `prompt-queue.done`, which still takes it off the queue.
 
-### (E) Read Practice Trees From Source <!-- id:ep-9phg8j -->
+### (S) Person --> [Show Prompt Steps In Queue](../story_tests/queue-prompts-for-later/nest-prompt-steps-in-queue/nest_prompt_steps_in_queue_story.test.md#story-show-prompt-steps-in-queue) <!-- id:st-yjv56t -->
 
-#### (S) Knowledge Graph --> [Read Modules Classes And Operations](../story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/read-practice-trees-from-source/read_practice_trees_from_source_story.test.md#story-read-modules-classes-and-operations) <!-- id:st-0j43ec -->
+Built (2026-11-17), not seen: each card shows how many of its steps are done (3/7) as a button that opens its steps under it, done ones ticked and dim and the one being worked marked; the card being worked is bright and a card whose steps are all done dim. Built (2026-11-24), not seen (main's chat-ui-defects, a goal with 77 interruption steps: "its finished steps folded away"; `register.test.tsx` "a card's finished steps fold into one line under it once there are three, the steps still to do shown"): once a card holds three or more finished steps, every step above its step pointer folds into one line, "▸ ✓ 3 done", which shows them again when pressed ("▾ ✓ 3 done") (`toggleDoneSteps`, `shownDoneSteps`).
 
-Observed: Clean Engineering reads modules (folders with a module card), packages, classes, operations, properties and parameters, keeps each file's top-level functions in a `_module` class, and orders their groups under each node (`working_copy.py` `_record_clean`, `graph_spec.py` "with clean engineering", `working_copy_scan_spec.py` "over module cards").
+### (S) Person --> [Edit Prompt Steps](../story_tests/queue-prompts-for-later/nest-prompt-steps-in-queue/nest_prompt_steps_in_queue_story.test.md#story-edit-prompt-steps) <!-- id:st-72v7g5 -->
 
-#### (S) Knowledge Graph --> Read Clean Engineering Model Documents <!-- id:st-3sqnv6 -->
+Built (2026-11-17), not seen (the person: "i want to add steps sometimes ... 2/5 click opens + - up down just like queue"): with the pointer on a card, + adds the prompt box's draft as the card's last step, not started, empties the box and opens the steps (`addStep`); with the pointer on an open step, ↑ and ↓ move it one place (`moveStep`) and ✕ takes it off (`removeStep`). Each change gives the prompt its whole list through `prompt-queue.set_steps`; for the prompt being worked the agent's task list then carries on from the changed steps. Built (2026-11-17, commit 3d19477a7): ✎ on a step with the prompt box empty puts the step's text in the box to change; with a draft in the box, the draft becomes the step's text and the box empties (`editStep`).
 
-Inferred: the load reads each scoped folder's `.context/*-model.md` beside the code so members and interactions the model document names join the graph (`working_copy.py` `_record_clean_models`, described in `cdd_guidance/practices/bdd/bdd.md`).
+### (S) Person --> [Send Prompt Step Now](../story_tests/queue-prompts-for-later/nest-prompt-steps-in-queue/nest_prompt_steps_in_queue_story.test.md#story-send-prompt-step-now) <!-- id:st-25uqm8 -->
 
-#### (S) Knowledge Graph --> Read A Class's Concepts As Nodes <!-- id:st-hyldhb -->
+Built (2026-11-17), not seen (commit 3d19477a7, the person: a step has all of a card's buttons): ↵ on a step sends that step of its prompt to the chat at once, as "Take step 2 of prompt [a] on the queue now: …", and its prompt becomes the one being worked (`sendStepNow`).
 
-Requested (2026-12-02, (group-members-by-concept-in-the-knowledge-graph, Discovery decision in `.sessions/group-members-by-concept-in-the-knowledge-graph/discovery-decision.md`)): each concept a class's members serve is a Concept node between the class and those members, named as the class's responsibility bullet names it and made from the `concept` comment or `// Lines` line every format already writes; members stay the class's own, with their ids and the edges that reach them, and members under no concept stay under the class. Today the concept is a string fact on each property and operation (`property.py`, `operation.py` `graph_facts`).
+**Partly built** (checked 2026-12-06):
 
-#### (S) Knowledge Graph --> Place DDD Building Blocks Under Aggregates <!-- id:st-9gjf87 -->
+- Built: a whole prompt is sent now (`send_to_chat`), and steps are moved on (`step_on`).
+- Missing: sending a single step now.
 
-Observed: DDD reads bounded contexts from folders holding `.context/bounded-context.md` and places aggregates, entity roots, value objects and repositories under them by stereotype (`working_copy.py` `_record_ddd`, `graph_spec.py` "with domain-driven design").
+### (S) Person --> [Move Step Pointer](../story_tests/queue-prompts-for-later/nest-prompt-steps-in-queue/nest_prompt_steps_in_queue_story.test.md#story-move-step-pointer) <!-- id:st-fx2qe4 -->
 
-#### (S) Knowledge Graph --> [Read Domain Documents And Code](../story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/read-practice-trees-from-source/read_domain_documents_and_code_story.test.md#story-read-domain-documents-and-code) <!-- id:st-dsq6e6 -->
+Built (2026-11-17, commit c2cff7454): a card's open steps have a pointer of their own at the left of the first step not done (`QueuedPrompt.step_pointer`, which the server answers). ▲ works the done step above it again and puts every step after it back to not started (`prompt-queue.step_back`); ▼ marks its step done and starts the next (`prompt-queue.step_on`). A step's ↑, ↓ and ✕ each call one tool too (`prompt-queue.move_step`, `prompt-queue.remove_step`), so the mod and the agent follow the server's one rule.
 
-Observed: DDD reads the bounded contexts, aggregates, context mappings and events the bounded-context map and each domain model document write, and holds a class a document describes and the code declares, and an aggregate a document describes and a folder holds, as one node that keeps the document's place, matched by the folder the code is in and never on a name alone (`cdd_guidance/practices/ddd/reading/graph_reading.py`, `graph_reading_spec.py`; scenarios in `story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/read-practice-trees-from-source/read_domain_documents_and_code_story.test.md`).
+## (E) [Track Working Prompt From Chat](../story_tests/queue-prompts-for-later/track-working-prompt-from-chat/track_working_prompt_from_chat_story.test.md) <!-- id:ep-siep3d -->
 
-#### (S) Knowledge Graph --> [Join Domain Blocks Across Documents And Code](../story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/read-practice-trees-from-source/read_domain_documents_and_code_story.test.md#story-join-domain-blocks-across-documents-and-code) <!-- id:st-f9g1yl -->
+The prompt being worked follows the chat: it takes the agent's task list, a prompt the person sends straight to the chat goes on the queue as the one being worked, and a message the person sends while a goal is worked is filed under that goal, titled by what it asks, or split off again. Grouped on 2026-11-24 from Nest Prompt Steps In Queue, which had grown to eleven stories.
 
-Observed: a building block is joined to the block written in its own language and to the Clean Engineering class it is, a block the domain model draws and the code declares is one node, and a bounded context is given the aggregates its file links, heads under another name, or names in plain words (`cdd_guidance/practices/ddd/reading/graph_reading.py`, `graph_reading_spec.py`). Split from Read Domain Documents And Code on 2026-11-24.
+### (S:system) Prompt Queue --> [Copy Task List Onto Working Prompt](../story_tests/queue-prompts-for-later/track-working-prompt-from-chat/track_working_prompt_from_chat_story.test.md#story-copy-task-list-onto-working-prompt) <!-- id:st-pz8rgj -->
 
-#### (S) Knowledge Graph --> [Read UX Maps](../story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/read-practice-trees-from-source/read_ux_maps_story.test.md#story-read-ux-maps) <!-- id:st-mvf8uc -->
+Observed (2026-11-17): after /reload-plugins, the person's prompt "?" went first on the queue as the one being worked, and the agent's task list was copied onto it as five steps (prompt-queue.show). Built (2026-11-17): the queue mod's `tool.call` hook replays each `update_plan` call (a whole list, advance, done, start) and copies the list onto the prompt being worked with `prompt-queue.set_steps`; a `wrap_up` finishes every step. Not yet seen: whether the desktop app hands the mod's hook its own `update_plan` calls; until the mod has seen one, the queue beside a prompt tells the agent to set the steps and mark each one done itself.
 
-Observed: UX reads each UX map file into screens, regions, controls, interactions and transitions, with edges to the stories a screen shows and the domain terms it names (`cdd_guidance/practices/ux/model/graph_reading.py`, `graph_reading_spec.py`; scenarios in `story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/read-practice-trees-from-source/read_ux_maps_story.test.md`).
+Built (2026-11-17), not seen (the person: the queue and task list "doesnt make sense"; the steps had landed on the person's last message, not the queue item worked): the queue tells the agent to call `prompt-queue.set_steps` with a prompt's id when it takes it, and the mod's `tool.call` hook makes that prompt the one being worked (`followTakenPrompt`), so the task list's next changes follow onto it. A wrap-up still marks every step done, as the desktop app's own wrap-up checks off the task list.
 
-#### (S) Knowledge Graph --> [Join UX Controls To The Steps They Serve](../story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/read-practice-trees-from-source/read_ux_maps_story.test.md#story-join-ux-controls-to-the-steps-they-serve) <!-- id:st-d7rbeq -->
+### (S:system) Prompt Queue --> [Queue Sent Prompt As Running](../story_tests/queue-prompts-for-later/track-working-prompt-from-chat/track_working_prompt_from_chat_story.test.md#story-queue-sent-prompt-as-running) <!-- id:st-bojti6 -->
 
-Observed: a control, whether in a UX map or drawn on a mockup's board, is joined to the story, scenario and step its served link names, a link written from the project's folder or saved in an epic's `.context` is followed, a link that names no story file or heading joins nothing, what a control serves is kept when the scenarios are not read, and a Story Demo control is joined to the step it runs and the property it shows (`cdd_guidance/practices/ux/model/graph_reading.py`, `graph_reading_spec.py`). Split from Read UX Maps on 2026-11-24.
+Observed (2026-11-17): after /reload-plugins, the person's prompt "?" went first on the queue as the one being worked, and the agent's task list was copied onto it as five steps (prompt-queue.show). Built (2026-11-17): a prompt the person sends straight to the chat, not from the queue, goes on the queue first as the prompt being worked, and the agent is told its id to mark it done, so its steps have a prompt to sit under. Built (2026-11-17, `register.test.tsx` "a prompt sent straight to the chat goes above the next prompt to do, below the done ones, marked as an interruption"): the prompt goes just above the next prompt to do, below the done ones, its text starting "[interruption]"; a background task's notice arriving in the chat is not queued.
 
-#### (S) Knowledge Graph --> Give Each Node Its Fidelity <!-- id:st-kxz2ud -->
+Replaced (2026-11-24, commit b3d0c6d56): a prompt the person sends straight to the chat is no longer put on the queue by the mod; the agent queues it when it is work, as Title Goal From Sent Message says. The scenarios that held the mod's queueing are gone; a background task's notice and play's own request are still left off the queue.
 
-Observed: each node knows the fidelity its practice's schema creates it at and every higher fidelity it belongs to (`graph.py` `Node.fidelities`, `graph_spec.py` "a node's fidelity").
+### (S:system) Prompt Queue --> [Add Interruption To Working Prompt](../story_tests/queue-prompts-for-later/track-working-prompt-from-chat/track_working_prompt_from_chat_story.test.md#story-add-interruption-to-working-prompt) <!-- id:st-co58tc -->
 
-### (E) [Read Story And Spec Trees From Source](../story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/read-story-and-spec-trees-from-source/read_story_and_spec_trees_from_source_story.test.md) <!-- id:ep-nn95bx -->
+Observed (2026-11-17): after /reload-plugins, the person's message "heavy test are written and run in a sub task tho", sent between turns, was filed by the cdd server under the goal last worked as an "[interruption]" step, and the agent was told so. Built (2026-11-17), not seen (the person: "YES and update backend for this", to filing a message sent between turns under the goal last worked): the cdd server files a message under a goal (`prompt-queue.add_interruption`): it becomes the goal's last step, not started, marked "[interruption]", and a done goal opens again; the mod calls it for every message the person sends while a goal last worked is on the queue, mid-turn or between turns, and a card of its own is made only when there is none. Built (2026-11-17), not seen (the person: "you should be putting these interruptions into one goal and adding tasks to them, add smarter organizing instructions"): the queue tells the agent to keep one card for each goal: a message that belongs to a goal already on the queue becomes a task of that goal and its own card comes off, related [interruption] cards gather under one goal card, and the order stays done, being worked, not started. Observed (2026-11-17): a message the person sent while the agent worked the sub-agent columns prompt joined it as an "[interruption]" step, and the agent was told so. Built (2026-11-17), not seen (the person: "a new chat message from the edit box doesnt go to top of queue it goes above the active or next item in queue as an interruption OR inside current queue item as a task"): a message sent when no turn runs goes on the queue just above the next prompt to do, below the done ones, its text starting "[interruption]". Built (2026-11-17), not seen (the person: "if its a simple correction or comment in flight pertaining to a current queue then add it to the queues list as a task in process, put a special annotation in front and save that it was a user interruption"): a message the person sends while a turn runs on a queued prompt becomes a step of that prompt, its text starting "[interruption]", instead of a new card (`addInterruption`); the agent is told which prompt it joined and may move it to a card of its own with `prompt-queue.add` when it is separate work. A new task list from the agent keeps interruption steps it does not list (`keptInterruptions`). Observed (2026-11-23, the person: "wth"): the main chat's queue band read "70/77 1. [interruption] <pasted_content id="7250"> ## Notes from the backlog…": the chat's first message, a paste, became the goal with the raw paste and its tags as its title, and every later message was filed under it as an [interruption] step until it held 77. Built (2026-11-23, `register.test.tsx` "a message about new work sent between turns starts a goal of its own, not another step of the goal last worked", "a goal sent as pasted text is titled by the paste's first line, without its tags"): a message is filed under the goal last worked only while a turn works it or when its turn ended asking the person something; any other message sent between turns is new work, a goal of its own.
 
-The knowledge graph reads the Stories practice's story maps and story tests, in whichever language they are written, and the BDD practice's specs, into trees that keep each node on its source lines. Grouped on 2026-11-24 from Read Practice Trees From Source, which had grown past nine stories.
+Replaced (2026-11-24, commit b3d0c6d56): the mod no longer files a message under the goal last worked; the agent files work for a goal with `prompt-queue.add_interruption` itself, as Title Goal From Sent Message says. The scenarios that held the mod's filing are gone; the cdd server's filing, and the robots' queues shown beside a message in sub-agent mode, stay. Built (2026-11-24, commit 140dba085; `register.test.tsx` "in sub-agent mode the note on a new message shows the robots' queues and lets the agent decide where it goes"), not seen: in sub-agent mode the agent is told to give a robot a card with `prompt-queue.assign`.
 
-#### (S) Knowledge Graph --> [Read Story Maps And Story Tests](../story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/read-story-and-spec-trees-from-source/read_story_and_spec_trees_from_source_story.test.md#story-read-story-maps-and-story-tests) <!-- id:st-0tjqte -->
+### (S:system) Prompt Queue --> [Title Goal From Sent Message](../story_tests/queue-prompts-for-later/track-working-prompt-from-chat/track_working_prompt_from_chat_story.test.md#story-title-goal-from-sent-message) <!-- id:st-blxytm -->
 
-Observed: Stories reads epics, sub-epics and stories from story map markdown and draw.io files, and scenarios, steps and examples from story tests, keeping each node's path and line (`working_copy.py` `_record_stories`, `graph_spec.py` "with stories", `working_copy_scan_spec.py` "limited to an edited story map markdown file", "limited to an edited Python story test").
+Built (2026-11-24), not seen (the person: "fix so messages dont create cards - the chat is notified to create the card; messages get sent to chat"; `register.test.tsx` "a message sent between turns puts nothing on the queue", "a message sent while a prompt is worked adds no step to it", "a pasted message puts nothing on the queue", "the agent is told the message is on no card and to queue it only when it is work, titled cleanly"): a message the person sends goes to the chat as sent and puts no card or step on the queue. The agent is told the message is on no card, with the goals still to do and the goal being worked, and decides: talk (a question, an answer, a complaint or a comment) is only answered; work for a goal is filed under it with `prompt-queue.add_interruption`; new work becomes a card of its own with `prompt-queue.add`, titled as a short statement of the goal with the typing mistakes and venting left out; then it reads the queue back with `prompt-queue.show` to check what it placed. A message that is only talk (`prompt-queue.is_only_talk`, `SentMessage` in `tools/prompt_queue/prompt_queue.py`) carries no note at all. This replaces the title the mod made from the message itself (`goalTitleOf`, removed), which kept the person's typing as the card's title. Split from Add Interruption To Working Prompt on 2026-11-24.
 
-#### (S) Knowledge Graph --> [Report Story Files The Map Does Not Hold](../story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/read-story-and-spec-trees-from-source/read_story_and_spec_trees_from_source_story.test.md#story-report-story-files-the-map-does-not-hold) <!-- id:st-vmp2jj -->
+Built (2026-11-24, commits 3c5dbc74b, b123d6925), not seen (the person, on a question sent while a board viewer was open, which became a card titled by the viewer's state): talk, a question, an answer or a comment that asks for no work, is answered in the chat and never queued, mid-work or between turns (`register.test.tsx` "a message that is only talk, such as …, sent mid-work is not filed on the queue" and "… sent between turns is not queued"). The board viewer's state the Claude app puts before a message (`<artifact-view-context>`) is never read as the person's words: a "?" sent from a board viewer is talk, and the cdd server queues and files only the person's words, never the viewer's state, as a card's title or a step (`prompt_queue_spec.py` "queues only the person's words of a card sent from a board viewer", "files only the person's words of a message sent from a board viewer, leaving out the viewer's state", "files nothing under a goal for a message that holds only a board viewer's state"). Scenarios: Answer Talk Without Queueing It, Read Talk Sent From A Board Viewer By The Person's Words Alone, Keep A Board Viewer's State Out Of A Card's Title And Steps, File Nothing For A Message That Holds Only A Board Viewer's State.
 
-Observed (exploratory-testing defect widget-21): the stories a scenarios file or a story test in code names that the map does not hold are kept in the graph and reported by `scenarios-name-a-story-on-the-map`, and a scenarios file whose stories the map holds is reported for nothing. Split from Read Story Maps And Story Tests on 2026-11-24.
+### (S) Person --> [Split Goal Of Interruptions](../story_tests/queue-prompts-for-later/track-working-prompt-from-chat/track_working_prompt_from_chat_story.test.md#story-split-goal-of-interruptions) <!-- id:st-40kwa2 -->
 
-#### (S) Knowledge Graph --> [Read Story Files In Any Language](../story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/read-story-and-spec-trees-from-source/read_story_and_spec_trees_from_source_story.test.md#story-read-story-files-in-any-language) <!-- id:st-5aox2s -->
+Built (2026-11-24), not seen (main's chat-ui-defects: "a goal holding many unrelated interruptions is split"; `prompt_queue_spec.py` "that the goal is split", `register.test.tsx` "split on a card puts each interruption still to do on a card of its own, right after it"): the cdd server splits a goal (`prompt-queue.split`, `PromptQueue.split`): each [interruption] step not done becomes a card of its own, in order, right after the goal and given the goal's robot, and comes off the goal's steps; the goal keeps its own steps and the interruptions already done, and a goal with no interruption still to do changes nothing. A card whose goal holds an interruption still to do shows split, ⑂, among its buttons (`splitGoal`); the note beside a filed message tells the agent to split a goal's interruptions about other work with `prompt-queue.split`.
 
-Observed: story files written in markdown, Python, TypeScript or JavaScript give the same graph, a JavaScript shared story file and screen spec are read as the TypeScript ones are, and JavaScript story tests are read as the map where no story map names their epics. Split from Read Story Maps And Story Tests on 2026-11-24.
+## (E) [Share Queue Among Robots](../story_tests/queue-prompts-for-later/share-queue-among-robots/share_queue_among_robots_story.test.md) <!-- id:ep-rufdh3 -->
 
-#### (S) Knowledge Graph --> Read BDD Spec Trees <!-- id:st-4utr11 -->
+In sub-agent mode the queue's work is shared among robots: sub-agents that run side by side, each drawn as a Claude-orange robot with a fun name on top of its own queue of the queue's cards (the person: "visualize the use of sub agents: place tasks in columns, independent queues by sub agent name (allow naming, its fun!) with a robot on the top of each queue"). Each card keeps its robot on the cdd server's queue.
 
-Observed: BDD reads each spec file's describe tree into spec, description, context and observation nodes (`working_copy.py` `_record_bdd`, `graph_spec.py` "with behavior-driven development").
+### (S) Person --> [Group Queue Into Robots](../story_tests/queue-prompts-for-later/share-queue-among-robots/share_queue_among_robots_story.test.md#story-group-queue-into-robots) <!-- id:st-3fkb9h -->
 
-#### (S) Knowledge Graph --> Place Story Nodes On Their Source Lines <!-- id:st-afhipf -->
+Observed (2026-11-17, the person: "its good"): with eight demo prompts in four independent two-step strands, switching sub-agent mode on had the model group them into four robots (Bolt, Gizmo, Rivet, Pixel) of two prompts each, side by side as the queue's own cards. Built (2026-11-17, commits bab265447, 81ae9ada6, 12e7c3a94, 52592da57): switching sub-agent mode on has the model group the work not done and given to no robot into tasks that can run side by side (`groupIntoTasks`); each task becomes a robot named apart from the robots already on the queue (Sparky, Bolt, Gizmo…), each of its cards is given that robot (`prompt-queue.assign`), and every robot's queue opens, so the work just handed out shows. The open queue draws one queue for each robot in the list's place, each with its own robot drawing (a different shade, eyes and antenna for each place), its name and what it does, the queues sharing the width evenly. A card whose text starts "[for Bolt]" shows in Bolt's queue.
 
-Observed: scenarios and steps sit in source-line order, a step opens on the call holding its label, a scenario runs through its closing brace, and an imported example sits in its examples file (`graph.py` `Node._edges_in_source_order`, `Source.align_to_label`, `align_to_example_export`, `graph_spec.py` "a scenario", "a step", "an example a story test imports"); `defects.md` still lists scenario and step order under Not fixed.
+Built (2026-11-24, commit 3c5dbc74b; `register.test.tsx` "switching sub-agent mode off takes every robot off the queue", "switching sub-agent mode off forgets the robots and their sub-agents"), not seen: switching sub-agent mode off gives every card to no robot and forgets the robots, their sub-agents and their open queues, as the work is the chat's own again. Scenario: Take Every Robot Off The Queue When Sub-Agent Mode Is Switched Off.
 
-### (E) Link Practice Trees Across Practices <!-- id:ep-us9ewl -->
+### (S:system) Cdd Server --> [Assign Queued Prompt To Robot](../story_tests/queue-prompts-for-later/share-queue-among-robots/share_queue_among_robots_story.test.md#story-assign-queued-prompt-to-robot) <!-- id:st-7aftgj -->
 
-#### (S) Knowledge Graph --> [Link Steps And Observations To Operations](../story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/link-practice-trees-across-practices/link_steps_and_observations_to_operations_story.test.md#story-link-steps-and-observations-to-operations) <!-- id:st-r1vf5g -->
+Built (2026-11-17, commit 81ae9ada6; `prompt_queue_spec.py` "keeps the robot a prompt is assigned to on the queue, so its robot's queue comes back after a reload"): the cdd server keeps the robot each card is given (`prompt-queue.assign`), so each robot's queue comes back after a reload, when the mod no longer holds the grouping; an empty robot takes the card off its robot.
 
-Observed: a story step and a BDD observation each get an `invokes` edge to the operations their code calls, with `invokedBy` back on the operation and setup calls of the enclosing context first (`working_copy.py` `_record_story_edges`, `_record_bdd_edges`, `graph_spec.py` "with a step that invokes an operation", `bdd_invokes_spec.py`).
+### (S) Person --> [Send Queued Prompts To Sub-Agents](../story_tests/queue-prompts-for-later/share-queue-among-robots/share_queue_among_robots_story.test.md#story-send-queued-prompts-to-sub-agents) <!-- id:st-kvsus0 -->
 
-#### (S) Knowledge Graph --> [Find The Class A Step Calls](../story_tests/map-work-into-knowledge-graph/build-practice-trees-from-source/link-practice-trees-across-practices/link_steps_and_observations_to_operations_story.test.md#story-find-the-class-a-step-calls) <!-- id:st-eizwpc -->
+Observed (2026-11-17, run2 demo): pressing play sent the four robots off side by side; each wrote only into its own .sessions/simple-queue-enhancements/demo/run2/ folder and marked its own two cards done through prompt-queue.done, which stayed on the queue dimmed in its robot's queue; Pixel's timed lines show the robots ran at the same time. Built: with sub-agent mode on, sending starts one sub-agent for each robot with work not done, on its cards, described by the robot's name and what it does (`sendTasksToSubAgents`); the cards stay on the queue, so each sub-agent marks its own done. Built (2026-11-17, commit 5dcc4cf5f): a robot's card has the single queue's buttons, shown on hover; the card that opened in place under a robot is gone.
 
-Observed: a step's `invokes` edge goes to the class its linked domain term names, the one class its seed's package holds that declares the operation, or the class the story file built the receiver as; it links nothing when two classes in reach declare the operation and the receiver's class is not written, and a link to a heading the domain model does not hold gives no edge. Split from Link Steps And Observations To Operations on 2026-11-24.
+Built (2026-11-24, commit b123d6925; `register.test.tsx` "a sub-agent started for a card goes by the name of the card's robot on the queue, whatever name this chat wrote", "a sub-agent started for a card is remembered as the card's robot", "a robot whose sub-agent is known is handed its next card by that sub-agent's id"), not seen: a robot goes by its sub-agent's name. The hand-out asks that each robot's sub-agent be started with its card's id; the mod renames the sub-agent's description to the card's robot, whatever name this chat wrote, remembers the sub-agent as that robot's, and hands the robot its next card through that sub-agent with SendMessage. Scenarios: Start A Robot's Sub-Agent Under The Name Of The Card's Robot, Hand A Robot Its Next Card Through The Sub-Agent It Goes By.
 
-#### (S) Knowledge Graph --> Link Markdown Steps To Model Operations <!-- id:st-0uixw2 -->
+### (S) Person --> [Rename Robot](../story_tests/queue-prompts-for-later/share-queue-among-robots/share_queue_among_robots_story.test.md#story-rename-robot) <!-- id:st-qwjdsg -->
 
-Observed: a When in a markdown scenarios file with a realization gets an `invokes` edge to each operation its realization's call graph names, matched in the domain model (DDD) or class model (Clean Engineering) its domain-term links lead to, with `invokedBy` back on the operation; a renamed operation or a step with no realization stays unlinked, and `code-steps-invoke-code` reports a When whose realization names no operation of that model (`realization_links.py` `RealizationLinks`, `realization_links_spec.py`).
+Removed for now (2026-11-17, the person: "remove the edit bot name button for now, its distracting"); the robot shows its name only. Was built, not seen (the person: "allow naming, its fun!"): ✎ beside a robot's name renames it from the prompt box's draft, gives each of its cards the new name (`renameAgent`, `prompt-queue.assign`) and empties the box; the sub-agent starts with that name in its description.
 
-#### (S) Knowledge Graph --> Link Examples To Classes And Steps <!-- id:st-t8nljq -->
+**Partly built** (checked 2026-12-06):
 
-Observed: an example that demonstrates a class, a then step that observes an example, and an example retrieved using a property each get their relationship edge in both directions (`schema_edges.py` `SchemaEdges.sync`, `graph_spec.py` "with an example that demonstrates a class", "with a then step that observes an example").
+- Built: a robot's theme is named (`set_theme`).
+- Missing: renaming the robot itself.
 
-## (E) Apply Pattern Overlays <!-- id:ep-echmp2 -->
+### (S) Person --> [Collapse Robot Queue](../story_tests/queue-prompts-for-later/share-queue-among-robots/share_queue_among_robots_story.test.md#story-collapse-robot-queue) <!-- id:st-ul09br -->
 
-### (S) Person --> Add Named Overlay From Catalog <!-- id:st-w29bd3 -->
+Built (2026-11-17, commits 3320efd56, 8594772f9): pressing a robot collapses its queue to the robot alone, showing under it how many of its items are done, such as 3/5, and the other robots' queues widen to take the room; pressing it again expands it (`toggleCollapsedAgent`).
 
-Observed: the Graph app lists the pattern overlays under `cdd_guidance/patterns` that hold practices, such as Lern domain driven, and applying one rebuilds the graph (`FilterView.tsx`, `graph.py` `available_pattern_overlays`, `app.test.tsx` "should offer built-in overlay names from the catalog").
+Built (2026-11-24, commit b123d6925; `register.test.tsx` "pressing a closed robot whose sub-agent is running shows that sub-agent's task in the main view", "pressing the open robot goes back to the main conversation"), not seen: pressing a robot whose sub-agent is running opens that sub-agent's view, the one the background tasks panel opens, as well as its queue; pressing the open robot goes back to the main conversation and closes its queue. Scenarios: Show A Robot's Running Sub-Agent When The Robot Is Pressed, Go Back To The Main Conversation When The Open Robot Is Pressed.
 
-### (S) Person --> Add Overlay Folder <!-- id:st-xhppsq -->
+### (S) Person --> [Send Queued Prompts To Another Chat](../story_tests/queue-prompts-for-later/share-queue-among-robots/share_queue_among_robots_story.test.md#story-send-queued-prompts-to-another-chat) <!-- id:st-b2ps3f -->
 
-Observed: Add folder opens a folder dialog, `graph.overlay_of` resolves the chosen folder to the overlay root that holds `practices/`, and the app applies it (`GraphClient.ts` `chooseOverlayFolder`, `app.test.tsx` "should apply overlays through the api when a folder is chosen", `pattern_overlay_spec.py`).
-
-### (S) Person --> Remove Overlay <!-- id:st-z9qnn4 -->
-
-Observed: the remove control on an applied overlay takes it off and the graph rebuilds without it (`App.tsx` `removeOverlay`, `app.test.tsx` "should remove an overlay when its remove control is clicked").
-
-### (S) Agent --> Rebuild Graph With Overlay Nodes <!-- id:st-cf3dhu -->
-
-Observed: `graph.set_overlays` applies the overlays, reloads the open folder, and adds the overlay's node types, such as LERN node roots, client roots, routes and views parented on their aggregate (`graph.py` `Graph.set_overlays`, `working_copy.py` `_record_lern`, `pattern_overlay_spec.py` "should add the lern nodes when that overlay is applied").
-
-### (S) Graph App --> Remember Applied Overlays <!-- id:st-fhuo0b -->
-
-Inferred: the app stores the applied overlays in browser storage and sends them with the next load (`App.tsx` `LAST_OVERLAYS`, `readSavedOverlays`).
-
-### (S) Person --> [Apply Pattern Overlays In Files App](../story_tests/review-generated-work-in-file-viewer/explore-graph-in-files-app/explore_graph_in_files_app_story.test.md#story-apply-pattern-overlays-in-files-app) <!-- id:st-kdfgq4 -->
-
-Brings in the graph's Apply Pattern Overlays: the graph view shows the overlays the session has chosen, the same choice as the chat bar's overlay chips (`ticket.choose_overlays`), with each overlay's nodes and rules in the tree.
-
-## (E) Set Up Graph App <!-- id:ep-pg4nfq -->
-
-Retires (2026-11-15) into [Explore Graph In Files App](#e-explore-graph-in-files-app) once the Files app's graph view works.
-
-### (S) Person --> Choose Repo Folder <!-- id:st-2tklos -->
-
-Observed: the Repo folder button opens a folder dialog on the server's machine, or the person types a path, and the app loads every practice on that folder and shows its classes (`App.tsx` `browse`, `choose_folder.py`, `app.test.tsx` "should put the chosen folder on the page and show its classes").
-
-### (S) Graph App --> Reopen Last Folder <!-- id:st-dhyvnz -->
-
-Observed: the app reloads the last loaded folder when it opens (`App.tsx` `cdd-graph-folder`, `app.test.tsx` "should reload the last folder when the app opens", `defects.md`).
-
-### (S) Person --> Unfold Calls And Classes In Source <!-- id:st-hjmyyg -->
-
-Observed: calls, classes and blocks in the source fold and unfold in place, opening the called operation or the class of a typed variable under the line, and stories, scenarios and steps fold the same way (`harness/graph/lines_reached.py` *LinesReached*, `source/reached-members.ts`, `app.test.tsx` "should fold calls, classes, and blocks in the source", "should fold a story, a scenario, and a step the way a class folds", `defects.md`).
-
-### (S) Graph App --> Show Load Steps While Loading <!-- id:st-0576v8 -->
-
-Observed: while a load runs the app polls `/cdd/progress` and shows the current step, elapsed time, a meter and a log of steps (`App.tsx`, `GraphView.tsx`, `graph/query-progress.ts`, `app.test.tsx` "should show each load step while the graph is loading").
-
-### (S) Person --> Copy Load Failure For Agent <!-- id:st-qccjuj -->
-
-Observed: a failed call shows the server's diagnosis and traceback instead of loading forever, with a Copy for AI button (`server.ts` `diagnosis`, `GraphView.tsx`, `app.test.tsx` "should show the backend traceback instead of loading forever").
-
-### (S) Person --> Switch Display Theme <!-- id:st-zkcu8j -->
-
-Inferred: the Executive and Engineering buttons switch the page and editor between light and dark themes and remember the choice (`App.tsx` `applyTheme`, `main.tsx`).
-
-### (S) Person --> [Display Drawio File As Diagram](../story_tests/map-work-into-knowledge-graph/review-violations-in-graph-app/review_violations_in_graph_app_story.test.md#story-display-drawio-file-as-diagram) <!-- id:st-g9d8mq -->
-
-Requested on 2026-11-06: a `.drawio` file opens as its diagram, with a Source tab for the XML. A violation marks the shape it names in red, and pressing a shape opens its lines in the source. Built today (checked 2026-11-10): the chat bar's files view offers Open in draw.io, which opens the file in the draw.io editor through `tools/drawio_viewer` (`drawio-viewer-client.ts:44`). Missing: a Source tab, marking the shape a violation names, and opening a pressed shape's lines.
-
-### (S) Agent --> [Test Knowledge Graph Explorer On Session Files](../story_tests/map-work-into-knowledge-graph/review-violations-in-graph-app/review_violations_in_graph_app_story.test.md#story-test-knowledge-graph-explorer-on-session-files) <!-- id:st-jp9l9n -->
-
-Requested on 2026-11-06: the Graph app loads a CDD session's files and shows their nodes and violations, and its specs run against those files. Each gap a test finds becomes an Intended story in this app's map, fixed before the board or chat bar invokes the app.
-
-## (E) Check Nodes Against Graph Rules <!-- id:ep-2g044l -->
-
-### (S) Knowledge Graph --> Attach Schema Rules To Nodes <!-- id:st-t8n902 -->
-
-Observed: each node gets the rules its practice's `schema.yaml` lists for its type, with the rule's prose and whether it has an executable check (`node_rules.py`, `schema_rules.py` `slugs_for_type`, `schema_rules_spec.py` "schema rules on a node", `rule_category_spec.py`).
-
-### (S) Knowledge Graph --> Check Nodes Against Practice Rules <!-- id:st-vvjpq7 -->
-
-Observed: each practice's rule checks run on its loaded nodes and record violations, for example Clean Engineering operation size and module depth, DDD stereotypes and repositories, Stories verb-noun names and child counts, BDD spec shape, and draw.io class titles (`rules.py` `attach_rules`, `practice_rules_registry.py`, `ce_rules_spec.py`, `ddd_rules_spec.py`, `stories_examples_spec.py`, `story_scenario_count_spec.py`, `bdd_examples_spec.py`, `drawio_rules_spec.py`).
-
-### (S) Knowledge Graph --> Inherit Clean Engineering Rules On DDD Types <!-- id:st-9xez78 -->
-
-Observed: DDD types that extend a Clean Engineering type, such as an entity on a class or a bounded context on a module, carry that type's rules too (`schema_rules.py` `ce_anchor_type`, `schema_rules_spec.py` "DDD schema extends clean engineering").
-
-### (S) Knowledge Graph --> Add Overlay Rules <!-- id:st-a7zks1 -->
-
-Observed: an applied pattern overlay adds its own rules to the node types it names, such as LERN tier rules on a node root (`practice_rules_registry.py` `pattern_rules_for_practice`, `schema_rules_spec.py` "LERN overlay rules").
-
-### (S) Knowledge Graph --> Mark Prose Rules As Prompts <!-- id:st-oyx8rh -->
-
-Observed: a rule with no executable check shows as a prompt rather than passing or violating (`graph.py` `Node.rule_rows`, `graph_spec.py` "should leave do-not-invent-requirements prompt", `stories_examples_spec.py` "vocabulary-traces-to-domain-source").
-
-### (S) Knowledge Graph --> Place Violation At Node Lines <!-- id:st-y0uhsb -->
-
-Observed: each recorded violation keeps the file and lines of the node it was found on (`graph_rules_collection.py` `GraphRule.record`, `schema_rules_spec.py` "should place a recorded violation at the node's source", `graph_spec.py` "should store the epic child-count hit on the line that names the epic").
-
-### (S) Knowledge Graph --> Name Rules By Practice Node And Rule <!-- id:st-mh4a4u -->
-
-Observed: every rule is labelled `practice.node.rule`, with the owning pattern in front for an overlay rule (`schema_rules.py` `qualified_rule_label`, `schema_rules_spec.py` "a rule label", `app.test.tsx` "should list rules as practice, node, then rule").
-
-### (E) Check Clean Engineering Code Through The Graph <!-- id:ep-5epdhi -->
-
-Validate at Clean Engineering's modules, model and code fidelities checks what one file at a time cannot see: the size and complexity of each function, class and module, and the relationships between classes across files.
-
-#### (S:system) Knowledge Graph --> [Record Code Metrics As Node Facts](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/record_code_metrics_as_node_facts_story.test.md#story-record-code-metrics-as-node-facts) <!-- id:st-7j5w6f -->
-
-Requested (2026-11-10, "when we run validation at clean model or clean code we integrate the metrics ... and add those findings onto the model itself, it's just another fact on the model: what is its cyclomatic complexity"); Built (2026-11-22, the person's decisions of that day in `.sessions/_backlog/measure-code-on-the-model.md`; [scenarios](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/record_code_metrics_as_node_facts_story.test.md)): the Clean Engineering reader takes the measures of the files a validate is given and keeps each as a fact on its function or class node: the paths through a function (cyclomatic complexity), its readability score (cognitive complexity), and a class's total complexity, classes depended on, and groups of methods sharing no data. A measure a fact on the node already gives is read from that fact with no tool: a function's lines and parameters, a class's methods. Each other measure is supplied by the tool the project's `.context/config.json` chooses for it in the code's language (`code_measures`: lizard or the practice's own reader, for Python, TypeScript and JavaScript); code in a language with no tool chosen, or a chosen tool that is not installed, is reported by name by the measure's rule (`measures/checked_measures.py`, `code_measures_spec.py`, `code_measures_heavy_spec.py`).
-
-#### (S:system) Knowledge Graph --> [Measure Code With The Project's Chosen Tools](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/record_code_metrics_as_node_facts_story.test.md#story-measure-code-with-the-projects-chosen-tools) <!-- id:st-rjr7nc -->
-
-Built (2026-11-22, `.sessions/_backlog/measure-code-on-the-model.md`): each measure is taken with the tool the project's `.context/config.json` chooses for it in the code's language (`code_measures`); code in a language with no tool chosen and a chosen tool that is not installed are reported by name, a measure the project says is not measured is left out, and a project that chose no tools takes no measure (`measures/checked_measures.py`, `code_measures_spec.py`, `code_measures_heavy_spec.py`). Split from Record Code Metrics As Node Facts on 2026-11-24.
-
-#### (S:system) Knowledge Graph --> [Record Module Measures As Node Facts](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/record_module_measures_as_node_facts_story.test.md#story-record-module-measures-as-node-facts) <!-- id:st-ngstt9 -->
-
-Requested (2026-11-22, "the item names functions, classes and modules, and listed no measure for a module"); Built (2026-11-22, the person's decisions of that day in `.sessions/_backlog/measure-code-on-the-model.md`; [scenarios](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/record_module_measures_as_node_facts_story.test.md)): the same read keeps on each module node the modules that import it, and its abstractness and instability, the last two for information only. Its import loops and the modules it imports are facts every read already keeps, and copied function bodies are the facts `eliminate-duplication` reports, so no tool repeats them. Blocks of code copied across files are written as not measured until a tool is chosen, and defects for each thousand lines of a branch are not part of this build (`measures/measuring_tools.py` `ReaderTool`).
-
-#### (S:system) Validate --> [Check Code Metrics Against Clean Engineering Limits](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/check_code_metrics_against_clean_engineering_limits_story.test.md#story-check-code-metrics-against-clean-engineering-limits) <!-- id:st-1p6tki -->
-
-Requested (2026-11-10, "when we run validation at clean model or clean code we integrate the metrics ... and add those findings onto the model itself, it's just another fact on the model: what is its cyclomatic complexity"); Built (2026-11-22, the person's decisions of that day in `.sessions/_backlog/measure-code-on-the-model.md`; [scenarios](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/check_code_metrics_against_clean_engineering_limits_story.test.md)): seven named graph rules read the measures off the nodes and report a node past its limit in the same validation report as the other rules, each naming its measure in plain English: a function over 10 paths, a readability score over 15, over 50 lines of code or over 5 parameters, a class over 100 total complexity or 30 methods, and a class whose methods fall into more than one group sharing no data. The limits are kept beside the chosen tools in the project's config. An import loop is already reported by `one-way-deps`, and a class that depends on more classes than before is kept as a fact with no rule, since it needs a base commit to compare with (`rules/code_measure_limits.py`).
-
-#### (S:system) Validate --> [Judge Clean Engineering Rules Across Files](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/judge_clean_engineering_rules_across_files_story.test.md#story-judge-clean-engineering-rules-across-files) <!-- id:st-e38lug -->
-
-Built (2026-11-22, step 2 of `.sessions/_backlog/check-clean-engineering-across-files.md`; [scenarios](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/judge_clean_engineering_rules_across_files_story.test.md)): rules of scope all compare the files of the whole codebase, each listing its candidates in the paths a validate is given and over the rest of the working copy when validate is asked for the judged pass (`judge_all`): `eliminate-duplication` lists, as one candidate, operations in different files whose bodies match once their own names are set aside; `hold-state-on-the-object-not-in-parameters` a parameter handed down unchanged to two other classes, and a class every operation of which takes one parameter; `do-not-invent-parallel-object-models` a second registry, a collection naming the classes another file's collection names; `use-consistent-naming` two verbs used for one target across classes; and `seam-names-current-code`, checked, a module card whose seam terms or dependencies no longer match the code. Global or ambient state, legacy names and dead code, and swallowed failures are left to the rules that already check them.
-
-#### (S:system) Validate --> [Judge Passed Parameters And Second Registries](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/check-clean-engineering-code-through-the-graph/judge_clean_engineering_rules_across_files_story.test.md#story-judge-passed-parameters-and-second-registries) <!-- id:st-awrldv -->
-
-Built (2026-11-22, step 2 of `.sessions/_backlog/check-clean-engineering-across-files.md`): `hold-state-on-the-object-not-in-parameters` lists a parameter handed down unchanged to two other classes and a class every operation of which takes the same parameter, passing one handed between a class's own operations or to a constructor; `do-not-invent-parallel-object-models` lists a second registry of the same classes, passing a list of exported names and one that spells the classes' names as labels (`cross_file_rules.py`). Split from Judge Clean Engineering Rules Across Files on 2026-11-24.
-
-### (E) Report Unused And Poorly Connected Code <!-- id:ep-l43w8d -->
-
-Validate at Clean Engineering's model and code fidelities reports code nothing uses for deletion, an operation only its own module calls, and classes and packages joined to the rest of the code too loosely or built where they should be owned. Grouped on 2026-11-24 from Check Clean Engineering Code Through The Graph, which had grown past nine stories.
-
-#### (S:system) Knowledge Graph --> [Report Unused Class For Deletion](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/report-unused-and-poorly-connected-code/report_unused_and_disconnected_code_story.test.md#story-report-unused-class-for-deletion) <!-- id:st-u634wt -->
-
-Requested (`.sessions/_backlog/check-clean-engineering-across-files.md` "Every class is used or uses something"); Built (2026-11-22; [scenarios](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/report-unused-and-poorly-connected-code/report_unused_and_disconnected_code_story.test.md)): a production class no other class uses and which uses none, which nothing calls into, and which none of the ways the project's `.context/config.json` names under `code_reach` reaches, is reported as no use, delete (`delete-unused-classes`), and so is a public operation of a used class nothing calls (`delete-unused-operations`). One a call the read could not join may reach, in a file that could reach it, is listed for a reading instead (`check-use-the-graph-cannot-see`). A class others use that uses nothing is in use (`rules/code_use.py`, `code_use_rules.py`).
-
-#### (S:system) Knowledge Graph --> [Count Indirect Uses Before Reporting Deletion](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/report-unused-and-poorly-connected-code/report_unused_and_disconnected_code_story.test.md#story-count-indirect-uses-before-reporting-deletion) <!-- id:st-fo5oax -->
-
-Built (2026-11-22, `.sessions/_backlog/check-clean-engineering-across-files.md`): before a class or member is reported for deletion, a use from example code counts only when production imports it, spec support the project's config names as test code gives no use, a call through a protocol is a use of each class that satisfies it, and a class or member a library outside the code read or a call the read could not join may use is listed as a candidate for a reading, not reported as a violation (`check-use-the-graph-cannot-see`; `rules/code_use.py`, `code_use_rules.py`). Split from Report Unused Class For Deletion on 2026-11-24.
-
-#### (S:system) Knowledge Graph --> [Report Operation Used Only Inside Its Module](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/report-unused-and-poorly-connected-code/report_unused_and_disconnected_code_story.test.md#story-report-operation-used-only-inside-its-module) <!-- id:st-q03aa4 -->
-
-Requested (`.sessions/_backlog/check-clean-engineering-across-files.md` "internal operations left public"); Built (2026-11-22; [scenarios](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/report-unused-and-poorly-connected-code/report_unused_and_disconnected_code_story.test.md)): a public operation of a class its module shows other modules, which only code inside the module calls, is listed for a reading as an operation to make private (`make-module-only-operations-private`).
-
-#### (S:system) Knowledge Graph --> [Report Runtime Dependency That Should Be Owned](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/report-unused-and-poorly-connected-code/report_runtime_dependency_that_should_be_owned_story.test.md#story-report-runtime-dependency-that-should-be-owned) <!-- id:st-oxzrsm -->
-
-Built (2026-11-22, step 2 of `.sessions/_backlog/check-clean-engineering-across-files.md`; [scenarios](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/report-unused-and-poorly-connected-code/report_runtime_dependency_that_should_be_owned_story.test.md)): `put-logic-on-the-owning-resource`, judged and of scope all, lists each class that builds another on each call from strings or dicts, or looks it up by name, naming the class as the owner to consider and the relationship it could hold instead, a part it builds once and keeps (composition) or one handed to it (association); a class it is handed, holds, or builds in its constructor, a value, a failure, a record with no behaviour, and one built from a formatted message are not listed (`cross_file_rules.py`, `reading/owned_dependencies.py`). Re-reading a file another object holds and passing the owner's data into a helper are not listed yet.
-
-#### (S:system) Knowledge Graph --> [Report Disconnected Class](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/report-unused-and-poorly-connected-code/report_unused_and_disconnected_code_story.test.md#story-report-disconnected-class) <!-- id:st-kktr25 -->
-
-Requested (`.sessions/_backlog/check-clean-engineering-across-files.md` "Disconnected classes"); Built (2026-11-22; [scenarios](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/report-unused-and-poorly-connected-code/report_unused_and_disconnected_code_story.test.md)): a used class whose family is connected to other classes only by inheritance, or not at all, is listed for a reading as a relationship the model missed or as code that is not resource-oriented, naming the composition or association it may be missing (`connect-disconnected-classes`).
-
-#### (S:system) Knowledge Graph --> [Report One-Class Package](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/report-unused-and-poorly-connected-code/report_unused_and_disconnected_code_story.test.md#story-report-one-class-package) <!-- id:st-wjg9nq -->
-
-Requested (`.sessions/_backlog/check-clean-engineering-across-files.md` "One-class packages"); Built (2026-11-22; [scenarios](../story_tests/map-work-into-knowledge-graph/check-nodes-against-graph-rules/report-unused-and-poorly-connected-code/report_unused_and_disconnected_code_story.test.md)): a package, a folder with no module card, holding one class and no folder is listed for a reading as unused (delete), part of a bigger package (merge), or not fully modelled (`merge-one-class-packages`).
-
-## (E) Report Graph Rules In Validate <!-- id:ep-tgrxd4 -->
-
-### (S) Validate --> Build Graph From Edited Files <!-- id:st-z1hev3 -->
-
-Observed: Validate given edited paths loads every graph practice from just those files and writes `edited-graph.json` beside the session, without touching the workspace graph (`validate.py` `_edited_graph_json`, `validate_spec.py` "should write the edited graph beside the session", "should not write the workspace graph").
-
-### (S) Validate --> Report Own Practice Violations <!-- id:st-8k28q2 -->
-
-Observed: the graph-rule report lists only the violations of the guidance's own practice, at each node's path and line, alongside the AI-judged rules (`validate.py` `_graph_and_ai_rule_report`, `validate_spec.py` "should report only the violations of the guidance's own practice", "should append a graph-rule report from summary JSON and still include AI rules").
-
-### (S) Validate --> Report Saved Graph Hits <!-- id:st-93hnxf -->
-
-Observed: with `graph: true` or a graph path, Validate reads the hits from the saved `graph.json` or `graph_return_nodes` JSON (`validate.py` `_resolve_graph_json_paths`, `validate_spec.py` "with the saved graph", `checked_graph_spec.py` "that was named a saved graph document").
-
-### (S) Validate --> Leave Unedited Files Out <!-- id:st-pzxsyv -->
-
-Observed: hits in files outside the named paths stay out of the report (`validate_spec.py` "should leave files outside the edited paths out of the report").
-
-### (S) Validate --> Refuse Missing Path <!-- id:st-es1kds -->
-
-Observed: a named path that is not there, or not under the session's root, is refused with the path and the root it was read from, so no graph is built from nothing (`validate.py`, `validate_spec.py` "should refuse, naming the path and the root it was read from").
-
-### (S) Validate --> Save Checked Graph Beside Report <!-- id:st-1fzrvj -->
-
-Observed: the graph a validation checked is saved beside its report under the same name, keeping the rule hits on their nodes and leaving earlier reports' graphs as they were (`validate.py` `_save_reports`, `validate_spec.py` "should save the graph it checked beside the report, under the same name").
-
-### (S) Session Board --> Count Graph Hits From Report <!-- id:st-4r3er2 -->
-
-Observed: the session board reads the graph saved beside a validation report and counts its rule hits, so a fidelity with graph-rule violations still needs Validate (`space/kanban/report.py` `ReportFile.report`, `validate_fidelity_story.test.py` "Count Validate done only with no graph-rule violations").
+Built (2026-11-26, commit 019bbd4a4), not seen: the person selects cards in the queue band, done or not, and sends them to another chat picked from the list of chats (`prompt-queue.send_to_chat`); the other chat files each under its robot or on its own main queue, and the sent cards leave this queue, a copy kept in the queue archive. Hardened (2026-11-26, exploratory-testing defects rivet-1, 4, 5): the cards leave this queue before the message is sent and come back if the send fails, a card of several lines reads as one card, and a robot's theme goes with it whatever its spelling.
 
 # (E) Draw Practice Models On Claude Whiteboard <!-- id:ep-mlfanl -->
 
@@ -3017,82 +3095,6 @@ Requested (as `Drawio.scan` runs drawio's layout scanners): the whiteboard's own
 - Built: the renderer keeps cards from overlapping (`Box.overlaps` in `whiteboard.py`).
 - Missing: a validate rule that scans a whiteboard's layout, as the drawio scanners do.
 
-# (E) Connect Sessions Across Channels And Apps <!-- id:ep-d5l1n1 -->
-
-The chat bar, the CDD Kanban, the Story UI editor and the knowledge graph work on one ticket's session at a time, so each one opens the others on that ticket and shows what the others are doing. Validation moves into generate: the graph is rebuilt from what changed, its violations are read straight from it, and Fix is an action of its own. The stories were requested on 2026-11-06.
-
-## (E) Connect Chat Bar Board And Story UI <!-- id:ep-c2aahi -->
-
-### (S) Person --> [Open Board Side Panel From Chat Bar](../story_tests/connect-sessions-across-channels-and-apps/connect-chat-bar-board-and-story-ui/connect_chat_bar_board_and_story_ui_story.test.md#story-open-board-side-panel-from-chat-bar) <!-- id:st-ah8pgo -->
-
-Requested (2026-11-06, "chat band -> board side panel"): the chat bar opens the active ticket's board card and tiles in a side panel beside the chat.
-
-### (S) Chat Bar --> [Keep Chosen Formats Across Actions In A Fidelity](../story_tests/connect-sessions-across-channels-and-apps/connect-chat-bar-board-and-story-ui/connect_chat_bar_board_and_story_ui_story.test.md#story-keep-chosen-formats-across-actions-in-a-fidelity) <!-- id:st-bfap0z -->
-
-Requested (2026-11-06, "have format saved across actions in fidelity"): the formats picked for a fidelity stay picked when the person switches between generate, render, sketch, iterate, document and fix, so each action writes the same formats without picking them again. Built (2026-11-23): the formats picked for a fidelity are saved on its session (`guidance_selection.py` `select`), and the chat bar and the board show those same chips for every action (`format-choices-client.ts`). Generate, iterate, sketch, render and document each take them (`@on_stage(..., TAKES_FORMATS)`), so every one of their commands names the same `format=` (`GuidanceSelection.commands_on`; `session_spec.py` "should name the same chosen formats for sketch, iterate and document as for generate", `action_catalogue_spec.py`). Fix is not an action on a fidelity's stage, so it has no command of its own to name formats in; validate reads the files in the formats they already have.
-
-### (S) Person --> [Start Ticket Session From Increment](../story_tests/connect-sessions-across-channels-and-apps/connect-chat-bar-board-and-story-ui/connect_chat_bar_board_and_story_ui_story.test.md#story-start-ticket-session-from-increment) <!-- id:st-88yyw0 -->
-
-Requested (2026-11-06, "increment could be a separate ticket/session in board"; "create a ticket on board on demand in backlog with proper naming reference to story map increment"): the Story UI editor's increments view offers Create ticket on each increment; pressing it adds a ticket to the board's backlog named after the story map and the increment, with its own session holding that increment's stories.
-
-### (S) Board App --> [Show Increment Ticket In Story UI](../story_tests/connect-sessions-across-channels-and-apps/connect-chat-bar-board-and-story-ui/connect_chat_bar_board_and_story_ui_story.test.md#story-show-increment-ticket-in-story-ui) <!-- id:st-4tk1oz -->
-
-Requested (2026-11-06, "story UI -> board/chat integration"): an increment that has a ticket shows that ticket's stage and active state in the Story UI editor.
-
-## (E) Check Work In Generate <!-- id:ep-2ngwvg -->
-
-### (S:system) Session --> Load Graph And Show Violations When A Session Opens <!-- id:st-m6duiz -->
-
-Requested (`board-enhancements.md`, "better graph integration - eg load up from on session open show all violations as a result of graph no need for explicit run"; moved here on 2026-11-30 from the deleted backlog item Judge And Fix Work From Chat Bar And Board): opening a session loads its cached knowledge graph, refreshing only the files changed since the graph was saved (`SessionGraph.current()`, CDR 0005), and every violation the graph's rules find shows on the board and the chat bar, with no validate run. A file changed in the session afterwards refreshes only that file and updates the counts. The board's tiles and the chat bar's dots count those violations as Count Fidelity Violations From Live Graph and Count Session Violations From Live Graph say; this story is the load that gives them a graph to count from. Not built (checked 2026-11-30): a session's graph is opened only when a tool first asks for it (`SessionGraph.graph`), and the counts come from the latest validation report (`FidelityProgress.violation_count`, `space/kanban/ticket.py`).
-
-### (S) Generate --> [Refresh Graph After Generate](../story_tests/connect-sessions-across-channels-and-apps/check-work-in-generate/check_work_in_generate_story.test.md#story-refresh-graph-after-generate) <!-- id:st-1z0o4q -->
-
-Requested (2026-11-06, "generate --> load refreshed graph based on changes immediately"): when generate writes a fidelity's files, the knowledge graph refreshes those files at once, without a separate load or Validate run. Built today (checked 2026-11-10): generate tells the agent to call validate afterwards, and validate refreshes the graph (`generate.py:32-33`, `graph.py:1397`). Missing: generate refreshing the graph itself.
-
-### (S) Knowledge Graph --> [Attach Violations To Latest Graph](../story_tests/connect-sessions-across-channels-and-apps/check-work-in-generate/check_work_in_generate_story.test.md#story-attach-violations-to-latest-graph) <!-- id:st-b1inxf -->
-
-Observed (checked 2026-11-10): a refresh drops and re-reads the files, then `practices.check()` records each hit on its node (`harness/graph/graph_build.py:368-394`, `graph.py:1105,1131`), and violations are saved per node in graph.json (`saved_graph.py:134,153`); a refresh saves only the checked files' nodes, not the whole graph.json. Was: Requested (2026-11-06, "violations now attached to latest graph automatically"): each rebuilt node carries its graph-rule violations, so the latest graph is where every violation is read from.
-
-### (S) Generate --> [Judge Rules During Generate](../story_tests/connect-sessions-across-channels-and-apps/check-work-in-generate/check_work_in_generate_story.test.md#story-judge-rules-during-generate) <!-- id:st-lysef9 -->
-
-Requested (2026-11-06, "judge validation must be part of generate, merge the two actions"): generate ends with the agent's rule-by-rule judgment of what it wrote, saved with the graph's hits, so a generate counts as generated and validated. Built today (checked 2026-11-10): generate ends by calling validate, which runs the AI judgment and saves it with the graph hits (`generate.py:32-36`, `validate.py:80`). Missing: one action; validate is still a separate call, log line, and board and chat bar action.
-
-### (S) Agent --> [Fix Graph Violations](../story_tests/connect-sessions-across-channels-and-apps/check-work-in-generate/check_work_in_generate_story.test.md#story-fix-graph-violations) <!-- id:st-avso6b -->
-
-Requested (2026-11-06, "/fix is a first class action; fix rule; file; default across all rules / files"): Fix is an action of its own: on one rule, on one file, or by default on every violation of every rule in every file, reading the violations from the latest graph.
-
-### (S) Agent --> [Validate Fidelity On Demand](../story_tests/connect-sessions-across-channels-and-apps/check-work-in-generate/check_work_in_generate_story.test.md#story-validate-fidelity-on-demand) <!-- id:st-n6t2yl -->
-
-Requested (2026-11-06, "validate still exists as independent action"; "validate is a slash command story only now"): Validate runs on its own on any files only as the `/actions-validate` slash command, and its report is saved as today; the board and the chat bar have no Validate, since generate judges the rules. Built today (checked 2026-11-10): `/actions-validate` runs and saves its report. Missing: validate is still on the board tiles (`action-bar-view.tsx:64-70`) and in the chat bar's stage actions.
-
-### (S:system) Claude Code --> [Check Graph Rules When An Artifact Changes](../story_tests/connect-sessions-across-channels-and-apps/check-work-in-generate/check_work_in_generate_story.test.md#story-check-graph-rules-when-an-artifact-changes) <!-- id:st-9hvnfh -->
-
-Intended (`.sessions/_backlog/fully-integrated-app-flow.md` "Validate on save"): when an artifact in a session changes, the graph rules run on it and the band's violation count updates, with no explicit validate. Built on release-2 (2026-11-15) for one file: with the Files app's Rules toggle on, `SessionGraph.alone`, a *DocumentGraph* reads the open file into the session's live graph when it changed, in under a second, and answers its broken rules. Built (2026-11-24): after each Edit or Write the agent makes that goes through, the chat bar calls `session.check_changed_artifact` without holding the agent up; the session runs Validate on that file alone for each fidelity the chat bar shows that declares it (`ChangedArtifact`, `space/session/validation/changed_artifact.py`), saving a report and logging its validate line, and the bar reads the board again, so its violation count follows the edit (`harness/chat-ui/pane/hooks/chat-bar/changed-artifact-client.ts`).
-
-## (E) Change Stories From Canvas And Story UI <!-- id:ep-0jyh8n -->
-
-Intended ([integrate-stories-with-the-canvas-explorer.md](../.sessions/_backlog/integrate-stories-with-the-canvas-explorer.md)): a person adds or changes a story from the canvas or from story-ui, or comments on one, and the map updates. Both paths send commands ("add story X under Y"), never a diff of the picture, and end in the same story code.
-
-### (S:system) Design Canvas --> Give Each Map Card A Stable Node Id <!-- id:st-vfnth4 -->
-
-Intended (integrate-stories-with-the-canvas-explorer.md slice 2): each card drawn by `Place.card()` and each explorer entry carries a `data-node` derived from the story path, which every comment and command below names.
-
-### (S) Agent --> Change Story Code From A Canvas Comment <!-- id:st-dbk7gc -->
-
-Intended (integrate-stories-with-the-canvas-explorer.md slice 3): the agent reads the comment through `ArtifactComments`, changes the story code, replies on the thread and regenerates the map.
-
-### (S) Agent --> Refresh Map Artboard From A Data File <!-- id:st-5l2j8y -->
-
-Intended (integrate-stories-with-the-canvas-explorer.md slice 4): `Main.dc.html` draws from `project/data/story-map.json`, so an update publishes one data file instead of a whole new version.
-
-### (S:system) Story UI --> Save Story Map To Story Files <!-- id:st-j4m9i8 -->
-
-Intended (integrate-stories-with-the-canvas-explorer.md slice 5): a `StoryMapRepository` adapter over the CDD story graph takes the place of MongoDB, so a story added in story-ui appears on the next map refresh.
-
-### (S) Person --> Rearrange Stories Inside The Canvas <!-- id:st-b76e2o -->
-
-Intended (integrate-stories-with-the-canvas-explorer.md slice 6, after Phase 0 of the asset reuse plan): story-ui's `StoryHierarchyView` mounts in the canvas, with its drag and drop sent through a transport standing in for REST.
-
 # (E) Review End-To-End Screens <!-- id:ep-li35b0 -->
 
 Observed (`harness/e2e_review/`, `space/kanban/app/tests/step-capture.ts`, and the Reviewing e2e screens rules of `cdd_guidance/practices/tdd/tdd.md`; built on the [e2e-testing ticket](../.sessions/_complete/e2e-testing/e2e-testing.md) in commits 9f70a51ff, 946fff3ee and a191cd072): every end-to-end step records a screenshot keyed story › scenario › step, and the agent checks each screen against the phase before it: a walk by hand against the scenario text (TDD Flow A steps 1–2), the e2e test against the accepted walk (Flow A step 3), and every later e2e run against the last accepted run (regression). The run folders and the pixel check were adapted from pml-web's `test-utils/legacy-compare/`. The daily e2e run is `harness/release/test_runs.py`; packaging results for the canvas stays under Check Screens Against Their Scenarios. Marked Observed from the code on 2026-11-24; Read Earlier E2E Runs is the one story still Intended, and Maintain Tickets is the one sub-epic with recorded runs.
@@ -3206,10 +3208,7 @@ Intended (ticket, "Report"): each run also writes a page without images and a `s
 
 Observed (`ServerHealth.e2e_review` in `harness/diagnostics/server_health.py`, tested by `server_health_spec.py`; `E2eRunReview` in `harness/e2e_review/e2e_review.py`; `server-health-client.ts`): the server health report shows the latest scheduled e2e run's screen review: the run, its changed, unjudged and missed steps, and a link to the story map page; it shows none before a scheduled run has captured its screens.
 
----
+# (E) Customize Board Flow <!-- id:ep-o3idym -->
 
-## Scope boundary
+# (E) Custom <!-- id:ep-thqrsg -->
 
-**In scope:** Authoring an Agent Toolset with `@agent_tool` and `@agent_instructions`. Installing that toolset as two writes — File Installation publishes skill, slash command, and rules as one story (same channel, same write) and Mcp Installation publishes `mcp.json` — then invoking the skill, slash command, and MCP tool and prompt. Installed rules are not invoked as a file check — they constrain valid output. Context Guidance is installed the same way (skill and `.mdc` rules), invoked so `instructions` come back, then used to generate content those rules constrain. Practice Guidance is that same Guidance plus registered fidelities — invoke at practice scope and at fidelity scope; shared rules and fidelity-specific rules each constrain the matching AI output. Hook dispatch; extracting co-located markdown via `@markdown`; the CDD Kanban and the Chat Bar as two channels that move a ticket's session through its practices, each with its own stories; the practice content editor apps those channels invoke (Story UI, design canvas, Graph app), with each app's own story map; Claude Whiteboard as a format that practices render to and load from, extending the shared diagram types as drawio and miro do; connecting sessions across the channels and apps, which joins the channels and apps on one ticket, and validation read from the latest graph; reviewing end-to-end screens step by step against a walk by hand and the last accepted run; every host-action kit from `actions/.context/module-context.md` (`partition`, `grill`, `sketch`, `iterate`, `generate`, `document`, `render`, `satisfy`, `validate`, `scan`, `repair`, `createRule`).
-
-**Out of scope:** Catalog HTML pages; on the Chat Bar, the board's whole-board views (columns, Backlog items, WIP limits, side panels, ticket hierarchy) and sending one action to a whole stage (CDR 0001); one-time renames and repository moves; YAML manifest CLI / `tools.ps1` invoke; inventing extra practices or product domains beyond this framework spine; scenario and acceptance-test text (later fidelities).
