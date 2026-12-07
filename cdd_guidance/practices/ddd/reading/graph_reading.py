@@ -1074,8 +1074,8 @@ class _DescribedDomain:
 
     def _declared_block(self, aggregate: Node, card: OoadClass) -> Node | None:
         """The building block the code declares in aggregate that card, the document's card, describes: the one
-        carrying the card's identity, whatever each names the class, else, when either carries none, the one of its
-        name (``same_node``); none when the code declares neither."""
+        carrying the card's identity, whatever each names the class (``same_node``), never its name; none when
+        the code declares none."""
         found = (edge.child for kind in ("root", "owns") for edge in self._edges.from_parent(kind, aggregate))
         return next((block for block in found if block.type in BLOCK_KINDS and same_node(block, card) and not block.has_fact(DESCRIBED_FACT)), None)
 

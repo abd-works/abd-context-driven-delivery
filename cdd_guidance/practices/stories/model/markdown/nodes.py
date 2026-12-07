@@ -449,13 +449,12 @@ class MarkdownStoryMap(StoryMap):
 
     def _keep_tree_headings(self, sections: List[StorySection]) -> None:
         """Keep on each epic or sub-epic of this map the heading a scenarios file is written under when that heading
-        writes it (``# Sub-epic: Pay``): carrying its identity, or, when either carries none, its name (``same_node``);
-        an epic carrying no identity takes the one the heading carries."""
+        writes it (``# Sub-epic: Pay``): carrying its identity (``same_node``), never its name; a heading carrying no
+        identity is kept on no epic."""
         epics = self.descendants.epics()
         for section in (section for section in sections if section.tree_heading is not None):
             for epic in (epic for epic in epics if same_node(epic, section.tree_heading)):
                 epic.headings.add(section.file, section.tree_heading.line)
-                epic.identity = epic.identity or section.tree_heading.identity
 
     def _keep_unplaced(self, sections: List[StorySection]) -> None:
         """Keep the story each of sections specifies as one this map does not hold, once for each name, with the

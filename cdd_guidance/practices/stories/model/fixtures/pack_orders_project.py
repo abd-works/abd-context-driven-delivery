@@ -25,12 +25,12 @@ _PRACTICES = ("stories", "clean_engineering")
 PACK_ORDERS_STORY_MAP = """\
 # Story Map — Shop
 
-# (E) Fulfil Order
+# (E) Fulfil Order <!-- id:ep-flford -->
 
-## (E) Pack Orders
+## (E) Pack Orders <!-- id:ep-pckors -->
 
-### (S) Shop Clerk --> Pack Order
-### (S) Shop Clerk --> Cancel Order
+### (S) Shop Clerk --> Pack Order <!-- id:st-pckord -->
+### (S) Shop Clerk --> Cancel Order <!-- id:st-cnlord -->
 """
 
 _ORDER_PYTHON = '''\
@@ -90,8 +90,8 @@ from src.shop.order_examples import paid_order, unpaid_order
 
 # Story: Pack Order
 # Actor: Shop Clerk
-with story("Pack Order"):
-    with scenario("Pack a paid order"):
+with story("Pack Order"):  # id:st-pckord
+    with scenario("Pack a paid order"):  # id:sc-pkpaid
         with given("the Shop keeps [Order](../.context/domain-model.md#order-aggregate-root-entity) paid order"):
             orders = OrderRepository()
             orders.create(paid_order())
@@ -99,7 +99,7 @@ with story("Pack Order"):
             orders.load("1001").pack()
         with then("the [Order](../.context/domain-model.md#order-aggregate-root-entity) paid order has status packed"):
             expect(orders.load("1001").status).to(equal("packed"))
-    with scenario("Refuse to pack an unpaid order"):
+    with scenario("Refuse to pack an unpaid order"):  # id:sc-rfunpd
         with given("the Shop keeps [Order](../.context/domain-model.md#order-aggregate-root-entity) unpaid order"):
             orders = OrderRepository()
             orders.create(unpaid_order())
@@ -123,7 +123,7 @@ from story_tests.shared_stories import SharedStories
 shared_stories = SharedStories("Pack Orders")
 
 
-@shared_stories.scenario("Cancel Order", "Cancel a paid order")
+@shared_stories.scenario("Cancel Order", "Cancel a paid order")  # id:st-cnlord id:sc-cnpaid
 def _(s):
     @s.given("the Shop keeps [Order](../.context/domain-model.md#order-aggregate-root-entity) paid order")
     def _(world):
@@ -213,8 +213,8 @@ import { paidOrder, unpaidOrder } from "../../examples/order.examples{module}";
  * Story: Pack Order
  * Actor: Shop Clerk
  */
-story("Pack Order", () => {
-  scenario("Pack a paid order", ({ given, when, then }) => {
+story("Pack Order", () => {  // id:st-pckord
+  scenario("Pack a paid order", ({ given, when, then }) => {  // id:sc-pkpaid
     const orders = new OrderRepository();
     given("the Shop keeps [Order](../.context/domain-model.md#order-aggregate-root-entity) paid order", () => {
       orders.create(paidOrder);
@@ -227,7 +227,7 @@ story("Pack Order", () => {
     });
   });
 
-  scenario("Refuse to pack an unpaid order", ({ given, when, then }) => {
+  scenario("Refuse to pack an unpaid order", ({ given, when, then }) => {  // id:sc-rfunpd
     const orders = new OrderRepository();
     let packing;
     given("the Shop keeps [Order](../.context/domain-model.md#order-aggregate-root-entity) unpaid order", () => {
@@ -254,8 +254,8 @@ import { OrderRepository } from "../../../src/shop/order{module}";
 import { paidOrder } from "../examples/order.examples{module}";
 
 export function packOrdersStories(world) {
-  story("Cancel Order", () => {
-    scenario("Cancel a paid order", ({ given, when, then }) => {
+  story("Cancel Order", () => {  // id:st-cnlord
+    scenario("Cancel a paid order", ({ given, when, then }) => {  // id:sc-cnpaid
       given("the Shop keeps [Order](../.context/domain-model.md#order-aggregate-root-entity) paid order", () => {
         world.orders = new OrderRepository();
         world.orders.create(paidOrder);
@@ -284,7 +284,7 @@ _SCREEN_SPEC_SCRIPT = """\
 
 import { expect, test } from "@playwright/test";
 
-test.describe("Pack Order", () => {
+test.describe("Pack Order", () => {  // id:st-pckord
   test("Show a packed order", async ({ page }) => {
     await seedOrder(page, "1001");
     await page.goto("/orders/1001");
@@ -305,7 +305,7 @@ artifact: [story-scenarios]
 format: md
 ---
 
-## Story: Pack Order
+## Story: Pack Order <!-- id:st-pckord -->
 
 ### Examples
 
@@ -318,13 +318,13 @@ format: md
 
 ### Behaviors
 
-#### Scenario: Pack a paid order
+#### Scenario: Pack a paid order <!-- id:sc-pkpaid -->
 
 *Given* the Shop keeps [Order](../.context/domain-model.md#order-aggregate-root-entity) [paid order](#ex-pdordr)
 *When* the Shop Clerk packs the Order
 *Then* the [Order](../.context/domain-model.md#order-aggregate-root-entity) [paid order](#ex-pdordr) has status packed
 
-#### Scenario: Refuse to pack an unpaid order
+#### Scenario: Refuse to pack an unpaid order <!-- id:sc-rfunpd -->
 
 *Given* the Shop keeps [Order](../.context/domain-model.md#order-aggregate-root-entity) [unpaid order](#ex-unpdor)
 *When* the Shop Clerk packs the Order
@@ -339,7 +339,7 @@ artifact: [story-scenarios]
 format: md
 ---
 
-## Story: Cancel Order
+## Story: Cancel Order <!-- id:st-cnlord -->
 
 ### Examples
 
@@ -351,7 +351,7 @@ format: md
 
 ### Behaviors
 
-#### Scenario: Cancel a paid order
+#### Scenario: Cancel a paid order <!-- id:sc-cnpaid -->
 
 *Given* the Shop keeps [Order](../.context/domain-model.md#order-aggregate-root-entity) [paid order](#ex-pdord2)
 *When* the Shop Clerk cancels the Order

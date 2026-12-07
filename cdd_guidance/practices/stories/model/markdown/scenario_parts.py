@@ -67,8 +67,8 @@ class StorySection:
             story.take_notes("\n".join(self.notes).strip("\n"))
 
     def names(self, story: Story) -> bool:
-        """Whether this section holds story's scenarios: its heading carries the story's identity, or, when either
-        carries none, the story's name (``same_node``)."""
+        """Whether this section holds story's scenarios: its heading carries the story's identity (``same_node``),
+        never its name."""
         return same_node(self, story)
 
 

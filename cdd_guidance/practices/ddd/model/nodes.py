@@ -323,8 +323,8 @@ class Aggregate(DomainNode, Module):
         self.consumed_events = self.consumed_events or list(earlier.consumed_events)
         self._take_root_words_from(earlier)
         held = SameNodes(earlier.classes)
-        for card in self.classes:
-            if (was := held.of(card)) is not None:
+        for place, card in enumerate(self.classes):
+            if (was := held.of(card, place)) is not None:
                 card.take_words_from(was, drawn_in)
 
     def _take_root_words_from(self, earlier: "Aggregate") -> None:

@@ -19,7 +19,6 @@ from harness.annotations.annotation import hosted_only
 from harness.graph.model_node import ModelChildren, ModelReferences
 from harness.graph.model_node import ModelNode
 from harness.graph.minted_identities import MintedIdentities
-from harness.graph.same_nodes import same_node
 from harness.graph.graph import MARKDOWN_SUFFIXES, Graph
 from harness.annotations.name import Name
 from harness.installation.data_class import SourceFile, attribute_data, data_field, identity, language_adapter
@@ -1806,7 +1805,7 @@ class StoryTestScenarios:
         each scenario only the story test writes keeping it as its source; the story's backgrounds are the story test's
         when the map gives it none. The line of file that writes the story itself, its story call, is kept among the
         story's headings, so a view opens the story there from its node."""
-        for read, story in self._same_named(stories, file):
+        for read, story in self._same_stories(stories, file):
             if not story.backgrounds:
                 story.backgrounds = list(read.backgrounds)
             story.scenarios = self._merged(list(story.scenarios), read.scenarios, file)
@@ -1834,20 +1833,30 @@ class StoryTestScenarios:
                 held[index].take_code_of(scenario, file)
         return held
 
-    def _same_named(self, stories: List["Story"], file: str) -> List[tuple]:
-        """Each read story beside each Story of the map it writes: the one carrying its identity, or, when either
-        carries none, of its name (``same_node``); its scenarios placed in file at the lines they were read from."""
+    def _same_stories(self, stories: List["Story"], file: str) -> List[tuple]:
+        """Each read story beside each Story of the map it writes (``same_story``), never by its name; its scenarios
+        placed in file at the lines they were read from."""
         for read in stories:
             for scenario in read.scenarios:
                 read_at = scenario.source or source_at(file)
                 scenario.source = source_at(file, read_at.start_line, read_at.end_line)
         held = self._story_map.descendants.stories()
-        return [(read, story) for read in stories for story in held if same_node(story, read)]
+        return [(read, story) for read in stories for story in held if same_story(story, read)]
 
 
 def _written_in_markdown(scenario: "Scenario") -> bool:
     """Whether scenario was read from a markdown file: a story map or a scenarios file, not a story file in code."""
     return scenario.source is not None and Path(scenario.source.file or "").suffix.lower() in MARKDOWN_SUFFIXES
+
+
+def same_story(own: "Story", written_again: "Story") -> bool:
+    """Whether written_again, a story read from another file, writes own again: both carry one identity, whatever each
+    is named; or, where either carries none, as a shared story file writes its story only as a name in each scenario's
+    decorator, one of its scenarios carries the identity of one of own's. Its name never joins it to own."""
+    if own.identity and written_again.identity:
+        return own.identity == written_again.identity
+    held = {scenario.identity for scenario in own.scenarios if scenario.identity}
+    return any(scenario.identity in held for scenario in written_again.scenarios)
 
 
 def _same_scenario(own: "Scenario", written_again: "Scenario") -> bool:
