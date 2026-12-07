@@ -1348,3 +1348,8 @@ body {
 @keyframes saving-delivery-pulse {
   50% { opacity: 0.35; }
 }
+
+/* An epic, sub-epic or story dropped in a new place, kept there, dashed, while its save runs. */
+.being-dragged.saving-move {
+  animation: saving-delivery-pulse 1.2s ease-in-out infinite;
+}

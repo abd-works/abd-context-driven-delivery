@@ -31,8 +31,9 @@ type EditStatus = 'synced' | 'saving' | 'error';
 
 // An edit a view makes: a call on a node, or on the map, that answers the map as its file now holds it.
 type Change = () => Answer;
-// What a view hands every edit to: the page's edit, which shows it saving and says why one failed.
-type Edit = (change: Change) => void;
+// What a view hands every edit to: the page's edit, which shows it saving, says why one failed, and settles once the
+// change has answered.
+type Edit = (change: Change) => Promise<void> | void;
 
 // What a page's reads and edits share, made once for its failures: the calls it makes, where their failures go, and
 // whether an edit is under way.
@@ -243,6 +244,11 @@ interface DragVisualControls {
    *  target that can't accept the current kind, so the container shows the not-allowed
    *  cursor (dropEffect none) instead of a stale "move" from the last valid hover. */
   clearEdge: () => void;
+  /** Keep the dropped node where it landed, its siblings reflowed around it, until the save settles; then the map's
+   *  answer draws it, and a failed save draws it back where it was. */
+  holdUntilSaved: (saving: Promise<unknown>) => void;
+  /** True while a dropped node is held where it landed for its save. */
+  saving: boolean;
   dragState: DragState | null;
   dropEdge: DropEdge | null;
   /** Synchronously-updated mirror of `dropEdge` for reading inside native drag event
@@ -286,11 +292,32 @@ function startDragOnNextTask(
 function useDragVisuals(): DragVisualControls {
   const [dragState, setDragState] = useState<DragState | null>(null);
   const [dropEdge, setDropEdge] = useState<DropEdge | null>(null);
+  const [saving, setSaving] = useState(false);
   const dropEdgeRef = useRef<DropEdge | null>(null);
+  // The save a held drop waits on: a drag started while it runs takes the preview over, and the old save settling
+  // then leaves the new drag alone.
+  const heldFor = useRef<Promise<unknown> | null>(null);
   const writeEdge = (next: DropEdge | null) => { dropEdgeRef.current = next; setDropEdge(next); };
+  const end = () => { heldFor.current = null; setSaving(false); setDragState(null); writeEdge(null); };
   return {
-    start: startDragOnNextTask(setDragState, dropEdgeRef, writeEdge),
-    end: () => { setDragState(null); writeEdge(null); },
+    start: (kind, id, originListKey) => {
+      // A drag started while a drop is held for its save drops that hold; restyling waits for the next task, as the
+      // drag's own does, since restyling the source inside dragstart aborts the drag.
+      if (heldFor.current) {
+        heldFor.current = null;
+        dropEdgeRef.current = null;
+        setTimeout(() => setSaving(false), 0);
+      }
+      startDragOnNextTask(setDragState, dropEdgeRef, writeEdge)(kind, id, originListKey);
+    },
+    end,
+    holdUntilSaved: (pending) => {
+      heldFor.current = pending;
+      setSaving(true);
+      const settle = () => { if (heldFor.current === pending) end(); };
+      pending.then(settle, settle);
+    },
+    saving,
     setEdge: (listKey, beforeId) => {
       const shown = dropEdgeRef.current;
       if (shown?.listKey === listKey && shown?.beforeId === beforeId) return;
@@ -836,7 +863,11 @@ export function StoryHierarchyView({
   const [dragOverIncrementId, setDragOverIncrementId] = useState<string | null>(null);
 
   const dragVisuals = useDragVisuals();
-  const { dragState, dropEdge } = dragVisuals;
+  const { dragState } = dragVisuals;
+  // A drop held for its save shows no edge to drop on: it has landed.
+  const dropEdge = dragVisuals.saving ? null : dragVisuals.dropEdge;
+  // The node dragged, dashed where it would land; once dropped, pulsing there too until its save answers.
+  const draggedClass = (kind: DragKind, id: string) => (isBeingDragged(dragState, kind, id) ? ` being-dragged${dragVisuals.saving ? ' saving-move' : ''}` : '');
   const layout = computeColumnLayout(epics, dragVisuals, folded);
   const { epicCols, subEpicCols, storyCol, totalCols } = layout;
   const gridCols = colTemplate(layout, widths);
@@ -874,9 +905,10 @@ export function StoryHierarchyView({
   const getEpicIds = () => epics.map((e) => e.id);
   const getEpicSubEpicIds = (epicId: string) => epicsById.get(epicId)?.lanes.map((s) => s.id) ?? [];
   // A node dropped into a list goes before the node that follows it there; dropped last, it stays where it was.
+  // Each move answers its save, so a drop can stay where it landed until the save settles.
   const moveInto = (siblings: StoryNodeOnPage[], dragged: StoryNodeOnPage | undefined, order: string[]) => {
     const next = siblings.find((each) => each.id === order[order.indexOf(dragged?.id ?? '') + 1]);
-    if (dragged && next) edit(() => dragged.moveBefore(next));
+    return dragged && next ? edit(() => dragged.moveBefore(next)) : undefined;
   };
   const onMoveStory = (storyId: string, rowId: string, order: string[]) => moveInto(rowsById.get(rowId)?.stories ?? [], storiesById.get(storyId), order);
   const onMoveSubEpic = (subEpicId: string, epicId: string, order: string[]) => moveInto(epicsById.get(epicId)?.lanes ?? [], rowsById.get(subEpicId), order);
@@ -898,15 +930,16 @@ export function StoryHierarchyView({
     const edge = dragVisuals.dropEdgeRef.current; // ref, not render-closure state — always current
     dragRef.current = null;
     dragKindRef.current = null;
-    dragVisuals.end();
-    if (!draggedId || !kind || !edge) return;
-    if (kind === 'story') {
-      onMoveStory(draggedId, edge.listKey, insertBeforeId(getSubEpicStoryIds(edge.listKey), draggedId, edge.beforeId));
-    } else if (kind === 'sub-epic') {
-      onMoveSubEpic(draggedId, edge.listKey, insertBeforeId(getEpicSubEpicIds(edge.listKey), draggedId, edge.beforeId));
-    } else if (kind === 'epic') {
-      onReorderEpics(insertBeforeId(getEpicIds(), draggedId, edge.beforeId));
-    }
+    if (!draggedId || !kind || !edge) return dragVisuals.end();
+    // The dropped node stays where it landed while the save runs, rather than jumping back until the map answers.
+    const saving = savedMove(kind, draggedId, edge);
+    if (saving) dragVisuals.holdUntilSaved(Promise.resolve(saving));
+    else dragVisuals.end();
+  };
+  const savedMove = (kind: DragKind, draggedId: string, edge: DropEdge) => {
+    if (kind === 'story') return onMoveStory(draggedId, edge.listKey, insertBeforeId(getSubEpicStoryIds(edge.listKey), draggedId, edge.beforeId));
+    if (kind === 'sub-epic') return onMoveSubEpic(draggedId, edge.listKey, insertBeforeId(getEpicSubEpicIds(edge.listKey), draggedId, edge.beforeId));
+    return onReorderEpics(insertBeforeId(getEpicIds(), draggedId, edge.beforeId));
   };
   const containerDragHandlers = {
     onDragOver: (e: React.DragEvent<Element>) => {
@@ -978,7 +1011,7 @@ export function StoryHierarchyView({
         dragHandlers={dragHandlers}
         dropIndicatorClass={
           dropIndicatorClass(dropEdge, row.id, story.id) +
-          (isBeingDragged(dragState, 'story', story.id) ? ' being-dragged' : '')
+          draggedClass('story', story.id)
         }
       />
     );
@@ -993,6 +1026,20 @@ export function StoryHierarchyView({
     dragRef.current = null; dragKindRef.current = null; dragVisuals.end();
     return sid ? storiesById.get(sid) : undefined;
   };
+  // An increment's name bar and card band take a dropped story. An epic or sub-epic dragged over them, as when the epic
+  // row stays at the top of a scrolled canvas over the increments, lands where its lane showed: the grid commits it.
+  const isOtherDrag = () => dragKindRef.current !== null && dragKindRef.current !== 'story';
+  const incrementDrop = (incrementId: string, take: (story: StoryOnPage) => void) => ({
+    onDragEnter: () => { if (!isOtherDrag()) setDragOverIncrementId(incrementId); },
+    onDragOver: (e: React.DragEvent) => e.preventDefault(),
+    onDrop: (e: React.DragEvent) => {
+      if (isOtherDrag()) return;
+      e.preventDefault();
+      setDragOverIncrementId(null);
+      const story = droppedStory(e);
+      if (story) take(story);
+    },
+  });
 
   return (
     /*
@@ -1049,7 +1096,7 @@ export function StoryHierarchyView({
             return (
               <div
                 key={epic.id}
-                className={`epic-lane${isBeingDragged(dragState, 'epic', epic.id) ? ' being-dragged' : ''}${folded.has(epic.id) ? ' folded' : ''}${widths.has(epic.id) ? ' sized' : ''}`}
+                className={`epic-lane${draggedClass('epic', epic.id)}${folded.has(epic.id) ? ' folded' : ''}${widths.has(epic.id) ? ' sized' : ''}`}
                 style={{ gridRow: ROW_EPICS, gridColumn: `${at.start} / span ${at.span}` }}
                 onClick={() => onNodeClick(epic.id)}
                 onDoubleClick={focusNameFieldOnDoubleClick}
@@ -1142,7 +1189,7 @@ export function StoryHierarchyView({
               key={sub.id}
               className={
                 `sub-epic-lane${dropIndicatorClass(dropEdge, epic.id, sub.id)}` +
-                (isBeingDragged(dragState, 'sub-epic', sub.id) ? ' being-dragged' : '') +
+                draggedClass('sub-epic', sub.id) +
                 (folded.has(sub.id) ? ' folded' : '') + (widths.has(sub.id) ? ' sized' : '')
               }
               style={{ gridRow: ROW_SUB_EPICS, gridColumn: `${at.start} / span ${at.span}` }}
@@ -1203,17 +1250,10 @@ export function StoryHierarchyView({
       {/* ── Rows 3–4: the Unassigned increment (Increment View only), its drop band drawn before its cards so they stay on top */}
       {showIncrements && (() => {
         // A story dropped anywhere on Unassigned stops being delivered by its increment.
-        const unassignedDrop = {
-          onDragEnter: () => setDragOverIncrementId(UNASSIGNED),
-          onDragOver: (e: React.DragEvent) => e.preventDefault(),
-          onDrop: (e: React.DragEvent) => {
-            e.preventDefault();
-            setDragOverIncrementId(null);
-            const story = droppedStory(e);
-            const increment = story?.increment;
-            if (story && increment) edit(() => increment.stopDelivering(story));
-          },
-        };
+        const unassignedDrop = incrementDrop(UNASSIGNED, (story) => {
+          const increment = story.increment;
+          if (increment) edit(() => increment.stopDelivering(story));
+        });
         const over = dragOverIncrementId === UNASSIGNED ? ' drag-over' : '';
         return (<>
           <div className={`increment-row${over}`} style={{ gridRow: ROW_UNASSIGNED_LABEL, gridColumn: `1 / span ${totalCols}` }} {...unassignedDrop}>
@@ -1272,6 +1312,7 @@ export function StoryHierarchyView({
       {showIncrements && increments.map((inc, incIdx) => {
         const labelRow = incLabelRow(incIdx);
         const cardsRow = incCardsRow(incIdx);
+        const storyDrop = incrementDrop(inc.id, (story) => edit(() => inc.deliver(story)));
         return (
           <React.Fragment key={inc.id}>
             {/* Increment label — full-width drop target for story assignment. Highlight is
@@ -1280,14 +1321,7 @@ export function StoryHierarchyView({
             <div
               className={`increment-row${dragOverIncrementId === inc.id ? ' drag-over' : ''}`}
               style={{ gridRow: labelRow, gridColumn: `1 / span ${totalCols}` }}
-              onDragEnter={() => setDragOverIncrementId(inc.id)}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                setDragOverIncrementId(null);
-                const story = droppedStory(e);
-                if (story) edit(() => inc.deliver(story));
-              }}
+              {...storyDrop}
             >
               <IncrementLabel
                 increment={inc}
@@ -1308,14 +1342,7 @@ export function StoryHierarchyView({
             <div
               className={`increment-cards-dropzone${dragOverIncrementId === inc.id ? ' drag-over' : ''}`}
               style={{ gridRow: cardsRow, gridColumn: `1 / span ${totalCols}`, alignSelf: 'stretch' }}
-              onDragEnter={() => setDragOverIncrementId(inc.id)}
-              onDragOver={(e) => e.preventDefault()}
-              onDrop={(e) => {
-                e.preventDefault();
-                setDragOverIncrementId(null);
-                const story = droppedStory(e);
-                if (story) edit(() => inc.deliver(story));
-              }}
+              {...storyDrop}
             />
             {/* Increment story cards — placed at their story column positions */}
             {epics.flatMap((epic) =>
@@ -1991,7 +2018,7 @@ function StoryMapCanvasView(props: StoryMapCanvasProps) {
       {failure && <FailureBandView failure={failure} fix={fix} onDismiss={dismissFailure} />}
       {map.refusal && <div className="edit-refusal" role="note">Read only: {map.refusal}</div>}
       <div ref={panning.canvasRef} className="story-map-canvas" style={{ cursor: panning.isPanning ? 'grabbing' : 'grab' }} onMouseDown={panning.onMouseDown} onContextMenu={panning.onContextMenu}>
-        <StoryHierarchyView map={map} epics={epics} expandedNodeIds={expandedNodeIds} showScenarios={showScenarios} showIncrements={viewMode === 'increment'} hugTitles={hugTitles} storyWidth={storyWidth} onNodeClick={expandNode} onExpand={handleExpand} edit={(change) => void edit(change)} onOpenFile={chat ? showInChat : undefined} />
+        <StoryHierarchyView map={map} epics={epics} expandedNodeIds={expandedNodeIds} showScenarios={showScenarios} showIncrements={viewMode === 'increment'} hugTitles={hugTitles} storyWidth={storyWidth} onNodeClick={expandNode} onExpand={handleExpand} edit={edit} onOpenFile={chat ? showInChat : undefined} />
       </div>
       <SaveStatusView status={status} map={map} />
     </main>

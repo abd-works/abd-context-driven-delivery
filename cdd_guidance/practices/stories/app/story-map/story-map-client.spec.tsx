@@ -673,6 +673,119 @@ describe('a story map folded on the page', () => {
   })
 })
 
+// An epic is dragged by its lane and dropped on another epic's lane, in the plain view and in Increment View alike: it
+// moves before the epic it was dropped on, through its own move_before.
+describe('an epic dragged onto another epic on the page', () => {
+  const VERSION_EPIC = 'ep-epic02'
+  const WITH_TWO_EPICS: StoryMapData = { ...CHECKOUT_FLOW, epics: [...CHECKOUT_FLOW.epics, {
+    ...node(VERSION_EPIC, 'Keep CDD Version Current In Chat Bar', 'Epic'), stories: [],
+    epics: [{ ...node('ep-subep2', 'Show CDD Version In Chat Bar', 'Epic'), epics: [], stories: [story('st-badge1', 'Display CDD Version Badge')] }],
+  }] }
+  const laneOf = (name: string) => screen.getByDisplayValue(name).closest('.epic-lane') as HTMLElement
+  const opened = async (posted: Posted[]) => {
+    vi.stubGlobal('fetch', serverAnswering({ '/show': WITH_TWO_EPICS, '/move-before': WITH_TWO_EPICS }, posted))
+    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    await screen.findAllByText('Display CDD Version Badge')
+  }
+  const dropVersionEpicOnFirst = () => {
+    fireEvent.dragStart(laneOf('Keep CDD Version Current In Chat Bar'))
+    fireEvent.dragOver(laneOf('Move Work Forward From Chat Bar'), { clientX: 0 })
+    fireEvent.drop(laneOf('Move Work Forward From Chat Bar'), { clientX: 0 })
+  }
+  const movesSent = (posted: Posted[]) => posted.filter(each => each.path.endsWith('/move-before')).map(each => [each.path, each.body])
+  const MOVED = [[toolPath('epic', VERSION_EPIC, 'move-before'), { other: { file: FILE, identity: 'ep-epic01' } }]]
+
+  it('should move it before that epic on the story map', async () => {
+    const posted: Posted[] = []
+    await opened(posted)
+    dropVersionEpicOnFirst()
+    await waitFor(() => expect(movesSent(posted)).toEqual(MOVED))
+  })
+
+  // The save reads the whole map back before it answers, so the epic is drawn where it was dropped at once, dashed and
+  // pulsing, and the map's answer draws it from then on; a save that fails draws it where it was.
+  describe('with the move still saving', () => {
+    const MOVED_FIRST: StoryMapData = { ...WITH_TWO_EPICS, epics: [WITH_TWO_EPICS.epics[1]!, WITH_TWO_EPICS.epics[0]!] }
+    const epicsInOrder = () => [...document.querySelectorAll<HTMLElement>('.epic-lane')]
+      .sort((one, other) => Number.parseInt(one.style.gridColumn) - Number.parseInt(other.style.gridColumn))
+      .map(lane => (lane.querySelector('.node-label') as HTMLInputElement).value)
+    const savingUntilAnswered = async (answer: StoryMapData | null) => {
+      let answerNow = () => {}
+      const answered = new Promise<void>(resolve => { answerNow = resolve })
+      const show = serverAnswering({ '/show': WITH_TWO_EPICS })
+      vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+        if (!path.endsWith('/move-before')) return show(path, init)
+        await answered
+        return new Response(JSON.stringify(answer), { status: answer === null ? 500 : 200, headers: { 'content-type': 'application/json' } })
+      })
+      render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+      await screen.findAllByText('Display CDD Version Badge')
+      return () => answerNow()
+    }
+
+    it('should draw it where it was dropped before the save answers', async () => {
+      await savingUntilAnswered(MOVED_FIRST)
+      dropVersionEpicOnFirst()
+      await waitFor(() => expect(epicsInOrder()).toEqual(['Keep CDD Version Current In Chat Bar', 'Move Work Forward From Chat Bar']))
+    })
+
+    it('should mark it as saving until the save answers', async () => {
+      const answerNow = await savingUntilAnswered(MOVED_FIRST)
+      dropVersionEpicOnFirst()
+      await waitFor(() => expect(laneOf('Keep CDD Version Current In Chat Bar').classList.contains('saving-move')).toBe(true))
+      answerNow()
+      await waitFor(() => expect(laneOf('Keep CDD Version Current In Chat Bar').classList.contains('saving-move')).toBe(false))
+      expect(epicsInOrder()).toEqual(['Keep CDD Version Current In Chat Bar', 'Move Work Forward From Chat Bar'])
+    })
+
+    it('should draw it where it was again when the save fails', async () => {
+      const answerNow = await savingUntilAnswered(null)
+      dropVersionEpicOnFirst()
+      await waitFor(() => expect(laneOf('Keep CDD Version Current In Chat Bar').classList.contains('saving-move')).toBe(true))
+      answerNow()
+      await waitFor(() => expect(laneOf('Keep CDD Version Current In Chat Bar').classList.contains('saving-move')).toBe(false))
+      expect(epicsInOrder()).toEqual(['Move Work Forward From Chat Bar', 'Keep CDD Version Current In Chat Bar'])
+    })
+  })
+
+  describe('in Increment View', () => {
+    it('should move it before that epic on the story map', async () => {
+      const posted: Posted[] = []
+      await opened(posted)
+      fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
+      dropVersionEpicOnFirst()
+      await waitFor(() => expect(movesSent(posted)).toEqual(MOVED))
+    })
+
+    // The dragged epic's own lane lets the pointer through while it is dragged, and the epic row stays at the top of a
+    // scrolled canvas, so the release can land on the increment scrolled under it: the epic still lands where its lane
+    // showed it would.
+    it('should move it there though released over an increment under the epic row', async () => {
+      const posted: Posted[] = []
+      await opened(posted)
+      fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
+      fireEvent.dragStart(laneOf('Keep CDD Version Current In Chat Bar'))
+      fireEvent.dragOver(laneOf('Move Work Forward From Chat Bar'), { clientX: 0 })
+      const increment = screen.getByDisplayValue('Integrate Practice Content Editor Apps').closest('.increment-row') as HTMLElement
+      fireEvent.dragEnter(increment)
+      fireEvent.dragOver(increment)
+      fireEvent.drop(increment)
+      await waitFor(() => expect(movesSent(posted)).toEqual(MOVED))
+    })
+
+    it('should still give a story dropped on an increment to that increment', async () => {
+      const posted: Posted[] = []
+      await opened(posted)
+      fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
+      fireEvent.dragStart(screen.getByText('Trace Story Through Artifacts').closest('.story-card')!)
+      const increment = screen.getByDisplayValue('Integrate Practice Content Editor Apps').closest('.increment-row') as HTMLElement
+      fireEvent.dragOver(increment)
+      fireEvent.drop(increment)
+      await waitFor(() => expect(posted.filter(each => each.path.endsWith('/add-story')).map(each => each.path)).toEqual([toolPath('increment', INCREMENT, 'add-story')]))
+    })
+  })
+})
+
 describe('with the cdd server not answering', () => {
   it('should say the cdd server is not answering and how to start it', async () => {
     const failures: string[] = []
