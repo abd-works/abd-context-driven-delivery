@@ -3,7 +3,6 @@ from __future__ import annotations
 
 import time
 import uuid
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.mcp.front_door import BackServer, Heartbeat
@@ -74,10 +73,15 @@ class ServersBehind:
         self._heartbeats.mkdir(parents=True, exist_ok=True)
         heartbeat = Heartbeat(self._heartbeats / f"{uuid.uuid4().hex}.json")
         command = [home.interpreter.windowless, "-m", "harness.mcp", "--port", str(self._daemon.port), "--heartbeat", str(heartbeat.path)]
-        launched = LaunchedProcess(f"cdd server behind the front door on port {self._daemon.port}", heartbeat.path.with_suffix(".pid"))
+        launched = self._launched(heartbeat)
         process = launched.start(command, source, self._daemon.server_environment, home.log_path)
         self._daemon.log.write_line(f"started a cdd server behind the front door as pid {process.pid}, serving {source}")
-        return self._answering(process, heartbeat)
+        try:
+            return self._answering(process, heartbeat)
+        except ServerDidNotStart:
+            self._daemon.log.write_line(f"stopping the cdd server started as pid {process.pid}: it did not answer once started")
+            self._forget(launched, heartbeat)
+            raise
 
     def _answering(self, process: RunningProcess, heartbeat: Heartbeat) -> BackServer:
         deadline = time.monotonic() + _START_SECONDS
@@ -98,12 +102,18 @@ class ServersBehind:
         self._stopped(previous, f"the front door swapped to a new server; calls still running when it stopped: {left or 0}")
 
     def _stopped(self, server: BackServer, reason: str) -> None:
-        # Stopped by the pid its own heartbeat names, never by the launched process's pid file: the process launched
-        # may only be a launcher of the server, such as a virtual environment's pythonw.exe, which ends before it does.
-        process = RunningProcess(server.pid)
-        if process.alive and process.pid:
+        heartbeat = server.heartbeat
+        launched = self._launched(heartbeat)
+        if launched.running is not None:
             self._daemon.log.write_line(f"stopping {server}: {reason}")
-            process.stop(_STOP_SECONDS)
-        heartbeat = Path(server.heartbeat.path)
-        heartbeat.unlink(missing_ok=True)
-        heartbeat.with_suffix(".pid").unlink(missing_ok=True)
+        self._forget(launched, heartbeat)
+
+    def _launched(self, heartbeat: Heartbeat) -> LaunchedProcess:
+        """The server process started with heartbeat, named in a pid file beside it, so a stop ends that process and
+        every process it started (a virtual environment's Python starts the base Python, which serves), and nothing
+        CDD did not start."""
+        return LaunchedProcess(f"cdd server behind the front door on port {self._daemon.port}", heartbeat.path.with_suffix(".pid"))
+
+    def _forget(self, launched: LaunchedProcess, heartbeat: Heartbeat) -> None:
+        launched.stop(_STOP_SECONDS)
+        heartbeat.path.unlink(missing_ok=True)
