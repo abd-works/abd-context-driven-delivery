@@ -42,7 +42,7 @@ class _ExtendedLimits(ctypes.Structure):
     ]
 
 
-class JobNotMade(Exception):
+class JobNotMade(Exception):  # id:cl-q3adlj
     """Windows refused the job object, or refused to put a process in it."""
 
     def __init__(self, step: str, pid: int = 0) -> None:
@@ -51,7 +51,7 @@ class JobNotMade(Exception):
         self.pid = pid
 
 
-class StarterBoundJob:
+class StarterBoundJob:  # id:cl-qsr5jd
     """The processes a starter holds to its own life. Each process it takes in, and every process those start, is
     ended by Windows when the starter ends, however it ends: stopped from a chat, its console closed, or killed. A
     plain child process outlives its starter, and goes on working in a folder the next starter believes is free.

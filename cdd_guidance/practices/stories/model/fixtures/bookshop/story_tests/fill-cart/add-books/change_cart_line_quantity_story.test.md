@@ -4,7 +4,7 @@ artifact: [story-scenarios]
 format: md
 ---
 
-## Story: Change Cart Line Quantity
+## Story: Change Cart Line Quantity <!-- id:st-agm7zo -->
 
 **Story type:** website
 
@@ -21,13 +21,13 @@ A Customer may want more than one copy of a Book.
 
 | cart | example | lines | total |
 | --- | --- | --- | --- |
-| cart | cart with Tiny Tales | 1 x Tiny Tales | 5 |
+| cart | cart with Tiny Tales | 1 x Tiny Tales | 5 | <!-- id:ex-crttn2 -->
 
 ### Behaviors
 
-#### Scenario Outline: Cart total follows the quantity
+#### Scenario Outline: Cart total follows the quantity <!-- id:sc-2jdn5g -->
 
-*Given* the Customer has ++[Cart](../../../.context/domain-model.md#cart-aggregate-root-entity)++ ++cart with Tiny Tales++  
+*Given* the Customer has ++[Cart](../../../.context/domain-model.md#cart-aggregate-root-entity)++ ++[cart with Tiny Tales](#ex-crttn2)++  
 *When* the Customer changes the ++[Cart Line](../../../.context/domain-model.md#cartline-entity)++ of Tiny Tales to <quantity> copies  
 *Then* the Cart total is <total>
 
@@ -39,9 +39,9 @@ A Customer may want more than one copy of a Book.
 | two copies | 2 | 10 |
 | three copies | 3 | 15 |
 
-#### Scenario: Remove the line at quantity zero
+#### Scenario: Remove the line at quantity zero <!-- id:sc-snqrec -->
 
-*Given* the Customer has ++[Cart](../../../.context/domain-model.md#cart-aggregate-root-entity)++ ++cart with Tiny Tales++  
+*Given* the Customer has ++[Cart](../../../.context/domain-model.md#cart-aggregate-root-entity)++ ++[cart with Tiny Tales](#ex-crttn2)++  
 *When* the Customer changes the ++[Cart Line](../../../.context/domain-model.md#cartline-entity)++ of Tiny Tales to 0 copies  
 *Then* the ++[Cart](../../../.context/domain-model.md#cart-aggregate-root-entity)++ holds no ++[Cart Line](../../../.context/domain-model.md#cartline-entity)++  
   *And* the Cart total is *0*

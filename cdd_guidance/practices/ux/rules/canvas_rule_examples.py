@@ -8,6 +8,7 @@ import json
 from typing import Optional
 
 from harness.graph.rule_fixture import RuleFixture
+from harness.markdown.markdown import heading_anchor
 
 from cdd_guidance.practices.stories.stories import Stories
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
@@ -86,9 +87,9 @@ def ux_map_json(prototype: str = "screens/cart.dc.html", image: str = "shots/car
     screen.prototype = prototype
     screen.image = image
     if scenario:
-        screen.show_scenario(f"Add Line To Cart › {scenario}")
+        screen.show_scenario(f"[Add Line To Cart › {scenario}]({_STORY_FILE}#{heading_anchor('Scenario: ' + scenario)})")
     else:
-        screen.show_story("Add Line To Cart")
+        screen.show_story(f"[Add Line To Cart](story-map.md#{heading_anchor('(S) Customer --> Add Line To Cart')})")
     ux_map = UxMap.create(name="shop")
     ux_map.position_settings = list(position_settings)
     ux_map.append_screen(screen)

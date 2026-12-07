@@ -148,7 +148,7 @@ Seen by the person on 2026-11-17: selecting a scenario marked lines far outside 
 *When* the Person selects the scenario a ticket on the board is deleted <!-- id:st-jbu4tb -->  
 *Then* only the story test opens, at lines 7 to 19, its decorator through its Then <!-- id:st-ki5bad -->
 
-#### Scenario: Selecting a step whose words its scenario's name holds opens only the step's function
+#### Scenario: Selecting a step whose words its scenario's name holds opens only the step's function <!-- id:sc-pxs3tl -->
 
 Seen in the Files app's browser run on 2026-12-06: the Given a ticket on the board, in the scenario a ticket on the board is deleted, opened the whole scenario, and its own function stayed folded.
 

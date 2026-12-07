@@ -39,7 +39,7 @@ _BLOCK = "block"
 MIN_DELEGATION_LINES = 12
 
 
-class CardBullets:
+class CardBullets:  # id:cl-7tchdx
     """<<Value Object>> The bold Interaction and Invariant bullets of a span that is a markdown card, by line; a span
     of code has none."""
 
@@ -115,7 +115,7 @@ class StatementCount:
         return isinstance(value, ast.Constant) and isinstance(value.value, str)
 
 
-class PythonFunctionBody(MeasuredBody):
+class PythonFunctionBody(MeasuredBody):  # id:cl-tebkhr
     """A Python function read from its syntax tree, and what the rules measure in it. A method keeps the class that
     declares it, since what counts as reaching another object's private state depends on that class; a module function
     has none. It holds the objects it builds and reads, read from the tree."""
@@ -244,7 +244,7 @@ class PythonFunctionBody(MeasuredBody):
         return []
 
 
-class FunctionCollaborators:
+class FunctionCollaborators:  # id:cl-ies79w
     """The objects a Python function builds and reads, read from its syntax tree: the collaborators its constructor
     builds that a caller cannot hand it, and whether it reads another object's private state. It holds the objects of
     its own class the function reads, since privacy in Python is per class."""

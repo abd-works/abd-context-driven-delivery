@@ -10,7 +10,7 @@ A node's id is `{practice}:{type}:{file or folder}:{name}`, with the owning clas
 
 ---
 
-## Graph
+## Graph <!-- id:cl-rixr7y -->
 
 The toolset the graph tools run on. A session holds one (`Session.graph`), with the session's practices in it; each project's cdd runtime also holds one for calls that work in no session. Annotated `@language_adapter(language="typescript")`, so the explorer app calls the same operations through the generated `GraphClientGenerated`. Each of its jobs is a part it makes once and keeps; its MCP operations are the one entry and hand each job to its part. It extends *GraphExplorer*, the `@hosted_only` class whose queries are published under the toolset name `graph` too. The call a tool answers stops here: a tool says whether its build runs apart, in a worker process (`call.request.answers_a_chat`), and hands its reads that word.
 
@@ -54,7 +54,7 @@ The toolset the graph tools run on. A session holds one (`Session.graph`), with 
 + set_overlays(overlays, call=None): AppliedOverlays
 	// @mcp. -> AppliedOverlays(reads.apply_overlays(overlays, apart)), which names the overlays now applied
 
-## GraphExplorer
+## GraphExplorer <!-- id:cl-64ke71 -->
 
 `@hosted_only`, extended by *Graph*: the explorer's queries, published as the graph's own tools under the toolset name
 `graph`. Each query makes a *Filter* for the *FilterRequest* its call sends, so no filter stays chosen on the server.
@@ -134,7 +134,7 @@ worker process; the graph's tools work it out from the call they answer.
 + run(task: BuildTask, state=None), carry_out(order), changed()
 	// a task that runs apart (BuildTask(step, saves, checked, apart)) builds in a worker (WorkerBuild); the worker's answer is taken whole (practices.hold) or as changes (WorkerBuild, each practice's restore). HeldAnswer counts each change, so an order names the last answer while the graph still holds it
 
-## PracticeNodes
+## PracticeNodes <!-- id:cl-0gopbs -->
 
 + root, source_root, nodes(type=None), nodes_read_now(type=None), node(node_id), holds(node_id), node_types, offer_node_types(types), add(...), add_file(type, relative, name=""), hold(node), release(node), drop(dropped), put_in_source_order(), unused_node_id(type, name)
 	// add_file: the practice's node for a whole file or folder (a pattern's tier file, an aggregate's folder), the one held or a new one; one place for every pattern overlay
@@ -148,20 +148,20 @@ worker process; the graph's tools work it out from the call they answer.
 + restore: PracticeRestore
 	// nodes(saved), changes(changes), links(saved): one way to take saved state, for a restore and a worker's changes
 
-## Inventory
+## Inventory <!-- id:cl-gsw29t -->
 
 + practices: dict[str, PracticeInventory]
 + overlays: list[str]
 + available_overlays: list[str]
 	// each folder under cdd_guidance/patterns that holds practices/; all three read from the graph
 
-## AppliedOverlays
+## AppliedOverlays <!-- id:cl-uxil17 -->
 
 Extends `Inventory`.
 
 + message: str
 
-## PracticeInventory
+## PracticeInventory <!-- id:cl-nt67i5 -->
 
 One loaded practice as the explorer's inventory shows it, read from the graph that holds it (explorer.py).
 
@@ -175,7 +175,7 @@ One loaded practice as the explorer's inventory shows it, read from the graph th
 	// no tree: graph.explorer_trees answers each practice's tree as the explorer's filter leaves it; a whole
 	// repository's tree runs to hundreds of megabytes, which no page reads and no call sends within ten minutes
 
-## Node
+## Node <!-- id:cl-kzcc2q -->
 
 A parsed object a practice reader added, or a plain node read back from `graph.json`. Model objects that build their own edges extend `ModelNode`.
 
@@ -223,7 +223,7 @@ A parsed object a practice reader added, or a plain node read back from `graph.j
 	// other format's place as the written_in fact, one place for each format, the first given kept unless its own file gives it again
 + forget_rules(): None
 
-## NodeTree
+## NodeTree <!-- id:cl-um4cul -->
 
 One node's place in its practice's explorer tree, which the node makes once and keeps (`node.tree`). The node keeps
 its `parent` and `children`; this part keeps whether its children are placed yet.
@@ -243,7 +243,7 @@ its `parent` and `children`; this part keeps whether its children are placed yet
 	// the full child list only at the node's home parent; a relationship copy is empty; a node already on the path is a stub
 	// each entry carries the label PlaceLabels gives it at its place (via, else its home parent)
 
-## ModelNode
+## ModelNode <!-- id:cl-m8aj9z -->
 
 Extends `Node`. A model object that is its own node in the graph it was made on (`model_node.py`). Appending a child to one of its `ModelChildren` lists records the edge.
 
@@ -263,12 +263,12 @@ Extends `Node`. A model object that is its own node in the graph it was made on 
 - _link(child, kind): None
 	// -> practice.record(kind, direct), belongsTo when the pair is listed, -> graph.schema_edges.sync()
 
-## ModelChildren
+## ModelChildren <!-- id:cl-u464bg -->
 
 Extends `list`. `append`, `extend`, `insert`, `pop`, and slice assignment record or remove the owner's edge. Appending a
 part makes the owner its parent.
 
-## ModelReferences
+## ModelReferences <!-- id:cl-q82b4k -->
 
 Extends `list`. The objects an owner refers to without owning them, such as the stories an increment delivers. Appending
 records a relationship edge and leaves the object under its own parent; an owner that moves to another graph records
@@ -277,7 +277,7 @@ its references there.
 + owner: ModelNode
 + kind: str
 
-## EdgeType
+## EdgeType <!-- id:cl-ddxzfg -->
 
 + kind: str
 + order: int
@@ -287,7 +287,7 @@ its references there.
 + from_kind(kind, display="direct"): EdgeType
 	// the order _EDGE_ORDER gives the kind; a kind only an overlay schema names sits at 2 when direct, 7 otherwise
 
-## Edge
+## Edge <!-- id:cl-s1sxyi -->
 
 + kind: str
 + order: int
@@ -318,7 +318,7 @@ Where each kind's group sits under a node in the explorer tree, lowest first. `E
 14 usedBy
 ```
 
-## Source
+## Source <!-- id:cl-3kptzi -->
 
 The text the explorer's source view shows.
 
@@ -391,7 +391,7 @@ What one practice gives the graph is its reading part, a *PracticeReading* (`har
 
 `PracticeReading.checks()` is its part of the graph's `checks`, which adds each active overlay's `rules_for(practice)` to the practice's own, then each always-on supplement the practice holds (`practice.supplements`), whatever overlays the session chose (`PatternOverlays.checks_of`). A practice's schema reads the same overlays (`PatternOverlays.overlays_for(practice)`: the applied patterns', then its supplements'), so a supplement's `practices/<practice>/model/rules.yaml` gives its node types the supplement's rules, labelled with its name (`tdd.bdd.Spec.unit-tier-fakes-every-boundary`), and their prose comes from the supplement's sections. The build reads each supplement's overlay after the practices, as it reads each pattern's, so it records its facts on their nodes; `node.rules` keeps those whose `node_types` hold the node's type, its file language's, or the Clean Engineering type a pattern's schema anchors it to.
 
-## GraphOverlay
+## GraphOverlay <!-- id:cl-9g1ekg -->
 
 What one pattern or one practice supplement gives the graph on top of the practices.
 
@@ -410,7 +410,7 @@ What one pattern or one practice supplement gives the graph on top of the practi
 	-> rules_in(f"{package}.rules")
 	-> SharedPracticeGraphRule.for_practice(practice)
 
-## PracticeGraphRule
+## PracticeGraphRule <!-- id:cl-kieirr -->
 
 One rule a practice checks on loaded nodes (`practice_rule.py`). A practice writes each rule as a subclass in its `rules` package.
 
@@ -424,7 +424,7 @@ One rule a practice checks on loaded nodes (`practice_rule.py`). A practice writ
 + applies_to(node_type): bool
 	Invariant: check and check_practice read only node facts (`get_fact`), node identity and source, and the graph's edges, and compare them with the rule's limit; a fact that compares a node with others is recorded by the practice's read, never worked out here (CDR 0004)
 
-## SharedPracticeGraphRule : PracticeGraphRule
+## SharedPracticeGraphRule : PracticeGraphRule <!-- id:cl-q6pdq1 -->
 
 One rule an overlay checks on several practices' nodes, such as TDD's `one-outcome-per-test` on BDD observations and Stories Thens (`practice_rule.py`). It lives once, in the overlay's `rules/` package; each practice runs a copy bound to its own node types.
 
@@ -436,13 +436,13 @@ One rule an overlay checks on several practices' nodes, such as TDD's `one-outco
 	// a copy whose node_types are that practice's, matched by its class; none for a practice it does not name
 	Invariant: check reads only facts every named practice's reading records on its nodes
 
-## RuleCheckContext
+## RuleCheckContext <!-- id:cl-l6ntlh -->
 
 + practice: PracticeGuidance
 ----
 + node_data(node): dict
 
-## Finding
+## Finding <!-- id:cl-w0flqq -->
 
 One thing a check found (`violation.py`): no longer a `str`, so a check that returns a plain string fails as soon as
 it fires.
@@ -450,7 +450,7 @@ it fires.
 + Finding(node: Node, message: str, lines: tuple[int, int] | None = None)
 	// lines: the lines it is on when they are not the node's own, such as a module helper only one class uses
 
-## GraphRulesCollection
+## GraphRulesCollection <!-- id:cl-wpqaok -->
 
 A plain holder of the node's *GraphRule*s by slug (`entries`). The rules that apply to one node, built by `GraphRulesCollection.from_node` from the slugs the practice's `model/schema.yaml` lists on the node's type (plus each active overlay's `schema.yaml` and `rules.yaml`). In the explorer tree it is the node's `rules` child.
 
@@ -467,7 +467,7 @@ A plain holder of the node's *GraphRule*s by slug (`entries`). The rules that ap
 	// the rule check's slug names on this node keeps the finding; a check the node has no rule for records nothing
 + restore(violation): None
 
-## GraphRule
+## GraphRule <!-- id:cl-w1hxgw -->
 
 One schema rule on one node; it holds the graph check that runs it (a *PracticeGraphRule*) when one exists, rather
 than being one, and is no guidance *Rule*: a rule an agent judges has no check and keeps only the prose.
@@ -492,7 +492,7 @@ than being one, and is no guidance *Rule*: a rule an agent judges has no check a
 	// -> NodeViolation.at_node; the same message is kept once
 + restore(violation): None
 
-## Violation
+## Violation <!-- id:cl-nu0atn -->
 
 One place a rule is broken (`violation.py`). The saved graph keeps it, the explorer shows it under the node's rule, and the Validate action's report and the board read it back.
 
@@ -550,7 +550,7 @@ violation: { rule, practice, node_id, subject, location, line, end_line, message
 The graph names no practice, so each practice's `PracticeGuidance` class says what only it knows:
 
 - `class_types`, `member_types` — the classes and their operations and properties a source view can open.
-- `types` — its *PracticeNodeTypes*: `evidence_kinds`, `links(owner, kind, target)`, `scope_types`.
+- `types` — its *PracticeNodeTypes*: `read_kinds` (the relationships its reading records itself from explicit links, which the schema edges leave alone), `scope_types`.
 - `steps()`, `is_used_from_elsewhere(node)`, `owner_of(node)` — a story test's steps, a node used from where something else declares it, and the class a member belongs to, as a file view asks them.
 - `class_node_type` — the type its checks run on as a whole class; another practice's node inside one skips those checks.
 - `source_ordered_types` — the types the explorer lists in file order.
@@ -616,8 +616,8 @@ EntityRoot | Entity | ValueObject | Repository
 owns        direct        Practice|BoundedContext -> BoundedContext, BoundedContext -> Aggregate, Aggregate -> member
 root        direct        Aggregate -> EntityRoot
 belongsTo   relationship  BoundedContext -> outer context, Aggregate -> BoundedContext, member -> Aggregate
-accesses    relationship  {Root}Repository -> {Root}
-associates  relationship  EntityRoot -> EntityRoot it names with a `// foreign Name` comment
+accesses    relationship  Repository -> the EntityRoot its operations return
+associates  relationship  EntityRoot -> EntityRoot whose file it links, `// foreign [Name](path)`
 ```
 
 ## Rules

@@ -54,7 +54,7 @@ class BacklogOrderTools:
 @identity("title")
 @language_adapter(language="typescript")
 @agent_toolset
-class BacklogItem(BacklogOrderTools, Card):
+class BacklogItem(BacklogOrderTools, Card):  # id:cl-krz46t
     """Hold an idea not yet started. Starting it opens a ticket for it."""
 
     def __init__(self, path: Path, board: Board) -> None:

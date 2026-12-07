@@ -35,7 +35,7 @@ _WORD = re.compile(r"[A-Za-z]\w*")
 
 
 @dataclass(frozen=True)
-class SchemaRelationship:
+class SchemaRelationship:  # id:cl-tqm1yg
     """One field of a schema type that relates a node of the type to others: its name, its value as written, and
     whether it is written optional (``name?:``). The graph's edges, its required relationships, and a pattern's added
     edge kinds all read the fields of a type through these."""
@@ -68,7 +68,7 @@ class SchemaRelationship:
         return not self.optional and self.name != _BACK_EDGE and bool(self.references)
 
 
-class SchemaType:
+class SchemaType:  # id:cl-huo2xt
     """One type a schema declares: its fields in the order written, which of them are optional (written ``name?:``),
     the relationships among them (every field with a value that does not describe the type itself), and its rule
     slugs."""
@@ -114,7 +114,7 @@ class SchemaType:
         return self.field("is")
 
 
-class Schema:
+class Schema:  # id:cl-clv72e
     """The types one schema file declares, keyed by their schema key, in the order written, and the file's own text,
     which tells an action the shape its output conforms to. A practice holds the one its ``model/schema.yaml`` holds."""
 

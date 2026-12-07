@@ -6,7 +6,7 @@ from pathlib import Path
 from harness.installation.json_file import JsonFile
 
 
-class AppPorts:
+class AppPorts:  # id:cl-sh2rzv
     """The ports an app's servers answer on, as the one ``ports.json`` beside them gives them: each server's ports, in
     the order it tries them. The app's own servers read that file too, so a port is written once. Read when made; the
     module that names the app makes it once and keeps it."""

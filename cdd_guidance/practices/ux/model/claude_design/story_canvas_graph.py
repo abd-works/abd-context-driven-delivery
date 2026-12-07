@@ -32,7 +32,7 @@ class StoryMapNotOnGraph(LookupError):
     """The knowledge graph holds no Stories practice, or no epic of one, to draw the story canvas from."""
 
 
-class StoryCanvasGraph:
+class StoryCanvasGraph:  # id:cl-vhirbj
     """The Stories nodes of graph as a design canvas draws them. ``drawn_on(canvas)`` gives the canvas, a story map of
     the canvas's own format, the graph's epics, sub-epics, stories, backgrounds, scenarios, steps and outline rows, each
     from its node's name and saved facts (the scenarios, backgrounds, steps and rows made by *GraphStoryParts*, in the

@@ -20,7 +20,7 @@ from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngi
 _TEXT_SUFFIXES = frozenset({".py", ".ts", ".tsx"})
 
 
-class CddArchitectureOverlay(GraphOverlay):
+class CddArchitectureOverlay(GraphOverlay):  # id:cl-v2s1iw
     # A practice's parts sit under it in the explorer tree.
     direct_kinds = frozenset({"describedBy", "formats", "reading", "declares", "buildsOn"})
 

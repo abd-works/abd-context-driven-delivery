@@ -15,7 +15,7 @@ LISTED_INSTRUCTIONS_NOTE = "Call this tool for the full instructions."
 
 
 @dataclass
-class GuidanceInstructions(AgentInstructions):
+class GuidanceInstructions(AgentInstructions):  # id:cl-h3mygp
     """The ``instructions`` member of a guidance, published as its own tool: a call answers the guidance's whole
     instructions, described by its overview when its docstring says nothing. Every chat carries the MCP tool list each
     turn the tool is loaded, so the list gives only the overview's opening paragraph; the file installed for it carries

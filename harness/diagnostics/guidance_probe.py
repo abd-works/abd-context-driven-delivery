@@ -27,7 +27,7 @@ _LEFT_ALONE = {
 }
 
 
-class GuidanceProbe:
+class GuidanceProbe:  # id:cl-6ii5af
     """A probe of the guidance one install deployed, made for its Installer and the guidance slugs that filter what it
     calls. Its arguments make the temporary files and folders the actions it calls need, and remove them after."""
 

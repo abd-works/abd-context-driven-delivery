@@ -5,6 +5,8 @@
  * The current screen's epic, sub-epic, and screen start expanded.
  */
 
+import { sameStep, StepIdentities } from "./play-dual-runner/story-test-core.js";
+
 /**
  * The tree the mockup page carries: `{ nodes, screenKeys }`.
  * A page with no tree, or a tree that is not JSON, raises: the page was not rendered from a UX map.
@@ -14,6 +16,24 @@ export function readExplorerTree(root) {
   const el = root.querySelector("#story-explorer-tree");
   if (!el) throw new Error("This mockup carries no #story-explorer-tree; render the UX map to HTML again.");
   return JSON.parse(el.textContent);
+}
+
+/**
+ * The identities the explorer tree gives each story's scenarios, by the scenario's index in its story, and each step
+ * its own, by its place in its scenario: what a running story test is given so a UX map's link names its steps.
+ * @param {{ nodes: object[] }} tree
+ */
+export function stepIdentitiesOf(tree) {
+  const records = new Map();
+  const visit = (node) => {
+    if (node.kind === "scenario" && node.identity) {
+      const steps = (node.children ?? []).filter((child) => child.kind === "step" && child.identity).map((child) => ({ place: child.place, identity: child.identity }));
+      records.set(`${node.storyName}\u0000${node.scenarioIndex}`, { storyName: node.storyName, scenarioIndex: node.scenarioIndex, identity: node.identity, steps });
+    }
+    for (const child of node.children ?? []) visit(child);
+  };
+  for (const node of tree?.nodes ?? []) visit(node);
+  return new StepIdentities([...records.values()]);
 }
 
 const SVG = "http://www.w3.org/2000/svg";
@@ -328,8 +348,7 @@ export class ScreenTree {
   }
 
   _isCurrentStep(step) {
-    // The running step and the tree's step are the same step when they carry the same id, never by kind and words.
-    const current = this.model.currentStep;
-    return Boolean(current?.id && current.id === step.id);
+    // The running step and the tree's step are one step by identity or by place in one scenario, never by kind and words.
+    return sameStep(this.model.currentStep, step);
   }
 }

@@ -53,7 +53,7 @@ with description("a scenarios file written after the template") as self:
             self.back = _back_from(PythonStoryMap)
 
         with it("should open with the front matter"):
-            expect(self.back.startswith("---\nfidelity: [scenarios]\nartifact: [story-scenarios]\nformat: md\n---\n\n## Story: Add Book To Cart\n")).to(equal(True))
+            expect(self.back.startswith("---\nfidelity: [scenarios]\nartifact: [story-scenarios]\nformat: md\n---\n\n## Story: Add Book To Cart <!-- id:st-jq0q14 -->\n")).to(equal(True))
 
         with it("should keep the story's kind"):
             expect(self.back).to(contain("**Story type:** website"))
@@ -64,8 +64,8 @@ with description("a scenarios file written after the template") as self:
         with it("should keep the domain terms, each with its link"):
             expect(self.back).to(contain(f"### Domain terms\n\n- {_BOOK} — a title the Bookshop sells at a price\n"))
 
-        with it("should link each domain term a step names"):
-            expect(self.back).to(contain(f"*When* the Customer adds {_BOOK} ++Tiny Tales++ to the {_CART}"))
+        with it("should link each domain term and each example a step names"):
+            expect(self.back).to(contain(f"*When* the Customer adds {_BOOK} ++[Tiny Tales](#ex-tnytls)++ to the {_CART}"))
 
         with it("should keep the realization under the When"):
             expect(self.back).to(contain("```realization\nCart.addBook(book, 1)\n  -> Book.reserve(1)\n  <- CartLine\n```"))
@@ -78,7 +78,7 @@ with description("a scenarios file written after the template") as self:
             self.back = _back_from(TypeScriptStoryMap)
 
         with it("should open with the front matter"):
-            expect(self.back.startswith("---\nfidelity: [scenarios]\nartifact: [story-scenarios]\nformat: md\n---\n\n## Story: Add Book To Cart\n")).to(equal(True))
+            expect(self.back.startswith("---\nfidelity: [scenarios]\nartifact: [story-scenarios]\nformat: md\n---\n\n## Story: Add Book To Cart <!-- id:st-jq0q14 -->\n")).to(equal(True))
 
         with it("should keep the story's kind"):
             expect(self.back).to(contain("**Story type:** website"))
@@ -89,8 +89,8 @@ with description("a scenarios file written after the template") as self:
         with it("should keep the domain terms, each with its link"):
             expect(self.back).to(contain(f"### Domain terms\n\n- {_BOOK} — a title the Bookshop sells at a price\n"))
 
-        with it("should link each domain term a step names"):
-            expect(self.back).to(contain(f"*When* the Customer adds {_BOOK} ++Tiny Tales++ to the {_CART}"))
+        with it("should link each domain term and each example a step names"):
+            expect(self.back).to(contain(f"*When* the Customer adds {_BOOK} ++[Tiny Tales](#ex-tnytls)++ to the {_CART}"))
 
         with it("should keep the realization under the When"):
             expect(self.back).to(contain("```realization\nCart.addBook(book, 1)\n  -> Book.reserve(1)\n  <- CartLine\n```"))

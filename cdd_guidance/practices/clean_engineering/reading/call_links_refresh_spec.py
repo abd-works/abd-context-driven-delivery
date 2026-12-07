@@ -48,8 +48,8 @@ with description("the calls a refresh of one file links"):
             expect(_invokes(self.fixture.practice)).to(equal(self.whole))
 
 
-# Seed: two classes declaring label, and a class calling label on a value of no known type, which joins the one member
-# of that name only while there is one.
+# Seed: two classes declaring label, and a class calling label on a value of no known type, which joins no member
+# of that name, however many classes declare it.
 _LABELS = {
     "shop/tag.py": "class Tag:\n    def label(self) -> str:\n        return 'tag'\n",
     "shop/badge.py": "class Badge:\n    def label(self) -> str:\n        return 'badge'\n",

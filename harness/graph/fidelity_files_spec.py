@@ -29,7 +29,14 @@ _BDD_REALIZATION = (
     "# BDD Realization — Basket\n\nFidelity: realization\n\n## behavior driven development:\n\n"
     "<!-- spec: basket/basket_spec.py -->\n\n### a basket\n\n```\nit should total its lines\n-> Basket.total()\n```\n"
 )
+# A scenario realization whose heading links the scenario it realizes, by the scenarios file and the scenario's anchor.
 _SCENARIO_REALIZATION = (
+    "# Scenario Realizations: Take Orders\n\n## Place Order\n\n"
+    "### Scenario: [Order one book](../story_tests/sell-books/take-orders/take_orders_story.test.md#scenario-order-one-book)\n\n"
+    "*Given* a Customer with an empty basket\n-> Basket.create()\n"
+)
+# A scenario realization whose heading writes a scenario's name without linking it.
+_UNLINKED_REALIZATION = (
     "# Scenario Realizations: Take Orders\n\n## Place Order\n\n### Scenario: Order one book\n\n"
     "*Given* a Customer with an empty basket\n-> Basket.create()\n"
 )
@@ -228,7 +235,8 @@ with description("the files a practice's fidelity is written in, as the graph re
                 ".context/story-map.md": _MAP,
                 "story_tests/sell-books/take-orders/take_orders_story.test.md": _SCENARIOS,
                 ".context/take-orders-scenario-realization.md": _SCENARIO_REALIZATION,
-                ".context/other-scenario-realization.md": _SCENARIO_REALIZATION.replace("Order one book", "Return a book"),
+                ".context/other-scenario-realization.md": _SCENARIO_REALIZATION.replace("[Order one book]", "[Return a book]").replace("#scenario-order-one-book", "#scenario-return-a-book"),
+                ".context/unlinked-scenario-realization.md": _UNLINKED_REALIZATION,
             }
             # The fixture is kept, since its folder holds the realizations and goes when it does.
             self.scenario_fixture = RuleFixture(Stories, files)
@@ -239,6 +247,9 @@ with description("the files a practice's fidelity is written in, as the graph re
 
         with it("should hold a realization heading no scenario the graph read at none"):
             expect(self.scenario_files.fidelity_of(".context/other-scenario-realization.md")).to(equal(""))
+
+        with it("should hold a realization whose heading writes a scenario's name without linking it at none"):
+            expect(self.scenario_files.fidelity_of(".context/unlinked-scenario-realization.md")).to(equal(""))
 
         with it("should say a realization heading no scenario the graph read holds none of its model"):
             reading = self.scenario_fixture.practice.reading

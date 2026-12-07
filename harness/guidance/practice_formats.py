@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Any, Protocol, Self
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED
 from harness.guidance.documents import document_in
+from harness.guidance.unjoined_nodes import UnjoinedNodes
 from harness.guidance.worked_session import NamedPaths, WorkedSession
 from harness.installation.data_class import data_field, data_of
 from harness.markdown.format import Format, SourceDocument
@@ -54,7 +55,7 @@ class Written:
         return self.held if self.held is not None else adapter.parse(self.previous)
 
 
-class FormatAdapter:
+class FormatAdapter:  # id:cl-bsv5wh
     """One format's adapter, the one contract every format of every practice meets: it reads text into the practice's
     object model (``parse``), opens a file (``read_file``), renders a model back in its format (``render``), and may
     write a render onto a file already there (``reshape``). Each practice's domain root extends it, so a format that
@@ -139,21 +140,30 @@ UNLINKED_PARTS = "Drawn without links: {parts}. No node of the knowledge graph i
 """What a render drawn from the knowledge graph says of the parts it drew without a link: none of its nodes is at their place."""
 
 
-class Rendered:
+class Rendered:  # id:cl-fz1riv
     """What a format's adapter and a fidelity answer for a render: the content in the format written. It writes itself
     as the two fields a render has always answered, ``format`` and ``content``. A render that placed the cells of the
     drawing it is saved onto itself says so (``layout_kept``); only a render drawn in the server does, so it is not
-    written with the two fields a worker process answers."""
+    written with the two fields a worker process answers. It names the nodes it wrote that joined no node of the file it
+    was written over (``unjoined``)."""
 
-    def __init__(self, format: Format, content: Any, layout_kept: bool = False, unlinked: str = "") -> None:
+    def __init__(self, format: Format, content: Any, layout_kept: bool = False, unlinked: str = "", unjoined: tuple[str, ...] = ()) -> None:
         self._format = Format(format)
         self._content = content
         self._layout_kept = layout_kept
         self._unlinked = unlinked
+        self._unjoined = tuple(unjoined)
+
+    @property
+    def unjoined(self) -> tuple[str, ...]:
+        """The name of each node the render wrote that carries no identity and stands at no place of a node the file
+        it was written over held, so it took none of that file's words (``UnjoinedNodes``); empty when every node joined."""
+        return self._unjoined
 
     @property
     def unlinked(self) -> str:
-        """Why a render that draws links drew none (``UNLINKED``); empty for one that drew its links, or draws none."""
+        """Why a render that draws links drew none (``UNLINKED``), or which of them it drew without; empty for one that
+        drew its links, or draws none."""
         return self._unlinked
 
     @property
@@ -175,14 +185,15 @@ class Rendered:
 
     @classmethod
     def from_data(cls, data: dict[str, Any]) -> Rendered:
-        """A render as its two fields wrote it, and why it drew no links when the answer a render's worker process
-        writes (``answer``) says."""
-        return cls(Format(data["format"]), data["content"], unlinked=str(data.get("unlinked") or ""))
+        """A render as its two fields wrote it, with why it drew no links and the nodes it joined to nothing when the
+        answer a render's worker process writes (``answer``) says."""
+        return cls(Format(data["format"]), data["content"], unlinked=str(data.get("unlinked") or ""), unjoined=tuple(data.get("unjoined") or ()))
 
     @property
     def answer(self) -> dict[str, Any]:
-        """What a render's worker process writes back: its two fields, and why it drew no links."""
-        return {**data_of(self), "unlinked": self._unlinked}
+        """What a render's worker process writes back: its two fields, why it drew no links, and the nodes it joined to
+        nothing."""
+        return {**data_of(self), "unlinked": self._unlinked, "unjoined": list(self._unjoined)}
 
     def __eq__(self, other: object) -> bool:
         return isinstance(other, Rendered) and (self._format, self._content) == (other._format, other._content)
@@ -240,7 +251,7 @@ class Reshaped:
         return [*self.kept, *([f"{self.set_apart} line(s) set apart"] if self.set_apart else [])]
 
 
-class ExistingText:
+class ExistingText:  # id:cl-uypnhl
     """The text a file holds before a render is written onto it: the check that the text to save loses none of its
     lines, written once for every reshaper, and the lines only it holds set apart below a rendered shape that cannot
     place them."""
@@ -267,7 +278,7 @@ class ExistingText:
         return Reshaped("\n".join([*rendered.splitlines(), "", heading, *apart]) + "\n", [], [], set_apart=len(apart))
 
 
-class OutlinedMember:
+class OutlinedMember:  # id:cl-wx5glu
     """One member of a file a reshaper outlines, such as a class, an operation, a describe block, or a component's
     hook: its name, where the comments above it start (``lead``), where its own lines start and end, and its indent.
     Each reshaper reads its own language into it; the record and the marker are what they share."""
@@ -313,7 +324,7 @@ class SourceFormatNotSet(ValueError):
 
 
 @dataclass(frozen=True)
-class RenderRequest:
+class RenderRequest:  # id:cl-w44f2x
     """One render: the format to write, the content to render and the format it is in, the target file as it is now,
     the folder the files it links to are in, and the fidelity the render works at. The formats are made once, when the
     request is. Practices are shared between the calls of a session, so the request, not the practice, carries what one
@@ -380,7 +391,7 @@ class RenderRequest:
         return replace(self, previous=self.previous or content)
 
 
-class PracticeFormats:
+class PracticeFormats:  # id:cl-2a8ng6
     """The formats one practice reads and writes, each through the adapter the practice was made with. It makes each
     adapter once and keeps it, picks the format that reads a file, and turns a RenderRequest into output. A practice
     with no adapters of its own has the Clean Engineering companion of the fidelity a render works at render for it.
@@ -600,9 +611,11 @@ class PracticeFormats:
         written = request._keeping_sketch_wording().written
         if drawn_from is not None and drawn_from.format == request.format and not written.previous:
             written = replace(written, previous=drawn_from.text)
-        rendered = target.render(self.model_for(target, model), written)
-        kept = drawn_from or self._document_of(request.content, source)
-        return Rendered(request.format, target.keeping(rendered, kept) if kept is not None else rendered, unlinked=self._unlinked(request, target, model))
+        with UnjoinedNodes.gathering() as unjoined:
+            rendered = target.render(self.model_for(target, model), written)
+            kept = drawn_from or self._document_of(request.content, source)
+            content = target.keeping(rendered, kept) if kept is not None else rendered
+        return Rendered(request.format, content, unlinked=self._unlinked(request, target, model), unjoined=tuple(unjoined))
 
     def _unlinked(self, request: RenderRequest, target: FormatAdapter, model: ObjectModel) -> str:
         """Why target, which drew model for request, drew links of none of it, or of some of its parts; empty when it

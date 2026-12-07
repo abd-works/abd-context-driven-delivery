@@ -18,12 +18,12 @@ format: md
 
 | cart | example | lines | total |
 | --- | --- | --- | --- |
-| cart | empty cart | none | 0 |
+| cart | empty cart | none | 0 | <!-- id:ex-emptyc -->
 
 ### Behaviors
 
 #### Scenario: Show the total of a cart with no lines
 
-*Given* the Customer has ++[Cart](../../../.context/domain-model.md#cart-aggregate-root-entity)++ ++empty cart++
+*Given* the Customer has ++[Cart](../../../.context/domain-model.md#cart-aggregate-root-entity)++ ++[empty cart](#ex-emptyc)++
 *When* the Customer views the total of the ++[Cart](../../../.context/domain-model.md#cart-aggregate-root-entity)++
 *Then* the Customer sees the total *0*

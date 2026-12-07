@@ -14,7 +14,7 @@ A hook's result can carry a `toast`, a short notice the person sees beside the c
 
 ---
 
-## Hook : Destination                                             <!-- Md -->
+## Hook : Destination                                             <!-- Md --> <!-- id:cl-1p6wib -->
 
 The `@Hook` decorator on an operation. Event is required and must be an IDE event name.
 
@@ -35,7 +35,7 @@ The `@Hook` decorator on an operation. Event is required and must be an IDE even
 	// name_given and disabled_on read (harness/annotations); Hook adds no kind of its own
 	// sessionStart → session_start
 
-## Toast : Destination
+## Toast : Destination <!-- id:cl-8i7vrq -->
 
 `@Toast` on an operation or instructions: nothing is written at install; the notifier the hook server shows toasts
 with (`HOOK_TOASTS`, which tools/prompt_notify registers with) toasts the operation when an agent calls it.
@@ -43,7 +43,7 @@ with (`HOOK_TOASTS`, which tools/prompt_notify registers with) toasts the operat
 ------
 ----
 
-## Hooks                                                          <!-- Md -->
+## Hooks                                                          <!-- Md --> <!-- id:cl-bsd1g1 -->
 
 Class annotation. Turns off, or keeps out of the install, every hook on that toolset.
 
@@ -57,7 +57,7 @@ Class annotation. Turns off, or keeps out of the install, every hook on that too
 	// keeps itself on the class as `_hooks`; read through Hooks.from_toolset_class(type(toolset)).disabled and .deploy
 	// write `@Hooks(disabled=True)` above `@agent_toolset` so the annotation stays on the registered type
 
-## HookInstallation : RegisteredChannel                                <!-- Md -->
+## HookInstallation : RegisteredChannel                                <!-- Md --> <!-- id:cl-ml6p8r -->
 
 Install-time writer for hook artifacts. Same walk as markdown and MCP; only the leaf writes differ. It holds no server: the hook command starts the hook daemon on the first event.
 
@@ -97,7 +97,7 @@ Install-time writer for hook artifacts. Same walk as markdown and MCP; only the 
 + status(): list[str]
 	// the events and operations the install registered; the install stands up and starts no hook server
 
-## HooksManifest                                                  <!-- Md -->
+## HooksManifest                                                  <!-- Md --> <!-- id:cl-6rp0o1 -->
 
 `hooks.json`: the command an IDE runs for each hook event, beside the person's own hooks.
 
@@ -109,7 +109,7 @@ Install-time writer for hook artifacts. Same walk as markdown and MCP; only the 
 ----
 + write(hooks: dict[str, list[dict[str, Any]]]): None
 
-## HookHandlersFile                                               <!-- Md -->
+## HookHandlersFile                                               <!-- Md --> <!-- id:cl-br4qq7 -->
 
 `hook-handlers.json`: the hook operations an install registered. The one reader and writer of the file.
 
@@ -125,13 +125,13 @@ Install-time writer for hook artifacts. Same walk as markdown and MCP; only the 
 ----
 + write(handlers: list[dict]): None
 
-## HooksFileUnreadable : Exception                                <!-- Md -->
+## HooksFileUnreadable : Exception                                <!-- Md --> <!-- id:cl-1c7krq -->
 
 A hooks file is not the JSON object it should be; the install stops and names the file.
 
 + HooksFileUnreadable(path: Path, cause: Exception)
 
-## HookPayload : Mapping[str, Any]                                <!-- Md -->
+## HookPayload : Mapping[str, Any]                                <!-- Md --> <!-- id:cl-0qcov3 -->
 
 The stdin JSON for one firing. Handlers read it through the named properties; it also reads as a mapping of every field the IDE sent.
 
@@ -165,7 +165,7 @@ The stdin JSON for one firing. Handlers read it through the named properties; it
 	// the tool the agent called: the one an IDE's MCP wrapper, such as `CallMcpTool`, names in its input, else the event's own tool
 	// file_path, path, or uri; else the path inside tool_input
 
-## HookResult                                                     <!-- Md -->
+## HookResult                                                     <!-- Md --> <!-- id:cl-7i4os3 -->
 
 Fields the IDE reads back from the hook process.
 
@@ -191,7 +191,7 @@ Fields the IDE reads back from the hook process.
 + as_dict(): dict
 	// the fields the IDE reads; the toast is left out
 
-## HookMessages                                                   <!-- Md -->
+## HookMessages                                                   <!-- Md --> <!-- id:cl-cficg7 -->
 
 What a hook says back, each part none when it says nothing there. A *HookResult* is made from one.
 
@@ -206,7 +206,7 @@ What a hook says back, each part none when it says nothing there. A *HookResult*
 + from_handler(raw: Mapping[str, Any]): HookMessages
 	// each message a handler's answer names, read as text; an empty one is none
 
-## HookHandler                                                    <!-- Md -->
+## HookHandler                                                    <!-- Md --> <!-- id:cl-yx31t9 -->
 
 One annotated operation that may run for an event.
 
@@ -228,7 +228,7 @@ One annotated operation that may run for an event.
 	-> HookResult.from_handler
 	-> HookResult.with_description
 
-## HandlerCatalog                                                 <!-- Md -->
+## HandlerCatalog                                                 <!-- Md --> <!-- id:cl-yifehf -->
 
 The toolsets whose hooks the server runs. A catalog of one project's hooks also holds the guidelines that project keeps in its own guidelines folder (harness/graph/.context/cdr/0005), the folder imported first as the project's own package, so a hook an install listed under that package loads.
 
@@ -250,7 +250,7 @@ The toolsets whose hooks the server runs. A catalog of one project's hooks also 
 + for_event(event_name: str): list[HookHandler]
 	// tools_published_to(Hook) serving the event: events_served(Hook.name_given(tool.callable)), so a postToolUse hook also serves afterFileEdit
 
-## HookToasts                                                     <!-- Md -->
+## HookToasts                                                     <!-- Md --> <!-- id:cl-cmyezj -->
 
 How the process shows the toast a hook gives in its result: the one notifier registers itself when it is loaded, so a hook names its toast and never the notifier. The process keeps one, `HOOK_TOASTS`.
 
@@ -261,7 +261,7 @@ How the process shows the toast a hook gives in its result: the one notifier reg
 + show(toast: str, workspace_roots: list[Path]): None
 	// shows nothing when the toast is empty or no notifier is registered
 
-## HookServer                                                     <!-- Md -->
+## HookServer                                                     <!-- Md --> <!-- id:cl-rn9w7y -->
 
 The hooks of one checkout, loaded once in its hook daemon. It runs the enabled handlers for each event and merges their answers.
 
@@ -303,7 +303,7 @@ The hooks of one checkout, loaded once in its hook daemon. It runs the enabled h
 	-> HookPayload.session
 	-> SessionFolder.hook_log("dispatch.debug").stamped
 
-## HookDaemon                                                     <!-- Md -->
+## HookDaemon                                                     <!-- Md --> <!-- id:cl-63ycai -->
 
 The hook daemon of one checkout, a *ServerDaemon* (harness/process): it listens on the one port the checkout's daemon may hold, publishes its address, and serves every hook command with one loaded HookServer. The hook command (`run_hook_command` in `hook_daemon.py`) runs `daemon.ensure()` and then `daemon.address.handle_stdin(raw)`. A daemon that finds the port held by this checkout's daemon on older code, including one the older layout started (address in `.cursor/hook-server.json`, a ping that names no process or checkout), stops it and takes the port; anything else on the port raises *HookPortTaken*, so a daemon never exits silently. Closing a worktree stops its checkout's daemon (`Worktrees.remove` in space/repo calls `stop`).
 
@@ -347,7 +347,7 @@ The hook daemon of one checkout, a *ServerDaemon* (harness/process): it listens 
 	-> ExclusivePort.holder
 	// raises HookPortTaken for a process that is not this checkout's daemon, or one that will not stop
 
-## HookDaemonAddress                                              <!-- Md -->
+## HookDaemonAddress                                              <!-- Md --> <!-- id:cl-x77pp6 -->
 
 Where a hook daemon answers. The address file holds these fields with who the daemon is, and a ping answers them.
 
@@ -360,7 +360,7 @@ Where a hook daemon answers. The address file holds these fields with who the da
 	// the daemon answering here, as it reports itself (its process, checkout, and code stamp); a daemon of the older layout reports none of them
 + handle_stdin(raw: bytes): dict
 
-## HookDaemonAddressFile                                          <!-- Md -->
+## HookDaemonAddressFile                                          <!-- Md --> <!-- id:cl-x1sjpr -->
 
 The file a daemon publishes its address and itself in: `address()`, `server()` (a *RunningServer*), `write(address, server)`, `remove()`.
 ---

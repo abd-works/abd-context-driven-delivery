@@ -276,6 +276,27 @@ with description("Render saving what it makes beside its source, called through 
         with it("should keep the card where the person put it"):
             expect(_card(self.drawing.read_text(encoding="utf-8"), "Browse Product Catalog").find("mxGeometry").get("x")).to(equal("777"))
 
+    # Card d61fab081eee: a node a render writes is joined to the file's by identity, else by place, never by name; one
+    # that joins neither is written without the file's words, so the answer names it.
+    with context("a story map drawing rendered back onto markdown that no longer holds one of its stories"):
+        with before.all:
+            _open_story_map(self)
+            asyncio.run(_render(self.server, self.project.root, "drawio"))
+            (self.folder / "story-map.md").write_text("# (E) Manage Customer Orders\n\n## (E) Place New Order\n", encoding="utf-8")
+            self.failed, self.answer = asyncio.run(_render(self.server, self.project.root, "markdown", ".context/story-map.drawio", "drawio"))
+
+        with it("should answer the chat with the story it joined to no node of the markdown, to migrate"):
+            expect((self.failed, json.loads(self.answer)[0]["migrate"])).to(equal((False, [{"file": str(self.folder / "story-map.md"), "unjoined": "Browse Product Catalog"}])))
+
+    with context("a story map drawing rendered back onto the markdown it was drawn from"):
+        with before.all:
+            _open_story_map(self)
+            asyncio.run(_render(self.server, self.project.root, "drawio"))
+            self.failed, self.answer = asyncio.run(_render(self.server, self.project.root, "markdown", ".context/story-map.drawio", "drawio"))
+
+        with it("should name no node it joined to nothing, since each stands at the place of the markdown's own"):
+            expect((self.failed, "unjoined" in self.answer)).to(equal((False, False)))
+
     # Exploratory testing, widget-06: a render of any markdown file in the folder was saved as story-map.drawio.
     with context("a story map whose drawing is there, with another markdown file beside it"):
         with before.all:

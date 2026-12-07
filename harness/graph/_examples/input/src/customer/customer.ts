@@ -54,7 +54,7 @@ export class Customer {
 
   /** Canonical: `new Customer(accountCredentials)`. id, identity, and address are derived unless the repository passes them. */
   constructor(
-    //foreign AccountCredentials
+    //foreign [AccountCredentials](../account-credentials/account-credentials.ts)
     public accountCredentials: AccountCredentials,
     id?: string,
     identity?: Identity,

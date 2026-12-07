@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, List, Optional, Sequence
 
 from cdd_guidance.practices.stories.model.markdown.markup import plain_words
-from cdd_guidance.practices.stories.model.story_labels import ShownSteps
+from cdd_guidance.practices.stories.model.row_anchor import RowAnchor
 from cdd_guidance.practices.stories.model.story_tree import EPIC_TYPES, EXAMPLE_TYPE, STEP_TYPES, StepId, StoryTree
 from cdd_guidance.practices.ux.model.claude_design.canvas_graph import GRAPH_SCRIPT
 from cdd_guidance.practices.ux.model.shown_places import ShownPlaces
@@ -35,9 +35,22 @@ class CanvasCommentNeedsAnchor(ValueError):
 
     def __init__(self, board: str) -> None:
         super().__init__(
-            f"{board} is a design canvas: pass anchor, the label of the story explorer row the comment sits on and its "
-            "location, so the graph can find the story, scenario or step it names")
+            f"{board} is a design canvas: pass anchor, the text of the story explorer row the comment sits on, with the id: it ends with, and its "
+            "location, so the graph can find the story, scenario or step carrying that identity")
         self.board = board
+
+
+class AnchorCarriesNoIdentity(LookupError):
+    """The anchor of a comment on a design canvas writes no identity: each row of the story explorer ends with the
+    identity of what it shows (``id:sc-4k2p9x``), and a row's words alone never say which node it is."""
+
+    def __init__(self, board: str, anchor: str) -> None:
+        super().__init__(
+            f"The anchor {anchor!r} of the comment on {board} carries no identity: pass the row's text as the comment shows "
+            "it, with the id: the row ends with; a canvas published before its rows carried identities is rendered and "
+            "published again first")
+        self.board = board
+        self.anchor = anchor
 
 
 class AnchorNamesNoStory(LookupError):
@@ -46,7 +59,8 @@ class AnchorNamesNoStory(LookupError):
     def __init__(self, board: str, anchor: str) -> None:
         super().__init__(
             f"The anchor {anchor!r} of the comment on {board} names no story, scenario, step or example on the knowledge "
-            "graph: refresh the graph with the story files, or answer the comment as an ordinary request")
+            "graph: no node carries its identity; refresh the graph with the story files, or answer the comment as an "
+            "ordinary request")
         self.board = board
         self.anchor = anchor
 
@@ -84,15 +98,14 @@ class PublishedSteps:
         saved = SavedGraph.from_text(document, str(script))
         return [node for practice in saved.practices.values() for node in practice.nodes if StepId.parse(node.node_id) is not None]
 
-    def named_by(self, anchor: str) -> List[SavedNode]:
-        """The published steps anchor names, by the words the canvas shows each with (*ShownSteps*)."""
-        return ShownSteps(self.steps, lambda step: plain_words(str(step.facts.get("text") or step.name)).strip(),
-                          lambda step: str(step.facts.get("phase") or "")).named_by(anchor)
+    def named_by(self, anchor: RowAnchor) -> List[SavedNode]:
+        """The published steps carrying an identity the anchor's row writes."""
+        return [step for identity in anchor.identities for step in self.steps if step.identity == identity]
 
 
 class CanvasComment:
     """A comment anchored to a row of a published canvas version's story explorer, read against the graph: the Stories
-    nodes the anchor names (*StoryTree.nodes_labelled*), the file of each to change, with the story test that holds it in
+    nodes carrying the identities the anchor's row writes (*RowAnchor*), the file of each to change, with the story test that holds it in
     code, and the places on the UX map that show it (*ShownPlaces*)."""
 
     def __init__(self, version: CanvasVersion, anchor: str, graph: "Graph", work_root: Path, stories: Sequence = ()) -> None:
@@ -105,32 +118,31 @@ class CanvasComment:
 
     @cached_property
     def named(self) -> List["Node"]:
-        """The Stories nodes the anchor names: on the graph as it is now, else the steps the canvas was published with,
-        each matched to the step the graph holds now (*reworded*); refused when it names none."""
-        named = self._named_now or list(self.reworded)
+        """The Stories nodes carrying the identities the anchor's row writes, as the graph holds them now; refused when the
+        anchor writes no identity, or no node carries one it writes."""
+        board = self.version.link or self.version.title
+        row = RowAnchor(self.anchor)
+        if not row.identities:
+            raise AnchorCarriesNoIdentity(board, self.anchor)
+        named = row.nodes_on(self._tree) if self._tree is not None else []
         if not named:
-            raise AnchorNamesNoStory(self.version.link or self.version.title, self.anchor)
+            raise AnchorNamesNoStory(board, self.anchor)
         return named
 
     @cached_property
-    def _named_now(self) -> List["Node"]:
-        """The Stories nodes the anchor names on the graph as it is now."""
-        return self._tree.nodes_labelled(self.anchor) if self._tree is not None else []
-
-    @cached_property
     def reworded(self) -> dict["Node", str]:
-        """Each step the graph holds now for a step the anchor names in the words the canvas was published with, which
-        the graph no longer holds, matched as a link of the UX map is (*StepMatch*: by the identity it carried, never by its
-        words or its place), with the words the canvas shows and how it was matched."""
+        """Each step the anchor names whose words differ from those the canvas was published with, which the canvas still
+        shows, matched as a link of the UX map is (*StepMatch*: by the identity it carries, never by its words or its
+        place), with the words the canvas shows and how it was matched."""
         if self._tree is None:
             return {}
-        published = PublishedSteps(self.version)
         match = StepMatch(self._tree)
         found: dict["Node", str] = {}
-        for step in published.named_by(self.anchor):
+        for step in PublishedSteps(self.version).named_by(RowAnchor(self.anchor)):
             now, matched_by = match.step_for(step.identity)
-            if now is not None and now not in found:
-                shown = f"{step.facts.get('keyword') or step.type} {plain_words(str(step.facts.get('text') or step.name))}"
+            shown_words = plain_words(str(step.facts.get("text") or step.name))
+            if now is not None and now not in found and plain_words(self._tree.step_text(now)) != shown_words:
+                shown = f"{step.facts.get('keyword') or step.type} {shown_words}"
                 found[now] = f"The canvas shows {shown!r}, the words {self.version.title} was published with; the step is reworded since, matched by {matched_by}"
         return found
 
@@ -152,7 +164,7 @@ class CanvasComment:
         folder = self._from_root(self.version.folder)
         lines = [f"The comment is on {self.version.title}, the design canvas in {folder}, drawn from the story map, its "
                  f"scenarios and the UX map, so change the file the graph says holds what the comment names, never the canvas alone."]
-        reworded = {} if self._named_now else self.reworded
+        reworded = self.reworded
         lines.extend(f"- {reworded[node] + ': ' if node in reworded else ''}{self._described(node)}" for node in self.named)
         if len(self.named) > 1:
             lines.append(f"The anchor names {len(self.named)} nodes; the comment's row is one of them: read the comment to tell "

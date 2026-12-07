@@ -24,8 +24,8 @@ from story_test import and_, given, scenario, story, then, when
 
 # Story: Check Graph Rules When An Artifact Changes
 # Actor: Claude Code
-with story("Check Graph Rules When An Artifact Changes"):
-    with scenario("An edited story map's broken rule is counted on the chat bar"):
+with story("Check Graph Rules When An Artifact Changes"):  # id:st-9hvnfh
+    with scenario("An edited story map's broken rule is counted on the chat bar"):  # id:sc-d7a8m9
         with given("checkout-flow works on Stories, its story map generated"):
             self.project = seed_checkout_flow()
             self.session = checkout_flow_of(self.project)
@@ -40,7 +40,7 @@ with story("Check Graph Rules When An Artifact Changes"):
         with and_("the chat bar counts 1 violation on stories-story-map"):
             expect(chat_bar_counts(self.project)).to(equal({"stories-story-map": 1}))
             self.project.close()
-    with scenario("A fixed story map leaves the chat bar's count"):
+    with scenario("A fixed story map leaves the chat bar's count"):  # id:sc-eyxgu2
         with given("checkout-flow's story map is the one sub-epic map, its 1 violation counted on the chat bar"):
             self.project = seed_checkout_flow()
             self.session = checkout_flow_of(self.project)
@@ -54,7 +54,7 @@ with story("Check Graph Rules When An Artifact Changes"):
         with and_("the chat bar counts no violation on stories-story-map"):
             expect(chat_bar_counts(self.project)).to(equal({}))
             self.project.close()
-    with scenario("A file no fidelity the chat bar shows declares is not checked"):
+    with scenario("A file no fidelity the chat bar shows declares is not checked"):  # id:sc-l1qls3
         with given("checkout-flow works on Stories"):
             self.project = seed_checkout_flow()
             self.session = checkout_flow_of(self.project)

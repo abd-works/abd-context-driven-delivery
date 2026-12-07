@@ -17,7 +17,7 @@ _SCENARIOS = ("# Sub-epic: Take Orders\n\n## Story: Gift Order <!-- id:st-000003
 _UI_SPEC = """import { step, test } from './story-ui'
 
 test.describe('Gift Order', () => {
-  test('Gift an order', async ({ page }) => {
+  test('Gift an order', async ({ page }) => {  // id:sc-000004
     await step(page, 'Given a Customer', () => { seedCustomer() })
     await step(page, 'When the Customer gifts it', async () => { await page.click('x') })
     await step(page, 'Then it ships', async () => { await expect(page).toHaveTitle('y') })

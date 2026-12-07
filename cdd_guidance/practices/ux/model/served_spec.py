@@ -6,25 +6,31 @@ from mamba import before, context, description, it
 from cdd_guidance.practices.ux.model.nodes import Screen, Transition
 from cdd_guidance.practices.ux.model.served import NavType
 
+_FILE = "story_tests/shop/shop_story.test.md"
+_BROWSE = f"[Browse Books]({_FILE}#story-browse-books)"
+_CHECK_OUT = f"[Check Out]({_FILE}#story-check-out)"
+_PAID = f"[Cart › Pay › Then it is paid]({_FILE}#scenario-pay/step-1)"
+_PAY = f"[Cart › Pay]({_FILE}#scenario-pay)"
+
 with description("what a screen serves"):
     with before.each:
         self.screen = Screen("Cart", 1)
 
     with context("read from a card's lines"):
         with before.each:
-            self.screen.served.read_lines(["Stories: Browse Books · Check Out", "Steps: Cart › Pay › Then it is paid", "Domain terms: Cart"])
+            self.screen.served.read_lines([f"Stories: {_BROWSE} · {_CHECK_OUT}", f"Steps: {_PAID}", "Domain terms: Cart"])
 
         with it("should serve each thing listed under each kind's heading"):
-            expect((self.screen.story_keys, self.screen.step_keys)).to(equal((["Browse Books", "Check Out"], ["Cart › Pay › Then it is paid"])))
+            expect((self.screen.story_keys, self.screen.step_keys)).to(equal(([_BROWSE, _CHECK_OUT], [_PAID])))
 
         with it("should write the same lines back, a line for each kind it serves any of"):
             expect(self.screen.served.as_lines(lambda link: link.written)).to(
-                equal(["Stories: Browse Books · Check Out", "Steps: Cart › Pay › Then it is paid"]))
+                equal([f"Stories: {_BROWSE} · {_CHECK_OUT}", f"Steps: {_PAID}"]))
 
     with context("served by a callout line's heading in any case"):
         with it("should name the kind the heading lists"):
-            self.screen.served.serve(self.screen.served.kind_headed("scenarios"), "Cart › Pay")
-            expect(self.screen.scenario_keys).to(equal(["Cart › Pay"]))
+            self.screen.served.serve(self.screen.served.kind_headed("scenarios"), _PAY)
+            expect(self.screen.scenario_keys).to(equal([_PAY]))
 
 with description("a transition's kind of navigation"):
     with it("should be an action when it is made"):

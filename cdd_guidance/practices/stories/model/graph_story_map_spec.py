@@ -16,10 +16,10 @@ _FOLDER = "story_tests/sell-books/take-orders"
 _SCENARIOS_FILE = f"{_FOLDER}/take_orders_story.test.md"
 _STORY_TEST_FILE = f"{_FOLDER}/place_order_story.test.py"
 
-_STORY_MAP = """# (E) Sell Books
-## (E) Take Orders
-### (S) Customer --> Place Order
-### (S) Customer --> Cancel Order
+_STORY_MAP = """# (E) Sell Books <!-- id:ep-4a8mgx -->
+## (E) Take Orders <!-- id:ep-wvueax -->
+### (S) Customer --> Place Order <!-- id:st-zplftg -->
+### (S) Customer --> Cancel Order <!-- id:st-amzqhi -->
 """
 
 _THIN_SLICE = """# Thin slicing
@@ -41,11 +41,11 @@ _THIN_SLICE = """# Thin slicing
 - *Cancel Order*
 """
 
-_SCENARIOS = """# Sub-epic: Take Orders
+_SCENARIOS = """# Sub-epic: Take Orders <!-- id:ep-wvueax -->
 
-## Story: Gift Order
+## Story: Gift Order <!-- id:st-86wk4h -->
 
-#### Scenario Outline: Gift an order to a friend
+#### Scenario Outline: Gift an order to a friend <!-- id:sc-ietrri -->
 
 *Given* a Customer with an open order
 *When* the Customer marks the order as a gift in ${wrapping}
@@ -58,7 +58,7 @@ _SCENARIOS = """# Sub-epic: Take Orders
 | red paper |
 | a box |
 
-#### Scenario Outline: Gift an order to a named friend
+#### Scenario Outline: Gift an order to a named friend <!-- id:sc-h8xykv -->
 
 *Given* a Customer with an open order
 *When* the Customer gifts the order to ${friend}
@@ -70,9 +70,9 @@ _SCENARIOS = """# Sub-epic: Take Orders
 | --- | --- |
 | to a neighbour | Sam |
 
-## Story: Cancel Order
+## Story: Cancel Order <!-- id:st-amzqhi -->
 
-#### Scenario Outline: Cancel an open order for a reason
+#### Scenario Outline: Cancel an open order for a reason <!-- id:sc-1qdrof -->
 
 *Given* a Customer with an open order
 *When* the Customer cancels the order because ${reason}
@@ -87,7 +87,7 @@ _SCENARIOS = """# Sub-epic: Take Orders
 | found cheaper | the book is cheaper elsewhere |
 | late | the order is late |
 
-#### Scenario Outline: Refund a cancelled order by its payment
+#### Scenario Outline: Refund a cancelled order by its payment <!-- id:sc-4a4utx -->
 
 *Given* a cancelled order paid by ${method}
 *When* the refund runs
@@ -103,8 +103,8 @@ _SCENARIOS = """# Sub-epic: Take Orders
 _STORY_TEST = """from story_test import given, scenario, story, when
 
 # Story: Place Order
-with story("Place Order"):
-    with scenario("Order one book"):
+with story("Place Order"):  # id:st-zplftg
+    with scenario("Order one book"):  # id:sc-ox4ufw
         with given("a Customer with an empty basket"):
             pass
         with when("the Customer places an order for one book"):
@@ -212,7 +212,7 @@ _NOTED_MAP = """# (E) Sell Books <!-- id:ep-000001 -->
 ### (S) Customer --> Gift Order <!-- id:st-000003 -->
 """
 
-_NOTED_SCENARIOS = """# Sub-epic: Take Orders
+_NOTED_SCENARIOS = """# Sub-epic: Take Orders <!-- id:ep-wvueax -->
 
 ## Story: Gift Order <!-- id:st-000003 -->
 
@@ -252,12 +252,12 @@ with description("a story map with notes and identities shown from the knowledge
             expect(_stories(self.unplaced)["Wrap Order"].identity).to(equal("st-000005"))
 
 
-_NESTED_MAP = """# (E) Sell Books
-## (E) Take Orders
-### (E) Fill Basket
-#### (S) Customer --> Place Order
-### (E) Pay
-#### (S) Customer --> Pay For Order
+_NESTED_MAP = """# (E) Sell Books <!-- id:ep-4a8mgx -->
+## (E) Take Orders <!-- id:ep-wvueax -->
+### (E) Fill Basket <!-- id:ep-rz505a -->
+#### (S) Customer --> Place Order <!-- id:st-zplftg -->
+### (E) Pay <!-- id:ep-17ouyn -->
+#### (S) Customer --> Pay For Order <!-- id:st-hhbbzs -->
 """
 
 # A screen spec in the folder of a sub-epic, holding the stories of that sub-epic's own sub-epics: each story's
@@ -265,17 +265,17 @@ _NESTED_MAP = """# (E) Sell Books
 _NESTED_SCREEN_SPEC_FILE = "story_tests/sell-books/take-orders/take-orders.story.ui.spec.ts"
 _NESTED_SCREEN_SPEC = """import { expect, test } from '@playwright/test'
 
-test.describe('Place Order', () => {
-  test.describe('Order one book', () => {
-    test('Then the basket holds one book', async ({ page }) => {
+test.describe('Place Order', () => {  // id:st-zplftg
+  test.describe('Order one book', () => {  // id:st-rc39mx
+    test('Then the basket holds one book', async ({ page }) => {  // id:sc-8hu156
       await expect(page.getByText('1 book')).toBeVisible()
     })
   })
 })
 
-test.describe('Pay For Order', () => {
-  test.describe('Pay by card', () => {
-    test('Then the order is paid', async ({ page }) => {
+test.describe('Pay For Order', () => {  // id:st-hhbbzs
+  test.describe('Pay by card', () => {  // id:st-668qgy
+    test('Then the order is paid', async ({ page }) => {  // id:sc-f5g61h
       await expect(page.getByText('Paid')).toBeVisible()
     })
   })
@@ -287,8 +287,8 @@ _STORY_ONLY_CODE_HOLDS_FILE = "story_tests/sell-books/take-orders/gift_wrap_stor
 _STORY_ONLY_CODE_HOLDS = """from story_test import given, scenario, story
 
 # Story: Gift Wrap
-with story("Gift Wrap"):
-    with scenario("Wrap one book"):
+with story("Gift Wrap"):  # id:st-kjtucr
+    with scenario("Wrap one book"):  # id:sc-cz55jx
         with given("a Customer with one book in the basket"):
             pass
 """

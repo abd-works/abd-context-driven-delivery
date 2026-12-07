@@ -6,7 +6,7 @@
 - **Seam (terms):** Chats, Chat, ChatCommand, ChatMessage, ChatNotConnectedError, ChatMessageMayBeShowing; the MCP operations `chats.list`, `chats.open`, `chat.send`, `chat.messages`, `chat.remove`, `chat.resend`, `chat.check_in`, `chat.confirm`, `chat.finish`
 - **Dependencies (one-way):** harness/agent_tools, harness/installation, harness/mcp
 
-## Chats
+## Chats <!-- id:cl-entz5g -->
 
 The Claude Code chats on this machine: the ones connected now, and a new one opened in the Claude app through the opener the chats hold.
 
@@ -20,7 +20,7 @@ The Claude Code chats on this machine: the ones connected now, and a new one ope
 ---<<lists>>--> Chat
 ---<<annotated with>>--> LanguageAdapter
 
-## Chat
+## Chat <!-- id:cl-v9dlja -->
 
 Reach a Claude Code chat from outside it and send it a command. A chat is a folder every process can read: the chat alone writes its state when it checks in, and a sender adds one file per command to its waiting folder.
 
@@ -48,7 +48,7 @@ Reach a Claude Code chat from outside it and send it a command. A chat is a fold
 ---<<raises>>--> ChatMessageMayBeShowing
 ---<<annotated with>>--> LanguageAdapter
 
-## ChatCommand
+## ChatCommand <!-- id:cl-p352u0 -->
 
 A command a chat takes at its check-in: the message it came in, and what to do with its text.
 
@@ -59,7 +59,7 @@ A command a chat takes at its check-in: the message it came in, and what to do w
 + text: str
 ----
 
-## ChatMessage : ChatCommand
+## ChatMessage : ChatCommand <!-- id:cl-kzv165 -->
 
 A message sent to a chat, as the board lists it: when it was sent, where it stands, and why it failed.
 
@@ -70,7 +70,7 @@ A message sent to a chat, as the board lists it: when it was sent, where it stan
 + reason: str
 ----
 
-## ChatNotConnectedError : LookupError
+## ChatNotConnectedError : LookupError <!-- id:cl-jl9as5 -->
 
 Raised when a command is sent to a chat whose mod has not checked in lately.
 
@@ -78,7 +78,7 @@ Raised when a command is sent to a chat whose mod has not checked in lately.
 ------
 ----
 
-## ChatMessageMayBeShowing : RuntimeError
+## ChatMessageMayBeShowing : RuntimeError <!-- id:cl-nvguoz -->
 
 Raised when a message the chat took moments ago is resent: the chat may still be showing it, and would show it twice.
 

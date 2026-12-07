@@ -27,8 +27,8 @@ from story_test import and_, given, scenario, story, then, when
 
 # Story: Record Test Tiers Of Module
 # Actor: Agent
-with story("Record Test Tiers Of Module"):
-    with scenario("Record the unit tier as a module's specs are generated"):
+with story("Record Test Tiers Of Module"):  # id:st-2w25me
+    with scenario("Record the unit tier as a module's specs are generated"):  # id:sc-utzspo
         with given("the bookshop session writes its BDD development specs under SHOP_ORDERS, a module, with no test tier recorded"):
             self.bookshop = seed_bookshop()
             self.session = session_of(self.bookshop.root)
@@ -41,7 +41,7 @@ with story("Record Test Tiers Of Module"):
         with and_("the reply says what the record holds"):
             expect(self.reply).to(contain(f"{SHOP_ORDERS}: unit ({MAMBA})"))
             self.bookshop.close()
-    with scenario("Ask the agent to decide the tiers no test file shows"):
+    with scenario("Ask the agent to decide the tiers no test file shows"):  # id:sc-7fp95e
         with given("the bookshop session writes its BDD development specs under SHOP_ORDERS, which has no server or browser test"):
             self.bookshop = seed_bookshop()
             bdd_development_under(session_of(self.bookshop.root), SHOP_ORDERS)
@@ -52,7 +52,7 @@ with story("Record Test Tiers Of Module"):
         with and_("the reply asks the agent to record each tier the module needs with session.record_test_tier"):
             expect(self.reply).to(contain("session.record_test_tier"))
             self.bookshop.close()
-    with scenario("Record the server and web tiers a module's story tests show"):
+    with scenario("Record the server and web tiers a module's story tests show"):  # id:sc-53de08
         with given("SHOP_ORDERS holds ORDERS_SERVER_STORY_TEST and ORDERS_BROWSER_STORY_TEST, just rendered"):
             self.bookshop = seed_bookshop()
             self.session = session_of(self.bookshop.root)
@@ -66,7 +66,7 @@ with story("Record Test Tiers Of Module"):
         with and_("the render asks nothing more about the tiers of SHOP_ORDERS"):
             expect(self.said).not_to(contain("cannot tell whether"))
             self.bookshop.close()
-    with scenario("Ask the agent for the module of a story test under no module's folder"):
+    with scenario("Ask the agent for the module of a story test under no module's folder"):  # id:sc-oii4hx
         with given("PAY_SERVER_STORY_TEST, just rendered under story_tests, where no folder holds a module card"):
             self.bookshop = seed_bookshop()
             self.session = session_of(self.bookshop.root)
@@ -79,7 +79,7 @@ with story("Record Test Tiers Of Module"):
         with and_("the render names PAY_SERVER_STORY_TEST as a server tier test and asks the agent to record it for the module it tests"):
             expect(self.said).to(contain(PAY_SERVER_STORY_TEST, "server tier", "session.record_test_tier"))
             self.bookshop.close()
-    with scenario("Ask the agent for the test tool a file's name does not say"):
+    with scenario("Ask the agent for the test tool a file's name does not say"):  # id:sc-0k5t8p
         with given("ORDERS_TYPESCRIPT_SPEC, just rendered, a unit test in TypeScript"):
             self.bookshop = seed_bookshop()
             self.session = session_of(self.bookshop.root)

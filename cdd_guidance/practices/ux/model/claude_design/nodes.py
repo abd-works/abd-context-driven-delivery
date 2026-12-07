@@ -49,7 +49,7 @@ class ClaudeDesignScreenMissing(LookupError):
         self.page = page
 
 
-class ClaudeDesignUxMap(UxMap):
+class ClaudeDesignUxMap(UxMap):  # id:cl-l3k0dg
     """Screen boards: each prototype screen on its own canvas page, as a plain frame (not a full-window page), so the
     editor stays around it. A board takes its screen's own size when the screen states one, such as a story screen's
     phone size; otherwise a desktop size (*width* by *height*). The story explorer keeps the ``screens`` page."""

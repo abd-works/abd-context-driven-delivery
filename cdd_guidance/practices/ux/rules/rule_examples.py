@@ -32,8 +32,8 @@ class ScreenExample:
         ux_map = UxMap.create(self.graph)
         self.screen = Screen(screen_name, 0)
         ux_map.append_screen(self.screen)
-        for name in _STORIES[:shown]:
-            self.screen.show_story(name)
+        for story in epic.stories[:shown]:
+            self.screen.show_story(story)
 
     def violations(self, rule) -> list[str]:
         """What the rule reports on the screen where validate runs it."""

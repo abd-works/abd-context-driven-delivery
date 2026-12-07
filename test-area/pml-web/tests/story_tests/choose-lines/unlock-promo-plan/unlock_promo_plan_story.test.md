@@ -6,7 +6,7 @@ format: md
 
 Shared with every story of Choose Lines: [domain terms and examples](../examples/choose_lines.examples.md).
 
-# Story: Unlock Promo Plan
+# Story: Unlock Promo Plan <!-- id:st-hjtbdm -->
 
 #### Scenario: PROMO30 unlocks the Promo plan
 

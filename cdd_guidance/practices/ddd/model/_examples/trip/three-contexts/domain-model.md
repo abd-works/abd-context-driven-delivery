@@ -11,9 +11,9 @@ extends: practices/clean_engineering/templates/class-model.md
 
 ---
 
-## Ordering | custom
+## Ordering | custom <!-- id:bo-ordrng -->
 
-### Cart
+### Cart <!-- id:ag-cart01 -->
 
 A cart holds one line per book and its total is the sum of its lines.
 
@@ -60,13 +60,13 @@ A cart holds one line per book and its total is the sum of its lines.
 + subtotal(): Money
 
 Integrations:
-  - → Catalogue · Book · Book (by BookId)
+  - → [Catalogue · Book · Book](#book) (by BookId)
     pattern: Customer/Supplier
     crosses: the book's title and price at the moment it is added
     integration: Cart.addBook
     sync: Catalogue owns the price · copied when the book is added · stale until checkout
 
-### Order
+### Order <!-- id:ag-order1 -->
 
 An order is paid once, in full, before it can be fulfilled.
 
@@ -112,7 +112,7 @@ An order is paid once, in full, before it can be fulfilled.
 + settle(): void
 
 Integrations:
-  - → Fulfilment · Shipment · Shipment (by OrderId)
+  - → [Fulfilment · Shipment · Shipment](#shipment) (by OrderId)
     pattern: Open Host / Published Language
     crosses: the paid order's lines and delivery address
     integration: Order.pay
@@ -120,9 +120,9 @@ Integrations:
 
 ---
 
-## Catalogue | custom
+## Catalogue | custom <!-- id:bo-catlog -->
 
-### Book
+### Book <!-- id:ag-book01 -->
 
 A book on sale has exactly one price.
 
@@ -161,9 +161,9 @@ A book on sale has exactly one price.
 
 ---
 
-## Fulfilment | ShipFast
+## Fulfilment | ShipFast <!-- id:bo-fulfil -->
 
-### Shipment
+### Shipment <!-- id:ag-shipmt -->
 
 A shipment is dispatched once, for one paid order.
 
@@ -201,7 +201,7 @@ A shipment is dispatched once, for one paid order.
 ----
 
 Integrations:
-  - → Ordering · Order · Order (by OrderId)
+  - → [Ordering · Order · Order](#order) (by OrderId)
     pattern: Conformist
     crosses: the order's identity and delivery address
     integration: Shipment.dispatch

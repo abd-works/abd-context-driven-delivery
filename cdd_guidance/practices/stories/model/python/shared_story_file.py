@@ -20,6 +20,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from cdd_guidance.practices.source_code import PYTHON, CodeBody
+from harness.markdown.identity_mark import IDENTITY_SHAPE
 from cdd_guidance.practices.stories.model.story_file import StoryFile
 from cdd_guidance.practices.stories.model.story_map import Example, ExampleValue, Scenario, StepType, Story
 from cdd_guidance.practices.stories.model.story_map_files import source_at
@@ -33,8 +34,9 @@ _SHARED_MARK = re.compile(r"@\w+\.scenario\(")
 _SCENARIO = "scenario"
 _PHASES = {"given": StepType.GIVEN, "when": StepType.WHEN, "then": StepType.THEN}
 _CONTINUATIONS = {"and_": "And", "but_": "But"}
-_IDENTIFIER = re.compile(r"[A-Za-z_]\w*")
 _EXAMPLES_MODULE = re.compile(r"examples$")
+# The identities a scenario's decorator carries: the story's then the scenario's, or the scenario's alone.
+_DECORATOR_IDENTITIES = re.compile(rf"#\s*id:({IDENTITY_SHAPE})(?:\s+id:({IDENTITY_SHAPE}))?\s*$")
 
 
 class FixtureExample(Example):
@@ -72,11 +74,9 @@ class StepCode:
 
 @dataclass(frozen=True)
 class Fixture:
-    """One fixture of an examples module: the fields it is built with, the names its definition holds, and the first and
-    last line of its definition."""
+    """One fixture of an examples module: the fields it is built with, and the first and last line of its definition."""
 
     cells: dict
-    names: tuple[str, ...]
     lines: tuple[int, int] = (0, 0)
 
 
@@ -94,8 +94,7 @@ class FixtureModule:
         found: dict[str, Fixture] = {}
         for node in self._tree.body:
             if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
-                definition = ast.get_source_segment(self._text, node) or ""
-                found[node.targets[0].id] = Fixture(self._cells(node.value), tuple(dict.fromkeys(_IDENTIFIER.findall(definition))), (node.lineno, node.end_lineno or node.lineno))
+                found[node.targets[0].id] = Fixture(self._cells(node.value), (node.lineno, node.end_lineno or node.lineno))
         return found
 
     @cached_property
@@ -159,11 +158,13 @@ class SharedStoryFile(StoryFile):
     def _scenario(self, story: Story, name: str, function: ast.FunctionDef) -> Scenario:
         scenario = story.scenario_class(name=name, sequential_order=len(story.scenarios) + 1)
         scenario.source = self._lines_of(function)
+        story_identity, scenario.identity = self._identities_of(function)
+        story.identity = story.identity or story_identity
         for step in self._steps_of(function):
             self._add_step(scenario, step)
-        scenario_text = self._code_of(function)
+        read = _names_read(function)
         for name_used, example in self._examples.items():
-            if re.search(rf"\b{re.escape(name_used)}\b", scenario_text):
+            if name_used in read:
                 scenario.examples[name_used] = example.clone()
         return scenario
 
@@ -187,6 +188,17 @@ class SharedStoryFile(StoryFile):
         is never placed by its words, which its scenario's name can hold too."""
         first = min([function.lineno, *(decorator.lineno for decorator in function.decorator_list)])
         return source_at(self.path, first, function.end_lineno or first)
+
+    def _identities_of(self, function: ast.FunctionDef) -> tuple[str, str]:
+        """The story's and the scenario's identity a scenario's decorator carries as a comment, in the order the
+        decorator names them (``@shared_stories.scenario("Cancel Order", "Cancel a paid order")  # id:st-cnlord id:sc-cnpaid``);
+        a comment of one identity carries the scenario's alone. Empty for each the decorator carries none for."""
+        first = min([function.lineno, *(decorator.lineno for decorator in function.decorator_list)])
+        found = (_DECORATOR_IDENTITIES.search(line.rstrip()) for line in self._lines[first - 1 : function.lineno - 1])
+        match = next((each for each in found if each), None)
+        if match is None:
+            return "", ""
+        return (match.group(1), match.group(2)) if match.group(2) else ("", match.group(1))
 
     def _steps_of(self, function: ast.FunctionDef) -> list[StepCode]:
         """The step functions of a scenario's function, in order."""
@@ -226,7 +238,7 @@ class SharedStoryFile(StoryFile):
             fixtures = FixtureModule(path.read_text(encoding="utf-8") if path is not None else "").fixtures
             for name in (imported for imported in names if imported in fixtures):
                 declared = (path, *fixtures[name].lines)
-                found[name] = FixtureExample(name, fixtures[name].cells, facts=self._facts_of(name, fixtures[name]), declared=declared)
+                found[name] = FixtureExample(name, fixtures[name].cells, facts=self._facts_of(name), declared=declared)
         return found
 
     def _imports(self) -> list[tuple[str, list[str]]]:
@@ -241,18 +253,11 @@ class SharedStoryFile(StoryFile):
         relative = Path(*module.split(".")).with_suffix(".py")
         return next((folder / relative for folder in self._search if (folder / relative).is_file()), None)
 
-    def _facts_of(self, name: str, fixture: Fixture) -> dict:
-        """The names an example shows and the members read off it: the names of its definition and of every statement
-        of the file that uses it, and each ``NAME.member`` the file reads."""
-        statements = [
-            ast.get_source_segment(self.text, node) or ""
-            for node in ast.walk(self._tree)
-            if isinstance(node, (ast.Expr, ast.Assign, ast.AugAssign, ast.AnnAssign, ast.Return))
-            and any(isinstance(inner, ast.Name) and inner.id == name for inner in ast.walk(node))
-        ]
-        names = {*fixture.names, *(found for statement in statements for found in _IDENTIFIER.findall(statement))}
-        reads = re.findall(rf"\b{re.escape(name)}\.(\w+)", self.text)
-        return {"source_names": sorted(names), "source_reads": sorted(set(reads))}
+    def _facts_of(self, name: str) -> dict:
+        """The members read off an example: each ``NAME.member`` the file reads."""
+        reads = {node.attr for node in ast.walk(self._tree)
+                 if isinstance(node, ast.Attribute) and isinstance(node.value, ast.Name) and node.value.id == name}
+        return {"source_reads": sorted(reads)}
 
     def _decorated_with(self, node: ast.AST, names: frozenset[str]) -> list[str] | None:
         """The string arguments of node's decorator called one of names; none for any other node."""
@@ -277,3 +282,9 @@ class SharedStoryFile(StoryFile):
 def is_shared_story_file(text: str) -> bool:
     """True for the text of a shared story file: it declares its scenarios with ``@<stories>.scenario(...)``."""
     return bool(_SHARED_MARK.search(text))
+
+
+def _names_read(function: ast.FunctionDef) -> set[str]:
+    """Every name the function's code reads, its steps' functions included: the identifiers its syntax tree loads, never
+    a word of a comment, a string or a step's words."""
+    return {node.id for node in ast.walk(function) if isinstance(node, ast.Name)}

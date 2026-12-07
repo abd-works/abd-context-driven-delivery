@@ -54,19 +54,25 @@ class ExplorerScreen:
 
     def _scenario_entry(self, story_name: str, index: int, scenario: "Node") -> dict:
         key = f"scenario:{self.name}/{story_name}/{scenario.name}"
-        scenario_entry = {"kind": "scenario", "name": scenario.name, "screenName": self.name, "key": key, "storyName": story_name, "scenarioIndex": index}
-        steps = [self._step_entry(scenario_entry, step) for step in self.story_tree.steps(scenario)]
+        scenario_entry = {"kind": "scenario", "name": scenario.name, "screenName": self.name, "key": key, "storyName": story_name, "scenarioIndex": index,
+                          "identity": scenario.identity or ""}
+        written = self.story_tree.written_steps(scenario)
+        steps = [self._step_entry(scenario_entry, step, written.index(step) + 1 if step in written else 0) for step in self.story_tree.steps(scenario)]
         return {**scenario_entry, "children": steps}
 
-    def _step_entry(self, scenario_entry: ExplorerEntry, step: "Node") -> ExplorerEntry:
+    def _step_entry(self, scenario_entry: ExplorerEntry, step: "Node", place: int) -> ExplorerEntry:
         """A step as the explorer lists it under its scenario (scenario_entry): it carries the scenario's story, index,
-        and key, so the explorer plays the scenario from any of its steps."""
+        and key, so the explorer plays the scenario from any of its steps, and its own identity, its scenario's, and its
+        place there (counted from 1 as the scenario writes its steps), which the Story Demo gives the running step so a
+        UX map's step link names it, never its kind and words."""
         return {
             "kind": "step",
             "screenName": self.name,
             "stepKind": step.get_fact("phase") or "",
             "label": step.get_fact("text") or "",
-            "id": self.story_tree.key_of(step),
+            "identity": step.identity or "",
+            "scenarioIdentity": scenario_entry["identity"],
+            "place": place,
             "domainTerms": self.domain_terms,
             "storyName": scenario_entry["storyName"],
             "scenarioIndex": scenario_entry["scenarioIndex"],
@@ -74,7 +80,7 @@ class ExplorerScreen:
         }
 
 
-class ExplorerTree:
+class ExplorerTree:  # id:cl-88ufge
     """The story explorer's tree of a map: each epic of the story map above the stories the screens show, in the order
     the screens first show it, then its sub-epics at any depth that hold a shown story, then the screens under each by
     the stories they show there, ranked by the first of those in story-map order; a screen whose stories sit on the

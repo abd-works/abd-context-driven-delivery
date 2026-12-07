@@ -17,16 +17,16 @@ _STORY_MAP = """# Story Map — Bookshop
 
 Notes above the first epic, which the graph keeps no node for.
 
-# (E) Fill Cart
-## (E) Add Books
-### (S) Customer --> Add Book To Cart
+# (E) Fill Cart <!-- id:ep-rfw03d -->
+## (E) Add Books <!-- id:ep-r7i8px -->
+### (S) Customer --> Add Book To Cart <!-- id:st-jq0q14 -->
 """
 
-_SCENARIOS = """# Sub-epic: Add Books
+_SCENARIOS = """# Sub-epic: Add Books <!-- id:ep-r7i8px -->
 
-## Story: Add Book To Cart
+## Story: Add Book To Cart <!-- id:st-jq0q14 -->
 
-### Scenario: Add a first book
+### Scenario: Add a first book <!-- id:sc-u1zqg0 -->
 
 *Given* the Cart is empty
 *When* the Customer adds Tiny Tales
@@ -35,8 +35,8 @@ _SCENARIOS = """# Sub-epic: Add Books
 
 _STORY_TEST = """from story_test import given, scenario, story, when
 
-with story("Add Book To Cart"):
-    with scenario("Add a first book"):
+with story("Add Book To Cart"):  # id:st-jq0q14
+    with scenario("Add a first book"):  # id:sc-u1zqg0
         with given("the Cart is empty"):
             pass
 """

@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from space.session.sessions import Sessions
 
 
-class PracticeNotFoundError(LookupError):
+class PracticeNotFoundError(LookupError):  # id:cl-pwflwk
     """Raised when a caller names a practice, such as clean_engineering, that the board or ticket does not have. It
     names the practice and what was searched for it."""
 

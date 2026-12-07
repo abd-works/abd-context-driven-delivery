@@ -10,7 +10,7 @@ from harness.installation.files import skill
 from harness.mcp.mcp_annotations import mcp
 
 @agent_toolset
-class Improvement(GuidanceAction):
+class Improvement(GuidanceAction):  # id:cl-yec2ku
     """Slash ``/repair`` runs this action on each listed guidance; it is an action of its own, not an operation of a
     practice."""
 

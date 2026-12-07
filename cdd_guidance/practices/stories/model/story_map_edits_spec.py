@@ -62,16 +62,16 @@ STORY_TEST_FILE = f"story_tests/{CHAT_BAR_FOLDER}/open-story-ui-side-panel-from-
 STORY_TEST = """from story_test import given, scenario, story
 
 # Story: Open Story UI Side Panel From Chat Bar
-with story("Open Story UI Side Panel From Chat Bar"):
+with story("Open Story UI Side Panel From Chat Bar"):  # id:st-osuis1
     with scenario("the editor opens beside the chat"):
         with given("a story map"):
             pass
 """
 NAMED_EXAMPLES_FILE = f"story_tests/{CHAT_BAR_FOLDER}/press_story_ui_story.test.md"
 # A scenario whose example rows are named by their example column.
-NAMED_EXAMPLES = """# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar
+NAMED_EXAMPLES = """# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar <!-- id:ep-ipcea1 -->
 
-## Story: Open Story UI Side Panel From Chat Bar
+## Story: Open Story UI Side Panel From Chat Bar <!-- id:st-osuis1 -->
 
 #### Scenario Outline: A press on the Story UI editor readies it by its status
 
@@ -89,12 +89,12 @@ NAMED_EXAMPLES = """# Sub-epic: Integrate Practice Content Editor Apps In Chat B
 """
 DRAWIO_FILE = ".context/story-map.drawio"
 SESSION_FILE = ".sessions/checkout-flow/session.json"
-# The checkout-flow story map, as the chat bar scenarios name its stories.
-HAND_WRITTEN_MAP = """# (E) Move Work Forward From Chat Bar
-## (E) Integrate Practice Content Editor Apps In Chat Bar
-### (S) Person --> Open Story UI Side Panel From Chat Bar
-### (S) Person --> Open Kanban Side Panel From Chat Bar
-### (S) Person --> Trace Story Through Artifacts
+# The checkout-flow story map, as the chat bar scenarios name its stories, carrying the identities they carry.
+HAND_WRITTEN_MAP = """# (E) Move Work Forward From Chat Bar <!-- id:ep-mwfcb1 -->
+## (E) Integrate Practice Content Editor Apps In Chat Bar <!-- id:ep-ipcea1 -->
+### (S) Person --> Open Story UI Side Panel From Chat Bar <!-- id:st-osuis1 -->
+### (S) Person --> Open Kanban Side Panel From Chat Bar <!-- id:st-oksp01 -->
+### (S) Person --> Trace Story Through Artifacts <!-- id:st-tsta01 -->
 """
 # The idea file of the checkout-flow session, whose Story: headings link the stories its ticket covers.
 IDEA_FILE = ".sessions/checkout-flow/checkout-flow.md"

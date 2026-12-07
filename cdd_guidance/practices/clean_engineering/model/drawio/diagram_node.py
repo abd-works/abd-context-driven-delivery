@@ -54,7 +54,7 @@ CARD_MIN_WIDTH = 200
 CARD_WIDTH_STEP = 20
 
 
-class DrawioVertex:
+class DrawioVertex:  # id:cl-w5gp2x
     """A placed node written as one Draw.io vertex cell: its HTML label, its style, and its box."""
 
     def append_to(self, root_el: ET.Element) -> ET.Element:
@@ -83,7 +83,7 @@ class DrawioVertex:
         return cell
 
 
-class DrawIOClass(DiagramClass, DrawioVertex):
+class DrawIOClass(DiagramClass, DrawioVertex):  # id:cl-lp6zw6
     """Draw.io UML class cell."""
 
     fill_color = ''
@@ -162,7 +162,7 @@ class DrawIOClass(DiagramClass, DrawioVertex):
         return f'<i style="font-size:9px;color:#888;">{html.escape(label)}</i><br/>'
 
 
-class DrawIOImportedClass(ImportedClass, DrawIOClass):
+class DrawIOImportedClass(ImportedClass, DrawIOClass):  # id:cl-dlejax
     """Dashed Draw.io card for a class owned by another aggregate."""
 
     def html(self) -> str:
@@ -190,7 +190,7 @@ class DrawIOImportedClass(ImportedClass, DrawIOClass):
         return IMPORTED_CLASS_STYLE
 
 
-class DrawIOModule(DiagramModule, DrawioVertex):
+class DrawIOModule(DiagramModule, DrawioVertex):  # id:cl-i3db4b
     """Draw.io rounded modules-view cell."""
 
     class_type = DrawIOClass

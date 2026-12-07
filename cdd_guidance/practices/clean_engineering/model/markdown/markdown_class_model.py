@@ -32,8 +32,10 @@ Relationships:
 """
 from __future__ import annotations
 
+import os
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
 from typing import TYPE_CHECKING, List, Optional
 
 from cdd_guidance.practices.clean_engineering.model.class_stereotypes import marks_in, without_marks
@@ -47,9 +49,11 @@ from cdd_guidance.practices.clean_engineering.model.module_context_files import 
 from cdd_guidance.practices.source_code import split_top_level
 from harness.guidance.practice_formats import Written
 from harness.markdown.identity_mark import IdentityMark
+from harness.markdown.markdown import heading_anchor
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph
+    from harness.guidance.link_target import LinkTarget
 
 
 _HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
@@ -58,6 +62,8 @@ _HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
 # extends it writes it.
 _CARD_HEADING = re.compile(r"^(#{2,6})\s+(?:\*\*[^*]+\*\*|[A-Za-z_]\w*\s*<<)")
 _FENCE = re.compile(r"^\s*(```|~~~)")
+# A call code writes on a class in its words, `Ledger.record` or `Ledger.record(entry)`: the class, then the rest.
+_CALL_ON_CLASS = re.compile(r"^(?P<owner>[A-Za-z_]\w*)\.(?P<rest>[A-Za-z_].*)$")
 # An HTML comment written after a heading's words, as a template marks the fidelities that write the heading
 # (`## {ClassName}   <!-- Md -->`): no part of what the heading names.
 _HEADING_COMMENT = re.compile(r"\s*<!--.*?-->\s*$")
@@ -69,7 +75,7 @@ def _heading_words(heading: str) -> str:
 
 
 @dataclass
-class ClassHeading:
+class ClassHeading:  # id:cl-pf2gto
     """A class heading as written: `Cart <<Aggregate Root>> : Basket, Auditable`, or a card's
     `**Cart** <<Entity>> — *Access Selfcare*`.
 
@@ -118,7 +124,7 @@ class ClassHeading:
         return f"{marks}{bases}"
 
 
-class MarkdownOoadClass(OoadClass):
+class MarkdownOoadClass(OoadClass):  # id:cl-xz9o6r
 
     def __init__(self, name: str, sequential_order: int, intent: str = "") -> None:
         super().__init__(name, sequential_order, intent)
@@ -150,8 +156,14 @@ class MarkdownOoadClass(OoadClass):
         writes its heading as the card did, with a constructor line only when the card wrote one."""
         self._card = card
         self._card_heading = heading
-        self._writes_constructor = any(self.member_key(operation) == "constructor" for operation in self.operations)
+        self._writes_constructor = any(self.is_constructor(operation) for operation in self.operations)
         self._card_model = self.render()
+
+    @property
+    def has_own_heading(self) -> bool:
+        """Whether the class's card sits under a heading of its own, which a link can open, rather than in a block
+        inside its root's card."""
+        return not self._in_root
 
     def keep_in_root(self, block: str) -> None:
         """Remember the `**Name** «Repository»` block inside its root's card that this class was read from."""
@@ -184,7 +196,7 @@ class MarkdownOoadClass(OoadClass):
         ClassCard(body.splitlines()).read_into(self)
 
 
-class MarkdownModule(Module):
+class MarkdownModule(Module):  # id:cl-2kb1ai
     """A module as a markdown model document writes it: its heading, the prose and bullets that describe it, and its
     class cards. Read from a card document, it keeps its own lines and each card where it stood, so it writes itself
     back as it was read."""
@@ -277,7 +289,7 @@ class MarkdownModule(Module):
     def _from_model(self) -> str:
         bullets = self._modules_fidelity_lines()
         opening = (self.language if bullets else self.description).strip()
-        lines: List[str] = [f"# {self.name}", ""]
+        lines: List[str] = [IdentityMark(f"# {self.name}").on(self.identity), ""]
         if opening:
             lines.extend([opening, ""])
         lines.extend(bullets)
@@ -327,14 +339,16 @@ class MarkdownModule(Module):
 
     def _parts_to_write(self, module_level: int) -> list:
         """The heading, lines, and cards as the card document held them, under the module's current name; a heading
-        and the description for a module no card document held."""
+        and the description for a module no card document held. The heading carries the module's identity, so a module
+        renamed or given one since the document was read is written with its own heading."""
+        heading = IdentityMark(f"{'#' * module_level} {self.name}\n").on(self.identity)
         if self._card_parts is None:
-            parts = [f"{'#' * module_level} {self.name}\n", "\n"]
+            parts = [heading, "\n"]
             if self.description:
                 parts.extend([self.description.rstrip("\n") + "\n", "\n"])
             return parts
-        if self.name != self._card_name:
-            return [f"{'#' * module_level} {self.name}\n", *self._card_parts[1:]]
+        if self.name != self._card_name or IdentityMark(self._card_parts[0]).identity != self.identity:
+            return [heading, *self._card_parts[1:]]
         return self._card_parts
 
     def _class_blocks(self, classes_text: str) -> List[str]:
@@ -396,7 +410,7 @@ class MarkdownModule(Module):
             self.dependencies = meta.dependencies
 
 
-class CardDocument:
+class CardDocument:  # id:cl-z4afwv
     """A model document of class cards under modules and resource groups, each one level deeper (`#` title, `##`
     module, `###` group, `####` card), as it was read: its lines in place, with each module where it stood, so the
     model writes it back as it was. A card's heading names its class in bold, or plainly with its stereotypes as the
@@ -470,6 +484,7 @@ class CardDocument:
         """The module whose heading is the line at index, with the preamble under its heading."""
         heading = self._lines[index]
         module = MarkdownModule(name=_heading_words(_HEADING.match(heading).group(2)), sequential_order=len(self._model.modules) + 1)
+        module.identity = IdentityMark(heading).identity
         module.start_card(heading)
         self._model.modules.append(module)
         self._parts.append(module)
@@ -494,7 +509,7 @@ class CardDocument:
         return starts
 
 
-class MarkdownCleanEngineeringModel(CleanEngineeringModel):
+class MarkdownCleanEngineeringModel(CleanEngineeringModel):  # id:cl-7iavxf
     module_type = MarkdownModule
 
     def __init__(self, name: str = "", sequential_order: int = 1, graph: Optional["Graph"] = None) -> None:
@@ -524,6 +539,7 @@ class MarkdownCleanEngineeringModel(CleanEngineeringModel):
             if heading is None:
                 continue
             module = MarkdownModule(name=_heading_words(heading.group(1)), sequential_order=len(self.modules) + 1)
+            module.identity = IdentityMark(heading.group(1)).identity
             module.read_body(block.strip()[heading.end():].lstrip("\n"))
             module.keep_text(block.rstrip("\n") + "\n")
             self.modules.append(module)
@@ -556,7 +572,24 @@ class MarkdownCleanEngineeringModel(CleanEngineeringModel):
         own.translate_from(canonical)
         if not canonical.writes_prose:
             own.take_words_from(earlier)
+        own._link_callees(written.folder)
         return own._written()
+
+    def _link_callees(self, folder: Optional[Path]) -> None:
+        """Write each call a member makes on a class this document holds as a link to that class's heading,
+        `[Ledger](#ledger).record`, and each call on a class another model document describes as a link to the heading
+        of its card there, `[Ledger](../billing/.context/billing-model.md#ledger).record`, linked from folder, the folder
+        the document is written in; either link tells the graph which class the call means. An operation drawn from the
+        knowledge graph knows the card of each class it calls (``Operation.callee_cards``). A call on a class neither
+        this document nor another describes stays in the code's words, since no heading is written for it."""
+        headed = (oclass for oclass in self.every_class() if isinstance(oclass, MarkdownOoadClass) and oclass.has_own_heading)
+        anchors = {oclass.name: f"#{heading_anchor(oclass.heading([]).card_text())}" for oclass in headed}
+        for oclass in self.every_class():
+            for member in oclass.properties:
+                member.callees = [_linked_call(callee, anchors) for callee in member.callees]
+            for operation in oclass.operations:
+                cards = {callee: _linked_from(folder, card) for callee, card in operation.callee_cards.items() if card is not None}
+                operation.callees = [_linked_call(callee, anchors, cards.get(callee)) for callee in operation.callees]
 
 
     def _written(self) -> str:
@@ -564,3 +597,40 @@ class MarkdownCleanEngineeringModel(CleanEngineeringModel):
         if self._cards is not None:
             return self._cards.render()
         return "\n".join(module.render() for module in self.modules)
+
+
+def calls_without_card(model: CleanEngineeringModel) -> List[str]:
+    """Each call an operation of model, drawn from the knowledge graph, makes on a class the graph joined it to that no
+    model document describes and model does not hold, as `Cart.add -> Audit.note`: a model document written from model
+    writes those calls in the code's words, since no heading is written for their classes."""
+    held = {oclass.name for oclass in model.every_class()}
+    return [
+        f"{oclass.name}.{operation.name} -> {callee}"
+        for oclass in model.every_class()
+        for operation in oclass.operations
+        for callee, card in operation.callee_cards.items()
+        if card is None and _CALL_ON_CLASS.match(callee) and _CALL_ON_CLASS.match(callee).group("owner") not in held
+    ]
+
+
+def _linked_from(folder: Optional[Path], card: "LinkTarget") -> str:
+    """The link to card, a class card's heading in a model document, from folder; the document's whole path when no
+    folder is known or it sits on another drive."""
+    path = card.path.as_posix()
+    if folder is not None:
+        try:
+            path = Path(os.path.relpath(card.path, folder)).as_posix()
+        except ValueError:  # another drive on Windows
+            pass
+    return f"{path}#{card.anchor}"
+
+
+def _linked_call(callee: str, anchors: dict[str, str], card: Optional[str] = None) -> str:
+    """callee as a link to the heading of the class it is made on: the one anchors, each heading of this document by its
+    class's name, holds for that class, else card, the heading of its card in another model document; callee as
+    written when neither is known."""
+    call = _CALL_ON_CLASS.match(callee)
+    if call is None:
+        return callee
+    target = anchors.get(call.group("owner")) or card
+    return f"[{call.group('owner')}]({target}).{call.group('rest')}" if target else callee

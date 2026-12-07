@@ -6,7 +6,7 @@ A *DesignCanvas* is the pages, boards, and artboard files of one Claude Design c
 - **Seam (terms):** DesignCanvas; `artboard(...)`, `box(...)`, `stem(...)`, `thumbnail(...)`, `text_on_canvas(text)` (`canvas.py`); the look `LOOK`, `FONTS`, `BACKGROUND` (`look.py`)
 - **Dependencies (one-way):** harness/installation
 
-## DesignCanvas
+## DesignCanvas <!-- id:cl-tvdr9l -->
 
 The pages, boards and artboard files of one Claude Design canvas, and the files its project folder already holds, so a practice never reads the canvas project itself. Drawn again over a canvas.json people arranged, it keeps each board where they moved it and the boards, pages, notes and design systems they added.
 

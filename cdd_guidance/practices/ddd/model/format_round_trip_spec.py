@@ -46,7 +46,7 @@ LineItem
 ### event_map:
 
 ```
-- CartCheckedOut: emitted by Cart; consumed by Inventory
+- CartCheckedOut: emitted by [Cart](#cart); consumed by Inventory
 ```
 """
 

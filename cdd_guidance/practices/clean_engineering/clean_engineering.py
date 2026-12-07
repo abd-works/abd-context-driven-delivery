@@ -20,7 +20,7 @@ from harness.guidance.guidance import PracticeGuidance
 
 
 @agent_toolset
-class CleanEngineering(PracticeGuidance):
+class CleanEngineering(PracticeGuidance):  # id:cl-qffshj
     """# Instructions"""
 
     # Its section of a sketch is the one its sketch format reads, held as that one lens.

@@ -34,10 +34,10 @@ The *Cart* is the books a customer means to buy, while they are still choosing t
 	-> Book.is_in_stock
 	// a book out of stock is refused
 + total(): int
-	-> CartLine.subtotal
+	-> [CartLine](#cartline-value-object).subtotal
 + check_out(payment: Payment): Order
-	-> Payment.authorise
-	-> Order.place
+	-> [Payment](#payment-entity).authorise
+	-> [Order](#order-aggregate-root).place
 	// an empty cart is refused
 
 ### **CartLine** <<Value Object>>
@@ -72,7 +72,7 @@ The *Order* is what a customer bought: the lines their Cart held and the Payment
 	-> Book.reserve
 	// an order whose payment is not authorised is refused
 + total(): int
-	-> CartLine.subtotal
+	-> [CartLine](#cartline-value-object).subtotal
 
 ### **Payment** <<Entity>>
 

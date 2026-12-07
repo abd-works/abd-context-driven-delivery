@@ -22,7 +22,7 @@ if TYPE_CHECKING:
 _logger = logging.getLogger(__name__)
 
 
-class InstallPlace:
+class InstallPlace:  # id:cl-2r0gjz
     """Where one install writes: the IDE folder with its layout (*InstallTarget*), the record of every file the install
     wrote there (*InstallRecord*), and the repository being installed, which names the folders its guidance is kept in
     (none for an install made for no repository). Every channel of one install writes through one place."""
@@ -86,7 +86,7 @@ class InstallPlace:
         return folder
 
 
-class Installation(InstallPlace):
+class Installation(InstallPlace):  # id:cl-u8nt9h
     """Writes one channel's files into one IDE folder: ``install(tool)`` writes what tool publishes there; a subclass
     names its ``destination``, the *DestinationKind* that is its channel, and defines ``write``."""
 
@@ -99,7 +99,7 @@ class Installation(InstallPlace):
         raise NotImplementedError
 
 
-class SkippedTool(Exception):
+class SkippedTool(Exception):  # id:cl-zjs3fw
     """One published tool, handler, or toolset a server skipped so it could serve the rest: its toolset could not be
     loaded, its name or arguments were wrong, or it raised while answering."""
 
@@ -110,7 +110,7 @@ class SkippedTool(Exception):
         self.cause = cause
 
 
-class SkippedTools:
+class SkippedTools:  # id:cl-kh5qbx
     """What one server skipped while it stood up or answered, so it kept serving the rest: the cdd server's tools, the
     hook server's handlers. A diagnosis reports them, and the notice names them for whoever started the server."""
 
@@ -148,7 +148,7 @@ class SkippedTools:
             print(self.notice, file=sys.stderr)
 
 
-class StandUp:
+class StandUp:  # id:cl-o16wj2
     """What a channel's server answered when an install stood it up over what was installed: the tools it serves, and
     the tools it skipped so it could serve the rest."""
 
@@ -162,7 +162,7 @@ class StandUp:
         return self.skipped.notice
 
 
-class ChannelServer:
+class ChannelServer:  # id:cl-9m2dpn
     """The server a channel's installed files point the IDE at, as an install handles it: stood up in the install's
     process over what was installed, to check it loads (`stand_up`), then started (`ensure_running`). The cdd server is
     one; the hook channel has none, since the hook command starts the hook daemon on the first event."""
@@ -183,7 +183,7 @@ class ChannelServer:
         return False
 
 
-class RegisteredChannel(Installation):
+class RegisteredChannel(Installation):  # id:cl-ivr4nw
     """A channel a module registers with the Installer, beside the file channels: the MCP channel and the hook channel.
     harness/mcp and harness/hooks each define one and register it with ``SERVER_CHANNELS.register`` when they are
     imported, so the Installer runs every registered channel without importing them. A channel whose files point the IDE

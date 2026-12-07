@@ -6,7 +6,7 @@ The CDD web apps a person opens beside the chat: each module that owns an app ma
 - **Seam (terms):** App, Apps (`APPS`), AppPackage, AppPage, AppServer, NodeScript, Npm, AppSources, PortProbe, AppStatus, AppNotStarted, AppNotRegistered, PackageNotInstalled; the MCP operations `app.open` and `app.install`
 - **Dependencies (one-way):** harness/agent_tools, harness/installation, harness/mcp, harness/process
 
-## App
+## App <!-- id:cl-uo28u3 -->
 
 One CDD web app a person opens beside the chat (Kanban, Graph, Story UI), and the one registry of them. The module that owns each app makes it once and registers it: the Graph app in harness/graph, from `GRAPH_APP_PORTS`; the CDD Kanban and the Story UI editor in space/kanban; the Files app in harness/files_app.
 
@@ -29,7 +29,7 @@ One CDD web app a person opens beside the chat (Kanban, Graph, Story UI), and th
 ---<<aggregation>>--> AppServer
 ---<<annotated with>>--> LanguageAdapter
 
-## AppServer
+## AppServer <!-- id:cl-67xrip -->
 
 The server an app answers from, which the chat that opens the app starts and its end stops: the folder it runs in, the command that starts it (node on its script, through tsx for TypeScript), and the ports it tries in turn.
 
@@ -39,7 +39,7 @@ The server an app answers from, which the chat that opens the app starts and its
 + command: list[str]
 + port: int | None
 
-## AppPackage
+## AppPackage <!-- id:cl-6nqk1j -->
 
 The npm package an app installs from, which installs itself: its folder, `package.json`, the sources its install reads, and npm. It keeps the fingerprint of what each install read beside what that install wrote, so an install with nothing changed takes no npm.
 

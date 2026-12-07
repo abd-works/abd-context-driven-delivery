@@ -6,7 +6,7 @@
 - **Seam (terms):** Git, RepoConnectError
 - **Dependencies (one-way):** *(none)*
 
-## Git
+## Git <!-- id:cl-xhbny5 -->
 
 The git command line, run in one folder.
 
@@ -21,14 +21,14 @@ The git command line, run in one folder.
 + succeeds(*args: str): bool
 ---<<raises>>--> RepoConnectError
 
-## RepoConnectError : RuntimeError
+## RepoConnectError : RuntimeError <!-- id:cl-tx3655 -->
 
 Raised when git cannot be run, or a git command fails, in a clone.
 
 ------
 ----
 
-## Checkout
+## Checkout <!-- id:cl-w5okoe -->
 
 One checkout of a repository, known by its top folder: whether it is the main clone or a linked worktree, the branch it has out, and the facts its git holds. The framework (harness/mcp, harness/process, harness/agent_tools) and space/repo's *Repo* each ask one, so git's facts have one reader on both sides of the boundary.
 
@@ -47,7 +47,7 @@ One checkout of a repository, known by its top folder: whether it is the main cl
 + holding(folder: Path | str): Checkout
 	// the nearest folder at or above folder that git marks as a checkout's top, else folder itself
 
-## GitFacts
+## GitFacts <!-- id:cl-eeflbd -->
 
 << interface >> What a checkout's git holds, each answered as git itself answers it.
 
@@ -64,7 +64,7 @@ One checkout of a repository, known by its top folder: whether it is the main cl
 + is_merging(): bool
 	// a merge going on in this checkout, found in a linked worktree's own git folder as in the main clone's .git
 
-## GitFolder : GitFacts
+## GitFolder : GitFacts <!-- id:cl-eb59ss -->
 
 A checkout's facts read from the files of its .git, so a lookup asked many times in one board read starts no git.
 
@@ -76,7 +76,7 @@ A checkout's facts read from the files of its .git, so a lookup asked many times
 + main_checkout(): Path
 + commit_of(ref: str): str
 
-## AskedOfGit : GitFacts
+## AskedOfGit : GitFacts <!-- id:cl-xfyfg1 -->
 
 A checkout's facts asked of the git command line, for refs only git reads, such as a reftable.
 
@@ -85,7 +85,7 @@ A checkout's facts asked of the git command line, for refs only git reads, such 
 ----
 ---<<runs>>--> Git
 
-## NoGitFacts : GitFacts
+## NoGitFacts : GitFacts <!-- id:cl-ubp5rq -->
 
 The facts of a folder that is no clone: nothing, never asking git, which would fail or find a repository above it.
 

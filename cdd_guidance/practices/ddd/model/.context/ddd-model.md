@@ -18,7 +18,7 @@ bounded_context_map = MarkdownBoundedContextMap().parse(text)
 
 *Module*, *OoadClass*, *Property*, *Operation*, and *CleanEngineeringModel* belong to Clean Engineering; this model only extends or uses them.
 
-## BoundedContextMap
+## BoundedContextMap <!-- id:cl-tus6rl -->
 
 + BoundedContextMap()
 	// empty until parse
@@ -43,7 +43,7 @@ bounded_context_map = MarkdownBoundedContextMap().parse(text)
 + aggregate_at(path: str): Aggregate
 	// the aggregate a module path names, `Sales | custom/ShoppingCart`
 + wire_events(entries: list[str]): None
-	// each `Event: emitted by Producer; consumed by A, B` entry onto its producer's root
+	// each `Event: emitted by [Producer](#producer); consumed by [A](#a), B` entry onto its producer's root
 + write_classes(model: CleanEngineeringModel, draws_repository_in_root: bool = False): None
 	// one module of model's own format per aggregate, named by its code_place; a drawing draws each repository inside its root's class
 	-> Aggregate.write_classes_into(module, draws_repository_in_root)
@@ -53,7 +53,7 @@ bounded_context_map = MarkdownBoundedContextMap().parse(text)
 	-> Aggregate.take_root_from_classes()
 + append_context(context: BoundedContext): None
 
-## BoundedContext : Module
+## BoundedContext : Module <!-- id:cl-qp726r -->
 
 + BoundedContext(name: str, sequential_order: int, graph: Graph | None = None)
 	// a nested bounded context is a bounded context whose parent is a bounded context
@@ -91,7 +91,7 @@ bounded_context_map = MarkdownBoundedContextMap().parse(text)
 	// the name is the title of .context/bounded-context.md, else the folder's name; its mappings are that file's `Local → Remote` lines
 + mappings: list[ContextMapping]
 
-## Aggregate : Module
+## Aggregate : Module <!-- id:cl-3xv62j -->
 
 + Aggregate(name: str, sequential_order: int, graph: Graph | None = None)
 ------
@@ -151,7 +151,7 @@ bounded_context_map = MarkdownBoundedContextMap().parse(text)
 	// -> take_root(root)
 	// -> root.load_invariant_objects()
 
-## Integration
+## Integration <!-- id:cl-2amp5o -->
 
 + Integration()
 + Integration.from_aggregate(target: Aggregate): Integration
@@ -223,11 +223,12 @@ toolkit folder whose `MarkdownRepository` or `AgentOperation` only ends like a b
 Each aggregate keeps the production classes in its folder that are no building block as its `bare_classes` fact,
 leaving out test code, React screen modules, classes marked as another system's, and classes whose name says they are no
 building block (a tier's `VoucherNode` or `VoucherClient`, a view, routes, an error);
-`every-class-carries-ddd-stereotype` reports them. Each repository accesses the root its name says it keeps, and each
-root associates with every other root its lines name with `// foreign Name`. Each *ContextMapping* a bounded context's
-file lists sits under that context and is linked to the aggregates its sides name.
+`every-class-carries-ddd-stereotype` reports them. Each repository accesses the root its operations return, and each
+root associates with every other root whose file its code links to, `// foreign [Name](../name/name.ts)` or an
+integration's `--> [Name](...)`. Each *ContextMapping* a bounded context's file lists sits under that context and is
+linked to the aggregates its sides link to, a folder or a domain model's heading; a side in plain words links to none.
 
-## ContextMapping : DomainNode
+## ContextMapping : DomainNode <!-- id:cl-eir9ku -->
 
 How one bounded context maps to another: a `Local → Remote` line its `.context/bounded-context.md` lists, on the line it
 sits on. *DddReading* adds each under its context (`mappedTo`) and links it to the aggregates its sides name (`local`,
@@ -240,7 +241,7 @@ sits on. *DddReading* adds each under its context (`mappedTo`) and links it to t
 + aggregate_names: dict[str, str]
 	// the aggregate each side names: the last `·` part
 
-## DomainClass : OoadClass
+## DomainClass : OoadClass <!-- id:cl-dxokjl -->
 
 The base of every DDD class (`building_blocks.py`): a Clean Engineering class that is one of the domain's building
 blocks, made with its name, its order, and its intent, and the card every format writes for it. A class whose
@@ -273,7 +274,7 @@ their order, a repository drawn inside its root's card, and the invariants it li
 + write_into(module: Module, place: list[str]): OoadClass
 	// adds the card to module as that format's own class: its stereotypes, its intent, its members, and place as its module_path
 
-## Entity : DomainClass
+## Entity : DomainClass <!-- id:cl-h7tbuy -->
 
 + Entity(name: str, sequential_order: int, member_lines: list[str] | None = None)
 ------
@@ -287,20 +288,20 @@ their order, a repository drawn inside its root's card, and the invariants it li
 + load_invariant_objects(): None
 	// each member line a document named under the root, once, as one of its invariant objects
 
-## InvariantObject : Property
+## InvariantObject : Property <!-- id:cl-2y0qt0 -->
 
 + InvariantObject(name: str, sequential_order: int)
 ------
 + stereotype: str
 	// invariant
 
-## ValueObject : DomainClass
+## ValueObject : DomainClass <!-- id:cl-lgbofs -->
 
 + ValueObject(name: str, sequential_order: int)
 	// no write operations and no setters: a change makes a new value
 	// it clones as every class does (OoadClass.clone), members and stereotypes included
 
-## Repository : DomainClass
+## Repository : DomainClass <!-- id:cl-n1jscx -->
 
 + Repository(name: str, sequential_order: int)
 ------
@@ -310,13 +311,13 @@ their order, a repository drawn inside its root's card, and the invariants it li
 	// any of create, read, update, delete, and search. Not all of them
 	// a search may appear more than once. Its name is search and what it searches
 
-## DomainService : DomainClass
+## DomainService : DomainClass <!-- id:cl-77529v -->
 
 + DomainService(name: str, sequential_order: int)
 	// no state
 	// an operation here is one no domain object can perform
 
-## DomainEvent : Property
+## DomainEvent : Property <!-- id:cl-p42lyq -->
 
 + DomainEvent(name: str, sequential_order: int)
 ------
@@ -326,11 +327,11 @@ their order, a repository drawn inside its root's card, and the invariants it li
 + subject: Property
 	// the state of the event. A domain event always has one
 
-## Specification : DomainClass
+## Specification : DomainClass <!-- id:cl-pcxa4x -->
 
-## Factory : DomainClass
+## Factory : DomainClass <!-- id:cl-3ivxcw -->
 
-## MarkdownBoundedContextMap : BoundedContextMap
+## MarkdownBoundedContextMap : BoundedContextMap <!-- id:cl-k3q8mn -->
 
 The `markdown` format.
 
@@ -348,7 +349,7 @@ The `markdown` format.
 	// each `## Context | owner` heading in turn; the context reads the lines under it, then the event map is wired
 	-> ContextSection.read
 
-## ContextSection
+## ContextSection <!-- id:cl-41mro8 -->
 
 A context's `## Context | owner` section in markdown (`markdown/nodes.py`): what it is, its `> ` notes, its module, the
 `*Group*` headings that group its aggregates with their notes, and each aggregate's section. It reads into and writes
@@ -361,7 +362,7 @@ from the base *BoundedContext*, so a context read from any format writes as mark
 	-> AggregateSection.read
 + lines(): list[str]
 
-## AggregateSection
+## AggregateSection <!-- id:cl-cqnk6f -->
 
 + AggregateSection(aggregate: Aggregate)
 ----
@@ -372,7 +373,7 @@ from the base *BoundedContext*, so a context read from any format writes as mark
 + lines(): list[str]
 	// what it keeps true, its cards in ordered_cards order or its root line and members, then its arcs and events
 
-## CardSection
+## CardSection <!-- id:cl-eekl0m -->
 
 A building block's `####` card in markdown (`markdown/class_cards.py`).
 
@@ -384,7 +385,7 @@ A building block's `####` card in markdown (`markdown/class_cards.py`).
 	// its members in the class-card notation, then the invariants its **Invariants** lists
 + lines(): list[str]
 
-## AggregateLines
+## AggregateLines <!-- id:cl-8wksv9 -->
 
 An aggregate's own lines, as markdown writes them under its `###` heading and a sketch inside its fence
 (`aggregate_lines.py`): what it keeps true, its root line and members, its arcs under `Integrations:`, and its events.
@@ -398,7 +399,7 @@ An aggregate's own lines, as markdown writes them under its `###` heading and a 
 + integration_lines(): list[str]
 	// the arcs under `Integrations:`, the root's events under `emits events:`, the events it reacts to under `consumes events:`
 
-## SketchDddModel : BoundedContextMap
+## SketchDddModel : BoundedContextMap <!-- id:cl-4yugxz -->
 
 The `sketch` format: the `domain driven design:` section of an integrated sketch.
 
@@ -410,7 +411,7 @@ The `sketch` format: the `domain driven design:` section of an integrated sketch
 + render(canonical: BoundedContextMap | None = None, previous: str | None = None): str
 	-> SketchedContext.lines
 
-## SketchBoundedContext : BoundedContext
+## SketchBoundedContext : BoundedContext <!-- id:cl-47g76d -->
 
 A context read from a sketch (`sketch/sketch_nodes.py`); its aggregate_type is *SketchAggregate*.
 
@@ -420,7 +421,7 @@ A context read from a sketch (`sketch/sketch_nodes.py`); its aggregate_type is *
 	-> SketchAggregate.take_sketch_line
 	-> SketchAggregate.load_sketch
 
-## SketchAggregate : Aggregate
+## SketchAggregate : Aggregate <!-- id:cl-085deh -->
 
 ------
 + sketch_fences: list[tuple[str, list[str]]]
@@ -431,7 +432,7 @@ A context read from a sketch (`sketch/sketch_nodes.py`); its aggregate_type is *
 	-> SketchedCard.read
 	-> AggregateLines.read
 
-## SketchedContext
+## SketchedContext <!-- id:cl-87fmgh -->
 
 A context of any format as a sketch writes it: its heading, notes, module, then each aggregate under its holder.
 
@@ -440,7 +441,7 @@ A context of any format as a sketch writes it: its heading, notes, module, then 
 + lines(): list[str]
 	-> SketchedAggregate.lines
 
-## SketchedAggregate
+## SketchedAggregate <!-- id:cl-cconmx -->
 
 + SketchedAggregate(aggregate: Aggregate)
 ------
@@ -449,7 +450,7 @@ A context of any format as a sketch writes it: its heading, notes, module, then 
 ----
 + lines(): list[str]
 
-## SketchedCard
+## SketchedCard <!-- id:cl-62tq92 -->
 
 A building block in a sketch's entity fence: its members, its operations with their calls, then its invariants.
 
@@ -459,7 +460,7 @@ A building block in a sketch's entity fence: its members, its operations with th
 ----
 + lines(): list[str]
 
-## DrawnBoundedContextMap : BoundedContextMap
+## DrawnBoundedContextMap : BoundedContextMap <!-- id:cl-o4rt2y -->
 
 The map drawn as Clean Engineering modules (`drawn/drawn_map.py`), shared by the draw.io and whiteboard formats. A bounded
 context and an aggregate are modules and the building blocks are classes, so the map is Clean Engineering's drawing,
@@ -486,7 +487,7 @@ card the called class is drawn in, and from the root along each integration.
 	-> MapCell.read_into
 	-> MapCell.read_integrations_into
 
-## MapCell
+## MapCell <!-- id:cl-k32ogx -->
 
 A module on a drawn map that reads itself back into the map. *ContextCell* is a bounded context: a module named by the
 context's `module_path`, whose purpose line is `bounded context`, read back as the context its path names.
@@ -499,7 +500,7 @@ the aggregate its path names, with the root its members show, and each arrow it 
 + read_into(drawn: BoundedContextMap): None
 + read_integrations_into(drawn: BoundedContextMap): None
 
-## DrawIOBoundedContextMap : DrawnBoundedContextMap, DrawIOCleanEngineeringModel
+## DrawIOBoundedContextMap : DrawnBoundedContextMap, DrawIOCleanEngineeringModel <!-- id:cl-qc5b7a -->
 
 The `drawio` format. Its cells are *DrawIOContextCell* (*ContextCell*, *DrawIOModule*) and *DrawIOAggregateCell*
 (*AggregateCell*, *DrawIOModule*); each cell's style names its kind (`kind=boundedContext;`, `kind=aggregate;`), which
@@ -521,7 +522,7 @@ measure it where it stands, and the reader reads each card by the module its sty
 	-> DrawnBoundedContextMap.draw
 	-> DrawIOCleanEngineeringModel.render
 
-## WhiteboardBoundedContextMap : DrawnBoundedContextMap, WhiteboardCleanEngineeringModel
+## WhiteboardBoundedContextMap : DrawnBoundedContextMap, WhiteboardCleanEngineeringModel <!-- id:cl-2gus1o -->
 
 The `whiteboard` format, the same map as a Clean Engineering board: *WhiteboardContextCell* a section (`context.`),
 *WhiteboardAggregateCell* a module nested in it (`aggregate.`).

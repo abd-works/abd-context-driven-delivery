@@ -126,6 +126,22 @@ with description("a TypeScript runnable-story Story Map") as self:
             expect([story.name for story in epic.stories]).to(equal(["Create Account", "Sign In"]))
             expect(epic.epics).to(have_len(0))
 
+    with context("a story whose scenario reads one example and names another only in a comment and a string"):
+        with it("should take only the example its code reads"):
+            content = (
+                "import { scenario, shareStory } from 'tests/story-test';\n"
+                "import { paidOrder, openOrder } from './examples/orders.examples';\n\n"
+                "shareStory('Pay Order', () => {\n"
+                "  scenario('Pay an order', ({ given, then }) => {\n"
+                "    given('an order', () => { seed(paidOrder); });  // not openOrder\n"
+                "    then('it is not openOrder any more', () => {});\n"
+                "  });\n"
+                "});\n"
+            )
+            model = TypeScriptStoryMap("tests").load({"tests/check-out/pay/pay.story.shared.ts": content})
+            scenario = next(story for story in model.descendants.stories()).scenarios[0]
+            expect(list(scenario.examples)).to(equal(["paidOrder"]))
+
     with context("a story whose scenarios repeat inside a forEach outline"):
         with it("should count each templated scenario in the outline"):
             content = (

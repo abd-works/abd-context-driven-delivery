@@ -13,7 +13,7 @@ from harness.installation.files import skill
 from harness.mcp.mcp_annotations import mcp
 
 @agent_toolset
-class Iterate(GuidanceAction):
+class Iterate(GuidanceAction):  # id:cl-jbvdty
     """Iterate formal generate output with scanners - tiny grilled slices only; never dump a whole artifact in one cycle."""
 
     @mcp

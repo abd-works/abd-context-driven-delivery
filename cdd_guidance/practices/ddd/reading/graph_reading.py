@@ -16,7 +16,6 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
 from harness.agent_tools.progress import report_progress
-from harness.annotations.name import Name
 from harness.graph.documents_read import DocumentsRead
 from harness.graph.graph_build import answers_a_chat
 from harness.graph.graph import READ_AT_FIDELITY, Node, PracticeNodes
@@ -30,19 +29,17 @@ from harness.graph.practice_reading import PracticeReading, context_documents
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from harness.markdown.markdown import MarkdownText
 from harness.graph.model_node import schema_sync_paused
-from harness.graph.same_nodes import same_node
 from harness.graph.skipped_folders import skips_folder
 
 from cdd_guidance.practices.clean_engineering.reading.code_read import CODE_FIDELITY, MODEL_FIDELITY
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
-from cdd_guidance.practices.clean_engineering.model import Relationship
 from cdd_guidance.practices.clean_engineering.reading.card_lines import CardLines
 from cdd_guidance.practices.clean_engineering.reading.drawn_documents import DrawingsRead, DrawnDocuments, is_drawing
 from cdd_guidance.practices.source_code import HoldsProjectTestCode
 from cdd_guidance.practices.ddd.model.markdown.nodes import MarkdownBoundedContextMap
 from cdd_guidance.practices.ddd.model.building_blocks import DomainEvent
-from cdd_guidance.practices.ddd.model.nodes import TARGET_SEGMENT, Aggregate, AggregateLink, BoundedContext, ContextMapping, Integration
-from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, KIND_OF_STEREOTYPE, TacticalClass, calls_a_repository, kind_named_by, repository_calls_in, marks_another_system, named_as_no_building_block, root_kept_by
+from cdd_guidance.practices.ddd.model.nodes import Aggregate, AggregateLink, BoundedContext, ContextMapping, Integration
+from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, KIND_OF_STEREOTYPE, TacticalClass, calls_a_repository, kind_named_by, repository_calls_in, marks_another_system, named_as_no_building_block
 
 if TYPE_CHECKING:
     from harness.graph.edge import Edge
@@ -52,7 +49,11 @@ if TYPE_CHECKING:
 
 # DDD's code fidelity, which a building block whose class has a body is read at.
 TACTICS_FIDELITY = "tactics"
-_FOREIGN_KEY = re.compile(r"//\s*foreign\s+(\w+)")
+# A link a root's code writes to the file of another root it holds a reference to: after a `// foreign` comment, or as
+# the target of an integration its doc comment keeps (`---<<Customer/Supplier>>--> [Book](../book/book.py)`).
+_LINKED_ROOT = re.compile(r"(?:-->|//\s*foreign)\s*\[[^\]]*\]\(\s*([^)\s#]+)[^)]*\)")
+# A markdown link to a heading or a folder: its words, the path it names, and the anchor of the heading there.
+_LINK = re.compile(r"\[(?P<words>[^\]]*)\]\(\s*(?P<path>[^)\s#]*)(?:#(?P<anchor>[^)\s]+))?\s*\)")
 _DERIVE_PREFIX = re.compile(r"^derive\w*", re.IGNORECASE)
 _ONLY_DELEGATES = re.compile(r"return\s+\w+\.\w+\s*\(")
 _LOAD_NAMES = frozenset({"load", "get", "find", "fetch"})
@@ -78,13 +79,9 @@ CONTEXT_MAP_NAMES = ("bounded-context-map", "bounded_context_map")
 # The fact a bounded context keeps of the bounded-context map that heads it again, when another document, such as a
 # domain model, heads it first: the map's path, so the graph places the map at the context's fidelity.
 CONTEXT_MAP_FACT = "mapped_in"
-# What a doc comment or a comment line opens with in Python or TypeScript, before the words it writes.
-_COMMENT_MARKS = "*#/ \t"
 _CONTEXT_FOLDER = ".context"
-# The parts a mapping's side writes when it names the context before the aggregate: `Catalogue · Book`.
-_PLACED_SIDE_PARTS = 2
-# A run of the characters a class name is spelled with: a member's type names a class when its name is one whole run.
-_TYPE_WORD = re.compile(r"[A-Za-z0-9_]+")
+# A name a card's type writes, as an identifier is spelled: each is the class of that name its own document declares.
+_TYPE_NAME = re.compile(r"[A-Za-z_$][\w$]*")
 
 
 class BuildingBlock(Node):
@@ -235,7 +232,7 @@ class DddNodeTypes(PracticeNodeTypes):
     }
 
 
-class DddReading(HoldsProjectTestCode, PracticeReading):
+class DddReading(HoldsProjectTestCode, PracticeReading):  # id:cl-wsawf5
     """How DDD takes part in the graph: it reads, after the Clean Engineering practice it extends, the bounded contexts
     its folders mark, the aggregates its folders hold, a building block for each class Clean Engineering read from
     code, and the aggregates its domain model documents describe; and it checks its own graph rules with Clean
@@ -528,14 +525,11 @@ class _ContextFolders:
 class _LinkedAggregates:
     """The aggregates each bounded context's own file names as links to their headings in a domain model. A link says
     which aggregate the context means by the heading it opens, so a context that writes links holds exactly the
-    aggregates its links open, and a name its mappings write means the aggregate the link of that name opens. A
-    context that names its aggregates in plain words writes none, and is read by name."""
+    aggregates its links open."""
 
     def __init__(self) -> None:
         # Each link with the context that writes it and the document it opens, named from the practice's root.
         self._written: list[tuple[Node, AggregateLink, str]] = []
-        # The aggregate each link opens, by the context that writes it and the words the link shows.
-        self._opened: dict[tuple[str, str], Node] = {}
 
     def add(self, context: Node, file: str, links: list[AggregateLink]) -> None:
         """Hold the links the context's file, at file from the practice's root, writes."""
@@ -550,14 +544,6 @@ class _LinkedAggregates:
         link does."""
         found = ((context, link) for context, link, opened in self._written if opened == document.relative and document.line_anchored(link.anchor) == start)
         return next(found, None)
-
-    def hold(self, context: Node, link: AggregateLink, aggregate: Node) -> None:
-        """Hold the aggregate read at the heading the context's link opens, under the words the link shows."""
-        self._opened[(context.node_id, Name(link.name).snake)] = aggregate
-
-    def aggregate_named(self, context: Node, name: str) -> Node | None:
-        """The aggregate the context means by name: the one its link showing that name opens; none without such a link."""
-        return self._opened.get((context.node_id, Name(name).snake))
 
 
 class _WorkingCopyRead:
@@ -740,55 +726,57 @@ class _WorkingCopyRead:
 
     def _link_blocks(self) -> None:
         """Link the building blocks DDD holds, those read now and those it built before: each repository accesses the
-        root its name says it keeps, and each entity root associates with every other root it holds a reference to,
-        which it names with a ``// foreign Name`` comment or reaches by an integration its doc comment keeps. All read
-        only a block's name, its file and its lines, which a block read back from a saved graph holds too, so a
-        refreshed root is linked again to the blocks no file in the refresh holds. Of several blocks with one name,
-        such as a root written in two languages, a block is linked to the one nearest it."""
-        blocks = _NamedBlocks([node for node in self._in_graph.nodes() if node.type in BLOCK_KINDS])
-        for block in blocks.every:
-            self._link_kept_root(block, blocks)
-            self._link_foreign_roots(block, blocks)
+        root its operations return, as the type each return names resolves in its own file or document; and each entity
+        root associates with every other root whose file its code links to, after a ``// foreign`` comment or as the
+        target of an integration its doc comment keeps. Each reads only edges and a block's own lines, which a block
+        read back from a saved graph holds too, so a refreshed root is linked again to the blocks no file in the
+        refresh holds. A block is never linked by its name."""
+        blocks = [node for node in self._in_graph.nodes() if node.type in BLOCK_KINDS]
+        by_class: dict[str, Node] = {}
+        roots_by_file: dict[str, list[Node]] = {}
+        for block in blocks:
+            for edge in self._graph.edges.from_parent("isA", block):
+                by_class.setdefault(edge.child.node_id, block)
+            if block.type == "EntityRoot":
+                roots_by_file.setdefault(block.source.file, []).append(block)
+        for block in blocks:
+            if block.type == "Repository":
+                self._link_kept_root(block, by_class)
+            if block.type == "EntityRoot":
+                self._link_foreign_roots(block, roots_by_file)
 
-    def _link_kept_root(self, block: Node, blocks: "_NamedBlocks") -> None:
-        root = blocks.nearest(block, root_kept_by(block.name) or "") if block.type == "Repository" else None
-        if root is not None:
-            self._graph.edges.relate("accesses", block, root)
+    def _link_kept_root(self, block: Node, by_class: dict[str, Node]) -> None:
+        """The repository accesses each root an operation of it returns: through the class it is, whose operations
+        Clean Engineering joined to the classes they return (``returns``), or, for one a document describes, through
+        the blocks its own operations return (``returnType``)."""
+        classes = [edge.child for edge in self._graph.edges.from_parent("isA", block)]
+        operations = [edge.child for holder in [block, *classes] for edge in self._graph.edges.from_parent("owns", holder) if edge.child.type == "Operation"]
+        for operation in operations:
+            for kind in ("returns", "returnType"):
+                for edge in self._graph.edges.from_parent(kind, operation):
+                    root = edge.child if edge.child.type == "EntityRoot" else by_class.get(edge.child.node_id)
+                    if root is not None and root.type == "EntityRoot":
+                        self._graph.edges.relate("accesses", block, root)
 
-    def _link_foreign_roots(self, block: Node, blocks: "_NamedBlocks") -> None:
-        if block.type != "EntityRoot":
-            return
-        reached = [(other, "") for other in _FOREIGN_KEY.findall(block.source.text)] + self._integrations_kept_by(block)
-        for other, aggregate in reached:
-            root = blocks.nearest(block, other, aggregate)
-            if root is not None and root is not block:
-                self._graph.edges.relate("associates", block, root)
-
-    def _integrations_kept_by(self, block: Node) -> list[tuple[str, str]]:
-        """Each integration the doc comment of a root's class keeps as a dependency with its target's parts under it
-        (`---<<Customer/Supplier>>--> Book`, then `aggregate: Book`): the class it reaches, and the aggregate that
-        holds that class. A block read now asks its class; a block read back from a saved graph holds only its lines,
-        which write the same dependency."""
-        if isinstance(block, BuildingBlock):
-            dependencies = list(block.ooad_class.dependencies)
-        else:
-            lines = [line.strip().lstrip(_COMMENT_MARKS).rstrip('"').strip() for line in block.source.text.splitlines()]
-            dependencies = Relationship.read_lines(lines)
-        kept = [item for item in dependencies if any(item.details.get(part) for part in Integration.PARTS)]
-        return [(item.details.get("entity") or item.target, item.details.get("aggregate", "")) for item in kept]
+    def _link_foreign_roots(self, block: Node, roots_by_file: dict[str, list[Node]]) -> None:
+        """The root associates with each root declared in a file its code links to, the link's path taken from the
+        root's own folder: in its lines, or in the doc comment its class keeps (``intent``), which a TypeScript class
+        writes above its first line."""
+        written = (block.source.text or "") + "\n" + (block.ooad_class.intent if isinstance(block, BuildingBlock) else "")
+        for path in _LINKED_ROOT.findall(written):
+            linked = posixpath.normpath(posixpath.join(folder_of(block.source.file), path))
+            for root in roots_by_file.get(linked, []):
+                if root is not block:
+                    self._graph.edges.relate("associates", block, root)
 
     def _map_contexts(self, marked: list[tuple[str, BoundedContext, str]]) -> None:
         """Each context mapping a bounded context's file lists, under that context, and linked to the aggregates its two
-        sides name. A refresh reads every context's file again, so the mappings of a graph opened from its save are the
-        ones its files list now."""
-        aggregates: dict[str, Node] = {}
-        every = self._in_graph.nodes("Aggregate")
-        for aggregate in sorted(every, key=lambda node: node.source.file.endswith(".md")):
-            aggregates.setdefault(Name(aggregate.name).snake, aggregate)
+        sides link to. A refresh reads every context's file again, so the mappings of a graph opened from its save are
+        the ones its files list now."""
         for rel, context, markdown in marked:
             for mapping in context.mappings:
                 node = self._mapping_node(mapping, self._contexts.at(rel), markdown)
-                self._link_sides(node, mapping, self._contexts.at(rel), aggregates)
+                self._link_sides(node, mapping, markdown)
 
     def _mapping_node(self, mapping: ContextMapping, context: Node, markdown: str) -> Node:
         """The mapping on the graph, under its context, at the line of the context's file that lists it."""
@@ -797,24 +785,26 @@ class _WorkingCopyRead:
         self._graph.edges.link("mappedTo", context, node)
         return node
 
-    def _link_sides(self, node: Node, mapping: ContextMapping, context: Node, aggregates: dict[str, Node]) -> None:
-        """Each side to the aggregate it names. Where the context a side speaks of links its aggregates, the side means
-        the aggregate the link of that name opens. Else it means the aggregate of that name, whichever case the side
-        and the aggregate's folder spell it in: a map writes `Cart` and the folder that holds the aggregate is `cart`,
-        and a folder's aggregate comes before one a document describes."""
-        for side, name in mapping.aggregate_names.items():
-            spoken_of = self._context_a_side_names(getattr(mapping, side)) or context
-            aggregate = self._links.aggregate_named(spoken_of, name) or aggregates.get(Name(name).snake)
+    def _link_sides(self, node: Node, mapping: ContextMapping, markdown: str) -> None:
+        """Each side to the aggregate its link names, the link's path taken from the context's file: the folder that
+        holds the aggregate (`[Cart](../cart)`), or the heading that describes it in a domain model
+        (`[Book](../domain-model.md#book)`). A side written in plain words links to no aggregate."""
+        for side in ("local", "remote"):
+            written = _LINK.search(getattr(mapping, side))
+            aggregate = self._linked_aggregate(markdown, written) if written is not None else None
             if aggregate is not None:
                 self._graph.edges.relate(side, node, aggregate)
 
-    def _context_a_side_names(self, written: str) -> Node | None:
-        """The bounded context a mapping's side names before its aggregate (`Catalogue · Book`); none for a side that
-        names its aggregate alone, which speaks of the context that lists the mapping."""
-        parts = [part.strip() for part in TARGET_SEGMENT.split(written)]
-        if len(parts) < _PLACED_SIDE_PARTS:
-            return None
-        return next((node for node in self._in_graph.nodes("BoundedContext") if node.name == parts[-_PLACED_SIDE_PARTS]), None)
+    def _linked_aggregate(self, markdown: str, link: re.Match) -> Node | None:
+        """The aggregate link names from the file at markdown: the one at the heading of its anchor in the document it
+        names, else the one the folder it names holds."""
+        target = posixpath.normpath(posixpath.join(folder_of(markdown), link.group("path"))) if link.group("path") else markdown
+        aggregates = self._in_graph.nodes("Aggregate")
+        if not link.group("anchor"):
+            return next((node for node in aggregates if node.source.file == target), None)
+        document = self._reading.domain_documents.of(target)
+        line = document.line_anchored(link.group("anchor")) if document is not None else None
+        return next((node for node in aggregates if line is not None and any((place.file, place.line) == (target, line) for place in node.places.values())), None)
 
     def _from_root(self, path: Path) -> str:
         """path as a path from the practice's root, with forward slashes."""
@@ -846,28 +836,6 @@ class _AggregateBlocks:
         self._reading.graph.edges.link("root" if kind == "EntityRoot" else "owns", aggregate, added)
         self._reading.graph.edges.relate("belongsTo", added, aggregate)
         return added
-
-
-class _NamedBlocks:
-    """Building blocks by name, several to a name when two aggregates or two languages each declare a class of it."""
-
-    def __init__(self, blocks: list[Node]) -> None:
-        self.every = blocks
-        self._named: dict[str, list[Node]] = {}
-        for block in blocks:
-            self._named.setdefault(block.name, []).append(block)
-
-    def nearest(self, block: Node, name: str, aggregate: str = "") -> Node | None:
-        """The block called name nearest block: in the folder aggregate names when one is given and some block is
-        there, then in block's own file, else written in its language, else in its folder; none when no block is
-        called name."""
-        named = self._named.get(name, [])
-        placed = [other for other in named if aggregate and Name(Path(folder_of(other.source.file)).name).snake == Name(aggregate).snake]
-        return min(placed or named, key=lambda other: self._distance(block, other), default=None)
-
-    def _distance(self, block: Node, other: Node) -> tuple[bool, bool, bool]:
-        file, other_file = block.source.file, other.source.file
-        return (other_file != file, Path(other_file).suffix != Path(file).suffix, folder_of(other_file) != folder_of(file))
 
 
 class DomainDocuments:
@@ -961,25 +929,35 @@ class _DescribedDomain:
         self._documents = documents
         self._links = links
         self._blocks = _AggregateBlocks(reading)
-        # Each aggregate described, by its context's name and its own, and the root block a domain model draws for it.
-        self._aggregates: dict[tuple[str, str], Node] = {}
-        self._roots: dict[tuple[str, str], Node] = {}
-        # Each building block described, with its aggregate's name and the class names its card relates it to.
-        self._described: list[tuple[Node, str, set[str]]] = []
+        # Each aggregate described, by its key (``_HeadingKeys``), and the root block a domain model draws for it.
+        self._aggregates: dict[tuple[str, ...], Node] = {}
+        self._roots: dict[tuple[str, ...], Node] = {}
+        # The key each aggregate heading is held by, by the heading's model object.
+        self._keys = _HeadingKeys()
+        # The bounded context node each context heading of a document is, by the heading's model object.
+        self._context_nodes: dict[int, Node] = {}
+        # Each building block described, by the document that describes it, with the card it was read from.
+        self._described: dict[str, list[tuple[Node, OoadClass]]] = {}
+        # Each member a card types, by the document: the member's node, the edge its type gives it, and the type written.
+        self._typed: dict[str, list[tuple[Node, str, str]]] = {}
 
     def read_contexts(self) -> bool:
-        """Hold each bounded context the documents head, once, at the first heading that names it, and known by the
-        folder its name spells, so code in that folder sits under it; whether the documents head any. A later document
-        that heads it again, such as the bounded-context map after a domain model, is a file the context is written in
-        too, kept as a fact of the context (``CONTEXT_MAP_FACT``), so the graph places that map at the context's
-        fidelity."""
-        seen: dict[str, Node] = {}
+        """Hold each bounded context the documents head, once, at the first heading of it, and known by the folder its
+        module line names, so code in that folder sits under it; whether the documents head any. Two headings are one
+        context when they carry one identity; a heading that carries none is a context of its own, since a name alike
+        is no link. A later document that heads a context again, such as the bounded-context map after a domain model,
+        is a file the context is written in too, kept as a fact of the context (``CONTEXT_MAP_FACT``), so the graph
+        places that map at the context's fidelity."""
+        seen: dict[tuple[str, ...], Node] = {}
+        keys = _HeadingKeys()
         for document in self._documents:
             for described in document.map.every_context:
-                if described.name in seen:
-                    self._map_heads_again(seen[described.name], document)
+                key = keys.hold(document, described, described.name)
+                if key in seen:
+                    self._map_heads_again(seen[key], document)
                 else:
-                    seen[described.name] = self._read_context(document, described)
+                    seen[key] = self._read_context(document, described)
+                self._context_nodes[id(described)] = seen[key]
         return bool(seen)
 
     def _map_heads_again(self, context: Node, document: _DomainDocument) -> None:
@@ -995,7 +973,9 @@ class _DescribedDomain:
         location = Location(document.relative, *document.context_lines(described.name))
         node = self._in_graph.add(context, f"ddd:BoundedContext:{document.relative}:{described.name}", location)
         self._edges.link("owns", self._in_graph.root, node)
-        self._contexts.add(Name(described.name).snake, node)
+        if described.module_name:
+            module = posixpath.normpath(posixpath.join(folder_of(folder_of(document.relative)), described.module_name.strip("/")))
+            self._contexts.add(module, node)
         return node
 
     def read(self) -> None:
@@ -1003,7 +983,7 @@ class _DescribedDomain:
         between what they describe."""
         for document in self._documents:
             for described in document.map.every_aggregate:
-                key = (described.parent.name, described.name)
+                key = self._keys.hold(document, described, described.parent.name, described.name)
                 if key not in self._aggregates:
                     self._aggregates[key] = self._read_aggregate(document, described)
         self._relate_blocks()
@@ -1011,12 +991,13 @@ class _DescribedDomain:
             self._read_integrations(document)
             self._read_events(document)
 
-    def _context_of(self, document: _DomainDocument, name: str) -> Node:
-        """The bounded context an aggregate no context's file links sits under: the one called name, unless its file
-        links its aggregates, which then leaves this one out; else the one around the folder the document describes,
-        else the root."""
-        named = next((node for node in self._in_graph.nodes("BoundedContext") if node.name == name and not self._links.written_by(node)), None)
-        return named or self._contexts.around(folder_of(folder_of(document.relative))) or self._in_graph.root
+    def _context_of(self, document: _DomainDocument, described: Aggregate) -> Node:
+        """The bounded context an aggregate no context's file links sits under: the one whose heading the aggregate's
+        section sits under in its document, unless that context's file links its aggregates, which then leaves this one
+        out; else the one around the folder the document describes, else the root."""
+        heading = self._context_nodes.get(id(described.parent))
+        under = heading if heading is not None and not self._links.written_by(heading) else None
+        return under or self._contexts.around(folder_of(folder_of(document.relative))) or self._in_graph.root
 
     def _read_aggregate(self, document: _DomainDocument, described: Aggregate) -> Node:
         """The aggregate at the document's section for it: the aggregate the folder of that name under the folder the
@@ -1025,38 +1006,36 @@ class _DescribedDomain:
         for each class the document draws in it."""
         start, end = document.aggregate_lines(described.name)
         linked = self._links.opening(document, start)
-        node = self._held_aggregate(document, described.name)
+        node = self._held_aggregate(described)
         if node is not None:
             node.written_at(Location(document.relative, start, end))
         else:
-            context = linked[0] if linked is not None else self._context_of(document, described.parent.name)
+            context = linked[0] if linked is not None else self._context_of(document, described)
             aggregate = Aggregate(described.name, 1)
             aggregate.identity = described.identity
             node = self._in_graph.add(aggregate, f"ddd:Aggregate:{document.relative}:{described.name}", Location(document.relative, start, end))
             self._edges.link("owns", context, node)
             self._edges.relate("belongsTo", node, context)
-        if linked is not None:
-            self._links.hold(*linked, node)
         names = [oclass.name for oclass in described.classes]
         for oclass in described.classes:
             tactical = TacticalClass(oclass)
             kind = tactical.inferred_kind(names)
             if kind is not None:
-                self._read_block(document, node, tactical, kind, (described.parent.name, described.name))
+                self._read_block(document, node, tactical, kind, self._keys.of(described))
         return node
 
-    def _held_aggregate(self, document: _DomainDocument, name: str) -> Node | None:
-        """The aggregate a folder holds that the document's section called name describes: the one folder under the
-        folder the document describes whose name spells name; none when no folder, or more than one, does."""
-        described = folder_of(folder_of(document.relative))
-        found = [
-            node for node in self._in_graph.nodes("Aggregate")
-            if Name(node.name).snake == Name(name).snake and (self._reading.root / node.source.file).is_dir()
-            and (described == "." or node.source.file == described or node.source.file.startswith(f"{described}/"))
-        ]
-        return found[0] if len(found) == 1 else None
+    def _held_aggregate(self, described: Aggregate) -> Node | None:
+        """The aggregate a folder holds that the document's section describes: the folder's aggregate that holds a
+        building block the code declares carrying the identity a card of the section carries; none when no card
+        carries an identity the code carries."""
+        for card in described.classes:
+            for block in self._in_graph.nodes_with_identity(card.identity) if card.identity else []:
+                aggregate = self._edges.direct_parent(block) if block.type in BLOCK_KINDS and not block.has_fact(DESCRIBED_FACT) else None
+                if aggregate is not None and aggregate.type == "Aggregate" and (self._reading.root / aggregate.source.file).is_dir():
+                    return aggregate
+        return None
 
-    def _read_block(self, document: _DomainDocument, aggregate: Node, tactical: TacticalClass, kind: str, key: tuple[str, str]) -> None:
+    def _read_block(self, document: _DomainDocument, aggregate: Node, tactical: TacticalClass, kind: str, key: tuple[str, ...]) -> None:
         oclass = tactical.oclass
         document.cards.place(oclass)
         start = aggregate.source.start_line
@@ -1068,28 +1047,32 @@ class _DescribedDomain:
             block = self._blocks.add(aggregate, tactical, kind, location)
             block.set_fact(DESCRIBED_FACT, True)
         self._read_members(document, block, oclass)
-        self._described.append((block, key[1], self._named_in_card(oclass)))
+        self._described.setdefault(document.relative, []).append((block, oclass))
         if kind == "EntityRoot":
             self._roots[key] = block
 
     def _declared_block(self, aggregate: Node, card: OoadClass) -> Node | None:
         """The building block the code declares in aggregate that card, the document's card, describes: the one
-        carrying the card's identity, whatever each names the class, else, when either carries none, the one of its
-        name (``same_node``); none when the code declares neither."""
+        carrying the card's identity, whatever each names the class; none when the card carries none or the code
+        declares no block carrying it."""
+        if not card.identity:
+            return None
         found = (edge.child for kind in ("root", "owns") for edge in self._edges.from_parent(kind, aggregate))
-        return next((block for block in found if block.type in BLOCK_KINDS and same_node(block, card) and not block.has_fact(DESCRIBED_FACT)), None)
+        return next((block for block in found if block.type in BLOCK_KINDS and block.identity == card.identity and not block.has_fact(DESCRIBED_FACT)), None)
 
     def _read_members(self, document: _DomainDocument, block: Node, oclass: OoadClass) -> None:
         """Each property the card declares, then each domain operation, under its block at the line that declares it, so
         a view that shows the class's card, such as the story explorer's class box, reads its members from the graph, and
         a scenario's realization that names an operation links its step to it, as a story test's step links to the code
-        it calls."""
-        for prop in oclass.properties:
+        it calls. An event the event map puts on the root's card is read by ``_read_events``, under the aggregate that
+        emits it, not as a property."""
+        for prop in (item for item in oclass.properties if not isinstance(item, DomainEvent)):
             prop.keep_owner()
             line = prop.line or block.source.start_line
             node = self._in_graph.add(prop, f"ddd:Property:{document.relative}:{prop.name}:{oclass.name}", Location(document.relative, line, line))
             node.read_at(MODEL_FIDELITY)
             self._edges.link("owns", block, node)
+            self._typed.setdefault(document.relative, []).append((node, "hasType", getattr(prop, "type_hint", "") or ""))
         self._read_operations(document, block, oclass)
         self._read_concepts(document, block, oclass)
 
@@ -1110,43 +1093,41 @@ class _DescribedDomain:
             node = self._in_graph.add(operation, f"ddd:Operation:{document.relative}:{operation.name}:{oclass.name}", Location(document.relative, line, line))
             node.read_at(MODEL_FIDELITY)
             self._edges.link("owns", block, node)
-
-    def _named_in_card(self, oclass: OoadClass) -> set[str]:
-        """The class names a card relates its class to: each whole word of its properties' types, a collection's
-        included, and of what its operations return, the classes its operations call, and the classes it extends."""
-        hints = [member.type_hint for member in oclass.properties if getattr(member, "type_hint", "")]
-        hints += [operation.return_type for operation in oclass.operations if operation.return_type]
-        called = {callee.strip().partition(".")[0].partition("(")[0].strip() for operation in oclass.operations for callee in operation.callees}
-        return {word for hint in hints for word in _TYPE_WORD.findall(hint)} | called | set(oclass.bases)
+            self._typed.setdefault(document.relative, []).append((node, "returnType", operation.return_type or ""))
 
     def _relate_blocks(self) -> None:
-        """Each building block a document describes depends on every other described block its card relates it to, as
-        a class read from code depends on each class its properties' types name: the classes it composes, aggregates,
-        or associates with, the classes its other members are typed by, the classes its operations call, and the
-        classes it extends. They are linked once every document is read, so a card can name a class in another
-        aggregate."""
-        by_name = {block.name: block for block, _aggregate, _names in self._described}
-        for block, _aggregate, names in self._described:
-            for name in sorted(names):
-                other = by_name.get(name)
-                if other is not None and other is not block:
-                    self._edges.relate("dependsOn", block, other)
+        """Within each document, each member a card types to the blocks its type names (a property ``hasType``, an
+        operation ``returnType``), and each block to every other block its card relates it to (``dependsOn``): the
+        classes its properties' types and its operations' return types name, the classes its operations call, and the
+        classes it extends. A type names a class by a link to the class's heading, or by the name of a class its own
+        document describes, as code names a class its own file declares; never a class of that name in another
+        document."""
+        for relative, described in self._described.items():
+            classes = _DocumentClasses(self._reading.domain_documents.of(relative), relative, [block for block, _card in described])
+            for node, kind, written in self._typed.get(relative, []):
+                for other in classes.named_in(written):
+                    self._edges.relate(kind, node, other)
+            for block, card in described:
+                for other in classes.named_in(_card_relations(card)):
+                    if other is not block:
+                        self._edges.relate("dependsOn", block, other)
 
     def _read_integrations(self, document: _DomainDocument) -> None:
         """Each integration the document writes under an aggregate, as a context mapping from that aggregate to the
         aggregate it reaches, once for the two; and the root of the first associates with the root of the second."""
         for described in document.map.every_aggregate:
-            local = (described.parent.name, described.name)
+            local = self._keys.of(described)
             for integration in described.integrations:
                 target = document.map.aggregate_reached_by(integration)
-                remote = (target.parent.name, target.name) if target is not None else None
+                remote = self._keys.of(target) if target is not None else None
                 if remote in self._aggregates and remote != local:
-                    self._read_mapping(document, local, remote, integration)
+                    self._read_mapping(document, (described, local), (target, remote), integration)
 
-    def _read_mapping(self, document: _DomainDocument, local: tuple[str, str], remote: tuple[str, str], integration: Integration) -> None:
-        mapping = ContextMapping(" · ".join(local), " · ".join(remote), pattern=integration.pattern)
+    def _read_mapping(self, document: _DomainDocument, local_side: tuple[Aggregate, tuple[str, ...]], remote_side: tuple[Aggregate, tuple[str, ...]], integration: Integration) -> None:
+        (described, local), (target, remote) = local_side, remote_side
+        mapping = ContextMapping(f"{described.parent.name} · {described.name}", f"{target.parent.name} · {target.name}", pattern=integration.pattern)
         entry = f"- {integration.target}"
-        line = document.line_of(entry, document.aggregate_lines(local[1]))
+        line = document.line_of(entry, document.aggregate_lines(described.name))
         if any(self._reaches(node, local, remote) for node in self._in_graph.nodes("ContextMapping")):
             return
         node = self._in_graph.add(mapping, f"ddd:ContextMapping:{document.relative}:{line}", Location(document.relative, line, line))
@@ -1156,16 +1137,16 @@ class _DescribedDomain:
         if local in self._roots and remote in self._roots:
             self._edges.relate("associates", self._roots[local], self._roots[remote])
 
-    def _reaches(self, mapping: Node, local: tuple[str, str], remote: tuple[str, str]) -> bool:
+    def _reaches(self, mapping: Node, local: tuple[str, ...], remote: tuple[str, ...]) -> bool:
         """Whether a mapping already held joins the two described aggregates."""
         sides = [[edge.child for edge in self._edges.from_parent(side, mapping)] for side in ("local", "remote")]
         return sides == [[self._aggregates[local]], [self._aggregates[remote]]]
 
     def _read_events(self, document: _DomainDocument) -> None:
         """Each event the document's aggregates emit, once, under the aggregate that emits it, with that aggregate as
-        its producer and each aggregate its event map says consumes it as a consumer."""
+        its producer and each aggregate whose heading its event map links as a consumer."""
         for described in document.map.every_aggregate:
-            producer = self._aggregates[(described.parent.name, described.name)]
+            producer = self._aggregates[self._keys.of(described)]
             for event in described.events:
                 self._read_event(document, producer, event)
 
@@ -1175,7 +1156,77 @@ class _DescribedDomain:
         self._edges.link("owns", producer, node)
         self._edges.relate("belongsTo", node, producer)
         self._edges.relate("producer", node, producer)
-        consumers = {consumer.name for consumer in event.consumers}
-        for (_context, name), aggregate in self._aggregates.items():
-            if name in consumers:
+        for consumer in event.consumers:
+            aggregate = self._aggregates.get(self._keys.of(consumer))
+            if aggregate is not None:
                 self._edges.relate("consumers", node, aggregate)
+
+
+class _HeadingKeys:
+    """What makes headings of the documents one node of the domain: the identity they carry, when they sit in different
+    documents. A heading that carries none is a node of its own, known by its document and its words, so headings of one
+    name in two documents stay two nodes; so is a heading carrying an identity another heading of its own document
+    carries, the copy the rule formats-share-identity flags."""
+
+    def __init__(self) -> None:
+        self._by_heading: dict[int, tuple[str, ...]] = {}
+        # Each document with the identities its headings carry so far.
+        self._carried: set[tuple[str, str]] = set()
+
+    def hold(self, document: "_DomainDocument", described, *words: str) -> tuple[str, ...]:
+        """The key of described, a heading of document whose words are words, held for ``of``."""
+        key = (document.relative, *words)
+        if described.identity and (document.relative, described.identity) not in self._carried:
+            self._carried.add((document.relative, described.identity))
+            key = ("identity", described.identity)
+        self._by_heading[id(described)] = key
+        return key
+
+    def of(self, described) -> tuple[str, ...] | None:
+        """The key held for described; none for a heading no document heads."""
+        return self._by_heading.get(id(described))
+
+
+def _card_relations(card: OoadClass) -> str:
+    """What a card writes that relates its class to others, as one text: its properties' types, a collection's
+    included, its operations' return types, the receivers of the calls its operations write, and the classes it
+    extends."""
+    hints = [member.type_hint for member in card.properties if getattr(member, "type_hint", "")]
+    hints += [operation.return_type for operation in card.operations if operation.return_type]
+    called = [_callee_receiver(callee.strip()) for operation in card.operations for callee in operation.callees]
+    return " ".join([*hints, *called, *card.bases])
+
+
+def _callee_receiver(callee: str) -> str:
+    """What a call a card writes is called on: its link to a class's heading, or the name before its first dot."""
+    linked = _LINK.match(callee)
+    return linked.group(0) if linked is not None else callee.partition(".")[0].partition("(")[0]
+
+
+class _DocumentClasses:
+    """The building blocks one document describes, as its cards' types name them: by a link to a block's heading in
+    that document, or by the name of a block it describes."""
+
+    def __init__(self, document: "_DomainDocument | None", relative: str, blocks: list[Node]) -> None:
+        self._document = document
+        self._relative = relative
+        self._blocks = blocks
+        self._by_name = {block.name: block for block in blocks}
+
+    def named_in(self, written: str) -> list[Node]:
+        """The blocks written names, each once, in the order it names them: each link's heading, then each name outside
+        the links."""
+        found: list[Node] = []
+        for link in _LINK.finditer(written):
+            found.extend(self._at_heading(link))
+        for name in _TYPE_NAME.findall(_LINK.sub(" ", written)):
+            if name in self._by_name:
+                found.append(self._by_name[name])
+        return list(dict.fromkeys(found))
+
+    def _at_heading(self, link: re.Match) -> list[Node]:
+        """The block whose card sits at the heading a link to this document names; none for a link elsewhere."""
+        if self._document is None or not link.group("anchor") or (link.group("path") and posixpath.basename(link.group("path")) != posixpath.basename(self._relative)):
+            return []
+        line = self._document.line_anchored(link.group("anchor"))
+        return [block for block in self._blocks if line is not None and any((place.file, place.line) == (self._relative, line) for place in block.places.values())]

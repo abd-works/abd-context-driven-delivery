@@ -37,7 +37,7 @@ class UnknownSupplementedFidelity(Exception):
         self.fidelity_name = fidelity_name
 
 
-class SupplementWorkingSet(WorkingSet):
+class SupplementWorkingSet(WorkingSet):  # id:cl-ckwlg2
     """A supplement's working set: beside the practices it works with, it reads the fidelities the supplement names
     into the set's own, once it is handed the set."""
 
@@ -48,7 +48,7 @@ class SupplementWorkingSet(WorkingSet):
         self._practice.hold_supplemented(practices)
 
 
-class PracticeSupplement(PracticeGuidance):
+class PracticeSupplement(PracticeGuidance):  # id:cl-ttbtg9
     """Guidance that adds to other practices at the fidelities it names. It is a practice of its own, kept with the
     practices, but it has no stage and no fidelities on the board: it never moves work forward. Its front matter names
     the fidelities it supplements (``supplements:``, practice key to fidelity name) and whether it is on in every

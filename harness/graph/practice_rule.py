@@ -28,7 +28,7 @@ def decided_values(rules: Iterable[PracticeGraphRule]) -> dict[str, str]:
     return {f"decided.{rule.slug.replace('-', '_')}": rule.how_decided for rule in rules if rule.slug}
 
 
-class PracticeGraphRule:
+class PracticeGraphRule:  # id:cl-kieirr
     """The check of one graph rule: the node types it judges, and what it finds on one node (check) or across the whole
     practice (check_practice), each a *Finding* that names the node it was found on."""
 
@@ -77,7 +77,7 @@ class PracticeGraphRule:
         return judged
 
 
-class SharedPracticeGraphRule(PracticeGraphRule):
+class SharedPracticeGraphRule(PracticeGraphRule):  # id:cl-q6pdq1
     """One rule an overlay checks on several practices' nodes, such as TDD's one-outcome-per-test on BDD observations
     and Stories Thens. It lives once, in the overlay's ``rules`` package; each practice runs a copy bound to its own
     node types. Its check reads only facts every practice it names records on its nodes."""

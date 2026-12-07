@@ -32,7 +32,7 @@ from cdd_guidance.practices.stories.model.term_links import ModelHeadings
 from cdd_guidance.practices.stories.model.story_tree import StoryTree, WrittenStoryNodes
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice, is_graph_slice
 from cdd_guidance.practices.ux.model.shown_places import RUN_BY, step_state_facts
-from cdd_guidance.practices.ux.model.story_link import StoryLink
+from cdd_guidance.practices.ux.model.story_link import StepPlaceOutOfRange, StoryLink, StoryLinkWithoutTarget
 from cdd_guidance.practices.ux.model.ux_map import ScreenNotOnMap, UxMap
 from cdd_guidance.practices.ux.model.ux_node import UxNode
 
@@ -69,7 +69,7 @@ class UxNodeTypes(PracticeNodeTypes):
     edge_order = {"screens": 1, "ands": 9}
 
 
-class UxReading(PracticeReading):
+class UxReading(PracticeReading):  # id:cl-63opam
     """How UX takes part in the graph: it reads each file a UX map is written in, after the practices its screens link
     to, adds the map's nodes to its graph, and links each screen and control to the stories, scenarios, and steps it
     serves and each screen to the domain classes its domain terms name. It checks its screen rules on those nodes."""
@@ -237,8 +237,9 @@ class _UxMapFiles:
     @property
     def not_a_map_failures(self) -> tuple[type[Exception], ...]:
         """What reading a UX file that is not a map after all fails with: what each format says its own reading fails
-        with for text that is not its format, and a link to a screen the map lacks."""
-        return (*(failure for format in self._formats for failure in format.not_a_map_failures), ScreenNotOnMap)
+        with for text that is not its format, a link to a screen the map lacks, and a link to a story, scenario or step
+        that names neither its heading nor its identity."""
+        return (*(failure for format in self._formats for failure in format.not_a_map_failures), ScreenNotOnMap, StoryLinkWithoutTarget, StepPlaceOutOfRange)
 
     def slices(self) -> list[tuple[str, str]]:
         """Each UX map file under the root kept as the knowledge graph's slice, named from the root, with its text."""
@@ -432,7 +433,7 @@ class _ServedStoryLinks(_LinksAcrossPractices):
         for kind, edge, fact in _SHOWN:
             for written in node.get_fact(fact) or []:
                 link = StoryLink.from_shown(kind, written)
-                shown = link.found_in(self._written, self._story_tree, folders) if self._story_tree is not None else None
+                shown = link.found_in(self._written, folders) if self._story_tree is not None else None
                 if shown is not None:
                     facts = self._state_facts(shown, states[written]) if kind == "Step" and written in states else None
                     self._graph.edges.relate(edge, node, shown, facts)
@@ -491,7 +492,7 @@ class _DomainTermLinks(_LinksAcrossPractices):
 
 class _StoryDemoControlLinks(_ServedStoryLinks):
     """The edges from UX's Story Demo controls to the other practices: a control runs each story step its file writes
-    (``StoryStep.step``, a key or a link, followed as a step a screen shows is), each of which records ``runBy`` the
+    (``StoryStep.step``, a link to the step's identity or its place in its scenario, followed as a step a screen shows is), each of which records ``runBy`` the
     control back, never a step found by its words; and shows the property its bound field names. They are read from
     the facts every control saves with the graph, as a screen's links are."""
 
@@ -499,7 +500,7 @@ class _StoryDemoControlLinks(_ServedStoryLinks):
         for control in self._reading.in_graph.nodes("StoryDemoControl"):
             folders = self._folders_written_from(control)
             for written in control.get_fact("story_step_links") or []:
-                step = StoryLink.from_shown("Step", written).found_in(self._written, self._story_tree, folders) if self._story_tree is not None else None
+                step = StoryLink.from_shown("Step", written).found_in(self._written, folders) if self._story_tree is not None else None
                 if step is not None:
                     self._graph.edges.relate("storySteps", control, step)
                     self._graph.edges.relate(RUN_BY, step, control)

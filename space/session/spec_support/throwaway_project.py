@@ -130,7 +130,7 @@ class OpenProjects:
 OPEN_PROJECTS = OpenProjects()
 
 
-class ThrowawayProject:
+class ThrowawayProject:  # id:cl-r1vx51
     """An empty project named by ``CDD_PROJECT`` while a spec runs. An action writes a line to the open session's log,
     and run in this repository the open session is whoever is working here, so a spec's actions land in that person's
     log and the session board counts them as their work. What its chats open goes in the spec run's own cdd home.

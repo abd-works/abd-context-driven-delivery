@@ -39,7 +39,7 @@ def fenced(lines: list[str]) -> list[str]:
     return [_FENCE, *kept, _FENCE, ""] if kept else []
 
 
-class SketchedCard:
+class SketchedCard:  # id:cl-62tq92
     """A building block as a sketch's entity fence lists it: its members, its operations with their calls, then its
     invariants; a `repo:` line names the repository that keeps it, with the collection operations it lists."""
 
@@ -68,7 +68,7 @@ class SketchedCard:
         return _MEMBERS.property_lines(card.plain_properties) + _MEMBERS.operation_lines(card) + invariants
 
 
-class SketchAggregate(Aggregate):
+class SketchAggregate(Aggregate):  # id:cl-085deh
     """An aggregate read from a sketch: the entity fences listed under it, read into cards once the section is read,
     and its own lines, read as every text format writes them."""
 
@@ -91,7 +91,7 @@ class SketchAggregate(Aggregate):
         AggregateLines(self).read(self._own_lines)
 
 
-class SketchBoundedContext(BoundedContext):
+class SketchBoundedContext(BoundedContext):  # id:cl-47g76d
     """A bounded context read from a sketch: the holders that group its aggregates or name its module, and each entity
     that opens an aggregate or joins the one its root opened."""
 
@@ -163,7 +163,7 @@ class SketchBoundedContext(BoundedContext):
         return aggregate
 
 
-class SketchedAggregate:
+class SketchedAggregate:  # id:cl-cconmx
     """An aggregate of any format as a sketch writes it: its entity and fence, or each card's heading and fence, its
     arcs on the root."""
 
@@ -191,7 +191,7 @@ class SketchedAggregate:
         return written
 
 
-class SketchedContext:
+class SketchedContext:  # id:cl-87fmgh
     """A bounded context of any format as a sketch writes it: its heading, its notes, its module, then each aggregate
     under its holder."""
 

@@ -33,7 +33,7 @@ with description("a markdown story map loaded from a workspace") as self:
                     [
                         "(E) Place Order",
                         "    (E) Submit Order",
-                        "        (S) Customer --> Place Order",
+                        "        (S) Customer --> Place Order <!-- id:st-plcord -->",
                         "        (S) Customer --> Cancel Order",
                         "        (S) Customer --> Refund Order",
                         "",
@@ -46,7 +46,7 @@ with description("a markdown story map loaded from a workspace") as self:
             (stories / "place-order.md").write_text(
                 "\n".join(
                     [
-                        "## Story: Place Order",
+                        "## Story: Place Order <!-- id:st-plcord -->",
                         "",
                         "### Scenario: Happy path",
                         "*Given* a ++[cart](domain-model.md#cart)++",

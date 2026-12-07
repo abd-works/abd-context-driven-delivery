@@ -1,25 +1,21 @@
 """The node types of one practice as the graph's shared tables ask them: the part of a practice's reading that answers
-which relationships a node's evidence decides and whether one holds, and which of its types a session's stories scope;
+which relationships its reading records itself, and which of its types a session's stories scope;
 and the tables every graph reads, joined from what each practice and pattern registered with the process says of its
 own types."""
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Protocol
-
-if TYPE_CHECKING:
-    from harness.graph.model_node import ModelNode
+from typing import Protocol
 
 
 class PracticeNodeTypes:
     """What one practice says of its node types to the graph: the schema keys whose node type is not the key
     capitalised (``schema_node_types``), the relationships its model objects record as child lists (``child_lists``),
-    where each of its edge kinds' groups sits under a node in the explorer tree (``edge_order``), the relationships whose
-    edges a node's evidence decides, such as a step that ``invokes`` the operation its source calls
-    (``evidence_kinds``), whether one holds between two nodes (``links``), and the types whose nodes a session's stories
-    scope (``scope_types``), what a person reads each of its types as (``display_labels``), which a validate of a session working on some stories leaves out when they lie outside
+    where each of its edge kinds' groups sits under a node in the explorer tree (``edge_order``), the relationships its
+    reading records itself from explicit links, such as a step that ``invokes`` the operation its code reaches
+    (``read_kinds``), and the types whose nodes a session's stories scope (``scope_types``), what a person reads each of its types as (``display_labels``), which a validate of a session working on some stories leaves out when they lie outside
     those stories. A practice's reading holds one (``PracticeReading.types``), and a pattern gives the tables its
-    own (``NodeTypeTables.read_types``); a practice that names none takes this, which adds nothing to the tables, decides no relationship
-    by evidence and scopes nothing by stories. Every other relationship a schema names is the nodes the owner holds in
+    own (``NodeTypeTables.read_types``); a practice that names none takes this, which adds nothing to the tables, reads no relationship
+    itself and scopes nothing by stories. Every other relationship a schema names is the nodes the owner holds in
     the list named for it."""
 
     schema_node_types: dict[str, str] = {}
@@ -33,9 +29,10 @@ class PracticeNodeTypes:
     """Where each edge kind of the practice has its group under a node in the explorer tree, lowest first. ``graph.json``
     saves the number on each edge, so a kind keeps its number, and two practices that name one kind give it the same."""
 
-    evidence_kinds: frozenset[str] = frozenset()
-    """The relationships a node of the practice is linked by from its evidence: its source text, the names it calls,
-    and its type hints."""
+    read_kinds: frozenset[str] = frozenset()
+    """The relationships the practice's reading records itself, each from an explicit link: a markdown link, an
+    identity, or what its code reaches. The schema edges record none of them, since a node's names and words are no
+    link (requirement 8b)."""
 
     display_labels: dict[str, str] = {}
     """What a person reads each node type of the practice as, where its own name does not read as words, such as
@@ -45,11 +42,6 @@ class PracticeNodeTypes:
     scope_types: frozenset[str] = frozenset()
     """The node types a session that names its stories scopes: a node of one of these that lies outside every story the
     session names is another increment's work."""
-
-    def links(self, owner: ModelNode, kind: str, target: ModelNode) -> bool:
-        """Whether owner, one of the practice's nodes, is linked to target by kind, one of ``evidence_kinds``, as its
-        evidence shows; never, unless the practice says."""
-        return False
 
 
 class GraphNodeTypes(PracticeNodeTypes):

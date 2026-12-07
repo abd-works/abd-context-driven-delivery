@@ -35,7 +35,7 @@ _TAB_AS_SPACES = "    "
 
 
 @dataclass(frozen=True)
-class ClassCard:
+class ClassCard:  # id:cl-g4kcv6
     """A class as the explorer's class box shows it: its name with « » around its stereotypes; its language, its
     definition and the terms it owns; its members, one section for each concept they serve, each member's node id
     (``id``), its line (``x``) with the lines set in under it (``d``), and each class its own type edges name, by the
@@ -50,7 +50,7 @@ class ClassCard:
         return {"title": self.title, "language": self.language, "sections": self.sections}
 
 
-class ClassCards:
+class ClassCards:  # id:cl-ocg9wv
     """The class card each linked term of a step opens, by the key the explorer names it with (the class node's id),
     and the card of each class a card's class depends on or associates with, and so on along the chain, so a class a
     box names opens its own box. A term opens the class its own step's edge names, never a class found by its words.

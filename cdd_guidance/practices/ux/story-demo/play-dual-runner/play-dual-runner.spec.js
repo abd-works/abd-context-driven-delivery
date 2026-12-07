@@ -12,6 +12,7 @@ import { describe, it } from "node:test";
 import { createRequire } from "node:module";
 import { PlayDualRunner } from "./play-dual-runner.js";
 import { scenario, story } from "./story-test-node.js";
+import { namesStep, StepIdentities } from "./story-test-core.js";
 
 const require = createRequire(import.meta.url);
 
@@ -85,8 +86,32 @@ describe("a scenario told with given when and then", () => {
       assert.equal(session.steps[0].label, "no Character yet");
     });
 
-    it("should give each step its key, story › scenario › step text, the id a UX map writes for the step", () => {
-      assert.equal(session.steps[1].id, "Create Character › new character has handbook abilities at rank zero › the Player creates a Character");
+    it("should give each step its place in its scenario, counted from 1", () => {
+      assert.deepEqual(session.steps.map((s) => s.place), [1, 2, 3]);
+    });
+  });
+
+  describe("that the story map identifies", () => {
+    const collected = new PlayDualRunner().collect(createSampleStory, "fake");
+    new StepIdentities([
+      { storyName: "Create Character", scenarioIndex: 0, identity: "sc-crt001", steps: [{ place: 3, identity: "st-thn001" }] },
+    ]).identify(collected);
+    const [given, when, then] = collected.scenarios[0].steps;
+
+    it("should name a step by its scenario's identity and its place", () => {
+      assert.equal(namesStep("sc-crt001/step-2", when), true);
+    });
+
+    it("should name a step by its own identity", () => {
+      assert.equal(namesStep("st-thn001", then), true);
+    });
+
+    it("should not name a step by another place in its scenario", () => {
+      assert.equal(namesStep("sc-crt001/step-2", given), false);
+    });
+
+    it("should not name a step by its key of words", () => {
+      assert.equal(namesStep("Create Character › new character has handbook abilities at rank zero › the Player creates a Character", when), false);
     });
   });
 

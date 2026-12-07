@@ -6,7 +6,7 @@ A *Graph* holds the practices it is given and, for each, a *PracticeNodes*: that
 - **Seam (terms):** Graph, GraphPractices, PracticeNodes, LoadScope, Node, NodeIdentity, Source, ModelNode, ModelChildren, ModelReferences, GraphOverlay, PatternOverlays, PracticeGraphRule, RuleCheckContext, Violation, SavedGraph, SavedNode, SavedPractice, SavedGraphOutdated; `schema_sync_paused()` (`model_node.py`), `scanned_files(root, suffixes)` and `skips_folder(name)` (`skipped_folders.py`), `GRAPH_APP_PORTS` (`graph_app.py`); the spec support RuleFixture, RulePair, SchemaRuleRun (`rule_fixture.py`), which each practice's `rules/rule_examples.py` imports
 - **Dependencies (one-way):** harness/annotations, harness/agent_tools, harness/installation, harness/mcp, harness/guidance
 
-## Graph
+## Graph <!-- id:cl-rixr7y -->
 
 One graph. Builders fill nodes, edges, and rules; the explorer reads the tree. Each of its jobs is a part it makes once and keeps.
 
@@ -43,7 +43,7 @@ One graph. Builders fill nodes, edges, and rules; the explorer reads the tree. E
 ---<<restores from>>--> SavedGraph
 ---<<reads the call's session from>>--> ToolCall
 
-## GraphExplorer
+## GraphExplorer <!-- id:cl-64ke71 -->
 
 `@hosted_only`, extended by *Graph*: the explorer's queries, published as the graph's own tools under the toolset name `graph`. Each query makes a *Filter* for the *FilterRequest* its call sends, so no filter stays chosen on the server between calls.
 
@@ -60,7 +60,7 @@ One graph. Builders fill nodes, edges, and rules; the explorer reads the tree. E
 ---<<creates>>--> Filter
 ---<<creates>>--> FilterChoices
 
-## GraphPractices
+## GraphPractices <!-- id:cl-t1ropl -->
 
 The practices one graph holds, which the graph makes once and keeps (`graph.practices`): code that knows a practice's class reaches it by that class, and only a call that names a practice by its key looks it up by key.
 
@@ -88,7 +88,7 @@ A practice whose class subclasses another practice the graph holds, and reads wi
 ---<<restores each practice from>>--> SavedGraph
 ---<<raises>>--> UnknownPractice
 
-## GraphReads
+## GraphReads <!-- id:cl-py0dth -->
 
 What a graph reads, and when (`graph.reads`): open it on a folder, with or without its saved graph; load a working copy, its practices' session roots, or some files; refresh the files an action wrote; make sure it holds the whole working copy; apply pattern overlays. Each read runs alone. The graph's load tools choose what to read while they hold its lock (`changing`) and say whether the build runs apart, in a worker process, so no read takes the call.
 
@@ -110,7 +110,7 @@ What a graph reads, and when (`graph.reads`): open it on a folder, with or witho
 ---<<runs each BuildTask on>>--> GraphBuild
 ---<<creates>>--> LoadScope
 
-## PracticeNodes
+## PracticeNodes <!-- id:cl-0gopbs -->
 
 One practice's part of the graph that holds it: the root node its explorer tree starts from, the folder its source is read from, and its nodes, which it holds itself by type and by id. The graph makes one for each practice it holds and gives it to the practice, which reads it as `practice.reading.in_graph`.
 
@@ -146,7 +146,7 @@ One practice's part of the graph that holds it: the root node its explorer tree 
 ---<<creates>>--> PracticeLoading
 ---<<creates>>--> PracticeRestore
 
-## PracticeLoading
+## PracticeLoading <!-- id:cl-qhn1yw -->
 
 What a load, a refresh, or a restore does to the nodes one practice holds (`practice.reading.in_graph.loading`): open the practice on a root with its root node alone, close it, and drop the nodes read from files read again.
 
@@ -159,7 +159,7 @@ What a load, a refresh, or a restore does to the nodes one practice holds (`prac
 + forget_files(files: Iterable[Path]): set[int]
 + from_root(files: Iterable[Path]): set[str]
 
-## LoadScope
+## LoadScope <!-- id:cl-0qyn2l -->
 
 The folder one load or refresh reads, and the files it is limited to; the graph keeps the scope of the read it last made (`graph.scope`), which the practices' readers ask while they read.
 
@@ -175,7 +175,7 @@ The folder one load or refresh reads, and the files it is limited to; the graph 
 + source_files(root: Path, suffixes: set[str]): list[Path]
 ---<<lists files with>>--> scanned_files
 
-## Node
+## Node <!-- id:cl-kzcc2q -->
 
 children is the list its tree's populate writes on this node. Direct edges are the children; grouped and relationship edges sit under one child named for the kind. *NodeIdentity* (`type`, `node_id`, `name`) is what a node is called, as one value.
 
@@ -217,7 +217,7 @@ children is the list its tree's populate writes on this node. Direct edges are t
 ---<<reads schema from>>--> PracticeRuleRun
 ---<<creates>>--> GraphRulesCollection
 
-## NodeTree
+## NodeTree <!-- id:cl-um4cul -->
 
 One node's place in its practice's explorer tree (`node.tree`): it puts the node under its parent and the nodes its edges lead to under it, takes it out again for a rebuild, and writes the node's entry with the entries below it.
 
@@ -233,7 +233,7 @@ One node's place in its practice's explorer tree (`node.tree`): it puts the node
 ---<<creates>>--> ExplorerEntry
 ---<<creates>>--> PlaceLabels
 
-## ModelNode : Node
+## ModelNode : Node <!-- id:cl-m8aj9z -->
 
 Base model object for one practice. An object made without a graph is detached: it belongs to no practice and records no edge until a practice adopts it with its whole tree (`join`) or an owner on a graph takes it as a part.
 
@@ -261,7 +261,7 @@ Base model object for one practice. An object made without a graph is detached: 
 ---<<creates>>--> Source
 ---<<raises>>--> ModelDetached
 
-## ModelChildren : list
+## ModelChildren : list <!-- id:cl-u464bg -->
 
 The list of the parts an owner is made of. Appending a part makes the owner its parent and records the edge.
 
@@ -279,7 +279,7 @@ The list of the parts an owner is made of. Appending a part makes the owner its 
 ---<<calls attach on>>--> ModelNode
 ---<<calls detach on>>--> ModelNode
 
-## ModelReferences : list
+## ModelReferences : list <!-- id:cl-q82b4k -->
 
 The list of model objects an owner refers to without owning them, such as the stories an increment delivers; each one is a relationship edge.
 
@@ -297,7 +297,7 @@ The list of model objects an owner refers to without owning them, such as the st
 ---<<calls refer on>>--> ModelNode
 ---<<calls detach on>>--> ModelNode
 
-## Source
+## Source <!-- id:cl-3kptzi -->
 
 Source text Monaco displays: file, start and end line, and text with each call marked.
 
@@ -319,7 +319,7 @@ Source text Monaco displays: file, start and end line, and text with each call m
 + align_to_example_export(root: str, name: str, files: Iterable[Path]): None
 ---<<keeps>>--> Call
 
-## GraphOverlay
+## GraphOverlay <!-- id:cl-9g1ekg -->
 
 What one pattern gives the graph on top of the practices: the nodes it reads and the rules it adds to each practice, which live in `<pattern>/practices/<practice>/rules`. A pattern makes its overlay once and keeps it as `graph_overlay`.
 
@@ -336,7 +336,7 @@ What one pattern gives the graph on top of the practices: the nodes it reads and
 ---<<finds rules with>>--> PracticeReading
 ---<<loads>>--> PracticeGraphRule
 
-## PatternOverlays
+## PatternOverlays <!-- id:cl-ae5y0r -->
 
 The pattern overlays one graph applies. The patterns package registers its pattern classes here when it is imported, and each graph makes each pattern once, the first time it applies it or reads its schemas, so the graph never imports a pattern.
 
@@ -359,7 +359,7 @@ The pattern overlays one graph applies. The patterns package registers its patte
 ---<<reads graph_overlay of>>--> GraphOverlay
 ---<<finds the folder of a pattern with>>--> class_folder
 
-## PracticeGraphRule
+## PracticeGraphRule <!-- id:cl-kieirr -->
 
 One graph rule: the node types it checks and what it reports on a node or on the whole practice.
 
@@ -372,7 +372,7 @@ One graph rule: the node types it checks and what it reports on a node or on the
 + applies_to(node_type: str): bool
 ---<<checks a node within>>--> RuleCheckContext
 
-## RuleCheckContext
+## RuleCheckContext <!-- id:cl-l6ntlh -->
 
 The practice one load checks, the graph that holds it, and the folder its source was read from.
 
@@ -395,7 +395,7 @@ The practice one load checks, the graph that holds it, and the folder its source
 ---<<calls from_parent on>>--> GraphEdges
 ---<<calls node on>>--> Graph
 
-## Violation
+## Violation <!-- id:cl-nu0atn -->
 
 A rule broken at one place: the rule and the practice that checks it, the node it was found on, what that node is (`Operation `checkout``), the file and lines, the message, and how severe it is. A violation found on a graph node is a *NodeViolation*, which holds the node's rule that found it (`NodeViolation.at_node`).
 
@@ -420,7 +420,7 @@ A rule broken at one place: the rule and the practice that checks it, the node i
 ---<<annotated with>>--> SourceFile
 ---<<keeps>>--> SourceLine
 
-## SavedGraph
+## SavedGraph <!-- id:cl-8tz1o5 -->
 
 Every practice a folder's saved graph keeps, with the pattern overlays it was loaded with. A graph kept for the files a validate checks also names the folders of the other files the graph held (`held_beside`).
 
@@ -446,7 +446,7 @@ Every practice a folder's saved graph keeps, with the pattern overlays it was lo
 ---<<creates>>--> SavedPractice
 ---<<raises>>--> SavedGraphOutdated
 
-## SavedPractice
+## SavedPractice <!-- id:cl-oosn29 -->
 
 One practice as the saved graph keeps it: the folder its source was read from, the facts about the practice as a whole, its nodes, its edges, and the violations its rules found.
 
@@ -468,7 +468,7 @@ One practice as the saved graph keeps it: the folder its source was read from, t
 ---<<creates>>--> SavedNode
 ---<<creates>>--> Violation
 
-## SavedNode
+## SavedNode <!-- id:cl-oyjrth -->
 
 One node as the saved graph keeps it: what it is, where it sits in its file, its stage, and its facts.
 
@@ -487,7 +487,7 @@ One node as the saved graph keeps it: what it is, where it sits in its file, its
 ----
 + from_record(record: dict): SavedNode
 
-## SavedGraphOutdated : Exception
+## SavedGraphOutdated : Exception <!-- id:cl-98h2t0 -->
 
 A saved graph in another shape than this code writes. Load the working copy again to replace it.
 
@@ -495,7 +495,7 @@ A saved graph in another shape than this code writes. Load the working copy agai
 ------
 ----
 
-## RuleFixture
+## RuleFixture <!-- id:cl-k4d0ya -->
 
 Spec support: fixture files written to a folder of their own and read by one practice, the way a live load reads a working copy, so a rule is checked on the nodes the practice really reads.
 
@@ -508,7 +508,7 @@ Spec support: fixture files written to a folder of their own and read by one pra
 ---<<creates>>--> Graph
 ---<<creates>>--> RuleCheckContext
 
-## RulePair
+## RulePair <!-- id:cl-xcnwa3 -->
 
 Spec support: a rule's failing fixture and its repaired fixture; the rule must flag the first and pass the second.
 
@@ -518,7 +518,7 @@ Spec support: a rule's failing fixture and its repaired fixture; the rule must f
 + check(): None
 ---<<checks>>--> RuleFixture
 
-## SchemaRuleRun
+## SchemaRuleRun <!-- id:cl-uc6o9s -->
 
 Spec support: one rule's findings over one practice's nodes, as the graph's own check records them when validate runs it.
 

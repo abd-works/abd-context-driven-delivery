@@ -1,10 +1,12 @@
 """The project the story explorer's class-box specs render, written as files and read into a knowledge graph of the
 Stories, DDD and UX practices, as a session reads a project: a domain model holding Cart and Line, Cart's members
 holding lines of Line; a story map whose Choose Plan story links its scenarios file; that file's examples, the cart
-examples ``empty cart`` and ``one Atlas line``, each demonstrating Cart where the last scenario's step writes it
-beside a linked cart; a first scenario whose steps link cart and line, one linking cart to Line, its Given naming no
-example and one Then naming the cart example ``empty cart``; and an outline whose step links cart and fills its rows'
-``lines``. The first scenario's Given and When are realized; its Thens are not. The UX map's one screen, Plan catalog,
+examples ``empty cart`` and ``one Atlas line``, each demonstrating Cart where the last scenario's step links it by
+its identity beside a linked cart; a first scenario whose steps link cart and line, one linking cart to Line, its
+Given naming no example and one Then linking the cart example ``empty cart``; and an outline whose step links cart
+and fills its rows' ``lines``. The first scenario's Given and When are realized; its Thens are not. The graph's
+readers record every edge the class boxes read: Cart's lines typed by Line (``hasType``), and the When, which links
+line and whose realization calls ``Cart.add``, invoking add (``invokes``). The UX map's one screen, Plan catalog,
 shows Choose Plan. The project sits in a folder of its own, which goes when the project does."""
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices a graph ho
 from cdd_guidance.practices.ux.model.claude_design.fixtures.graph_canvas import GraphCanvas
 from cdd_guidance.practices.ux.model.claude_design.story_canvas import ClaudeDesignStoryMap
 from harness.graph.graph import Graph
+from harness.markdown.markdown import heading_anchor
 
 CART_LANGUAGE = "A cart holds the lines a Customer picks."
 LINE_LANGUAGE = "A line on a plan."
@@ -60,11 +63,11 @@ DOMAIN_MODEL = f"""# Domain Model - Plans
 
 STORY_MAP = f"""# Story Map - Plans
 
-# (E) Onboard A Customer
+# (E) Onboard A Customer <!-- id:ep-onbcst -->
 
-## (E) Select Plan
+## (E) Select Plan <!-- id:ep-slpln1 -->
 
-### (S) Customer --> [Choose Plan](../{SCENARIOS_FILE})
+### (S) Customer --> [Choose Plan](../{SCENARIOS_FILE}) <!-- id:st-chspln -->
 """
 
 _CART = "++[cart](../../../.context/domain-model.md#cart-aggregate-root-entity)++"
@@ -72,7 +75,7 @@ _LINE = "++[line](../../../.context/domain-model.md#line-entity)++"
 # The term cart linked to Line once, so cart links to Cart more often than to Line.
 _LINE_AS_CART = "++[cart](../../../.context/domain-model.md#line-entity)++"
 
-SCENARIOS = f"""## Story: Choose Plan
+SCENARIOS = f"""## Story: Choose Plan <!-- id:st-chspln -->
 
 ### Examples
 
@@ -80,8 +83,8 @@ SCENARIOS = f"""## Story: Choose Plan
 
 | cart | example | lines |
 | --- | --- | --- |
-| cart | empty cart | none |
-| cart | one Atlas line | Line 1 - Atlas |
+| cart | empty cart | none | <!-- id:ex-emptyc -->
+| cart | one Atlas line | Line 1 - Atlas | <!-- id:ex-oneatl -->
 
 ### Behaviors
 
@@ -93,7 +96,7 @@ SCENARIOS = f"""## Story: Choose Plan
 Cart.create()
 ```
 
-*When* the Customer opens My Paradise to fill the Cart
+*When* the Customer opens My Paradise to fill the Cart with a {_LINE}
 
 ```realization
 Catalog.open()
@@ -103,7 +106,7 @@ Catalog.open()
 
 *Then* the {_CART} holds a {_LINE} and no carts
 *Then* the {_LINE_AS_CART} is still empty
-*Then* the {_CART} ++empty cart++ is no longer empty
+*Then* the {_CART} ++[empty cart](#ex-emptyc)++ is no longer empty
 
 #### Scenario Outline: {OUTLINE}
 
@@ -117,11 +120,14 @@ Catalog.open()
 
 #### Scenario: Keep the carts
 
-*Given* the Customer keeps a {_CART} ++empty cart++ and a {_CART} ++one Atlas line++
+*Given* the Customer keeps a {_CART} ++[empty cart](#ex-emptyc)++ and a {_CART} ++[one Atlas line](#ex-oneatl)++
 """
 
+# The screen's link to Choose Plan, a markdown link to the story map heading the story is written at.
+CHOOSE_PLAN = f"[Choose Plan](.context/story-map.md#{heading_anchor(f'(S) Customer --> [Choose Plan](../{SCENARIOS_FILE})')})"
+
 UX_MAP = {"name": "Plan screens", "screens": [
-    {"name": SCREEN, "slug": "plan-catalog", "story_keys": ["Choose Plan"], "image": "", "prototype": "plan-catalog.dc.html"}]}
+    {"name": SCREEN, "slug": "plan-catalog", "story_keys": [CHOOSE_PLAN], "image": "", "prototype": "plan-catalog.dc.html"}]}
 
 
 class LinkedTermsProject:
@@ -139,20 +145,6 @@ class LinkedTermsProject:
         self._write("ux/ux.json", json.dumps(UX_MAP, indent=2))
         self.graph = Graph()
         self.graph.load_working_copy(str(self.root), {key: str(self.root) for key in PRACTICES}, force=True)
-
-    def relate_members(self) -> "LinkedTermsProject":
-        """Record the edges to Cart's members that a reader of the model and of its realizations records, which the DDD
-        reader of a markdown model does not record yet: lines typed by Line (``hasType``), the When that fills the cart
-        invoking add (``invokes``), and the cart examples reading lines (``retrievedUsing``). Call it before the canvas is
-        drawn; this project."""
-        edges, node = self.graph.edges, self.graph.node
-        edges.relate("hasType", node(LINES_PROPERTY), node(LINE_CARD))
-        stories = self.graph.practices.named("stories").reading.in_graph
-        when = next(step for step in stories.nodes("When") if "fill the Cart" in step.name)
-        edges.relate("invokes", when, node(ADD_OPERATION))
-        for edge in edges.from_parent("demonstratedThrough", node(CART_CARD)):
-            edges.relate("retrievedUsing", edge.child, node(LINES_PROPERTY))
-        return self
 
     def remove(self) -> None:
         self._folder.cleanup()

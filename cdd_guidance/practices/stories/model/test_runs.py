@@ -44,7 +44,7 @@ class TestRunUnreadable(ValueError):
         self.file = file
 
 
-class TestRuns:
+class TestRuns:  # id:cl-6bfxn0
     """The test runs one Stories reading reads into its graph when asked for (``read``), in place of those read before."""
 
     def __init__(self, reading: StoriesReading) -> None:

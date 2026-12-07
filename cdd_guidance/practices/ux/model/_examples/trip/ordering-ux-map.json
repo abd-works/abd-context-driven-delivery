@@ -33,13 +33,13 @@
       "chrome_of": null,
       "inactive_tabs": [],
       "story_keys": [
-        "Browse Product Catalog"
+        "[Browse Product Catalog](story_tests/place-new-order/browse_product_catalog_story.test.md#story-browse-product-catalog)"
       ],
       "scenario_keys": [
-        "Browse Product Catalog \u203a Products are listed"
+        "[Browse Product Catalog \u203a Products are listed](story_tests/place-new-order/browse_product_catalog_story.test.md#scenario-products-are-listed)"
       ],
       "step_keys": [
-        "Browse Product Catalog \u203a Products are listed \u203a the Customer opens the catalog"
+        "[Browse Product Catalog \u203a Products are listed \u203a the Customer opens the catalog](story_tests/place-new-order/browse_product_catalog_story.test.md#scenario-products-are-listed/step-1)"
       ],
       "step_states": [],
       "domain_terms": [

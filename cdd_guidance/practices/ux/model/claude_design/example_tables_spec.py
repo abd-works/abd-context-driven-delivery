@@ -45,8 +45,8 @@ _SCENARIOS = f"""## Story: Upgrade Device
 
 | device | example | model |
 | --- | --- | --- |
-| device | old phone | Pixel 3 |
-| device | new phone | Pixel 9 |
+| device | old phone | Pixel 3 | <!-- id:ex-oldphn -->
+| device | new phone | Pixel 9 | <!-- id:ex-newphn -->
 
 #### Device
 
@@ -58,9 +58,9 @@ _SCENARIOS = f"""## Story: Upgrade Device
 
 #### Scenario: Customer upgrades a device
 
-*Given* the Customer holds a {_DEVICE_TERM} ++old phone++
+*Given* the Customer holds a {_DEVICE_TERM} ++[old phone](#ex-oldphn)++
 *When* the Customer upgrades the {_DEVICE_TERM}
-*Then* the Customer holds a {_DEVICE_TERM} ++new phone++
+*Then* the Customer holds a {_DEVICE_TERM} ++[new phone](#ex-newphn)++
 """
 
 

@@ -5,6 +5,7 @@ document that describes it, else the code that declares it. Nothing is matched b
 from __future__ import annotations
 
 import os
+import re
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
@@ -26,6 +27,8 @@ _CLASS = "OoadClass"
 # The nodes a folder is read as: a module, which has a module card, or a package.
 _FOLDER_KINDS = ("Module", "Package")
 _OPERATION = "Operation"
+# A call code writes on a class, `Ledger.record` or `Ledger.record(entry)`: the class's name, then the member's.
+_CALL_ON_CLASS = re.compile(r"^(?P<owner>[A-Za-z_]\w*)\.(?P<member>[A-Za-z_$][\w$]*)")
 
 
 class GraphClassModel:
@@ -137,8 +140,29 @@ class GraphClassModel:
         operation.description = str(_own(node, "description") or "")
         operation.is_static = bool(_own(node, "is_static"))
         operation.callees = list(_own(node, "callees") or [])
+        operation.callee_cards = self._callee_cards(node, operation.callees)
         operation.body = CodeBody(str(_own(node, "body_text") or ""), _language_of(node.source.file))
         return operation
+
+    def _callee_cards(self, node: Node, callees: list[str]) -> dict[str, LinkTarget | None]:
+        """For each of callees, the calls the operation at node writes, that is made on a class the graph joined it to by
+        an ``invokes`` edge, the heading of that class's card in the model document that describes it, the place the
+        class's node keeps by the identity the card shares with it; none when no model document describes the class.
+        A call is read against the edges the graph already joined: one whose class and member are those of an operation
+        the node invokes is that call. A call the graph joined to nothing has no entry."""
+        invoked = {}
+        for edge in self._edges.from_parent("invokes", node):
+            owner = self._edges.direct_parent(edge.child)
+            if owner is not None and owner.type == _CLASS:
+                invoked[(owner.name, edge.child.name)] = owner
+        cards: dict[str, LinkTarget | None] = {}
+        for callee in callees:
+            call = _CALL_ON_CLASS.match(callee)
+            owner = invoked.get((call.group("owner"), call.group("member"))) if call is not None else None
+            if owner is not None:
+                place = self.place_of(owner)
+                cards[callee] = place if place.anchor else None
+        return cards
 
     def place_of(self, node: Node) -> LinkTarget:
         """Where node's class is described: its heading in a model document the reading reads, else the line of the code
