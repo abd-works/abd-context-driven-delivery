@@ -4,7 +4,7 @@ Stories practice's root, as pml-web keeps them: Stories' root is ``tests/.contex
 step's file from the scenarios' folder is the node's own id with its file named from another folder Stories reads: it is
 re-linked to the node with that id once its file is named from the project's root, never matched by its words or its
 place, and no link to a file that is there is dropped. Writing the slice back keeps every link it read but those whose
-story file is gone."""
+story file is gone, and says so before the write."""
 
 import json
 import shutil
@@ -104,6 +104,8 @@ with description("a UX map kept as the graph's slice, in a project whose scenari
         _write(self.project, _UX_FILE, json.dumps(_slice(self.old_story, [self.old_when, self.old_then, self.gone, self.reworded]), indent=2))
         self.graph = _read_again(session)
         self.links = UxGraphSlice(self.graph).links_of(_UX_FILE)
+        self.read_text = (self.project / _UX_FILE).read_text(encoding="utf-8")
+        self.lost = UxGraphSlice(self.graph).links_lost(_UX_FILE, self.read_text)
         self.again = UxGraphSlice(self.graph).of_file(_UX_FILE)
 
     with after.all:
@@ -130,3 +132,6 @@ with description("a UX map kept as the graph's slice, in a project whose scenari
 
     with it("should write back every link it read but the one whose story file is gone"):
         expect(_shows_steps(self.again)).to(equal(sorted([self.when, self.then, self.reworded])))
+
+    with it("should say, before the map is written, how many links the write drops and the file of each"):
+        expect(self.lost).to(equal([f"Writing {_UX_FILE} keeps 5 of the 6 links it holds: 1 dropped, its story's file deleted: {_GONE_FILE}."]))

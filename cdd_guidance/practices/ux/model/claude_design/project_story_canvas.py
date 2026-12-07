@@ -140,6 +140,9 @@ class RenderedStoryCanvas:
     ux_map: UxMap
     links: SliceLinks
     ux_root: Path
+    links_lost: List[str] = field(default_factory=list)
+    """What writing ux.json back would lose, said before it was written (``UxGraphSlice.links_lost``): how many links it
+    keeps of those it held, and the file of each link dropped; none when it keeps them all."""
 
     @property
     def unshot(self) -> List[Screen]:
@@ -152,8 +155,8 @@ class RenderedStoryCanvas:
     def warnings(self) -> List[str]:
         """Every warning of the render, so whoever called it reads them from its result and not only from a log: each
         the screens gave as the walk rendered them, such as a story the fixtures bundle did not load, then each link of
-        the UX map re-linked, kept stale or dropped."""
-        return [*self.walk.warnings, *self.links.warnings]
+        the UX map re-linked, kept stale or dropped, after what writing ux.json back lost, which comes first."""
+        return [*self.links_lost, *self.walk.warnings, *self.links.warnings]
 
     @property
     def changed(self) -> List[str]:
@@ -161,12 +164,14 @@ class RenderedStoryCanvas:
         return self.version.changed_files()
 
     def summary(self) -> str:
-        """The render in a few lines: where it went, the walk's misses and the warnings its screens gave, and how to publish it: a version published
+        """The render in a few lines: first, what writing ux.json back lost, so links leaving the UX map are never
+        missed; where it went, the walk's misses and the warnings its screens gave, and how to publish it: a version published
         before gets exactly the files that changed since, after its live canvas.json is read for people's edits; a new
         one is published whole under the version's own title (``CanvasVersion.title``, such as
         ``ux-mockup.version-7``)."""
-        lines = [f"Rendered {len(self.files)} canvas files into {self.version.folder}.",
-                 f"Walk: {self.walk_file} ({len(self.walk.misses)} value(s) the screens leave out or action(s) that leave the screen as it was)."]
+        lines = ["Writing the UX map back kept fewer links than it held:", *(f"  - {lost}" for lost in self.links_lost)] if self.links_lost else []
+        lines += [f"Rendered {len(self.files)} canvas files into {self.version.folder}.",
+                  f"Walk: {self.walk_file} ({len(self.walk.misses)} value(s) the screens leave out or action(s) that leave the screen as it was)."]
         lines += [f"  - {miss}" for miss in self.walk.misses]
         if self.unshot:
             lines.append(f"{len(self.unshot)} screen(s) have no screenshot in this version, so their thumbnails read No screenshot; keep "
@@ -239,6 +244,7 @@ class ProjectStoryCanvas:
                                      f"{self._why_no_screen(ux_map)} Then render again.")
         screens = {slug: self._themed(screen, ux_map.theme) for slug, screen in handed.items()}
         self._check_on_ux_map(screens, ux_map)
+        links_lost = self._links_lost()
         versions = CanvasVersions.in_practice_root(self.ux_root, self.scope)
         latest = versions.latest
         version = versions.working()
@@ -263,7 +269,7 @@ class ProjectStoryCanvas:
         walk_file = report.write(version.folder / WALK_FILE)
         version.record_walk(report)
         return RenderedStoryCanvas(version, sorted(written), report, Path(walk_file), ux_map, UxGraphSlice(self.graph).links_of(self._ux_file_in_graph),
-                                   self.ux_root)
+                                   self.ux_root, links_lost)
 
     def story_screens(self, screen: StoryScreen) -> Dict[str, StoryScreen]:
         """A StoryScreen, by slug, for each screen of the UX map (``ux.json`` in the UX root, as the graph reads it) that
@@ -475,6 +481,13 @@ class ProjectStoryCanvas:
                 target = project / screen.image
                 target.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(source, target)
+
+    def _links_lost(self) -> List[str]:
+        """What writing ux.json back as the graph's slice would lose, said before anything is written
+        (``UxGraphSlice.links_lost``); none for a nested map, which its own format writes keeping every field it holds."""
+        if self.graph.practices.named("ux").reading.maps.of(self._ux_file_in_graph) is not None:
+            return []
+        return UxGraphSlice(self.graph).links_lost(self._ux_file_in_graph, self._ux_map_file.read_text(encoding="utf-8"))
 
     def _name_prototypes(self, screens: Mapping[str, StoryScreen], ux_map: UxMap) -> None:
         """Name each screen written as its UX-map screen's prototype, on ux_map and in ux.json: a map kept as the

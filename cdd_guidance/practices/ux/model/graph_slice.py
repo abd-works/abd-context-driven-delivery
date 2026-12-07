@@ -19,6 +19,7 @@ from __future__ import annotations
 import json
 from typing import TYPE_CHECKING, Any
 
+from cdd_guidance.practices.stories.model.story_tree import StepId
 from cdd_guidance.practices.ux.model.nodes import Control, Interaction, Screen, ServesStories, StoryDemoControl
 from cdd_guidance.practices.ux.model.slice_links import SliceLinkRead, SliceLinks, step_address
 from harness.graph.saved_graph import SAVED_SHAPE_VERSION, SavedNode, SavedPractice
@@ -84,6 +85,25 @@ class UxGraphSlice:
     def links_of(self, file: str) -> SliceLinks:
         """What the last read of the slice in file did with each link whose other end the graph no longer held."""
         return SliceLinks.of_file(self.graph, file)
+
+    def links_lost(self, file: str, text: str) -> list[str]:
+        """What writing the slice of file over text, the slice as the file holds it now, would lose, said before it is
+        written: how many of the links text holds the write keeps, the file of each link dropped with its deleted story,
+        and how many more no read of the map named; none when the write keeps as many links as text holds, or text is
+        no slice."""
+        held = json.loads(text)
+        if not is_graph_slice(held):
+            return []
+        before, after = len(held[PRACTICES].get(UX, {}).get("edges") or []), len(self.of_file(file)[PRACTICES][UX]["edges"])
+        if after >= before:
+            return []
+        dropped = self.links_of(file).dropped
+        files = sorted({address.file for address in map(StepId.parse, dropped) if address is not None})
+        said = f"Writing {file} keeps {after} of the {before} links it holds: "
+        said += (f"1 dropped, its story's file deleted: {files[0]}" if len(dropped) == 1 and files else
+                 f"{len(dropped)} dropped, their story files deleted: {', '.join(files)}")
+        unnamed = before - after - len(dropped)
+        return [said + (f"; {unnamed} more lost that no read of the map named." if unnamed > 0 else ".")]
 
     @staticmethod
     def _addressed(edge) -> dict:

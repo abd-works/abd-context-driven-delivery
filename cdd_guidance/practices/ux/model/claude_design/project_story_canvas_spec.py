@@ -585,6 +585,12 @@ with description("a project's story canvas whose ux.json links steps reworded, o
     with it("should say each warning in its summary"):
         expect(self.rendered.summary()).to(contain(*(f"  - {warning}" for warning in self.rendered.warnings)))
 
+    with it("should say first in its summary that writing ux.json keeps fewer links than it held, naming the deleted story's file"):
+        gone_file = self.gone.split(":", 3)[2]
+        leading = self.rendered.summary().splitlines()[:2]
+        expect(leading).to(equal(["Writing the UX map back kept fewer links than it held:",
+                                  f"  - Writing ux.json keeps 12 of the 13 links it holds: 1 dropped, its story's file deleted: {gone_file}."]))
+
 
 PROTOTYPE = '<div class="flow">{{ order.plan }}</div>\n<script src="multiline.js"></script>\n'
 # The map names what every screen is drawn with, so the canvas renders through the UX practice's operation with no
