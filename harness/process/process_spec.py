@@ -10,7 +10,7 @@ if str(_REPO_ROOT) not in sys.path:
 from expects import equal, expect
 from mamba import context, description, it
 
-from harness.process.process import BackgroundStart, PythonInterpreter
+from harness.process.process import BackgroundStart, LowPriority, PythonInterpreter
 
 _BREAKAWAY = 0x01000000
 
@@ -26,6 +26,16 @@ with description("a background start"):
 
         with it("should break away on Windows"):
             expect(bool(BackgroundStart().creationflags & _BREAKAWAY)).to(equal(sys.platform == "win32"))
+
+
+with description("a low priority"):
+    with context("given to a process a background test run starts"):
+        with it("should start it below normal priority on Windows, so people's work runs first"):
+            flags = LowPriority().creationflags
+            expect(bool(flags & getattr(subprocess, "BELOW_NORMAL_PRIORITY_CLASS", 0))).to(equal(sys.platform == "win32"))
+
+        with it("should lower its niceness before it runs elsewhere"):
+            expect(LowPriority().preexec_fn is None).to(equal(sys.platform == "win32"))
 
 
 with description("a Python interpreter"):

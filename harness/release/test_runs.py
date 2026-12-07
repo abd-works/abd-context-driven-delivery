@@ -25,7 +25,7 @@ from harness.installation.data_class import data_field
 from harness.mcp.cdd_home import CddHome
 from harness.git.git import Git, RepoConnectError
 from harness.process.lock_file import LockFile
-from harness.process.process import BackgroundStart, PythonInterpreter, RunningProcess
+from harness.process.process import BackgroundStart, LowPriority, PythonInterpreter, RunningProcess
 from harness.process.starter_bound_job import StarterBoundJob
 from harness.release.run_worktree import RunWorktree
 
@@ -393,8 +393,9 @@ class TestRunner:  # id:cl-cbqwc2
         command = ["powershell.exe", "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", str(folder / TEST_SCRIPT), "-Suite", tier.value]
         # The run is recorded already, so test.ps1 does not record itself as a second run beside it.
         process = subprocess.Popen(command, cwd=folder, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                   text=True, encoding="utf-8", errors="replace", creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0),
-                                   env={**os.environ, **(env or {}), RUN_RECORDED_VARIABLE: "1"})
+                                   text=True, encoding="utf-8", errors="replace",
+                                   creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0) | LowPriority().creationflags,
+                                   preexec_fn=LowPriority().preexec_fn, env={**os.environ, **(env or {}), RUN_RECORDED_VARIABLE: "1"})
         # Killing this process ends PowerShell and the specs it runs, so no tier goes on working after its run is gone.
         StarterBoundJob().take_in(process)
         lines = []
