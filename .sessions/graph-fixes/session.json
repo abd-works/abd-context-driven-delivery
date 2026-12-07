@@ -6,7 +6,7 @@
   "worktree": "C:\\dev\\abd-cdd-graph-fixes",
   "practices": {
     "stories": {
-      "enabled": false,
+      "enabled": true,
       "fidelities": {
         "story_map": {
           "formats": []
@@ -50,7 +50,7 @@
       }
     },
     "clean_engineering": {
-      "enabled": true,
+      "enabled": false,
       "root": "harness/graph",
       "fidelities": {
         "modules": {
@@ -127,7 +127,7 @@
     }
   },
   "guidance": {
-    "version": 30,
+    "version": 32,
     "stages": [
       "implementation"
     ]
