@@ -312,6 +312,15 @@ class HookDaemon(ServerDaemon):  # id:cl-63ycai
         holder = self.address.running()
         return self._process_of(holder) if holder is not None and self._is_ours(holder) else None
 
+    def _own(self, holder: RunningProcess) -> RunningProcess:
+        """The process holding the port, when it is this checkout's daemon: the one this daemon started, or one that
+        answers as this checkout's or as the older layout's, which started no pid file; another program's process
+        raises *ServerPortHeldByAnother*."""
+        answering = self.address.running()
+        if answering is not None and self._is_ours(answering):
+            return self._process_of(answering)
+        return super()._own(holder)
+
     def _command(self) -> list[str]:
         return [PythonInterpreter().windowless, "-m", "harness.hooks.hook_daemon", "serve", str(self.repo)]
 
