@@ -501,3 +501,65 @@ with description("DDD's reading of a domain model whose card and the code class 
                 },
             )
             expect(sorted(root.source.file for root in blocks_of(fixture, "EntityRoot"))).to(equal(["src/.context/domain-model.md", "src/cart/cart.py"]))
+
+
+def _context_document(title: str, heading: str, body: str = "") -> str:
+    """A document of the domain titled title that heads one bounded context as heading, with an aggregate Cart under it."""
+    return f"# {title}\n\n{heading}\n\n{body}### Cart\n\n#### Cart <<Aggregate Root>> <<Entity>>\n\n------\n+ cartId: CartId\n----\n+ total(): Money\n"
+
+
+with description("DDD's reading of two documents that each head a bounded context of one name"):
+    with context("whose headings carry one identity"):
+        with it("should hold one bounded context, which both documents write"):
+            fixture = RuleFixture(Ddd, {
+                ".context/bounded-context-map.md": _context_document("Bounded Context Map", "## Ordering | custom <!-- id:bo-0rder1 -->"),
+                ".context/domain-model.md": _context_document("Domain Model", "## Ordering | custom <!-- id:bo-0rder1 -->"),
+            })
+            expect([node.name for node in ddd_nodes(fixture, "BoundedContext")]).to(equal(["Ordering"]))
+
+        with it("should hold an aggregate for each heading of Cart whose headings carry no identity"):
+            fixture = RuleFixture(Ddd, {
+                ".context/bounded-context-map.md": _context_document("Bounded Context Map", "## Ordering | custom <!-- id:bo-0rder1 -->"),
+                ".context/domain-model.md": _context_document("Domain Model", "## Ordering | custom <!-- id:bo-0rder1 -->"),
+            })
+            expect([node.name for node in ddd_nodes(fixture, "Aggregate")]).to(equal(["Cart", "Cart"]))
+
+        with it("should hold one aggregate Cart whose headings carry one identity"):
+            joined = _context_document("Domain Model", "## Ordering | custom <!-- id:bo-0rder1 -->").replace("### Cart", "### Cart <!-- id:ag-c4rt01 -->")
+            fixture = RuleFixture(Ddd, {".context/bounded-context-map.md": joined.replace("Domain Model", "Bounded Context Map"), ".context/domain-model.md": joined})
+            expect([node.name for node in ddd_nodes(fixture, "Aggregate")]).to(equal(["Cart"]))
+
+    with context("whose headings carry no identity"):
+        with it("should hold a bounded context for each heading, since a name alike is no link"):
+            fixture = RuleFixture(Ddd, {
+                ".context/bounded-context-map.md": _context_document("Bounded Context Map", "## Ordering | custom"),
+                ".context/domain-model.md": _context_document("Domain Model", "## Ordering | custom"),
+            })
+            expect([node.name for node in ddd_nodes(fixture, "BoundedContext")]).to(equal(["Ordering", "Ordering"]))
+
+
+_ORDERING_CART_CODE = "@aggregate_root\n@entity\nclass Cart:\n    def total(self) -> int:\n        return 1\n"
+
+
+def context_of_folder(fixture: RuleFixture, folder: str) -> str:
+    """The name of the node the aggregate a folder holds sits under."""
+    aggregate = next(node for node in ddd_nodes(fixture, "Aggregate") if node.source.file == folder)
+    return fixture.practice.reading.graph.edges.direct_parent(aggregate).name
+
+
+with description("DDD's reading of a domain model heading a bounded context beside a folder of the code its name spells"):
+    with context("whose context names no module"):
+        with it("should not place the folder's aggregate under the context, since a name alike is no link"):
+            fixture = RuleFixture(Ddd, {
+                ".context/domain-model.md": _context_document("Domain Model", "## Ordering | custom"),
+                "ordering/cart/cart.py": _ORDERING_CART_CODE,
+            })
+            expect(context_of_folder(fixture, "ordering/cart")).not_to(equal("Ordering"))
+
+    with context("whose context names the folder as its module"):
+        with it("should place the folder's aggregate under the context"):
+            fixture = RuleFixture(Ddd, {
+                ".context/domain-model.md": _context_document("Domain Model", "## Ordering | custom", "**Module:** `ordering`\n\n"),
+                "ordering/cart/cart.py": _ORDERING_CART_CODE,
+            })
+            expect(context_of_folder(fixture, "ordering/cart")).to(equal("Ordering"))

@@ -16,7 +16,6 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
 from harness.agent_tools.progress import report_progress
-from harness.annotations.name import Name
 from harness.graph.documents_read import DocumentsRead
 from harness.graph.graph_build import answers_a_chat
 from harness.graph.graph import READ_AT_FIDELITY, Node, PracticeNodes
@@ -930,9 +929,11 @@ class _DescribedDomain:
         self._documents = documents
         self._links = links
         self._blocks = _AggregateBlocks(reading)
-        # Each aggregate described, by its context's name and its own, and the root block a domain model draws for it.
-        self._aggregates: dict[tuple[str, str], Node] = {}
-        self._roots: dict[tuple[str, str], Node] = {}
+        # Each aggregate described, by its key (``_HeadingKeys``), and the root block a domain model draws for it.
+        self._aggregates: dict[tuple[str, ...], Node] = {}
+        self._roots: dict[tuple[str, ...], Node] = {}
+        # The key each aggregate heading is held by, by the heading's model object.
+        self._keys = _HeadingKeys()
         # The bounded context node each context heading of a document is, by the heading's model object.
         self._context_nodes: dict[int, Node] = {}
         # Each building block described, by the document that describes it, with the card it was read from.
@@ -941,19 +942,22 @@ class _DescribedDomain:
         self._typed: dict[str, list[tuple[Node, str, str]]] = {}
 
     def read_contexts(self) -> bool:
-        """Hold each bounded context the documents head, once, at the first heading that names it, and known by the
-        folder its name spells, so code in that folder sits under it; whether the documents head any. A later document
-        that heads it again, such as the bounded-context map after a domain model, is a file the context is written in
-        too, kept as a fact of the context (``CONTEXT_MAP_FACT``), so the graph places that map at the context's
-        fidelity."""
-        seen: dict[str, Node] = {}
+        """Hold each bounded context the documents head, once, at the first heading of it, and known by the folder its
+        module line names, so code in that folder sits under it; whether the documents head any. Two headings are one
+        context when they carry one identity; a heading that carries none is a context of its own, since a name alike
+        is no link. A later document that heads a context again, such as the bounded-context map after a domain model,
+        is a file the context is written in too, kept as a fact of the context (``CONTEXT_MAP_FACT``), so the graph
+        places that map at the context's fidelity."""
+        seen: dict[tuple[str, ...], Node] = {}
+        keys = _HeadingKeys()
         for document in self._documents:
             for described in document.map.every_context:
-                if described.name in seen:
-                    self._map_heads_again(seen[described.name], document)
+                key = keys.hold(document, described, described.name)
+                if key in seen:
+                    self._map_heads_again(seen[key], document)
                 else:
-                    seen[described.name] = self._read_context(document, described)
-                self._context_nodes[id(described)] = seen[described.name]
+                    seen[key] = self._read_context(document, described)
+                self._context_nodes[id(described)] = seen[key]
         return bool(seen)
 
     def _map_heads_again(self, context: Node, document: _DomainDocument) -> None:
@@ -969,7 +973,9 @@ class _DescribedDomain:
         location = Location(document.relative, *document.context_lines(described.name))
         node = self._in_graph.add(context, f"ddd:BoundedContext:{document.relative}:{described.name}", location)
         self._edges.link("owns", self._in_graph.root, node)
-        self._contexts.add(Name(described.name).snake, node)
+        if described.module_name:
+            module = posixpath.normpath(posixpath.join(folder_of(folder_of(document.relative)), described.module_name.strip("/")))
+            self._contexts.add(module, node)
         return node
 
     def read(self) -> None:
@@ -977,7 +983,7 @@ class _DescribedDomain:
         between what they describe."""
         for document in self._documents:
             for described in document.map.every_aggregate:
-                key = (described.parent.name, described.name)
+                key = self._keys.hold(document, described, described.parent.name, described.name)
                 if key not in self._aggregates:
                     self._aggregates[key] = self._read_aggregate(document, described)
         self._relate_blocks()
@@ -1015,7 +1021,7 @@ class _DescribedDomain:
             tactical = TacticalClass(oclass)
             kind = tactical.inferred_kind(names)
             if kind is not None:
-                self._read_block(document, node, tactical, kind, (described.parent.name, described.name))
+                self._read_block(document, node, tactical, kind, self._keys.of(described))
         return node
 
     def _held_aggregate(self, described: Aggregate) -> Node | None:
@@ -1029,7 +1035,7 @@ class _DescribedDomain:
                     return aggregate
         return None
 
-    def _read_block(self, document: _DomainDocument, aggregate: Node, tactical: TacticalClass, kind: str, key: tuple[str, str]) -> None:
+    def _read_block(self, document: _DomainDocument, aggregate: Node, tactical: TacticalClass, kind: str, key: tuple[str, ...]) -> None:
         oclass = tactical.oclass
         document.cards.place(oclass)
         start = aggregate.source.start_line
@@ -1109,17 +1115,18 @@ class _DescribedDomain:
         """Each integration the document writes under an aggregate, as a context mapping from that aggregate to the
         aggregate it reaches, once for the two; and the root of the first associates with the root of the second."""
         for described in document.map.every_aggregate:
-            local = (described.parent.name, described.name)
+            local = self._keys.of(described)
             for integration in described.integrations:
                 target = document.map.aggregate_reached_by(integration)
-                remote = (target.parent.name, target.name) if target is not None else None
+                remote = self._keys.of(target) if target is not None else None
                 if remote in self._aggregates and remote != local:
-                    self._read_mapping(document, local, remote, integration)
+                    self._read_mapping(document, (described, local), (target, remote), integration)
 
-    def _read_mapping(self, document: _DomainDocument, local: tuple[str, str], remote: tuple[str, str], integration: Integration) -> None:
-        mapping = ContextMapping(" · ".join(local), " · ".join(remote), pattern=integration.pattern)
+    def _read_mapping(self, document: _DomainDocument, local_side: tuple[Aggregate, tuple[str, ...]], remote_side: tuple[Aggregate, tuple[str, ...]], integration: Integration) -> None:
+        (described, local), (target, remote) = local_side, remote_side
+        mapping = ContextMapping(f"{described.parent.name} · {described.name}", f"{target.parent.name} · {target.name}", pattern=integration.pattern)
         entry = f"- {integration.target}"
-        line = document.line_of(entry, document.aggregate_lines(local[1]))
+        line = document.line_of(entry, document.aggregate_lines(described.name))
         if any(self._reaches(node, local, remote) for node in self._in_graph.nodes("ContextMapping")):
             return
         node = self._in_graph.add(mapping, f"ddd:ContextMapping:{document.relative}:{line}", Location(document.relative, line, line))
@@ -1129,7 +1136,7 @@ class _DescribedDomain:
         if local in self._roots and remote in self._roots:
             self._edges.relate("associates", self._roots[local], self._roots[remote])
 
-    def _reaches(self, mapping: Node, local: tuple[str, str], remote: tuple[str, str]) -> bool:
+    def _reaches(self, mapping: Node, local: tuple[str, ...], remote: tuple[str, ...]) -> bool:
         """Whether a mapping already held joins the two described aggregates."""
         sides = [[edge.child for edge in self._edges.from_parent(side, mapping)] for side in ("local", "remote")]
         return sides == [[self._aggregates[local]], [self._aggregates[remote]]]
@@ -1138,7 +1145,7 @@ class _DescribedDomain:
         """Each event the document's aggregates emit, once, under the aggregate that emits it, with that aggregate as
         its producer and each aggregate its event map says consumes it as a consumer."""
         for described in document.map.every_aggregate:
-            producer = self._aggregates[(described.parent.name, described.name)]
+            producer = self._aggregates[self._keys.of(described)]
             for event in described.events:
                 self._read_event(document, producer, event)
 
@@ -1149,9 +1156,34 @@ class _DescribedDomain:
         self._edges.relate("belongsTo", node, producer)
         self._edges.relate("producer", node, producer)
         consumers = {consumer.name for consumer in event.consumers}
-        for (_context, name), aggregate in self._aggregates.items():
-            if name in consumers:
+        for aggregate in self._aggregates.values():
+            if aggregate.name in consumers:
                 self._edges.relate("consumers", node, aggregate)
+
+
+class _HeadingKeys:
+    """What makes headings of the documents one node of the domain: the identity they carry, when they sit in different
+    documents. A heading that carries none is a node of its own, known by its document and its words, so headings of one
+    name in two documents stay two nodes; so is a heading carrying an identity another heading of its own document
+    carries, the copy the rule formats-share-identity flags."""
+
+    def __init__(self) -> None:
+        self._by_heading: dict[int, tuple[str, ...]] = {}
+        # Each document with the identities its headings carry so far.
+        self._carried: set[tuple[str, str]] = set()
+
+    def hold(self, document: "_DomainDocument", described, *words: str) -> tuple[str, ...]:
+        """The key of described, a heading of document whose words are words, held for ``of``."""
+        key = (document.relative, *words)
+        if described.identity and (document.relative, described.identity) not in self._carried:
+            self._carried.add((document.relative, described.identity))
+            key = ("identity", described.identity)
+        self._by_heading[id(described)] = key
+        return key
+
+    def of(self, described) -> tuple[str, ...] | None:
+        """The key held for described; none for a heading no document heads."""
+        return self._by_heading.get(id(described))
 
 
 def _card_relations(card: OoadClass) -> str:
