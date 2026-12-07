@@ -95,6 +95,21 @@ type ToolResult = { content?: { text?: string }[]; isError?: boolean; structured
 // (harness/mcp/tool_calls.py), each ask waiting up to the server's own limit, before it gives up.
 const STILL_RUNNING_ASKS = 60
 
+// How many starts in a row a connection tries before it gives up on a cdd server that will not start, and how long it
+// waits before it tries again. Every start runs the connect script, which tries to start the server; a page that calls
+// on a schedule would otherwise start it again on every call, without end.
+const STARTS_BEFORE_GIVING_UP = 3
+const WAIT_AFTER_GIVING_UP_MILLISECONDS = 5 * 60_000
+
+// The connection tried to start the cdd server STARTS_BEFORE_GIVING_UP times in a row, each failing, and runs the
+// connect script again only once its wait is over.
+export class CddServerWillNotStartError extends CddNotConnectedError {
+  constructor(tries: number, lastFailure: string, triesAgainAt: Date) {
+    super(`the cdd server did not start after ${tries} tries, the last failing with: ${lastFailure}. This connection tries again at ${triesAgainAt.toLocaleTimeString()}; restart the cdd server (cdd.restart) to have it start sooner.`)
+    this.name = 'CddServerWillNotStartError'
+  }
+}
+
 const cddHome = (): string => process.env.CDD_HOME ?? join(homedir(), '.cdd')
 
 // Talks to the one cdd server every chat shares, over MCP's Streamable HTTP, as the project it was made for. The server's
@@ -104,6 +119,9 @@ export class CddConnection {
   private session: Promise<Session> | null = null
   private readonly running = new Map<number, { label: string; step?: string }>()
   private nextId = 1
+  private failedStarts = 0
+  private lastStartFailure = ''
+  private triesAgainAt = 0
 
   constructor(readonly project: string = SOURCE_ROOT) {}
 
@@ -151,12 +169,35 @@ export class CddConnection {
   }
 
   private connected(): Promise<Session> {
-    this.session ??= this.start().catch(failure => {
-      this.session = null
-      if (failure instanceof CddNotConnectedError || failure instanceof ProjectFolderMissingError) throw failure
-      throw new CddNotConnectedError(failure instanceof Error ? failure.message : String(failure))
-    })
+    if (this.session) return this.session
+    if (Date.now() < this.triesAgainAt) return Promise.reject(this.gaveUp())
+    this.session = this.start().then(
+      session => {
+        this.failedStarts = 0
+        return session
+      },
+      failure => {
+        this.session = null
+        if (failure instanceof ProjectFolderMissingError) throw failure
+        throw this.startFailed(failure)
+      },
+    )
     return this.session
+  }
+
+  // A start that failed counts towards giving up; the one that reaches the limit gives up at once, so the next calls
+  // wait without running the connect script.
+  private startFailed(failure: unknown): CddNotConnectedError {
+    this.failedStarts += 1
+    this.lastStartFailure = failure instanceof Error ? failure.message : String(failure)
+    if (this.failedStarts < STARTS_BEFORE_GIVING_UP) return failure instanceof CddNotConnectedError ? failure : new CddNotConnectedError(this.lastStartFailure)
+    this.triesAgainAt = Date.now() + WAIT_AFTER_GIVING_UP_MILLISECONDS
+    this.failedStarts = 0
+    return this.gaveUp()
+  }
+
+  private gaveUp(): CddServerWillNotStartError {
+    return new CddServerWillNotStartError(STARTS_BEFORE_GIVING_UP, this.lastStartFailure, new Date(this.triesAgainAt))
   }
 
   private async start(): Promise<Session> {

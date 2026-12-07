@@ -86,6 +86,55 @@ describe('cdd connection', () => {
     })
   })
 
+  // A cdd server that will not start, such as one whose start waits on a Windows that no longer answers: every page's
+  // call ran the connect script again, each run trying to start the server, without end.
+  describe('whose cdd server will not start', () => {
+    function connectionNeverStarting(): { connection: CddConnection; starts: () => number } {
+      const connection = new CddConnection('C:/project')
+      let starts = 0
+      ;(connection as unknown as { start: () => Promise<unknown> }).start = async () => {
+        starts += 1
+        throw new Error('connect.py failed: the server did not answer')
+      }
+      return { connection, starts: () => starts }
+    }
+
+    async function calledTimes(connection: CddConnection, times: number): Promise<unknown> {
+      let last: unknown = null
+      for (let call = 0; call < times; call += 1) last = await connection.call('board.show', {}).catch(failure => failure)
+      return last
+    }
+
+    afterEach(() => vi.useRealTimers())
+
+    it('should try to start it no more than three times', async () => {
+      const { connection, starts } = connectionNeverStarting()
+      await calledTimes(connection, 10)
+      expect(starts()).toBe(3)
+    })
+
+    it('should fail each later call saying it gave up, and when it tries again', async () => {
+      const { connection } = connectionNeverStarting()
+      const failure = (await calledTimes(connection, 4)) as Error
+      expect(failure.message).toMatch(/did not start after 3 tries.*tries again at/s)
+    })
+
+    it('should name the last failure', async () => {
+      const { connection } = connectionNeverStarting()
+      const failure = (await calledTimes(connection, 4)) as Error
+      expect(failure.message).toContain('the server did not answer')
+    })
+
+    it('should try again once five minutes have passed', async () => {
+      vi.useFakeTimers()
+      const { connection, starts } = connectionNeverStarting()
+      await calledTimes(connection, 4)
+      vi.advanceTimersByTime(5 * 60_000)
+      await calledTimes(connection, 1)
+      expect(starts()).toBe(4)
+    })
+  })
+
   // A repin restarts the cdd server: for a few seconds nothing answers on its port, and a call already running is cut off.
   describe('that makes a call while the cdd server restarts', () => {
     function refused(): TypeError {
