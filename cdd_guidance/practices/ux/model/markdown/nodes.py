@@ -18,7 +18,7 @@ _SECTION = "## "
 _ITEM = "- "
 
 
-class MarkdownUxMap(UxMap):
+class MarkdownUxMap(UxMap):  # id:cl-82dlmw
     """Writes and reads the scope, then the invariants and notes as bullet lists under their own headings.
 
     A hand-written context file reads too: any other line, or a bullet under any other heading, is a note.

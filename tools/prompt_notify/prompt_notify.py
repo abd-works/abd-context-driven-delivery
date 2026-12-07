@@ -41,7 +41,7 @@ _TOASTED_KINDS = ("skill", "rule")
 
 @noCatalog
 @agent_toolset
-class PromptNotify:
+class PromptNotify:  # id:cl-4gc9zt
     """Echo detected action, practice, fidelity, and rule names on preToolUse."""
 
     _catalog: ClassVar[list[tuple[str, str]] | None] = None
@@ -264,7 +264,7 @@ class PromptNotify:
         return found
 
 
-class ToastFile:
+class ToastFile:  # id:cl-oyl972
     """The toast notice of one workspace folder, ``.cursor/prompt-notify-toast.json``, which the IDE toast extension
     shows. A toast written within a moment of the last one joins it, so a burst of tool calls shows as one toast."""
 

@@ -77,7 +77,7 @@ class SlowCalls:
 
 SLOW_CALLS = SlowCalls()
 
-class ThrottledReporter:
+class ThrottledReporter:  # id:cl-9sgg3j
     """Passes a tool's progress reports on to reporter, at most one each quarter second; the reports in between are
     dropped. A graph build reports each node it checks, and every report a caller hears is a message the event loop
     sends, so passing on every one would keep the loop from answering anyone else."""

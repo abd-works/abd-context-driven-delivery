@@ -12,6 +12,8 @@ _IDENTIFIER = re.compile(r"^[A-Za-z_][A-Za-z0-9_]*$")
 # An interaction the model writes as a whole call, `CredentialsRepository.create(this)`, up to its closing parenthesis,
 # so a note after it stays out of the code.
 _WHOLE_CALL = re.compile(r"^[A-Za-z_][\w.]*\([^()]*\)")
+# A class a model document's call links to its heading, `[Ledger](ledger-model.md#ledger)`: code names it by its words.
+_LINKED_CLASS = re.compile(r"\[([^\]]*)\]\([^)\s]*\)")
 _PROSE = re.compile(
     r"\b(the|and|is|are|a|an|of|to|for|that|this|with|from|into|each|same|only|like)\b",
     re.I,
@@ -100,6 +102,9 @@ class CodeLanguage:
         return f"{generic.group(1)}{opening}{', '.join(arguments)}{closing}"
 
     def interaction(self, callee: str) -> str:
+        """A call a model writes under an operation as this language writes it in a body nobody has written yet: a class
+        the call links to its heading is named by its words."""
+        callee = _LINKED_CLASS.sub(r"\1", callee)
         end = self.spelling.statement_end
         written = _WHOLE_CALL.match(callee.strip())
         if written and not written.group(0).startswith("super"):

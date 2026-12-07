@@ -243,7 +243,7 @@ class SketchEpic(Epic):
         return lines
 
 
-class SketchStoryMap(StoryMap):
+class SketchStoryMap(StoryMap):  # id:cl-h4114m
     epic_class = SketchEpic
     lens = _LENS
     """The section of a sketch Stories writes, opened by its `stories:` heading."""

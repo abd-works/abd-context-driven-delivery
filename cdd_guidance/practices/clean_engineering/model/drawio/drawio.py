@@ -19,7 +19,7 @@ from cdd_guidance.practices.clean_engineering.model.markdown.markdown_class_mode
 
 
 @agent_toolset
-class Drawio:
+class Drawio:  # id:cl-kwxxat
     """# Instructions
 
     The Draw.io toolset for Clean Engineering diagrams: create →

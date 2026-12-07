@@ -20,7 +20,7 @@ QUOTED_TITLE_CHARS = 80
 
 
 
-class ClassDiagramPage:
+class ClassDiagramPage:  # id:cl-kuunwx
     """One page of a class diagram, read over the framework's draw.io page (``page``): the class boxes on it, and the
     edges between them with their kinds, anchors, and routes, which are the class diagram's own. The Clean Engineering
     class model reads a diagram, and keeps the positions of the one it replaces, through it, and so does each layout

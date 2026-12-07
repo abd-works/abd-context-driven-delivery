@@ -6,7 +6,7 @@ Diagnostics that run the guidance actions in a probe session.
 - **Seam (terms):** SessionDiagnostics, SessionProbe
 - **Dependencies (one-way):** cdd_guidance/actions, space/session, harness/agent_tools, harness/diagnostics, harness/installation, harness/mcp
 
-## SessionDiagnostics : CallDiagnostics
+## SessionDiagnostics : CallDiagnostics <!-- id:cl-x1tgij -->
 
 Probe session logging (generate, validate, loops, chat pointers). Made for one call, as every diagnostics toolset is, so it writes the report into the install of the project that call names.
 

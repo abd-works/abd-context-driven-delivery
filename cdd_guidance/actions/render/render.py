@@ -73,7 +73,7 @@ class FormatNotDeclared(ValueError):
 
 
 @agent_toolset
-class Render(GuidanceAction):
+class Render(GuidanceAction):  # id:cl-p6fe3u
     """Render already-generated output for the listed guidance."""
 
     @on_stage(5, TAKES_FORMATS, CONVERTS)

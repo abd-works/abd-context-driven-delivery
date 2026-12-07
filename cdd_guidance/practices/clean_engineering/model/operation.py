@@ -26,7 +26,7 @@ _DOC_COMMENT = re.compile(r"""^\s*(?:\"{3}[\s\S]*?\"{3}|'{3}[\s\S]*?'{3}|/\*[\s\
 _NOT_WRITTEN_YET = re.compile(r"""^(?:pass|\.\.\.|raise NotImplementedError(?:\(.*\))?|throw new Error\(['"]not implemented['"]\);?)$""")
 
 
-class Parameter(OoadNode):
+class Parameter(OoadNode):  # id:cl-o75ei6
     _semantic_type_name = "Parameter"
     graph_facts = ("type_hint", "operation_name", "property_setter", "in_typed_language")
 
@@ -75,7 +75,7 @@ class Parameter(OoadNode):
         self.type_hint = source.type_hint
 
 
-class Operation(InvariantHolder, OoadNode):
+class Operation(InvariantHolder, OoadNode):  # id:cl-kx70ep
     _semantic_type_name = "Operation"
     # Whether the language the operation is written in has a syntax for a parameter's type. Plain JavaScript's
     # operation says it has none; every other language, and a model document, has one.

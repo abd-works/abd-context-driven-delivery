@@ -6,7 +6,7 @@ import sys
 from pathlib import Path
 
 
-class UnknownIde(ValueError):
+class UnknownIde(ValueError):  # id:cl-4ttm4r
     """An install named an IDE CDD does not install into. Nothing is written: a guessed layout would put another IDE's
     files where the person's IDE never reads them."""
 
@@ -16,7 +16,7 @@ class UnknownIde(ValueError):
         self.known = known
 
 
-class IdeLayout:
+class IdeLayout:  # id:cl-zvbpye
     """How one IDE lays out the folder CDD installs into: the folder's name in a project, where its slash commands and
     rules go, and the shape of a rule file. Every per-IDE choice an install makes reads it here, so supporting another
     IDE means adding it here."""

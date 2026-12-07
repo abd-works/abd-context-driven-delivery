@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 
-class Format(str):
+class Format(str):  # id:cl-962nzc
     """*Format* is a channel an artifact is written in, such as `markdown`, `python`, or `drawio`. A format goes by its
     name and by a short name, which is also its file extension: `md` is `markdown` and `py` is `python`. Every reader
     of a format, an extension, or a template folder asks this class, so a format means the same thing everywhere.

@@ -62,7 +62,7 @@ class PythonStoryWriting(StoryWriting):
         return lines
 
 
-class PythonStoryMap(CodeStoryMap):
+class PythonStoryMap(CodeStoryMap):  # id:cl-jmtxle
     LEAF_EXTENSION = "_story.test.py"
     story_file_suffixes = (LEAF_EXTENSION, SHARED_SUFFIX)
     epic_class = PythonEpic

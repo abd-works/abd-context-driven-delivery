@@ -85,7 +85,7 @@ emits events:
 
 ## event map
 
-- {{EventName}}: emitted by {{Aggregate}}; consumed by {{Aggregate}}, {{Aggregate}}
+- {{EventName}}: emitted by [{{Aggregate}}](#{{aggregate-anchor}}); consumed by [{{Aggregate}}](#{{aggregate-anchor}}), {{DomainService}}
 
 ---
 

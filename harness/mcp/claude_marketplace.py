@@ -65,7 +65,7 @@ class PublishedMod:
         return (self.folder / ".claude-plugin" / "plugin.json").is_file()
 
 
-class PublishedMods:
+class PublishedMods:  # id:cl-gacddm
     """The mods the code at code declares, each a *PublishedMod*, found by their ``cdd-mod.json``."""
 
     def __init__(self, code: Path) -> None:
@@ -87,7 +87,7 @@ class PublishedMods:
         return [PublishedMod(declaration, self.code) for declaration in sorted(found)]
 
 
-class PublishedPlugin:
+class PublishedPlugin:  # id:cl-1whmzd
     """One plugin of the marketplace, by its name: the one owner of ``{name}/.claude-plugin/plugin.json``, its manifest,
     which says its version and description. A mod is published from its folder in the code the server runs
     (`publish_from`): its parts, without their tests, and the files it carries besides; its version gains a hash of the
@@ -154,7 +154,7 @@ class PublishedPlugin:
         return digest.hexdigest()[:VERSION_HASH_CHARS]
 
 
-class ClaudeMarketplace:
+class ClaudeMarketplace:  # id:cl-mdehnu
     """The local Claude Code marketplace a cdd home publishes, its ``claude-plugins`` folder: the ``cdd`` plugin
     (`publish_cdd_plugin`), and the mods of the code the server runs (`publish_mods`), listed in its
     ``marketplace.json``. One install publishes into it at a time: installs from the main checkout and a ticket's

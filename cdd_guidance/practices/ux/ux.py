@@ -22,7 +22,7 @@ from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.model.ux_node import UxNode
 
 
-class UxOutsideSession(ValueError):
+class UxOutsideSession(ValueError):  # id:cl-n3jvhp
     """ensure_javascript was asked of a Ux that works in no session, so it has no Stories or Clean Engineering of its
     own to render the JavaScript through."""
 
@@ -143,7 +143,7 @@ class UxFormats(PracticeFormats):
 
 
 @agent_toolset
-class Ux(PracticeGuidance):
+class Ux(PracticeGuidance):  # id:cl-nix2pl
     """# Instructions"""
 
     sketch_lens = SketchLens(("ux:", "user experience:"))

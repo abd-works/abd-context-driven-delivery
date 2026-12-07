@@ -161,7 +161,7 @@ def _section_heading(label: str) -> str:
 _MARK_CHARACTERS = ("#", "`", "~")
 
 
-class MarkdownText:
+class MarkdownText:  # id:cl-pu9jyb
     """A markdown document: headings, slices, and child sections."""
 
     def __init__(self, text: str) -> None:
@@ -575,7 +575,7 @@ class AssetLocation:
 
 
 @dataclass(frozen=True)
-class MarkdownScope:
+class MarkdownScope:  # id:cl-9zse3b
     """Where an owner keeps its markdown and which part of it the owner reads: the folder beside its class, the slug
     its ``{slug}.md`` is named by, the format whose templates it reads, the name its own template is looked for by
     before the slug's (``template_name``), the headings its own sections are read under (``within``, such as
@@ -821,7 +821,7 @@ class YamlFields:
 
 
 @hosted_only
-class MarkdownCollection(Generic[Owner, Entry]):
+class MarkdownCollection(Generic[Owner, Entry]):  # id:cl-ohyjo4
     """Listed or keyed extracts that keep the original markdown, each an entry of the kind a subclass names
     (``MarkdownCollection[Guidance, FidelityGuidance]``)."""
 
@@ -909,7 +909,7 @@ class MarkdownTypeUnresolved(TypeError):
         super().__init__(f"{self.property_name}: annotations {self.annotations!r} do not resolve: {cause}")
 
 
-class Markdown(Generic[Owner]):
+class Markdown(Generic[Owner]):  # id:cl-g91nac
     """One labelled section of an owner's markdown, located from the scope the owner hands over and read once."""
 
     def __init__(self, instance: Owner, label: str, scope: MarkdownScope) -> None:

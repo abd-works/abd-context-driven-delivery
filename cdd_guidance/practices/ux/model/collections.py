@@ -10,7 +10,7 @@ from .nodes import ContentType, NavComponent, Transition, UxComponent
 from .ux_node import UxNode
 
 
-class UxComponentCollection:
+class UxComponentCollection:  # id:cl-z7akxk
     """One kind of UxComponent on the map, in the order it was appended. Appending records the map's edge to it."""
 
     _item_type: type[UxComponent] = UxComponent

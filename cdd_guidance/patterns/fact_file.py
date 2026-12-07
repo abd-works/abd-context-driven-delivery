@@ -8,7 +8,7 @@ from pathlib import Path
 from cdd_guidance.practices.source_code import SourceText
 
 
-class FactFile:
+class FactFile:  # id:cl-qj89w2
     """One file read once: its path from the working copy's root, and its text, held with the line each match in it
     starts on. Each kind of file says which node type it becomes (``node_type``) and the facts it carries (``facts``)."""
 

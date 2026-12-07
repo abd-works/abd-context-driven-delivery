@@ -26,4 +26,4 @@ Product - identity and price
 
 ## event map
 
-- CartCheckedOut: emitted by ShoppingCart; consumed by Product
+- CartCheckedOut: emitted by [ShoppingCart](#shoppingcart); consumed by [Product](#product)

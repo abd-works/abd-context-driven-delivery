@@ -426,7 +426,7 @@ class DrawioNavComponent(NavComponent):
                 "destinationIds": [screen.identity for screen in self.destinations]}
 
 
-class DrawioUxMap(KeepsDocumentInDrawing, UxMap):
+class DrawioUxMap(KeepsDocumentInDrawing, UxMap):  # id:cl-epelcy
     screen_type = DrawioScreen
     region_type = DrawioRegion
     control_type = DrawioControl

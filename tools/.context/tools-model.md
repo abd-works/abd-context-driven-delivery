@@ -6,7 +6,7 @@
 - **Seam (terms):** SubAgent, Echo, Granola, PromptLog, PromptNotify, ToastFile, PromptQueue, ChatIdNotAnId, QueueFileUnreadable, StepStateUnknown
 - **Dependencies (one-way):** harness/annotations, harness/agent_tools, harness/installation, harness/hooks, harness/mcp, harness/guidance, harness/chat, space/session
 
-## SubAgent
+## SubAgent <!-- id:cl-gm93t6 -->
 
 Launch a non-blocking sub-agent with custom instructions, and continue the current conversation without waiting for it.
 
@@ -20,7 +20,7 @@ Launch a non-blocking sub-agent with custom instructions, and continue the curre
 ---<<annotated with>>--> Skill
 ---<<annotated with>>--> AgentInstructionsAnnotation
 
-## Echo
+## Echo <!-- id:cl-nzmmdd -->
 
 Echo wrapped action instructions inside a DO-NOT-FOLLOW fence so the user can inspect them.
 
@@ -33,7 +33,7 @@ Echo wrapped action instructions inside a DO-NOT-FOLLOW fence so the user can in
 ---<<annotated with>>--> Skill
 ---<<annotated with>>--> NoCatalog
 
-## Granola
+## Granola <!-- id:cl-9xi1qo -->
 
 Organize Granola notes into folders and capture notes as independent .context files, in the project the call works on.
 
@@ -54,7 +54,7 @@ Organize Granola notes into folders and capture notes as independent .context fi
 ---<<annotated with>>--> Mcp
 ---<<annotated with>>--> Skill
 
-## PromptLog
+## PromptLog <!-- id:cl-fc2yrw -->
 
 Audit what the IDE sends the model — one `@Hook` per event, each writing that event's entry to the log: the file the toolset was made with, else `prompt-log.txt` in the logs folder of the session the event works in.
 
@@ -79,7 +79,7 @@ Audit what the IDE sends the model — one `@Hook` per event, each writing that 
 ---<<annotated with>>--> Hook
 ---<<annotated with>>--> NoCatalog
 
-## PromptNotify
+## PromptNotify <!-- id:cl-4gc9zt -->
 
 Echo detected action, practice, fidelity, and rule names on preToolUse.
 
@@ -112,7 +112,7 @@ Echo detected action, practice, fidelity, and rule names on preToolUse.
 ---<<annotated with>>--> Hook
 ---<<annotated with>>--> NoCatalog
 
-## ToastFile
+## ToastFile <!-- id:cl-oyl972 -->
 
 The toast notice of one workspace folder, `.cursor/prompt-notify-toast.json`, which the IDE toast extension shows. A toast written within a moment of the last one joins it, so a burst of tool calls shows as one toast.
 
@@ -174,7 +174,7 @@ The prompts one chat has queued, in the order they will be done, kept in a file 
 ---<<annotated with>>--> NoCatalog
 ---<<holds>>--> QueuedPrompt
 
-## QueuedPrompt
+## QueuedPrompt <!-- id:cl-q71oyb -->
 
 One prompt on a chat's queue. It changes itself; `record` is what the queue's file keeps of it, in exactly the keys the stable and dev lanes' servers read (id and text, and steps, attachments, is_done and robot only when it has them).
 
@@ -203,7 +203,7 @@ One prompt on a chat's queue. It changes itself; `record` is what the queue's fi
 + delete_attachments(folder: Path)
 	// as it leaves the queue: deletes its files in the chat's attachments folder, and its record names them as deleted_attachments
 
-## PromptSteps
+## PromptSteps <!-- id:cl-1iucci -->
 
 The steps planned for one queued prompt, numbered from 1, and their pointer, the first step not done.
 
@@ -224,7 +224,7 @@ The steps planned for one queued prompt, numbered from 1, and their pointer, the
 ---<<raises>>--> StepNotPlanned
 ---<<raises>>--> StepStateUnknown
 
-## ChatIdNotAnId : ValueError
+## ChatIdNotAnId : ValueError <!-- id:cl-8ubgb4 -->
 
 A call named a chat by something that is not a chat id: empty, or a path that leads out of the chat's own folder.
 
@@ -233,7 +233,7 @@ A call named a chat by something that is not a chat id: empty, or a path that le
 + chat: str
 ----
 
-## QueueFileUnreadable : JsonFileUnreadable
+## QueueFileUnreadable : JsonFileUnreadable <!-- id:cl-f2i3oh -->
 
 A chat's queue file does not hold a prompt queue: it is damaged, cut off, empty, or holds something other than cards that each have an id of their own and a text. Nothing is written over it.
 
@@ -241,7 +241,7 @@ A chat's queue file does not hold a prompt queue: it is damaged, cut off, empty,
 ----
 + message(path: Path, cause: Exception): str
 
-## StepStateUnknown : ValueError
+## StepStateUnknown : ValueError <!-- id:cl-y4n497 -->
 
 A call gave a step a state that is none of the states a step has.
 

@@ -59,7 +59,7 @@ class SessionNotFoundError(LookupError):
         self.session = session
 
 
-class MainStaysOpenError(ValueError):
+class MainStaysOpenError(ValueError):  # id:cl-1qmxhg
     """Raised when a tool would close main, the default session, which stays open on the board, or a board tool would
     archive, delete, or shelve it, or edit its text or tags, which the board keeps for no ticket's work. It names what
     was asked of main."""
@@ -87,7 +87,7 @@ class UnknownPracticeError(ValueError):
 
 
 @hosted_only
-class SessionFileTools:
+class SessionFileTools:  # id:cl-8jhyft
     """The tools that list, read, and write a session's files, and put a file into a chat's context: each asks the
     session's *SessionFiles*, the part that owns its files."""
 
@@ -168,7 +168,7 @@ class SessionFileTools:
 
 
 @hosted_only
-class SessionGuidanceTools:
+class SessionGuidanceTools:  # id:cl-aitsjv
     """The tools that read and change a session's guidance selection, which the session holds (*GuidanceSelection*)."""
 
     guidance: GuidanceSelection
@@ -228,7 +228,7 @@ class SessionTestTierTools:
 
 
 @hosted_only
-class SessionLogTools:
+class SessionLogTools:  # id:cl-yhoui7
     """The tools that mark and read a session's log loops, add notes to it, and hand its work on: each asks the
     session's *SessionLog* or its *Handoffs*."""
 
@@ -330,7 +330,7 @@ class SessionLogTools:
 
 
 @hosted_only
-class SessionDecisionTools:
+class SessionDecisionTools:  # id:cl-ml6f31
     """The tools that list and write a session's Context Decision Records, which its *DecisionRecords* keep."""
 
     decision_records: DecisionRecords
@@ -388,7 +388,7 @@ class SessionDecisionTools:
 @identity("session_file")
 @language_adapter(language="typescript")
 @agent_toolset
-class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTestTierTools, SessionLogTools, SessionDecisionTools):
+class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTestTierTools, SessionLogTools, SessionDecisionTools):  # id:cl-nr9rud
     """One named piece of work in a project. Its record, the session.json the board reads, is kept on main in
     ``.sessions/{name}/`` (``record_folder``); everything else it writes goes to its work folder, the same folder in its
     ticket's worktree when it has one (``work_folder``). It holds where it works, the practices it

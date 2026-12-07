@@ -6,7 +6,7 @@ A *Builder* is guidance for building a new part of CDD; *CreateAgentToolset* is 
 - **Seam (terms):** Builder, CreateAgentToolset
 - **Dependencies (one-way):** harness/agent_tools, harness/guidance
 
-## Builder : PracticeGuidance
+## Builder : PracticeGuidance <!-- id:cl-z1dlc5 -->
 
 Guidance for building a new part of CDD, such as a toolset or a practice; it works from the repository's root rather than a practice folder.
 
@@ -14,7 +14,7 @@ Guidance for building a new part of CDD, such as a toolset or a practice; it wor
 + default_workspace_folder: str
 ----
 
-## CreateAgentToolset : Builder
+## CreateAgentToolset : Builder <!-- id:cl-33poqf -->
 
 Scaffold a new agent toolset: an @agent_toolset class with @agent_tool and @agent_instructions operations.
 

@@ -11,7 +11,7 @@ from harness.installation.ide_layout import IdeLayout
 from harness.installation.json_file import JsonFile, JsonFileUnreadable
 
 
-class Hooks(Annotation):
+class Hooks(Annotation):  # id:cl-bsd1g1
     """Class annotation on a toolset: ``@Hooks(disabled=True)`` turns off every hook operation on it, and
     ``deploy=False`` keeps them out of install. The hook server and the hook install read it through
     ``Hooks.from_toolset_class``, so a subclass carries its base's setting."""
@@ -34,14 +34,14 @@ class Hooks(Annotation):
         return getattr(toolset_class, cls.flag, None) or cls()
 
 
-class Toast(Destination):
+class Toast(Destination):  # id:cl-8i7vrq
     """Annotate an operation or instructions so the IDE shows a toast naming it when an agent calls it. The notifier
     the hook server shows toasts with reads this annotation; the operation names no notifier."""
 
     flag = "_toast"
 
 
-class Hook(Destination):
+class Hook(Destination):  # id:cl-1p6wib
     """``@Hook("event")``: the IDE runs the operation on that event; ``disabled=True`` keeps the hook there but turned
     off, which the destination records on the operation."""
 
@@ -101,7 +101,7 @@ def events_served(event: str) -> tuple[str, ...]:
     return (event, *_ALSO_SERVES.get(event, ()))
 
 
-class HooksFileUnreadable(JsonFileUnreadable):
+class HooksFileUnreadable(JsonFileUnreadable):  # id:cl-1c7krq
     """A hooks file an install reads is not the JSON object it should be. The install stops rather than write over
     it, because the file can hold hooks the person added by hand."""
 
@@ -117,7 +117,7 @@ class _HooksJsonFile:
         self._file = JsonFile(self.path, HooksFileUnreadable)
 
 
-class HookHandlersFile(_HooksJsonFile):
+class HookHandlersFile(_HooksJsonFile):  # id:cl-br4qq7
     """``hook-handlers.json``: the hook operations an install registered, each with its event and its toolset's
     reference. The hook server loads those toolsets; the installer's diagnosis counts the operations."""
 
@@ -148,7 +148,7 @@ class HookHandlersFile(_HooksJsonFile):
         self._file.write({"handlers": handlers})
 
 
-class HooksManifest(_HooksJsonFile):
+class HooksManifest(_HooksJsonFile):  # id:cl-6rp0o1
     """``hooks.json``: the command an IDE runs for each hook event. It may hold the person's own hooks beside CDD's,
     so an install changes only CDD's command and keeps the rest."""
 

@@ -33,7 +33,7 @@ _GROUP = re.compile(r"^\*([^*].*?)\*$")
 _LEAVES_CARD = ("integrations:", "emits events:", "consumes events:", "### ")
 
 
-class AggregateSection:
+class AggregateSection:  # id:cl-cqnk6f
     """An aggregate's `###` section: what it keeps true, then its `####` cards at model fidelity or its root line and
     members at bounded-context fidelity, then its arcs and events."""
 
@@ -83,7 +83,7 @@ class AggregateSection:
         return written
 
 
-class ContextSection:
+class ContextSection:  # id:cl-41mro8
     """A context's `## Context | owner` section: what it is, its `> ` notes, its module, the `*Group*` headings that
     group its aggregates with their notes, and each aggregate's section."""
 
@@ -169,7 +169,7 @@ def _quoted(notes: list[str]) -> list[str]:
     return written + [""] if written else []
 
 
-class MarkdownBoundedContextMap(BoundedContextMap):
+class MarkdownBoundedContextMap(BoundedContextMap):  # id:cl-k3q8mn
     """The `markdown` format: `## Context | owner` headings, `### Aggregate` sections under them, then the event map."""
 
     def __init__(self) -> None:

@@ -15,7 +15,7 @@ if TYPE_CHECKING:
 COMPANION_PRACTICE = "clean_engineering"
 
 
-class WorkingSet:
+class WorkingSet:  # id:cl-rz7gqf
     """The practices one practice works with, held by reference from the set it was made with: the practice it
     extends (``extended``), the Clean Engineering practice whose fidelities accompany its own (``companion``), and the
     supplements that supplement one of its fidelities (``supplements``). A practice holds one, made with it

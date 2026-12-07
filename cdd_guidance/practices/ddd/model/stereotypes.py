@@ -58,14 +58,6 @@ def plain_class_name(name: str) -> str:
     return plain.split(" extends ", 1)[0].split(" : ", 1)[0].strip()
 
 
-def root_kept_by(class_name: str) -> Optional[str]:
-    """The class a repository called class_name says it keeps: `Cart` for `CartRepository`; None for any other name."""
-    name = plain_class_name(class_name)
-    if name.endswith(_REPOSITORY) and name != _REPOSITORY:
-        return name[: -len(_REPOSITORY)]
-    return None
-
-
 # A call as a realization or an operation's body writes it, an assignment before it left out: what it is called on
 # (``cart``, ``self._book_repository``, ``BookRepository``), and the operation it calls, with or without its arguments.
 _CALL = re.compile(r"^(?:[A-Za-z_$][\w$]*\s*=\s*)?(?P<receiver>.+?)\.(?P<operation>[A-Za-z_$][\w$]*)\s*(?:\(|$)")
@@ -123,14 +115,15 @@ class TacticalClass:
         return [item for item in self.oclass.stereotypes if item.lower() in _TACTICAL_STEREOTYPES]
 
     @property
-    def kept_root_name(self) -> Optional[str]:
-        """The class a repository's name says it keeps: `Cart` for `CartRepository`; None for any other name."""
-        return root_kept_by(self.name)
+    def is_repository(self) -> bool:
+        """Whether the class is a repository: its stereotype says so, or its name follows the convention for one."""
+        return _REPOSITORY in self.building_block_stereotypes
 
     @property
     def building_block_stereotypes(self) -> List[str]:
-        """The DDD stereotypes the class carries, else `Repository` when its name says it keeps a root."""
-        return self.stereotypes or ([_REPOSITORY] if self.kept_root_name else [])
+        """The DDD stereotypes the class carries, else `Repository` when its name follows the convention for one."""
+        named_as_repository = self.name.endswith(_REPOSITORY) and self.name != _REPOSITORY
+        return self.stereotypes or ([_REPOSITORY] if named_as_repository else [])
 
     def kind(self) -> Optional[str]:
         """The building block its stereotypes name; None for a class with none, or one marked as another system."""

@@ -48,7 +48,7 @@ class GranolaNote(MeetingNote):
 
 
 @agent_toolset
-class Granola:
+class Granola:  # id:cl-9xi1qo
     """Organize Granola notes into folders and capture notes as independent .context files, in the project the call
     works on."""
 

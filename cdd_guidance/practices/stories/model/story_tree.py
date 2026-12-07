@@ -72,7 +72,7 @@ class StepId:
         return cls(phase, file, ":".join(parts[:-1]), int(parts[-1]))
 
 
-class StoryTree:
+class StoryTree:  # id:cl-m57mya
     """The story map as the graph holds it: each epic's sub-epics and stories, each story's scenarios, each scenario's
     steps, and the epic, story, scenario, or area above any of them, read through the edges Stories records and the facts
     each node saves. It answers the same for the objects a read parsed and for the plain nodes of a graph opened from its
@@ -257,7 +257,7 @@ class StoryTree:
         return above
 
 
-class WrittenStoryNodes:
+class WrittenStoryNodes:  # id:cl-c67vzh
     """The Stories nodes of one graph by the file each was read from, so a link written as a file and a heading leads to
     the node written there: the node read from the heading the link names (for a story read from the story map, the
     heading of its story file names it too, through the scenarios read under that heading). A file Stories did not read

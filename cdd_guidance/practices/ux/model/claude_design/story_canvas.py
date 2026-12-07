@@ -164,7 +164,7 @@ class StoryCanvasSetup:
         self.project = Path(workspace) / "project" if workspace else None
 
 
-class ClaudeDesignStoryMap(DiagramStoryMap):
+class ClaudeDesignStoryMap(DiagramStoryMap):  # id:cl-fmwk92
     """Claude Design canvas I/O. IS the format-typed tree root, drawn from the knowledge graph; files writes the canvas."""
 
     epic_class = ClaudeDesignEpic

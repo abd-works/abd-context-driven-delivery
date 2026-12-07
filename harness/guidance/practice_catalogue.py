@@ -14,7 +14,7 @@ if TYPE_CHECKING:
     from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
 
 
-class UnknownPractice(KeyError):
+class UnknownPractice(KeyError):  # id:cl-yqk1hn
     """A practice name the catalogue does not hold, such as a misspelt ``clean-engineering`` for ``clean_engineering``."""
 
     def __init__(self, name: str, names: tuple[str, ...]) -> None:
@@ -29,7 +29,7 @@ class PracticesNotRegistered(LookupError):
         super().__init__("no practices are registered with PRACTICE_CATALOGUE in this process; import the package that defines them")
 
 
-class PracticeSet(Sequence["PracticeGuidance"]):
+class PracticeSet(Sequence["PracticeGuidance"]):  # id:cl-sqmk2x
     """One set of practices a reader made and holds, in catalogue order, each holding the others of the set it works
     with. The set answers which of its practices or fidelities a slug a person types names, so every reader that reads
     a slug asks its own set once rather than searching the practices itself."""
@@ -73,7 +73,7 @@ class PracticeSet(Sequence["PracticeGuidance"]):
         return [slug for practice in self._practices for slug in (practice.slug, *practice.fidelity_slugs)]
 
 
-class PracticeCatalogue:
+class PracticeCatalogue:  # id:cl-sdxaxc
     """Every practice CDD ships, in the order the approach walks them: Stories, DDD, UX, Clean Engineering, BDD.
 
     The framework names no practice. The package that defines the practices registers their classes with the process's

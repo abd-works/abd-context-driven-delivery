@@ -17,7 +17,7 @@ markdown = BddModel().render(model)
 
 *ModelNode*, *ModelChildren*, *CodeBody*, *CodeLanguage*, *WrittenBlock*, and *CallGraphEntry* are owned by the modules above; this model only uses them.
 
-## BehaviorNode : ModelNode
+## BehaviorNode : ModelNode <!-- id:cl-nsdhwa -->
 
 Every description, context, and observation. It knows its own source lines and the facts BDD graph rules read.
 
@@ -44,7 +44,7 @@ Every description, context, and observation. It knows its own source lines and t
 	// cleans up after the observations (`with after.each:`, `afterEach(...)`) is no part of a setup, since the event
 	// an observation follows is what its setup does, not what is undone after it
 
-## Description : BehaviorNode
+## Description : BehaviorNode <!-- id:cl-x06fg5 -->
 
 + Description(name: str, sequential_order: int = 1)
 ------
@@ -54,7 +54,7 @@ Every description, context, and observation. It knows its own source lines and t
 ----
 	// a copy with its contexts and observations
 
-## Context : BehaviorNode
+## Context : BehaviorNode <!-- id:cl-1f5uf0 -->
 
 + Context(name: str, sequential_order: int = 1)
 	// a nested context is a context whose parent is a context
@@ -63,7 +63,7 @@ Every description, context, and observation. It knows its own source lines and t
 + observations: ModelChildren[Observation]
 ----
 
-## Observation : BehaviorNode
+## Observation : BehaviorNode <!-- id:cl-hjlmdg -->
 
 + Observation(name: str, sequential_order: int = 1, graph: Graph | None = None)
 ------
@@ -76,7 +76,7 @@ Every description, context, and observation. It knows its own source lines and t
 ----
 	// also keeps body
 
-## BddModel : ModelNode
+## BddModel : ModelNode <!-- id:cl-p7kh8u -->
 
 The spec, and the sketch format: an indented describe tree, with an observation's realization in a fenced block above its `it` line.
 
@@ -112,7 +112,7 @@ The spec, and the sketch format: an indented describe tree, with an observation'
 + node_at(path: tuple): BddModel | Description | Context | Observation | None
 	// path is the names from the description down; the spec itself at the empty path, None when this spec has no such block
 
-## SketchBddModel : BddModel
+## SketchBddModel : BddModel <!-- id:cl-5oot5j -->
 
 The `sketch` format.
 
@@ -204,14 +204,14 @@ One `describe`, `context`, `it`, or `test` call, with the lines of its file it s
 + encloses(other: DescribeCall): bool
 + adopt(child: DescribeCall): None
 
-## GraphBddModel : BddModel
+## GraphBddModel : BddModel <!-- id:cl-0h2zae -->
 
 The `graph` format, read only: a saved knowledge graph read into descriptions whose observations carry their realization.
 
 ----
 + parse(text: str): GraphBddModel
 	// the behaviour tree is the graph's bdd nodes in each spec file's order
-	// each observation's call graph starts at what its invokes edges name and follows the interactions of the member the Clean Engineering practice's model documents describe (`described_member`), cut at a repeat or six calls deep
+	// each observation's call graph starts at what its invokes edges name and follows the interactions of the member the Clean Engineering practice's model documents describe on the card the class is written at, each interaction followed by the link it writes to its class's heading, cut at a repeat or six calls deep
 	-> Node.fact
 	-> Edge.fact
 

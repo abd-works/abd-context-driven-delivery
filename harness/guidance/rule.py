@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from harness.guidance.guidance import PracticeGuidance
     from harness.hooks.hook_server import HookPayload
 
-class AppliesTo:
+class AppliesTo:  # id:cl-ow5xu2
     """Which edited files a rules section applies to, as the YAML fence in the practice markdown says: every file
     (``alwaysApply``), or the files a comma-separated list of glob patterns matches."""
 
@@ -78,7 +78,7 @@ class AppliesTo:
         return cls.from_value(MarkdownText(text).yaml_fields)
 
 
-class Rule:
+class Rule:  # id:cl-cfliqe
     def __init__(self, slug: str, body: str, fidelity: str | None = None) -> None:
         self._slug = slug
         self._body = body
@@ -124,7 +124,7 @@ class Rule:
 
 @hosted_only
 @agent_toolset
-class RulesCollection(MarkdownCollection[Owner, "Rule | RulesCollection"]):
+class RulesCollection(MarkdownCollection[Owner, "Rule | RulesCollection"]):  # id:cl-9170qn
     def __init__(
         self,
         entries: dict[str, Rule | RulesCollection] | None = None,

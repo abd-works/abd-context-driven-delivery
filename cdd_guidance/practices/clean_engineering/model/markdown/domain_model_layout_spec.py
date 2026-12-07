@@ -49,7 +49,7 @@ with description("a domain model written after the DDD model template") as self:
             root = _class("Credentials")
             expect(root.intent).to(contain("The *Credentials* are the email and password"))
             expect(root.invariants).to(equal(["A token is issued only to a verified account with no new password pending."]))
-            expect(root.operations[1].callees).to(equal(["CredentialsRepository.load(this)", "PasswordReset.send()"]))
+            expect(root.operations[1].callees).to(equal(["CredentialsRepository.load(this)", "[PasswordReset](#passwordreset-entity).send()"]))
 
     with context("rendered back to markdown"):
         with it("should write the document it was read from"):

@@ -118,7 +118,7 @@ _STATIC_RE = re.compile(r"\bstatic\b")
 _PRIVATE_RE = re.compile(r"\bprivate\b")
 
 
-class CFamilyParse:
+class CFamilyParse:  # id:cl-xq11vn
     """The reading every brace-language class model shares: TypeScript and JavaScript. The model it is mixed
     into holds the language it reads and fills its own modules, classes, and members from the text."""
 

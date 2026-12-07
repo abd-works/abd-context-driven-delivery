@@ -50,7 +50,7 @@ class ServerStateUnreadable(JsonFileUnreadable):
         return f"{path} is not readable JSON ({cause}); remove it and the server writes it again when it starts"
 
 
-class CddHome:
+class CddHome:  # id:cl-wdpdld
     """The user's cdd folder: which checkout the one server runs, the Python it runs on, and the server's address and
     files. The Claude Code marketplace it publishes is its own object (`marketplace`).
 
