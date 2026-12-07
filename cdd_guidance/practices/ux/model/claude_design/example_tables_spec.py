@@ -85,3 +85,25 @@ with description("the examples of a class whose story names one of its table's r
         then = [step for step in self.steps if "new phone" in step.name]
         places = self.tables.named_by(then).get(_DEVICE, [])
         expect([self.rows[place]["n"] for place in places]).to(equal(["new phone"]))
+
+
+_MODEL = "ddd:Property:.context/domain-model.md:model:Device"
+
+
+with description("the examples of a class whose rows' edges reach its members and whose table's heading links it") as self:
+    with before.all:
+        self.fixture = RuleFixture(Stories, {".context/domain-model.md": _DOMAIN_MODEL, ".context/story-map.md": _STORY_MAP,
+                                             "story_tests/upgrade_device_story.test.md": _SCENARIOS}, beside=(Ddd,))
+        graph = self.fixture.practice.reading.graph
+        old_phone = [edge.child for edge in graph.edges.from_parent("demonstratedThrough", graph.node(_DEVICE)) if edge.child.name == "old phone"][0]
+        graph.edges.relate("retrievedUsing", old_phone, graph.node(_MODEL))
+        self.rows = ExampleTables(ClassCards(graph).read(StoryTree.of_graph(graph).every_step())).shown()[_DEVICE]
+
+    with it("should give a row the members its example reads, by their node ids, as its retrievedUsing edges name them"):
+        expect(self.rows[0]["u"]).to(equal([_MODEL]))
+
+    with it("should give a row whose example reads no member none"):
+        expect("u" in self.rows[1]).to(equal(False))
+
+    with it("should give each row of a table whose heading links a class the key of that class's card"):
+        expect([row.get("h") for row in self.rows]).to(equal([[_DEVICE], [_DEVICE]]))

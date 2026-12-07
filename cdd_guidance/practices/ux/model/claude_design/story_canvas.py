@@ -433,15 +433,20 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
 
     def _group_entry(self, group: "_StepGroup") -> dict:
         """The group as the explorer's tree holds it, with the terms each of its lines links to a class, each with the
-        key of the card its own edge names (``l``, line for line), and the example rows its steps observe, by the key of
-        their class and their places among its rows (``e``), when it has any."""
+        key of the card its own edge names (``l``, line for line), the example rows its steps observe, by the key of
+        their class and their places among its rows (``e``), and the node ids of the members its steps invoke or read
+        (``u``), when it has any."""
         entry = group.entry()
         links = [self._links_of(step) for step in group.steps]
         if any(links):
             entry["l"] = links
-        named = self.story_graph.example_tables.named_by(self.story_graph.nodes_of(group.steps))
+        nodes = self.story_graph.nodes_of(group.steps)
+        named = self.story_graph.example_tables.named_by(nodes)
         if named:
             entry["e"] = named
+        used = list(dict.fromkeys(member for node in nodes for member in self.story_graph.class_cards.used_by(node)))
+        if used:
+            entry["u"] = used
         return entry
 
     def _links_of(self, step: Step) -> List[List[str]]:

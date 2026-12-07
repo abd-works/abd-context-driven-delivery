@@ -286,16 +286,6 @@ if (term) { this.openBox(term.getAttribute('data-card')); return; }
 const section = target ? target.closest('.sm-card-section, .sm-fold-line') : null;
 if (section) this.foldSection(section.getAttribute('data-card'));
 }
-wordsOf(text) {
-// The names a text says, each as one lower-case word, so a member's name is found whatever case the text writes it in.
-return new Set(String(text || '').toLowerCase().split(/[^a-z0-9_]+/).filter(Boolean));
-}
-memberName(text) {
-// A member's name: the first word of its line after its visibility mark and any stereotype, written « » or << >>, such
-// as add in + add(line) and lines in + << composition >> lines: Line[].
-const found = /^\s*[+\-#~]?\s*(?:(?:«[^»]*»|<<[^>]*>>)\s*)*([A-Za-z_]\w*)/.exec(String(text || ''));
-return found ? found[1].toLowerCase() : '';
-}
 exampleTables(rows) {
 // Example rows as the tables they sit in, in order: each table's title, its columns as header cells, then its rows' values.
 const tables = [];
@@ -306,10 +296,10 @@ row.v.forEach((value) => table.cells.push({ text: value, cls: 'sm-ex-v' }));
 });
 return tables.map((table) => ({ title: table.title, cells: table.cells, grid: 'grid-template-columns: repeat(' + Math.max(1, table.columns.length) + ', minmax(48px, auto))' }));
 }
-termParts(text, links, once) {
-// Text as plain words and the terms links names, each [term, card key], longest term first, whole words only. A step
-// links each term once, where its own link sits, so each pair marks one saying of its term, in order, and a word said
-// again without a link stays plain; a class box links every saying of the classes its class works with.
+termParts(text, links) {
+// Text as plain words and the terms links names, each [term, card key] an edge of the graph gives, longest term first,
+// whole words only. Each pair marks one saying of its term, in order, where its own link sits, and a word said again
+// without a link stays plain: a step's terms come from its own names edges, a box member's from its own type edges.
 const names = Array.from(new Set(links.map((link) => link[0]))).sort((a, b) => b.length - a.length);
 if (!names.length) return [{ text: text, isText: true, isTerm: false }];
 const pattern = new RegExp('(?<!\\w)(' + names.map((name) => name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')).join('|') + ')(?!\\w)', 'g');
@@ -321,7 +311,7 @@ while ((found = pattern.exec(text)) !== null) {
 const place = unused.findIndex((link) => link[0] === found[1]);
 if (place < 0) continue;
 const card = unused[place][1];
-if (once) unused.splice(place, 1);
+unused.splice(place, 1);
 if (found.index > at) parts.push({ text: text.slice(at, found.index), isText: true, isTerm: false });
 parts.push({ text: found[1], isText: false, isTerm: true, card: card });
 at = found.index + found[1].length;
@@ -331,7 +321,7 @@ return parts;
 }
 stepParts(text, lines) {
 // A step group's text, line for line, each line with the terms its own step links (l), each opening its own class.
-return text.split('\n').flatMap((line, k) => [...(k ? [{ text: '\n', isText: true, isTerm: false }] : []), ...this.termParts(line, (lines || [])[k] || [], true)]);
+return text.split('\n').flatMap((line, k) => [...(k ? [{ text: '\n', isText: true, isTerm: false }] : []), ...this.termParts(line, (lines || [])[k] || [])]);
 }
 componentDidMount() {
 this.followHash = () => this.forceUpdate();
@@ -603,13 +593,15 @@ if (!places.length) { places = inStory(); where = 'in ' + story.n + ', since thi
 places = inStory();
 }
 const rows = places.filter((i, k) => places.indexOf(i) === k).map((i) => table[i]).filter(Boolean);
-const said = groups.map((tp) => tp.x + '\n' + (tp.z || '')).concat(rows.map((row) => row.c.join(' '))).join('\n');
-return { tables: this.exampleTables(rows), where: where, used: this.wordsOf(said), usedWhere: usedWhere };
+const used = new Set(groups.concat(rows).reduce((all, one) => all.concat(one.u || []), []));
+const linked = new Set(rows.reduce((all, row) => all.concat(row.h || []), []));
+return { tables: this.exampleTables(rows), where: where, used: used, linked: linked, usedWhere: usedWhere };
 };
-// With the filter on, a class box shows only the members its scope uses: those the steps in scope name in their words
-// or their realizations, or that are a column of the examples in scope. A concept left with no member is left out.
+// With the filter on, a class box shows only the members its scope uses, as the graph's edges give them: those the
+// steps in scope invoke or read (a group's u), those the examples in scope read (a row's u), and those typed by a class
+// a heading of the examples in scope links (a row's h). A concept left with no member is left out.
 const scopedOnly = Boolean(st.scopedOnly);
-const inScope = (member, used) => !scopedOnly || used.has(this.memberName(member.x));
+const inScope = (member, shown) => !scopedOnly || shown.used.has(member.id) || (member.l || []).some((link) => shown.linked.has(link[1]));
 const boxes = ((this.state && this.state.boxes) || []).filter((key) => cards[key]).map((key) => {
 const card = cards[key];
 const shown = examplesOf(key);
@@ -618,13 +610,13 @@ const open = (part) => !folded[part + ' ' + key];
 const sections = (card.sections || []).map((section, at) => {
 const conceptOpen = !folded['concept ' + at + ' ' + key];
 return { name: section.n, named: Boolean(section.n), open: conceptOpen, mark: conceptOpen ? '▾' : '▸', fold: 'concept ' + at + ' ' + key,
-members: section.m.map((member, place) => ({ member: member, place: place })).filter((one) => inScope(one.member, shown.used)).map(({ member, place }) => {
+members: section.m.map((member, place) => ({ member: member, place: place })).filter((one) => inScope(one.member, shown)).map(({ member, place }) => {
 const memberOpen = Boolean(folded['member ' + at + '.' + place + ' ' + key]);
-return { parts: this.termParts(member.x, Object.entries(card.links || {}), false), detail: this.termParts(member.d, Object.entries(card.links || {}), false), hasDetail: Boolean(member.d), open: memberOpen,
+return { parts: this.termParts(member.x, member.l || []), detail: this.termParts(member.d, []), hasDetail: Boolean(member.d), open: memberOpen,
 showDetail: memberOpen && Boolean(member.d), mark: member.d ? (memberOpen ? '▾' : '▸') : ' ', fold: 'member ' + at + '.' + place + ' ' + key };
 }) };
 }).filter((section) => !scopedOnly || section.members.length);
-return { key: key, title: card.title, language: this.termParts(card.language, Object.entries(card.links || {}), false), hasLanguage: Boolean(card.language), noLanguage: !card.language,
+return { key: key, title: card.title, language: this.termParts(card.language, []), hasLanguage: Boolean(card.language), noLanguage: !card.language,
 tables: shown.tables, scope: shown.where, noExamples: !shown.tables.length,
 examplesNote: 'No examples of ' + card.title.split('«')[0].trim() + ' ' + shown.where,
 languageOpen: open('language'), examplesOpen: open('examples'), modelOpen: open('model'),
