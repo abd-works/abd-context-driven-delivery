@@ -38,6 +38,7 @@ class _BuildRun:
         named = graph.scope.named
         self.step = task.step
         self.saves = task.saves
+        self.checks = task.checks
         self.named = None if named is None else [path.relative_to(folder.resolve()).as_posix() for path in named]
         self.manifest = graph.manifest
         self.from_saved = state is not None
@@ -178,6 +179,9 @@ with description("a graph made current before it is read"):
             with it("should run one refresh naming only the story map, never the code"):
                 expect([(run.step, run.named) for run in self.build.runs]).to(equal([(BuildStep.REFRESH, [".context/story-map.md"])]))
 
+            with it("should run no rules on what that refresh reads"):
+                expect([run.checks for run in self.build.runs]).to(equal([False]))
+
             with context("that the whole graph is made current next"):
 
                 with before.each:
@@ -186,6 +190,9 @@ with description("a graph made current before it is read"):
 
                 with it("should run one refresh naming the code left unread"):
                     expect([(run.step, run.named) for run in self.build.runs]).to(equal([(BuildStep.REFRESH, ["src/item_3.py"])]))
+
+                with it("should run the rules on what that refresh reads"):
+                    expect([run.checks for run in self.build.runs]).to(equal([True]))
 
     with context("read whole, with one file added and another removed since"):
 

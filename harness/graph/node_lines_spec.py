@@ -1,0 +1,98 @@
+"""The lines one node of the graph is written on in its file: written over, taken out, moved, or lines put in after
+them, changing only those lines of the file, while every other node of the file is named at the lines a read of the
+file would name it at."""
+
+import shutil
+import tempfile
+from pathlib import Path
+
+from expects import equal, expect
+from mamba import after, before, context, description, it
+
+from harness.graph.graph import Graph
+from harness.graph.node_lines import NodeLines
+import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+
+_MAP_FILE = "board/.context/story-map.md"
+_STORY_MAP = (
+    "# Story Map — Board\n"
+    "\n"
+    "# (E) Move Work On Board\n"
+    "\n"
+    "## (E) Display Board\n"
+    "\n"
+    "### (S) Person --> Open Board\n"
+    "\n"
+    "### (S) Board Pane --> Draw Columns\n"
+    "\n"
+    "### (S) Person --> Close Board\n"
+)
+
+
+def _starts(stories) -> dict:
+    """The line each node of the file starts on, by its name."""
+    return {node.name: node.source.start_line for node in stories.nodes() if node.type != "File"}
+
+
+with description("the lines a node of the graph is written on"):
+    with before.each:
+        self.root = Path(tempfile.mkdtemp())
+        (self.root / "board" / ".context").mkdir(parents=True)
+        self.path = self.root / _MAP_FILE
+        self.path.write_text(_STORY_MAP, encoding="utf-8")
+        self.graph = Graph()
+        self.graph.load_files(str(self.root), ["stories"], [_MAP_FILE])
+        self.stories = self.graph.practices.named("stories").reading.in_graph
+        self.nodes = {node.name: node for node in self.stories.nodes()}
+        self.lines = {name: NodeLines(node, self.graph.file_texts) for name, node in self.nodes.items()}
+
+    with after.each:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with it("should be the lines its source names"):
+        expect(self.lines["Draw Columns"].text).to(equal(["### (S) Board Pane --> Draw Columns"]))
+
+    with context("written over with more lines than it had"):
+        with before.each:
+            self.lines["Open Board"].write_over(["### (S) Person --> Open The Board", "", "It opens."])
+
+        with it("should change only its lines in the file"):
+            expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP.replace("### (S) Person --> Open Board\n", "### (S) Person --> Open The Board\n\nIt opens.\n")))
+
+        with it("should keep it on its first line"):
+            expect(self.nodes["Open Board"].source.start_line).to(equal(7))
+
+        with it("should move every node below it down by the lines added"):
+            expect(_starts(self.stories)).to(equal({"Move Work On Board": 3, "Display Board": 5, "Open Board": 7, "Draw Columns": 11, "Close Board": 13}))
+
+        with it("should keep the file's heading sections as the file now reads"):
+            sections = self.stories.file_node(_MAP_FILE).data["sections"]
+            expect([section[1] for section in sections]).to(equal([1, 3, 5, 7, 11, 13]))
+
+    with context("taken out"):
+        with before.each:
+            self.lines["Draw Columns"].take_out()
+
+        with it("should take only its lines out of the file"):
+            expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP.replace("### (S) Board Pane --> Draw Columns\n", "")))
+
+        with it("should move every node below it up"):
+            expect(self.nodes["Close Board"].source.start_line).to(equal(10))
+
+    with context("moved before a node above it"):
+        with before.each:
+            self.lines["Close Board"].move_before(self.lines["Open Board"])
+
+        with it("should put its block of lines just before the other's"):
+            expect(self.path.read_text(encoding="utf-8").splitlines()[6:]).to(equal(["### (S) Person --> Close Board", "### (S) Person --> Open Board", "", "### (S) Board Pane --> Draw Columns", ""]))
+
+        with it("should name each node at the line it moved to"):
+            expect(_starts(self.stories)).to(equal({"Move Work On Board": 3, "Display Board": 5, "Close Board": 7, "Open Board": 8, "Draw Columns": 10}))
+
+    with context("that another node puts lines in after"):
+        with before.each:
+            self.lines["Draw Columns"].put_after(self.lines["Open Board"], ["", "Opening shows the columns."])
+
+        with it("should put the lines just after the other's"):
+            expect(self.path.read_text(encoding="utf-8").splitlines()[6:9]).to(equal(["### (S) Person --> Open Board", "", "Opening shows the columns."]))

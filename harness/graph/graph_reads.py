@@ -321,7 +321,7 @@ class GraphReads:
 
     def _read_changed_of(self, practices: list[str], sources: GraphSources, apart: bool) -> GraphRebuilt | None:
         """Read again the files the practices keyed practices read that changed since the manifest kept them, hashed
-        before the read; why the whole graph is read again instead, when it was read from other practices, roots or
+        before the read, running no rules on them, since a view of those practices shows no violations; why the whole graph is read again instead, when it was read from other practices, roots or
         overlays. The manifest keeps every other file as it was."""
         graph = self._graph
         reasons = sources.key.differences_from(graph.manifest.graph_key)
@@ -331,7 +331,7 @@ class GraphReads:
         changed = graph.manifest.file_key.changed_among(sources.files_of(practices))
         read = sources.read_by(practices, [project / name for name in changed])
         if read:
-            self._refresh([str(path) for path in read], BuildTask(BuildStep.REFRESH, saves=True, apart=apart))
+            self._refresh([str(path) for path in read], BuildTask(BuildStep.REFRESH, saves=True, apart=apart, checks=False))
         return None
 
     def _read_changed(self, check: ManifestCheck, apart: bool) -> None:
@@ -373,10 +373,11 @@ class GraphReads:
             if self._holds_whole_read():
                 self._graph.save_json()
 
-    def refresh(self, paths: list[str], apart: bool) -> GraphLoaded:
-        """Read again exactly the files at paths into the graph held in memory."""
+    def refresh(self, paths: list[str], apart: bool, checks: bool = True) -> GraphLoaded:
+        """Read again exactly the files at paths into the graph held in memory, running the rules on them unless checks
+        is off, as for a view that shows no violations."""
         with self.changing:
-            return self._refresh(paths, BuildTask(BuildStep.REFRESH, apart=apart))
+            return self._refresh(paths, BuildTask(BuildStep.REFRESH, apart=apart, checks=checks))
 
     def holds_none_of(self, files: list[str | Path]) -> bool:
         """Whether a refresh of files, each absolute or from the graph's folder as a refresh names them, would give the graph nothing, so a caller that only reads what the
@@ -516,7 +517,7 @@ class GraphReads:
         pattern folder leaves it, is no longer applied, and its folder is read again with paths, so its nodes drop."""
         graph = self._graph
         # A graph holding the whole working copy is saved with each refresh, so a restarted server finds the files read.
-        task = BuildTask(task.step, task.saves or self._holds_whole_read(), task.checked, task.apart)
+        task = BuildTask(task.step, task.saves or self._holds_whole_read(), task.checked, task.apart, task.checks)
         scope = graph.scope.refreshing([*paths, *graph.applied_patterns.drop_gone()])
         if scope.named and graph.practices.chosen and self._stale_because is not None and not keeps_stale:
             return self._rebuild_stale(scope, task)

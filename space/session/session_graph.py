@@ -197,8 +197,9 @@ class SessionGraph:
         """Read again exactly files, which the call has just written, into the session's graph (``Graph.refresh``),
         waiting while another call changes the graph. *current* reads the graph as last held while another call changes
         it, such as the Story UI's read every two seconds or the check after an edit, so a call that reads back what
-        it wrote reads these first, or it is answered the files as they were before it wrote them."""
-        self.graph.refresh([str(file) for file in files])
+        it wrote reads these first, or it is answered the files as they were before it wrote them. No rule runs on
+        them: the call that wrote them shows no violations, and a validate runs the rules when a person asks."""
+        self.graph.reads.refresh([str(file) for file in files], apart=False, checks=False)
 
     def viewed(self, listed: list[str], node_filter: FilterRequest | None = None) -> FilterRequest | None:
         """The filter a view of the session's graph keeps its nodes with, the one way a view narrows the graph: the node

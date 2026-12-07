@@ -19,6 +19,7 @@ from harness.graph.edge import GATHERED, Edge, EdgeFacts, EdgeIndex, EdgeType
 from harness.graph.explorer import ExplorerEntry, FilteredNode, GraphLoaded, GraphSaved, NodeSource, Overlay, PlaceLabels, PracticeInventory
 from harness.graph.lines_reached import LinesReached
 from harness.graph.file_lines import FileLines, PathKind
+from harness.graph.file_texts import FileTexts
 from harness.graph.graph_build import GraphBuild
 import harness.graph.graph_app  # noqa: F401 - registers the Graph app with App, so the server health report lists it
 from harness.graph.graph_practices import GraphPractices
@@ -564,6 +565,12 @@ class Node:
         """Put this node at the lines location names, in its file under its practice's source root. A node its
         practice's reader found by a nearby line, such as a story's step, moves onto the lines that declare it."""
         self.source = Source.from_root(self.practice.reading.in_graph.source_root, location)
+
+    def written_span(self, lines: list[str]) -> tuple[int, int]:
+        """The first and last line it is written on in lines, its file's lines: its source's. A format whose node is
+        written on more lines than its reader names, such as a markdown heading with its description under it, says
+        so."""
+        return self.source.start_line, self.source.end_line
 
 class RelationshipGroup(Node):
     """The child the explorer tree makes under a node to hold the nodes its grouped and relationship edges of one kind
@@ -1559,6 +1566,8 @@ class Graph(GraphExplorer):
         self.schema_edges = SchemaEdges(self)
         self.edges = GraphEdges(self)
         self.reads = GraphReads(self)
+        # The text of each file its nodes are written in, kept once for the nodes' line edits (ModelNode.lines).
+        self.file_texts = FileTexts()
 
     def for_call(self, call: ToolCall) -> Graph:
         """The graph call works on: its session's, which the server holds between calls; this graph for a call that

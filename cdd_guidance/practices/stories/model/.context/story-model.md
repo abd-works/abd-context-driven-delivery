@@ -44,6 +44,20 @@ Every epic, increment, story, background, scenario, step, and example. It keeps 
 	// a copy of this node as its own class, each of its parts a clone keeping its own class, so a markdown story under a plain epic stays a markdown story
 - _copy_fields(original: StoryNode, copy_part: CopyPart): None
 	// the one list of a node's fields that copy_of and clone share; copy_part makes each part
+// concept: Edits
+	// each is a tool (@mcp @agent_tool) that names the node by its file and identity, built on ModelNode's edit of the same name; it answers the story map as the graph now holds it, with no file rendered or read back and no rule run
+	// a story map is saved as plain text (plain_name), as every format reads it back
++ rename(name: str): StoryMap
+	-> ModelNode.rename(plain_name(name))
++ edit_description(description: str): StoryMap
+	-> ModelNode.change("description_text", description)
++ move_before(other: StoryNode): StoryMap
+	// refused (StoryMapEditRefused) when other is of another type, or under this node
+	-> ModelNode.move_before(other)
++ remove(): StoryMap
+	// refused when it is the story map itself
+	-> ModelNode.remove()
+---<<edits through>>--> ModelNode
 
 ## NameFacts
 
@@ -135,13 +149,17 @@ The scenarios a story map's stories take from the story tests that specify them:
 
 ## OpenedStoryMap / UnopenedStoryMap
 
-Where a story map was opened in a session: its file, the session's stories, `shown()`, the map as the session's knowledge graph holds its file, which the tools edit (`StoryMap.load` answers it, reading no file), and `save()`, which writes that map back and answers what `shown()` answers. A save reads the file as its format writes it and makes that map say what the edited map says (*StoryMapAsRead*), so each part the edit left alone keeps the lines it was read with; it then checks the graph reads the file back as holding the edited map's nodes, and puts the file back and refuses the edit when it does not. *UnopenedStoryMap* is a map read any other way: no file, no stories, shown as it was read, and every save refused with StoryMapEditRefused.
+Where a story map was opened in a session: its file, the session's stories, and `shown()`, the map loaded on the session's knowledge graph for its file, a wrapper over the graph's nodes, which the tools edit (`StoryMap.load` answers it, reading no file). It decides nothing about how an edit is saved: each node writes its own lines (*ModelNode* edits). *UnopenedStoryMap* is a map read any other way: no file, no stories, shown as it was read, and every edit refused with StoryMapEditRefused.
+
+Being replaced (card d18804959547, `.sessions/graph-fixes/story-ui-edit-strategy.md`): today `save()` and its `save_*` variants render the whole map over its files (*StoryMapAsRead*), read them back with every related file, run the rules, and refuse the edit when the graph does not read it back. Each edit kind moves onto its node in turn, and `save()`, *NodeChanges*, *MovedLines* and *MovedInGraph* go once the last has.
 
 ## StoryMapAsRead
 
 The map a Stories file was read as, in its format's classes, made to say what the map the knowledge graph built of the file says once edited: each edited part is matched to the part read as it by identity, else name, else its place among the parts the edit renamed; a matched part takes what the edited one says and keeps its read lines (a scenarios document's lines, an outline's, a thin slice's increments), an unmatched one is copied in, and a read part the edited map no longer holds is dropped.
 
 ## GraphStoryMap
+
+Being replaced as the map a tool edits (card d18804959547): it makes a detached copy of each epic and story, which a tool's edit cannot reach the graph through. The map a tool edits is loaded on the graph instead, each node the graph's own, of the classes of the format its file is written in; GraphStoryMap stays for what only reads, such as a render.
 
 The story map Stories files hold, made from the knowledge graph's Stories nodes rather than by reading the files again: what the Story UI is sent, and what every render of Stories files draws (*StoriesFormats.drawn_for*): a render into a format that draws links, of story tests in code, of scenarios files to code, and of a thin slice to a drawing. Each node sits at the path a read of one file by itself gives it, so an edit made on it names the node shown. Each epic and story carries its links (*GraphStoryLinks*), its actors and an epic its estimate.
 
@@ -196,7 +214,16 @@ The end-to-end test runs of the stories, read into the knowledge graph only when
 + leaf_epics(): list[Epic]
 	// the epics whose stories sit in columns: its innermost sub-epics, or itself when it has none
 + new_epic(name), new_story(name)
-	// tools; a sub-epic or story is added with `epics.append` / `stories.append`, which makes this epic its parent
+	// tools: a sub-epic or story made with that name, given its identity, and added (add_sub_epic, add_story)
++ add_sub_epic(sub_epic: Epic): None
+	// last among its sub-epics; refused when this epic holds stories of its own beside sub-epics the map does not allow, or sub_epic holds this epic
+	-> ModelNode.add(sub_epic, "decomposedInto")
++ add_story(story: Story): None
+	// last among its stories; refused when another story on the map has its name
+	-> ModelNode.add(story, "decomposedInto")
++ move_under(parent: Epic): StoryMap
+	// tool: this epic, with everything under it, the last sub-epic of parent; refused when parent is under it
+	-> parent.add_sub_epic(self)
 
 ## CodeHeld : StoryNode
 
@@ -263,6 +290,11 @@ How many story columns an epic spans on a drawn map, and how deep its sub-epics 
 + load_map_facts(): None
 	// also flags a near-duplicate of a later sibling
 + clone(): Story
++ new_scenario(name: str): StoryMap
+	// tool: a scenario made with that name, given its identity, and added (add_scenario)
++ add_scenario(scenario: Scenario): None
+	// last among its scenarios
+	-> ModelNode.add(scenario, "decomposedInto")
 
 ## StoryType
 
@@ -306,6 +338,11 @@ How many story columns an epic spans on a drawn map, and how deep its sub-epics 
 + when_then_runs(): list[tuple]
 	// a When after a Then starts the next run
 + clone(): Scenario
++ new_step(step_type: str, text: str): StoryMap
+	// tool: a step of that type and text added (add_step)
++ add_step(step: Step): None
+	// after the last step of its type, so a Given never follows a When
+	-> ModelNode.add(step, "decomposedInto", <the first step of a later type>)
 
 ## Step : StoryNode
 
@@ -411,6 +448,16 @@ The `markdown` format: `story-map.md`, the scenario files beside it, and the inc
 + render(canonical: StoryMap, written: Written = Written()): str
 	// written in a folder, each story that has its own markdown file links to it
 + save(): str
+
+## MarkdownEpic, MarkdownStory, MarkdownScenario, MarkdownStep : their story node
+
+How markdown writes one node's lines, which its *ModelNode* edits write through `lines`: never the whole file.
+
+----
++ written_lines(): list[str]
+	// MarkdownEpic, MarkdownStory, MarkdownScenario: its heading at the level its place gives it, its name and identity mark, then the description under it
+	// MarkdownStep: its one step line, keyword and text
+	// a move writes the node's block with each heading raised or lowered to its new level; a removal takes the block out
 
 ## JsonStoryMap : StoryMap
 

@@ -116,27 +116,33 @@ class BuildTaskDocument(TypedDict):
     step: str
     saves: bool
     checked: CheckedFilesDocument | None
+    checks: bool
 
 
 class BuildTask:
     """What one build does: its step, then whether it saves the graph it built in its folder's ``graph.json`` (saves),
-    the files a validate checks, whose nodes it writes for it (checked), and whether a worker process carries it out
-    apart from the process that asks (apart), as for a call the cdd server answers for a chat. A worker carries out its
-    order itself, so its order never says apart."""
+    the files a validate checks, whose nodes it writes for it (checked), whether a worker process carries it out
+    apart from the process that asks (apart), as for a call the cdd server answers for a chat, and whether it runs the
+    rules on what it read (checks). A view that shows no violations, such as the Story UI, reads without running them,
+    so the rules run again only when a person asks, as a validate does. A worker carries out its order itself, so its
+    order never says apart."""
 
-    def __init__(self, step: BuildStep, saves: bool = False, checked: CheckedFiles | None = None, apart: bool = False) -> None:
+    def __init__(self, step: BuildStep, saves: bool = False, checked: CheckedFiles | None = None, apart: bool = False, checks: bool = True) -> None:
         self.step = BuildStep(step)
         self.saves = saves
         self.checked = checked
         self.apart = apart
+        self.checks = checks
 
     @classmethod
     def from_document(cls, document: BuildTaskDocument) -> BuildTask:
-        return cls(BuildStep(document["step"]), bool(document.get("saves")), CheckedFiles.from_document(document.get("checked")))
+        checked = CheckedFiles.from_document(document.get("checked"))
+        return cls(BuildStep(document["step"]), bool(document.get("saves")), checked, checks=bool(document.get("checks", True)))
 
     @property
     def document(self) -> BuildTaskDocument:
-        return {"step": self.step.value, "saves": self.saves, "checked": None if self.checked is None else self.checked.document}
+        checked = None if self.checked is None else self.checked.document
+        return {"step": self.step.value, "saves": self.saves, "checked": checked, "checks": self.checks}
 
 
 class BuildOrderDocument(TypedDict):
@@ -460,7 +466,7 @@ class GraphBuild:
         """Carry task out in this process, from state when one is given, else from what the graph holds now."""
         if state is not None:
             self._hold(state)
-        self._carry_out(task.step)
+        self._carry_out(task.step, task.checks)
         self._finish(task)
 
     def _hold(self, saved: SavedGraph) -> None:
@@ -480,7 +486,7 @@ class GraphBuild:
         graph = self.graph
         return BuildOrder.from_graph(graph, task, state if state is not None else self._answer.file or SavedGraph.from_graph(graph))
 
-    def _carry_out(self, step: BuildStep) -> None:
+    def _carry_out(self, step: BuildStep, checks: bool = True) -> None:
         """Run step on what the graph holds, in this process. A read fills the open practices from the working copy;
         a refresh first drops the nodes read from the files in scope, reads again only the practices those files can
         change, or every practice for a file that is gone (``_read_again``), then checks the node rules again only on the nodes its change reaches (*RuleReach*),
@@ -488,7 +494,8 @@ class GraphBuild:
         change its finding on a node no file in scope holds. A read rebuilds each practice's tree, a refresh only the
         trees of the practices its change reached. A working copy's edges are the ones its practices read; its parsed
         objects never add schema edges of their own. A check only runs the rules on what the graph holds. The trees still
-        to place are placed first, since a reader may set or read a node's place while it reads."""
+        to place are placed first, since a reader may set or read a node's place while it reads. A step that checks
+        nothing (checks off) reads and runs no rule."""
         self.graph.practices.place_trees()
         self.changed()
         if step is BuildStep.CHECK:
@@ -501,7 +508,7 @@ class GraphBuild:
             reach = RuleReach(self.graph)
             files = self.graph.scope.named or []
             read = self._read_again(files, self._forget(files))
-        self._read_working_copy(reach, read)
+        self._read_working_copy(reach, read, checks)
         opened = self.graph.practices.opened.values()
         self.graph.practices.rebuild_trees(None if reach is None else [practice for practice in opened if reach.changes(practice)])
 
@@ -578,12 +585,12 @@ class GraphBuild:
         for practice in opened:
             practice.reading.in_graph.rule_run.check(reach)
 
-    def _read_working_copy(self, reach: RuleReach | None = None, read: list[PracticeGuidance] | None = None) -> None:
+    def _read_working_copy(self, reach: RuleReach | None = None, read: list[PracticeGuidance] | None = None, checks: bool = True) -> None:
         """Read every open practice from the loaded folder, each after the practices it reads while it reads its own,
         or only those of read, as a refresh names them; link them once all are read, and the markdown files they read
         to the files those link to (*DocumentLinks*); put every practice's nodes in source order, so an overlay that
         records a fact from the first of several nodes, such as a spec's subject, records the one a fresh build and a
-        refresh both hold first; add the applied overlays' nodes; then run every practice's rules."""
+        refresh both hold first; add the applied overlays' nodes; then run every practice's rules, when it checks."""
         graph = self.graph
         if graph.scope.folder is None:
             return
@@ -596,7 +603,8 @@ class GraphBuild:
         for overlay in [*graph.applied_patterns.graph_overlays, *graph.applied_patterns.supplement_overlays_of(practices)]:
             overlay.read(graph)
         self._offer_overlay_types()
-        self._check(reach)
+        if checks:
+            self._check(reach)
 
     def _offer_overlay_types(self) -> None:
         """Offer the overlay schemas' node and relationship types in the filter lists before rules run."""
