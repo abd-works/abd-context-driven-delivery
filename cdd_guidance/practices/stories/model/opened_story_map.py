@@ -290,6 +290,7 @@ class OpenedStoryMap:
         marking.save_identities()
         UNSAVED_IDENTITIES.forget(self._path)
         self._shown_text = self._text_now()
+        self._shown_slice = self._slice_now()
         self._nodes_identified = marking._nodes_identified
         self._unsaved = False
 

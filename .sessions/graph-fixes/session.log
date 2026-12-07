@@ -5850,3 +5850,17 @@
 2026-12-07T02:15:53Z tool story-map.show
 2026-12-07T02:15:53Z tool story-map.show
 2026-12-06T21:16:04-05:00 23f3d91c4a2e: an increment edit saved right after another merges into the thin slice as the other left it, so neither is lost.
+2026-12-07T02:16:45Z tool story-map.show
+2026-12-07T02:16:52Z tool increment.add_story ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-22979
+2026-12-07T02:16:53Z tool story-map.show
+2026-12-07T02:16:54Z tool story-map.show
+2026-12-07T02:17:41Z tool epic.move_before
+2026-12-07T02:17:49Z tool epic.move_before
+2026-12-07T02:19:07Z graph rebuilt the whole graph: the saved graph was made by other code no-chat
+2026-12-07T02:19:53Z tool story-map.show
+2026-12-07T02:19:53Z tool story-map.show
+2026-12-07T02:20:59Z error epic.move_before C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 1437 no-chat
+2026-12-07T02:21:00Z tool epic.move_before
+2026-12-07T02:21:26Z tool prompt-queue.show ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-23036
+2026-12-07T02:21:26Z tool prompt-queue.is_only_talk ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-23038
+2026-12-07T02:21:31Z tool prompt-queue.add_interruption ab679c82-9535-4498-8f6d-40c6c663797b C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\ab679c82-9535-4498-8f6d-40c6c663797b.jsonl 1-23052
