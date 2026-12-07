@@ -47,6 +47,7 @@ from cdd_guidance.practices.clean_engineering.model.module_context_files import 
 from cdd_guidance.practices.source_code import split_top_level
 from harness.guidance.practice_formats import Written
 from harness.markdown.identity_mark import IdentityMark
+from harness.markdown.markdown import heading_anchor
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph
@@ -58,6 +59,8 @@ _HEADING = re.compile(r"^(#{1,6})\s+(.+?)\s*$")
 # extends it writes it.
 _CARD_HEADING = re.compile(r"^(#{2,6})\s+(?:\*\*[^*]+\*\*|[A-Za-z_]\w*\s*<<)")
 _FENCE = re.compile(r"^\s*(```|~~~)")
+# A call code writes on a class in its words, `Ledger.record` or `Ledger.record(entry)`: the class, then the rest.
+_CALL_ON_CLASS = re.compile(r"^(?P<owner>[A-Za-z_]\w*)\.(?P<rest>[A-Za-z_].*)$")
 # An HTML comment written after a heading's words, as a template marks the fidelities that write the heading
 # (`## {ClassName}   <!-- Md -->`): no part of what the heading names.
 _HEADING_COMMENT = re.compile(r"\s*<!--.*?-->\s*$")
@@ -152,6 +155,12 @@ class MarkdownOoadClass(OoadClass):
         self._card_heading = heading
         self._writes_constructor = any(self.member_key(operation) == "constructor" for operation in self.operations)
         self._card_model = self.render()
+
+    @property
+    def has_own_heading(self) -> bool:
+        """Whether the class's card sits under a heading of its own, which a link can open, rather than in a block
+        inside its root's card."""
+        return not self._in_root
 
     def keep_in_root(self, block: str) -> None:
         """Remember the `**Name** «Repository»` block inside its root's card that this class was read from."""
@@ -556,7 +565,18 @@ class MarkdownCleanEngineeringModel(CleanEngineeringModel):
         own.translate_from(canonical)
         if not canonical.writes_prose:
             own.take_words_from(earlier)
+        own._link_callees()
         return own._written()
+
+    def _link_callees(self) -> None:
+        """Write each call a member makes on a class this document holds as a link to that class's heading,
+        `[Ledger](#ledger).record`, which tells the graph which class the call means; a call on a class the document
+        does not hold under a heading of its own stays in the code's words, since the document has no heading for it."""
+        headed = (oclass for oclass in self.every_class() if isinstance(oclass, MarkdownOoadClass) and oclass.has_own_heading)
+        anchors = {oclass.name: heading_anchor(oclass.heading([]).card_text()) for oclass in headed}
+        for oclass in self.every_class():
+            for member in [*oclass.operations, *oclass.properties]:
+                member.callees = [_linked_call(callee, anchors) for callee in member.callees]
 
 
     def _written(self) -> str:
@@ -564,3 +584,12 @@ class MarkdownCleanEngineeringModel(CleanEngineeringModel):
         if self._cards is not None:
             return self._cards.render()
         return "\n".join(module.render() for module in self.modules)
+
+
+def _linked_call(callee: str, anchors: dict[str, str]) -> str:
+    """callee as a link to the heading of the class it is made on, when anchors, each class's heading anchor by its
+    name, holds that class; callee as written otherwise."""
+    call = _CALL_ON_CLASS.match(callee)
+    if call is None or call.group("owner") not in anchors:
+        return callee
+    return f"[{call.group('owner')}](#{anchors[call.group('owner')]}).{call.group('rest')}"

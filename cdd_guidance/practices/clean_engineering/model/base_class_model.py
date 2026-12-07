@@ -644,17 +644,6 @@ class CleanEngineeringModel(OoadNode, MintedIdentities, FormatAdapter):
             return True
         return all(not oclass.properties and not oclass.operations and not oclass.relationships for oclass in classes)
 
-    def described_member(self, owner: str, name: str) -> Operation | Property | None:
-        """The operation or property this model's class owner describes as name; none when it describes no such member.
-        An operation is the one a call runs, so it comes before a property of the same name."""
-        for oclass in self.every_class():
-            if oclass.name != owner:
-                continue
-            found = next((member for member in [*oclass.operations, *oclass.properties] if member.name == name), None)
-            if found is not None:
-                return found
-        return None
-
     @property
     def written_parts(self) -> List[OoadClass]:
         """Every class, the parts its formats write with an identity (``MintedIdentities``)."""

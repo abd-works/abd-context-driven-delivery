@@ -475,14 +475,6 @@ class ModelDocuments:
         reads a document it never read, or one written since it read it, when asked for its model."""
         return file.name.endswith(MODEL_DOCUMENT_ENDING) and file.is_file() and not self._read_by_another_practice(file)
 
-    def described_member(self, owner: str, name: str) -> Operation | Property | None:
-        """The operation or property a document describes as owner.name; none when none does. A graph read back from a
-        saved file reads the documents under its source root the first time it is asked."""
-        if not self._read:
-            self.read()
-        found = (model.described_member(owner, name) for model in self._models.values())
-        return next((member for member in found if member is not None), None)
-
     @property
     def _root(self) -> Path:
         return Path(self._reading.in_graph.source_root)

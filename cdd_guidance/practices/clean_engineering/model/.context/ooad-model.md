@@ -69,7 +69,6 @@ Raised when `translate_from` is given a node of another semantic type.
 + parse(text: str): CleanEngineeringModel
 	// every format reads its own text
 + save(): str
-+ described_member(owner: str, name: str): Operation | Property | None
 	// the member the class owner describes as name; an operation before a property of the same name
 + every_class(): list[OoadClass]
 	// every class in every module, nested modules included, in module order

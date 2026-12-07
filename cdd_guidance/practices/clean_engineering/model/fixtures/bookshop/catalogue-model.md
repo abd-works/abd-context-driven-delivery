@@ -23,7 +23,7 @@ The shelf and the books on it.
 + << aggregation >> books: list[Book]
 ----
 + search(word: str): list[Book]
-	-> Book.matches
+	-> [Book](#book-entity).matches
 	// an empty word finds every book
 + book_with(isbn: str): Book
 	// an ISBN the shop does not sell is refused

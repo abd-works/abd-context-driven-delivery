@@ -49,7 +49,6 @@ One class model that every format reads and writes: modules holding classes.
 + << composition >> modules: list[Module]
 + is_modules_view: bool
 ----
-+ described_member(owner: str, name: str): Operation | Property | None
 + every_class(): list[OoadClass]
 + as_record(): dict
 + update_self(source: OoadNode): None

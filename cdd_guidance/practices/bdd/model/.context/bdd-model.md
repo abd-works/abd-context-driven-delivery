@@ -211,7 +211,7 @@ The `graph` format, read only: a saved knowledge graph read into descriptions wh
 ----
 + parse(text: str): GraphBddModel
 	// the behaviour tree is the graph's bdd nodes in each spec file's order
-	// each observation's call graph starts at what its invokes edges name and follows the interactions of the member the Clean Engineering practice's model documents describe (`described_member`), cut at a repeat or six calls deep
+	// each observation's call graph starts at what its invokes edges name and follows the interactions of the member the Clean Engineering practice's model documents describe on the card the class is written at, each interaction followed by the link it writes to its class's heading, cut at a repeat or six calls deep
 	-> Node.fact
 	-> Edge.fact
 
