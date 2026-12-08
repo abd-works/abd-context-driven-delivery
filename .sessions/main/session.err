@@ -15914,3 +15914,78 @@ Traceback (most recent call last):
   File "C:\dev\abd-context-driven-delivery\harness\apps\app.py", line 626, in named
     raise AppNotRegistered(label)
 harness.apps.app.AppNotRegistered: 'no app is registered as story-map; the apps are Graph, Files, Kanban, Story UI'
+2026-12-08T22:02:57Z epic.new_story StoryNodeNotFound: no StoryNode 'map-work-into-knowledge-graph/keep-every-edit-in-change-log' on its story map
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 884, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 821, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 239, in load
+    found = StoryMap.load(file, call=call).part_with(read_path)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 1943, in part_with
+    raise StoryNodeNotFound(read_path, StoryNode)
+cdd_guidance.practices.stories.model.story_map.StoryNodeNotFound: no StoryNode 'map-work-into-knowledge-graph/keep-every-edit-in-change-log' on its story map
+2026-12-08T22:11:55Z item.add_interruption PromptNotQueued: no prompt 'b80d68659073' is on the queue of chat 2e7affd5-84aa-43c6-9667-4e6c3a25d14a, which holds nothing; b80d68659073 was taken off the queue at 2026-12-08T22:11:50.537257+00:00
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 884, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 821, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 378, in load
+    return Queue.load(chat, call=call).item(item)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1013, in item
+    return self._found(self.prompts, item)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1336, in _found
+    raise PromptNotQueued(prompt, self._chat, [item.id for item in held], self._taken_off(prompt))
+tools.prompt_queue.prompt_queue.PromptNotQueued: no prompt 'b80d68659073' is on the queue of chat 2e7affd5-84aa-43c6-9667-4e6c3a25d14a, which holds nothing; b80d68659073 was taken off the queue at 2026-12-08T22:11:50.537257+00:00
+2026-12-08T22:11:56Z item.move PromptNotQueued: no prompt 'bb3ec6fc1ef6' is on the queue of chat 2e7affd5-84aa-43c6-9667-4e6c3a25d14a, which holds nothing; bb3ec6fc1ef6 was taken off the queue at 2026-12-08T22:11:50.537257+00:00
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 884, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 821, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 378, in load
+    return Queue.load(chat, call=call).item(item)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1013, in item
+    return self._found(self.prompts, item)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 1336, in _found
+    raise PromptNotQueued(prompt, self._chat, [item.id for item in held], self._taken_off(prompt))
+tools.prompt_queue.prompt_queue.PromptNotQueued: no prompt 'bb3ec6fc1ef6' is on the queue of chat 2e7affd5-84aa-43c6-9667-4e6c3a25d14a, which holds nothing; bb3ec6fc1ef6 was taken off the queue at 2026-12-08T22:11:50.537257+00:00
