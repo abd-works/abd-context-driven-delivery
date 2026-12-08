@@ -442,13 +442,17 @@ class Aggregate(DomainNode, Module):
     def _relationship_named_by(self, card: DomainClass, prop: Property) -> str:
         """The relationship a property's type names: an aggregation for a repository's collection of the root, a
         composition for a member the aggregate holds; none otherwise."""
-        named = pascal_type_names(prop.type_hint or "")
-        roots = {item.name for item in self.classes if item.is_root}
-        if card.is_repository and any(part in roots for part in named) and prop.type_hint.strip() not in roots:
+        if card.is_repository and self._collects_a_root(prop):
             return "aggregation"
+        named = pascal_type_names(prop.type_hint or "")
         if named and named[0] in {item.name for item in self.member_cards}:
             return "composition"
         return prop.stereotype
+
+    def _collects_a_root(self, prop: Property) -> bool:
+        """Whether prop's type is a collection of one of the aggregate's roots, not the root itself."""
+        roots = {item.name for item in self.classes if item.is_root}
+        return any(part in roots for part in pascal_type_names(prop.type_hint or "")) and prop.type_hint.strip() not in roots
 
 
 class ContextMapping(DomainNode):
@@ -459,12 +463,12 @@ class ContextMapping(DomainNode):
     _semantic_type_name = "ContextMapping"
     graph_facts = ("local", "remote", "pattern")
 
-    def __init__(self, local: str = "", remote: str = "", line: int = 0, pattern: str = "") -> None:
+    def __init__(self, local: str = "", remote: str = "", line: int = 0) -> None:
         super().__init__(f"{local} → {remote}", line)
         self.local = local
         self.remote = remote
         # The integration pattern the mapping follows, when the document that lists it names one.
-        self.pattern = pattern
+        self.pattern = ""
 
     @property
     def aggregate_names(self) -> dict[str, str]:

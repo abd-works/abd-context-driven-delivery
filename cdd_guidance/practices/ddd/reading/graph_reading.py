@@ -192,12 +192,18 @@ def _read_with(files: list[Path]) -> set[Path]:
     suffixes: dict[Path, set[str]] = {}
     for file in files:
         suffixes.setdefault(file.parent, set()).add(file.suffix)
-    read_with = set(files)
-    for folder, wanted in suffixes.items():
-        read_with.update(path for path in folder.iterdir() if path.suffix in wanted and path.is_file())
-    above = {parent for folder in suffixes for parent in (folder, *folder.parents)}
-    read_with.update(marker for marker in (folder / BOUNDED_CONTEXT_MARKER for folder in above) if marker.is_file())
-    return read_with
+    return {*files, *_beside(suffixes), *_context_markers_above(list(suffixes))}
+
+
+def _beside(suffixes: dict[Path, set[str]]) -> list[Path]:
+    """The files in each folder of suffixes written in one of the languages it names."""
+    return [path for folder, wanted in suffixes.items() for path in folder.iterdir() if path.suffix in wanted and path.is_file()]
+
+
+def _context_markers_above(folders: list[Path]) -> list[Path]:
+    """The bounded-context document of each of folders, and of each folder above them, that has one."""
+    above = {parent for folder in folders for parent in (folder, *folder.parents)}
+    return [marker for marker in (folder / BOUNDED_CONTEXT_MARKER for folder in above) if marker.is_file()]
 
 
 def _files_of_nodes(readings: list[PracticeReading | None]) -> list[set[Path]]:
@@ -319,12 +325,18 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         way: for a chat's call, after this answer, which leaves them out, so a listing of thousands of files never holds
         the cdd server; for a call answered in this process, before it."""
         resolved = [Path(file).resolve() for file in files]
-        unread = [path for path in resolved if not self._has_read(path)]
-        put_off = set(unread) if unread and answers_a_chat() else set()
-        if unread:
-            self._read_into_graph(unread)
+        put_off = self._read_unread(resolved)
         ddd, placed = self._read_files()[1], self._placed_files()
         return [file for file, path in zip(files, resolved) if path not in put_off and (path in ddd or path in placed)]
+
+    def _read_unread(self, files: list[Path]) -> set[Path]:
+        """Read the files among files the graph has not read yet into it (``_read_into_graph``); the ones a chat's call
+        puts off until it has answered, which are not decided yet."""
+        unread = [path for path in files if not self._has_read(path)]
+        if not unread:
+            return set()
+        self._read_into_graph(unread)
+        return set(unread) if answers_a_chat() else set()
 
     def _has_read(self, file: Path) -> bool:
         """Whether the graph has read file: a practice read a node from it, the graph placed it, the graph's manifest of
@@ -570,7 +582,8 @@ class _WorkingCopyRead:
         """Bounded contexts come from the folders that mark one, else from the headings of the documents that describe
         the domain, else the whole folder is one."""
         marked = self._bounded_contexts()
-        described = _DescribedDomain(self._reading, self._contexts, self._documents(), self._links)
+        self._hold_documents()
+        described = _DescribedDomain(self._reading, self._contexts, self._links)
         self._read_contexts(marked)
         if not marked and not described.read_contexts():
             self._read_contexts([(".", self._unmarked_context(), ".")])
@@ -692,7 +705,7 @@ class _WorkingCopyRead:
             return edge.parent is not context and edge.parent.type in ("BoundedContext", "Practice")
         return edge.kind == "belongsTo" and edge.parent is aggregate and edge.child is not context and edge.child.type in ("BoundedContext", "Practice")
 
-    def _documents(self) -> list["_DomainDocument"]:
+    def _hold_documents(self) -> None:
         """Each document that describes the domain, in a ``.context`` folder under the practice's root: the domain
         models first, whose aggregates hold classes, then the bounded-context maps. Only the folders the practice takes
         files from are walked."""
@@ -704,7 +717,6 @@ class _WorkingCopyRead:
         models_first = sorted(found, key=lambda file: (not self._reading.reads_model_document(file), file))
         documents = [_DomainDocument(self._from_root(file), file.read_text(encoding="utf-8")) for file in models_first]
         self._reading.domain_documents.hold(documents)
-        return documents
 
     def _aggregate(self, folder: str, members: list[tuple[TacticalClass, str]]) -> Node:
         context = self._contexts.around(folder) or self._in_graph.root
@@ -715,7 +727,7 @@ class _WorkingCopyRead:
         self._graph.edges.relate("belongsTo", node, context)
         for tactical, kind in members:
             source = tactical.oclass.source
-            block = self._blocks.add(node, tactical, kind, Location(source.file, source.start_line, source.end_line))
+            block = self._blocks.add(node, self._blocks.block_of(tactical, kind), Location(source.file, source.start_line, source.end_line))
             self._graph.edges.relate("isA", block, tactical.oclass)
         return node
 
@@ -757,12 +769,14 @@ class _WorkingCopyRead:
         the blocks its own operations return (``returnType``)."""
         classes = [edge.child for edge in self._graph.edges.from_parent("isA", block)]
         operations = [edge.child for holder in [block, *classes] for edge in self._graph.edges.from_parent("owns", holder) if edge.child.type == "Operation"]
-        for operation in operations:
-            for kind in ("returns", "returnType"):
-                for edge in self._graph.edges.from_parent(kind, operation):
-                    root = edge.child if edge.child.type == "EntityRoot" else by_class.get(edge.child.node_id)
-                    if root is not None and root.type == "EntityRoot":
-                        self._graph.edges.relate("accesses", block, root)
+        for root in (root for operation in operations for root in self._roots_returned(operation, by_class)):
+            self._graph.edges.relate("accesses", block, root)
+
+    def _roots_returned(self, operation: Node, by_class: dict[str, Node]) -> list[Node]:
+        """Each root operation returns: a root it returns itself, or the root block of a class it returns."""
+        returned = [edge.child for kind in ("returns", "returnType") for edge in self._graph.edges.from_parent(kind, operation)]
+        roots = [child if child.type == "EntityRoot" else by_class.get(child.node_id) for child in returned]
+        return [root for root in roots if root is not None and root.type == "EntityRoot"]
 
     def _link_foreign_roots(self, block: Node, roots_by_file: dict[str, list[Node]]) -> None:
         """The root associates with each root declared in a file its code links to, the link's path taken from the
@@ -832,9 +846,13 @@ class _AggregateBlocks:
     def __init__(self, reading: DddReading) -> None:
         self._reading = reading
 
-    def add(self, aggregate: Node, tactical: TacticalClass, kind: str, location: Location) -> Node:
-        """The building block a class is, at location, in the aggregate: its root, or one of its parts."""
-        block = BuildingBlock(self._reading.practice, tactical, kind)
+    def block_of(self, tactical: TacticalClass, kind: str) -> BuildingBlock:
+        """The building block of kind the class tactical holds is, not yet in the graph."""
+        return BuildingBlock(self._reading.practice, tactical, kind)
+
+    def add(self, aggregate: Node, block: BuildingBlock, location: Location) -> Node:
+        """block, a class's building block, at location, in the aggregate: its root, or one of its parts."""
+        kind, tactical = block.type, block.tactical
         added = self._reading.in_graph.add(block, f"ddd:{kind}:{location.file}:{tactical.oclass.name}", location)
         # The fidelity goes by what the class holds, in any format: tactics once one of its operations has a body, as
         # Clean Engineering read it at code, else the model, so a rule only tactics holds leaves a class with no bodies out.
@@ -861,6 +879,11 @@ class DomainDocuments:
         self._documents_read.forget()
         for document in documents:
             self._documents_read.read(document.relative, self._reading.root / document.relative)
+
+    @property
+    def held(self) -> list["_DomainDocument"]:
+        """The documents held, in the order the read held them."""
+        return list(self._held.values())
 
     def of(self, relative: str) -> "_DomainDocument | None":
         """The document at relative, its path from the root, as the read read it; none for a file that is no domain
@@ -927,12 +950,13 @@ class _DescribedDomain:
     aggregate a folder of the code holds, and a block the code declares in it, is the one node of that thing: it takes
     the document's place (``Node.written_at``), and only what no code holds yet is added at the document's lines."""
 
-    def __init__(self, reading: DddReading, contexts: _ContextFolders, documents: list[_DomainDocument], links: _LinkedAggregates) -> None:
+    def __init__(self, reading: DddReading, contexts: _ContextFolders, links: _LinkedAggregates) -> None:
         self._reading = reading
         self._in_graph = reading.in_graph
         self._edges = reading.graph.edges
         self._contexts = contexts
-        self._documents = documents
+        # The documents the read holds, domain models first (``_WorkingCopyRead._documents``).
+        self._documents = reading.domain_documents.held
         self._links = links
         self._blocks = _AggregateBlocks(reading)
         # Each aggregate described, by its key (``_HeadingKeys``), and the root block a domain model draws for it.
@@ -1050,7 +1074,7 @@ class _DescribedDomain:
             if block is not None:
                 block.written_at(location)
             else:
-                block = self._blocks.add(aggregate, tactical, kind, location)
+                block = self._blocks.add(aggregate, self._blocks.block_of(tactical, kind), location)
                 block.set_fact(DESCRIBED_FACT, True)
             self._read_members(document, block, oclass)
             self._described.setdefault(document.relative, []).append((block, oclass))
@@ -1112,25 +1136,30 @@ class _DescribedDomain:
             for node, kind, written in self._typed.get(relative, []):
                 for other in classes.named_in(written):
                     self._edges.relate(kind, node, other)
-            for block, card in described:
-                for other in classes.named_in(_card_relations(card)):
-                    if other is not block:
-                        self._edges.relate("dependsOn", block, other)
+            self._relate_dependencies(classes, described)
+
+    def _relate_dependencies(self, classes: "_DocumentClasses", described: list[tuple[Node, OoadClass]]) -> None:
+        """Each described block to every other block of its document its card relates it to (``dependsOn``)."""
+        for block, card in described:
+            for other in (other for other in classes.named_in(_card_relations(card)) if other is not block):
+                self._edges.relate("dependsOn", block, other)
 
     def _read_integrations(self, document: _DomainDocument) -> None:
         """Each integration the document writes under an aggregate, as a context mapping from that aggregate to the
         aggregate it reaches, once for the two; and the root of the first associates with the root of the second."""
         for described in document.map.every_aggregate:
-            local = self._keys.of(described)
             for integration in described.integrations:
-                target = document.map.aggregate_reached_by(integration)
-                remote = self._keys.of(target) if target is not None else None
-                if remote in self._aggregates and remote != local:
-                    self._read_mapping(document, (described, local), (target, remote), integration)
+                self._read_mapping(document, described, integration)
 
-    def _read_mapping(self, document: _DomainDocument, local_side: tuple[Aggregate, tuple[str, ...]], remote_side: tuple[Aggregate, tuple[str, ...]], integration: Integration) -> None:
-        (described, local), (target, remote) = local_side, remote_side
-        mapping = ContextMapping(f"{described.parent.name} · {described.name}", f"{target.parent.name} · {target.name}", pattern=integration.pattern)
+    def _read_mapping(self, document: _DomainDocument, described: Aggregate, integration: Integration) -> None:
+        """The context mapping integration writes under described, from it to the aggregate it reaches; none when it
+        reaches no aggregate the documents describe, or described itself."""
+        target = document.map.aggregate_reached_by(integration)
+        local, remote = self._keys.of(described), self._keys.of(target) if target is not None else None
+        if remote not in self._aggregates or remote == local:
+            return
+        mapping = ContextMapping(f"{described.parent.name} · {described.name}", f"{target.parent.name} · {target.name}")
+        mapping.pattern = integration.pattern
         entry = f"- {integration.target}"
         line = document.line_of(entry, document.aggregate_lines(described.name))
         if any(self._reaches(node, local, remote) for node in self._in_graph.nodes("ContextMapping")):

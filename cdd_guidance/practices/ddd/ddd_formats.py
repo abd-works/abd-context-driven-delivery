@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
-from typing import Any
+from typing import TYPE_CHECKING
 
 from harness.guidance.practice_formats import ObjectModel, PracticeFormats, RenderRequest
 
@@ -15,6 +15,9 @@ from cdd_guidance.practices.clean_engineering.reading.card_lines import CardPlac
 from cdd_guidance.practices.ddd.model.markdown.nodes import MarkdownBoundedContextMap
 from cdd_guidance.practices.ddd.model.nodes import BoundedContextMap
 from cdd_guidance.practices.ddd.reading.graph_domain_map import GraphDomainMap, cards_by_path, cards_of
+
+if TYPE_CHECKING:
+    from harness.graph.graph import Graph
 
 # A model DDD's formats hold: the bounded-context map of a document format, or the class model of a code format.
 DddFormatModel = BoundedContextMap | CleanEngineeringModel
@@ -31,7 +34,7 @@ class DddFormats(PracticeFormats):
     back. A text the map reads as a plain class model is read by the Clean Engineering practice DDD extends
     (``PracticeFormats.parse``)."""
 
-    def drawn_in(self, graph: Any, files: list[Path]) -> DddFormatModel | None:
+    def drawn_in(self, graph: Graph, files: list[Path]) -> DddFormatModel | None:
         """The map graph's DDD reading holds of the one domain model document among files, else the classes the
         building blocks of code files hold, each class card carrying the place its building block's node gives it
         (*GraphDomainMap*); none when graph holds nothing of the files."""

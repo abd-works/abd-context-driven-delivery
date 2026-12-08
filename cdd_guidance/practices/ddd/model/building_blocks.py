@@ -8,6 +8,8 @@ its stereotypes, its members, and the invariants it lists. Each format writes th
 
 from __future__ import annotations
 
+from typing import TYPE_CHECKING
+
 from harness.graph.model_node import ModelNode
 from harness.markdown.markdown import heading_anchor
 
@@ -16,6 +18,9 @@ from cdd_guidance.practices.clean_engineering.model import Operation
 from cdd_guidance.practices.clean_engineering.model import Property
 from cdd_guidance.practices.clean_engineering.model import marks_in
 from cdd_guidance.practices.ddd.model.stereotypes import TacticalClass, kind_named_by, plain_class_name
+
+if TYPE_CHECKING:
+    from cdd_guidance.practices.ddd.model.nodes import Aggregate
 
 # The order a card writes the stereotypes it knows, before any other.
 _ORDER = ("Aggregate Root", "Entity", "Value Object", "Repository")
@@ -149,17 +154,23 @@ class DomainClass(DomainNode, OoadClass):
         self.intent = self.intent or earlier.intent
         self.written_in_root = earlier.written_in_root
         self.divides_no_operations = earlier.divides_no_operations
-        written_properties = {item.name: item for item in earlier.plain_properties}
-        for prop in self.plain_properties:
-            written = written_properties.get(prop.name)
-            if written is not None:
-                prop.description = prop.description or written.description
-                if written.type_hint == prop.type_hint and not prop.stereotype:
-                    prop.stereotype = written.stereotype
+        self._take_property_words(earlier)
         written_operations = {item.name: item for item in earlier.operations}
         for operation in self.operations:
             if operation.name in written_operations:
                 self._take_operation_words(written_operations[operation.name], operation, drawn_in)
+
+    def _take_property_words(self, earlier: "DomainClass") -> None:
+        """Each property's note where it has none, and the relationship earlier writes for a property of the same type
+        that shows none."""
+        written_properties = {item.name: item for item in earlier.plain_properties}
+        for prop in self.plain_properties:
+            written = written_properties.get(prop.name)
+            if written is None:
+                continue
+            prop.description = prop.description or written.description
+            if written.type_hint == prop.type_hint and not prop.stereotype:
+                prop.stereotype = written.stereotype
 
     def _take_operation_words(self, earlier: Operation, operation: Operation, drawn_in: dict[str, str]) -> None:
         """The operation's note, and its calls as the document writes them: every call inside the card's aggregate,
@@ -167,14 +178,14 @@ class DomainClass(DomainNode, OoadClass):
         drawn in, then each arrow the document has no call for."""
         operation.description = operation.description or earlier.description
         arrows = {called_class(callee) for callee in operation.callees}
-        local = {card.name for card in self.parent.classes} if self.parent is not None else {self.name}
-
-        def card_of(callee: str) -> str:
-            return drawn_in.get(called_class(callee), called_class(callee))
-
-        kept = [callee for callee in earlier.callees if called_class(callee) in local | {""} or card_of(callee) in arrows]
-        written = {card_of(callee) for callee in kept}
+        local = {*self._cards_of_aggregate(), ""}
+        kept = [callee for callee in earlier.callees if called_class(callee) in local or _card_of(callee, drawn_in) in arrows]
+        written = {_card_of(callee, drawn_in) for callee in kept}
         operation.callees = kept + [callee for callee in operation.callees if called_class(callee) not in written]
+
+    def _cards_of_aggregate(self) -> set[str]:
+        """The names of the cards of this card's aggregate; its own alone when it is in none."""
+        return {card.name for card in self.parent.classes} if self.parent is not None else {self.name}
 
     def write_into(self, module: Module, place: list[str]) -> OoadClass:
         """Add this card to module, a module of a Clean Engineering format, as that format's own class: its
@@ -253,7 +264,7 @@ class DomainEvent(DomainNode, Property):
         subject.description = "the state of the event"
         return subject
 
-    def emitted_by(self, producer) -> None:
+    def emitted_by(self, producer: "Aggregate") -> None:
         """Become the event producer, an aggregate, emits, starting again from a blank subject."""
         self.producer = producer
         self.subject = self._blank_subject()
@@ -267,7 +278,12 @@ class DomainEvent(DomainNode, Property):
         return f"{self.name}: emitted by {producer}; consumed by {consumers}"
 
 
-def _heading_link(aggregate) -> str:
+def _card_of(callee: str, drawn_in: dict[str, str]) -> str:
+    """The card the class callee calls is drawn in: the card drawn_in names for it, else its own."""
+    return drawn_in.get(called_class(callee), called_class(callee))
+
+
+def _heading_link(aggregate: "Aggregate") -> str:
     """aggregate as a link to its heading in the map that writes it: `[Order](#order)`."""
     return f"[{aggregate.name}](#{heading_anchor(aggregate.name)})"
 

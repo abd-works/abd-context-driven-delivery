@@ -156,12 +156,17 @@ class AggregateViewPage(ClassDiagramPageWriter):
         new = [card for cell_id, card in cards.items() if cell_id not in positions]
         for cell_id in kept:
             cards[cell_id].geometry = cards[cell_id].geometry.moved_to(*positions[cell_id])
-        if not new:
-            return
-        bottom = max(cards[cell_id].geometry.y + cards[cell_id].geometry.h for cell_id in kept)
-        top = min(card.geometry.y for card in new)
-        for card in new:
-            card.geometry = card.geometry.shifted(0, bottom + CONTAINER_GAP - top)
+        _stand_below([cards[cell_id] for cell_id in kept], new)
+
+
+def _stand_below(placed: List[DiagramClass], new: List[DiagramClass]) -> None:
+    """Move the new cards, as laid out among themselves, to stand below the cards a person placed."""
+    if not new:
+        return
+    bottom = max(card.geometry.y + card.geometry.h for card in placed)
+    top = min(card.geometry.y for card in new)
+    for card in new:
+        card.geometry = card.geometry.shifted(0, bottom + CONTAINER_GAP - top)
 
 
 def _context_cell_id(labels: Iterable[str]) -> str:
