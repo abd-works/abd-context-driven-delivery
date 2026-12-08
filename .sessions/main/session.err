@@ -11521,3 +11521,682 @@ Traceback (most recent call last):
   File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1043, in _refuse_lost_headings
     raise StoryMapEditRefused(self._story_map, "save", f"saving would drop {unread} epic and story headings {self.file} holds that the knowledge graph did not read: the file is left as it was")
 cdd_guidance.practices.stories.model.opened_story_map.StoryMapEditRefused: save on StoryMap refused: saving would drop 1 epic and story headings .context/story-map.md holds that the knowledge graph did not read: the file is left as it was
+2026-12-08T15:48:15Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 542, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 566, in _carry_out_joined
+    self._refresh(checks[0].paths, BuildTask(BuildStep.REFRESH, checked=checks[0], apart=joined.apart), keeps_stale=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 617, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 631, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 480, in run
+    self._run_apart(task, state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 500, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 404, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+2026-12-08T15:50:00Z increment.rename StoryMapEditRefused: save on StoryMap refused: saving would rewrite .context/thin-slice.md beyond the edit: the edit changes more than its nodes' own lines
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 157, in edited
+    return edit(node, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 300, in rename
+    return followed.saved_with(lambda: self.story_map.opened.save_renamed(self))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\links_followed.py", line 101, in saved_with
+    saved = save()
+            ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 300, in <lambda>
+    return followed.saved_with(lambda: self.story_map.opened.save_renamed(self))
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 268, in save_renamed
+    return self.save()
+           ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 216, in save
+    opened._written(story_map, changes, written)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1005, in _written
+    written.save(self._path, self.own_format, Rendered(self.own_format, self._own_text(before, self._rendered(self.own_format, taken).content, changes)), as_read=bool(changes))
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1030, in _own_text
+    raise StoryMapEditRefused(self._story_map, "save", f"saving would rewrite {self.file} beyond the edit: the edit changes more than its nodes' own lines")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapEditRefused: save on StoryMap refused: saving would rewrite .context/thin-slice.md beyond the edit: the edit changes more than its nodes' own lines
+2026-12-08T15:58:39Z increment.rename StoryMapEditRefused: save on StoryMap refused: saving would rewrite .context/thin-slice.md beyond the edit: the edit changes more than its nodes' own lines
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 157, in edited
+    return edit(node, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 300, in rename
+    return followed.saved_with(lambda: self.story_map.opened.save_renamed(self))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\links_followed.py", line 101, in saved_with
+    saved = save()
+            ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 300, in <lambda>
+    return followed.saved_with(lambda: self.story_map.opened.save_renamed(self))
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 268, in save_renamed
+    return self.save()
+           ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 216, in save
+    opened._written(story_map, changes, written)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1005, in _written
+    written.save(self._path, self.own_format, Rendered(self.own_format, self._own_text(before, self._rendered(self.own_format, taken).content, changes)), as_read=bool(changes))
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1030, in _own_text
+    raise StoryMapEditRefused(self._story_map, "save", f"saving would rewrite {self.file} beyond the edit: the edit changes more than its nodes' own lines")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapEditRefused: save on StoryMap refused: saving would rewrite .context/thin-slice.md beyond the edit: the edit changes more than its nodes' own lines
+2026-12-08T15:58:43Z increment.rename StoryMapEditRefused: save on StoryMap refused: saving would rewrite .context/thin-slice.md beyond the edit: the edit changes more than its nodes' own lines
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 157, in edited
+    return edit(node, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 300, in rename
+    return followed.saved_with(lambda: self.story_map.opened.save_renamed(self))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\links_followed.py", line 101, in saved_with
+    saved = save()
+            ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 300, in <lambda>
+    return followed.saved_with(lambda: self.story_map.opened.save_renamed(self))
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 268, in save_renamed
+    return self.save()
+           ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 216, in save
+    opened._written(story_map, changes, written)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1005, in _written
+    written.save(self._path, self.own_format, Rendered(self.own_format, self._own_text(before, self._rendered(self.own_format, taken).content, changes)), as_read=bool(changes))
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1030, in _own_text
+    raise StoryMapEditRefused(self._story_map, "save", f"saving would rewrite {self.file} beyond the edit: the edit changes more than its nodes' own lines")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapEditRefused: save on StoryMap refused: saving would rewrite .context/thin-slice.md beyond the edit: the edit changes more than its nodes' own lines
+2026-12-08T15:59:01Z increment.rename StoryMapEditRefused: save on StoryMap refused: saving would rewrite .context/thin-slice.md beyond the edit: the edit changes more than its nodes' own lines
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 157, in edited
+    return edit(node, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 300, in rename
+    return followed.saved_with(lambda: self.story_map.opened.save_renamed(self))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\links_followed.py", line 101, in saved_with
+    saved = save()
+            ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 300, in <lambda>
+    return followed.saved_with(lambda: self.story_map.opened.save_renamed(self))
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 268, in save_renamed
+    return self.save()
+           ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 216, in save
+    opened._written(story_map, changes, written)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1005, in _written
+    written.save(self._path, self.own_format, Rendered(self.own_format, self._own_text(before, self._rendered(self.own_format, taken).content, changes)), as_read=bool(changes))
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1030, in _own_text
+    raise StoryMapEditRefused(self._story_map, "save", f"saving would rewrite {self.file} beyond the edit: the edit changes more than its nodes' own lines")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapEditRefused: save on StoryMap refused: saving would rewrite .context/thin-slice.md beyond the edit: the edit changes more than its nodes' own lines
+2026-12-08T15:59:06Z increment.rename StoryMapEditRefused: save on StoryMap refused: saving would rewrite .context/thin-slice.md beyond the edit: the edit changes more than its nodes' own lines
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 157, in edited
+    return edit(node, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 300, in rename
+    return followed.saved_with(lambda: self.story_map.opened.save_renamed(self))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\links_followed.py", line 101, in saved_with
+    saved = save()
+            ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 300, in <lambda>
+    return followed.saved_with(lambda: self.story_map.opened.save_renamed(self))
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 268, in save_renamed
+    return self.save()
+           ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 216, in save
+    opened._written(story_map, changes, written)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1005, in _written
+    written.save(self._path, self.own_format, Rendered(self.own_format, self._own_text(before, self._rendered(self.own_format, taken).content, changes)), as_read=bool(changes))
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1030, in _own_text
+    raise StoryMapEditRefused(self._story_map, "save", f"saving would rewrite {self.file} beyond the edit: the edit changes more than its nodes' own lines")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapEditRefused: save on StoryMap refused: saving would rewrite .context/thin-slice.md beyond the edit: the edit changes more than its nodes' own lines
+2026-12-08T16:02:53Z increment.add_story StoryNodeNotFound: no StoryNode 'increments/new-increment' on its story map
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 884, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 821, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 261, in load
+    found = StoryMap.load(file, call=call).part_with(read_path)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 1842, in part_with
+    raise StoryNodeNotFound(read_path, StoryNode)
+cdd_guidance.practices.stories.model.story_map.StoryNodeNotFound: no StoryNode 'increments/new-increment' on its story map
+2026-12-08T16:02:54Z chat.send ChatNotConnectedError: chat 'f29ceb88-8ef8-4727-935f-0f040bbb6cac' is not connected: is the cdd-board mod loaded in it?
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\chat\chat.py", line 355, in send
+    self.mailbox.put(kind, text)
+  File "C:\dev\abd-context-driven-delivery\harness\chat\chat.py", line 470, in put
+    raise ChatNotConnectedError(self._chat.id)
+harness.chat.chat.ChatNotConnectedError: chat 'f29ceb88-8ef8-4727-935f-0f040bbb6cac' is not connected: is the cdd-board mod loaded in it?
+2026-12-08T16:03:01Z increment.rename StoryMapEditRefused: save on StoryMap refused: saving would drop 1 epic and story headings .context/story-map.md holds that the knowledge graph did not read: the file is left as it was
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 157, in edited
+    return edit(node, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 300, in rename
+    return followed.saved_with(lambda: self.story_map.opened.save_renamed(self))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\links_followed.py", line 101, in saved_with
+    saved = save()
+            ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 300, in <lambda>
+    return followed.saved_with(lambda: self.story_map.opened.save_renamed(self))
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 268, in save_renamed
+    return self.save()
+           ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 216, in save
+    opened._written(story_map, changes, written)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1005, in _written
+    written.save(self._path, self.own_format, Rendered(self.own_format, self._own_text(before, self._rendered(self.own_format, taken).content, changes)), as_read=bool(changes))
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1032, in _own_text
+    self._refuse_lost_headings(text, written)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1043, in _refuse_lost_headings
+    raise StoryMapEditRefused(self._story_map, "save", f"saving would drop {unread} epic and story headings {self.file} holds that the knowledge graph did not read: the file is left as it was")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapEditRefused: save on StoryMap refused: saving would drop 1 epic and story headings .context/story-map.md holds that the knowledge graph did not read: the file is left as it was
+2026-12-08T16:03:34Z increment.rename StoryMapEditRefused: save on StoryMap refused: saving would rewrite .context/thin-slice.md beyond the edit: the edit changes more than its nodes' own lines
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 157, in edited
+    return edit(node, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 300, in rename
+    return followed.saved_with(lambda: self.story_map.opened.save_renamed(self))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\links_followed.py", line 101, in saved_with
+    saved = save()
+            ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 300, in <lambda>
+    return followed.saved_with(lambda: self.story_map.opened.save_renamed(self))
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 268, in save_renamed
+    return self.save()
+           ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 216, in save
+    opened._written(story_map, changes, written)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1005, in _written
+    written.save(self._path, self.own_format, Rendered(self.own_format, self._own_text(before, self._rendered(self.own_format, taken).content, changes)), as_read=bool(changes))
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1030, in _own_text
+    raise StoryMapEditRefused(self._story_map, "save", f"saving would rewrite {self.file} beyond the edit: the edit changes more than its nodes' own lines")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapEditRefused: save on StoryMap refused: saving would rewrite .context/thin-slice.md beyond the edit: the edit changes more than its nodes' own lines
+2026-12-08T16:03:53Z increment.rename StoryMapEditRefused: save on StoryMap refused: saving would rewrite .context/thin-slice.md beyond the edit: the edit changes more than its nodes' own lines
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 157, in edited
+    return edit(node, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 300, in rename
+    return followed.saved_with(lambda: self.story_map.opened.save_renamed(self))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\links_followed.py", line 101, in saved_with
+    saved = save()
+            ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 300, in <lambda>
+    return followed.saved_with(lambda: self.story_map.opened.save_renamed(self))
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 268, in save_renamed
+    return self.save()
+           ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 216, in save
+    opened._written(story_map, changes, written)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1005, in _written
+    written.save(self._path, self.own_format, Rendered(self.own_format, self._own_text(before, self._rendered(self.own_format, taken).content, changes)), as_read=bool(changes))
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1030, in _own_text
+    raise StoryMapEditRefused(self._story_map, "save", f"saving would rewrite {self.file} beyond the edit: the edit changes more than its nodes' own lines")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapEditRefused: save on StoryMap refused: saving would rewrite .context/thin-slice.md beyond the edit: the edit changes more than its nodes' own lines
+2026-12-08T16:03:56Z increment.rename StoryMapEditRefused: save on StoryMap refused: saving would rewrite .context/thin-slice.md beyond the edit: the edit changes more than its nodes' own lines
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 157, in edited
+    return edit(node, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 300, in rename
+    return followed.saved_with(lambda: self.story_map.opened.save_renamed(self))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\links_followed.py", line 101, in saved_with
+    saved = save()
+            ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 300, in <lambda>
+    return followed.saved_with(lambda: self.story_map.opened.save_renamed(self))
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 268, in save_renamed
+    return self.save()
+           ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 216, in save
+    opened._written(story_map, changes, written)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1005, in _written
+    written.save(self._path, self.own_format, Rendered(self.own_format, self._own_text(before, self._rendered(self.own_format, taken).content, changes)), as_read=bool(changes))
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1030, in _own_text
+    raise StoryMapEditRefused(self._story_map, "save", f"saving would rewrite {self.file} beyond the edit: the edit changes more than its nodes' own lines")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapEditRefused: save on StoryMap refused: saving would rewrite .context/thin-slice.md beyond the edit: the edit changes more than its nodes' own lines
+2026-12-08T16:05:54Z increment.rename StoryMapEditRefused: save on StoryMap refused: saving would rewrite .context/thin-slice.md beyond the edit: the edit changes more than its nodes' own lines
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 157, in edited
+    return edit(node, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 300, in rename
+    return followed.saved_with(lambda: self.story_map.opened.save_renamed(self))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\links_followed.py", line 101, in saved_with
+    saved = save()
+            ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 300, in <lambda>
+    return followed.saved_with(lambda: self.story_map.opened.save_renamed(self))
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 268, in save_renamed
+    return self.save()
+           ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 216, in save
+    opened._written(story_map, changes, written)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1005, in _written
+    written.save(self._path, self.own_format, Rendered(self.own_format, self._own_text(before, self._rendered(self.own_format, taken).content, changes)), as_read=bool(changes))
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1030, in _own_text
+    raise StoryMapEditRefused(self._story_map, "save", f"saving would rewrite {self.file} beyond the edit: the edit changes more than its nodes' own lines")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapEditRefused: save on StoryMap refused: saving would rewrite .context/thin-slice.md beyond the edit: the edit changes more than its nodes' own lines
+2026-12-08T16:08:05Z increment.rename StoryMapEditRefused: save on StoryMap refused: saving would rewrite .context/thin-slice.md beyond the edit: the edit changes more than its nodes' own lines
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 157, in edited
+    return edit(node, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 300, in rename
+    return followed.saved_with(lambda: self.story_map.opened.save_renamed(self))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\links_followed.py", line 101, in saved_with
+    saved = save()
+            ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 300, in <lambda>
+    return followed.saved_with(lambda: self.story_map.opened.save_renamed(self))
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 270, in save_renamed
+    return self.save()
+           ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 204, in save
+    self._refuse_when_changed_since_shown()
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 903, in _refuse_when_changed_since_shown
+    raise StoryMapChangedSinceShown(self._story_map, "save", f"{self.file} changed since the knowledge graph read it, as by hand while another call held the graph: show the map again, which reads the file, and repeat the edit")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapChangedSinceShown: save on StoryMap refused: .context/story-map.md changed since the knowledge graph read it, as by hand while another call held the graph: show the map again, which reads the file, and repeat the edit
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 164, in edited
+    return opened.edited_again(on)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 251, in edited_again
+    return edit(self.shown())
+           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 162, in on
+    return edit(shown.part_with(path) if path else shown, *again, **handed)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 300, in rename
+    return followed.saved_with(lambda: self.story_map.opened.save_renamed(self))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\links_followed.py", line 101, in saved_with
+    saved = save()
+            ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 300, in <lambda>
+    return followed.saved_with(lambda: self.story_map.opened.save_renamed(self))
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 270, in save_renamed
+    return self.save()
+           ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 216, in save
+    opened._written(story_map, changes, written)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1007, in _written
+    written.save(self._path, self.own_format, Rendered(self.own_format, self._own_text(before, self._rendered(self.own_format, taken).content, changes)), as_read=bool(changes))
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1032, in _own_text
+    raise StoryMapEditRefused(self._story_map, "save", f"saving would rewrite {self.file} beyond the edit: the edit changes more than its nodes' own lines")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapEditRefused: save on StoryMap refused: saving would rewrite .context/thin-slice.md beyond the edit: the edit changes more than its nodes' own lines
+2026-12-08T16:17:00Z epic.move_before StoryNodeNotFound: no StoryNode 'work-in-session' on its story map
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 883, in on_subject
+    self._load_named_objects(arguments, from_call)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 897, in _load_named_objects
+    arguments[name] = self._object_named(load_other, named, from_call)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 907, in _object_named
+    return load_other(**fields, **{name: value for name, value in from_call.items() if name in wanted})
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 821, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 261, in load
+    found = StoryMap.load(file, call=call).part_with(read_path)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 1846, in part_with
+    raise StoryNodeNotFound(read_path, StoryNode)
+cdd_guidance.practices.stories.model.story_map.StoryNodeNotFound: no StoryNode 'work-in-session' on its story map
+2026-12-08T16:17:31Z epic.move_before GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 157, in edited
+    return edit(node, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 329, in move_before
+    return followed.saved_with(lambda: self.story_map.opened.save_moved(self, target))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\links_followed.py", line 101, in saved_with
+    saved = save()
+            ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 329, in <lambda>
+    return followed.saved_with(lambda: self.story_map.opened.save_moved(self, target))
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 490, in save_moved
+    def save_moved_under(self, moved: StoryNode, parent: StoryNode) -> StoryMap:
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 404, in _save_on_own_lines
+    def _paths_written(self, edit: LinesEdit) -> list[Path]:
+               ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 217, in save
+    self._read_saved(written, changes, holding)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 445, in _read_saved
+    opened._refuse_unless_read_back()
+  File "C:\dev\abd-context-driven-delivery\space\session\session_graph.py", line 248, in read_again
+    self.graph.reads.refresh([str(file) for file in files], apart=False, checks=False)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 465, in refresh
+    return self._refresh(paths, BuildTask(BuildStep.REFRESH, apart=apart, checks=checks))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 617, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 631, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 480, in run
+    self._run_apart(task, state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 500, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 404, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+2026-12-08T16:19:06Z epic.rename StoryNodeNotFound: no StoryNode 'move-work-forward-on-session-board' on its story map
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 884, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 821, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 261, in load
+    found = StoryMap.load(file, call=call).part_with(read_path)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 1846, in part_with
+    raise StoryNodeNotFound(read_path, StoryNode)
+cdd_guidance.practices.stories.model.story_map.StoryNodeNotFound: no StoryNode 'move-work-forward-on-session-board' on its story map
+2026-12-08T16:24:46Z epic.new_story StoryMapEditRefused: new_story on Work In Session refused: another story on .context/story-map.md is called Create Session: the knowledge graph names a story by its file and its name, so two stories of one name would be read as one
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 157, in edited
+    return edit(node, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 1476, in new_story
+    self.story_map.refuse_story_named(name, self, "new_story")
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 1839, in refuse_story_named
+    raise StoryMapEditRefused(node, operation, f"another story on {self.file} is called {name}: the knowledge graph names a story by its file and its name, so two stories of one name would be read as one")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapEditRefused: new_story on Work In Session refused: another story on .context/story-map.md is called Create Session: the knowledge graph names a story by its file and its name, so two stories of one name would be read as one
+2026-12-08T16:26:17Z app.open AppNotRegistered: 'no app is registered as story-map; the apps are Graph, Files, Kanban, Story UI'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 884, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\apps\app.py", line 661, in load
+    return APPS.named(app)
+           ^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\apps\app.py", line 626, in named
+    raise AppNotRegistered(label)
+harness.apps.app.AppNotRegistered: 'no app is registered as story-map; the apps are Graph, Files, Kanban, Story UI'
+2026-12-08T17:32:27Z app.open AppServerNotRestarted: node --import tsx packages/session-board/serve.ts was not restarted: nothing answered on 8778 within 30 s. Stop it and run that command in C:/dev/abd-context-driven-delivery/space/kanban/app.
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\apps\app.py", line 707, in open
+    self._server.start()
+  File "C:\dev\abd-context-driven-delivery\harness\apps\app.py", line 234, in start
+    self._wait_until(lambda: self._probed() is not None, f"nothing answered on {', '.join(map(str, self.ports))} within {RESTART_SECONDS} s")
+  File "C:\dev\abd-context-driven-delivery\harness\apps\app.py", line 260, in _wait_until
+    raise AppServerNotRestarted(self, reason)
+harness.apps.app.AppServerNotRestarted: node --import tsx packages/session-board/serve.ts was not restarted: nothing answered on 8778 within 30 s. Stop it and run that command in C:/dev/abd-context-driven-delivery/space/kanban/app.

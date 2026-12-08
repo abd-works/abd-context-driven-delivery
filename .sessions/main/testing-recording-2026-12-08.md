@@ -719,3 +719,480 @@ cdd_guidance.practices.stories.model.opened_story_map.StoryMapEditRefused: save 
 - 2026-12-08T15:43:55Z tool increment.add_story
 - 2026-12-08T15:44:17Z tool increment.add_story
 - 2026-12-08T15:44:22Z tool increment.add_story
+- 2026-12-08T15:47:53Z tool graph.refresh .context\story-map.md f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-53052
+- 2026-12-08T15:48:16Z error session.check_changed_artifact C:\dev\abd-context-driven-delivery\.sessions\main\session.err 11524 f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-53065
+
+**Error** (15:48:17Z):
+```
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 617, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 631, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 480, in run
+    self._run_apart(task, state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 500, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 404, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+```
+- 2026-12-08T15:48:41Z tool increment.add_story
+- 2026-12-08T15:48:47Z tool increment.add_story
+- 2026-12-08T15:48:55Z tool increment.add_story
+- 2026-12-08T15:49:59Z tool increment.rename f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-53156
+- 2026-12-08T15:50:00Z error increment.rename C:\dev\abd-context-driven-delivery\.sessions\main\session.err 11554 f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-53156
+
+**Error** (15:50:01Z):
+```
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 268, in save_renamed
+    return self.save()
+           ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 216, in save
+    opened._written(story_map, changes, written)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1005, in _written
+    written.save(self._path, self.own_format, Rendered(self.own_format, self._own_text(before, self._rendered(self.own_format, taken).content, changes)), as_read=bool(changes))
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1030, in _own_text
+    raise StoryMapEditRefused(self._story_map, "save", f"saving would rewrite {self.file} beyond the edit: the edit changes more than its nodes' own lines")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapEditRefused: save on StoryMap refused: saving would rewrite .context/thin-slice.md beyond the edit: the edit changes more than its nodes' own lines
+```
+- 2026-12-08T15:52:42Z validate CleanEngineering code graph-rule seam-names-current-code cdd_guidance/actions:1 graph-rule seam-names-current-code cdd_guidance/practices/agent_bdd:1 graph-rule seam-names-current-code cdd_guidance/practices/agent_bdd:1 graph-rule seam-names-current-code cdd_guidance/practices/bdd:1 graph-rule seam-names-current-code cdd_guidance/practices/bdd:1 graph-rule seam-names-current-code cdd_guidance/practices/clean_engineering:1 graph-rule seam-names-current-code cdd_guidance/practices/clean_engineering/reading:1 graph-rule seam-names-current-code cdd_guidance/practices/clean_engineering/reading:1 graph-rule seam-names-current-code cdd_guidance/practices/clean_engineering/reading:1 graph-rule seam-names-current-code cdd_guidance/practices/ddd/reading:1 graph-rule seam-names-current-code cdd_guidance/practices/stories:1 graph-rule seam-names-current-code cdd_guidance/practices/stories:1 graph-rule seam-names-current-code cdd_guidance/practices/ux:1 graph-rule seam-names-current-code cdd_guidance/practices/ux:1 graph-rule seam-names-current-code harness/diagnostics:1 graph-rule seam-names-current-code harness/e2e_review:1 graph-rule seam-names-current-code harness/graph:1 graph-rule seam-names-current-code harness/graph:1 graph-rule seam-names-current-code harness/guidance:1 graph-rule seam-names-current-code harness/guidance:1 graph-rule seam-names-current-code harness/guidance:1 graph-rule seam-names-current-code harness/installation:1 graph-rule seam-names-current-code harness/whiteboard:1 graph-rule seam-names-current-code space/kanban:1 graph-rule seam-names-current-code space/session/files:1 graph-rule seam-names-current-code space/session/files:1 graph-rule seam-names-current-code space/session/files:1 graph-rule seam-names-current-code space/session/validation:1 graph-rule delete-unused-classes cdd_guidance/practices/clean_engineering/model/.context/ooad-model.md:1 graph-rule delete-unused-classes cdd_guidance/practices/clean_engineering/model/.context/ooad-model.md:1 graph-rule delete-unused-classes cdd_guidance/practices/clean_engineering/model/.context/ooad-model.md:1 graph-rule delete-unused-classes cdd_guidance/practices/clean_engineering/model/.context/ooad-model.md:1 graph-rule delete-unused-classes cdd_guidance/practices/clean_engineering/model/.context/ooad-model.md:1 graph-rule delete-unused-classes cdd_guidance/practices/clean_engineering/reading/operation_counts.py:16 graph-rule delete-unused-classes cdd_guidance/practices/ddd/model/.context/ddd-model.md:1 graph-rule delete-unused-classes cdd_guidance/practices/ddd/model/.context/ddd-model.md:195 graph-rule declared-exception-raised-by-a-test cdd_guidance/practices/source_code/statement_translation.py:29 graph-rule delete-unused-classes cdd_guidance/practices/stories/.context/stories-model.md:90 graph-rule declared-exception-raised-by-a-test cdd_guidance/practices/stories/app/story-map/story-map-api.ts:57 graph-rule delete-unused-classes cdd_guidance/practices/stories/model/.context/story-model.md:1 graph-rule … and 241 more f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-53382
+- 2026-12-08T15:53:44Z validate CleanEngineering code graph-rule seam-names-current-code cdd_guidance/actions:1 graph-rule seam-names-current-code cdd_guidance/practices/agent_bdd:1 graph-rule seam-names-current-code cdd_guidance/practices/agent_bdd:1 graph-rule seam-names-current-code cdd_guidance/practices/bdd:1 graph-rule seam-names-current-code cdd_guidance/practices/bdd:1 graph-rule seam-names-current-code cdd_guidance/practices/clean_engineering:1 graph-rule seam-names-current-code cdd_guidance/practices/clean_engineering/reading:1 graph-rule seam-names-current-code cdd_guidance/practices/clean_engineering/reading:1 graph-rule seam-names-current-code cdd_guidance/practices/clean_engineering/reading:1 graph-rule seam-names-current-code cdd_guidance/practices/ddd/reading:1 graph-rule seam-names-current-code cdd_guidance/practices/stories:1 graph-rule seam-names-current-code cdd_guidance/practices/stories:1 graph-rule seam-names-current-code cdd_guidance/practices/ux:1 graph-rule seam-names-current-code cdd_guidance/practices/ux:1 graph-rule seam-names-current-code harness/diagnostics:1 graph-rule seam-names-current-code harness/e2e_review:1 graph-rule seam-names-current-code harness/graph:1 graph-rule seam-names-current-code harness/graph:1 graph-rule seam-names-current-code harness/guidance:1 graph-rule seam-names-current-code harness/guidance:1 graph-rule seam-names-current-code harness/guidance:1 graph-rule seam-names-current-code harness/installation:1 graph-rule seam-names-current-code harness/whiteboard:1 graph-rule seam-names-current-code space/kanban:1 graph-rule seam-names-current-code space/session/files:1 graph-rule seam-names-current-code space/session/files:1 graph-rule seam-names-current-code space/session/files:1 graph-rule seam-names-current-code space/session/validation:1 graph-rule delete-unused-classes cdd_guidance/practices/clean_engineering/model/.context/ooad-model.md:1 graph-rule delete-unused-classes cdd_guidance/practices/clean_engineering/model/.context/ooad-model.md:1 graph-rule delete-unused-classes cdd_guidance/practices/clean_engineering/model/.context/ooad-model.md:1 graph-rule delete-unused-classes cdd_guidance/practices/clean_engineering/model/.context/ooad-model.md:1 graph-rule delete-unused-classes cdd_guidance/practices/clean_engineering/model/.context/ooad-model.md:1 graph-rule delete-unused-classes cdd_guidance/practices/clean_engineering/reading/operation_counts.py:16 graph-rule delete-unused-classes cdd_guidance/practices/ddd/model/.context/ddd-model.md:1 graph-rule delete-unused-classes cdd_guidance/practices/ddd/model/.context/ddd-model.md:195 graph-rule declared-exception-raised-by-a-test cdd_guidance/practices/source_code/statement_translation.py:29 graph-rule delete-unused-classes cdd_guidance/practices/stories/.context/stories-model.md:90 graph-rule declared-exception-raised-by-a-test cdd_guidance/practices/stories/app/story-map/story-map-api.ts:57 graph-rule delete-unused-classes cdd_guidance/practices/stories/model/.context/story-model.md:1 graph-rule … and 241 more f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-53476
+- 2026-12-08T15:54:24Z tool graph.refresh .context\story-map.md, .context\thin-slice.md f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-53543
+- 2026-12-08T15:55:08Z tool graph.save_json f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-53591
+- 2026-12-08T15:55:23Z tool story-map.open_in_session f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-53605
+- 2026-12-08T15:58:39Z tool increment.rename f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-53879
+- 2026-12-08T15:58:39Z error increment.rename C:\dev\abd-context-driven-delivery\.sessions\main\session.err 11591 f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-53879
+
+**Error** (15:58:39Z):
+```
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 268, in save_renamed
+    return self.save()
+           ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 216, in save
+    opened._written(story_map, changes, written)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1005, in _written
+    written.save(self._path, self.own_format, Rendered(self.own_format, self._own_text(before, self._rendered(self.own_format, taken).content, changes)), as_read=bool(changes))
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1030, in _own_text
+    raise StoryMapEditRefused(self._story_map, "save", f"saving would rewrite {self.file} beyond the edit: the edit changes more than its nodes' own lines")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapEditRefused: save on StoryMap refused: saving would rewrite .context/thin-slice.md beyond the edit: the edit changes more than its nodes' own lines
+```
+- 2026-12-08T15:58:43Z tool increment.rename
+- 2026-12-08T15:58:43Z error increment.rename C:\dev\abd-context-driven-delivery\.sessions\main\session.err 11628 no-chat
+
+**Error** (15:58:43Z):
+```
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 268, in save_renamed
+    return self.save()
+           ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 216, in save
+    opened._written(story_map, changes, written)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1005, in _written
+    written.save(self._path, self.own_format, Rendered(self.own_format, self._own_text(before, self._rendered(self.own_format, taken).content, changes)), as_read=bool(changes))
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1030, in _own_text
+    raise StoryMapEditRefused(self._story_map, "save", f"saving would rewrite {self.file} beyond the edit: the edit changes more than its nodes' own lines")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapEditRefused: save on StoryMap refused: saving would rewrite .context/thin-slice.md beyond the edit: the edit changes more than its nodes' own lines
+```
+- 2026-12-08T15:58:53Z tool graph.return_nodes f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-53923
+- 2026-12-08T15:59:00Z tool increment.rename
+- 2026-12-08T15:59:01Z error increment.rename C:\dev\abd-context-driven-delivery\.sessions\main\session.err 11665 no-chat
+
+**Error** (15:59:01Z):
+```
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 268, in save_renamed
+    return self.save()
+           ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 216, in save
+    opened._written(story_map, changes, written)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1005, in _written
+    written.save(self._path, self.own_format, Rendered(self.own_format, self._own_text(before, self._rendered(self.own_format, taken).content, changes)), as_read=bool(changes))
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1030, in _own_text
+    raise StoryMapEditRefused(self._story_map, "save", f"saving would rewrite {self.file} beyond the edit: the edit changes more than its nodes' own lines")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapEditRefused: save on StoryMap refused: saving would rewrite .context/thin-slice.md beyond the edit: the edit changes more than its nodes' own lines
+```
+- 2026-12-08T15:59:05Z tool story-map.show
+- 2026-12-08T15:59:06Z tool increment.rename
+- 2026-12-08T15:59:06Z error increment.rename C:\dev\abd-context-driven-delivery\.sessions\main\session.err 11702 no-chat
+
+**Error** (15:59:07Z):
+```
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 268, in save_renamed
+    return self.save()
+           ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 216, in save
+    opened._written(story_map, changes, written)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1005, in _written
+    written.save(self._path, self.own_format, Rendered(self.own_format, self._own_text(before, self._rendered(self.own_format, taken).content, changes)), as_read=bool(changes))
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1030, in _own_text
+    raise StoryMapEditRefused(self._story_map, "save", f"saving would rewrite {self.file} beyond the edit: the edit changes more than its nodes' own lines")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapEditRefused: save on StoryMap refused: saving would rewrite .context/thin-slice.md beyond the edit: the edit changes more than its nodes' own lines
+```
+- 2026-12-08T15:59:35Z tool increment.add_story
+- 2026-12-08T15:59:36Z tool increment.add_story
+- 2026-12-08T16:00:48Z tool increment.add_story
+- 2026-12-08T16:00:49Z tool increment.add_story
+- 2026-12-08T16:00:50Z tool increment.add_story
+- 2026-12-08T16:00:52Z tool increment.add_story
+- 2026-12-08T16:01:20Z tool graph.refresh .context\story-map.md, .context\thin-slice.md f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-54093
+- 2026-12-08T16:01:22Z tool increment.add_story
+- 2026-12-08T16:01:30Z tool increment.add_story
+- 2026-12-08T16:01:31Z tool increment.add_story
+- 2026-12-08T16:01:33Z tool increment.add_story
+- 2026-12-08T16:01:34Z tool increment.add_story
+- 2026-12-08T16:01:35Z tool increment.add_story
+- 2026-12-08T16:01:40Z tool increment.add_story
+- 2026-12-08T16:01:41Z tool increment.add_story
+- 2026-12-08T16:01:42Z tool increment.add_story
+- 2026-12-08T16:01:43Z tool increment.add_story
+- 2026-12-08T16:01:44Z tool increment.add_story
+- 2026-12-08T16:01:53Z tool increment.add_story
+- 2026-12-08T16:02:31Z tool increment.add_story
+- 2026-12-08T16:02:32Z tool increment.add_story
+- 2026-12-08T16:02:33Z tool increment.add_story
+- 2026-12-08T16:02:51Z tool increment.add_story
+- 2026-12-08T16:02:53Z error increment.add_story C:\dev\abd-context-driven-delivery\.sessions\main\session.err 11739 no-chat
+
+**Error** (16:02:53Z):
+```
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 884, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 821, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 261, in load
+    found = StoryMap.load(file, call=call).part_with(read_path)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 1842, in part_with
+    raise StoryNodeNotFound(read_path, StoryNode)
+cdd_guidance.practices.stories.model.story_map.StoryNodeNotFound: no StoryNode 'increments/new-increment' on its story map
+```
+- 2026-12-08T16:02:54Z error chat.send C:\dev\abd-context-driven-delivery\.sessions\main\session.err 11762 no-chat
+- 2026-12-08T16:02:55Z tool increment.add_story
+
+**Error** (16:02:55Z):
+```
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\chat\chat.py", line 355, in send
+    self.mailbox.put(kind, text)
+  File "C:\dev\abd-context-driven-delivery\harness\chat\chat.py", line 470, in put
+    raise ChatNotConnectedError(self._chat.id)
+harness.chat.chat.ChatNotConnectedError: chat 'f29ceb88-8ef8-4727-935f-0f040bbb6cac' is not connected: is the cdd-board mod loaded in it?
+```
+- 2026-12-08T16:02:58Z tool increment.add_story
+- 2026-12-08T16:03:00Z tool increment.rename f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-54144
+- 2026-12-08T16:03:01Z error increment.rename C:\dev\abd-context-driven-delivery\.sessions\main\session.err 11781 f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-54144
+
+**Error** (16:03:01Z):
+```
+    return self.save()
+           ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 216, in save
+    opened._written(story_map, changes, written)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1005, in _written
+    written.save(self._path, self.own_format, Rendered(self.own_format, self._own_text(before, self._rendered(self.own_format, taken).content, changes)), as_read=bool(changes))
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1032, in _own_text
+    self._refuse_lost_headings(text, written)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1043, in _refuse_lost_headings
+    raise StoryMapEditRefused(self._story_map, "save", f"saving would drop {unread} epic and story headings {self.file} holds that the knowledge graph did not read: the file is left as it was")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapEditRefused: save on StoryMap refused: saving would drop 1 epic and story headings .context/story-map.md holds that the knowledge graph did not read: the file is left as it was
+```
+- 2026-12-08T16:03:33Z tool increment.rename
+- 2026-12-08T16:03:34Z error increment.rename C:\dev\abd-context-driven-delivery\.sessions\main\session.err 11820 no-chat
+- 2026-12-08T16:03:35Z tool graph.refresh .context\story-map.md, .context\thin-slice.md f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-54173
+
+**Error** (16:03:35Z):
+```
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 268, in save_renamed
+    return self.save()
+           ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 216, in save
+    opened._written(story_map, changes, written)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1005, in _written
+    written.save(self._path, self.own_format, Rendered(self.own_format, self._own_text(before, self._rendered(self.own_format, taken).content, changes)), as_read=bool(changes))
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1030, in _own_text
+    raise StoryMapEditRefused(self._story_map, "save", f"saving would rewrite {self.file} beyond the edit: the edit changes more than its nodes' own lines")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapEditRefused: save on StoryMap refused: saving would rewrite .context/thin-slice.md beyond the edit: the edit changes more than its nodes' own lines
+```
+- 2026-12-08T16:03:46Z tool increment.rename
+- 2026-12-08T16:03:53Z error increment.rename C:\dev\abd-context-driven-delivery\.sessions\main\session.err 11857 no-chat
+
+**Error** (16:03:53Z):
+```
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 268, in save_renamed
+    return self.save()
+           ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 216, in save
+    opened._written(story_map, changes, written)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1005, in _written
+    written.save(self._path, self.own_format, Rendered(self.own_format, self._own_text(before, self._rendered(self.own_format, taken).content, changes)), as_read=bool(changes))
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1030, in _own_text
+    raise StoryMapEditRefused(self._story_map, "save", f"saving would rewrite {self.file} beyond the edit: the edit changes more than its nodes' own lines")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapEditRefused: save on StoryMap refused: saving would rewrite .context/thin-slice.md beyond the edit: the edit changes more than its nodes' own lines
+```
+- 2026-12-08T16:03:54Z tool increment.rename
+- 2026-12-08T16:03:56Z error increment.rename C:\dev\abd-context-driven-delivery\.sessions\main\session.err 11894 no-chat
+
+**Error** (16:03:57Z):
+```
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 268, in save_renamed
+    return self.save()
+           ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 216, in save
+    opened._written(story_map, changes, written)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1005, in _written
+    written.save(self._path, self.own_format, Rendered(self.own_format, self._own_text(before, self._rendered(self.own_format, taken).content, changes)), as_read=bool(changes))
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1030, in _own_text
+    raise StoryMapEditRefused(self._story_map, "save", f"saving would rewrite {self.file} beyond the edit: the edit changes more than its nodes' own lines")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapEditRefused: save on StoryMap refused: saving would rewrite .context/thin-slice.md beyond the edit: the edit changes more than its nodes' own lines
+```
+- 2026-12-08T16:04:08Z tool epic.move_before
+- 2026-12-08T16:04:17Z tool increment.add_story
+- 2026-12-08T16:04:19Z tool increment.add_story
+- 2026-12-08T16:04:20Z tool increment.add_story
+- 2026-12-08T16:04:21Z tool increment.add_story
+- 2026-12-08T16:04:33Z tool increment.add_story
+- 2026-12-08T16:04:34Z tool increment.add_story
+- 2026-12-08T16:04:35Z tool increment.add_story
+- 2026-12-08T16:04:36Z tool increment.add_story
+- 2026-12-08T16:04:39Z tool increment.add_story
+- 2026-12-08T16:04:43Z tool increment.add_story
+- 2026-12-08T16:05:19Z tool increment.add_story
+- 2026-12-08T16:05:53Z tool increment.rename f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-54252
+- 2026-12-08T16:05:54Z error increment.rename C:\dev\abd-context-driven-delivery\.sessions\main\session.err 11931 f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-54252
+
+**Error** (16:05:56Z):
+```
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 268, in save_renamed
+    return self.save()
+           ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 216, in save
+    opened._written(story_map, changes, written)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1005, in _written
+    written.save(self._path, self.own_format, Rendered(self.own_format, self._own_text(before, self._rendered(self.own_format, taken).content, changes)), as_read=bool(changes))
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1030, in _own_text
+    raise StoryMapEditRefused(self._story_map, "save", f"saving would rewrite {self.file} beyond the edit: the edit changes more than its nodes' own lines")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapEditRefused: save on StoryMap refused: saving would rewrite .context/thin-slice.md beyond the edit: the edit changes more than its nodes' own lines
+```
+- 2026-12-08T16:07:03Z tool increment.rename f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-54285
+- 2026-12-08T16:08:05Z error increment.rename C:\dev\abd-context-driven-delivery\.sessions\main\session.err 11968 f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-54285
+
+**Error** (16:08:06Z):
+```
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 270, in save_renamed
+    return self.save()
+           ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 216, in save
+    opened._written(story_map, changes, written)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1007, in _written
+    written.save(self._path, self.own_format, Rendered(self.own_format, self._own_text(before, self._rendered(self.own_format, taken).content, changes)), as_read=bool(changes))
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1032, in _own_text
+    raise StoryMapEditRefused(self._story_map, "save", f"saving would rewrite {self.file} beyond the edit: the edit changes more than its nodes' own lines")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapEditRefused: save on StoryMap refused: saving would rewrite .context/thin-slice.md beyond the edit: the edit changes more than its nodes' own lines
+```
+- 2026-12-08T16:09:32Z tool epic.rename
+- 2026-12-08T16:10:52Z tool story-map.new_epic
+- 2026-12-08T16:10:53Z tool epic.move_before
+- 2026-12-08T16:11:53Z tool epic.remove
+- 2026-12-08T16:12:01Z tool epic.remove
+- 2026-12-08T16:13:33Z tool story-map.new_epic
+- 2026-12-08T16:13:34Z tool epic.move_before
+- 2026-12-08T16:14:30Z tool app.open f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-54556
+- 2026-12-08T16:14:42Z tool story-map.show f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-54582
+- 2026-12-08T16:15:57Z tool epic.move_before
+- 2026-12-08T16:17:00Z tool epic.move_before
+- 2026-12-08T16:17:00Z error epic.move_before C:\dev\abd-context-driven-delivery\.sessions\main\session.err 12035 no-chat
+
+**Error** (16:17:02Z):
+```
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 907, in _object_named
+    return load_other(**fields, **{name: value for name, value in from_call.items() if name in wanted})
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 821, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 261, in load
+    found = StoryMap.load(file, call=call).part_with(read_path)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 1846, in part_with
+    raise StoryNodeNotFound(read_path, StoryNode)
+cdd_guidance.practices.stories.model.story_map.StoryNodeNotFound: no StoryNode 'work-in-session' on its story map
+```
+- 2026-12-08T16:17:11Z tool increment.rename f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-54733
+- 2026-12-08T16:17:31Z error epic.move_before C:\dev\abd-context-driven-delivery\.sessions\main\session.err 12063 no-chat
+
+**Error** (16:17:32Z):
+```
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 617, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 631, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 480, in run
+    self._run_apart(task, state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 500, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 404, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+```
+- 2026-12-08T16:17:54Z tool epic.rename
+- 2026-12-08T16:19:07Z error epic.rename C:\dev\abd-context-driven-delivery\.sessions\main\session.err 12117 no-chat
+
+**Error** (16:19:08Z):
+```
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 884, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 821, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 261, in load
+    found = StoryMap.load(file, call=call).part_with(read_path)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 1846, in part_with
+    raise StoryNodeNotFound(read_path, StoryNode)
+cdd_guidance.practices.stories.model.story_map.StoryNodeNotFound: no StoryNode 'move-work-forward-on-session-board' on its story map
+```
+- 2026-12-08T16:19:52Z tool epic.new_epic
+- 2026-12-08T16:20:12Z tool session.debug_session f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-54881
+- 2026-12-08T16:20:14Z tool epic.new_epic
+- 2026-12-08T16:20:18Z tool epic.move_before
+- 2026-12-08T16:20:19Z tool failure-fix.report f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-54886
+- 2026-12-08T16:20:46Z tool epic.new_epic
+- 2026-12-08T16:20:47Z tool failure-fix.report f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-54918
+- 2026-12-08T16:20:54Z tool failure-fix.report f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-54923
+- 2026-12-08T16:21:11Z tool epic.new_epic
+- 2026-12-08T16:21:21Z tool epic.rename
+- 2026-12-08T16:21:30Z tool epic.rename
+- 2026-12-08T16:21:38Z tool failure-fix.report f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-54971
+- 2026-12-08T16:21:46Z tool epic.rename
+- 2026-12-08T16:21:52Z tool failure-fix.report f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-54996
+- 2026-12-08T16:21:53Z tool epic.rename
+- 2026-12-08T16:22:19Z tool failure-fix.report f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-55034
+- 2026-12-08T16:23:50Z tool generate.generate 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-68
+- 2026-12-08T16:23:50Z generate C:\dev\abd-context-driven-delivery stories story_map markdown 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-68
+- 2026-12-08T16:24:25Z tool epic.new_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-160
+- 2026-12-08T16:24:31Z tool epic.new_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-172
+- 2026-12-08T16:24:36Z tool epic.new_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-184
+- 2026-12-08T16:24:40Z tool epic.new_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-191
+- 2026-12-08T16:24:46Z tool epic.new_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-194
+- 2026-12-08T16:24:46Z error epic.new_story C:\dev\abd-context-driven-delivery\.sessions\main\session.err 12140 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-194
+
+**Error** (16:24:48Z):
+```
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 157, in edited
+    return edit(node, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 1476, in new_story
+    self.story_map.refuse_story_named(name, self, "new_story")
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 1839, in refuse_story_named
+    raise StoryMapEditRefused(node, operation, f"another story on {self.file} is called {name}: the knowledge graph names a story by its file and its name, so two stories of one name would be read as one")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapEditRefused: new_story on Work In Session refused: another story on .context/story-map.md is called Create Session: the knowledge graph names a story by its file and its name, so two stories of one name would be read as one
+```
+- 2026-12-08T16:25:01Z tool epic.new_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-214
+- 2026-12-08T16:25:05Z tool epic.new_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-228
+- 2026-12-08T16:25:13Z tool epic.new_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-231
+- 2026-12-08T16:25:19Z tool epic.new_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-236
+- 2026-12-08T16:25:23Z tool epic.new_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-248
+- 2026-12-08T16:25:29Z tool epic.new_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-251
+- 2026-12-08T16:25:33Z tool epic.new_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-262
+- 2026-12-08T16:25:40Z tool epic.new_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-274
+- 2026-12-08T16:25:45Z tool epic.new_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-280
+- 2026-12-08T16:25:50Z tool epic.new_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-285
+- 2026-12-08T16:25:58Z tool epic.new_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-297
+- 2026-12-08T16:26:04Z tool epic.new_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-300
+- 2026-12-08T16:26:08Z tool epic.new_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-309
+- 2026-12-08T16:26:15Z tool epic.new_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-317
+- 2026-12-08T16:26:17Z tool app.open f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-55377
+- 2026-12-08T16:26:17Z error app.open C:\dev\abd-context-driven-delivery\.sessions\main\session.err 12162 f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-55377
+
+**Error** (16:26:18Z):
+```
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 884, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\apps\app.py", line 661, in load
+    return APPS.named(app)
+           ^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\apps\app.py", line 626, in named
+    raise AppNotRegistered(label)
+harness.apps.app.AppNotRegistered: 'no app is registered as story-map; the apps are Graph, Files, Kanban, Story UI'
+```
+- 2026-12-08T16:26:21Z tool app.open f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-55380
+- 2026-12-08T16:26:21Z tool epic.new_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-324
+- 2026-12-08T16:26:29Z tool story.edit_description 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-327
+- 2026-12-08T16:26:35Z tool story.edit_description 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-339
+- 2026-12-08T16:26:38Z tool failure-fix.report f29ceb88-8ef8-4727-935f-0f040bbb6cac C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\f29ceb88-8ef8-4727-935f-0f040bbb6cac.jsonl 1-55398
+- 2026-12-08T16:26:39Z tool story.edit_description 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-346
+- 2026-12-08T16:26:45Z tool story.edit_description 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-350
+- 2026-12-08T16:26:53Z tool story.edit_description 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-363
+- 2026-12-08T16:26:59Z tool story.edit_description 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-366
+- 2026-12-08T16:27:06Z tool story.edit_description 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-371
+- 2026-12-08T16:27:11Z tool story.edit_description 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-381
+- 2026-12-08T16:27:17Z tool story.edit_description 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-386
+- 2026-12-08T16:27:23Z tool story.edit_description 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-392
+- 2026-12-08T16:27:28Z tool story.edit_description 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-405
+- 2026-12-08T16:27:34Z tool story.edit_description 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-408
+- 2026-12-08T16:27:39Z tool story.edit_description 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-413
+- 2026-12-08T16:27:45Z tool story.edit_description 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-423
+- 2026-12-08T16:27:55Z tool story.edit_description 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-428
+- 2026-12-08T16:28:00Z tool story.edit_description 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-437
+- 2026-12-08T16:28:06Z tool story.edit_description 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-445
+- 2026-12-08T16:28:11Z tool story.edit_description 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-452
+- 2026-12-08T16:28:17Z tool story.edit_description 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-455
+- 2026-12-08T16:28:25Z tool increment.add_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-481
+- 2026-12-08T16:28:34Z tool increment.add_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-493
+- 2026-12-08T16:28:35Z tool increment.add_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-497
+- 2026-12-08T16:28:41Z tool increment.add_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-507
+- 2026-12-08T16:28:45Z tool increment.add_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-513
+- 2026-12-08T16:28:53Z tool increment.add_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-515
+- 2026-12-08T16:28:57Z tool increment.add_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-517
+- 2026-12-08T16:29:03Z tool increment.add_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-527
+- 2026-12-08T16:29:08Z tool increment.add_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-533
+- 2026-12-08T16:29:09Z tool increment.add_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-535
+- 2026-12-08T16:29:13Z tool increment.add_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-537
+- 2026-12-08T16:29:17Z tool increment.add_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-544
+- 2026-12-08T16:29:23Z tool increment.add_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-549
+- 2026-12-08T16:29:27Z tool increment.add_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-549
+- 2026-12-08T16:29:33Z tool increment.add_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-563
+- 2026-12-08T16:29:41Z tool increment.add_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-565
+- 2026-12-08T16:29:43Z tool increment.add_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-567
+- 2026-12-08T16:29:47Z tool increment.add_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-569
+- 2026-12-08T16:29:51Z tool increment.add_story 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-571
+- 2026-12-08T16:29:59Z tool validate.validate .context\story-map.md 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-591
+- 2026-12-08T16:31:07Z validate Stories story_map graph-rule conforms-to-schema .context/story-map.md:182 graph-rule conforms-to-schema .context/story-map.md:740 graph-rule child-count-fits-layer .context/story-map.md:1226 graph-rule child-count-fits-layer .context/story-map.md:1648 graph-rule child-count-fits-layer .context/story-map.md:776 graph-rule child-count-fits-layer .context/story-map.md:903 graph-rule conforms-to-schema .context/story-map.md:1266 graph-rule child-count-fits-layer .context/story-map.md:2080 graph-rule story-scenarios-at-most-seven .context/story-map.md:1116 graph-rule story-scenarios-at-most-seven .context/story-map.md:1120 graph-rule story-scenarios-at-most-seven .context/story-map.md:1298 graph-rule story-scenarios-at-most-seven .context/story-map.md:1444 graph-rule story-scenarios-at-most-seven .context/story-map.md:1536 graph-rule story-scenarios-at-most-seven .context/story-map.md:1540 graph-rule story-scenarios-at-most-seven .context/story-map.md:1566 graph-rule story-scenarios-at-most-seven .context/story-map.md:1839 graph-rule scenarios-differ-in-when-or-outcome .context/story-map.md:1943 graph-rule scenarios-differ-in-when-or-outcome .context/story-map.md:1943 graph-rule scenarios-differ-in-when-or-outcome .context/story-map.md:1943 graph-rule scenarios-differ-in-when-or-outcome .context/story-map.md:1971 graph-rule scenarios-differ-in-when-or-outcome .context/story-map.md:1979 graph-rule story-scenarios-at-most-seven .context/story-map.md:2072 graph-rule story-scenarios-at-most-seven .context/story-map.md:2186 graph-rule story-scenarios-at-most-seven .context/story-map.md:2328 graph-rule scenarios-differ-in-when-or-outcome .context/story-map.md:2916 graph-rule story-scenarios-at-most-seven .context/story-map.md:2952 graph-rule story-scenarios-at-most-seven .context/story-map.md:3092 67abf389-7815-4ab6-bd9c-a5877065b808 C:\Users\jeffa\.claude\projects\C--dev-abd-context-driven-delivery\67abf389-7815-4ab6-bd9c-a5877065b808.jsonl 1-591
