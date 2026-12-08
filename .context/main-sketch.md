@@ -5,7 +5,7 @@
 **Scope (confirmed 2026-12-08):**
 - The Knowledge Graph Explorer is the base explorer: it handles every node the same way, and each practice gives, through a view of its own for each node kind, the node's icon, its core facts and the edges that matter most in the graph.
 - The File Explorer gathers the files and folders of the graph's nodes and lays them out like an ordinary file explorer, with little specific to a practice.
-- The Content Viewer, apart from the File Explorer, hands what is specific to a practice to the node's own view.
+- The Content Viewer, its own module apart from the File Explorer's, hands what is specific to a practice to the node's own view.
 - A practice explorer is bespoke: each node kind has one view for each UI it appears in, such as the Story Explorer's and the Story Editor's (Story UI) view of a story.
 - The class boxes the story explorer draws move to a class explorer; the UX mockup stays the design canvas, and its views move a person between the canvas and the other panes.
 - Views are written by hand and kept, in the practice's folder beside its other formats. Generated: each node's typed client, the graphs, and the base UI code every app shares (events, fields, a control for each node tool), from the TypeScript generators extended for it.
@@ -265,14 +265,22 @@
 #### files_app/
 
 ```
-// app/: the File Explorer and the Content Viewer, two panes
-// dep -> harness/graph, space/session, space/session/practices, space/session/files
+// app/: the File Explorer pane
+// dep -> harness/graph, space/session, space/session/practices
 ```
 
 ##### FileExplorerView
 
 ```
 // given the client of the domain object that gathers the files and folders of the graph's nodes into one tree (? on the Graph, or the session's FileManager)
+```
+
+
+#### content_viewer/
+
+```
+// ? name — the Content Viewer pane, its own module, not part of the File Explorer's (the person, 2026-12-08)
+// dep -> harness/graph, space/session, space/session/files
 ```
 
 ##### ContentViewerView
