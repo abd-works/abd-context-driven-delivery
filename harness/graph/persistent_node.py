@@ -1,0 +1,201 @@
+"""PersistentNode. The base node a practice's node class extends, whose edits persist themselves: each edit is kept in
+the graph's change log before it is made, and then written in the node's own lines in its format; a write the format
+refuses is told to the chat and the change waits in the log for ``graph.synch``."""
+
+from __future__ import annotations
+
+import functools
+import inspect
+import json
+import typing
+from collections.abc import Callable
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, TypeVar
+
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
+from harness.graph.change_log import ChangeSource, NodeChange
+from harness.graph.file_texts import FileChangedOutside
+from harness.graph.model_node import ModelNode
+from harness.graph.write_failures import FailedWrite, HandEdit
+from harness.markdown.format import Format
+
+if TYPE_CHECKING:
+    from harness.graph.change_log import ChangeLog
+    from harness.graph.graph import Graph
+
+Answer = TypeVar("Answer")
+
+
+class NodeNotReplayable(LookupError):
+    """A change in the log names a kind of node that cannot be found again to replay it, so the change stays in the log
+    and the format it waits for stays behind."""
+
+    def __init__(self, change: NodeChange) -> None:
+        self.change = change
+        super().__init__(f"change {change.position} ({change.operation} on {change.node_path} in {change.file}) names a {change.node_type}, which cannot be found again to replay it")
+
+
+class PersistentNode(ModelNode):
+    """*PersistentNode* is the base node every practice's node class extends, whose edits persist themselves
+    (``persisted``): each edit is a *NodeChange* appended to the graph's *ChangeLog* before the node changes, then made,
+    which changes the node in the graph and writes its own lines in the format its file is in (``lines_format``), and
+    then written in each other format active for the node (``write_in``). The log records each format that passed it. A
+    format is written a change only after every change before it, so a format that failed one waits, as do the changes
+    after it, until ``graph.synch`` writes them. A file changed by hand is told to the chat as a *HandEdit*, any other
+    failed write as a *FailedWrite*, through the graph's *WriteFailuresTold*; a format that cannot yet write one node's
+    lines fails that way too, never in silence."""
+
+    # Each class of persistent node, by the name a change records it with, so a change in the log replays on the class
+    # it was made on.
+    kinds: dict[str, type[PersistentNode]] = {}
+
+    def __init_subclass__(cls, **named: Any) -> None:
+        super().__init_subclass__(**named)
+        PersistentNode.kinds[f"{cls.__module__}.{cls.__qualname__}"] = cls
+
+    @property
+    def persisted_on(self) -> Graph:
+        """The graph whose change log keeps this node's edits."""
+        return self.graph
+
+    @property
+    def change_file(self) -> str:
+        """The file the node's model was opened from, as a change records it."""
+        return self.source.file if self.source is not None else ""
+
+    @property
+    def change_path(self) -> str:
+        """The path the node's tools name it by, as a change records it."""
+        return self.path
+
+    @property
+    def lines_format(self) -> str:
+        """The format the node writes its own lines in, its file's, whose write also changes the node in the graph."""
+        return Format.from_extension(Path(self.change_file).suffix).name
+
+    @property
+    def formats_active(self) -> list[str]:
+        """The formats active for the node: those chosen in the session for its practice's fidelities."""
+        practice = self.practice
+        return list(dict.fromkeys(format for fidelity in practice.fidelities for format in fidelity.session_output.chosen_formats))
+
+    def part_at(self, path: str) -> PersistentNode:
+        """The node at path on this node's model, which a change names a node handed to an edit by."""
+        raise NodeNotReplayable(self.change("part_at", {"path": path}))
+
+    def unwritten(self) -> Any:
+        """What an edit answers when its format did not write it: the node as the graph holds it."""
+        return self
+
+    @classmethod
+    def replayed_at(cls, change: NodeChange, call: ToolCall) -> PersistentNode:
+        """The node change names, on its model as the graph holds it now, to replay change on."""
+        raise NodeNotReplayable(change)
+
+    def lines_written_in(self, format: str, change: NodeChange) -> bool:
+        """Write change in this node's own lines in format, a format other than its own file's; whether it could. A
+        format's node class says how that format writes the node's lines; a node no format's class writes cannot."""
+        return False
+
+    def change(self, operation: str, arguments: dict[str, str]) -> NodeChange:
+        """The change operation makes on this node with arguments, made by whoever the call answering it serves."""
+        call = CALLS_BEING_ANSWERED.current
+        source = ChangeSource.CHAT if call is None or call.request.answers_a_chat else ChangeSource.UI
+        kind = type(self)
+        return NodeChange(f"{kind.__module__}.{kind.__qualname__}", self.change_path, self.change_file, operation, arguments, source)
+
+    def persist(self, change: NodeChange, made: Callable[[], Answer], replaying: bool = False) -> Answer:
+        """Keep change in the log, unless it is replayed from there, make it (made) in the node's own format, then
+        write it in each other active format; answer what made answers, or the node as the graph holds it when its own
+        format is behind or refused the write. A change the edit refuses for its own reasons is withdrawn from the log."""
+        log = self.persisted_on.changes
+        with log.taking_turns:
+            logged = change if replaying else log.append(change)
+            answer = self._made_in_own_format(logged, made, replaying)
+            for format in self.formats_active:
+                if format != self.lines_format:
+                    self.write_in(format, logged)
+            return answer
+
+    def write_in(self, format: str, change: NodeChange) -> None:
+        """Write change in this node's lines in format, once format has written every change before it; told as a
+        *FailedWrite* when the format cannot write it."""
+        log = self.persisted_on.changes
+        if self._behind_in(format, change):
+            return
+        try:
+            written = self.lines_written_in(format, change)
+        except FileChangedOutside as refused:
+            self._told_hand_edit(HandEdit.of(change, refused, format), log)
+            return
+        except OSError as error:
+            self._told_failed(FailedWrite(change, format, getattr(error, "filename", "") or self.change_file, str(error)), log)
+            return
+        if not written:
+            self._told_failed(FailedWrite(change, format, self.change_file, f"{format} cannot write one {type(self).__name__}'s own lines yet; the change waits in the log, and graph.synch writes it once {format} can"), log)
+            return
+        log.passed(format, change.position)
+
+    def replay(self, change: NodeChange) -> Any:
+        """Make change again on this node from the log, without appending it again."""
+        edit = inspect.unwrap(getattr(type(self), change.operation))
+        hints = typing.get_type_hints(edit)
+        arguments = {name: self._argument(hints.get(name, str), value) for name, value in change.arguments.items()}
+        return self.persist(change, lambda: edit(self, **arguments), replaying=True)
+
+    def _made_in_own_format(self, logged: NodeChange, made: Callable[[], Answer], replaying: bool) -> Answer:
+        log, format = self.persisted_on.changes, self.lines_format
+        if self._behind_in(format, logged):
+            return self.unwritten()
+        try:
+            answer = made()
+        except FileChangedOutside as refused:
+            return self._told_hand_edit(HandEdit.of(logged, refused, format), log)
+        except OSError as error:
+            return self._told_failed(FailedWrite(logged, format, getattr(error, "filename", "") or self.change_file, str(error)), log)
+        except Exception:
+            if not replaying:
+                log.withdraw(logged)
+            raise
+        log.passed(format, logged.position)
+        return answer
+
+    def _behind_in(self, format: str, change: NodeChange) -> bool:
+        """Whether format has not yet written a change made before change."""
+        log = self.persisted_on.changes
+        return any(earlier.position < change.position for earlier in log.after(log.position_of(format)))
+
+    def _argument(self, hint: Any, value: str) -> Any:
+        if isinstance(hint, type) and issubclass(hint, PersistentNode):
+            return self.part_at(value)
+        return value if hint is str else json.loads(value)
+
+    def _told_hand_edit(self, edit: HandEdit, log: ChangeLog) -> Any:
+        log.failed(edit.format, edit.said, edit.file)
+        self.persisted_on.failures_told.hand_edit(edit)
+        return self.unwritten()
+
+    def _told_failed(self, failure: FailedWrite, log: ChangeLog) -> Any:
+        log.failed(failure.format, failure.said, failure.file)
+        self.persisted_on.failures_told.failed(failure)
+        return self.unwritten()
+
+
+def persisted(edit: Callable[..., Answer]) -> Callable[..., Answer]:
+    """edit, an edit tool of a persistent node, made to persist itself: kept in the graph's change log with the
+    arguments it was called with, each node handed to it named by its path, then made (``PersistentNode.persist``)."""
+
+    @functools.wraps(edit)
+    def logged(node: PersistentNode, *arguments: Any, **named: Any) -> Answer:
+        bound = inspect.signature(edit).bind(node, *arguments, **named)
+        said = {name: _said(value) for name, value in list(bound.arguments.items())[1:]}
+        return node.persist(node.change(edit.__name__, said), lambda: edit(node, *arguments, **named))
+
+    return logged
+
+
+def _said(value: Any) -> str:
+    """value as a change keeps it: a node by its path, a string as it is, anything else as JSON."""
+    if isinstance(value, PersistentNode):
+        return value.change_path
+    return value if isinstance(value, str) else json.dumps(value)

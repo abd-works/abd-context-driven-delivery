@@ -354,16 +354,23 @@ class SavedGraph:
         held_beside: list[str] | None = None,
         manifest: GraphManifest | None = None,
         judgment: SavedJudgment = NO_JUDGMENT,
+        log_position: int = 0,
     ) -> None:
         self.overlays = list(overlays)
         self.practices = dict(practices)
         self.held_beside = list(held_beside or [])
         self.manifest = manifest
         self.judgment = judgment
+        # The last change of the graph's change log this save holds.
+        self.log_position = log_position
+
+    def at_log_position(self, position: int) -> SavedGraph:
+        """This saved graph holding every change of the graph's change log up to position."""
+        return SavedGraph(self.overlays, self.practices, self.held_beside, self.manifest, self.judgment, position)
 
     def with_manifest(self, manifest: GraphManifest) -> SavedGraph:
         """This saved graph keeping manifest, what it was made from."""
-        return SavedGraph(self.overlays, self.practices, self.held_beside, manifest, self.judgment)
+        return SavedGraph(self.overlays, self.practices, self.held_beside, manifest, self.judgment, self.log_position)
 
     def with_judgment(self, judgment: SavedJudgment, judged: list[SavedNode]) -> SavedGraph:
         """This saved graph keeping judgment, and judged, the nodes its findings are on, in their practices beside the
@@ -376,7 +383,7 @@ class SavedGraph:
                 bare = SavedNode({**node.record, "facts": {}})
                 saved = SavedPractice.from_fields(saved.name, saved.source_root, saved.root_facts, [*saved.nodes, bare], saved.edges, saved.violations)
             practices[node.practice] = saved
-        return SavedGraph(self.overlays, practices, self.held_beside, self.manifest, judgment)
+        return SavedGraph(self.overlays, practices, self.held_beside, self.manifest, judgment, self.log_position)
 
     @classmethod
     def from_graph(cls, graph: Graph, files: list[str] | None = None) -> SavedGraph:
@@ -398,7 +405,7 @@ class SavedGraph:
         kept = {name: SavedPractice.from_record(name, record) for name, record in practices.items()}
         manifest = GraphManifest.from_record(document["manifest"]) if "manifest" in document else None
         judgment = SavedJudgment.from_record(document["judgment"]) if "judgment" in document else NO_JUDGMENT
-        return cls(list(document.get("overlays") or []), kept, list(document.get("held_beside") or []), manifest, judgment)
+        return cls(list(document.get("overlays") or []), kept, list(document.get("held_beside") or []), manifest, judgment, int(document.get("log_position") or 0))
 
     @classmethod
     def from_text(cls, text: str, source: str = "") -> SavedGraph:
@@ -448,6 +455,8 @@ class SavedGraph:
             document["manifest"] = self.manifest.record
         if self.judgment.made_from:
             document["judgment"] = self.judgment.record
+        if self.log_position:
+            document["log_position"] = self.log_position
         return document
 
     @property

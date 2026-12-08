@@ -1,0 +1,73 @@
+"""FailedWrite, HandEdit, WriteFailuresTold. What a persistent node could not write in one of the graph's active
+formats, and who is told, so the change stays in the log and the format is brought up to it once the cause is fixed."""
+
+from __future__ import annotations
+
+import difflib
+import logging
+from abc import ABC, abstractmethod
+from dataclasses import dataclass
+
+from harness.graph.change_log import NodeChange
+from harness.graph.file_texts import FileChangedOutside
+
+_LOGGER = logging.getLogger(__name__)
+
+
+@dataclass(frozen=True)
+class FailedWrite:
+    """A change a format's file could not be written with, for a reason other than a hand edit: the file, the format,
+    and the error."""
+
+    change: NodeChange
+    format: str
+    file: str
+    error: str
+
+    @property
+    def said(self) -> str:
+        return f"{self.format} could not write change {self.change.position} ({self.change.operation} on {self.change.node_path}) to {self.file}: {self.error}"
+
+
+@dataclass(frozen=True)
+class HandEdit:
+    """A file of a format changed by hand since the graph kept its text, refused a write so the hand edit is not lost:
+    the file, the format, and the difference between the text the graph kept and the file now."""
+
+    change: NodeChange
+    file: str
+    format: str
+    difference: str
+
+    @classmethod
+    def of(cls, change: NodeChange, refused: FileChangedOutside, format: str) -> "HandEdit":
+        """The hand edit a write refused, the difference read from the text kept and the file now."""
+        difference = "".join(difflib.unified_diff(refused.kept, refused.now, fromfile=f"{refused.path} (kept)", tofile=f"{refused.path} (now)"))
+        return cls(change, str(refused.path), format, difference)
+
+    @property
+    def said(self) -> str:
+        return f"{self.file} was changed by hand since the graph kept its text, so {self.format} did not write change {self.change.position} ({self.change.operation} on {self.change.node_path}) over it"
+
+
+class WriteFailuresTold(ABC):
+    """Who is told a write a format failed: the chat the session's graph serves, or the server's log for a graph no
+    chat holds."""
+
+    @abstractmethod
+    def failed(self, failure: FailedWrite) -> None:
+        """Tell that a format could not write a change."""
+
+    @abstractmethod
+    def hand_edit(self, edit: HandEdit) -> None:
+        """Tell that a format's file was edited by hand and was not written over."""
+
+
+class WriteFailuresLogged(WriteFailuresTold):
+    """A graph no session holds tells its write failures to the server's log."""
+
+    def failed(self, failure: FailedWrite) -> None:
+        _LOGGER.warning(failure.said)
+
+    def hand_edit(self, edit: HandEdit) -> None:
+        _LOGGER.warning("%s\n%s", edit.said, edit.difference)

@@ -10,7 +10,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
-from harness.graph.model_node import ModelNode
+from harness.graph.persistent_node import PersistentNode
 from harness.markdown.markdown import heading_anchor
 
 from cdd_guidance.practices.clean_engineering.model import Module, OoadClass
@@ -56,7 +56,7 @@ def called_class(callee: str) -> str:
     return named if named[:1].isupper() else ""
 
 
-class DomainNode(ModelNode):
+class DomainNode(PersistentNode):
     """A node of the DDD model. Most also subclass a Clean Engineering node, and the DDD practice registers itself on
     this class, so each is a node of the DDD practice's graph."""
 

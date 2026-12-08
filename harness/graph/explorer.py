@@ -79,6 +79,24 @@ class GraphSaved:
         return self._path
 
 
+class FormatsSynched:
+    """What a synch wrote: how many changes the active formats were written, and the last position the log holds."""
+
+    def __init__(self, written: int, last_position: int) -> None:
+        self._written = written
+        self._last_position = last_position
+
+    @property
+    @data_field
+    def written(self) -> int:
+        return self._written
+
+    @property
+    @data_field
+    def last_position(self) -> int:
+        return self._last_position
+
+
 def graph_node() -> type[Node]:
     """The graph's Node, which a node answer sends its node as. The graph module imports this one, so it is read when an
     answer is first sent, not when this module is."""

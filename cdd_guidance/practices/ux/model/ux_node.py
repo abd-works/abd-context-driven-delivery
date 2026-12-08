@@ -4,11 +4,11 @@ from __future__ import annotations
 
 from typing import List, Optional
 
-from harness.graph.model_node import ModelNode
+from harness.graph.persistent_node import PersistentNode
 from harness.graph.graph import Graph
 
 
-class UxNode(ModelNode):
+class UxNode(PersistentNode):
     """Subclasses declare `_semantic_type_name`, the node type the graph records, and each child belongs to its owner."""
 
     _semantic_type_name: str = "UxNode"

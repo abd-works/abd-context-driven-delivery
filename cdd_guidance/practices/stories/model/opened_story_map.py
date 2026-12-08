@@ -25,7 +25,7 @@ from cdd_guidance.practices.stories.model.story_map_files import CONTEXT_FOLDER,
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
-    from harness.graph.graph_manifest import GraphManifest
+    from harness.graph.graph import Graph
     from harness.guidance.guidance import FidelityGuidance
     from space.session.session import Session
 
@@ -52,48 +52,6 @@ class StoryMapEditRefused(Exception):
         self.node = node
         self.operation = operation
         self.reason = reason
-
-
-class StoryMapChangedSinceShown(StoryMapEditRefused):
-    """An edit refused only because another call saved its own edit to the file since this map was shown: showing the
-    map again and repeating the edit saves it, since an edit names its nodes by path. The Story UI does that by
-    this name."""
-
-
-class StoryMapChangedOutside(StoryMapEditRefused):
-    """An edit refused because the file changed outside the knowledge graph since the graph read it, as by hand: the
-    map the edit was made on does not hold that change, so the person chooses to keep it (``take_outside_change``) or
-    to overwrite it with the map as shown (``overwrite_outside_change``), and the edit is then made again. The Story UI
-    asks the person by this name."""
-
-
-class StoryMapOutsideChangeNotTaken(StoryMapEditRefused):
-    """A change made to the file outside the knowledge graph, as by hand, that the graph cannot take on the map's own
-    lines alone (*MapReadInPlace*), such as a story taken out that holds scenarios read from its scenarios file. Taking
-    it would read the map with every story file, which takes minutes and holds every other edit and the Story UI's
-    reads, so it is refused with the reason: the person overwrites the change with the map as shown, or has the graph
-    read the map again (graph.refresh)."""
-
-
-class MapFileEdits:
-    """One lock for the story files of each project this process edits, so two calls, the Story UI's and an agent's,
-    take turns: a call shows the map, then saves its edit, and no other call reads a file while it is half written or
-    writes it between the two. A save writes every file holding a node the edit changed, such as a story's scenarios
-    file beside the story map, so the lock is the project's, not one file's. It is reentrant, since a save shows the
-    map again as it ends."""
-
-    def __init__(self) -> None:
-        self._guard = threading.Lock()
-        self._locks: dict[Path, threading.RLock] = {}
-
-    def of(self, path: Path) -> threading.RLock:
-        """The lock of the project at path, its checkout's root, made the first time it is asked for."""
-        with self._guard:
-            return self._locks.setdefault(path, threading.RLock())
-
-
-# The locks of the story files of every project this process edits, shared by every call that opens one.
-MAP_FILE_EDITS = MapFileEdits()
 
 
 @dataclass(frozen=True)
@@ -133,9 +91,6 @@ class OpenedStoryMap:
         self._stories = session.graph.practices.of(StoryMap.practice_class)
         # The map last shown, which the tools edit and a save writes; none until it is shown.
         self._story_map: StoryMap | None = None
-        # The file's text as the map was last shown from it: a save finds the file still holding it, or another call
-        # saved an edit in between, which this map does not hold.
-        self._shown_text: str | None = None
         # The thin slice's text as the map was last shown, so a save merges its own change to the increments into the
         # thin slice as it is then, keeping one another call saved in between.
         self._shown_slice: str | None = None
@@ -148,7 +103,17 @@ class OpenedStoryMap:
         # Each epic and story of the map last shown, as its kind and name, in map order: a drawing beside the file that
         # names one otherwise at its place was edited in the drawing alone.
         self._names_shown: list[tuple[str, str]] = []
-        self._edits = MAP_FILE_EDITS.of(Path(session.checkout.root).resolve())
+
+    @property
+    def graph(self) -> Graph:
+        """The session's knowledge graph, whose change log keeps every edit made on the map."""
+        return self._session.graph
+
+    @property
+    def _taking_turns(self) -> threading.RLock:
+        """The lock edits of the session's graph take turns by, from keeping a change to writing it, which a map is shown
+        under so it is never shown half written."""
+        return self._session.graph.changes.taking_turns
 
     @property
     def file(self) -> str:
@@ -181,14 +146,6 @@ class OpenedStoryMap:
         return Format(self._stories.formats.reading(self._path))
 
     @property
-    def files_shown(self) -> list[Path]:
-        """The files the nodes this map shows are read from at its own level: the file and the thin slice beside a story
-        map, whose increments it shows. Each format is a graph of its own, so a draw.io file beside a markdown map is
-        another graph's, never checked for this one; a story's scenarios are read from files of their own, checked only
-        when a view shows them."""
-        return [self._path, *map_files_beside(self._path)]
-
-    @property
     def keeps_increments(self) -> bool:
         """Whether the file keeps increments, in the thin slice beside it, as a markdown story map does."""
         return is_story_map_file(self._path) and self.own_format == Format("markdown")
@@ -210,13 +167,13 @@ class OpenedStoryMap:
         as a story's scenarios file beside the story map. Story maps are written first, since the graph names a node
         two files write by the map's name. The graph reads again the files written, waiting for any other call changing
         it, before each file is read back. When any file refuses, every file written is put back as it was and the
-        refusal raised; so is an edit made on a map shown before another call saved its own edit, which the map does not
-        hold, and an edit on a map two of whose stories carry one name (``StoryMap.refuse_same_named_stories``). Saves
-        in one project take turns (``MAP_FILE_EDITS``)."""
+        refusal raised; so is an edit on a file changed by hand since the graph read it (*FileChangedOutside*), and an edit
+        on a map two of whose stories carry one name (``StoryMap.refuse_same_named_stories``). Edits of the session's
+        graph take turns by its change log."""
         if self.refusal:
             raise StoryMapEditRefused(self._story_map, "save", self.refusal)
-        with self._edits:
-            self._refuse_when_changed_since_shown()
+        with self._taking_turns:
+            self._refuse_changed_by_hand()
             self._story_map.refuse_same_named_stories("save")
             changes = NodeChanges(self._parts_shown, self._story_map)
             holding = sorted([self, *self._others_holding(changes)], key=lambda opened: not is_story_map_file(opened._path))
@@ -257,14 +214,6 @@ class OpenedStoryMap:
         candidates = [folder / STORY_TESTS_FOLDER, *([folder.parent / STORY_TESTS_FOLDER] if folder.name == CONTEXT_FOLDER else [])]
         return next((each for each in candidates if each.is_dir()), None)
 
-    def edited_again(self, edit: Callable[[StoryMap], StoryMap]) -> StoryMap:
-        """edit made on the map as the file now reads, shown again and saved while no other call saves the project's
-        story files (``MAP_FILE_EDITS``): how an edit refused because another call saved the file since its map was
-        shown (*StoryMapChangedSinceShown*) is repeated, since it names its nodes by path, so both calls' edits are
-        saved."""
-        with self._edits:
-            return edit(self.shown())
-
     def links_followed(self) -> LinksFollowed:
         """The paths of the map last shown, before an edit made on it, whose save rewrites each link from another
         practice's file to a path the edit changed (*LinksFollowed*)."""
@@ -297,8 +246,8 @@ class OpenedStoryMap:
         nodes = [node for node in self._nodes_written_on_own_lines(story) if is_story_map_file(root / node.source.file)]
         if not nodes:
             return self.save()
-        with self._edits:
-            self._refuse_when_changed_since_shown()
+        with self._taking_turns:
+            self._refuse_changed_by_hand()
             wrote = [OutlineNodeLines(node, self._session.graph.file_texts).actor_changed(" ".join(story.actors[:1])) for node in nodes]
             self._session.session_graph.read_again(sorted({(root / node.source.file).resolve() for node in nodes}))
         return self.shown() if all(wrote) else self.save()
@@ -402,8 +351,8 @@ class OpenedStoryMap:
         graph now holds, without reading the files back. When a node's lines do not write the edit, or the graph cannot
         take it, every file is put back as it was and the edit saved as any other (``save``)."""
         edited, texts = self._story_map, self._session.graph.file_texts
-        with self._edits:
-            self._refuse_when_changed_since_shown()
+        with self._taking_turns:
+            self._refuse_changed_by_hand()
             paths = self._paths_written(edit)
             before = {path: "".join(texts.of(path)) for path in paths}
             written = FilesWritten()
@@ -424,10 +373,7 @@ class OpenedStoryMap:
     def _written_on_lines(self, edit: LinesEdit) -> bool:
         """Write the edit on each of its nodes' lines and in its other file; whether every one wrote it. Refused when a
         file changed outside since it was kept."""
-        try:
-            wrote = [edit.write(self._lines_of(node), node) for node in edit.nodes] + ([edit.also[1]()] if edit.also is not None else [])
-        except FileChangedOutside as changed:
-            raise StoryMapChangedSinceShown(edit.part, "save", str(changed)) from changed
+        wrote = [edit.write(self._lines_of(node), node) for node in edit.nodes] + ([edit.also[1]()] if edit.also is not None else [])
         return all(wrote)
 
     def _taken_in_graph(self, edit: LinesEdit, paths: list[Path], written: FilesWritten) -> bool:
@@ -702,7 +648,7 @@ class OpenedStoryMap:
         file = self._session.paths.path_named(self.story_file_of(story.name, story.parent))
         if file.exists():
             return self.save()
-        with self._edits:
+        with self._taking_turns:
             file.parent.mkdir(parents=True, exist_ok=True)
             long_path(file).write_text(MarkdownStory.copy_of(story).scenarios_text(), encoding="utf-8")
             try:
@@ -742,8 +688,8 @@ class OpenedStoryMap:
         (``save``) when the file keeps no thin slice."""
         if self.refusal:
             raise StoryMapEditRefused(self._story_map, "save", self.refusal)
-        with self._edits:
-            self._refuse_when_changed_since_shown()
+        with self._taking_turns:
+            self._refuse_changed_by_hand()
             if not self.keeps_increments:
                 return self.save()
             taken = self._as_read(self._story_map)
@@ -903,60 +849,13 @@ class OpenedStoryMap:
         changes.made_on(shown)
         return shown
 
-    def _refuse_when_changed_since_shown(self) -> None:
-        """Refuse the edit when another call saved an edit to the file since this map was shown from it: the map does not
-        hold that edit, so writing it would undo it. Refuse it as changed outside (*StoryMapChangedOutside*) when the
-        file changed since the knowledge graph read it, as by hand: the person chooses which change the file keeps."""
-        if self._shown_text is not None and self._text_now() != self._shown_text:
-            raise StoryMapChangedSinceShown(self._story_map, "save", f"another edit changed {self.file} since it was shown: show the map again and repeat the edit")
+    def _refuse_changed_by_hand(self) -> None:
+        """Refuse the edit when the file changed by hand since the knowledge graph read it (*FileChangedOutside*): the
+        map the edit was made on does not hold that change, so writing the map would undo it. The node that persists
+        the edit tells the chat the hand edit, and the change waits in the log for graph.synch."""
         manifest = self._session.graph.manifest
-        if manifest is not None and not manifest.file_key.keeps_as_is(self._path):
-            raise StoryMapChangedOutside(self._story_map, "save", f"{self.file} changed outside the knowledge graph since it read it, as by hand: keep that change (story-map.take_outside_change) or overwrite it with the map as shown (story-map.overwrite_outside_change), then make the edit again")
-
-    def take_outside_change(self) -> StoryMap:
-        """Keep the change made to the file outside the knowledge graph, as by hand: the graph takes the file as it now
-        is on the nodes it read from it, the map's own lines alone (``_outside_change_taken``), and the map is answered as it
-        then holds it, for the edit refused to be made again on it. A file the graph holds as it is reads nothing."""
-        with self._edits:
-            manifest = self._session.graph.manifest
-            if manifest is not None and not manifest.file_key.keeps_as_is(self._path):
-                self._outside_change_taken(manifest)
-            return self._shown_as_held()
-
-    def overwrite_outside_change(self) -> StoryMap:
-        """Overwrite the change made to the file outside the knowledge graph, as by hand, with the map the graph holds,
-        the one the person was shown: the file is made to say what that map says (*StoryMapAsRead*), every line no node
-        is written on kept as the file holds it, and the graph takes the file as written in place. The map is answered
-        as the graph then holds it, for the edit refused to be made again on it. A file the graph holds as it is is left
-        as it is."""
-        with self._edits:
-            manifest = self._session.graph.manifest
-            if manifest is None or manifest.file_key.keeps_as_is(self._path):
-                return self._shown_as_held()
-            shown = self._shown_as_held()
-            written = FilesWritten()
-            written.save(self._path, self.own_format, self._rendered(self.own_format, self._as_read(shown)), as_read=True)
-            self._outside_change_taken(manifest)
-            return self._shown_as_held()
-
-    def _outside_change_taken(self, manifest: GraphManifest) -> None:
-        """Have the graph take the file, changed outside it, in place: the map by itself (*MapReadInPlace*), then the
-        story files of the epics and stories it moved, each by itself, and the thin slice beside it when that changed
-        too, which reads only its increments. Refused (*StoryMapOutsideChangeNotTaken*) when the map alone cannot say
-        what changed: reading it with every story file takes minutes, and holds every edit and the Story UI's reads."""
-        # The story map's module imports this one, and the read in place imports the story map's module.
-        from cdd_guidance.practices.stories.model.map_read_in_place import MapReadInPlace
-
-        if self._path.suffix != ".md":
-            raise StoryMapOutsideChangeNotTaken(self._story_map, "take_outside_change", f"{self.file} is not markdown, so its change made outside cannot be taken on the map alone: overwrite it with the map as shown (story-map.overwrite_outside_change), or read it again (graph.refresh)")
-        beside = [path for path in map_files_beside(self._path) if not manifest.file_key.keeps_as_is(path)]
-        in_place = MapReadInPlace(self._stories.reading.in_graph, self._file_in_graph)
-        if not self._session.session_graph.changed_in_place([self._path], lambda: in_place.taken(self._stories)):
-            raise StoryMapOutsideChangeNotTaken(self._story_map, "take_outside_change", f"the change made to {self.file} outside the knowledge graph cannot be taken on the map alone, because {in_place.refusal or 'the graph could not take it'}: overwrite it with the map as shown (story-map.overwrite_outside_change), or read the map with every story file again (graph.refresh)")
-        if in_place.story_files:
-            self._session.session_graph.read_again(in_place.story_files)
-        if beside:
-            self._session.session_graph.read_again(beside)
+        if manifest is not None and manifest.file_key.changed_since_read(self._path):
+            raise FileChangedOutside(self._path, [], long_path(self._path).read_text(encoding="utf-8").splitlines(keepends=True))
 
     def _slice_now(self) -> str | None:
         """The text of the thin slice beside the file now; none when it has none."""
@@ -980,25 +879,12 @@ class OpenedStoryMap:
         return long_path(self._path).read_text(encoding="utf-8") if long_path(self._path).is_file() else ""
 
     def shown(self) -> StoryMap:
-        """The map as the session's knowledge graph holds its file (*GraphStoryMap*), made current first, so the files
-        changed since the graph read them, by an edit or by hand, are read again: what the Story UI shows every two
-        seconds, and what its tools edit and save. Nothing else is read: reading the map's file again on its own read
-        every story file and the code its tests reach, in a worker that took the whole graph back, and held each move
-        for minutes. It is shown while no other call is saving the file (``MAP_FILE_EDITS``)."""
-        with self._edits:
-            self._session.session_graph.current_of(self._stories.key, self.files_shown)
-            return self._shown_as_held()
-
-    def shown_unless_edited(self) -> StoryMap | None:
-        """The map as *shown* answers it, when no other call is editing the project's story files; none at once while
-        one is, so the Story UI's read every two seconds is answered the map it last showed instead of waiting for an
-        edit, or a read of a file, that may run for seconds."""
-        if not self._edits.acquire(blocking=False):
-            return None
-        try:
-            return self.shown()
-        finally:
-            self._edits.release()
+        """The map as the session's knowledge graph holds its file (*GraphStoryMap*), the graph loaded first when it is
+        not yet: what the Story UI shows every two seconds, and what its tools edit and save. A loaded graph reads no
+        file for it: an edit changes the graph as it writes its lines, and a hand edit is told to the chat when an edit
+        meets it, never read over in silence."""
+        self._session.session_graph.current_of(self._stories.key, [self._path, *map_files_beside(self._path)])
+        return self._shown_as_held()
 
     def _shown_as_held(self) -> StoryMap:
         """The map as the session's knowledge graph holds its file now, without making the graph current first: what an
@@ -1006,12 +892,11 @@ class OpenedStoryMap:
         # The story map's module imports this one, so the map made from the graph is imported when it is shown.
         from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
 
-        with self._edits:
+        with self._taking_turns:
             shown = GraphStoryMap(self._stories.reading.story_tree, [self._path], self._session.checkout.root).story_map()
             shown.opened = self
             self._story_map = shown
             self._read_from = self._path
-            self._shown_text = self._text_now()
             self._shown_slice = self._slice_now()
             self._headed_shown = _headed_parts(shown)
             self._parts_shown = {part.read_path: said(part) for part in shown.written_parts if part.read_path}
@@ -1220,12 +1105,6 @@ class UnopenedStoryMap:
 
     def save(self) -> StoryMap:
         raise StoryMapEditRefused(self._story_map, "save", self.refusal)
-
-    def take_outside_change(self) -> StoryMap:
-        return self._story_map
-
-    def overwrite_outside_change(self) -> StoryMap:
-        raise StoryMapEditRefused(self._story_map, "overwrite_outside_change", self.refusal)
 
     def save_moved(self, moved: StoryNode, before: StoryNode) -> StoryMap:
         raise StoryMapEditRefused(self._story_map, "save", self.refusal)

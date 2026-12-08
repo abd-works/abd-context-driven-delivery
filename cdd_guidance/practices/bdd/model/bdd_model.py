@@ -4,7 +4,8 @@ from __future__ import annotations
 
 import re
 
-from harness.graph.model_node import ModelChildren, ModelNode
+from harness.graph.model_node import ModelChildren
+from harness.graph.persistent_node import PersistentNode
 from harness.graph.graph import Graph
 
 from cdd_guidance.practices.source_code import CallGraph, parse_arrow_line
@@ -28,7 +29,7 @@ class SpecBodiesNotKept(ContentNotHeld):
         self.tests = tests
 
 
-class BddModel(ModelNode, FormatAdapter):
+class BddModel(PersistentNode, FormatAdapter):
     _semantic_type_name = "Spec"
     graph_facts = (
         "patches_infrastructure",

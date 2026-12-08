@@ -132,6 +132,11 @@ class FileKey:
         kept = self._states.get(self._name_of(path))
         return kept is not None and long_path(path).is_file() and content_hash(path) == kept.content_hash
 
+    def changed_since_read(self, path: Path) -> bool:
+        """Whether the key keeps the file at path and the file no longer holds what it kept, as after a hand edit; a file
+        the key does not keep was never read, so it has not changed since."""
+        return self._states.get(self._name_of(path)) is not None and not self.keeps_as_is(path)
+
     def checked(self, files: Iterable[Path], every: bool) -> FileCheck:
         """files, the candidate files as they are listed now, compared with this key: with every, each one is hashed;
         otherwise only those whose size or time changed, or whose time falls within ``RACY_WINDOW_NS`` of the last

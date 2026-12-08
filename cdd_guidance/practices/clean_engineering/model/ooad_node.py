@@ -9,12 +9,12 @@ from __future__ import annotations
 from typing import Optional
 
 from harness.graph.graph import Graph
-from harness.graph.model_node import ModelNode
+from harness.graph.persistent_node import PersistentNode
 
 from cdd_guidance.practices.clean_engineering.model.translation import TranslationError
 
 
-class OoadNode(ModelNode):
+class OoadNode(PersistentNode):
     _semantic_type_name: str = "OoadNode"
     _belongs = {
         ("OoadClass", "Module"),

@@ -4,6 +4,7 @@ without reading or rendering its whole file."""
 from __future__ import annotations
 
 import os
+from collections.abc import Callable
 from pathlib import Path
 
 from harness.graph.file_lines import long_path
@@ -13,33 +14,44 @@ _NEW_LINE = "\n"
 
 
 class FileChangedOutside(Exception):
-    """A write refused because the file changed since its text was kept, so the lines given were edited from text the
-    file no longer holds, and writing them would undo the other change."""
+    """A write refused because the file changed by hand since its text was kept, or since the graph read it, so the
+    lines given were edited from text the file no longer holds, and writing them would undo the hand edit. It carries
+    the text kept, empty when only the graph's read was, and the file's text now."""
 
-    def __init__(self, path: Path) -> None:
+    def __init__(self, path: Path, kept: list[str], now: list[str]) -> None:
         self.path = path
-        super().__init__(f"{path} changed since it was read; read it again before writing it")
+        self.kept = kept
+        self.now = now
+        super().__init__(f"{path} changed by hand since it was read; the hand edit is kept and the file was not written")
 
 
 class FileTexts:
     """*FileTexts* keeps the text of each file a node of the graph is written in, read the first time it is asked for,
-    with the file's modification time and size when it was read or last written. A file another hand changed since is
-    read again when asked for, alone: no file related to it is read. A write refuses a file that changed since its text
-    was kept (*FileChangedOutside*)."""
+    with the file's modification time and size when it was read or last written. A file changed since is read again
+    only once the graph has read it again (as_read); until then it is a hand edit, refused when asked for, and a write
+    refuses a file that changed since its text was kept (*FileChangedOutside*), so a hand edit is never written over
+    in silence."""
 
-    def __init__(self) -> None:
+    def __init__(self, as_read: Callable[[Path], bool] = lambda path: True) -> None:
         # Each file's lines with their line endings, and its modification time and size, by its resolved path.
         self._lines: dict[Path, list[str]] = {}
-        self._stamps: dict[Path, tuple[int, int]] = {}
+        self._stamps: dict[Path, tuple[int, int] | None] = {}
+        # Whether the graph's read of a file still holds it as it is.
+        self._as_read = as_read
 
     def of(self, path: Path) -> list[str]:
-        """The file's lines, each with its line ending, as the file now holds them; a file that is not there holds none."""
+        """The file's lines, each with its line ending, as they were kept, or as the file now holds them once the graph
+        has read it again; a file that is not there holds none. Refused when the file changed by hand and the graph has
+        not read it since."""
         resolved = Path(path).resolve()
         stamp = _stamp(resolved)
-        if resolved not in self._lines or self._stamps.get(resolved) != stamp:
-            self._lines[resolved] = _read(resolved) if stamp is not None else []
-            self._stamps[resolved] = stamp
-        return list(self._lines[resolved])
+        if resolved in self._lines and self._stamps[resolved] == stamp:
+            return list(self._lines[resolved])
+        lines = _read(resolved) if stamp is not None else []
+        if stamp is not None and not self._as_read(resolved):
+            raise FileChangedOutside(resolved, list(self._lines.get(resolved, [])), lines)
+        self._lines[resolved], self._stamps[resolved] = lines, stamp
+        return list(lines)
 
     def new_line(self, path: Path) -> str:
         """The line ending the file's first line ends with, which a line written into it ends with too."""
@@ -53,8 +65,11 @@ class FileTexts:
         """Write lines, each with its line ending, as the whole file, and keep them as its text; refused when the file
         changed since its text was kept."""
         resolved = Path(path).resolve()
-        if self._stamps.get(resolved, _stamp(resolved)) != _stamp(resolved):
-            raise FileChangedOutside(resolved)
+        stamp = _stamp(resolved)
+        if resolved in self._stamps and self._stamps[resolved] != stamp:
+            raise FileChangedOutside(resolved, list(self._lines[resolved]), _read(resolved) if stamp is not None else [])
+        if resolved not in self._stamps and stamp is not None and not self._as_read(resolved):
+            raise FileChangedOutside(resolved, [], _read(resolved))
         long_path(resolved.parent).mkdir(parents=True, exist_ok=True)
         with open(long_path(resolved), "w", encoding="utf-8", newline="") as file:
             file.write("".join(lines))

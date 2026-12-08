@@ -20,6 +20,8 @@ from harness.agent_tools.tool_call import ToolCall
 from harness.annotations.annotation import hosted_only
 from harness.graph.model_node import ModelChildren, ModelReferences
 from harness.graph.model_node import ModelNode
+from harness.graph.persistent_node import PersistentNode, persisted
+from harness.graph.change_log import NodeChange
 from harness.graph.graph import MARKDOWN_SUFFIXES, Graph
 from harness.annotations.name import Name
 from harness.installation.data_class import SourceFile, attribute_data, data_field, identity, language_adapter
@@ -32,7 +34,7 @@ from cdd_guidance.practices.source_code import CodeBody, CodeReadWith, WrittenBl
 
 from .name_facts import NameFacts
 from .node_links import NodeLinks
-from .opened_story_map import OpenedStoryMap, StoryMapChangedSinceShown, StoryMapEditRefused, UnopenedStoryMap
+from .opened_story_map import OpenedStoryMap, StoryMapEditRefused, UnopenedStoryMap
 from .shown_maps import SHOWN_MAPS
 from .story_copies import StoryCopies
 from .story_map_files import source_at
@@ -143,32 +145,9 @@ class StoryNodeNotFound(LookupError):
         self.kind = kind
 
 
-def _repeated_when_changed(edit: Callable[..., "StoryMap"]) -> Callable[..., "StoryMap"]:
-    """edit, a node's tool that saves its story map, made again on the map shown again when another call saved the file
-    since the map it was made on was shown (*StoryMapChangedSinceShown*): an edit names its nodes by path, so the map
-    shown again holds the node it changes and each node it is handed, and both calls' edits are saved
-    (``OpenedStoryMap.edited_again``). Two tools sent at once on one file, such as two steps of one scenario given new
-    text, would otherwise save one edit and refuse the other."""
-
-    @functools.wraps(edit)
-    def edited(node: "StoryNode", *arguments: Any, **named: Any) -> "StoryMap":
-        opened, path = node.story_map.opened, node.read_path
-        try:
-            return edit(node, *arguments, **named)
-        except StoryMapChangedSinceShown:
-            def on(shown: "StoryMap") -> "StoryMap":
-                again = [shown.part_with(each.read_path) if isinstance(each, StoryNode) else each for each in arguments]
-                handed = {name: shown.part_with(each.read_path) if isinstance(each, StoryNode) else each for name, each in named.items()}
-                return edit(shown.part_with(path) if path else shown, *again, **handed)
-
-            return opened.edited_again(on)
-
-    return edited
-
-
 @hosted_only
 @identity("file", "read_path")
-class StoryNode(ModelNode, ABC):
+class StoryNode(PersistentNode, ABC):
     """A story-map object and the graph node for that object.
 
     Subclasses declare `_semantic_type_name` so cross-format nodes
@@ -285,11 +264,48 @@ class StoryNode(ModelNode, ABC):
         for a map read any other way."""
         return self.story_map.file
 
+    # -- how an edit persists: its story map's session keeps the change, and its file's format writes it ------------
+
+    @property
+    def persisted_on(self) -> Graph:
+        """The knowledge graph of the session its story map was opened in, whose change log keeps its edits."""
+        return self.story_map.opened.graph
+
+    @property
+    def change_file(self) -> str:
+        return self.file
+
+    @property
+    def change_path(self) -> str:
+        return self.read_path
+
+    @property
+    def lines_format(self) -> str:
+        """The format of the file its story map was opened from, whose node lines its edits write."""
+        return self.story_map.opened.own_format.name
+
+    @property
+    def formats_active(self) -> list[str]:
+        """The formats chosen in the session for the fidelity that declares its story map's file."""
+        return self.story_map.opened.fidelity.session_output.chosen_formats
+
+    def part_at(self, path: str) -> "StoryNode":
+        return self.story_map.part_with(path)
+
+    def unwritten(self) -> "StoryMap":
+        """Its story map as the session's knowledge graph holds it, without the edit its format did not write."""
+        return self.story_map.opened.shown()
+
+    @classmethod
+    def replayed_at(cls, change: NodeChange, call: ToolCall) -> "StoryNode":
+        """The node at the change's path on the story map in its file, as the session's knowledge graph holds it now."""
+        return StoryMap.load(change.file, call=call).part_with(change.node_path)
+
     _description_text_data = attribute_data("description_text", str)
 
     @mcp
     @agent_tool
-    @_repeated_when_changed
+    @persisted
     def rename(self, name: str) -> "StoryMap":
         """Rename this node of its story map, save the map, and return it. The name is saved as plain text
         (``plain_name``), as the map's files read it back: only the heading of each file that writes it is written
@@ -301,7 +317,7 @@ class StoryNode(ModelNode, ABC):
 
     @mcp
     @agent_tool
-    @_repeated_when_changed
+    @persisted
     def edit_description(self, description: str) -> "StoryMap":
         """Change what the story map says about this node under its heading, save the map, and return it: only the
         lines under its heading are written (``OpenedStoryMap.save_described``)."""
@@ -310,7 +326,7 @@ class StoryNode(ModelNode, ABC):
 
     @mcp
     @agent_tool
-    @_repeated_when_changed
+    @persisted
     def move_before(self, other: "StoryNode") -> "StoryMap":
         """Move this node to just before other, a node of its own kind on the same story map, under other's parent; save
         the map and return it. A node of another kind is refused with StoryMapEditRefused. Each link from another
@@ -330,7 +346,7 @@ class StoryNode(ModelNode, ABC):
 
     @mcp
     @agent_tool
-    @_repeated_when_changed
+    @persisted
     def remove(self) -> "StoryMap":
         """Take this node, and everything under it, off its story map; save the map and return it. Each link from
         another practice's file to a path the removal changed, such as the place of a step after it, is rewritten to
@@ -473,7 +489,7 @@ class Example(StoryNode):
 
     @mcp
     @agent_tool
-    @_repeated_when_changed
+    @persisted
     def edit_field(self, field: str, text: str) -> "StoryMap":
         """Change what this example says under field, a column of its row, to text; the column it is named by renames
         it. Save its story map and return it. A column its row does not have is refused with StoryMapEditRefused."""
@@ -488,7 +504,7 @@ class Example(StoryNode):
 
     @mcp
     @agent_tool
-    @_repeated_when_changed
+    @persisted
     def rename(self, name: str) -> "StoryMap":
         """Rename this example, and the cell of its row that names it; save its story map and return it. A row its table
         names by its place, as `example-1`, has no cell to write the name in, so its rename is refused with
@@ -653,7 +669,7 @@ class Increment(StoryNode):
 
     @mcp
     @agent_tool
-    @_repeated_when_changed
+    @persisted
     def add_story(self, story: "Story") -> "StoryMap":
         """Deliver story, a story of the same story map, in this increment, taking it off the increment that delivered
         it before; save the map and return it."""
@@ -665,7 +681,7 @@ class Increment(StoryNode):
 
     @mcp
     @agent_tool
-    @_repeated_when_changed
+    @persisted
     def remove_story(self, story: "Story") -> "StoryMap":
         """Stop delivering story in this increment; the story stays on its story map. Save the map and return it."""
         found = self.story_map.part_with(story.read_path)
@@ -728,7 +744,7 @@ class Step(CodeHeld):
 
     @mcp
     @agent_tool
-    @_repeated_when_changed
+    @persisted
     def edit_text(self, text: str) -> "StoryMap":
         """Change what this step says, save its story map, and return it."""
         self.text = text
@@ -737,7 +753,7 @@ class Step(CodeHeld):
 
     @mcp
     @agent_tool
-    @_repeated_when_changed
+    @persisted
     def edit_keyword(self, keyword: str) -> "StoryMap":
         """Change the keyword this step's line opens with, save its story map, and return it: Given, When or Then for a
         step of its scenario, And or But for a line chained onto a step. A keyword of the other kind is refused with
@@ -807,7 +823,7 @@ class Step(CodeHeld):
 
     @mcp
     @agent_tool
-    @_repeated_when_changed
+    @persisted
     def new_continuation(self, keyword: str, text: str) -> "StoryMap":
         """Chain an And or But line (keyword) saying text onto this step, after the lines chained onto it already; save
         its story map and return it."""
@@ -1080,7 +1096,7 @@ class Scenario(CodeHeld):
 
     @mcp
     @agent_tool
-    @_repeated_when_changed
+    @persisted
     def new_step(self, step_type: str, text: str) -> "StoryMap":
         """Add a step saying text, of step_type (given, when or then), after this scenario's steps; save its story map
         and return it."""
@@ -1320,7 +1336,7 @@ class Story(CodeHeld):
 
     @mcp
     @agent_tool
-    @_repeated_when_changed
+    @persisted
     def new_scenario(self, name: str) -> "StoryMap":
         """Add a scenario called name after this story's scenarios; save its story map and return it."""
         added = type(self).scenario_class(name, len(self.scenarios) + 1)
@@ -1431,7 +1447,7 @@ class Story(CodeHeld):
 
     @mcp
     @agent_tool
-    @_repeated_when_changed
+    @persisted
     def rename(self, name: str) -> "StoryMap":
         """Rename this story, save its story map and return it. A name another story on the map has is refused with
         StoryMapEditRefused (``StoryMap.refuse_story_named``)."""
@@ -1440,7 +1456,7 @@ class Story(CodeHeld):
 
     @mcp
     @agent_tool
-    @_repeated_when_changed
+    @persisted
     def change_actor(self, actor: str) -> "StoryMap":
         """Make actor the one this story's heading points from, such as Chat Bar in ``(S) Chat Bar --> Open Board``;
         none when actor is empty. Save its story map and return it: only the story's heading on the map is written
@@ -1505,7 +1521,7 @@ class Epic(CodeHeld):
 
     @mcp
     @agent_tool
-    @_repeated_when_changed
+    @persisted
     def new_epic(self, name: str) -> "StoryMap":
         """Add a sub-epic called name after this epic's sub-epics; save its story map and return it."""
         added = type(self)(name, len(self.epics) + 1)
@@ -1514,7 +1530,7 @@ class Epic(CodeHeld):
 
     @mcp
     @agent_tool
-    @_repeated_when_changed
+    @persisted
     def new_story(self, name: str, actor: str = "") -> "StoryMap":
         """Add a story called name after this epic's stories, for actor, the one its heading points from, when one is
         given; save its story map and return it. A name another story on the map has is refused with
@@ -1527,7 +1543,7 @@ class Epic(CodeHeld):
 
     @mcp
     @agent_tool
-    @_repeated_when_changed
+    @persisted
     def move_under(self, parent: "Epic") -> "StoryMap":
         """Move this epic or sub-epic, with every node under it, to be the last sub-epic of parent, an epic or sub-epic
         of the same story map that need hold no sub-epics yet; save the map and return it. A parent under this epic is
@@ -1760,7 +1776,7 @@ class StoryMap(StoryNode, FormatAdapter):
         writes (its session output), markdown before drawio, never another map that lies under the session's roots."""
         session = call.session
 
-        def made(waits: bool) -> tuple[StoryMap | None, Path]:
+        def made() -> tuple[StoryMap, Path]:
             stories = session.graph.practices.of(cls.practice_class)
             # The declared paths alone: listing the fidelity's files places every file of the practice, which took the
             # server seconds on each poll after the graph changed.
@@ -1770,12 +1786,309 @@ class StoryMap(StoryNode, FormatAdapter):
                 raise StoryNodeNotFound(f"{session.name}: no story map where the session writes its story map", cls)
             file = session.checkout.root / there[0]
             session.session_files.file_manager.read(os.path.relpath(file, session.session_files.file_manager.workpath))
-            opened = OpenedStoryMap(file, session)
-            shown = opened.shown() if waits else opened.shown_unless_edited()
-            return (shown.show() if shown is not None else None), file
+            return OpenedStoryMap(file, session).shown().show(), file
 
-        # The Story UI asks every two seconds; a map nothing changed since is answered as it was last shown, and so is
-        # one asked for while another call edits the story files.
+        # The Story UI asks every two seconds; a map nothing changed since is answered as it was last shown.
+        return SHOWN_MAPS.shown_for(session, made)
+
+    @property
+    @data_field
+    def file(self) -> Annotated[str, SourceFile]:
+        """The file it was opened from, as a path from the project; empty for a map read any other way."""
+        return self.opened.file
+
+    @property
+    @data_field
+    def formats(self) -> "FidelitySessionOutput":
+        """What the fidelity declaring its file keeps in the session: the formats it offers, and the ones chosen, which
+        a save renders beside its file."""
+        return self.opened.fidelity.session_output
+
+    @property
+    @data_field
+    def refusal(self) -> str:
+        """Why an edit to it is not saved, such as a scenario file opened to be read, or two of its stories a person
+        gave one name (``same_named_stories``); empty when edits are saved."""
+        return self.opened.refusal or next((self._called_alike(held, copy) for held, copy in self.same_named_stories), "")
+
+    @mcp
+    @agent_tool
+    def show(self) -> "StoryMap":
+        """Return the story map as the session's knowledge graph holds its file now, with the formats chosen for its
+        fidelity and, when an edit would not be saved, why. Showing it writes nothing; every tool names the part it edits
+        by its path on the knowledge graph."""
+        return self
+
+    @mcp
+    @agent_tool
+    @persisted
+    def new_epic(self, name: str) -> "StoryMap":
+        """Add a sub-epic called name after this epic's sub-epics; save its story map and return it."""
+        added = type(self)(name, len(self.epics) + 1)
+        self.epics.append(added)
+        return self.story_map.opened.save_added(added, self)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def new_story(self, name: str, actor: str = "") -> "StoryMap":
+        """Add a story called name after this epic's stories, for actor, the one its heading points from, when one is
+        given; save its story map and return it. A name another story on the map has is refused with
+        StoryMapEditRefused (``StoryMap.refuse_story_named``)."""
+        self.story_map.refuse_story_named(name, self, "new_story")
+        added = self.story_map.story_class(name, len(self.stories) + 1)
+        added.actors = [actor.strip()] if actor.strip() else []
+        self.stories.append(added)
+        return self.story_map.opened.save_added(added, self)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def move_under(self, parent: "Epic") -> "StoryMap":
+        """Move this epic or sub-epic, with every node under it, to be the last sub-epic of parent, an epic or sub-epic
+        of the same story map that need hold no sub-epics yet; save the map and return it. A parent under this epic is
+        refused with StoryMapEditRefused. Each link from another practice's file to a path the move changed is rewritten
+        to the new path (*LinksFollowed*)."""
+        holder = self.story_map.part_with(parent.read_path)
+        if not isinstance(holder, Epic):
+            raise StoryMapEditRefused(self, "move_under", f"{holder.name} is a {holder.semantic_type()}, not an Epic or SubEpic")
+        if self._holds(holder):
+            raise StoryMapEditRefused(self, "move_under", f"{holder.name} is under {self.name}, so {self.name} cannot go under it")
+        followed = self.story_map.opened.links_followed()
+        self.leave()
+        siblings = holder.holding(self)
+        siblings.append(self)
+        _renumber(siblings)
+        return followed.saved_with(lambda: self.story_map.opened.save_moved_under(self, holder))
+
+    @property
+    def is_sub_epic(self) -> bool:
+        """An epic nested under another epic."""
+        return isinstance(self.parent, Epic)
+
+    @property
+    def recorded_type(self) -> str:
+        return "SubEpic" if self.is_sub_epic else "Epic"
+
+    @property
+    def top_epic(self) -> "Epic":
+        """The epic of the story map this epic sits under: itself when it is one."""
+        return self.parent.top_epic if self.is_sub_epic else self
+
+    def record(self, recording: StoryRecording, parent: "Node") -> None:
+        """Add this epic or sub-epic under parent, the practice's root or its epic's node, then its sub-epics and its
+        stories. An epic sits on its own heading when it was read from the first file any story under it was read from,
+        such as a story map's `# (E)` line; else on the line that names it in that file. Prose above the headings that
+        names an epic never places it there, so the epics keep the order the map writes them in."""
+        story_file = self._first_story_file() or file_of(self)
+        folder = self._folder_above(story_file)
+        read_here = file_of(self) == story_file and bool(self.source.start_line)
+        self.source = self.source if read_here else recording.name_span(story_file, self.name, folder)
+        self.load_map_facts()
+        self.evidence = self._evidence_in(recording, story_file)
+        node = recording.add(self, self.recorded_id, self.source)
+        if self.estimate:
+            node.set_fact(ESTIMATE_FACT, self.estimate)
+        self.headings.record_on(node)
+        recording.graph.edges.link("decomposedInto", parent, node)
+        for child in self.epics:
+            child.record(recording, node)
+        for story in self.stories:
+            story.record(recording, node)
+
+    @property
+    def recorded_id(self) -> str:
+        """The graph id its node is recorded under: its kind, Epic or SubEpic, the folder it is recorded in, and its
+        name."""
+        return f"stories:{self.recorded_type}:{self._folder_above(self._first_story_file() or file_of(self))}:{self.name}"
+
+    def _folder_above(self, story_file: str) -> str:
+        """The folder this epic is recorded in: the one story_file sits in, and for a top epic that holds sub-epics the
+        folder above that, since its first story file sits in a sub-epic's folder."""
+        parts = [part for part in story_file.split("/") if part][:-1]
+        if not self.is_sub_epic and self.epics and parts:
+            parts = parts[:-1]
+        return "/".join(parts) or "."
+
+    def _first_story_file(self) -> str:
+        """The first file any story under this epic was read from, a story the story map holds before one only a story
+        test holds (``NOT_ON_STORY_MAP``); empty when none names a file. A story test that holds a story the map does
+        not puts that story under the epic its folder names, so an epic the map declares would otherwise be placed on
+        the test's lines, and a view of the map, which keeps only what the map writes, would drop the epic and all
+        under it. For the same reason an epic the map writes with no story of its own on the map, which holds only such
+        stories, is placed on its own heading, not on a story test: empty here, so its own file places it."""
+        stories = self.descendants.stories()
+        on_map = [story for story in stories if not story.get_fact(NOT_ON_STORY_MAP)]
+        if not on_map and self.has_source_file and self.source.start_line:
+            return ""
+        ordered = on_map + [story for story in stories if story.get_fact(NOT_ON_STORY_MAP)]
+        return next((file for story in ordered for file in [file_of(story)] if file), "")
+
+    def _evidence_in(self, recording: StoryRecording, story_file: str) -> List[str]:
+        """What this epic declares, else its sub-epic file's opening docblock, else the labels its children carry."""
+        if self.evidence:
+            return list(self.evidence)
+        declared = recording.source_of(story_file).evidence if self.is_sub_epic else []
+        if declared:
+            return declared
+        labels: List[str] = []
+        for child in self.epics:
+            labels.extend(child._evidence_in(recording, child._first_story_file()))
+        for story in self.stories:
+            labels.extend(story.evidence)
+        return list(dict.fromkeys(labels))
+
+    def load_map_facts(self) -> None:
+        """An epic is sized by its sub-epics and stories, against the band of its layer, and may name the verb all its
+        stories open with."""
+        facts = self._name_facts()
+        facts.count(len(self.epics) + len(self.stories), self._child_band_for_layer())
+        facts.judge(shared_verb=self._shared_opening())
+        self.set_facts(facts.facts)
+
+    def _child_band_for_layer(self) -> ChildBand:
+        """The band this node's children fit, by the layer it is (`child-count-fits-layer`, ``LAYER_BANDS``)."""
+        if self.epics:
+            return LAYER_BANDS.holding_sub_epics
+        return LAYER_BANDS.sub_epic if self.is_sub_epic else LAYER_BANDS.flat_epic
+
+    def _shared_opening(self) -> str:
+        names = [story.name.strip().casefold() for story in self.stories if story.name.strip()]
+        verbs = [name.split()[0] for name in names if name.split()]
+        if len(verbs) < 2 or len(set(verbs)) != 1 or len(set(names)) < 2:
+            return ""
+        return verbs[0]
+
+    @property
+    def depth(self) -> int:
+        parent = self.parent
+        if not isinstance(parent, Epic):
+            return 0
+        if not isinstance(parent.parent, Epic):
+            return 0
+        return parent.depth + 1
+
+    def leaf_epics(self) -> List["Epic"]:
+        """The epics whose stories sit in columns under this epic: its innermost sub-epics, or itself when it has none."""
+        if not self.epics:
+            return [self]
+        return [leaf for child in self.epics for leaf in child.leaf_epics()]
+
+
+@identity("file")
+@language_adapter(language="typescript")
+@agent_toolset
+class StoryMap(StoryNode, FormatAdapter):
+    """A story map: its epics, and the increments that deliver its stories. One opened in a session through its tools
+    (``load``) holds the file it was read from (an *OpenedStoryMap*) and saves itself there after every edit."""
+
+    # A story map opened in a session writes only its own file and the formats chosen beside it, under the session's
+    # roots.
+
+    _semantic_type_name = "StoryMap"
+    epic_class = Epic
+    """The epic class this format's maps are made of; a map copied into this format makes its epics of it."""
+    increment_class = Increment
+    """The increment class this format's maps are sliced by."""
+
+    def __init__(self, graph: Optional[Graph] = None) -> None:
+        super().__init__(name="StoryMap", sequential_order=0, graph=graph)
+        self._epics = NumberedChildren(self, "decomposedInto")
+        self._increments = NumberedChildren(self, "increments")
+        self.examples = Examples(self)
+        self.descendants = Descendants(self)
+        self.test_scenarios = StoryTestScenarios(self)
+        # The stories a scenarios file specifies that this map does not hold. Each is recorded on a graph with its
+        # scenarios, under no epic and marked ``not_on_story_map``, so a file that names a story the map lacks is seen
+        # rather than left out.
+        self.unplaced_stories: List[Story] = []
+        # The files this map was read from, so recording the map on a graph finds each node's lines without reading a
+        # file again.
+        self.sources = StorySources()
+        # Where each node links in the folder this map was placed in to be drawn; none until a render places it.
+        self.links = None
+        # The file it was opened from in a session, which saves it after every edit; nowhere for a map read any other
+        # way, which saves no edit.
+        self.opened: "OpenedStoryMap | UnopenedStoryMap" = UnopenedStoryMap(self)
+        # The file that keeps its increments and writes them on a save (``write(increments)``), such as the thin slice
+        # beside a markdown story map; None for a map that keeps none.
+        self.slicing = None
+
+    @property
+    def story_class(self) -> type:
+        """The story class this format's maps hold: the one its epics hold."""
+        return self.epic_class.story_class
+
+    def blank(self) -> "StoryMap":
+        """A map of this format holding nothing, made with this map's settings, such as a code map's tests root."""
+        return type(self)()
+
+    def copy_of(self, source: "StoryMap") -> "StoryMap":
+        """source copied into this format's node classes, with this map's settings, so this format's nodes write it. It
+        is asked of a map, not its class, because a code format copies with its own settings."""
+        copy = self.blank()
+        copy._copy_fields(source, _as_part_class)
+        return copy
+
+    def clone(self) -> "StoryMap":
+        """A copy of this map with its settings, each epic and increment a clone keeping the class it has."""
+        copy = self.blank()
+        copy._copy_fields(self, _as_own_class)
+        return copy
+
+    def _copy_fields(self, original: "StoryMap", copy_part: CopyPart) -> None:
+        """Take original's description and examples, its epics as copy_part copies them, and its increments, each
+        delivering the copies of the stories it delivered."""
+        self.description_text = original.description_text
+        self.examples = original.examples.clone(self)
+        for epic in original.epics:
+            self.epics.append(copy_part(epic, self.epic_class))
+        StoryCopies(original, self).copy_increments(lambda increment: copy_part(increment, self.increment_class))
+
+    def placed_in(self, file: str, text: str) -> "StoryMap":
+        """This map, read from text, the file called file: it keeps the text as one of its sources, and each epic and
+        everything under it names the file."""
+        self.sources.add(file, text)
+        self.descendants.place_in(file)
+        return self
+
+    def opened_from(self, path: Path, project: Path) -> "StoryMap":
+        """The story map an edit to the file at path writes back, each node naming the file from project: the file
+        read by this format."""
+        return self.read_file(path, project)
+    @classmethod
+    @tool_subject
+    def load(cls, file: str, *, call: ToolCall) -> "StoryMap":
+        """The story map in file, a Stories file named from the project: a story map, a scenario file, or a story test,
+        as the knowledge graph of the session the call works in holds it, which the tools edit and save there. A file
+        outside the session's roots is refused (PathOutsideRootsError)."""
+        session = call.session
+        path = session.paths.path_named(file)
+        files = session.session_files.file_manager
+        files.read(os.path.relpath(path, files.workpath))
+        return OpenedStoryMap(path, session).shown()
+
+    @classmethod
+    @mcp
+    @agent_tool
+    def open_in_session(cls, *, call: ToolCall) -> "StoryMap":
+        """Return the story map of the session open in the project: the file the session's story map fidelity
+        writes (its session output), markdown before drawio, never another map that lies under the session's roots."""
+        session = call.session
+
+        def made() -> tuple[StoryMap, Path]:
+            stories = session.graph.practices.of(cls.practice_class)
+            # The declared paths alone: listing the fidelity's files places every file of the practice, which took the
+            # server seconds on each poll after the graph changed.
+            declared = stories.fidelities.entries["story_map"].session_output.written.output_paths()
+            there = [path for format in ("markdown", "drawio") for path in declared.get(format, []) if (session.checkout.root / path).is_file()]
+            if not there:
+                raise StoryNodeNotFound(f"{session.name}: no story map where the session writes its story map", cls)
+            file = session.checkout.root / there[0]
+            session.session_files.file_manager.read(os.path.relpath(file, session.session_files.file_manager.workpath))
+            return OpenedStoryMap(file, session).shown().show(), file
+
+        # The Story UI asks every two seconds; a map nothing changed since is answered as it was last shown.
         return SHOWN_MAPS.shown_for(session, made)
 
     @property
@@ -1824,7 +2137,7 @@ class StoryMap(StoryNode, FormatAdapter):
 
     @mcp
     @agent_tool
-    @_repeated_when_changed
+    @persisted
     def new_epic(self, name: str) -> "StoryMap":
         """Add an epic called name after the map's epics; save the map and return it."""
         added = self.epic_class(name, len(self.epics) + 1)
@@ -1833,7 +2146,7 @@ class StoryMap(StoryNode, FormatAdapter):
 
     @mcp
     @agent_tool
-    @_repeated_when_changed
+    @persisted
     def new_increment(self, name: str) -> "StoryMap":
         """Add an increment called name after the map's increments, delivering no story yet; save the map and return
         it. A map that keeps no increments, such as a scenario file, refuses it with StoryMapEditRefused."""

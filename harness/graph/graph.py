@@ -17,10 +17,12 @@ from harness.installation.data_class import SourceFile, attribute_data, data_fie
 from harness.installation.files import command, skill
 from harness.mcp.mcp_annotations import long_call, mcp
 from harness.graph.edge import GATHERED, Edge, EdgeFacts, EdgeIndex, EdgeType
-from harness.graph.explorer import ExplorerEntry, FilteredNode, GraphLoaded, GraphSaved, NodeSource, Overlay, PlaceLabels, PracticeInventory
+from harness.graph.explorer import ExplorerEntry, FilteredNode, FormatsSynched, GraphLoaded, GraphSaved, NodeSource, Overlay, PlaceLabels, PracticeInventory
 from harness.graph.lines_reached import LinesReached
 from harness.graph.file_lines import FileLines, PathKind
+from harness.graph.change_log import CHANGE_LOG_FILE_NAME, ChangeLog, NodeChange
 from harness.graph.file_texts import FileTexts
+from harness.graph.write_failures import WriteFailuresLogged, WriteFailuresTold
 from harness.graph.graph_build import GraphBuild
 import harness.graph.graph_app  # noqa: F401 - registers the Graph app with App, so the server health report lists it
 from harness.graph.graph_practices import GraphPractices
@@ -42,6 +44,7 @@ from harness.graph.saved_graph import GRAPH_FILE_NAME, WRITTEN_IN_FACT, FactValu
 
 if TYPE_CHECKING:
     from harness.agent_tools.tool_call import ToolCall
+    from harness.graph.persistent_node import PersistentNode
     from harness.graph.graph_manifest import GraphManifest
     from harness.graph.graph_rebuilt import GraphRebuilt
     from harness.graph.rule_reach import RuleReach
@@ -1783,7 +1786,77 @@ class Graph(GraphExplorer):
         self.edges = GraphEdges(self)
         self.reads = GraphReads(self)
         # The text of each file its nodes are written in, kept once for the nodes' line edits (ModelNode.lines).
-        self.file_texts = FileTexts()
+        self.file_texts = FileTexts(self._read_as_is)
+        # Who is told a write a format of the graph failed: the server's log, until a session's graph tells its chat.
+        self.failures_told: WriteFailuresTold = WriteFailuresLogged()
+        # The change log of every edit made on the graph's persistent nodes, made once the first edit asks for it.
+        self._changes: ChangeLog | None = None
+
+    def _read_as_is(self, path: Path) -> bool:
+        """Whether the graph's read of the file at path still holds it as it is: a file it never read holds no hand edit."""
+        return self.manifest is None or not self.manifest.file_key.changed_since_read(path)
+
+    @property
+    def changes(self) -> ChangeLog:
+        """The change log of every edit made on the graph's persistent nodes, in the folder the graph is kept in; kept
+        in memory alone for a graph kept in no folder."""
+        if self._changes is None:
+            self._changes = ChangeLog(self.kept_in / CHANGE_LOG_FILE_NAME if self.kept_in is not None else None)
+        return self._changes
+
+    @property
+    def active_formats(self) -> list[str]:
+        """The formats active for the graph: every format chosen in the session for each fidelity of every practice the
+        graph holds, read from there, never kept by the graph."""
+        return list(dict.fromkeys(format for practice in self.practices.held.values() for fidelity in practice.fidelities for format in fidelity.session_output.chosen_formats))
+
+    @active_formats.setter
+    def active_formats(self, formats: list[str]) -> None:
+        """Choose formats for every fidelity of every practice the graph holds that writes them, saved in the session,
+        and synch each with the log."""
+        for practice in self.practices.held.values():
+            for fidelity in practice.fidelities:
+                for format in formats:
+                    if format in fidelity.declared.outputs and format not in fidelity.session_output.chosen_formats:
+                        fidelity.session_output.choose_format(format, True)
+        self.synch()
+
+    @mcp
+    @agent_tool
+    def synch(self, call: ToolCall | None = None) -> FormatsSynched:
+        """Write every change each active format has not written, in the order made, such as after a failed write or a hand edit, and answer how many were written. A file changed by hand since the graph read it is read again first, so the hand edit stays and each change is written on top of it. Call it after fixing what a FailedWrite or HandEdit told the chat."""
+        # The call a tool answers imports nothing of the graph, but the graph's module is read before it at start.
+        from harness.agent_tools.tool_call import ToolCall
+
+        written = 0
+        for format in self.active_formats:
+            written += self._synched(format, call or ToolCall())
+        return FormatsSynched(written, self.changes.last_position)
+
+    def _synched(self, format: str, call: ToolCall) -> int:
+        log = self.changes
+        behind = log.after(log.position_of(format))
+        failed = log.failed_file_of(format)
+        if failed is not None and self.manifest is not None and self.manifest.file_key.changed_since_read(failed):
+            self.reads.refresh([str(failed)], apart=False, checks=False)
+        for change in behind:
+            node = self._replayed_on(change, call)
+            if format == node.lines_format:
+                node.replay(change)
+            else:
+                node.write_in(format, change)
+            if log.position_of(format) < change.position:
+                break
+        return len(behind) - len(log.after(log.position_of(format)))
+
+    def _replayed_on(self, change: NodeChange, call: ToolCall) -> PersistentNode:
+        # The persistent node is a model node, whose module imports this one.
+        from harness.graph.persistent_node import NodeNotReplayable, PersistentNode
+
+        kind = PersistentNode.kinds.get(change.node_type)
+        if kind is None:
+            raise NodeNotReplayable(change)
+        return kind.replayed_at(change, call)
 
     def for_call(self, call: ToolCall) -> Graph:
         """The graph call works on: its session's, which the server holds between calls; this graph for a call that
@@ -1922,8 +1995,12 @@ class Graph(GraphExplorer):
         """
         if self.scope.folder is None:
             return GraphSaved("")
-        saved = SavedGraph.from_graph(self)
-        return GraphSaved(str(self.saved_file.save(saved if self.manifest is None else saved.with_manifest(self.manifest))))
+        log = self.changes
+        position = log.last_position
+        saved = SavedGraph.from_graph(self).at_log_position(position)
+        path = self.saved_file.save(saved if self.manifest is None else saved.with_manifest(self.manifest))
+        log.trim_to(min([position, *(log.position_of(format) for format in self.active_formats)]))
+        return GraphSaved(str(path))
 
     @property
     def saved_file(self) -> SavedGraphFile:
