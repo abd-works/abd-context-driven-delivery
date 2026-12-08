@@ -45,7 +45,7 @@ class SketchBddModel(BddModel):
     def _heading_blocks(self, block: Description | Context, depth: int) -> list[str]:
         """The block's heading, its observations in fences, then each state nested in it one heading deeper. A heading
         holds its own observations above its nested headings, since whatever follows a heading belongs to it."""
-        blocks = [self.marked(block, f"{'#' * depth} {block.name}"), *self._fences(list(block.observations))]
+        blocks = [f"{'#' * depth} {block.name}", *self._fences(list(block.observations))]
         for nested in block.contexts:
             blocks.extend(self._heading_blocks(nested, depth + 1))
         return blocks
@@ -63,7 +63,7 @@ class SketchBddModel(BddModel):
             if shared is None:
                 shared = []
                 fences.append(shared)
-            shared.append(self.marked(observation, f"it {observation.name}"))
+            shared.append(f"it {observation.name}")
         return ["\n".join([_FENCE, *lines, _FENCE]) for lines in fences]
 
     def _is_realized(self, observation: Observation) -> bool:

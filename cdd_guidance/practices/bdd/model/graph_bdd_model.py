@@ -3,8 +3,8 @@
 The behavior tree is the graph's `bdd` nodes, read by following the `descriptions`, `contexts`, and `observations` edges
 from each spec. Each observation's call graph starts at what its `invokes` edges name, and each call is followed
 through the interactions of the operation the Clean Engineering model documents describe, which the Clean Engineering
-practice holds: the card of a class is the one the class's node is written at in a model document, which the identity
-the card and the code share gives it, and each interaction names the class it calls by a link to that class's heading.
+practice holds: the card of a class is the one the class's node is written at in a model document, which the class's path
+gives it, and each interaction names the class it calls by a link to that class's heading.
 A code member's class is the node that owns it, and its parameters are the `Parameter` nodes its `hasParameter` edges
 lead to. The saved file is read back into the graph's own nodes and edges, the way the
 graph reloads it, so this model asks nodes for their facts and edges for their ends and never reads the file's layout.
