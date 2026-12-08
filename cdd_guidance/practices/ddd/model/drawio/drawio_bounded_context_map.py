@@ -32,8 +32,6 @@ from cdd_guidance.practices.clean_engineering.model.drawio.drawio_class_model im
     DrawIOCleanEngineeringModel,
 )
 from cdd_guidance.practices.ddd.model.drawn.drawn_map import MODULES_TITLE_ENDING, AggregateCell, ContextCell, DrawnBoundedContextMap
-from cdd_guidance.practices.ddd.model.nodes import BoundedContextMap
-from harness.guidance.practice_formats import Written
 
 # The room between a container's edge and what it holds, and the room above that for its title.
 CONTAINER_INSET = 30
@@ -219,23 +217,13 @@ class DrawIOBoundedContextMap(DrawnBoundedContextMap, DrawIOCleanEngineeringMode
     module_cell_types = (DrawIOContextCell, DrawIOAggregateCell, DrawIOModule)
     class_diagram_type = AggregateViewDiagram
 
-    def render(self, canonical: BoundedContextMap, written: Written = Written()) -> str:
-        """The aggregate view when the map's aggregates hold class cards (model fidelity); otherwise the map. The cards a
-        person placed on previous, the drawing this one replaces, stay where they are."""
-        self.draw(canonical)
-        return DrawIOCleanEngineeringModel.render(self, self, written)
-
     def _read_title(self, cell: ET.Element) -> None:
         """The map's own name, from the title it was drawn under; a modules view's title names its system instead."""
         super()._read_title(cell)
-        if cell.get("id") == "title" and not self._names_the_modules_title(cell):
+        if cell.get("id") == "title" and not _names_the_modules_title(cell):
             self.title = html.unescape(cell.get("value", "")).strip()
 
-    def _names_the_modules_title(self, cell: ET.Element) -> bool:
-        return html.unescape(cell.get("value", "")).rstrip().endswith(MODULES_TITLE_ENDING)
 
-    def parse(self, text: str, file: str = "") -> "DrawIOBoundedContextMap":
-        """Read a drawing into this map, and return it."""
-        DrawIOCleanEngineeringModel.parse(self, text)
-        self.read_drawing()
-        return self
+def _names_the_modules_title(cell: ET.Element) -> bool:
+    """Whether the title cell names a modules view's system rather than a map."""
+    return html.unescape(cell.get("value", "")).rstrip().endswith(MODULES_TITLE_ENDING)

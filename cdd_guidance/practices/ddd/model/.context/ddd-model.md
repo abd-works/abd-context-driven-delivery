@@ -494,8 +494,14 @@ card the called class is drawn in, and from the root along each integration.
 + aggregate_cell_type: type[AggregateCell]
 	// the format's own cell types, each in front of the format's module class
 ----
++ render(canonical: BoundedContextMap, written: Written = Written()): str
+	// draws canonical, then renders itself in the format's own Clean Engineering drawing, the next class of its format
+	-> draw
++ parse(text: str): DrawnBoundedContextMap
+	// reads the text in the format's own Clean Engineering drawing, then reads the drawing into the map
+	-> read_drawing
 + draw(source: BoundedContextMap): None
-	// aggregates with class cards (model fidelity): the class view; otherwise the modules view, drawn as its own modules
+	// aggregates with class cards (model fidelity): the class view; otherwise the modules view, drawn as its own modules, each context and aggregate the format's own cell (context_cell_type, aggregate_cell_type)
 	-> BoundedContextMap.write_classes
 	-> BoundedContextMap.aggregate_reached_by
 + read_drawing(): DrawnBoundedContextMap
@@ -531,13 +537,8 @@ custom`); the containers' styles name their kinds as the map's cells do. The con
 page itself and carry no class title, so every card keeps its place on the page, the shared router and layout scanners
 measure it where it stands, and the reader reads each card by the module its style names and nothing from a container.
 
-----
-+ parse(text: str): DrawIOBoundedContextMap
-	-> DrawIOCleanEngineeringModel.parse
-	-> DrawnBoundedContextMap.read_drawing
-+ render(canonical: BoundedContextMap | None = None, previous: str | None = None): str
-	-> DrawnBoundedContextMap.draw
-	-> DrawIOCleanEngineeringModel.render
+It parses and renders as *DrawnBoundedContextMap* does, through *DrawIOCleanEngineeringModel*, and reads the map's own
+name from the drawing's title (`_read_title`), unless the title names a modules view's system.
 
 ## WhiteboardBoundedContextMap : DrawnBoundedContextMap, WhiteboardCleanEngineeringModel
 

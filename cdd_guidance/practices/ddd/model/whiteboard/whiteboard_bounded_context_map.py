@@ -21,8 +21,6 @@ from cdd_guidance.practices.clean_engineering.model.whiteboard.whiteboard_class_
     WhiteboardModule,
 )
 from cdd_guidance.practices.ddd.model.drawn.drawn_map import MODULES_TITLE_ENDING, AggregateCell, ContextCell, DrawnBoundedContextMap
-from cdd_guidance.practices.ddd.model.nodes import BoundedContextMap
-from harness.guidance.practice_formats import Written
 
 
 class WhiteboardContextCell(ContextCell, WhiteboardModule):
@@ -76,11 +74,6 @@ class WhiteboardBoundedContextMap(DrawnBoundedContextMap, WhiteboardCleanEnginee
     module_cell_types = (WhiteboardContextCell, WhiteboardAggregateCell, WhiteboardModule)
     class_board_type = AggregateViewBoard
 
-    def render(self, canonical: BoundedContextMap, written: Written = Written()) -> str:
-        """The aggregate view when the map's aggregates hold class cards (model fidelity); otherwise the map."""
-        self.draw(canonical)
-        return WhiteboardCleanEngineeringModel.render(self, self, written)
-
     def take_board(self, board: Whiteboard) -> "WhiteboardBoundedContextMap":
         """Read the board's modules or classes, and the map's own name from the title label drawn over the map; a
         modules view's title names its system instead, and a board of classes is titled for its view, not for the map.
@@ -91,8 +84,3 @@ class WhiteboardBoundedContextMap(DrawnBoundedContextMap, WhiteboardCleanEnginee
         if not holds_classes and not drawn_title.rstrip().endswith(MODULES_TITLE_ENDING):
             self.title = drawn_title.strip()
         return self
-
-    def parse(self, text: str, file: str = "") -> "WhiteboardBoundedContextMap":
-        """Read a board into this map, and return it."""
-        WhiteboardCleanEngineeringModel.parse(self, text)
-        return self.read_drawing()
