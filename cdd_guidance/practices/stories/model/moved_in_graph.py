@@ -300,7 +300,7 @@ class MovedInGraph:
             node.value = dict(found.value) if isinstance(found.value, dict) else found.value
             node.forget_rules()
             return
-        for fact in ("row", "outline_row"):
+        for fact in ("row", "outline_row", "named_by_its_place"):
             self._fact_given(node, fact, getattr(found, fact))
 
     def kept_as_read(self, parents: list[Node]) -> None:

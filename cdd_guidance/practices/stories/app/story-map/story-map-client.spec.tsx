@@ -74,7 +74,7 @@ const WITH_EXAMPLES: StoryMapData = {
         scenarios: [{
           ...node(SCENARIO, 'A press opens the editor', 'Scenario'),
           steps: [step(STEP, 'Given', 'the chat bar is open', [step('st-and0001', 'And', 'the editor is installed')])],
-          examples: [{ ...node(EXAMPLE, 'Story UI editor', 'Example'), row: { example: 'Story UI editor', status: 'running' } }],
+          examples: [{ ...node(EXAMPLE, 'Story UI editor', 'Example'), row: { example: 'Story UI editor', status: 'running' }, named_by_its_place: false }],
         }],
       }],
     }],
@@ -392,6 +392,37 @@ describe('an edit through the story map tools', () => {
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/new-step': WITH_EXAMPLES }, posted)), WITH_EXAMPLES)
     await rowsOf(client)[0]!.stories[0]!.scenarios[0]!.newStep('given', 'the editor shows')
     expect(posted).toEqual([{ path: toolPath('scenario', SCENARIO, 'new-step'), body: { step_type: 'given', text: 'the editor shows' } }])
+  })
+
+  it("should change a step's keyword alone through that step's own tool", async () => {
+    const posted: Posted[] = []
+    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/edit-keyword': WITH_EXAMPLES }, posted)), WITH_EXAMPLES)
+    await rowsOf(client)[0]!.stories[0]!.scenarios[0]!.steps[0]!.editKeyword('when')
+    expect(posted).toEqual([{ path: toolPath('step', STEP, 'edit-keyword'), body: { keyword: 'When' } }])
+  })
+
+  it('should offer a step of its scenario Given, When and Then', () => {
+    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({})), WITH_EXAMPLES)
+    expect(rowsOf(client)[0]!.stories[0]!.scenarios[0]!.steps[0]!.keywordsTaken).toEqual(['given', 'when', 'then'])
+  })
+
+  it('should send a keyword picked in the step editor at once, without the text being left', async () => {
+    const posted = await openedPage({ '/edit-keyword': WITH_EXAMPLES }, '')
+    fireEvent.change((await screen.findAllByRole('combobox', { name: 'Step keyword' }))[0]!, { target: { value: 'then' } })
+    await waitFor(() => expect(posted.filter(each => each.path.endsWith('/edit-keyword')).map(each => each.body)).toEqual([{ keyword: 'Then' }]))
+  })
+
+  it('should show the name of an example its table names by its place as read only, offering no rename', async () => {
+    const scenario = WITH_EXAMPLES.epics[0]!.epics[0]!.stories[0]!.scenarios[0]!
+    const byPlace: StoryMapData = {
+      ...WITH_EXAMPLES,
+      epics: [{ ...WITH_EXAMPLES.epics[0]!, epics: [{ ...WITH_EXAMPLES.epics[0]!.epics[0]!, stories: [{ ...WITH_EXAMPLES.epics[0]!.epics[0]!.stories[0]!, scenarios: [{ ...scenario, examples: [{ ...scenario.examples[0]!, name: 'example-1', row: { example: 'example-1', status: 'running' }, named_by_its_place: true }] }] }] }] }],
+    }
+    vi.stubGlobal('fetch', serverAnswering({ '/show': byPlace }))
+    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    fireEvent.click((await screen.findAllByText('Open Story UI Side Panel From Chat Bar'))[0]!.closest('.story-card-header')!)
+    const name = await screen.findByLabelText('example of example-1')
+    expect(name.tagName).toBe('SPAN')
   })
 
   it('should turn a format off for the fidelity in the session', async () => {

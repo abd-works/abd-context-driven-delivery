@@ -89,8 +89,12 @@ class GraphStoryParts:
 
     def _example(self, node: Node) -> Example:
         """The example row node is, holding the row it saved, which is the row its table writes (``Example.row``): a
-        column of it names the example, so its table writes it again as it was saved."""
-        return self.made(Example(node.name, dict(node.facts.get("row") or {})), node)
+        column of it names the example, so its table writes it again as it was saved. A row its table names by its place
+        keeps only the cells its table writes, so the `example` column its row shows is not taken for one of them."""
+        row = dict(node.facts.get("row") or {})
+        if node.facts.get("named_by_its_place"):
+            row.pop("example", None)
+        return self.made(Example(node.name, row), node)
 
 
 def _text_as_written(step: "Node", words: str) -> str:

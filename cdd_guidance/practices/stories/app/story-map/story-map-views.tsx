@@ -14,7 +14,6 @@ import { ScenariosFilesOpened } from './story-map-scenarios-files';
 import type { StoryMapFailures } from './story-map-failures';
 import { FIX_STAGES_SAID, type FailureFixData } from '@cdd/cdd-page-failures';
 import {
-  STEP_KEYWORDS,
   type Answer,
   type EpicOnPage,
   type IncrementOnPage,
@@ -2068,27 +2067,27 @@ function ScenarioPanel({ scenario, edit }: { scenario: ScenarioOnPage; edit: Edi
 }
 
 // ---------------------------------------------------------------------------
-// StepEditor — inline-editable step (keyword selector + text); the text is saved through the step's edit_text
+// StepEditor — inline-editable step (keyword selector + text). A keyword is saved through the step's edit_keyword as
+// soon as it is picked, the text through its edit_text when the field is left or Enter pressed.
 // ---------------------------------------------------------------------------
 function StepEditor({ step, edit }: { step: StepOnPage; edit: Edit }) {
   const [text, setText] = useState(step.text);
-  const [keyword, setKeyword] = useState<StepKeyword>(step.keyword);
   const save = () => { if (text !== step.text) edit(() => step.editText(text)); };
   return (
     <span className="step-editor">
       <select
         className="step-type-select"
-        value={keyword}
-        onChange={(e) => { setKeyword(e.target.value as StepKeyword); }}
-        onBlur={save}
+        aria-label="Step keyword"
+        value={step.keyword}
+        onChange={(e) => { const keyword = e.target.value as StepKeyword; if (keyword !== step.keyword) edit(() => step.editKeyword(keyword)); }}
       >
-        {STEP_KEYWORDS.map((each) => <option key={each} value={each}>{each}</option>)}
+        {step.keywordsTaken.map((each) => <option key={each} value={each}>{each}</option>)}
       </select>
       <input
         className="step-text-input"
         value={text}
         onChange={(e) => setText(e.target.value)}
-        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); save(); } if (e.key === 'Escape') { setText(step.text); setKeyword(step.keyword); } }}
+        onKeyDown={(e) => { if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); save(); } if (e.key === 'Escape') { setText(step.text); } }}
         onBlur={save}
       />
     </span>
@@ -2113,9 +2112,9 @@ function ExampleTableView({ scenario, edit }: { scenario: ScenarioOnPage; edit: 
             <tr key={example.id}>
               {columns.map((column) => (
                 <td key={column}>
-                  {column in example.row
-                    ? <ExampleCellEditor key={`${example.id}-${example.row[column]}`} label={`${column} of ${example.name}`} value={example.row[column]!} onSave={(value) => edit(() => example.editField(column, value))} />
-                    : null}
+                  {!(column in example.row) ? null : !example.isEditable(column)
+                    ? <span className="example-cell-read-only" aria-label={`${column} of ${example.name}`}>{example.row[column]}</span>
+                    : <ExampleCellEditor key={`${example.id}-${example.row[column]}`} label={`${column} of ${example.name}`} value={example.row[column]!} onSave={(value) => edit(() => example.editField(column, value))} />}
                 </td>
               ))}
               <td><RemoveNodeButton title="Delete Example" node={example} edit={edit} /></td>

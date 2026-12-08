@@ -1247,6 +1247,19 @@ with description("a story map edited through its tools") as self:
             with it("should refuse a column the example's row does not have"):
                 expect(lambda: _again(self.editing)).to(raise_error(StoryMapEditRefused, contain("has no owner column")))
 
+        # (S) Edit Example Fields: a row its table names by its place has no cell to write a new name in.
+        with context("with an example its table names by its place renamed through its example cell"):
+            with before.all:
+                self.project, self.written, shown, _ = _scenario_project()
+                trace = self.project.story_at(shown, "Trace Story Through Artifacts")["scenarios"][0]
+                self.renaming = _failure(lambda: self.project.call("example.edit_field", **_subject(trace["examples"][0]), field="example", text="archive name"))
+
+            with it("should refuse the rename, saying the table has no column that names it"):
+                expect(lambda: _again(self.renaming)).to(raise_error(StoryMapEditRefused, contain("example-1 is named by its place in its table")))
+
+            with it("should leave the file as it was"):
+                expect(self.project.text(SCENARIO_FILE)).to(equal(self.written))
+
         with context("with an example moved before another"):
             with before.all:
                 self.moving = _failure(lambda: self.project.call("example.move_before", **_subject(self.trace["examples"][1]), other=_subject(self.trace["examples"][0])))
@@ -2068,6 +2081,42 @@ with description("a story map edited through its tools") as self:
             with it("should answer the step with the And chained onto it"):
                 scenario = _part_named(self.chained, "An install that fails says what failed and how to fix it")
                 expect([chained["text"] for chained in scenario["steps"][1]["ands"]]).to(equal(["the chat bar shows the install"]))
+
+        # (S) Edit Step Keyword And Text: only the keyword of a step's line changes.
+        with context("with a step's keyword changed"):
+            with before.all:
+                self.project = _scenarios_snapshot_project()
+                shown = self.project.call("story-map.show", file=SNAPSHOT_SCENARIO_FILE)
+                self.step = _part_named(shown, "An install that fails says what failed and how to fix it")["steps"][1]
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    self.editing = _failure(lambda: setattr(self, "edited", self.project.call("step.edit_keyword", **_subject(self.step), keyword="Given")))
+
+            with it("should save the step"):
+                _again(self.editing)
+
+            with it("should take it onto the knowledge graph without reading the files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
+            with it("should write only the keyword of the step's line"):
+                removed, added = _changed(self.project.scenarios_given, self.project.text(SNAPSHOT_SCENARIO_FILE))
+                expect(([line.rstrip() for line in removed], [line.rstrip() for line in added])).to(equal((["*When* the Person opens the ++Story UI editor++ from the app status row"], ["*Given* the Person opens the ++Story UI editor++ from the app status row"])))
+
+            with it("should answer the scenario with the step under its new keyword"):
+                scenario = _part_named(self.edited, "An install that fails says what failed and how to fix it")
+                expect(scenario["steps"][1]["keyword"]).to(equal("Given"))
+
+        with context("with a step's keyword changed to one that chains it onto the step above"):
+            with before.all:
+                self.project = _scenarios_snapshot_project()
+                shown = self.project.call("story-map.show", file=SNAPSHOT_SCENARIO_FILE)
+                step = _part_named(shown, "An install that fails says what failed and how to fix it")["steps"][1]
+                self.editing = _failure(lambda: self.project.call("step.edit_keyword", **_subject(step), keyword="And"))
+
+            with it("should refuse it, naming the keywords the step takes"):
+                expect(lambda: _again(self.editing)).to(raise_error(StoryMapEditRefused, contain("takes Given, When or Then, not And")))
+
+            with it("should leave the file as it was"):
+                expect(self.project.text(SNAPSHOT_SCENARIO_FILE)).to(equal(self.project.scenarios_given))
 
         with context("with an example's field edited"):
             with before.all:

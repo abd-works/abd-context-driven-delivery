@@ -22,6 +22,8 @@ export const counted = (count: number, one: string, many: string): string => `${
 
 export type StepKeyword = 'given' | 'when' | 'then' | 'and' | 'but'
 export const STEP_KEYWORDS: readonly StepKeyword[] = ['given', 'when', 'then', 'and', 'but']
+const SCENARIO_KEYWORDS: readonly StepKeyword[] = ['given', 'when', 'then']
+const CHAINED_KEYWORDS: readonly StepKeyword[] = ['and', 'but']
 
 // What a tool names a node of the map by: the file its map was read from and the node's path.
 export type NodeReference = { file: string; read_path: string }
@@ -432,12 +434,14 @@ export class StepOnPage extends StoryNodeOnPage {
     map: StoryMapClient,
     private readonly step: StepData,
     readonly ands: StepOnPage[],
+    // Whether it is an And or But line chained onto a step, rather than a step of its scenario.
+    readonly chained = false,
   ) {
     super(map, step)
   }
 
-  static of(map: StoryMapClient, step: StepData): StepOnPage {
-    return new StepOnPage(map, step, step.ands.map(chained => StepOnPage.of(map, chained)))
+  static of(map: StoryMapClient, step: StepData, chained = false): StepOnPage {
+    return new StepOnPage(map, step, step.ands.map(each => StepOnPage.of(map, each, true)), chained)
   }
 
   protected get kind(): string {
@@ -472,6 +476,17 @@ export class StepOnPage extends StoryNodeOnPage {
     return this.map.edited(this.id, changed(this.id, step => ({ ...step, text, name: text })), () => this.map.answerTo(this.tools().editText(text)))
   }
 
+  // The keywords this step's line may open with: Given, When or Then for a step of its scenario, And or But for one
+  // chained onto a step, since another would take it into or out of the chain it stands in.
+  get keywordsTaken(): readonly StepKeyword[] {
+    return this.chained ? CHAINED_KEYWORDS : SCENARIO_KEYWORDS
+  }
+
+  editKeyword(keyword: StepKeyword): Answer {
+    const written = keyword[0].toUpperCase() + keyword.slice(1)
+    return this.map.edited(this.id, changed(this.id, step => ({ ...step, keyword: written })), () => this.map.answerTo(this.tools().editKeyword(written)))
+  }
+
   protected tools(path = this.sentNode.read_path): StepClientGenerated {
     return StepClientGenerated.named(this.map.api, this.sentNode.file, path)
   }
@@ -495,6 +510,12 @@ export class ExampleOnPage {
   // The example's row by column, as its table writes it: its name under the column that names it.
   get row(): Record<string, string> {
     return this.example.row
+  }
+
+  // Whether a cell of the example's row may be changed: every cell its table writes, but not the name of a row its table
+  // names by its place, such as example-1, which has no cell to write a new name in.
+  isEditable(column: string): boolean {
+    return !(column === 'example' && this.example.named_by_its_place)
   }
 
   // A cell of the example's row; the column that names it renames it.

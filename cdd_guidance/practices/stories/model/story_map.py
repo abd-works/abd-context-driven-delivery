@@ -389,7 +389,7 @@ class Example(StoryNode):
     _semantic_type_name = "Example"
     # Its row and whether it is a row of an outline's own table save with the graph, so a view that shows examples, such
     # as the story explorer's example tables, reads them from the graph rather than from the story file.
-    graph_facts = (*StoryNode.graph_facts, "row", "outline_row")
+    graph_facts = (*StoryNode.graph_facts, "row", "outline_row", "named_by_its_place")
     # The columns an example's row may name it by, in the order a table is read for its name.
     naming_columns = ("example", "name", "scenario")
 
@@ -490,12 +490,13 @@ class Example(StoryNode):
     @agent_tool
     @_repeated_when_changed
     def rename(self, name: str) -> "StoryMap":
-        """Rename this example, and the column of its row that names it; save its story map and return it."""
-        named = [column for column in self.naming_columns if self._names_it(column) and isinstance(self.value, dict)]
+        """Rename this example, and the cell of its row that names it; save its story map and return it. A row its table
+        names by its place, as `example-1`, has no cell to write the name in, so its rename is refused with
+        StoryMapEditRefused."""
         if isinstance(self.value, str):
             self.value = name
-        for column in named:
-            self.value[column] = name
+        if isinstance(self.value, dict):
+            self.value[self._column_naming_it()] = name
         self.scope.examples.rename(self, name)
         return self.story_map.opened.save_example_written(self)
 
@@ -511,11 +512,27 @@ class Example(StoryNode):
         return any(str(cells.get(column, "")) == self.name for column in self.naming_columns)
 
     @property
+    @data_field
+    def named_by_its_place(self) -> bool:
+        """Whether no cell its table writes holds its name, so the table names it by its place, as `example-1`: its row
+        then shows the name under an `example` column the table does not have, and a rename has no cell to write."""
+        return isinstance(self.value, dict) and all(str(cell) != self.name for cell in self.cells().values())
+
+    @property
     def outline_row(self) -> bool:
         """Whether it is a row of its scenario's own Examples table, an outline's, rather than an example its story, its
         epic or a background shares. A scenario that holds an example only by its name, such as a code story test that
         calls a name it imports from its examples module, refers to it and holds no row of it."""
         return isinstance(self.scope, Scenario) and not isinstance(self.value, str)
+
+    def _column_naming_it(self) -> str:
+        """The column whose cell holds its name: a naming column first, else the first column, which names an example
+        its story's scenarios share. Refused with StoryMapEditRefused when no cell holds it."""
+        cells = self.cells()
+        column = next((each for each in (*self.naming_columns, *cells) if str(cells.get(each, "")) == self.name), None)
+        if column is None:
+            raise StoryMapEditRefused(self, "rename", f"{self.name} is named by its place in its table, which has no column holding its name")
+        return column
 
     def _names_it(self, field: str) -> bool:
         """Whether its row names it by field: `example` always does, `name` while it says its name."""
@@ -716,6 +733,22 @@ class Step(CodeHeld):
         """Change what this step says, save its story map, and return it."""
         self.text = text
         self.name = text.strip()[:_STEP_NAME_LENGTH] or self.name
+        return self.story_map.opened.save_step_said(self)
+
+    @mcp
+    @agent_tool
+    @_repeated_when_changed
+    def edit_keyword(self, keyword: str) -> "StoryMap":
+        """Change the keyword this step's line opens with, save its story map, and return it: Given, When or Then for a
+        step of its scenario, And or But for a line chained onto a step. A keyword of the other kind is refused with
+        StoryMapEditRefused, since it would take the step into, or out of, the chain it stands in."""
+        word = keyword.strip().capitalize()
+        allowed = ("And", "But") if isinstance(self.parent, Step) else ("Given", "When", "Then")
+        if word not in allowed:
+            raise StoryMapEditRefused(self, "edit_keyword", f"{self.name} takes {', '.join(allowed[:-1])} or {allowed[-1]}, not {word}")
+        self.keyword = word
+        if word in ("Given", "When", "Then"):
+            self.step_type = StepType(word.lower())
         return self.story_map.opened.save_step_said(self)
 
     @property
