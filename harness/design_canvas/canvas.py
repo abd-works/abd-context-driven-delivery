@@ -354,14 +354,15 @@ class Place(NamedTuple):
     width: int
     height: int
 
-    def card(self, look: CardLook, text: str, icon: str = "") -> str:
+    def card(self, look: CardLook, text: str, icon: str = "", href: str = "") -> str:
         """A labelled card here, drawn in *look* (fill, stroke, color, font, size, weight, extra css), with *icon* before
-        its text."""
-        return (f'<div style="position: absolute; left: {self.left}px; top: {self.top}px; width: {self.width}px; height: {self.height}px; '
+        its text; a link to *href* when one is given, so a click on the card opens what it names."""
+        tag, link = ("a", f'href="{html.escape(href)}" ') if href else ("div", "")
+        return (f'<{tag} {link}style="position: absolute; text-decoration: none; left: {self.left}px; top: {self.top}px; width: {self.width}px; height: {self.height}px; '
                 f'box-sizing: border-box; padding: 4px 8px; gap: 6px; display: flex; align-items: center; justify-content: center; '
                 f'text-align: center; background: {look["fill"]}; border: 1px solid {look["stroke"]}; border-radius: {CARD_RADIUS}px; '
                 f'font-family: {look["font"]}; font-size: {look["size"]}px; font-weight: {look["weight"]}; color: {look["color"]}; '
-                f'{look["extra"]}">{icon}<span>{text_on_canvas(text)}</span></div>')
+                f'{look["extra"]}">{icon}<span>{text_on_canvas(text)}</span></{tag}>')
 
     def thumbnail(self, caption: str, image: str, href: str) -> str:
         """A screen here at thumbnail size, captioned, that links to *href*; *image* is its screenshot, empty when there

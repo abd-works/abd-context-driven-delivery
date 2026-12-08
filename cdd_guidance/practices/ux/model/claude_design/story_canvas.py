@@ -12,7 +12,7 @@ import json
 import re
 from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING, Dict, Iterable, List, Optional
+from typing import TYPE_CHECKING, Callable, Dict, Iterable, List, Optional
 from urllib.parse import quote, urlencode
 
 from harness.design_canvas.canvas import Artboard, DesignCanvas, Place, artboard_stem, text_on_canvas
@@ -61,13 +61,13 @@ class ClaudeDesignStory(DiagramStory):
     thumb_px = 112
     thumb_gap_px = 16
 
-    def header_cells(self, left: int, top: int) -> List[str]:
+    def header_cells(self, left: int, top: int, href: str = "") -> List[str]:
         actor = (self.actors or ["Customer"])[0]
         person = ('<svg width="10" height="14" viewBox="0 0 14 20" aria-hidden="true" style="fill: none; stroke: #9B9BA8; '
                   'stroke-width: 1.5"><circle cx="7" cy="3.5" r="2.5"></circle><path d="M7 6v7M1 9h12M7 13l-5 6M7 13l5 6"></path></svg>')
         return [
             Place(left, top, self.width_px, self.actor_px).card(LOOK["actor"], actor, icon=person),
-            Place(left, top + self.actor_px + self.actor_gap_px, self.width_px, self.card_px).card(LOOK["story"], self.name),
+            Place(left, top + self.actor_px + self.actor_gap_px, self.width_px, self.card_px).card(LOOK["story"], self.name, href=href),
         ]
 
     def shown_screens(self, screens: List) -> List[tuple]:
@@ -116,15 +116,16 @@ class ClaudeDesignEpic(DiagramEpic):
         count = max(len(self.stories), 1)
         return count * ClaudeDesignStory.width_px + (count - 1) * ClaudeDesignStory.gap_px
 
-    def header_parts(self, left: int) -> List[str]:
-        """The sub-epic bar and each story's actor and card, from *left* on the story map. The epic bar spans its sub-epics; the map draws it."""
+    def header_parts(self, left: int, opens: Callable[["ClaudeDesignStory"], str]) -> List[str]:
+        """The sub-epic bar and each story's actor and card, from *left* on the story map, each card linking where *opens*
+        says its story opens. The epic bar spans its sub-epics; the map draws it."""
         width = self.column_width()
         top = self.top_epic
         parts: List[str] = []
         if self is not top:
             parts.append(Place(left, self.bar_height + self.bar_gap, width, self.sub_bar_height).card(LOOK["sub_epic"], self.name))
         for index, story in enumerate(self.stories):
-            parts.extend(story.header_cells(left + index * (ClaudeDesignStory.width_px + ClaudeDesignStory.gap_px), self.story_top))
+            parts.extend(story.header_cells(left + index * (ClaudeDesignStory.width_px + ClaudeDesignStory.gap_px), self.story_top, opens(story)))
         return parts
 
     story_top = bar_height + bar_gap + sub_bar_height + bar_gap
@@ -296,7 +297,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):  # id:cl-fmwk92
             top = epic.top_epic
             span = spans.setdefault(id(top), [top.name, x, x])
             span[2] = x + epic.column_width()
-            parts.extend(epic.header_parts(x))
+            parts.extend(epic.header_parts(x, self._story_href))
             bottom = max(bottom, self._add_epic_thumbnails(epic, x, parts))
             x += epic.column_width() + self.sub_epic_gap
         parts = [Place(left, 0, right - left, ClaudeDesignEpic.bar_height).card(LOOK["epic"], name) for name, left, right in spans.values()] + parts
@@ -316,8 +317,12 @@ class ClaudeDesignStoryMap(DiagramStoryMap):  # id:cl-fmwk92
 
     @property
     def explorer_href(self) -> str:
-        """Where a thumbnail opens the story explorer on the canvas."""
+        """Where a story card or a thumbnail opens the story explorer on the canvas."""
         return f"/{self.screens_folder}/explorer.dc.html"
+
+    def _story_href(self, story: ClaudeDesignStory) -> str:
+        """Where a story's card opens the story explorer: at that story, by its path on the story map."""
+        return f"{self.explorer_href}#{urlencode({'story': self.story_graph.path_of(story)}, quote_via=quote)}"
 
     def _add_epic_thumbnails(self, epic: ClaudeDesignEpic, left: int, parts: List[str]) -> int:
         """Under each of epic's story columns from left, its thumbnails, added to parts; returns the lowest bottom they

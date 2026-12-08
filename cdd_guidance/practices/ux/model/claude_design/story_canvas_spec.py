@@ -162,8 +162,9 @@ with description("a Claude Design story map") as self:
                 shutil.rmtree(workspace, ignore_errors=True)
             expect(story_map).to(contain('src="shots/plan-catalog.png"'))
 
-        with it("links only the thumbnails, not the story cards"):
-            expect(self.files["project/Main.dc.html"].count("<a href")).to(equal(1))
+        with it("links each story card to the explorer opened at its story"):
+            story = quote(path_of(_PLAN_EPICS, "Choose Plan"), safe="")
+            expect(self.files["project/Main.dc.html"]).to(contain(f'<a href="/screens/explorer.dc.html#story={story}" '))
 
         with it("draws each epic once, across all its sub-epics"):
             expect(self.files["project/Main.dc.html"].count("Onboard A Customer")).to(equal(1))
