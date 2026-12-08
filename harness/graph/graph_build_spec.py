@@ -58,6 +58,16 @@ with describe("a graph build that does not ask for a worker process"):
                 self.graph.build.run(BuildTask(BuildStep.REFRESH, checks=False))
             expect(self.places).to(equal(["worker"]))
 
+    # Debug 2026-12-08 (#165): an edit read its story map again after an outside change, two files, in the server's
+    # turn, and Stories read its whole working copy for them, holding the interpreter for over 60 seconds.
+    with context("that refreshes a few files a practice reads with its whole working copy, while a chat's call is being answered"):
+        with it("runs in a worker process"):
+            self.graph.scope = LoadScope.of_paths(Path.cwd(), ["story-map.md"])
+            self.graph.practices.named("stories").reading.reads_whole_for = lambda files: True
+            with CALLS_BEING_ANSWERED.answering(ToolCall({}, None, ToolRequest(answers_a_chat=True))):
+                self.graph.build.run(BuildTask(BuildStep.REFRESH, checks=False))
+            expect(self.places).to(equal(["worker"]))
+
     with context("that refreshes a few files and runs the rules on them, while a chat's call is being answered"):
         with it("runs in a worker process, since the rules can run over the whole graph"):
             self.graph.scope = LoadScope.of_paths(Path.cwd(), ["a.md"])

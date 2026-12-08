@@ -191,6 +191,11 @@ class StoriesReading(PracticeReading):
         loaded = self.graph.practices.loaded(Ddd) if self.graph is not None else None
         return loaded.reading if loaded is not None else None
 
+    def reads_whole_for(self, files: list[Path]) -> bool:
+        """Whether a refresh of files reads every story again: it does when a story map is among them, since a story
+        takes its place from the map and the whole map is read again with every story file to place them."""
+        return any(is_story_map_file(path) for path in files)
+
     def read_with(self, files: list[Path]) -> list[Path]:
         """Every file Stories' nodes were read from, when one of files is a story map, a scenarios file, a story test,
         or a file one of its nodes was read from: a story takes its scenarios from its story tests and its place from
