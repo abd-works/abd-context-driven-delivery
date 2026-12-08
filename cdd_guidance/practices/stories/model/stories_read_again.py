@@ -73,8 +73,11 @@ class StoriesReadAgain:
         them: a story renamed, moved under another epic or taken off a map, and a story added whose name a story only a
         story file holds has. Every other story keeps the parts the graph holds, which the map's stories take again. None
         when a map is gone or written in a format no Stories format reads, the graph holds no story or epic read from
-        it, or a story file read with them gives an epic or story of its own."""
-        if any(not long_path(path).is_file() or self._reading.practice.formats.reading(path) is None or not self._held_from(path) for path in maps):
+        any of them, or a story file read with them gives an epic or story of its own. A map's drawing, which an edit
+        draws again beside the markdown it was drawn from, holds no node of its own and is read with that markdown."""
+        if any(not long_path(path).is_file() or self._reading.practice.formats.reading(path) is None for path in maps):
+            return None
+        if not any(self._held_from(path) for path in maps):
             return None
         held = [story for path in maps for story in self._held_from(path) if story.type == "Story"]
         written = {self._chain_written(story) for path in maps for story in self._stories_written_in(path)}
