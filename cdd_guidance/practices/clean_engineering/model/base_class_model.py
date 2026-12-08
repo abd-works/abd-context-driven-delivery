@@ -136,7 +136,7 @@ class OoadClass(OoadNode):
     @classmethod
     def from_graph_node(cls, node: "Node", practice: "PracticeGuidance") -> "OoadClass":
         """The class of the format node's file is written in, such as a markdown card's, standing on node."""
-        written_by = practice.format_adapters[Format.from_extension(Path(node.source.file).suffix).name].module_type.class_type
+        written_by = practice.formats.adapter_class(Format.from_extension(Path(node.source.file).suffix).name).module_type.class_type
         return written_by(node.name, 1).standing_on(node)
 
     def _start_declaration(self) -> None:

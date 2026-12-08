@@ -145,14 +145,12 @@ class MarkdownOoadClass(OoadClass):
         return "\n".join(lines)
 
     def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
-        """Write name in place of the class's name in its heading, which writes the name first, its marks, bases, note
-        and any comment after it left as they were, and every other line of the card as it was. A class written in a
-        block inside its root's card, or whose heading does not write its name, is not renamed (*OwnLinesNotWritten*)."""
-        written = lines.text[0]
-        named = re.compile(rf"(?<!\w){re.escape(self.name)}(?!\w)")
-        if self._in_root or not written.startswith("#") or named.search(written) is None:
+        """Write name in place of the class's name in its card's heading, which writes the name first, its marks,
+        bases, note and any comment after it left as they were, and every other line of the card as it was. A class
+        written in a block inside its root's card, or whose heading does not write its name, is not renamed
+        (*OwnLinesNotWritten*)."""
+        if self._in_root or not lines.heading_renamed(self.name, name):
             raise OwnLinesNotWritten(self, "rename")
-        lines.first_written_over(named.sub(lambda _found: name, written, count=1))
 
     def heading(self, known_names: List[str]) -> ClassHeading:
         """The class's heading: its stereotypes, then the bases its declaration names."""

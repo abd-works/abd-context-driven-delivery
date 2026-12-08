@@ -13,7 +13,9 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import NamedTuple
 
+from harness.agent_tools import agent_toolset
 from harness.graph.model_node import ModelChildren
+from harness.graph.node_lines import NodeLines
 from harness.graph.same_places import SamePlaces
 from harness.graph.graph import Graph
 from harness.markdown.markdown import heading_anchor
@@ -23,6 +25,7 @@ from cdd_guidance.practices.clean_engineering.model import joined_module_path, m
 from cdd_guidance.practices.clean_engineering.model import Operation
 from cdd_guidance.practices.clean_engineering.model import Relationship
 from cdd_guidance.practices.clean_engineering.model import Property
+from cdd_guidance.practices.clean_engineering.model.ooad_node import OwnLinesNotWritten
 from cdd_guidance.practices.clean_engineering.model import pascal_type_names
 from cdd_guidance.practices.ddd.model.building_blocks import (
     DomainClass,
@@ -183,6 +186,7 @@ class Integration:
         return Relationship(target=self.target_name, kind="dependency", label=self.pattern, details=details)
 
 
+@agent_toolset
 class Aggregate(DomainNode, Module):
     """Knows its root entity and its integrations. The entity loads invariant objects."""
 
@@ -208,6 +212,13 @@ class Aggregate(DomainNode, Module):
         self.consumed_events: list[str] = []
         # The arrows a class drawing shows from one of its cards with no detail kept on them: the card and the arrow.
         self._drawn_arrows: list[tuple[DomainClass, Relationship]] = []
+
+    def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
+        """Write name in place of the aggregate's name in its `###` heading of a markdown domain model, every other
+        line as it was; an aggregate written in another format, or whose heading does not write its name, is not
+        renamed (*OwnLinesNotWritten*)."""
+        if self.lines_format != "markdown" or not lines.heading_renamed(self.name, name):
+            raise OwnLinesNotWritten(self, "rename")
 
     def load_root(self) -> None:
         # The entity records this aggregate and loads its own invariant objects.

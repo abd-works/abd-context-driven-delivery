@@ -118,7 +118,16 @@ class AgentToolSetOrigin:
 
     @property
     def description(self) -> str:
+        """What the toolset is for: its class's docstring, unless an object of a domain class made a toolset, such as a
+        model's module, keeps a description of its own."""
+        stored = self.__dict__.get("_description")
+        if isinstance(stored, str):
+            return stored
         return (self.__class__.__doc__ or "").strip()
+
+    @description.setter
+    def description(self, value: str) -> None:
+        self._description = value
 
     @property
     def overview(self) -> str:

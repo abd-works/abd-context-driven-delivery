@@ -22,7 +22,7 @@ from story_test import and_, given, scenario, story, then, when  # noqa: E402
 # Map: ../../../../.context/story-map.md
 # Scenarios: write_node_edit_to_markdown_story.test.md#story-write-node-edit-to-markdown
 # The Scenario Outline runs once for each practice whose nodes write their own markdown lines; the practices still to
-# come (DDD, UX, BDD) join it as each is built (Increment 12 of the thin slice).
+# come (UX, BDD) join it as each is built (Increment 12 of the thin slice).
 
 SESSION = "write-markdown"
 SESSION_FILE = f".sessions/{SESSION}/session.json"
@@ -33,6 +33,7 @@ TOOLSETS = (
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
     "cdd_guidance.practices.stories.model.story_map:Story",
     "cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass",
+    "cdd_guidance.practices.ddd.model.nodes:Aggregate",
 )
 STORY_MAP = ".context/story-map.md"
 STORY_MAP_TEXT = """# (E) Sell Books
@@ -56,6 +57,9 @@ One edit to the model.
 
 + position: int
 """
+DOMAIN_MODEL = ".context/domain-model.md"
+# The bookshop's domain model, whose Ordering context holds the aggregate Order under its `### Order` heading.
+DOMAIN_MODEL_TEXT = (Path(__file__).resolve().parents[4] / "cdd_guidance/practices/ddd/model/_examples/trip/domain-model.md").read_text(encoding="utf-8")
 
 
 class MarkdownProject:
@@ -133,3 +137,20 @@ with story("Write Node Edit To Markdown"):
             expect(self.project.lines_changed()).to(equal([("## ChangeLog", "## ChangeJournal")]))
         with and_("the markdown format has passed the rename in the Change Log"):
             expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("Each practice writes its node's edit on the node's own lines in its markdown file | DDD | aggregate Order | .context/domain-model.md"):
+        with given("the markdown format is active for the DDD practice"):
+            self.project = MarkdownProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, "ddd", "model")
+        with and_(".context/domain-model.md holds the aggregate Order on its own lines"):
+            pass
+        with when("the Agent renames the aggregate Order through its node tool"):
+            # Agent -> aggregate.rename -> OoadNode.persist(change) -> Aggregate.renamed_on_own_lines
+            #   -> NodeLines.heading_renamed -> NodeNames.call -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("aggregate.rename", file=DOMAIN_MODEL, node_path="ordering/order", name="Purchase")
+        with then(".context/domain-model.md holds the new name on the aggregate Order's own lines"):
+            expect(self.project.lines_changed()).to(equal([("### Order", "### Purchase")]))
+        with and_("every other line of .context/domain-model.md is as it was"):
+            expect(len(self.project.written.splitlines())).to(equal(len(DOMAIN_MODEL_TEXT.splitlines())))
+        with and_("the markdown format has passed the rename in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+

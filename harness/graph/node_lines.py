@@ -4,6 +4,7 @@ file as a read of it would name them."""
 
 from __future__ import annotations
 
+import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
@@ -42,12 +43,21 @@ class NodeLines:
         at = heading.rfind(old)
         if at < 0:
             return False
-        self.first_written_over(heading[:at] + new + heading[at + len(old):])
+        self._first_written_over(heading[:at] + new + heading[at + len(old):])
         return True
 
-    def first_written_over(self, line: str) -> None:
-        """Write line in place of its first line, such as a heading a format writes again with a new name, every other
-        line as it was."""
+    def heading_renamed(self, old: str, new: str) -> bool:
+        """Write new in place of old where its first line, a markdown heading that writes a node's name before anything
+        else, such as a class card's marks and bases, first writes old as a whole word; whether that line is a heading
+        writing old, and so was written."""
+        heading = self.text[0]
+        named = re.compile(rf"(?<!\w){re.escape(old)}(?!\w)")
+        if not heading.startswith("#") or named.search(heading) is None:
+            return False
+        self._first_written_over(named.sub(lambda _found: new, heading, count=1))
+        return True
+
+    def _first_written_over(self, line: str) -> None:
         start, _ = self._span
         self._replace(start, start, [line])
 
