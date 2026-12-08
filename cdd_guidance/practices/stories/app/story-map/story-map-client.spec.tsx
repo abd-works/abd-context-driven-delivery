@@ -1757,6 +1757,16 @@ describe('a node added on the page that is still saving', () => {
       expect(posted.map(each => each.path)).toEqual([toolPath('epic', 'ep-epic01', 'new-epic'), toolPath('epic', ADDED, 'remove')])
     })
 
+    // Debug 2026-12-08: a story dropped before a story still being added went out naming the page's own path,
+    // adding-1, which no node on the map has, so the server refused the move.
+    it('should send a move before it under the path the file gave the sub-epic', async () => {
+      const { client, posted, saved, answerNow, added } = addingClient(WITH_ADDED)
+      const moved = rowsOf(client)[0]!.moveBefore(added())
+      answerNow()
+      await Promise.all([saved, moved])
+      expect(posted.at(-1)!.body).toEqual({ other: { file: CHECKOUT_FLOW.file, read_path: ADDED } })
+    })
+
     it('should send no edit once the add is refused', async () => {
       const { posted, saved, answerNow, added } = addingClient(null)
       const renamed = added().rename('Renamed Sub-Epic')

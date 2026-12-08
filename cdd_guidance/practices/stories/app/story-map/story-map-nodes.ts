@@ -160,7 +160,7 @@ export abstract class StoryNodeOnPage<Tools extends NodeTools = NodeTools> {
 
   // Moving a node under another parent drops it before the node that follows it there.
   moveBefore(other: StoryNodeOnPage): Answer {
-    return this.edited(movedBefore(this.id, other.id), tools => tools.moveBefore(other.reference))
+    return this.edited(movedBefore(this.id, other.id), tools => other.savedReference().then(reference => reference && tools.moveBefore(reference)))
   }
 
   // Dropped in a list of siblings, the node goes before the node before names, else last: after the last of them,
@@ -177,7 +177,13 @@ export abstract class StoryNodeOnPage<Tools extends NodeTools = NodeTools> {
 
   // The node's move before other saved, with nothing more shown than what the edit it is part of shows.
   savedBefore(other: StoryNodeOnPage): Answer {
-    return this.map.answerTo(this.map.afterAdded(this.id, saved => this.tools(saved).moveBefore(other.reference)))
+    return this.map.answerTo(this.map.afterAdded(this.id, saved => other.savedReference().then(reference => reference && this.tools(saved).moveBefore(reference))))
+  }
+
+  // The node as its file names it: for a node the page shows as being added, once its add answered, since the page's
+  // own path names nothing on the map; null when that add was refused.
+  savedReference(): Promise<NodeReference | null> {
+    return this.map.afterAdded(this.id, async saved => ({ ...this.reference, read_path: saved }))
   }
 
   // The node's own tools, naming it by its path: the one it is shown with, else the one its file gave it once its add
