@@ -124,14 +124,14 @@ class StoryCanvasGraph:  # id:cl-vhirbj
         epics = self.tree.stories.in_graph.nodes("Epic")
         return [epic for epic in epics if not self._under_an_epic(epic)]
 
-    @staticmethod
-    def scope_links(scope: str) -> List[str]:
-        """The paths scope links, each epic or increment the canvas draws."""
-        return [link.group("path") for link in _SCOPE_LINK.finditer(scope)]
+    @property
+    def scope_links(self) -> List[str]:
+        """The paths the scope links, each epic or increment the canvas draws."""
+        return [link.group("path") for link in _SCOPE_LINK.finditer(self.scope)]
 
     def _scoped_stories(self) -> Optional[Set[str]]:
         """The node ids of the stories the scope reaches; none when the scope links nothing, for the whole map."""
-        paths = self.scope_links(self.scope)
+        paths = self.scope_links
         if not paths or self.tree is None:
             return None
         kept: Set[str] = set()

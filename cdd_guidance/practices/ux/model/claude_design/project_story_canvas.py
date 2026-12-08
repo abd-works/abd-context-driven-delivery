@@ -248,12 +248,12 @@ class ProjectStoryCanvas:
         before anything is read or rendered when the fixtures cannot be built."""
         self.fixtures.check()
         ux_map = self.ux_map()
-        if not StoryCanvasGraph.scope_links(ux_map.scope):
+        story_graph = self.story_graph(ux_map.scope)
+        if not story_graph.scope_links:
             raise UxMapScopesNothing(
                 f"The UX map ({self._ux_map_file}) links no increment and no epic in its scope, so the canvas would draw the "
                 f"whole story map: link the increment or the epics this canvas is for by their paths in ux.json's scope, "
                 f"\"[Increment](#increments/increment-name)\" or \"[Epic](#epic-path)\", then render again.")
-        story_graph = self.story_graph(ux_map.scope)
         story_map = story_graph.drawn_on(StoryMap())
         # Taken now: placing the screens draws the map again, and a later drawing knows only its own stories' nodes.
         story_paths = [story_graph.path_of(story) for story in story_map.descendants.stories()]

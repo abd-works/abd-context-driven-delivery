@@ -988,9 +988,8 @@ class OpenedStoryMap:
         reading = self._stories.reading
         file = self._named_in_graph(self._read_from)
         held = (node for path in paths for node in reading.in_graph.nodes_at_path(path))
-        places = (place for node in held for place in [*([node.source] if node.source is not None else []), *node.other_places, *reading.headings_of(node)])
-        found = ((place.file, getattr(place, "start_line", None) or getattr(place, "line", None)) for place in places)
-        return [line for at, line in found if at and at.replace("\\", "/") == file and line]
+        places = (place for node in held for place in [*(node.places.values() if node.source is not None else ()), *reading.headings_of(node)])
+        return [place.line for place in places if place.file and place.file.replace("\\", "/") == file and place.line]
 
     def _rendered(self, format: Format, story_map: StoryMap, path: Path | None = None) -> Rendered:
         """story_map as format renders it, over the file at path as it is now, as the Render action renders a Stories
