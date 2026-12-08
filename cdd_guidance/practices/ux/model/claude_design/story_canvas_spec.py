@@ -88,13 +88,13 @@ def _tree_of(explorer: str) -> list:
 # The path of each example row of the outline Order a number of copies, which the explorer's rows write.
 _EXAMPLE_PATHS = {"one copy": "sell-books/browse-book-list/order-a-number-of-copies/one-copy",
                   "three copies": "sell-books/browse-book-list/order-a-number-of-copies/three-copies"}
-# A story map and its scenarios file, each part marked with its identity, as give_identities writes them.
-_MARKED_FILES = {
+# A story map and its scenarios file, which name every part by its place.
+_STORY_FILES = {
     "story-map.md": "# (E) Sell Books\n## (S) Customer --> [Browse Book List](story_tests/sell-books/browse_book_list_story.test.md)\n",
     "story_tests/sell-books/browse_book_list_story.test.md": (
         "# Story: Browse Book List\n\n#### Scenario: List every book\n\n"
-        "*Given* the shelf holds two books <!-- id:gi-mrk001 -->\n*When* the Customer opens the book list <!-- id:wh-mrk001 -->\n\n"
-        "#### Scenario Outline: Order a number of copies\n\n*When* the Customer orders <copies> copies <!-- id:wh-mrk002 -->\n\n"
+        "*Given* the shelf holds two books\n*When* the Customer opens the book list\n\n"
+        "#### Scenario Outline: Order a number of copies\n\n*When* the Customer orders <copies> copies\n\n"
         "#### Examples\n\n| example | copies |\n| --- | --- |\n| one copy | 1 |\n| three copies | 3 |\n"),
     "ux/ux.json": '{"name": "Bookshop", "screens": []}',
 }
@@ -277,8 +277,8 @@ with description("a Claude Design story map") as self:
 
     with context("rendered from a story map and its scenarios file"):
         with before.all:
-            self.root = Path(tempfile.mkdtemp(prefix="cdd-marked-canvas-"))
-            for file, text in _MARKED_FILES.items():
+            self.root = Path(tempfile.mkdtemp(prefix="cdd-story-canvas-"))
+            for file, text in _STORY_FILES.items():
                 (self.root / file).parent.mkdir(parents=True, exist_ok=True)
                 (self.root / file).write_text(text, encoding="utf-8")
             graph = Graph()
