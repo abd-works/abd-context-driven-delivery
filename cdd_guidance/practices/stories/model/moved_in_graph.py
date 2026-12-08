@@ -7,6 +7,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from harness.graph.file_lines import long_path
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.markdown.markdown import MarkdownText
 
@@ -402,7 +403,7 @@ class MovedInGraph:
         """Keep the heading sections of the File node of file as the file now reads, as a read of the file would."""
         held = self._nodes.file_node(file)
         if held is not None and held.has_fact(_SECTIONS_FACT):
-            text = (Path(self._nodes.source_root) / file).read_text(encoding="utf-8")
+            text = long_path(Path(self._nodes.source_root) / file).read_text(encoding="utf-8")
             held.data[_SECTIONS_FACT] = [list(section) for section in MarkdownText(text).sections()]
 
     def _read_here_under(self, node: Node) -> list[Node]:

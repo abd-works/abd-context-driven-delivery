@@ -12,6 +12,7 @@ from typing import Callable
 from harness.git.checkout import Checkout
 from harness.git.git import Git
 from harness.git.git_facts import GitFolder
+from harness.graph.file_lines import walk
 
 
 # Installed packages and caches hold no one's work. Hidden folders hold tools and caches too, but a module's .context
@@ -97,7 +98,7 @@ class WorkingCopyFiles:
         strings, since building a Path for every file of a large folder made the search take a second."""
         files = []
         base = str(folder)
-        for found, folders, names in os.walk(base):
+        for found, folders, names in walk(base):
             folders[:] = [name for name in folders if holds_work(name)]
             inside = found[len(base):].strip("\\/").replace("\\", "/")
             files += [f"{inside}/{name}" if inside else name for name in names]

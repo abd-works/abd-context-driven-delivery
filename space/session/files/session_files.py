@@ -9,6 +9,7 @@ from itertools import takewhile
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterable
 
+from harness.graph.file_lines import long_path, walk
 from space.session.files.file_deletion import FileDeletion
 from space.session.files.file_manager import FileEntry, FileManager, FileText, PathOutsideRootsError, inside_version_control, is_link
 from space.session.files.working_copy_files import WORKING_COPY_FILES
@@ -134,7 +135,7 @@ class SessionFiles:
         session's work, so it is left out."""
         repo = self._session.repo
         record = self._session.record
-        files = sorted(path for folder in self._own_folders if folder.is_dir() for path in folder.rglob("*") if path.is_file() and not record.is_left_beside(path))
+        files = sorted(path for folder in self._own_folders if folder.is_dir() for path in _files_below(folder) if not record.is_left_beside(path))
         return [FileEntry(repo.path_from_top(path), True) for path in files]
 
     def in_workpath(self) -> list[FileEntry]:
@@ -211,13 +212,13 @@ class SessionFiles:
         listed = self._tracked_under(root) if self._session.repo.is_clone else self._walked_under(root)
         record = self._session.record
         linked = cache(is_link)
-        return [path for path in listed if path.is_file() and not record.is_left_beside(path) and not any(map(linked, _folders_between(root, path)))]
+        return [path for path in listed if long_path(path).is_file() and not record.is_left_beside(path) and not any(map(linked, _folders_between(root, path)))]
 
     def _tracked_under(self, root: Path) -> list[Path]:
         return [root / name for name in self._listing.tracked_under(root)]
 
     def _walked_under(self, root: Path) -> list[Path]:
-        return [path for path in root.rglob("*") if not UNREAD_FOLDERS.intersection(path.relative_to(root).parts)]
+        return [path for path in _files_below(root) if not UNREAD_FOLDERS.intersection(path.relative_to(root).parts)]
 
     def read(self, path: str) -> FileText:
         """The text of path, a file in the session's repository or under a folder its practices write to, such as its
@@ -291,6 +292,11 @@ class SessionFiles:
     def _roots(self) -> tuple[Path, ...]:
         """The session's roots, resolved: the folder it works in and each folder its file manager reads."""
         return (Path(self._session.work_root).resolve(), *self.file_manager.roots)
+
+
+def _files_below(folder: Path) -> list[Path]:
+    """Every file in folder and the folders below it, however long its path, each named under folder."""
+    return [Path(found, name) for found, _folders, names in walk(folder) for name in names]
 
 
 def _folders_between(root: Path, path: Path) -> Iterable[Path]:

@@ -5,6 +5,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+from harness.graph.file_lines import long_path
+
 
 class DocumentsRead:
     """The documents a practice's reading read, each with when it was last written and its size as they were when it
@@ -18,7 +20,7 @@ class DocumentsRead:
     def read(self, relative: str, file: Path) -> None:
         """Remember file, named relative from the reading's root, as it is now: the reading just read it. A file gone
         since is remembered as never written, so it is read again if it comes back."""
-        if not file.is_file():
+        if not long_path(file).is_file():
             self._written_at.pop(relative, None)
             return
         self._written_at[relative] = _written_at(file)
@@ -26,7 +28,7 @@ class DocumentsRead:
     def is_written_since(self, relative: str, file: Path) -> bool:
         """Whether file, named relative from the reading's root, was written since the reading read it; a file that is
         gone was not, so the model read from it stays until a read leaves it out."""
-        return file.is_file() and _written_at(file) != self._written_at.get(relative)
+        return long_path(file).is_file() and _written_at(file) != self._written_at.get(relative)
 
     def forget(self) -> None:
         """Forget every document: the reading reads them all again."""
@@ -35,5 +37,5 @@ class DocumentsRead:
 
 def _written_at(file: Path) -> tuple[int, int]:
     """When file was last written, and its size: a change to either says it was written again."""
-    stat = file.stat()
+    stat = long_path(file).stat()
     return stat.st_mtime_ns, stat.st_size

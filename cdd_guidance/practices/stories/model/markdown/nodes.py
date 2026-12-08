@@ -19,6 +19,8 @@ import re
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Dict, List, Optional
 
+from harness.graph.file_lines import long_path
+
 from cdd_guidance.practices.sketch_document.discovery_document import DiscoveryDocument
 from cdd_guidance.practices.stories.model.story_map import Epic, Story, StoryType
 from cdd_guidance.practices.stories.model.story_map import Background, Examples, StepType, Scenario
@@ -376,7 +378,7 @@ class MarkdownStoryMap(StoryMap):
         story map, the increments of the thin slice beside it: the map an edit writes back to path. A scenarios file
         keeps its own lines and no increments."""
         path = Path(path).resolve()
-        story_map = self._parsed_file(path.read_text(encoding="utf-8"), path_from(Path(project).resolve(), path))
+        story_map = self._parsed_file(long_path(path).read_text(encoding="utf-8"), path_from(Path(project).resolve(), path))
         if story_map.scenario_document is None:
             story_map.slicing = ThinSlice.from_folder(path.parent, story_map, project)
         return story_map
@@ -403,14 +405,14 @@ class MarkdownStoryMap(StoryMap):
     def _read_workspace(self, root: Path, base: Path, on_file: Optional[Callable[[str], None]]) -> None:
         """The story map in the file root, or the markdown story maps root holds, each node naming its file from base,
         then the scenarios and thin slice beside them."""
-        for md_path in [root] if root.is_file() else StoryMapFiles(root).markdown_below():
+        for md_path in [root] if long_path(root).is_file() else StoryMapFiles(root).markdown_below():
             rel = path_from(base, md_path)
             if on_file is not None:
                 on_file(rel)
-            self._take_map(self._parsed_file(md_path.read_text(encoding="utf-8"), rel), rel)
+            self._take_map(self._parsed_file(long_path(md_path).read_text(encoding="utf-8"), rel), rel)
         if not self.epics:
             return
-        workspace = root.parent if root.is_file() else root
+        workspace = root.parent if long_path(root).is_file() else root
         self._attach_markdown(workspace, on_file=on_file, base=base)
 
     def _parsed_file(self, text: str, file: str) -> "MarkdownStoryMap":

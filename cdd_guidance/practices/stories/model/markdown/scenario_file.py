@@ -14,6 +14,7 @@ import re
 from pathlib import Path
 from typing import Callable, Dict, List, Optional
 
+from harness.graph.file_lines import long_path
 
 from cdd_guidance.practices.stories.model.markdown.links import unlink
 from cdd_guidance.practices.stories.model.markdown.markup import ExampleRowLine, MarkdownExample, MarkdownStep, strip_markup
@@ -101,11 +102,11 @@ class ScenarioFiles:
             rel = self._name_of(path)
             if on_file is not None:
                 on_file(rel)
-            sections.extend(ScenarioFileReading(path.read_text(encoding="utf-8"), rel, scenario_class).read())
+            sections.extend(ScenarioFileReading(long_path(path).read_text(encoding="utf-8"), rel, scenario_class).read())
         return sections
 
     def _files(self) -> List[Path]:
-        return [self.root] if self.root.is_file() else StoryMapFiles(self.root).scenario_files_below()
+        return [self.root] if long_path(self.root).is_file() else StoryMapFiles(self.root).scenario_files_below()
 
     def _name_of(self, path: Path) -> str:
         return path.name if path == self.root else os.path.relpath(path, self._named_from).replace("\\", "/")

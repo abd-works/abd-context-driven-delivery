@@ -4,11 +4,11 @@ markdown format, its links, and a story test's reader all find the same files.""
 
 from __future__ import annotations
 
-import os
 from pathlib import Path, PurePosixPath
 from typing import Iterator, List, Optional
 
 from harness.annotations.name import Name
+from harness.graph.file_lines import walk
 from harness.graph.graph import Source
 from harness.graph.skipped_folders import skips_folder
 
@@ -172,7 +172,7 @@ class StoryMapFiles:
     def _files_in(self, top: Path, endings: tuple) -> Iterator[Path]:
         """Every file in top and the folders below it whose name ends with one of endings, entering each folder's
         `.context` and no folder a working-copy scan never enters."""
-        for folder, folders, names in os.walk(top):
+        for folder, folders, names in walk(top):
             folders[:] = sorted(name for name in folders if name == CONTEXT_FOLDER or not skips_folder(name))
             yield from (Path(folder, name).resolve() for name in sorted(names) if name.lower().endswith(endings))
 
