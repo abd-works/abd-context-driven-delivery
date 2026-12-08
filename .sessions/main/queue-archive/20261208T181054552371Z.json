@@ -1,0 +1,11 @@
+{
+  "chat": "f29ceb88-8ef8-4727-935f-0f040bbb6cac",
+  "taken_off": "2026-12-08T18:10:54.552371+00:00",
+  "prompts": [
+    {
+      "id": "16512ac3a043",
+      "text": "Story UI: adding a story makes its card at once, in place, with its name ready to type, instead of a dialog off to the side",
+      "robot": "Pixel"
+    }
+  ]
+}

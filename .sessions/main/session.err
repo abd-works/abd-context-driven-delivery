@@ -12200,3 +12200,1394 @@ Traceback (most recent call last):
   File "C:\dev\abd-context-driven-delivery\harness\apps\app.py", line 260, in _wait_until
     raise AppServerNotRestarted(self, reason)
 harness.apps.app.AppServerNotRestarted: node --import tsx packages/session-board/serve.ts was not restarted: nothing answered on 8778 within 30 s. Stop it and run that command in C:/dev/abd-context-driven-delivery/space/kanban/app.
+2026-12-08T17:50:33Z epic.rename StoryNodeNotFound: no StoryNode 'move-work-forward-on-session-board' on its story map
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 157, in edited
+    return edit(node, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 300, in rename
+    return followed.saved_with(lambda: self.story_map.opened.save_renamed(self))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\links_followed.py", line 101, in saved_with
+    saved = save()
+            ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 300, in <lambda>
+    return followed.saved_with(lambda: self.story_map.opened.save_renamed(self))
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 271, in save_renamed
+    return self._save_on_own_lines(LinesEdit(part, nodes, lambda lines, node: lines.renamed(node.name, part.name), lambda in_graph: in_graph.renamed({part.read_path: part.name}), self._slice_renamed(old, part.name) if delivered else None))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 391, in _save_on_own_lines
+    self._refuse_when_changed_since_shown()
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 901, in _refuse_when_changed_since_shown
+    raise StoryMapChangedSinceShown(self._story_map, "save", f"{self.file} changed since the knowledge graph read it, as by hand while another call held the graph: show the map again, which reads the file, and repeat the edit")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapChangedSinceShown: save on StoryMap refused: .context/story-map.md changed since the knowledge graph read it, as by hand while another call held the graph: show the map again, which reads the file, and repeat the edit
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 164, in edited
+    return opened.edited_again(on)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 251, in edited_again
+    return edit(self.shown())
+           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 162, in on
+    return edit(shown.part_with(path) if path else shown, *again, **handed)
+                ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 1846, in part_with
+    raise StoryNodeNotFound(read_path, StoryNode)
+cdd_guidance.practices.stories.model.story_map.StoryNodeNotFound: no StoryNode 'move-work-forward-on-session-board' on its story map
+2026-12-08T17:50:45Z epic.rename StoryNodeNotFound: no StoryNode 'move-work-forward-on-session-board' on its story map
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 884, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 821, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 261, in load
+    found = StoryMap.load(file, call=call).part_with(read_path)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 1846, in part_with
+    raise StoryNodeNotFound(read_path, StoryNode)
+cdd_guidance.practices.stories.model.story_map.StoryNodeNotFound: no StoryNode 'move-work-forward-on-session-board' on its story map
+2026-12-08T17:51:54Z scenario.new_step StoryNodeNotFound: no StoryNode 'move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show-a-failure-nobody-sent-to-be-fixed-as-a-red-icon' on its story map
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 884, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 821, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 261, in load
+    found = StoryMap.load(file, call=call).part_with(read_path)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 1846, in part_with
+    raise StoryNodeNotFound(read_path, StoryNode)
+cdd_guidance.practices.stories.model.story_map.StoryNodeNotFound: no StoryNode 'move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show-a-failure-nobody-sent-to-be-fixed-as-a-red-icon' on its story map
+2026-12-08T17:53:42Z step.move_before StoryNodeNotFound: no StoryNode 'move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show-a-failure-nobody-sent-to-be-fixed-as-a-red-icon/step-3' on its story map
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 884, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 821, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 261, in load
+    found = StoryMap.load(file, call=call).part_with(read_path)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 1846, in part_with
+    raise StoryNodeNotFound(read_path, StoryNode)
+cdd_guidance.practices.stories.model.story_map.StoryNodeNotFound: no StoryNode 'move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show-a-failure-nobody-sent-to-be-fixed-as-a-red-icon/step-3' on its story map
+2026-12-08T17:56:47Z step.move_before StoryMapEditRefused: save on StoryMap refused: story_tests/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show_failure_icon_in_status_row_story.test.md would not keep the edit: markdown does not read it back: node 7 reads back as ('Step', 'the chat bar shows its status row') where the edit holds ('Step', 'the status row shows the failure icon in red beside the app icons')
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 157, in edited
+    return edit(node, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 329, in move_before
+    return followed.saved_with(lambda: self.story_map.opened.save_moved(self, target))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\links_followed.py", line 101, in saved_with
+    saved = save()
+            ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 329, in <lambda>
+    return followed.saved_with(lambda: self.story_map.opened.save_moved(self, target))
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 487, in save_moved
+    return self.save()
+           ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 217, in save
+    self._read_saved(written, changes, holding)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 445, in _read_saved
+    opened._refuse_unless_read_back()
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1051, in _refuse_unless_read_back
+    raise StoryMapEditRefused(edited, "save", f"{self.file} would not keep the edit: {self.own_format} does not read it back: {_first_difference(read, kept)}")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapEditRefused: save on StoryMap refused: story_tests/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/show-failure-icon-in-status-row/show_failure_icon_in_status_row_story.test.md would not keep the edit: markdown does not read it back: node 7 reads back as ('Step', 'the chat bar shows its status row') where the edit holds ('Step', 'the status row shows the failure icon in red beside the app icons')
+2026-12-08T18:01:57Z app.open AppNotRegistered: 'no app is registered as story-map; the apps are Graph, Files, Kanban, Story UI'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 884, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\apps\app.py", line 661, in load
+    return APPS.named(app)
+           ^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\apps\app.py", line 626, in named
+    raise AppNotRegistered(label)
+harness.apps.app.AppNotRegistered: 'no app is registered as story-map; the apps are Graph, Files, Kanban, Story UI'
+2026-12-08T18:03:56Z story.new_scenario StoryMapEditRefused: save on StoryMap refused: .context/story-map.md would not keep the edit: markdown does not read it back: node 220 reads back as ('Story', 'Open Failure From Its Icon') where the edit holds ('Scenario', 'Show a failure the chat is fixing as a yellow icon')
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 157, in edited
+    return edit(node, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 1282, in new_scenario
+    return self.story_map.opened.save_added(added, self)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 579, in save_added
+    return self._save_first_scenarios_file(parent)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 689, in _save_first_scenarios_file
+    return self.save()
+           ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 217, in save
+    self._read_saved(written, changes, holding)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 445, in _read_saved
+    opened._refuse_unless_read_back()
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 1051, in _refuse_unless_read_back
+    raise StoryMapEditRefused(edited, "save", f"{self.file} would not keep the edit: {self.own_format} does not read it back: {_first_difference(read, kept)}")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapEditRefused: save on StoryMap refused: .context/story-map.md would not keep the edit: markdown does not read it back: node 220 reads back as ('Story', 'Open Failure From Its Icon') where the edit holds ('Scenario', 'Show a failure the chat is fixing as a yellow icon')
+2026-12-08T18:08:02Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 1:
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_worker.py", line 111, in _serve_kept
+    kept.carry_out(order_file, result, changes_file)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_worker.py", line 83, in carry_out
+    built = self._graph.build.carry_out(order, from_held=True)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 535, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 543, in _build
+    self._finish(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 553, in _finish
+    task.checked.write(self.graph)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 116, in write
+    self.file.write_text(SavedGraph.from_graph(graph, self.paths).text, encoding="utf-8")
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1047, in write_text
+    with self.open(mode='w', encoding=encoding, errors=errors, newline=newline) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 22] Invalid argument: 'C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\edited-graph.json'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 573, in _carry_out_joined
+    self._refresh(checks[0].paths, BuildTask(BuildStep.REFRESH, checked=checks[0], apart=joined.apart), keeps_stale=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 624, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 638, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 480, in run
+    self._run_apart(task, state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 507, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 404, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_worker.py", line 111, in _serve_kept
+    kept.carry_out(order_file, result, changes_file)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_worker.py", line 83, in carry_out
+    built = self._graph.build.carry_out(order, from_held=True)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 535, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 543, in _build
+    self._finish(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 553, in _finish
+    task.checked.write(self.graph)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 116, in write
+    self.file.write_text(SavedGraph.from_graph(graph, self.paths).text, encoding="utf-8")
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1047, in write_text
+    with self.open(mode='w', encoding=encoding, errors=errors, newline=newline) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+OSError: [Errno 22] Invalid argument: 'C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\edited-graph.json'
+
+2026-12-08T18:08:58Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 575, in _carry_out_joined
+    self._refresh(joined.paths, BuildTask(BuildStep.REFRESH, apart=joined.apart), keeps_stale=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 624, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 638, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 480, in run
+    self._run_apart(task, state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 507, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 404, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+2026-12-08T18:08:58Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 575, in _carry_out_joined
+    self._refresh(joined.paths, BuildTask(BuildStep.REFRESH, apart=joined.apart), keeps_stale=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 624, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 638, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 480, in run
+    self._run_apart(task, state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 507, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 404, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+2026-12-08T18:11:37Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 575, in _carry_out_joined
+    self._refresh(joined.paths, BuildTask(BuildStep.REFRESH, apart=joined.apart), keeps_stale=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 624, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 638, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 480, in run
+    self._run_apart(task, state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 507, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 404, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+2026-12-08T18:11:37Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 575, in _carry_out_joined
+    self._refresh(joined.paths, BuildTask(BuildStep.REFRESH, apart=joined.apart), keeps_stale=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 624, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 638, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 480, in run
+    self._run_apart(task, state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 507, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 404, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+2026-12-08T18:11:37Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 575, in _carry_out_joined
+    self._refresh(joined.paths, BuildTask(BuildStep.REFRESH, apart=joined.apart), keeps_stale=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 624, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 638, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 480, in run
+    self._run_apart(task, state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 507, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 404, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+2026-12-08T18:13:40Z chat.send ChatNotConnectedError: chat 'f29ceb88-8ef8-4727-935f-0f040bbb6cac' is not connected: is the cdd-board mod loaded in it?
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\chat\chat.py", line 355, in send
+    self.mailbox.put(kind, text)
+  File "C:\dev\abd-context-driven-delivery\harness\chat\chat.py", line 470, in put
+    raise ChatNotConnectedError(self._chat.id)
+harness.chat.chat.ChatNotConnectedError: chat 'f29ceb88-8ef8-4727-935f-0f040bbb6cac' is not connected: is the cdd-board mod loaded in it?
+2026-12-08T18:14:22Z session.write_file SessionNotFoundError: no session at '.sessions/main/debug/debug-20261208T183500.md': name the session.json of the session to work on
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 884, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 821, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\session.py", line 456, in from_file
+    return call.session_named(session)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\tool_call.py", line 253, in session_named
+    return SESSION_OPENING.named_in(session_file, self)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\tool_call.py", line 154, in named_in
+    return self._opener.named_in(session_file, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\sessions.py", line 385, in named_in
+    return self.of_project(project).with_file(session_file)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\sessions.py", line 157, in with_file
+    raise SessionNotFoundError(session_file)
+space.session.session.SessionNotFoundError: no session at '.sessions/main/debug/debug-20261208T183500.md': name the session.json of the session to work on
+2026-12-08T18:16:55Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 93, in check_now
+    fidelity.actions.validate(paths=[self._path], edited_only=True, call=self._call)
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\action_catalogue.py", line 152, in __call__
+    return self.action._run_on(self.fidelity, call, **arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\action_catalogue.py", line 125, in _run_on
+    return self._catalogue._registered_runner.run(self, fidelity, arguments, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance_actions\guidance_actions.py", line 946, in run
+    return getattr(made, action.name)(guidance=None, **arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py", line 83, in validate
+    self._check(NamedToCheck(paths, graph, self.call, judge_all, edited_only))
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py", line 110, in _check
+    self._graph = CheckedGraph(self.session, checked, to_check)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 64, in __init__
+    self._files: list[Path] = self._graph_files()
+                              ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 239, in _graph_files
+    return [self._built_at(self._reports.graph_file())]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 293, in _built_at
+    self._session.graph.reads.refreshed(self._built_from, destination, apart, joins=not self._holds_whole)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 573, in _carry_out_joined
+    self._refresh(checks[0].paths, BuildTask(BuildStep.REFRESH, checked=checks[0], apart=joined.apart), keeps_stale=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 624, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 638, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 480, in run
+    self._run_apart(task, state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 507, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 404, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+2026-12-08T18:23:09Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 575, in _carry_out_joined
+    self._refresh(joined.paths, BuildTask(BuildStep.REFRESH, apart=joined.apart), keeps_stale=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 624, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 638, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 480, in run
+    self._run_apart(task, state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 507, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 404, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+2026-12-08T18:23:09Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 575, in _carry_out_joined
+    self._refresh(joined.paths, BuildTask(BuildStep.REFRESH, apart=joined.apart), keeps_stale=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 624, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 638, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 480, in run
+    self._run_apart(task, state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 507, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 404, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+2026-12-08T18:25:36Z story.edit_description StoryMapChangedOutside: save on StoryMap refused: .context/story-map.md changed outside the knowledge graph since it read it, as by hand: keep that change (story-map.take_outside_change) or overwrite it with the map as shown (story-map.overwrite_outside_change), then make the edit again
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 157, in edited
+    return edit(node, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 309, in edit_description
+    return self.story_map.opened.save_described(self)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 361, in save_described
+    return self._described_on(holding, part)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 377, in _described_on
+    holding.shown().part_with(part.read_path).edit_description(part.description_text)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 157, in edited
+    return edit(node, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 309, in edit_description
+    return self.story_map.opened.save_described(self)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 365, in save_described
+    return self._save_on_own_lines(LinesEdit(part, nodes, lambda lines, node: lines.described(part.description_text) is None, lambda in_graph: in_graph.given_descriptions({part.read_path: part.description_text})))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 398, in _save_on_own_lines
+    self._refuse_when_changed_since_shown()
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 906, in _refuse_when_changed_since_shown
+    raise StoryMapChangedOutside(self._story_map, "save", f"{self.file} changed outside the knowledge graph since it read it, as by hand: keep that change (story-map.take_outside_change) or overwrite it with the map as shown (story-map.overwrite_outside_change), then make the edit again")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapChangedOutside: save on StoryMap refused: .context/story-map.md changed outside the knowledge graph since it read it, as by hand: keep that change (story-map.take_outside_change) or overwrite it with the map as shown (story-map.overwrite_outside_change), then make the edit again
+2026-12-08T18:27:23Z story-map.take_outside_change GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 1764, in take_outside_change
+    return self.opened.take_outside_change()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 915, in take_outside_change
+    self._read_changed_outside(manifest)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 950, in _read_changed_outside
+    self._session.session_graph.read_again([self._path, *map_files_beside(self._path)])
+  File "C:\dev\abd-context-driven-delivery\space\session\session_graph.py", line 248, in read_again
+    self.graph.reads.refresh([str(file) for file in files], apart=False, checks=False)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 467, in refresh
+    return self._refresh(paths, BuildTask(BuildStep.REFRESH, apart=apart, checks=checks))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 624, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 638, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 480, in run
+    self._run_apart(task, state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 507, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 404, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+2026-12-08T18:30:44Z story.edit_description StoryMapChangedOutside: save on StoryMap refused: .context/story-map.md changed outside the knowledge graph since it read it, as by hand: keep that change (story-map.take_outside_change) or overwrite it with the map as shown (story-map.overwrite_outside_change), then make the edit again
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 157, in edited
+    return edit(node, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 309, in edit_description
+    return self.story_map.opened.save_described(self)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 361, in save_described
+    return self._described_on(holding, part)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 377, in _described_on
+    holding.shown().part_with(part.read_path).edit_description(part.description_text)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 157, in edited
+    return edit(node, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 309, in edit_description
+    return self.story_map.opened.save_described(self)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 365, in save_described
+    return self._save_on_own_lines(LinesEdit(part, nodes, lambda lines, node: lines.described(part.description_text) is None, lambda in_graph: in_graph.given_descriptions({part.read_path: part.description_text})))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 398, in _save_on_own_lines
+    self._refuse_when_changed_since_shown()
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 906, in _refuse_when_changed_since_shown
+    raise StoryMapChangedOutside(self._story_map, "save", f"{self.file} changed outside the knowledge graph since it read it, as by hand: keep that change (story-map.take_outside_change) or overwrite it with the map as shown (story-map.overwrite_outside_change), then make the edit again")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapChangedOutside: save on StoryMap refused: .context/story-map.md changed outside the knowledge graph since it read it, as by hand: keep that change (story-map.take_outside_change) or overwrite it with the map as shown (story-map.overwrite_outside_change), then make the edit again
+2026-12-08T18:31:13Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 575, in _carry_out_joined
+    self._refresh(joined.paths, BuildTask(BuildStep.REFRESH, apart=joined.apart), keeps_stale=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 624, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 638, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 480, in run
+    self._run_apart(task, state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 507, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 404, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+2026-12-08T18:31:13Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 575, in _carry_out_joined
+    self._refresh(joined.paths, BuildTask(BuildStep.REFRESH, apart=joined.apart), keeps_stale=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 624, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 638, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 480, in run
+    self._run_apart(task, state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 507, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 404, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+2026-12-08T18:31:13Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 575, in _carry_out_joined
+    self._refresh(joined.paths, BuildTask(BuildStep.REFRESH, apart=joined.apart), keeps_stale=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 624, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 638, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 480, in run
+    self._run_apart(task, state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 507, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 404, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+2026-12-08T18:34:00Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 575, in _carry_out_joined
+    self._refresh(joined.paths, BuildTask(BuildStep.REFRESH, apart=joined.apart), keeps_stale=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 624, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 638, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 480, in run
+    self._run_apart(task, state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 507, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 404, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+2026-12-08T18:37:40Z story-map.take_outside_change StoryMapOutsideChangeNotTaken: take_outside_change on StoryMap refused: the change made to .context/story-map.md outside the knowledge graph cannot be taken on the map alone, because a node it takes out or renames holds a node read from another file, such as a scenario, or a node it adds is written in another file too: overwrite it with the map as shown (story-map.overwrite_outside_change), or read the map with every story file again (graph.refresh)
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 1782, in take_outside_change
+    return self.opened.take_outside_change()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 923, in take_outside_change
+    self._outside_change_taken(manifest)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 955, in _outside_change_taken
+    raise StoryMapOutsideChangeNotTaken(self._story_map, "take_outside_change", f"the change made to {self.file} outside the knowledge graph cannot be taken on the map alone, because {in_place.refusal or 'the graph could not take it'}: overwrite it with the map as shown (story-map.overwrite_outside_change), or read the map with every story file again (graph.refresh)")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapOutsideChangeNotTaken: take_outside_change on StoryMap refused: the change made to .context/story-map.md outside the knowledge graph cannot be taken on the map alone, because a node it takes out or renames holds a node read from another file, such as a scenario, or a node it adds is written in another file too: overwrite it with the map as shown (story-map.overwrite_outside_change), or read the map with every story file again (graph.refresh)
+2026-12-08T18:38:35Z story-map.take_outside_change StoryMapOutsideChangeNotTaken: take_outside_change on StoryMap refused: the change made to .context/story-map.md outside the knowledge graph cannot be taken on the map alone, because a node it takes out or renames holds a node read from another file, such as a scenario, or a node it adds is written in another file too: overwrite it with the map as shown (story-map.overwrite_outside_change), or read the map with every story file again (graph.refresh)
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 1782, in take_outside_change
+    return self.opened.take_outside_change()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 923, in take_outside_change
+    self._outside_change_taken(manifest)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 955, in _outside_change_taken
+    raise StoryMapOutsideChangeNotTaken(self._story_map, "take_outside_change", f"the change made to {self.file} outside the knowledge graph cannot be taken on the map alone, because {in_place.refusal or 'the graph could not take it'}: overwrite it with the map as shown (story-map.overwrite_outside_change), or read the map with every story file again (graph.refresh)")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapOutsideChangeNotTaken: take_outside_change on StoryMap refused: the change made to .context/story-map.md outside the knowledge graph cannot be taken on the map alone, because a node it takes out or renames holds a node read from another file, such as a scenario, or a node it adds is written in another file too: overwrite it with the map as shown (story-map.overwrite_outside_change), or read the map with every story file again (graph.refresh)
+2026-12-08T18:39:00Z app.open AppNotStarted: The Story UI install failed: [31merror during build:
+[31m[vite:esbuild] Transform failed with 1 error:
+C:/dev/abd-context-driven-delivery/cdd_guidance/practices/stories/app/story-map/story-map-views.tsx:1863:43: ERROR: Unterminated string literal[31m. Run npm install in C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\app.
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\apps\app.py", line 717, in install
+    self.package.install(self.label)
+  File "C:\dev\abd-context-driven-delivery\harness\apps\app.py", line 445, in install
+    self._build_page(label)
+  File "C:\dev\abd-context-driven-delivery\harness\apps\app.py", line 471, in _build_page
+    self._npm("run", "build")
+  File "C:\dev\abd-context-driven-delivery\harness\apps\app.py", line 516, in _npm
+    raise PackageNotInstalled(self._reason_of(ran.stderr or ran.stdout) or f"npm {' '.join(arguments)} exited with {ran.code}")
+harness.apps.app.PackageNotInstalled: [31merror during build:
+[31m[vite:esbuild] Transform failed with 1 error:
+C:/dev/abd-context-driven-delivery/cdd_guidance/practices/stories/app/story-map/story-map-views.tsx:1863:43: ERROR: Unterminated string literal[31m
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\apps\app.py", line 704, in open
+    app.install()
+  File "C:\dev\abd-context-driven-delivery\harness\apps\app.py", line 719, in install
+    raise AppNotStarted(self, failed.reason) from failed
+harness.apps.app.AppNotStarted: The Story UI install failed: [31merror during build:
+[31m[vite:esbuild] Transform failed with 1 error:
+C:/dev/abd-context-driven-delivery/cdd_guidance/practices/stories/app/story-map/story-map-views.tsx:1863:43: ERROR: Unterminated string literal[31m. Run npm install in C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\app.
+2026-12-08T18:46:26Z story.edit_description StoryMapChangedOutside: save on StoryMap refused: .context/story-map.md changed outside the knowledge graph since it read it, as by hand: keep that change (story-map.take_outside_change) or overwrite it with the map as shown (story-map.overwrite_outside_change), then make the edit again
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 157, in edited
+    return edit(node, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 309, in edit_description
+    return self.story_map.opened.save_described(self)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 369, in save_described
+    return self._described_on(holding, part)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 385, in _described_on
+    holding.shown().part_with(part.read_path).edit_description(part.description_text)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 157, in edited
+    return edit(node, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 309, in edit_description
+    return self.story_map.opened.save_described(self)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 373, in save_described
+    return self._save_on_own_lines(LinesEdit(part, nodes, lambda lines, node: lines.described(part.description_text) is None, lambda in_graph: in_graph.given_descriptions({part.read_path: part.description_text})))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 406, in _save_on_own_lines
+    self._refuse_when_changed_since_shown()
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 914, in _refuse_when_changed_since_shown
+    raise StoryMapChangedOutside(self._story_map, "save", f"{self.file} changed outside the knowledge graph since it read it, as by hand: keep that change (story-map.take_outside_change) or overwrite it with the map as shown (story-map.overwrite_outside_change), then make the edit again")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapChangedOutside: save on StoryMap refused: .context/story-map.md changed outside the knowledge graph since it read it, as by hand: keep that change (story-map.take_outside_change) or overwrite it with the map as shown (story-map.overwrite_outside_change), then make the edit again
+2026-12-08T18:46:34Z session.check_changed_artifact FileNotFoundError: [WinError 2] The system cannot find the file specified: 'C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\.context\\checked-graphs\\clean-engineering-code-20261208T184433'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 93, in check_now
+    fidelity.actions.validate(paths=[self._path], edited_only=True, call=self._call)
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\action_catalogue.py", line 152, in __call__
+    return self.action._run_on(self.fidelity, call, **arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\action_catalogue.py", line 125, in _run_on
+    return self._catalogue._registered_runner.run(self, fidelity, arguments, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance_actions\guidance_actions.py", line 946, in run
+    return getattr(made, action.name)(guidance=None, **arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py", line 85, in validate
+    return self._saved(report)
+           ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py", line 104, in _saved
+    self._graph.save(self._report_of.for_saving())
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 98, in save
+    self._reports.save(text)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\report_files.py", line 48, in save
+    self._drop_older_checked_graphs(report)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\report_files.py", line 65, in _drop_older_checked_graphs
+    shutil.rmtree(folder, onexc=self._writable_then_retried)
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 781, in rmtree
+    return _rmtree_unsafe(path, onexc)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 639, in _rmtree_unsafe
+    onexc(os.rmdir, path, err)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\report_files.py", line 71, in _writable_then_retried
+    raise error
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\shutil.py", line 637, in _rmtree_unsafe
+    os.rmdir(path)
+FileNotFoundError: [WinError 2] The system cannot find the file specified: 'C:\\dev\\abd-context-driven-delivery\\.sessions\\main\\.context\\checked-graphs\\clean-engineering-code-20261208T184433'
+2026-12-08T18:46:37Z story-map.take_outside_change StoryMapOutsideChangeNotTaken: take_outside_change on StoryMap refused: the change made to .context/story-map.md outside the knowledge graph cannot be taken on the map alone, because a node it takes out or renames holds a node read from another file, such as a scenario, or a node it adds is written in another file too: overwrite it with the map as shown (story-map.overwrite_outside_change), or read the map with every story file again (graph.refresh)
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 1782, in take_outside_change
+    return self.opened.take_outside_change()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 923, in take_outside_change
+    self._outside_change_taken(manifest)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 955, in _outside_change_taken
+    raise StoryMapOutsideChangeNotTaken(self._story_map, "take_outside_change", f"the change made to {self.file} outside the knowledge graph cannot be taken on the map alone, because {in_place.refusal or 'the graph could not take it'}: overwrite it with the map as shown (story-map.overwrite_outside_change), or read the map with every story file again (graph.refresh)")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapOutsideChangeNotTaken: take_outside_change on StoryMap refused: the change made to .context/story-map.md outside the knowledge graph cannot be taken on the map alone, because a node it takes out or renames holds a node read from another file, such as a scenario, or a node it adds is written in another file too: overwrite it with the map as shown (story-map.overwrite_outside_change), or read the map with every story file again (graph.refresh)
+2026-12-08T18:47:40Z story-map.take_outside_change StoryMapOutsideChangeNotTaken: take_outside_change on StoryMap refused: the change made to .context/story-map.md outside the knowledge graph cannot be taken on the map alone, because a node it takes out or renames holds a node read from another file, such as a scenario, or a node it adds is written in another file too: overwrite it with the map as shown (story-map.overwrite_outside_change), or read the map with every story file again (graph.refresh)
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 1782, in take_outside_change
+    return self.opened.take_outside_change()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 923, in take_outside_change
+    self._outside_change_taken(manifest)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 955, in _outside_change_taken
+    raise StoryMapOutsideChangeNotTaken(self._story_map, "take_outside_change", f"the change made to {self.file} outside the knowledge graph cannot be taken on the map alone, because {in_place.refusal or 'the graph could not take it'}: overwrite it with the map as shown (story-map.overwrite_outside_change), or read the map with every story file again (graph.refresh)")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapOutsideChangeNotTaken: take_outside_change on StoryMap refused: the change made to .context/story-map.md outside the knowledge graph cannot be taken on the map alone, because a node it takes out or renames holds a node read from another file, such as a scenario, or a node it adds is written in another file too: overwrite it with the map as shown (story-map.overwrite_outside_change), or read the map with every story file again (graph.refresh)
+2026-12-08T19:01:19Z app.install AppNotRegistered: 'no app is registered as story-map; the apps are Graph, Files, Kanban, Story UI'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 884, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\apps\app.py", line 661, in load
+    return APPS.named(app)
+           ^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\apps\app.py", line 626, in named
+    raise AppNotRegistered(label)
+harness.apps.app.AppNotRegistered: 'no app is registered as story-map; the apps are Graph, Files, Kanban, Story UI'
+2026-12-08T19:06:24Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 93, in check_now
+    fidelity.actions.validate(paths=[self._path], edited_only=True, call=self._call)
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\action_catalogue.py", line 152, in __call__
+    return self.action._run_on(self.fidelity, call, **arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\action_catalogue.py", line 125, in _run_on
+    return self._catalogue._registered_runner.run(self, fidelity, arguments, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance_actions\guidance_actions.py", line 946, in run
+    return getattr(made, action.name)(guidance=None, **arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py", line 83, in validate
+    self._check(NamedToCheck(paths, graph, self.call, judge_all, edited_only))
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py", line 110, in _check
+    self._graph = CheckedGraph(self.session, checked, to_check)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 64, in __init__
+    self._files: list[Path] = self._graph_files()
+                              ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 239, in _graph_files
+    return [self._built_at(self._reports.graph_file())]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 293, in _built_at
+    self._session.graph.reads.refreshed(self._built_from, destination, apart, joins=not self._holds_whole)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 573, in _carry_out_joined
+    self._refresh(checks[0].paths, BuildTask(BuildStep.REFRESH, checked=checks[0], apart=joined.apart), keeps_stale=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 624, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 638, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 480, in run
+    self._run_apart(task, state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 507, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 404, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended

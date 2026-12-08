@@ -1,0 +1,29 @@
+{
+  "chat": "f29ceb88-8ef8-4727-935f-0f040bbb6cac",
+  "taken_off": "2026-12-08T18:17:04.672637+00:00",
+  "prompts": [
+    {
+      "id": "917df3749c74",
+      "text": "Story UI: comment to chat on any node, from an epic down to a scenario's step, exactly as the Kanban board's comment-to-chat works: click the node, add the comment, it goes to the chat. Reuse the board's code as much as possible, with the same server-side domain logic. /actions-generate stories-acceptance-tests clean-engineering-code session=.sessions/main/session.json format=python, markdown",
+      "steps": [
+        {
+          "text": "Read how the Kanban board's comment-to-chat works, client and domain",
+          "state": "pending"
+        },
+        {
+          "text": "Generate: scenarios and acceptance tests (python, markdown) for commenting on an epic, sub-epic, story, scenario and step",
+          "state": "pending"
+        },
+        {
+          "text": "Generate: code reusing the board's domain operation; Story UI node click opens the comment",
+          "state": "pending"
+        },
+        {
+          "text": "Test by hand in the Story UI, specs, push, restart",
+          "state": "pending"
+        }
+      ],
+      "robot": "Pixel"
+    }
+  ]
+}
