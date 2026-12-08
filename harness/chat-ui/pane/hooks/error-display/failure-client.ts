@@ -19,10 +19,13 @@ const shownFailure = atom({ plugin: 'cdd-board', key: 'failure' } as const, null
 // owner writes it, and Fix and ✕ on it hide it here by keeping its id.
 const queueFailure = atom({ plugin: 'prompt-queue', key: 'failure' } as const, null as QueueFailureJson)
 const handledQueueFailure = atom({ plugin: 'cdd-board', key: 'handledQueueFailure' } as const, 0)
+// The failure whose message the person opened from its icon, by its words, so a newer failure shows closed, as its icon
+// alone; empty while none is open.
+const openedFailure = atom({ plugin: 'cdd-board', key: 'openedFailure' } as const, '')
 
 // The chat bar shows what failed and its context; the causes of a failure's kind and its fix command are for a page
 // that asks failure.describe, such as the Files app.
-type ShownFailureData = Pick<FailureData, 'failure' | 'context'> & { is_fixing?: boolean; queue_failure_id?: number; fix?: FixStage }
+type ShownFailureData = Pick<FailureData, 'failure' | 'context'> & { is_fixing?: boolean; queue_failure_id?: number; fix?: FixStage; is_open?: boolean }
 type FixStage = Pick<FailureFixData, 'state' | 'root_cause' | 'note'>
 
 // How often the line reads the stage the chat reports its fix at, through failure-fix.of, as the pages do.
@@ -60,6 +63,11 @@ export class FailureClient {
     return this.json.fix
   }
 
+  // Whether the person opened the failure's message from its icon, so it shows above the line.
+  get isOpen(): boolean {
+    return Boolean(this.json.is_open)
+  }
+
   // Whether the chat reported the fix done, so the line shows it fixed.
   get isFixed(): boolean {
     return this.json.fix !== undefined && FINAL_STAGES.has(this.json.fix.state)
@@ -79,11 +87,18 @@ export class FailureClient {
 
 // The board's own failure first; otherwise the prompt queue's latest, unless Fix or ✕ already handled it.
 export async function currentFailure($: EngineInterface): Promise<FailureClient | null> {
-  const json = await read($, shownFailure)
-  if (json) return new FailureClient(json as ShownFailureData)
+  const opened = await read($, openedFailure)
+  const json = (await read($, shownFailure)) as ShownFailureData | null
+  if (json) return new FailureClient({ ...json, is_open: json.failure === opened })
   const queued = await read($, queueFailure)
   if (!queued || queued.id === (await read($, handledQueueFailure))) return null
-  return new FailureClient({ failure: queued.failure, context: queued.context, queue_failure_id: queued.id, fix: await fixedStageOf($, queued.failure) })
+  const fix = await fixedStageOf($, queued.failure)
+  return new FailureClient({ failure: queued.failure, context: queued.context, queue_failure_id: queued.id, fix, is_open: queued.failure === opened })
+}
+
+// The failure's icon opens its message above the line, and closes it again.
+export async function toggleFailure($: EngineInterface, failure: FailureClient): Promise<void> {
+  await update($, openedFailure, () => (failure.isOpen ? '' : failure.failure))
 }
 
 // The stage the chat reported its fix of failure done at, when it has: a failure the queue keeps again after its fix,

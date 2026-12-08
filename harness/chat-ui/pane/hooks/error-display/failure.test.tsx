@@ -32,6 +32,8 @@ const QUEUE_FAILURE = {
 function chatWithQueueFailure(on: TestOn) {
   const stored: Record<string, { value: unknown; version: number }> = {
     'prompt-queue:failure': { value: QUEUE_FAILURE, version: 1 },
+    // The person opened the failure's message from its icon, so the line shows it.
+    'cdd-board:openedFailure': { value: QUEUE_FAILURE.failure, version: 1 },
   }
   const keyOf = (e: unknown) => {
     const { plugin, key } = e as { plugin: string; key: string }
@@ -107,6 +109,7 @@ test("a newer failure from the queue shows again after an older one was hidden",
   await pressed.press({ key: 'dismiss-failure' })
   await pressed.unmount()
   stored['prompt-queue:failure'] = { value: { ...QUEUE_FAILURE, id: 4, failure: 'Not sent: the chat is closed' }, version: 2 }
+  stored['cdd-board:openedFailure'] = { value: 'Not sent: the chat is closed', version: 2 }
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
 
   expect(await textOf(ui)).toContain('Not sent: the chat is closed')
@@ -124,6 +127,8 @@ const BOARD_FAILURE = {
 function chatWithBoardFailure(on: TestOn, stages: object[]) {
   const stored: Record<string, { value: unknown; version: number }> = {
     'cdd-board:failure': { value: BOARD_FAILURE, version: 1 },
+    // The person opened the failure's message from its icon, so the line shows it.
+    'cdd-board:openedFailure': { value: BOARD_FAILURE.failure, version: 1 },
   }
   const keyOf = (e: unknown) => {
     const { plugin, key } = e as { plugin: string; key: string }

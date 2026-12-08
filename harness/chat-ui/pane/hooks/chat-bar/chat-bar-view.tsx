@@ -12,7 +12,7 @@ import { toggleGuidance } from './guidance-client'
 import { toggleOverlay, toggleOverlayList, type OverlayChips } from './overlay-choices-client'
 import { askChatToFixBoard, restartServer, runDebug, runHandoff, type ChatBarClient } from './chat-bar-client'
 import type { FailureClient } from '../error-display/failure-client'
-import { FailureView } from '../error-display/failure-view'
+import { FailureIconView, FailureView } from '../error-display/failure-view'
 import { openReport, openSessionFolder, openStageFiles } from './fidelity-files-client'
 import { openHelp } from './fidelity-help-client'
 import type { PracticeDotClient } from './fidelity-progress-client'
@@ -270,7 +270,7 @@ function RepositoryRequiredView($: EngineInterface, elements: ElementTable, draw
       </Box>
       <Button key="make-repository-button" label="Create the git repository" onPress={() => makeRepository($)} />
       <Box flexGrow={1} />
-      {draw.health.band}
+      {FailureIconView($, elements, draw.failure)}{draw.health.band}
       {draw.version.badge}
     </Box>
   )
@@ -279,7 +279,7 @@ function RepositoryRequiredView($: EngineInterface, elements: ElementTable, draw
 function LineView($: EngineInterface, elements: ElementTable, draw: ChatBarDraw) {
   const { Box, Text } = elements
   const { chatBar } = draw
-  if (!chatBar.hasSession) return <Box key="line" flexDirection="row" gap={1}><Box flexGrow={1} />{SessionNameView($, elements, draw)}{draw.health.band}{draw.version.badge}</Box>
+  if (!chatBar.hasSession) return <Box key="line" flexDirection="row" gap={1}><Box flexGrow={1} />{SessionNameView($, elements, draw)}{FailureIconView($, elements, draw.failure)}{draw.health.band}{draw.version.badge}</Box>
   if (chatBar.isPlainFolder) return RepositoryRequiredView($, elements, draw)
   return (
     <Box key="line" flexDirection="row" gap={1} alignItems="center">
@@ -289,7 +289,7 @@ function LineView($: EngineInterface, elements: ElementTable, draw: ChatBarDraw)
         <Box flexGrow={1} />
         {SessionNameView($, elements, draw)}
         {SessionButtonsView($, elements, draw)}
-        {draw.health.band}
+        {FailureIconView($, elements, draw.failure)}{draw.health.band}
         {draw.version.badge}
     </Box>
   )

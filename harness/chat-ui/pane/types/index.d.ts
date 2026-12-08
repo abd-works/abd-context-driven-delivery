@@ -121,6 +121,8 @@ declare module 'claude-code' {
       failure: FailureJson
       // The id of the prompt queue's failure that Fix or ✕ last handled, which the line no longer shows.
       handledQueueFailure: number
+      // The failure whose message the person opened from its icon, by its words; empty while none is open.
+      openedFailure: string
       chatBarView: ChatBarViewJson
       actionPicker: ActionPickerJson
       fidelityHelp: FidelityHelpJson

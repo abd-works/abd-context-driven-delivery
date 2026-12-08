@@ -2,19 +2,43 @@ import type { EngineInterface } from 'claude-code'
 
 import { BRAND } from '../shared/brand'
 import { GlyphButtonView } from '../shared/glyph-button-view'
-import { FIX_STAGES_SAID, dismissFailure, fixFailure, type FailureClient } from './failure-client'
+import { FIX_STAGES_SAID, dismissFailure, fixFailure, toggleFailure, type FailureClient } from './failure-client'
 
 type ElementTable = ReturnType<EngineInterface['ui']['resolve']>
 
-// A failure above the chat bar's line: what failed in red, the context it failed in beneath it, Fix to send both to the
+// A failure's colour as it stands: green once the chat reports it fixed, yellow while the chat reports it fixing, red
+// while nobody sent it to be fixed.
+function colourOf(failure: FailureClient): string {
+  if (failure.isFixed) return BRAND.success
+  return failure.fix ? BRAND.warning : BRAND.error
+}
+
+// The failure as one icon on the line, beside the health mark, in its colour. The surface has no tooltip, so hovering
+// the icon reveals a card above it with the failure's words, as hovering an app icon does; a press opens the failure's
+// message above the line and a second press closes it. A Button holds only strings and Text, so the card sits beside
+// the icon in its Box, never inside it.
+export function FailureIconView($: EngineInterface, elements: ElementTable, failure: FailureClient | null) {
+  const { Box, Text } = elements
+  if (!failure) return null
+  return (
+    <Box key="failure-icon-part" flexDirection="row">
+      {GlyphButtonView(elements, 'failure-icon', '▲', colourOf(failure), () => toggleFailure($, failure), failure.isOpen)}
+      <Box position="absolute" bottom={1} right={0} paddingX={1} backgroundColor={BRAND.raised} display="none" hover={{ display: 'flex' }}>
+        <Text color={BRAND.text} wrap="truncate-end">{failure.failure}</Text>
+      </Box>
+    </Box>
+  )
+}
+
+// The failure's message above the chat bar's line, once its icon opened it: what failed in red, the context it failed in beneath it, Fix to send both to the
 // chat, and ✕ to dismiss it. Once Fix is pressed, a running bar stands in its place until the fix is in the chat; then
 // the line turns yellow while the chat reports it fixing the failure, with the root cause once found, and green once
 // the chat reports it fixed, saying whether to reload or reinstall.
 export function FailureView($: EngineInterface, elements: ElementTable, failure: FailureClient | null) {
   const { Box, Button, Progress, Text } = elements
-  if (!failure) return null
+  if (!failure?.isOpen) return null
   const fix = failure.fix
-  const color = failure.isFixed ? BRAND.success : fix ? BRAND.warning : BRAND.error
+  const color = colourOf(failure)
   return (
     <Box key="failure" flexDirection="column">
       <Box key="failure-line" flexDirection="row" gap={1} alignItems="center">
