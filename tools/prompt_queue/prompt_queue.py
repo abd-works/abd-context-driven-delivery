@@ -513,7 +513,7 @@ class Item:
     @mcp
     @agent_tool
     def set_steps(self, steps: list[PromptStep]) -> dict:
-        """Give this item the steps planned for it, in order, each its text and its state: pending, in_progress, or done. Plan an item as its major steps, five at most: a goal that needs more is several items, one for each major part. They replace any steps it had, so the agent's task list for the item is copied whole each time it changes. A step whose text is only spaces is left out, and a state that is none of the three is refused. Answers only that it worked."""
+        """Give this item the steps planned for it, in order, each its text and its state: pending, in_progress, or done. Plan an item as its major steps, five at most: a goal that needs more is several items, one for each major part. A cdd server restart, a plugin reload, a redeploy or a retest is never a step of a bot's small items: it comes once, as the bot's final item, after its last item. They replace any steps it had, so the agent's task list for the item is copied whole each time it changes. A step whose text is only spaces is left out, and a state that is none of the three is refused. Answers only that it worked."""
         unknown = next((step["state"] for step in steps if step["state"] not in STEP_STATES), None)
         if unknown is not None:
             raise StepStateUnknown(unknown)
@@ -720,7 +720,7 @@ class Bot:
     @mcp
     @agent_tool
     def new(cls, chat: str, name: str, theme: str = "", items: list[NewItem] | None = None, *, call: ToolCall) -> dict:
-        """Create the bot named name on the queue of chat, with its theme, its purpose or topic in one sentence, and its items, each {text, steps}, in one call: the items go to the bottom of the queue, in order, given to the bot, each with its steps not started. A bot already on the queue, matched with no regard to case or outer spaces, gets the items after its own and keeps its theme when theme is empty. A bot with no name is refused. Answers only that it worked, with the ids of the new items."""
+        """Create the bot named name on the queue of chat, with its theme, its purpose or topic in one sentence, and its items, each {text, steps}, in one call (a restart, reload, redeploy or retest is never a step of its small items, only its final item, after its last): the items go to the bottom of the queue, in order, given to the bot, each with its steps not started. A bot already on the queue, matched with no regard to case or outer spaces, gets the items after its own and keeps its theme when theme is empty. A bot with no name is refused. Answers only that it worked, with the ids of the new items."""
         return Queue.load(chat, call=call).new_bot(name, theme, items or [])
 
     @property

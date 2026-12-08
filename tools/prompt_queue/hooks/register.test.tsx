@@ -2621,6 +2621,29 @@ test("in sub-agent mode the note gives each code area one robot, keeps ordered w
     .map(words => note.includes(words))).toEqual([true, true, true, true, true, true, true, true])
 })
 
+// Asked 2026-12-08: restart, reload and retest steps sat on every small card; they come once, as the bot's final card.
+const RESTART_ONCE_PER_BOT = "A cdd server restart, a plugin reload, a redeploy or a retest is never a step of a robot's small cards"
+
+test("in sub-agent mode the note says restart, reload, redeploy and retest are never steps of a small card, only the bot's final card", async ($, on) => {
+  const seeded = groupedQueue(on)
+  seeded.stored.askedAbout = { value: 'a', version: 1 }
+  const carried: string[] = []
+  on('prompt.submit', (_, e) => {
+    carried.push(...(e.context ?? []))
+    return { text: e.text }
+  })
+
+  await $.prompt.submit({ text: 'also run the heavy tier', wait: false, origin: { kind: 'composer' } })
+
+  expect(carried.join()).toContain(RESTART_ONCE_PER_BOT)
+})
+
+test("the hand-out tells each robot that restart, reload, redeploy and retest are never steps of its small cards, only its final card", async ($, on) => {
+  const { asked } = await handOut($, on, ROBOT_CARDS)
+
+  expect(asked[0]).toContain(RESTART_ONCE_PER_BOT)
+})
+
 // Asked 2026-12-08: two cards sat on no robot in sub-agent mode, so nobody worked them until the person saw it.
 test("in sub-agent mode the note names each open card on no robot as NO ROBOT, to be assigned before answering", async ($, on) => {
   const seeded = groupedQueue(on, GROUPED, [...QUEUED, { id: 'c', text: 'Fix the queue band' }])

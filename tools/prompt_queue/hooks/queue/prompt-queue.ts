@@ -1388,6 +1388,7 @@ function handOutOf(handed: Required<HandOutCard>[], agents: Record<string, strin
     'Tell each robot too: name card [<card id>] in every report, with your robot name, so each report is matched to its card.',
     'Tell each robot too: fix every failing test you meet, including one that failed before your change, and never report a failure as left because it was already there.',
     `Tell each robot too: ${TEST_ONLY_WHAT_CHANGED}`,
+    `Tell each robot too: ${RESTART_ONCE_PER_BOT}`,
     'When a robot tells you it finished, mark its card done with item.done; its next card follows.',
     CHECK_ROBOT_ALIVE,
     ...handed.map(card => {
@@ -1571,7 +1572,15 @@ export const MOST_ROBOTS_AT_ONCE = 4
 
 /** How cards are grouped into robots, as published practice for parallel coding agents has it: one robot owns each
  * code area, work that must happen in order stays on one robot, and only a few robots run at once. */
+/** When a robot restarts, reloads, redeploys and retests: once, after its last card, never on each small card, since a
+ * reload ends every robot this chat started and a restart holds back every other chat's calls. */
+export const RESTART_ONCE_PER_BOT =
+  "A cdd server restart, a plugin reload, a redeploy or a retest is never a step of a robot's small cards: it comes once, " +
+  "as that robot's final card, queued after its last card and done only once every other card of it is done, so the robots " +
+  'are not ended by a reload and the server is not restarted under the others on every card.'
+
 export const ROBOT_GROUPING_RULES = [
+  RESTART_ONCE_PER_BOT,
   'Give each robot one code area, a module or a group of files no other robot edits, such as story map saving, the Story UI views, or the story explorer: every card that changes that area goes to that robot, in order, because two robots in one area overwrite each other\'s uncommitted changes and repeat each other\'s investigation.',
   "Put work that must happen in order on one robot, after the card it waits on: a fix and the test of it, a change and the work that builds on it, so no robot waits on another or hands its result over.",
   `Run at most ${MOST_ROBOTS_AT_ONCE} robots at once. Every robot runs specs, builds, the server and a browser on this one machine, so past that they compete for processor and memory and each one goes slower. Before starting a robot, give its card to a robot already in that code area; start a new robot only for a code area no robot owns, and only while fewer than ${MOST_ROBOTS_AT_ONCE} run.`,
