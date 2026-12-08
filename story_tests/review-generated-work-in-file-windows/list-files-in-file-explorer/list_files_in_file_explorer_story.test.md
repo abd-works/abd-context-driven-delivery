@@ -66,8 +66,8 @@ Requested (the person, 2026-11-26): an "All files" scope button, placed before t
 *And* no practice is selected
 *When* the Person lists all files, pressing *All files*, the first of the scope buttons
 *Then* the session reads every file under *board* and under *story_tests/checkout*, *notes.txt* among them (`session.all_files`)
-*And* each says whether the stages, practices and formats selected list it, so the file bar shows the files they list
-*And* with no practice selected they list every one of them, so the file bar lists each file once, *notes.txt* and *board/.context/story-map.md* among them
+*And* the file bar lists every one of them, whatever stages, practices and formats are selected
+*And* it lists each file once, *notes.txt* and *board/.context/story-map.md* among them
 
 #### Scenario: List the files of a practice turned off
 
