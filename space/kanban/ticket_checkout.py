@@ -35,7 +35,7 @@ class UnknownLeavingStepError(ValueError):
         self.unknown = unknown
 
 
-class Leaving:  # id:cl-wybrka
+class Leaving:
     """*Leaving* is what a person chose to do with a ticket's work as it closes: write a handoff, commit and push the
     branch its work is on, merge its own branch, delete that branch, delete its worktree. A step leaving does not take
     is refused, so a misspelt one never passes for a choice made. Each step a checkout takes asks it what was chosen."""
@@ -83,7 +83,7 @@ class Leaving:  # id:cl-wybrka
         return self.deletes_worktree or self.deletes_branch
 
 
-class TicketCheckout:  # id:cl-6pgle7
+class TicketCheckout:
     """*TicketCheckout* is where one ticket's work sits in git: its own branch, the worktree that branch is open in, and
     the chat working there. It answers what opening and leaving the ticket can do now and does it, so a dialog offers
     only what will be done. Made once per ticket, holding the ticket's *Branch*.

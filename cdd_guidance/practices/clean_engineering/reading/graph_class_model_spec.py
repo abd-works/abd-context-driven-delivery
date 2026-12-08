@@ -35,9 +35,6 @@ _SHOP_MODEL = """# Shop model
 ------
 + quantity: int
 """
-# The same model, its Order card carrying the identity the order's code carries, which makes the two one class.
-_ORDER_IDENTITY = "cl-0rder1"
-_SHOP_MODEL_IDENTIFIED = _SHOP_MODEL.replace("### Order <<Aggregate Root>>", f"### Order <<Aggregate Root>> <!-- id:{_ORDER_IDENTITY} -->")
 _CODE = "shop/order.py"
 _ORDER_CODE = '''class Order:
     """An order a customer places."""
@@ -117,10 +114,9 @@ with description("a class diagram drawn from the knowledge graph") as self:
         with it("should draw every class the document describes, as it is now"):
             expect(_class_names(self.drawn)).to(equal(["Order", "OrderLine"]))
 
-    with context("of code a model document also describes, its card carrying the code's identity"):
+    with context("of code a model document also describes, its card at the path of the code's class"):
         with before.all:
-            code = _ORDER_CODE.replace("class Order:", f"class Order:  # id:{_ORDER_IDENTITY}")
-            self.fixture = RuleFixture(CleanEngineering, {_CODE: code, "shop/.context/shop-model.md": _SHOP_MODEL_IDENTIFIED})
+            self.fixture = RuleFixture(CleanEngineering, {_CODE: _ORDER_CODE, "shop/.context/shop-model.md": _SHOP_MODEL})
             self.drawn = GraphClassModel(self.fixture.practice.reading).drawn([self.fixture.root / _CODE])
             self.links = _linked_by_name(DrawIOCleanEngineeringModel().render(self.drawn, Written(folder=self.fixture.root / "shop")))
 

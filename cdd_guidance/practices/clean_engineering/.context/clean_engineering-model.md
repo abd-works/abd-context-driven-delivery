@@ -6,7 +6,7 @@
 - **Seam (terms):** CleanEngineering, GraphReading, CleanEngineeringModel, Module, OoadClass, Property, Operation, Relationship, CodeCleanEngineeringModel, PythonCleanEngineeringModel, TypeScriptCleanEngineeringModel, CodeLanguage, CodeBody, WrittenBlock, BraceCall, BracketStructure, CallGraph, CallGraphEntry, SourceText, Drawio, DrawIOCleanEngineeringModel, DrawIOModule
 - **Dependencies (one-way):** harness/annotations, harness/agent_tools, harness/markdown, harness/guidance, harness/installation, harness/graph, cdd_guidance/practices/sketch_document
 
-## CleanEngineering : PracticeGuidance <!-- id:cl-qffshj -->
+## CleanEngineering : PracticeGuidance
 
 The Clean Engineering practice: modules, model, and code.
 
@@ -24,7 +24,7 @@ The Clean Engineering practice: modules, model, and code.
 ---<<reads the graph with>>--> GraphReading
 ---<<registers with>>--> OoadNode
 
-## GraphReading : PracticeReading <!-- id:cl-cj4p0k -->
+## GraphReading : PracticeReading
 
 How Clean Engineering takes part in the graph: it reads the code, then the model documents; every practice that links to the code asks its code index.
 
@@ -39,7 +39,7 @@ How Clean Engineering takes part in the graph: it reads the code, then the model
 ---<<creates>>--> CodeIndex
 ---<<creates>>--> ModelDocuments
 
-## CleanEngineeringModel : OoadNode <!-- id:cl-0qsp70 -->
+## CleanEngineeringModel : OoadNode
 
 One class model that every format reads and writes: modules holding classes.
 
@@ -61,7 +61,7 @@ One class model that every format reads and writes: modules holding classes.
 ---<<keeps>>--> Module
 ---<<keeps>>--> OoadClass
 
-## Module : OoadNode <!-- id:cl-rizha8 -->
+## Module : OoadNode
 
 A named module boundary grouping closely related classes.
 
@@ -92,7 +92,7 @@ A named module boundary grouping closely related classes.
 ---<<creates>>--> OoadClass
 ---<<keeps>>--> OoadClass
 
-## OoadClass : OoadNode <!-- id:cl-nwyp7l -->
+## OoadClass : OoadNode
 
 A class in the model: what it remembers, what it does, and how it relates.
 
@@ -131,7 +131,7 @@ A class in the model: what it remembers, what it does, and how it relates.
 ---<<keeps>>--> Property
 ---<<keeps>>--> Relationship
 
-## Property : InvariantHolder, OoadNode <!-- id:cl-gthnnz -->
+## Property : InvariantHolder, OoadNode
 
 Something a class remembers or derives, with its relationship when its type names a domain class.
 
@@ -156,7 +156,7 @@ Something a class remembers or derives, with its relationship when its type name
 + update_self(source: OoadNode): None
 ---<<keeps>>--> Relationship
 
-## Operation : InvariantHolder, OoadNode <!-- id:cl-kx70ep -->
+## Operation : InvariantHolder, OoadNode
 
 Something a class does: its parameters, return, interactions, and invariants.
 
@@ -184,7 +184,7 @@ Something a class does: its parameters, return, interactions, and invariants.
 + reconcile_children(source: OoadNode): None
 ---<<creates>>--> CodeBody
 
-## Relationship <!-- id:cl-m470tc -->
+## Relationship
 
 One line from a class to another: its target, its kind, and its label.
 
@@ -208,7 +208,7 @@ One line from a class to another: its target, its kind, and its label.
 + update_self(source: Relationship): None
 + clone(): Relationship
 
-## CodeCleanEngineeringModel : CleanEngineeringModel <!-- id:cl-0v245i -->
+## CodeCleanEngineeringModel : CleanEngineeringModel
 
 A class model written as code; the Python, TypeScript, JavaScript, and Java formats each spell their own lines.
 
@@ -228,7 +228,7 @@ A class model written as code; the Python, TypeScript, JavaScript, and Java form
 + file_header(preamble: CodeBody): list[str]
 ---<<creates>>--> CodeBody
 
-## PythonCleanEngineeringModel : CodeCleanEngineeringModel <!-- id:cl-2x20nv -->
+## PythonCleanEngineeringModel : CodeCleanEngineeringModel
 
 The Python format of the class model; DDD names it as its own python format.
 
@@ -237,7 +237,7 @@ The Python format of the class model; DDD names it as its own python format.
 + parse(text: str): PythonCleanEngineeringModel
 + file_header(preamble: CodeBody): list[str]
 
-## TypeScriptCleanEngineeringModel : BraceCleanEngineeringModel <!-- id:cl-gl3mkf -->
+## TypeScriptCleanEngineeringModel : BraceCleanEngineeringModel
 
 The TypeScript format of the class model; DDD names it as its own typescript format.
 
@@ -380,7 +380,7 @@ A span of source in any language, such as an operation body, a class, or a markd
 + line_of(index: int): int
 + hits(pattern: re.Pattern[str]): list[list]
 
-## Drawio <!-- id:cl-kwxxat -->
+## Drawio
 
 Draw the class model as a draw.io diagram, then scan its layout and repair the generator.
 
@@ -398,7 +398,7 @@ Draw the class model as a draw.io diagram, then scan its layout and repair the g
 + render(content: str = '', path: str = ''): str
 + verify_regression(examples_root: str = ''): str
 
-## DrawIOCleanEngineeringModel : DiagramCleanEngineeringModel <!-- id:cl-hnizl0 -->
+## DrawIOCleanEngineeringModel : DiagramCleanEngineeringModel
 
 The draw.io format of the class model: a modules view of rounded module cards, or a class view of class cards and the arrows between them. DDD's bounded-context map extends it.
 
@@ -417,7 +417,7 @@ The draw.io format of the class model: a modules view of rounded module cards, o
 + kept_previous(): str | None
 ---<<creates>>--> DrawIOModule
 
-## DrawIOModule : DiagramModule, DrawioVertex <!-- id:cl-i3db4b -->
+## DrawIOModule : DiagramModule, DrawioVertex
 
 A rounded modules-view cell.
 

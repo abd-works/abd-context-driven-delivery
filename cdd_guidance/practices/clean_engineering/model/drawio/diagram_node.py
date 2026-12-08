@@ -7,7 +7,7 @@ import re
 import xml.etree.ElementTree as ET
 from typing import List, Optional, Tuple
 
-from harness.drawio import IDENTITY_FIELD, CellStyle
+from harness.drawio import CellStyle
 from cdd_guidance.practices.clean_engineering.model.base_class_model import OoadClass
 from cdd_guidance.practices.clean_engineering.model.concepts import ConceptComments
 from cdd_guidance.practices.clean_engineering.model.diagram.diagram_node import (
@@ -54,18 +54,15 @@ CARD_MIN_WIDTH = 200
 CARD_WIDTH_STEP = 20
 
 
-class DrawioVertex:  # id:cl-w5gp2x
+class DrawioVertex:
     """A placed node written as one Draw.io vertex cell: its HTML label, its style, and its box."""
 
     def append_to(self, root_el: ET.Element) -> ET.Element:
         """The vertex's cell; inside a UserObject that carries its id, words and link when it links to where it is
         described."""
         place = getattr(self, 'drawn_from', None)
-        identity = getattr(self, 'identity', '')
-        if place is not None or identity:
-            linked = {'link': place.link} if place is not None else {}
-            carried = {IDENTITY_FIELD: identity} if identity else {}
-            holder = ET.SubElement(root_el, 'UserObject', attrib={'label': self.html(), **linked, 'id': self.cell_id, **carried})
+        if place is not None:
+            holder = ET.SubElement(root_el, 'UserObject', attrib={'label': self.html(), 'link': place.link, 'id': self.cell_id})
             cell = ET.SubElement(holder, 'mxCell')
         else:
             cell = ET.SubElement(root_el, 'mxCell')
@@ -83,7 +80,7 @@ class DrawioVertex:  # id:cl-w5gp2x
         return cell
 
 
-class DrawIOClass(DiagramClass, DrawioVertex):  # id:cl-lp6zw6
+class DrawIOClass(DiagramClass, DrawioVertex):
     """Draw.io UML class cell."""
 
     fill_color = ''
@@ -162,7 +159,7 @@ class DrawIOClass(DiagramClass, DrawioVertex):  # id:cl-lp6zw6
         return f'<i style="font-size:9px;color:#888;">{html.escape(label)}</i><br/>'
 
 
-class DrawIOImportedClass(ImportedClass, DrawIOClass):  # id:cl-dlejax
+class DrawIOImportedClass(ImportedClass, DrawIOClass):
     """Dashed Draw.io card for a class owned by another aggregate."""
 
     def html(self) -> str:
@@ -190,7 +187,7 @@ class DrawIOImportedClass(ImportedClass, DrawIOClass):  # id:cl-dlejax
         return IMPORTED_CLASS_STYLE
 
 
-class DrawIOModule(DiagramModule, DrawioVertex):  # id:cl-i3db4b
+class DrawIOModule(DiagramModule, DrawioVertex):
     """Draw.io rounded modules-view cell."""
 
     class_type = DrawIOClass
@@ -217,7 +214,7 @@ class DrawIOModule(DiagramModule, DrawioVertex):  # id:cl-i3db4b
 
     @classmethod
     def from_cell(cls, cell: ET.Element, sequential_order: int) -> Optional['DrawIOModule']:
-        """The module a modules-view cell shows, read from the cell's HTML label, with the identity the cell carries; None when the cell's style names
+        """The module a modules-view cell shows, read from the cell's HTML label; None when the cell's style names
         another kind than this type's, or the label names no module. A plain module reads a cell of any kind, so a
         reader that knows no kind of its own reads every cell as a plain module."""
         if cls.KIND and CellStyle(cell.get('style', '')).value('kind') != cls.KIND:
@@ -227,9 +224,7 @@ class DrawIOModule(DiagramModule, DrawioVertex):  # id:cl-i3db4b
         name = bold.group(1).strip() if bold else None
         if not name:
             return None
-        module = cls(name=name, sequential_order=sequential_order).take_label(label_html)
-        module.identity = cell.get(IDENTITY_FIELD, '')
-        return module
+        return cls(name=name, sequential_order=sequential_order).take_label(label_html)
 
     def take_label(self, label_html: str) -> 'DrawIOModule':
         """Become the module a cell's label shows: its purpose and seam terms."""

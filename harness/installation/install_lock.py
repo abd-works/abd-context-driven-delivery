@@ -10,7 +10,7 @@ from harness.process.lock_file import LockFile, LockFileHeld
 WAIT_SECONDS = 180.0
 
 
-class InstallAlreadyRunning(LockFileHeld):  # id:cl-6ridu7
+class InstallAlreadyRunning(LockFileHeld):
     """Another process is still installing into, or cleaning, the same folder after the wait. Two at once remove and
     write the same files, so one would fail on a file the other had just removed."""
 
@@ -25,7 +25,7 @@ class InstallAlreadyRunning(LockFileHeld):  # id:cl-6ridu7
         )
 
 
-class InstallLock(LockFile):  # id:cl-dehb59
+class InstallLock(LockFile):
     """The *LockFile* ``.install-lock`` in a folder installs write into, held for the process that installs into it or
     cleans it. A second install says what it waits for and how long, waits for the first to finish, then runs; one that
     outlasts the wait refuses the second with *InstallAlreadyRunning*. The steps of one install share its lock: an

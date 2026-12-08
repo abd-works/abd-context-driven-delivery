@@ -8,7 +8,7 @@ _CAMEL_BOUNDARY = re.compile(r"([a-z0-9])([A-Z])")
 _NOT_LETTER_OR_DIGIT = re.compile(r"[^a-z0-9]+")
 
 
-class Name:  # id:cl-7hlut8
+class Name:
     """*Name* is one name, such as a class, an event, or a fidelity, that CDD writes in several cases: `StoryMap`,
     `story_map`, and `story-map` are the same name. Every case conversion reads it, so a class name, a toolset slug, and
     a published tool name always agree.

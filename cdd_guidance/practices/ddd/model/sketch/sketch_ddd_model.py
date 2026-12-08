@@ -33,7 +33,7 @@ _PROSE_HEADINGS = (
 _META_PREFIXES = ("fidelity:", "partition:")
 
 
-class SketchDddModel(BoundedContextMap):  # id:cl-4yugxz
+class SketchDddModel(BoundedContextMap):
     """The `sketch` format: the map as the DDD section of a sketch. Its contexts and aggregates read and write their
     own sketch lines."""
 

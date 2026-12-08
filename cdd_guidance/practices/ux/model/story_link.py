@@ -17,7 +17,7 @@ _STEP_PLACE = re.compile(r"^(?P<scenario>.+)/step-(?P<place>[1-9][0-9]*)$")
 _PATH_BELOW_STORY = {"Story": "", "Scenario": "/scenario", "Step": "/scenario/step-1"}
 
 
-class StoryLinkWithoutTarget(ValueError):  # id:cl-hvs6fs
+class StoryLinkWithoutTarget(ValueError):
     """A link to a story, a scenario or a step that names no path: a key alone, ``Story › Scenario``, or a markdown link
     to a file and a heading. No link between knowledge graph nodes is made by matching names or headings, so such a
     link reaches no node and is refused, naming it."""
@@ -31,7 +31,7 @@ class StoryLinkWithoutTarget(ValueError):  # id:cl-hvs6fs
         self.written = written
 
 
-class StepPlaceOutOfRange(ValueError):  # id:cl-stp9lc
+class StepPlaceOutOfRange(ValueError):
     """A link to a step at a place the scenario its path names holds no step at: it reaches no step, and is refused,
     naming it."""
 
@@ -40,7 +40,7 @@ class StepPlaceOutOfRange(ValueError):  # id:cl-stp9lc
         self.written = written
 
 
-class StoryLink:  # id:cl-71g3kv
+class StoryLink:
     """A story, scenario, or step a screen or a control serves.
 
     Once that Stories node is on the graph of the screen or control the link holds the node itself, so a story renamed

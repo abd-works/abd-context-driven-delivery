@@ -176,7 +176,7 @@ class SegmentIndex:
 
 # ── Embedding provider protocol (injectable for tests) ───────────────────────
 
-class EmbeddingProvider(Protocol):  # id:cl-t8lxix
+class EmbeddingProvider(Protocol):
     def embed_texts(self, texts: list[str]) -> list[list[float]]:
         ...
 
@@ -232,7 +232,7 @@ LIVE_EMBEDDINGS = OpenAIEmbeddingProvider()
 # ── Toolset ───────────────────────────────────────────────────────────────────
 
 @agent_toolset
-class ContextIndex:  # id:cl-0a2rho
+class ContextIndex:
     """Embed partitioned segments into a FAISS index and answer questions with source citations.
 
     The cdd server makes one for each call, for the session that call works in, so every path a call names is read from

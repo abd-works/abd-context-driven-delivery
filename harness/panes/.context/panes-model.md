@@ -6,7 +6,7 @@ The panes of the GuidancePage: every CDD UI is a pane under the guidance panel, 
 - **Seam (terms):** PaneLayout, Pane.
 - **Dependencies (one-way):** space/session (each change tells the Session), space/session/practices (the practices each pane shows).
 
-## PaneLayout <!-- id:cl-pl4y0t -->
+## PaneLayout
 
 The panes of one project, in their order from left to right, and the one that is the parent. It is kept in the project's CDD folder, so the page opens as the person left it, and tells the open Session at every change, so every page waiting on the Session's version draws the new layout.
 
@@ -31,7 +31,7 @@ The panes of one project, in their order from left to right, and the one that is
 ---<<annotated with>>--> Identity
 ---<<annotated with>>--> LanguageAdapter
 
-## Pane <!-- id:cl-pn7e2r -->
+## Pane
 
 One UI as a pane of the page: its kind, its title, the app that houses it, whether it is on and how, its share of the row, the pane it is stacked on, and whether it is the parent or follows it.
 

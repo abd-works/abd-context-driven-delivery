@@ -35,7 +35,7 @@ class ToolsetUnloadable(Exception):
         self.cause = cause
 
 
-class RepositoryToolsets:  # id:cl-nwp9es
+class RepositoryToolsets:
     """*RepositoryToolsets* finds every toolset class in one repository by reading its source, without importing it,
     and puts the folders that load those classes on the import path. The installer, the hook server, and the MCP host
     each read the repository this way, so the three publish the same toolsets.

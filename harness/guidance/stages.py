@@ -13,7 +13,7 @@ SPECIFICATION: str = "specification"
 IMPLEMENTATION: str = "implementation"
 HARDENING: str = "hardening"
 
-class StageScope:  # id:cl-xdtcd7
+class StageScope:
     """How much of the solution a stage's work covers, drawn as a shape that narrows and deepens along the board:
     Discovery takes in the whole solution wide and shallow, Implementation one story narrow and deep, and Hardening the
     whole release again, wide and deep, to make it ready for production."""
@@ -51,7 +51,7 @@ class StageScope:  # id:cl-xdtcd7
         return self._covers
 
 
-class ApproachStage:  # id:cl-e7q6sx
+class ApproachStage:
     """One stage of the CDD approach: the name each fidelity's **Stage:** gives it, its title, and its scope. The actions
     a person runs on a fidelity are the same in every stage, so the action catalogue answers them (``ACTION_CATALOGUE``:
     ``steps``, ``on_fidelities``, ``producing``, ``taking_formats``). The session board's stage columns and the catalog's
@@ -79,7 +79,7 @@ class ApproachStage:  # id:cl-e7q6sx
         return self._scope
 
 
-class ApproachStages:  # id:cl-w25f63
+class ApproachStages:
     """The stages in the order the approach walks them; the one place a stage's name meets its scope and actions."""
 
     def __init__(self, stages: tuple[ApproachStage, ...]) -> None:

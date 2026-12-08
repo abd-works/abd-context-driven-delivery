@@ -8,7 +8,7 @@ from harness.installation.files import skill
 
 
 @agent_toolset
-class SubAgent:  # id:cl-gm93t6
+class SubAgent:
     """Launch a non-blocking sub-agent with custom instructions.
 
     Hand work to a background sub-agent and continue the current conversation

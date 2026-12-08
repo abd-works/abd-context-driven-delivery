@@ -47,7 +47,7 @@ SERVED_CALL = "call"
 FROM_THE_CALL = (CALLED_PROJECT, SERVED_CALL)
 
 
-class CallNamesNoProject(Exception):  # id:cl-tl35jj
+class CallNamesNoProject(Exception):
     """A tool that acts on a project's objects was called without naming the project, so it cannot tell which project's
     board, tickets, or files to load."""
 
@@ -56,7 +56,7 @@ class CallNamesNoProject(Exception):  # id:cl-tl35jj
         self.tool = tool
 
 
-class AgentToolValidationError(Exception):  # id:cl-noed3v
+class AgentToolValidationError(Exception):
     """An ``@agent_instructions`` recipe that is wrong as its class is defined, named by the class and the recipe it
     is on, and by its line when the failure has one."""
 
@@ -70,7 +70,7 @@ class AgentToolValidationError(Exception):  # id:cl-noed3v
 
 
 @dataclass(frozen=True)
-class InstalledName:  # id:cl-zpvmim
+class InstalledName:
     """Where install puts the files of one tool of a toolset, and what it names them. ``folder`` is the folder the
     toolset's files go in, as the toolset knows it; ``stem`` is the name the toolset's files are named by within it,
     none for a toolset whose files are named by its own folder; and ``is_own`` says the tool is the toolset's own, such
@@ -155,7 +155,7 @@ class AgentToolSetOrigin:
         return Markdown.from_label(self, "")
 
 
-class ToolSetCollection(AgentToolSetOrigin):  # id:cl-uox0ee
+class ToolSetCollection(AgentToolSetOrigin):
     """Named child toolsets, iterated in entry order. The collection itself may have tools, and it is named and found
     the way a toolset is."""
 
@@ -189,7 +189,7 @@ class ToolSetCollection(AgentToolSetOrigin):  # id:cl-uox0ee
         }
 
 
-class Collect:  # id:cl-wx4fkj
+class Collect:
     """Aggregate the same-named property across a collection's children: ``@collect`` on a collection's property
     answers its children's values joined as text, or bundled into the property's declared return type."""
 
@@ -232,7 +232,7 @@ collect = Collect
 
 
 
-class DeclaredMembers:  # id:cl-5yh625
+class DeclaredMembers:
     """Every function, class or static method, and property getter one class declares, by name, walked once, and how
     an instance of the class calls each."""
 
@@ -286,7 +286,7 @@ class DeclaredMembers:  # id:cl-5yh625
         return function
 
 
-class ToolsetMembers:  # id:cl-wpitg8
+class ToolsetMembers:
     """The members of one toolset class and which of them its annotations make tools. A class's functions and properties are
     fixed once it is imported, and every hook dispatch asks this of every toolset, so the class holds its members
     (``ToolsetMembers.of``) and they are walked once."""
@@ -392,7 +392,7 @@ class ToolsetMembers:  # id:cl-wpitg8
         return ToolSetCollectionAnnotation.annotates(owner) or AgentToolSetAnnotation.annotates(owner)
 
 
-class ToolsetReference:  # id:cl-hmhu2u
+class ToolsetReference:
     """The one name of a toolset: its class, by its module and its own name. It is text, ``<module>:<Class>``, only
     where it crosses a process, such as configuration, a ``hook-handlers.json``, or a skill's shell command, and is
     parsed back there (`parsed`). It names its class (`toolset_class`) and makes the toolset (`made`). A module whose
@@ -485,7 +485,7 @@ class ToolsetReference:  # id:cl-hmhu2u
         return candidate if candidate.exists() else None
 
 
-class ToolsetValidator:  # id:cl-z74zvj
+class ToolsetValidator:
     """Checks one ``@agent_toolset`` class as it is defined: every ``@agent_instructions`` recipe takes the receiver
     its kind of operation takes, and every ``tools(...)`` or ``instructions(...)`` line names a member the toolset
     has, a loop's item, or a provider the recipe reads. A broken recipe fails where the class is defined rather than
@@ -588,7 +588,7 @@ class _RecipeLinesValidator(ast.NodeVisitor):
         raise AgentToolValidationError(message, self._recipe)
 
 
-class AgentToolSet(AgentToolSetOrigin):  # id:cl-0idpay
+class AgentToolSet(AgentToolSetOrigin):
     """Injected by @agent_toolset — the operations, instructions, and nested collections of one toolset as the tools it
     publishes."""
 
@@ -777,7 +777,7 @@ class AgentToolSet(AgentToolSetOrigin):  # id:cl-0idpay
         return found
 
 
-class ToolSubjectLoader:  # id:cl-rokybg
+class ToolSubjectLoader:
     """How a domain class annotated ``@agent_toolset`` finds the object a tool call acts on: its ``@tool_subject``
     classmethod. Each instance operation's tool takes the loader's arguments before its own, and a loader or class
     operation that takes ``project`` is handed the checkout its call names."""
@@ -968,7 +968,7 @@ def names_alike(called: str, published: str) -> bool:
     return spelled(called) == spelled(published)
 
 
-class InvokeLine:  # id:cl-1cgmtv
+class InvokeLine:
     """Text that holds the ``Use MCP tool:`` line a skill or command ends with to tell the agent which MCP tool runs
     it. A tool writes the line (``AgentTool.invoke_line``) and the installer reads the tool names back from installed
     files, so both go through this one class."""
@@ -991,7 +991,7 @@ class InvokeLine:  # id:cl-1cgmtv
 
 
 @dataclass
-class AgentTool(AgentToolDestination):  # id:cl-4kygnu
+class AgentTool(AgentToolDestination):
     name: str
     callable: Callable[..., Any]
     toolset: AgentToolSet
@@ -1155,14 +1155,14 @@ class AgentTool(AgentToolDestination):  # id:cl-4kygnu
 
 
 @dataclass
-class AgentOperation(AgentTool):  # id:cl-fo030e
+class AgentOperation(AgentTool):
     @property
     def kind(self) -> str:
         return "tool"
 
 
 @dataclass
-class AgentInstructions(AgentTool):  # id:cl-lw6ri7
+class AgentInstructions(AgentTool):
     """An ``@agent_instructions`` operation: its recipe body, expanded for a call, is the instructions an agent
     follows. Each expansion runs in a *RecipeExpansion* of its own. A parent class's recipe that a recipe defers to
     holds the class that defines it, so its own parent is looked for above that class."""
@@ -1308,7 +1308,7 @@ def instructions(*calls: Callable[..., Any]) -> str:
     return "\n\n".join(part for part in parts if part)
 
 
-class AgentToolAnnotation(Annotation):  # id:cl-4w2hyk
+class AgentToolAnnotation(Annotation):
     """Annotate a method as a tool; description comes from the method docstring."""
 
     flag = "_is_agent_tool"
@@ -1316,7 +1316,7 @@ class AgentToolAnnotation(Annotation):  # id:cl-4w2hyk
     makes_installable = True
 
 
-class AgentInstructionsAnnotation(Annotation):  # id:cl-4foo1x
+class AgentInstructionsAnnotation(Annotation):
     """Annotate a method as @agent_instructions; unwrapped body code runs during expand."""
 
     flag = "_is_agent_instructions"
@@ -1354,7 +1354,7 @@ class _ClassJoiningAnnotation(Annotation):
         return joined
 
 
-class AgentToolSetAnnotation(_ClassJoiningAnnotation):  # id:cl-32ury9
+class AgentToolSetAnnotation(_ClassJoiningAnnotation):
     """Annotate a class as an agent toolset — @agent_tool and @agent_instructions."""
 
     flag = "_is_agent_toolset"
@@ -1372,7 +1372,7 @@ class AgentToolSetAnnotation(_ClassJoiningAnnotation):  # id:cl-32ury9
         return joined
 
 
-class ToolSetCollectionAnnotation(_ClassJoiningAnnotation):  # id:cl-y5omli
+class ToolSetCollectionAnnotation(_ClassJoiningAnnotation):
     """Annotate a class as a ToolSetCollection, or a property as one of this toolset's collections."""
 
     flag = "_is_toolset_collection"
@@ -1385,7 +1385,7 @@ class ToolSetCollectionAnnotation(_ClassJoiningAnnotation):  # id:cl-y5omli
         return target
 
 
-class PublishedWhereHeld(Annotation):  # id:cl-pel9ld
+class PublishedWhereHeld(Annotation):
     """A collection's tool that only the toolset holding the collection itself publishes: a toolset that reaches the
     collection through one of its child toolsets, as a practice reaches each fidelity's rules, does not publish it as
     its own. A practice's rule injection serves its shared rules this way, and each fidelity's rules are not injected
@@ -1395,7 +1395,7 @@ class PublishedWhereHeld(Annotation):  # id:cl-pel9ld
     copied = False
 
 
-class SubAgentAnnotation(Annotation):  # id:cl-rpyyhb
+class SubAgentAnnotation(Annotation):
     """Annotate an @agent_tool or @agent_instructions member for non-blocking sub-agent launch: its description starts with
     the hand-off to a background sub-agent. The ``sub-agent.sub_agent`` operation itself is the SubAgent toolset in
     tools/sub_agent."""
@@ -1403,7 +1403,7 @@ class SubAgentAnnotation(Annotation):  # id:cl-rpyyhb
     flag = "_sub_agent"
 
 
-class NoSessionLog(Annotation):  # id:cl-0wmp8d
+class NoSessionLog(Annotation):
     """Keep an operation's calls out of the session log. Use it on reads an agent or a mod repeats often, such as the
     session board, so the log keeps the work that was done rather than every look at it."""
 
@@ -1411,7 +1411,7 @@ class NoSessionLog(Annotation):  # id:cl-0wmp8d
     copied = False
 
 
-class ToolSubject(Annotation):  # id:cl-xhrp3c
+class ToolSubject(Annotation):
     """Annotate the classmethod that finds the object a tool call acts on, so ``@agent_tool`` can sit on a domain class
     whose constructor takes collaborators. Each instance operation's tool takes this loader's arguments before its
     own: ``load(ticket)`` and ``move_next(self)`` make the tool ``ticket.move_next(ticket)``. A loader that takes
@@ -1422,7 +1422,7 @@ class ToolSubject(Annotation):  # id:cl-xhrp3c
     copied = False
 
 
-class OnSubject(Annotation):  # id:cl-vts83e
+class OnSubject(Annotation):
     """Set on the tool made from an instance operation of a ``@tool_subject`` class: it loads its object from its
     leading arguments before it runs the operation."""
 
@@ -1430,7 +1430,7 @@ class OnSubject(Annotation):  # id:cl-vts83e
     copied = False
 
 
-class TakesFromCall(NamesAnnotation):  # id:cl-rfr6vs
+class TakesFromCall(NamesAnnotation):
     """Set on a tool's callable that takes the project its call works on, or the call itself, which its signature
     leaves out because no caller passes them: the tool hands them over from the ``ToolCall`` it serves. A loader that
     takes the call opens the session the call names, and an operation that takes it points what it logs at the chat the

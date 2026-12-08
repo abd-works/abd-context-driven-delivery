@@ -328,7 +328,7 @@ class _SketchCards:
         return bool(_PROSE.search(stripped)) and len(tokens) >= _PROSE_MIN_WORDS
 
 
-class SketchCleanEngineeringModel(CleanEngineeringModel):  # id:cl-r9brqx
+class SketchCleanEngineeringModel(CleanEngineeringModel):
     module_type = SketchModule
     # The Clean Engineering section of a sketch, opened by either of its headings; the practice holds this lens.
     lens = SketchLens(("ce:", _SECTION_TITLE))

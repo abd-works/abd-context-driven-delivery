@@ -6,7 +6,7 @@
 - **Seam (terms):** SketchOutline, DiscoveryDocument
 - **Dependencies (one-way):** harness/guidance
 
-## SketchOutline <!-- id:cl-62xs2c -->
+## SketchOutline
 
 A sketch whose hierarchy is carried by markdown headings above fenced detail.
 
@@ -21,7 +21,7 @@ A sketch whose hierarchy is carried by markdown headings above fenced detail.
 ---<<lists every lens with>>--> PracticeCatalogue
 ---<<calls opens on>>--> SketchLens
 
-## DiscoveryDocument <!-- id:cl-sj1nlw -->
+## DiscoveryDocument
 
 A discovery document written from a sketch: its artifact, its heading, and the sketch's title and sources.
 

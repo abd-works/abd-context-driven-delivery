@@ -17,7 +17,7 @@ _POLL_SECONDS = 0.2
 _LOG_LINES_SHOWN = 20
 
 
-class RunningServer:  # id:cl-0g74oz
+class RunningServer:
     """A long-running server that answered when asked: its process, the folder it serves code from (none for a server
     of an older layout, which does not say), the stamp of the code it loaded (empty when it keeps none), and the
     projects its chats have worked on (the cdd server's only)."""
@@ -37,7 +37,7 @@ class RunningServer:  # id:cl-0g74oz
         return self.serves is not None and os.path.normcase(str(self.serves)) == os.path.normcase(str(folder))
 
 
-class ServerDidNotStart(Exception):  # id:cl-c3o2ga
+class ServerDidNotStart(Exception):
     """A server was started but did not answer within its wait."""
 
     def __init__(self, daemon: ServerDaemon, seconds: float, log_tail: str) -> None:
@@ -83,7 +83,7 @@ class ServerFolderMissing(Exception):
         self.folder = folder
 
 
-class ServerDaemon(ABC):  # id:cl-2qtemo
+class ServerDaemon(ABC):
     """A server that keeps running past the command that started it, on the one port it may hold, with its output in a
     capped log file, such as the hook daemon of a checkout and the one cdd server. `running()` asks it who it is;
     `ensure()` starts it when none answers, one start at a time (a start lock beside its log lets one caller start it

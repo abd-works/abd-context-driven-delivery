@@ -24,7 +24,7 @@ _FRONT_MATTER_FACT = "front_matter"
 _TERM_TARGETS_FACT = "term_targets"
 
 
-class GraphStoryParts:  # id:cl-i7l1l3
+class GraphStoryParts:
     """The parts of the story map the Stories nodes of tree hold, made in the classes story_class, a format's story,
     names for its scenarios and backgrounds and theirs for their steps. Each part says what its own node's facts say,
     never a fact of a node above it, since a description or a row is no node's but its own; and each part made is kept

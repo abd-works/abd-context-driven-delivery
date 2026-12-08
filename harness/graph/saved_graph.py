@@ -121,7 +121,7 @@ class PracticeChangesRecord(TypedDict):
     root_facts: NodeFacts | None
 
 
-class SavedGraphOutdated(Exception):  # id:cl-98h2t0
+class SavedGraphOutdated(Exception):
     """A saved graph in another shape than this code writes. Load the working copy again to replace it."""
 
     def __init__(self, source: str, version: int | str | None) -> None:
@@ -164,7 +164,7 @@ class SavedJudgment:
 NO_JUDGMENT = SavedJudgment()
 
 
-class SavedNode:  # id:cl-oyjrth
+class SavedNode:
     """One node as the saved graph keeps it, read from its record: what it is, where it sits in its file, its stage,
     and its facts. A record that leaves out its place sits on the first line of no file."""
 
@@ -231,7 +231,7 @@ class SavedNode:  # id:cl-oyjrth
         }
 
 
-class SavedPractice:  # id:cl-oosn29
+class SavedPractice:
     """One practice as the saved graph keeps it: the folder its source was read from, the facts about the practice as a
     whole (kept on its root, such as the Clean Engineering model's members), and its nodes, edges, and violations."""
 
@@ -360,7 +360,7 @@ class SavedPractice:  # id:cl-oosn29
         }
 
 
-class SavedGraph:  # id:cl-8tz1o5
+class SavedGraph:
     """Every practice a folder's saved graph keeps, with the pattern overlays it was loaded with. A graph kept for the
     files a validate checks also names the folders of the other files the graph held (``held_beside``): a rule over a
     whole practice compared the checked files with those too, so its hits depend on them. A graph saved with its

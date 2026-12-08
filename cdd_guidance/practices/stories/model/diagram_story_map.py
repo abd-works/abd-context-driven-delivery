@@ -18,7 +18,7 @@ _EMPTY_EPIC_COLUMNS = (2, 8)
 _EXTRA_EPIC_COLUMNS = (1, 5)
 
 
-class DiagramStoryNode:  # id:cl-v9e4bh
+class DiagramStoryNode:
     """Placement shared by a diagram epic, story, and increment."""
 
     first_x = 0
@@ -155,7 +155,7 @@ class DiagramStoryCell:
         return self.beneath(bars)
 
 
-class DiagramStory(Story, DiagramStoryNode):  # id:cl-scfmg2
+class DiagramStory(Story, DiagramStoryNode):
     pitch = 60
     size = 50
     row_y = 345
@@ -168,7 +168,7 @@ class DiagramStory(Story, DiagramStoryNode):  # id:cl-scfmg2
     actor_stroke = "#6c8ebf"
 
 
-class DiagramEpic(Epic, DiagramStoryNode):  # id:cl-6dsby7
+class DiagramEpic(Epic, DiagramStoryNode):
     story_class = DiagramStory
     row_y = 120
     nested_row_y = 195
@@ -235,7 +235,7 @@ class DiagramIncrement(Increment, DiagramStoryNode):
     stroke = "#666666"
 
 
-class DiagramStoryMap(StoryMap):  # id:cl-ri1kuh
+class DiagramStoryMap(StoryMap):
     """Story map whose epics and stories are the diagram types."""
 
     base_width = 200
@@ -410,7 +410,7 @@ class ThinSliceLane(NamedTuple):
     stories: Dict[int, List[Story]]
 
 
-class ThinSliceLayout:  # id:cl-484j7b
+class ThinSliceLayout:
     """A story map's increments laid out as a thin slice, the one layout every drawn format draws: a column for each
     epic that holds stories of its own, or holds no epic, in map order, so a sub-epic's own stories come first and each
     sub-epic nested in it has a column of its own after them; each column wide enough for the most stories any one

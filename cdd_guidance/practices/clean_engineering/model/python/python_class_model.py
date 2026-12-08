@@ -27,7 +27,6 @@ from cdd_guidance.practices.clean_engineering.model.class_stereotypes import (
     stereotype_named,
 )
 from cdd_guidance.practices.source_code import PYTHON, CodeBody
-from cdd_guidance.practices.source_code.identity_comment import IdentityComment
 from cdd_guidance.practices.clean_engineering.model.code_class_model import (
     CodeClass,
     CodeCleanEngineeringModel,
@@ -180,7 +179,7 @@ class PythonOperation(CodeOperation):
         return "cls" if self.is_classmethod else "self"
 
 
-class PythonClass(CodeClass):  # id:cl-jx4ucp
+class PythonClass(CodeClass):
     language = PYTHON
     property_type = PythonProperty
     operation_type = PythonOperation
@@ -188,7 +187,7 @@ class PythonClass(CodeClass):  # id:cl-jx4ucp
     def opening(self, known_names: List[str]) -> List[str]:
         bases = ", ".join(self.language.type_name(base) for base in self.declared_bases(known_names) or (["ABC"] if self.is_contract else []))
         heading = f"class {self.name}({bases}):" if bases else f"class {self.name}:"
-        lines = ["", ""] + [f"@{snake_case_decorator(item)}" for item in self.stereotypes] + self.identified([heading])
+        lines = ["", ""] + [f"@{snake_case_decorator(item)}" for item in self.stereotypes] + [heading]
         doc = self._doc_intent()
         if doc:
             first, *rest = doc.splitlines()
@@ -212,7 +211,7 @@ class PythonClass(CodeClass):  # id:cl-jx4ucp
         return [f"    def __init__({receiver}) -> None:"] + (body or ["        pass"])
 
 
-class PythonModule(CodeModule):  # id:cl-r98qin
+class PythonModule(CodeModule):
     """A Python file's module. It keeps the syntax tree its file was read into, so its imports are read from that tree."""
 
     class_type = PythonClass
@@ -356,7 +355,7 @@ class PythonModule(CodeModule):  # id:cl-r98qin
         return {function: next(iter(classes)) for function, classes in callers.items() if len(classes) == 1}
 
 
-class PythonCleanEngineeringModel(CodeCleanEngineeringModel):  # id:cl-2x20nv
+class PythonCleanEngineeringModel(CodeCleanEngineeringModel):
     language = PYTHON
     module_type = PythonModule
     suffixes = language.suffixes
@@ -386,8 +385,6 @@ class PythonCleanEngineeringModel(CodeCleanEngineeringModel):  # id:cl-2x20nv
         documented = DocComment(ast.get_docstring(node) or "")
         oclass = PythonClass(name=node.name, sequential_order=class_order)
         oclass.line = node.lineno
-        header = self._lines[node.lineno - 1 : max(node.lineno, node.body[0].lineno - 1)]
-        oclass.identity = IdentityComment(header).identity
         documented.describe(oclass)
         oclass.stereotypes = list(dict.fromkeys(self._stereotypes_above(node) + documented.stereotypes))
         oclass.end_line = getattr(node, "end_lineno", None) or node.lineno

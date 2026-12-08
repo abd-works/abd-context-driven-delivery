@@ -233,7 +233,7 @@ class DddNodeTypes(PracticeNodeTypes):
     }
 
 
-class DddReading(HoldsProjectTestCode, PracticeReading):  # id:cl-wsawf5
+class DddReading(HoldsProjectTestCode, PracticeReading):
     """How DDD takes part in the graph: it reads, after the Clean Engineering practice it extends, the bounded contexts
     its folders mark, the aggregates its folders hold, a building block for each class Clean Engineering read from
     code, and the aggregates its domain model documents describe; and it checks its own graph rules with Clean

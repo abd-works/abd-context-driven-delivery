@@ -64,7 +64,7 @@ class Version:
         return VersionStanding.CURRENT
 
 
-class ProjectVersion:  # id:cl-2xmotn
+class ProjectVersion:
     """The version of the project whose ``pyproject.toml`` this is: the one reader and writer of its version line."""
 
     def __init__(self, pyproject: Path) -> None:

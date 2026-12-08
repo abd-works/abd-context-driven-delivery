@@ -70,7 +70,7 @@ class UxNodeTypes(PracticeNodeTypes):
     edge_order = {"screens": 1, "ands": 9}
 
 
-class UxReading(PracticeReading):  # id:cl-63opam
+class UxReading(PracticeReading):
     """How UX takes part in the graph: it reads each file a UX map is written in, after the practices its screens link
     to, adds the map's nodes to its graph, and links each screen and control to the stories, scenarios, and steps it
     serves and each screen to the domain classes its domain terms name. It checks its screen rules on those nodes."""

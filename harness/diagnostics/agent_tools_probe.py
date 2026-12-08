@@ -45,7 +45,7 @@ class ProbeCallTimedOut(TimeoutError):
         self.tool = tool
 
 
-class AgentToolsProbe:  # id:cl-30055v
+class AgentToolsProbe:
     """A probe of the workspace MCP tools one install deployed (space, harness, and tools): ping each, call the light
     ones with probe arguments, and call session and graph tools with ``cdd-diagnostic`` fixtures. Made for its
     Installer, the guidance slugs a tool needs as its ``guidance`` argument, and the MCP host it calls through; every

@@ -31,7 +31,7 @@ def unlink(text: str) -> str:
 CODE_LINK = "hedietLinkedDataV1"
 
 
-class StoryMapLinks:  # id:cl-9tipdq
+class StoryMapLinks:
     """Where each epic and story of a story map drawn in a folder links, written from that folder: the places the part
     carries from its node in the knowledge graph (*NodeLinks*), its ``story-map.md`` entry, a story's own file and the
     prototypes of the screens it is shown on. A part no node made, such as one of a map read from its file, carries

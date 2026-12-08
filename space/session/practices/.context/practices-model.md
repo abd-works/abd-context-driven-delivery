@@ -6,7 +6,7 @@ What each practice and fidelity has in a session, and the guidance selection a p
 - **Seam (terms):** PracticeSessionOutput, FidelitySessionOutput, WrittenFiles, ProposedRoots, SessionPractices, GuidanceSelection, FileListing, OutputRootRefused, LastFormatLeftOut
 - **Dependencies (one-way):** space/session/files, space/session/validation, harness/process, harness/guidance, harness/agent_tools, harness/installation, harness/mcp, harness/markdown, harness/design_canvas, harness/whiteboard
 
-## PracticeSessionOutput <!-- id:cl-syiwkg -->
+## PracticeSessionOutput
 
 What one practice has in one session: the session's one instance of the practice, whether it is on, and the folder it writes under.
 
@@ -48,7 +48,7 @@ What one practice has in one session: the session's one instance of the practice
 ---<<annotated with>>--> AgentToolSetAnnotation
 ---<<annotated with>>--> NoSessionLog
 
-## FidelitySessionOutput <!-- id:cl-tn3knm -->
+## FidelitySessionOutput
 
 Where one fidelity writes in one session: its output paths by format, the files it declares there, the format it last used, and its reports folder.
 
@@ -81,7 +81,7 @@ Where one fidelity writes in one session: its output paths by format, the files 
 ---<<raises>>--> LastFormatLeftOut
 ---<<holds>>--> WrittenFiles
 
-## GuidanceSelection <!-- id:cl-gz5r2k -->
+## GuidanceSelection
 
 The guidance one session shows in every pane: the stages chosen, the practices and patterns on, the fidelities selected under them, and the format groups chosen. The selection is made of the objects a person turns: each StageSelection, PracticeSessionOutput, FidelitySessionOutput, FormatGroup, RulesCollection and Rule changes itself through its own tool, and the selection only tells its Session it changed, which moves the Session's version, the one notice every pane follows.
 
@@ -108,7 +108,7 @@ The guidance one session shows in every pane: the stages chosen, the practices a
 ---<<annotated with>>--> Identity
 ---<<annotated with>>--> LanguageAdapter
 
-## StageSelection <!-- id:cl-sk8w3m -->
+## StageSelection
 
 One stage of the CDD approach in one session, such as Discovery or Specification, and whether it is chosen; choosing a stage shows the fidelities of every practice at that stage.
 
@@ -127,7 +127,7 @@ One stage of the CDD approach in one session, such as Discovery or Specification
 ---<<annotated with>>--> Identity
 ---<<annotated with>>--> LanguageAdapter
 
-## FormatGroup <!-- id:cl-fg2n7d -->
+## FormatGroup
 
 One group of formats the selected fidelities offer, such as Markdown or Drawio, and whether it is chosen; choosing a group chooses its formats on every selected fidelity that offers them.
 
@@ -148,7 +148,7 @@ One group of formats the selected fidelities offer, such as Markdown or Drawio, 
 ---<<annotated with>>--> Identity
 ---<<annotated with>>--> LanguageAdapter
 
-## WrittenFiles <!-- id:cl-gn2u15 -->
+## WrittenFiles
 
 The files one fidelity writes in a session (`session_output.written`): where it writes each format under its root, the files it declares there, whether any is there yet, and which the session's branch changed.
 
@@ -169,7 +169,7 @@ The files one fidelity writes in a session (`session_output.written`): where it 
 ---<<matches declared paths with>>--> DeclaredFile
 ---<<lists the declared files as>>--> FileEntry
 
-## LastFormatLeftOut : ValueError <!-- id:cl-u4e1i6 -->
+## LastFormatLeftOut : ValueError
 
 Every format chosen for a fidelity was left out, so it would write in no format.
 
@@ -179,7 +179,7 @@ Every format chosen for a fidelity was left out, so it would write in no format.
 + formats: list[str]
 ----
 
-## OutputRootRefused : ValueError <!-- id:cl-exriq4 -->
+## OutputRootRefused : ValueError
 
 A path was chosen as the root a practice or a fidelity writes under that names no folder of the project: an empty path, a file, or a folder outside the project.
 

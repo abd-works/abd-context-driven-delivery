@@ -42,7 +42,7 @@ DEFAULT_WIP_LIMIT = 3
 FORGE = "https://forge.abdworks.net/abd-context-driven-delivery"
 
 
-class ColumnNotFoundError(LookupError):  # id:cl-j7a8xl
+class ColumnNotFoundError(LookupError):
     """Raised when a caller names a column the board does not have. It names the column."""
 
     def __init__(self, column: str) -> None:
@@ -50,7 +50,7 @@ class ColumnNotFoundError(LookupError):  # id:cl-j7a8xl
         super().__init__(f"no column named {column!r} on the board")
 
 
-class NotAStageError(ValueError):  # id:cl-xiqgq6
+class NotAStageError(ValueError):
     """Raised when a caller names a column that is not a stage, such as the Backlog or Complete, where a stage is wanted:
     a ticket moved into it, or a WIP limit set on it. It names the column."""
 
@@ -59,7 +59,7 @@ class NotAStageError(ValueError):  # id:cl-xiqgq6
         super().__init__(f"{stage!r} is not a stage a ticket can be moved into")
 
 
-class FidelityNotFoundError(LookupError):  # id:cl-fo4qft
+class FidelityNotFoundError(LookupError):
     """Raised when a caller names a fidelity, such as stories-story-map, that a ticket or practice does not have. It
     names the fidelity and the ticket or practice searched, so a caller can say which request was refused."""
 
@@ -69,7 +69,7 @@ class FidelityNotFoundError(LookupError):  # id:cl-fo4qft
         super().__init__(f"no fidelity named {fidelity!r} on {within}")
 
 
-class TicketNotFoundError(LookupError):  # id:cl-66tbjs
+class TicketNotFoundError(LookupError):
     """Raised when a tool names a ticket the board does not show. It names the ticket."""
 
     def __init__(self, ticket: str) -> None:
@@ -77,7 +77,7 @@ class TicketNotFoundError(LookupError):  # id:cl-66tbjs
         super().__init__(f"no ticket named {ticket!r} on the board")
 
 
-class BacklogItemNotFoundError(LookupError):  # id:cl-y2tv5y
+class BacklogItemNotFoundError(LookupError):
     """Raised when a tool names a backlog item the board does not show. It names the item's title."""
 
     def __init__(self, backlog_item: str) -> None:
@@ -95,7 +95,7 @@ class FolderOutsideRepositoryError(ValueError):
         super().__init__(f"{folder!r} is not a folder of the repository {repository!r}; choose one inside it")
 
 
-class CardNotInColumnError(ValueError):  # id:cl-ifnjb7
+class CardNotInColumnError(ValueError):
     """Raised when a card is to be placed before or after another, and either is not a card of its own in the column.
     It names the card and the column."""
 
@@ -107,7 +107,7 @@ class CardNotInColumnError(ValueError):  # id:cl-ifnjb7
 
 @language_adapter(language="typescript")
 @agent_toolset
-class Board:  # id:cl-3pb444
+class Board:
     """Show every work session as a ticket on a kanban: Backlog, Discovery, Specification, Implementation, Hardening, and Complete."""
 
     # The board is read after every cdd call and every prompt, so its tools stay out of the session log.
@@ -335,7 +335,7 @@ class CardKinds:
 CARD_KINDS = CardKinds()
 
 
-class CardPlacement:  # id:cl-bvmzky
+class CardPlacement:
     """The cards one board places: a ticket for each session and an item for each idea in its Backlog, of the kinds
     the kanban package handed over (``CARD_KINDS``)."""
 
@@ -401,7 +401,7 @@ class CardPlacement:  # id:cl-bvmzky
         return CARD_KINDS.backlog_item_kind.from_ticket(ticket)
 
 
-class BoardFile:  # id:cl-n8tq5w
+class BoardFile:
     """What a repository's sessions share on its board, kept in ``.sessions/_board.json``: each stage's WIP limit, the
     order a person placed each column's cards in, and whether a report's Fix sends straight to the chat. Read once per
     board read. The board writes the limits and the order; whether a fix sends straight to the chat is space/session's
@@ -452,7 +452,7 @@ class BoardFile:  # id:cl-n8tq5w
         JsonFile(self._file).write(held)
 
 
-class BoardReads:  # id:cl-xrrdtr
+class BoardReads:
     """What one read of a board finds: its tickets, its backlog items, its worktrees, and the chats connected, each read
     once when first asked for. The board replaces it whole when it reads again."""
 
@@ -537,7 +537,7 @@ class BoardReads:  # id:cl-xrrdtr
 
 
 @identity("name")
-class Column:  # id:cl-vzkoch
+class Column:
     """*Column* is one place on the board: Backlog, a stage, or Complete."""
 
     def __init__(self, name: str, kind: str, board: Board) -> None:
@@ -585,7 +585,7 @@ class Column:  # id:cl-vzkoch
         return self
 
 
-class Backlog(Column):  # id:cl-tcwusg
+class Backlog(Column):
     """*Backlog* is the first column: the ideas a person has added to the backlog folder."""
 
     def __init__(self, board: Board) -> None:
@@ -597,7 +597,7 @@ class Backlog(Column):  # id:cl-tcwusg
         return list(self.cards)
 
 
-class Complete(Column):  # id:cl-dx2pfy
+class Complete(Column):
     """*Complete* is the last column: the tickets whose sessions are closed."""
 
     def __init__(self, board: Board) -> None:
@@ -613,7 +613,7 @@ class Complete(Column):  # id:cl-dx2pfy
 
 @language_adapter(language="typescript")
 @agent_toolset
-class Stage(Column):  # id:cl-e1ait1
+class Stage(Column):
     """Show one stage of the board, the tickets at work in it, and how many it takes before it is over its limit."""
 
     # It is a column made for one stage of the approach, which says its scope and the actions run on a fidelity in it.
@@ -714,7 +714,7 @@ class Stage(Column):  # id:cl-e1ait1
         return self
 
 
-class Card(ABC):  # id:cl-yrbcig
+class Card(ABC):
     """*Card* is anything on the board that a person moves: a ticket or a backlog item."""
 
     def __init__(self, board: Board) -> None:
@@ -763,7 +763,7 @@ class Card(ABC):  # id:cl-yrbcig
         return self
 
 
-class RequiredFidelity:  # id:cl-6x3r8q
+class RequiredFidelity:
     """A fidelity one of the board's stages requires, as a ticket's session holds it, with that stage."""
 
     def __init__(self, stage: Stage, fidelity: FidelityGuidance) -> None:
@@ -777,7 +777,7 @@ class RequiredFidelity:  # id:cl-6x3r8q
         return self.fidelity.session_output.is_enabled
 
 
-class Help:  # id:cl-gvvhp5
+class Help:
     """Help on a practice or one of its fidelities: the guidance itself, which sends its own overview, guidance, and
     rules, with the fidelity's stage and its page on the forge."""
 
@@ -829,7 +829,7 @@ class Help:  # id:cl-gvvhp5
         return fidelity is not None and catalogued.practice.fidelities.called(fidelity.name) in catalogued.fidelities
 
 
-class BoardFidelity:  # id:cl-vd9bcp
+class BoardFidelity:
     """A fidelity as a board tile names it: its label and the slash command of the skill the installer publishes for it,
     both answered by the catalog's view of its practice, so the page shows them and works out neither."""
 
@@ -962,7 +962,7 @@ class BoardPractice:
         return self._practice.editor
 
 
-class ColumnOverview:  # id:cl-v0b3kk
+class ColumnOverview:
     """A column as the overview sends it: its name and kind; a stage's scope, actions, and required fidelities by slug;
     and the open tickets in it by name. Backlog and Complete hold no open ticket and run no action."""
 
@@ -1011,7 +1011,7 @@ class ColumnOverview:  # id:cl-v0b3kk
         return [BacklogItemOverview(item) for item in self._column.items]
 
 
-class BacklogItemOverview:  # id:cl-eirlne
+class BacklogItemOverview:
     """A backlog item as the overview sends it: its title and its children's titles, without its idea's text, since the
     chat bar reads the overview every turn and the Backlog's text can run past an MCP answer's size limit."""
 

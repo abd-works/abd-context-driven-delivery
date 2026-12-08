@@ -205,7 +205,7 @@ class AggregateViewDiagram(ClassDiagramWriter):
         return AggregateViewPage
 
 
-class DrawIOBoundedContextMap(DrawnBoundedContextMap, DrawIOCleanEngineeringModel):  # id:cl-qc5b7a
+class DrawIOBoundedContextMap(DrawnBoundedContextMap, DrawIOCleanEngineeringModel):
     """The `drawio` format: the map as a Clean Engineering draw.io diagram. Its contexts and aggregates are drawn as
     its own modules, which it renders as itself; at model fidelity, its aggregate view (*AggregateViewDiagram*)."""
 

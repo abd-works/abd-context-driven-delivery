@@ -36,7 +36,7 @@ class BddFormats(PracticeFormats):
 
 
 @agent_toolset
-class Bdd(PracticeGuidance):  # id:cl-qfmhz4
+class Bdd(PracticeGuidance):
     """# Instructions"""
 
     # Its section of a sketch is the one its sketch format reads, held as that one lens.

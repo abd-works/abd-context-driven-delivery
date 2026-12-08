@@ -20,7 +20,7 @@ from harness.mcp.mcp_annotations import mcp
 _DEFAULT_TEMPLATE = Path(__file__).parent / "templates" / "sketch-template.md"
 
 @agent_toolset
-class Sketch(GuidanceAction):  # id:cl-cj77qs
+class Sketch(GuidanceAction):
     """Sketch a solution interactively before generating the formal artifact."""
 
     def __init__(self, agent_dir: str = "", session: WorkedSession | None = None, call: ToolCall | None = None) -> None:

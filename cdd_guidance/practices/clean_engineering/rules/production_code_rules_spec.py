@@ -177,11 +177,9 @@ with description("the Clean Engineering graph rules"):
             expect(failed).to(equal(["subtotal"]))
 
     with context("every rule that judges one node at a time"):
-        # formats-share-identity holds for every file a format writes, test code too, since a node's identity is not code
-        # quality.
-        with it("should judge production code only, except source-parses, which reports any file that does not parse, and formats-share-identity"):
+        with it("should judge production code only, except source-parses, which reports any file that does not parse"):
             own_check = [rule.slug for rule in RULES if type(rule).check not in (PracticeGraphRule.check, ProductionCodeRule.check)]
-            expect(sorted(own_check)).to(equal(["formats-share-identity", "source-parses"]))
+            expect(sorted(own_check)).to(equal(["source-parses"]))
 
     with context("on code that breaks every rule"):
         # Each rule's hits are read once per file: reading them runs every rule over the file again.

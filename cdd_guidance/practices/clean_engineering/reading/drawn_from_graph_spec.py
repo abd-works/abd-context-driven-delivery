@@ -1,7 +1,8 @@
 """A class model drawing read back from the knowledge graph: a drawio or whiteboard drawn beside a model document is a
 model the graph's Clean Engineering reading keeps, read once and again only once written since, so a render of it back
 to markdown or code takes that model and never parses the drawing. Each class it draws carries the place of the node
-that carries the identity it was drawn with, whatever the drawing names it."""
+written at the card of the same path in the document beside it; a class renamed on the drawing alone is at no path the
+document holds, so it carries none."""
 
 from pathlib import Path
 
@@ -20,24 +21,24 @@ _DRAWING = ".context/shop-model.drawio"
 _SHOP_MODEL = (
     "# sales\n"
     "\n"
-    "## Order <!-- id:cl-0rder1 -->\n"
+    "## Order\n"
     "\n"
     "------\n"
     "+ number: str\n"
     "----\n"
     "+ add_line(product: str): None\n"
     "\n"
-    "## OrderLine <!-- id:cl-11ne01 -->\n"
+    "## OrderLine\n"
     "\n"
     "------\n"
     "+ quantity: int\n"
 )
-_INVOICE = "\n## Invoice <!-- id:cl-1nv0ce -->\n\n------\n+ amount: int\n"
+_INVOICE = "\n## Invoice\n\n------\n+ amount: int\n"
 
 
 def _drawing_of(document: str) -> str:
     """The class diagram drawn from document, with Order renamed Purchase on the drawing alone."""
-    return DrawIOCleanEngineeringModel().render(MarkdownCleanEngineeringModel().parse(document.replace("## Order <!--", "## Purchase <!--")))
+    return DrawIOCleanEngineeringModel().render(MarkdownCleanEngineeringModel().parse(document.replace("## Order\n", "## Purchase\n")))
 
 
 def _names(model) -> list:
@@ -65,8 +66,11 @@ with description("a class model drawing the knowledge graph read") as self:
         with it("should draw the classes the drawing draws"):
             expect(_names(self.drawn)).to(equal(["Purchase", "OrderLine"]))
 
-        with it("should place each class at the heading of the node carrying its identity, whatever the drawing names it"):
-            expect(self.drawn.every_class()[0].node_place.anchor).to(equal("order"))
+        with it("should place each class at the heading of the card at its path in the document beside it"):
+            expect(self.drawn.every_class()[1].node_place.anchor).to(equal("orderline"))
+
+        with it("should give a class renamed on the drawing alone no place"):
+            expect(self.drawn.every_class()[0].node_place).to(equal(None))
 
         with context("handed to a render's worker process"):
             with before.all:

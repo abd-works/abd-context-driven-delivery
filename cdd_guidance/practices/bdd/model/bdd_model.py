@@ -29,7 +29,7 @@ class SpecBodiesNotKept(ContentNotHeld):
         self.tests = tests
 
 
-class BddModel(ModelNode, FormatAdapter):  # id:cl-p7kh8u
+class BddModel(ModelNode, FormatAdapter):
     _semantic_type_name = "Spec"
     graph_facts = (
         "patches_infrastructure",

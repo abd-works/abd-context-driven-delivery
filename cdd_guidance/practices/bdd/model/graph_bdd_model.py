@@ -38,7 +38,7 @@ CallPath = tuple[Member, ...]
 _MODEL_DOCUMENT_SUFFIX = ".md"
 
 
-class GraphBddModel(BddModel):  # id:cl-0h2zae
+class GraphBddModel(BddModel):
     """Reads a saved graph (`SavedGraph.from_graph`, `graph.save_json`) into descriptions whose observations carry their realization."""
 
     def parse(self, text: str, file: str = "") -> "GraphBddModel":

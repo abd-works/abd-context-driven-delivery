@@ -13,7 +13,7 @@ LOG_SIZE_LIMIT_BYTES = 4 * 1024 * 1024
 _PREVIOUS_SUFFIX = ".1"
 
 
-class CappedLogFile:  # id:cl-p5ly7m
+class CappedLogFile:
     """A log file that, once it reaches its size, moves its lines to the previous file beside it (``server.log.1``),
     replacing an older one, so the next line starts a new file. The log and its previous file together never take much
     more than twice its size, and the latest lines are always in the log itself."""

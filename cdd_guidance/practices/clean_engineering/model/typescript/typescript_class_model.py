@@ -83,7 +83,7 @@ class TypeScriptModule(CodeModule):
     class_type = TypeScriptClass
 
 
-class TypeScriptCleanEngineeringModel(BraceCleanEngineeringModel):  # id:cl-gl3mkf
+class TypeScriptCleanEngineeringModel(BraceCleanEngineeringModel):
     language = TYPESCRIPT
     module_type = TypeScriptModule
     suffixes = language.suffixes

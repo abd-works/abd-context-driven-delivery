@@ -55,7 +55,7 @@ class Written:
         return self.held if self.held is not None else adapter.parse(self.previous)
 
 
-class FormatAdapter:  # id:cl-bsv5wh
+class FormatAdapter:
     """One format's adapter, the one contract every format of every practice meets: it reads text into the practice's
     object model (``parse``), opens a file (``read_file``), renders a model back in its format (``render``), and may
     write a render onto a file already there (``reshape``). Each practice's domain root extends it, so a format that
@@ -140,7 +140,7 @@ UNLINKED_PARTS = "Drawn without links: {parts}. No node of the knowledge graph i
 """What a render drawn from the knowledge graph says of the parts it drew without a link: none of its nodes is at their place."""
 
 
-class Rendered:  # id:cl-fz1riv
+class Rendered:
     """What a format's adapter and a fidelity answer for a render: the content in the format written. It writes itself
     as the two fields a render has always answered, ``format`` and ``content``. A render that placed the cells of the
     drawing it is saved onto itself says so (``layout_kept``); only a render drawn in the server does, so it is not
@@ -251,7 +251,7 @@ class Reshaped:
         return [*self.kept, *([f"{self.set_apart} line(s) set apart"] if self.set_apart else [])]
 
 
-class ExistingText:  # id:cl-uypnhl
+class ExistingText:
     """The text a file holds before a render is written onto it: the check that the text to save loses none of its
     lines, written once for every reshaper, and the lines only it holds set apart below a rendered shape that cannot
     place them."""
@@ -278,7 +278,7 @@ class ExistingText:  # id:cl-uypnhl
         return Reshaped("\n".join([*rendered.splitlines(), "", heading, *apart]) + "\n", [], [], set_apart=len(apart))
 
 
-class OutlinedMember:  # id:cl-wx5glu
+class OutlinedMember:
     """One member of a file a reshaper outlines, such as a class, an operation, a describe block, or a component's
     hook: its name, where the comments above it start (``lead``), where its own lines start and end, and its indent.
     Each reshaper reads its own language into it; the record and the marker are what they share."""
@@ -324,7 +324,7 @@ class SourceFormatNotSet(ValueError):
 
 
 @dataclass(frozen=True)
-class RenderRequest:  # id:cl-w44f2x
+class RenderRequest:
     """One render: the format to write, the content to render and the format it is in, the target file as it is now,
     the folder the files it links to are in, and the fidelity the render works at. The formats are made once, when the
     request is. Practices are shared between the calls of a session, so the request, not the practice, carries what one
@@ -391,7 +391,7 @@ class RenderRequest:  # id:cl-w44f2x
         return replace(self, previous=self.previous or content)
 
 
-class PracticeFormats:  # id:cl-2a8ng6
+class PracticeFormats:
     """The formats one practice reads and writes, each through the adapter the practice was made with. It makes each
     adapter once and keeps it, picks the format that reads a file, and turns a RenderRequest into output. A practice
     with no adapters of its own has the Clean Engineering companion of the fidelity a render works at render for it.

@@ -87,7 +87,7 @@ class JavaScriptModule(CodeModule):
     class_type = JavaScriptClass
 
 
-class JavaScriptCleanEngineeringModel(BraceCleanEngineeringModel):  # id:cl-5ipqwj
+class JavaScriptCleanEngineeringModel(BraceCleanEngineeringModel):
     language = JAVASCRIPT
     module_type = JavaScriptModule
     suffixes = language.suffixes

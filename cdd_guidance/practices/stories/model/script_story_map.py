@@ -32,7 +32,7 @@ class ScriptStory(BraceStory):
     """A story read from a script-language story file; a screen spec gives one for each ``test.describe``."""
 
 
-class ScriptStoryMap(BraceStoryMap):  # id:cl-wzrsou
+class ScriptStoryMap(BraceStoryMap):
     """A story tree in TypeScript or JavaScript. It keeps the step library folder, where ``story-test`` sits and
     where story files import it from, which a pattern may name; with none named it is the tests root."""
 

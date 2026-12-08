@@ -34,7 +34,7 @@ _OUTPUT_PATTERN_MARKS = {"*", "{"}
 @identity("session_file", "name")
 @language_adapter(language="typescript")
 @agent_toolset
-class PracticeSessionOutput:  # id:cl-syiwkg
+class PracticeSessionOutput:
     """What one practice has in one session: the session's own instance of the practice, which the session's graph
     holds too, whether it is on, the folder it writes under, and the files each of its fidelities declares."""
 
@@ -269,7 +269,7 @@ class PracticeSessionOutput:  # id:cl-syiwkg
         return self
 
 
-class OutputRootRefused(ValueError):  # id:cl-exriq4
+class OutputRootRefused(ValueError):
     """A path was chosen as the root a practice or a fidelity writes under that names no folder of the project: an empty
     path, a file, or a folder outside the project. Kept as a root, the agent would be told to write its files there."""
 
@@ -287,7 +287,7 @@ class FormatNotOfferedError(ValueError):
         self.format = format
 
 
-class LastFormatLeftOut(ValueError):  # id:cl-u4e1i6
+class LastFormatLeftOut(ValueError):
     """Every format chosen for a fidelity was left out: the fidelity would write in no format, and generate would still
     hand over its rules with nothing to write them in."""
 
@@ -312,7 +312,7 @@ class FidelityNotInPractice(LookupError):
 @identity("session_file", "practice_name", "name")
 @language_adapter(language="typescript")
 @agent_toolset
-class FidelitySessionOutput:  # id:cl-tn3knm
+class FidelitySessionOutput:
     """What one fidelity of a practice has in one session: where it writes each format, the files it declares there,
     the formats chosen for it, and the folder its validation reports go in. It reads and saves its own part of
     session.json, which its practice keeps under the fidelity's name."""
@@ -516,7 +516,7 @@ class FidelitySessionOutput:  # id:cl-tn3knm
         return self.kept_roots or [self._practice.output_root]
 
 
-class WrittenFiles:  # id:cl-gn2u15
+class WrittenFiles:
     """The files one fidelity writes in a session: where it writes each format under its root, the files it declares
     there, whether any is there yet, and which the session's branch changed, so a page can show only those."""
 

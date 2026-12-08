@@ -61,7 +61,7 @@ if TYPE_CHECKING:
     from harness.hooks.hook_server import HookPayload
 
 
-class SketchLens:  # id:cl-qaxhgz
+class SketchLens:
     """The section of a sketch that one practice writes, opened by the headings the practice declares, such as
     ``stories:``. Each practice holds its own (``PracticeGuidance.sketch_lens``), so a reader of a sketch asks the
     practice for it rather than naming the practice."""
@@ -75,7 +75,7 @@ class SketchLens:  # id:cl-qaxhgz
 
 
 @agent_toolset
-class Guidance:  # id:cl-ok669n
+class Guidance:
     default_format: str = ""
     name: str | None = None
     domain_slug: str | None = None
@@ -242,7 +242,7 @@ class Guidance:  # id:cl-ok669n
 
 @hosted_only
 @toolset_collection
-class GuidanceCollection(MarkdownCollection["Guidance", "FidelityGuidance"], Guidance):  # id:cl-s5bs7j
+class GuidanceCollection(MarkdownCollection["Guidance", "FidelityGuidance"], Guidance):
     def __init__(self, entries: dict[str, Guidance] | None = None, parent: Guidance | None = None) -> None:
         MarkdownCollection.__init__(self, entries, parent=parent)
         Guidance.__init__(self)
@@ -291,7 +291,7 @@ def _document_scope_of(practice_class: type | None) -> MarkdownScope | None:
 
 @hosted_only
 @identity("key")
-class PracticeGuidance(Guidance):  # id:cl-ic7lph
+class PracticeGuidance(Guidance):
     """One practice: its identity, its words (its document, guidance, rules, and examples), its fidelities, and the set
     of practices it works with. It holds three parts, each made once: its formats (``formats``), which read and write
     its artifacts and render between them; its part in the knowledge graph (``reading``); and its schema (``schema``)."""
@@ -719,7 +719,7 @@ class PracticeGuidance(Guidance):  # id:cl-ic7lph
 @hosted_only
 @identity("slug")
 @agent_toolset
-class FidelityGuidance(Guidance):  # id:cl-cbe3kl
+class FidelityGuidance(Guidance):
     session_output: FidelityOutput = NO_SESSION_OUTPUT
     """What this fidelity has in the session its practice works in (a FidelitySessionOutput): where it writes each
     format, the files it declares there, and its reports folder; none until a session works on its practice."""

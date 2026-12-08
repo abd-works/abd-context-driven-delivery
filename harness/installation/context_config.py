@@ -21,7 +21,7 @@ class MalformedContextConfigError(JsonFileUnreadable):
         return f"{path} is not a readable JSON object ({cause}); repair it before CDD changes it"
 
 
-class GuidelinesNotAList(MalformedContextConfigError):  # id:cl-9s9sdx
+class GuidelinesNotAList(MalformedContextConfigError):
     """Raised when ``.context/config.json`` names its ``guidelines`` as anything but a list, such as the object of
     ``enabled`` and ``disabled`` marks an earlier CDD wrote, or one name. The project's list names exactly the
     guidelines it uses, and no mark turns one off, so a value of another shape cannot say which it uses: CDD stops
@@ -34,7 +34,7 @@ class GuidelinesNotAList(MalformedContextConfigError):  # id:cl-9s9sdx
         )
 
 
-class ContextConfig:  # id:cl-3i5aos
+class ContextConfig:
     """One project's ``.context/config.json``: the guidelines it uses, and the folder each practice writes in. Names are matched without regard to case or to ``-`` against ``_``, so
     ``mern-domain-driven`` and ``mern_domain_driven`` name one guideline."""
 

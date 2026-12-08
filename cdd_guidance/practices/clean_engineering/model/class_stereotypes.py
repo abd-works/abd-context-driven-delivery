@@ -70,7 +70,7 @@ def marked_intent(stereotypes: List[str], intent: str) -> str:
     return f"{marks} {intent}".strip() if marks else intent
 
 
-class DocComment:  # id:cl-4s0472
+class DocComment:
     """<<Value Object>> A class's doc comment as written: the module path its `Module:` line names, the stereotypes its
     first line marks, the intent the rest of it says, and the dependencies it lists last, each a `---<<label>>-->
     Target` line with its details under it. Code has no other place for where a class is kept apart from its file, or
@@ -121,7 +121,7 @@ class DocComment:  # id:cl-4s0472
 
 
 @dataclass
-class ClassHead:  # id:cl-7j9a49
+class ClassHead:
     """What sits above a class declaration in brace-language source: its doc comment and the stereotypes its decorators
     and comment lines carry. A blank line, or any other code, ends the head."""
 

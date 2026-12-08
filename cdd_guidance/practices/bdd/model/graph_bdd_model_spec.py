@@ -20,7 +20,7 @@ from cdd_guidance.practices.bdd.bdd import Bdd  # noqa: E402
 
 # The code's class and the model's card for it carry one identity, the only way the card describes the class.
 _CART = """\
-export class Cart {  // id:cl-c4rt01
+export class Cart {
   add(item: string): void {}
 }
 """

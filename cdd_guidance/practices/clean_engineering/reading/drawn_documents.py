@@ -55,8 +55,8 @@ class DrawingsRead:
     """The model each drawing beside a document the reading reads holds, by the drawing's path from the reading's root,
     read in the practice's format of the drawing. A render of the drawing draws that model rather than reading the
     drawing again. A drawing is read the first time it is asked for, since a refresh read in a worker process, or a graph
-    read back from a saved file, read none here, and again once it was written since (*DocumentsRead*). Each part of the
-    model carries the identity it was drawn with, by which the reading links it to its node."""
+    read back from a saved file, read none here, and again once it was written since (*DocumentsRead*). Each class of the
+    model is linked to its node by its path (``classes_by_path``)."""
 
     def __init__(self, root: Path, formats: PracticeFormats, kept: Callable[[Path], bool]) -> None:
         self.root = root

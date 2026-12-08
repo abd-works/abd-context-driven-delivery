@@ -19,7 +19,7 @@ if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.model.operation import Operation
 
 
-class OperationShape(TypedDict):  # id:cl-x0zcca
+class OperationShape(TypedDict):
     """<<Value Object>> What a class read from code saves of each of its operations: its name, whether it reads or
     sets a property, whether its language's keyword makes it private, and the operations it calls. A getter is a
     property node in the graph, so a class's own shapes are where a rule finds its getters among its operations."""
@@ -44,7 +44,7 @@ CONSTRUCTOR_NAMES = frozenset({"__init__", "constructor"})
 _BUILDING_NAMES = CONSTRUCTOR_NAMES | {"__new__"}
 
 
-class BodyFingerprint:  # id:cl-r1fb6n
+class BodyFingerprint:
     """<<Value Object>> The hash two operations share when their whitespace-collapsed text is the same, which the
     duplication rule compares."""
 
@@ -63,7 +63,7 @@ class BodyFingerprint:  # id:cl-r1fb6n
         return hashlib.sha256(self._normalized.encode()).hexdigest()[:_FINGERPRINT_DIGITS]
 
 
-class ClassSourceFacts:  # id:cl-3j3vxy
+class ClassSourceFacts:
     """The facts a class's source gives: the lines of its file it spans, the shape of its members, what its
     constructor builds, the fields it holds, and what the comments and bullets of those lines say. Its class makes it
     once and keeps it (``oclass.source_facts``)."""
@@ -135,7 +135,7 @@ class ClassSourceFacts:  # id:cl-3j3vxy
         return [(number, lines[number - first]) for number in range(start, end + 1) if 0 <= number - first < len(lines)]
 
 
-class CodeClassSourceFacts(ClassSourceFacts):  # id:cl-pacfo2
+class CodeClassSourceFacts(ClassSourceFacts):
     """The facts the source of a class read from code gives, beyond a card's bullets: the measures of its code, which it
     keeps in the fields only a class read from code declares. A class read from a markdown model document has none of
     them, so no rule that measures code ever measures one. Only a class read from code makes one."""
@@ -164,7 +164,7 @@ class CodeClassSourceFacts(ClassSourceFacts):  # id:cl-pacfo2
         }
 
 
-class OperationSourceFacts:  # id:cl-gp5ri0
+class OperationSourceFacts:
     """What an operation's source says, as its parser reads it: the statements of its body and their fingerprint, the
     lines of its file it spans, and the facts those lines give beyond what the parser measured: how it mixes I/O and
     domain work, how it raises, whether it records what it changes, and what its comments and bullets say. Its

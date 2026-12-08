@@ -32,10 +32,8 @@ _SHOP_MODEL = (
     "+ record(entry: str): str\n"
 )
 
-# The same model, its card carrying the identity the ledger's code carries on its declaration, which joins the two.
-_LEDGER_IDENTITY = "cl-1edger"
-_SHOP_MODEL_IDENTIFIED = _SHOP_MODEL.replace("## Ledger <<Entity>>", f"## Ledger <<Entity>> <!-- id:{_LEDGER_IDENTITY} -->")
-_LEDGER_CODE_IDENTIFIED = f"class Ledger:  # id:{_LEDGER_IDENTITY}\n    def record(self, entry: str) -> str:\n        return entry\n"
+# The ledger's code in the folder the model describes: the class at the card's path, shop/ledger, which joins the two.
+_LEDGER_CODE = "class Ledger:\n    def record(self, entry: str) -> str:\n        return entry\n"
 
 # A DDD domain model of the shop folder, which DDD reads in its own format and Clean Engineering leaves to it.
 _SHOP_DOMAIN_MODEL = (
@@ -411,24 +409,25 @@ with description("Clean Engineering reading the classes its model documents desc
         with it("should mark the class as one a model document describes, not one code declares"):
             expect(self.ledger and self.ledger.get_fact(DESCRIBED_FACT)).to(be_true)
 
-    with context("with code that declares a class of the card's name, neither carrying an identity"):
+    with context("with code that declares a class of the card's name in a folder its own model document describes"):
         with before.all:
             self.fixture = practice_from_files(
                 {
                     "shop/.context/shop-model.md": _SHOP_MODEL,
-                    "shop/ledger.py": "class Ledger:\n    def record(self, entry: str) -> str:\n        return entry\n",
+                    "shop/old/.context/old-model.md": "# old\n\n## Journal <<Entity>>\n",
+                    "shop/old/ledger.py": _LEDGER_CODE,
                 }
             )
 
-        with it("should keep the document's class a node of its own, since a name alone never joins a card to code"):
-            expect(sorted(node.source.file for node in _classes(self.fixture))).to(equal(["shop/.context/shop-model.md", "shop/ledger.py"]))
+        with it("should keep the document's class a node of its own, since the code's class is at another path"):
+            expect(sorted(node.source.file for node in _classes(self.fixture) if node.name == "Ledger")).to(equal(["shop/.context/shop-model.md", "shop/old/ledger.py"]))
 
-    with context("with code that carries the identity the model document's card carries"):
+    with context("with code that declares the class at the model document's card's path"):
         with before.all:
             self.fixture = practice_from_files(
                 {
-                    "shop/.context/shop-model.md": _SHOP_MODEL_IDENTIFIED + "+ close(): None\n",
-                    "shop/ledger.py": _LEDGER_CODE_IDENTIFIED,
+                    "shop/.context/shop-model.md": _SHOP_MODEL + "+ close(): None\n",
+                    "shop/ledger.py": _LEDGER_CODE,
                 }
             )
             self.ledger = next(iter(_classes(self.fixture)), None)
@@ -464,12 +463,12 @@ with description("Clean Engineering reading the classes its model documents desc
 
     # Hardening regression run (graph_incremental_heavy_spec): a refresh of another file of the folder read the document
     # again and gave each member only the document writes its own file as a second place, which a fresh build never does.
-    with context("with code that carries the identity the model document's card carries, refreshed with another file of its folder"):
+    with context("with code that declares the class at the model document's card's path, refreshed with another file of its folder"):
         with before.all:
             self.fixture = practice_from_files(
                 {
-                    "shop/.context/shop-model.md": _SHOP_MODEL_IDENTIFIED + "+ close(): None\n",
-                    "shop/ledger.py": _LEDGER_CODE_IDENTIFIED,
+                    "shop/.context/shop-model.md": _SHOP_MODEL + "+ close(): None\n",
+                    "shop/ledger.py": _LEDGER_CODE,
                     "shop/till.py": "class Till:\n    pass\n",
                 }
             )
@@ -481,12 +480,12 @@ with description("Clean Engineering reading the classes its model documents desc
 
     # Hardening regression run (graph_incremental_heavy_spec): a document that no longer describes a class left the
     # class its code declares holding the document's place and stereotypes until a full load.
-    with context("with code that carries the identity the model document's card carries, whose document is changed to describe another class"):
+    with context("with code that declares the class at the model document's card's path, whose document is changed to describe another class"):
         with before.all:
             self.fixture = practice_from_files(
                 {
-                    "shop/.context/shop-model.md": _SHOP_MODEL_IDENTIFIED,
-                    "shop/ledger.py": _LEDGER_CODE_IDENTIFIED,
+                    "shop/.context/shop-model.md": _SHOP_MODEL,
+                    "shop/ledger.py": _LEDGER_CODE,
                 }
             )
             document = self.fixture.root / "shop/.context/shop-model.md"
@@ -500,7 +499,7 @@ with description("Clean Engineering reading the classes its model documents desc
         with it("should keep none of the document's stereotypes on it"):
             expect(self.ledger.get_fact("stereotypes") or []).to(equal([]))
 
-    with context("with code that declares the class in two files of the module the document describes, carrying no identity"):
+    with context("with code that declares the class in two files of the module the document describes"):
         with before.all:
             self.fixture = practice_from_files(
                 {
@@ -510,7 +509,7 @@ with description("Clean Engineering reading the classes its model documents desc
                 }
             )
 
-        with it("should keep the document's class a node of its own, since a name alone never joins a card to code"):
+        with it("should keep the document's class a node of its own, since two classes at one path name neither"):
             expect(sorted(node.source.file for node in _classes(self.fixture))).to(
                 equal(["shop/.context/shop-model.md", "shop/ledger.py", "shop/old/ledger.py"])
             )
@@ -519,8 +518,8 @@ with description("Clean Engineering reading the classes its model documents desc
         with before.all:
             self.fixture = practice_from_files(
                 {
-                    "shop/.context/shop-model.md": _SHOP_MODEL_IDENTIFIED,
-                    "shop/ledger_fixture.py": _LEDGER_CODE_IDENTIFIED,
+                    "shop/.context/shop-model.md": _SHOP_MODEL,
+                    "shop/ledger_fixture.py": _LEDGER_CODE,
                 }
             )
 
@@ -536,7 +535,7 @@ with description("Clean Engineering reading the classes its model documents desc
                 }
             )
 
-        with it("should keep the two classes apart, since the card carries no identity the code carries"):
+        with it("should keep the two classes apart, since the card is at another path than the code's class"):
             expect(sorted(node.source.file for node in _classes(self.fixture))).to(equal(["shop/ledger.py", "till/.context/till-model.md"]))
 
     with context("with a folder whose only file is a DDD domain model"):

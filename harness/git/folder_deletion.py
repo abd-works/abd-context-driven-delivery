@@ -13,7 +13,7 @@ from pathlib import Path
 logger = logging.getLogger(__name__)
 
 
-class FolderDeletion:  # id:cl-krq7n8
+class FolderDeletion:
     """The deletion of one folder a checkout or git left behind: a removed worktree's folder, a leftover folder beside the
     main clone, or git's record of a worktree whose folder is gone. Windows refuses to delete a read-only file, a file
     another account owns, and a path past 260 characters, so each is cleared before the folder is given up on: read-only

@@ -71,7 +71,7 @@ class PidFileUnreadable(Exception):
         self.path = path
 
 
-class OutsideJobLauncher:  # id:cl-l4unch
+class OutsideJobLauncher:
     """The per-user CDD launcher. A start is first made here, with no console window, breaking away from the Windows job
     the starter is in. Where the job refuses, as a chat's can, which ends its children with the chat, the start writes
     a request into the launcher's folder, runs the launcher's scheduled task, and waits up to
@@ -226,7 +226,7 @@ class ProcessStart(NamedTuple):
     log_path: Path
 
 
-class LaunchedProcess:  # id:cl-p1df1e
+class LaunchedProcess:
     """One process CDD keeps under a name, such as a lane's cdd server, started through the launcher and named in its
     own pid file by its id and the time it started, since the system gives an ended process's id to a later one. A
     stop ends only the process named there, so nothing CDD did not start is ever stopped, whatever holds the port it

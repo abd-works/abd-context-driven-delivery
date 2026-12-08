@@ -6,7 +6,7 @@
 - **Seam (terms):** Bdd, BddGraphReading
 - **Dependencies (one-way):** harness/annotations, harness/agent_tools, harness/guidance, harness/graph, cdd_guidance/practices/sketch_document, cdd_guidance/practices/clean_engineering
 
-## Bdd : PracticeGuidance <!-- id:cl-qfmhz4 -->
+## Bdd : PracticeGuidance
 
 The BDD practice: behavior, realization, and development.
 
@@ -19,7 +19,7 @@ The BDD practice: behavior, realization, and development.
 ---<<registers with>>--> BddModel
 ---<<registers with>>--> BehaviorNode
 
-## BddGraphReading : PracticeReading <!-- id:cl-3if8mu -->
+## BddGraphReading : PracticeReading
 
 BDD's describe trees, read after Clean Engineering's code and linked to the Clean Engineering members each observation drives.
 

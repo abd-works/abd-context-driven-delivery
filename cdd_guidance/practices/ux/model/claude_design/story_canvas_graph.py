@@ -40,7 +40,7 @@ class ScopeLinkReachesNothing(LookupError):
     tell which part of the story map to draw."""
 
 
-class StoryCanvasGraph:  # id:cl-vhirbj
+class StoryCanvasGraph:
     """The Stories nodes of graph as a design canvas draws them. ``drawn_on(canvas)`` gives the canvas, a story map of
     the canvas's own format, the graph's epics, sub-epics, stories, backgrounds, scenarios, steps and outline rows, each
     from its node's name and saved facts (the scenarios, backgrounds, steps and rows made by *GraphStoryParts*, in the

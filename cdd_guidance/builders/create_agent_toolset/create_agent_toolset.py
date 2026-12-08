@@ -8,5 +8,5 @@ from cdd_guidance.builders.builder import Builder
 
 
 @agent_toolset
-class CreateAgentToolset(Builder):  # id:cl-33poqf
+class CreateAgentToolset(Builder):
     """Scaffold a new agent toolset: an @agent_toolset class with @agent_tool and @agent_instructions operations."""

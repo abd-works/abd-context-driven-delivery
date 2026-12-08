@@ -45,7 +45,7 @@ class LoopNotFoundError(LookupError):
         self.highest_marked = highest_marked
 
 
-class HookLog:  # id:cl-r6vvxi
+class HookLog:
     """A log a hook appends to while a session is open, such as ``dispatch.debug`` or the prompt log, in the ``logs``
     folder of the session's work folder: the one place that writes such a log, so its entries are appended one way."""
 
@@ -65,7 +65,7 @@ class HookLog:  # id:cl-r6vvxi
         self.append(f"{LogTimestamp.now()} {line}")
 
 
-class LogLine:  # id:cl-uc0qdq
+class LogLine:
     """*LogLine* is one line of a session log: when it was written, its verb, and what the verb acted on (its subject,
     such as a tool's name, a note, a loop's number or a stage; the paths it worked on; the practices, fidelities and
     formats it names; a detail, such as a validate's findings; the rules a hook gave the agent since the last line; and
@@ -199,7 +199,7 @@ class InjectedRules:
             self._path.unlink(missing_ok=True)
 
 
-class SessionLog:  # id:cl-k7b5o5
+class SessionLog:
     """The log of one session: ``session.log``, one timestamped line per action, tool call, note, and loop marker, each
     ending with a pointer to the chat that caused it, and ``session.err``, the full trace of each failure a log line
     points at. A session without a folder has a log that writes nothing. A session is one object for every call made
@@ -371,7 +371,7 @@ class SessionLog:  # id:cl-k7b5o5
         return f"{guide}\n\nLog file: {self.path or LOG_FILE}. Errors: {self.error_path or ERROR_FILE}."
 
 
-class ChatLog:  # id:cl-rwj0a2
+class ChatLog:
     """The lines one chat writes in a session's log: each action, tool call, note, failure, and loop marker of a call
     from that chat, each ending with its pointer, so ``session.read_loop`` can put that chat's words back under the
     line. One session serves calls from many chats at once, so the chat is held here, by what one call writes, and

@@ -32,9 +32,9 @@ with description("a model document rendered from code whose operation calls clas
 # Code in three modules: the cart calls the ledger, whose card the billing model document writes with the ledger's
 # identity, and the audit, which no model document describes.
 _ACROSS = {
-    "billing/ledger.py": "class Ledger:  # id:cl-ledgr1\n    def record(self, entry: str) -> str:\n        return entry\n",
+    "billing/ledger.py": "class Ledger:\n    def record(self, entry: str) -> str:\n        return entry\n",
     "billing/.context/billing-model.md": (
-        "# Billing model\n\n## billing\n\n### **Ledger** <!-- id:cl-ledgr1 -->\n\n------\n+ record(entry: str): str\n"
+        "# Billing model\n\n## billing\n\n### **Ledger**\n\n------\n+ record(entry: str): str\n"
     ),
     "audit/audit.py": "class Audit:\n    def note(self, entry: str) -> None:\n        return None\n",
     "shop/cart.py": (
@@ -58,7 +58,7 @@ with description("a model document rendered from code whose operation calls a cl
         fidelity = CleanEngineering(fidelity="model").fidelities.current
         self.rendered = RenderRequest(Format("markdown"), "", Format("python"), folder=str(fixture.root / "shop"), fidelity=fidelity, drawn=drawn).render()
 
-    with it("should write the call as a link to the heading of that class's card in the other document, found by the class's identity"):
+    with it("should write the call as a link to the heading of that class's card in the other document, found by the class's path"):
         expect(self.text).to(contain("\t-> [Ledger](../billing/.context/billing-model.md#ledger).record\n"))
 
     with it("should write a call on a class no model document describes in the code's words"):

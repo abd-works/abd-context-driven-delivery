@@ -36,7 +36,7 @@ class SessionNameRequiredError(ValueError):
         )
 
 
-class UnknownSessionError(LookupError):  # id:cl-dmz5om
+class UnknownSessionError(LookupError):
     """Raised when a chat switches to a name no session has and did not ask for it to be made, such as a misspelt name:
     it names the name asked for and the sessions there are, and nothing is made or opened."""
 
@@ -54,7 +54,7 @@ class UnknownSessionError(LookupError):  # id:cl-dmz5om
 SessionOpenedListener = Callable[[Session, str], str]
 
 
-class OpenSessions:  # id:cl-68o51s
+class OpenSessions:
     """*OpenSessions* are which session each chat has open in one checkout, kept by the cdd server under ``~/.cdd``
     (*WorkState*), never in the checkout: the chat a call comes from keeps its own, and a call naming no chat keeps one
     for the checkout folder. ``main`` is open when no other is, and a chat in a ticket's own worktree always works on
@@ -158,7 +158,7 @@ class OpenSessions:  # id:cl-68o51s
         return cleaned
 
 
-class SwitchedSession:  # id:cl-vcui3y
+class SwitchedSession:
     """*SwitchedSession* is one switch of a chat to a session: the session opened, what the modules listening for an
     opening told the chat (``OpenSessions.on_session_opened``), and what the chat must know before it works there: the
     ticket whose own worktree it works in when it asked for another, the session's own worktree when the chat works

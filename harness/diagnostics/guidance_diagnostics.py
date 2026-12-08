@@ -10,7 +10,7 @@ from harness.mcp.mcp_annotations import long_call, mcp
 
 
 @agent_toolset
-class GuidanceDiagnostics(CallDiagnostics):  # id:cl-knkj6p
+class GuidanceDiagnostics(CallDiagnostics):
     """Probe installed guidance instructions and guidance-action MCP operations. Made for one call, so it probes the
     install of the project that call names."""
 

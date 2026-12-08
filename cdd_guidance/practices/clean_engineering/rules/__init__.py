@@ -1,6 +1,5 @@
 """Clean Engineering graph rules — schema slugs with executable checks."""
 
-from cdd_guidance.practices.clean_engineering.rules.formats_share_identity import CleanEngineeringFormatsShareIdentity
 from cdd_guidance.practices.clean_engineering.rules.class_rules import KeepClassesSingleResponsibility
 from cdd_guidance.practices.clean_engineering.rules.depend_toward_stability import DependTowardStability
 from cdd_guidance.practices.clean_engineering.rules.coupling_rules import (
@@ -38,7 +37,6 @@ from cdd_guidance.practices.clean_engineering.rules.practice_wide_rules import (
 )
 
 RULES: tuple = (
-    CleanEngineeringFormatsShareIdentity(),
     LimitOperationParameters(),
     NamedSeamAndConstraint(),
     PublicSeamOnly(),

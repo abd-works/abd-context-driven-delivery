@@ -119,7 +119,7 @@ class _ListeningPorts:
         return completed.stdout or ""
 
 
-class ExclusivePort:  # id:cl-g8t5em
+class ExclusivePort:
     """The one port a long-running server of this computer may listen on, claimed by binding it exclusively: two
     servers cannot both hold one port, and no lock file can promise that once its holder is killed without cleanup."""
 
@@ -152,7 +152,7 @@ class ExclusivePort:  # id:cl-g8t5em
         return listener
 
 
-class PythonInterpreter:  # id:cl-48r4ox
+class PythonInterpreter:
     """One Python on this computer. A background server runs it without a console window; a hook command, whose JSON
     the IDE reads from stdout, runs it on a console, because ``pythonw.exe`` drops stdout."""
 
@@ -199,7 +199,7 @@ class LowPriority:
         return lambda: os.nice(_BACKGROUND_NICENESS)
 
 
-class BackgroundStart:  # id:cl-nbfxsj
+class BackgroundStart:
     """How a background process is started so it opens no console window and keeps running past the process that
     started it: on Windows a process group of its own, no window, and breakaway from the starter's job. The launcher
     (harness/process/launcher.py) starts every process CDD keeps with these; a script that starts a service itself
@@ -223,7 +223,7 @@ class BackgroundStart:  # id:cl-nbfxsj
         return startup
 
 
-class RunningProcess:  # id:cl-faz5pq
+class RunningProcess:
     """A process by its id, to ask whether it is still running and which ports it listens on, and to stop it. A hook
     server's lock file, a daemon's address file, and the instances script all name a process this way. An id of 0 and
     this process's own id are never signalled: a blank or stale file must not end the process that reads it."""
@@ -350,7 +350,7 @@ class RunningProcess:  # id:cl-faz5pq
             time.sleep(_POLL_SECONDS)
 
 
-class ProcessNotStopped(Exception):  # id:cl-t5zyaq
+class ProcessNotStopped(Exception):
     """A process was asked to stop and is still running."""
 
     def __init__(self, pid: int, cause: BaseException | None = None) -> None:

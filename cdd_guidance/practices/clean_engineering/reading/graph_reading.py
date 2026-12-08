@@ -51,7 +51,7 @@ from cdd_guidance.practices.clean_engineering.model.property import Property
 _CONTEXT_DOCUMENTS_READ = frozenset({CARD_NAME, "bounded-context.md"})
 
 
-class GraphReading(HoldsProjectTestCode, PracticeReading):  # id:cl-cj4p0k
+class GraphReading(HoldsProjectTestCode, PracticeReading):
     """How Clean Engineering takes part in the graph: it reads the model documents, then the code, and holds a class a
     document describes and code declares as one node, written in both. Its classes are the classes the source view
     opens and folds, their operations and properties the members it opens a call to, and its checks run on each class
@@ -488,6 +488,10 @@ class ModelDocuments:
         named = {path for path in (edited or []) if path.name.endswith(MODEL_DOCUMENT_ENDING)}
         found = {model for folder in folders for model in (folder / ".context").glob(f"*{MODEL_DOCUMENT_ENDING}")} | named
         return sorted(document for document in found if not self._read_by_another_practice(document))
+
+    def describes(self, folder: Path) -> bool:
+        """Whether the ``.context`` of folder holds a model document of the practice's own."""
+        return any(not self._read_by_another_practice(document) for document in (folder / ".context").glob(f"*{MODEL_DOCUMENT_ENDING}"))
 
     def _read_by_another_practice(self, document: Path) -> bool:
         """Whether another practice the graph holds reads the document in a model format of its own."""

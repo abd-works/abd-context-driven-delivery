@@ -10,7 +10,7 @@ _TIMESTAMP_FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 REPORT_DATE_FORMAT = "%Y%m%dT%H%M%S"
 
 
-class LogTimestamp:  # id:cl-bikd4b
+class LogTimestamp:
     """The time a session log line, a hook log entry, or a toast is stamped with: a moment in UTC, to the second, such
     as ``2026-11-07T17:30:05Z``. Every log a session keeps writes its times this one way, so their lines sort and compare
     alike."""

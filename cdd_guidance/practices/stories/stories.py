@@ -54,7 +54,7 @@ class StoryExampleFiles:
 
 
 @agent_toolset
-class Stories(PracticeGuidance):  # id:cl-my8gt6
+class Stories(PracticeGuidance):
     """# Instructions"""
 
     # Its section of a sketch is the one its sketch format reads, held as that one lens.

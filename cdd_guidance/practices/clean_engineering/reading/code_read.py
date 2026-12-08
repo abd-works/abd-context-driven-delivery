@@ -7,10 +7,11 @@ from __future__ import annotations
 
 import os
 import re
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
 from harness.agent_tools.progress import report_progress
+from harness.annotations.name import Name
 from harness.graph.skipped_folders import scanned_files, skips_folder
 from harness.graph.location import Location
 from harness.graph.schema_conformance import EXEMPT_FACT
@@ -205,10 +206,12 @@ class OutsideScope:
 
 class DescribedClasses:
     """The classes the practice's model documents describe. One class is one node, whatever formats it is written in.
-    A card that carries the identity a class of the code carries on its declaration is that class: the code's node
-    takes the document's place (``Node.written_at``), the document's facts, and each member the code lacks, so the
-    code's measures and the document's description sit on one node. A card is never joined to code by its name: one
-    that carries no identity, or one no code carries, is a class no code declares yet, added at its card in its document,
+    A card is the class of the code at its path: the folder its document describes, then the kebab case of its name; a
+    class of the code is at the nearest folder at or above its file whose ``.context`` holds a model document, then the
+    kebab case of its name. The code's node takes the document's place (``Node.written_at``), the document's facts, and
+    each member the code lacks, so the code's measures and the document's description sit on one node. A card at a path
+    no class of the code is at, or two are at, since two classes at one path name neither, is a class no code declares
+    yet, added at its card in its document,
     so the model's rules check the design before its code is written, owned by the folder the document describes (the
     one holding its ``.context``), else the practice's root, and keeps the fact that only a document declares it."""
 
@@ -217,6 +220,11 @@ class DescribedClasses:
         self._in_graph = reading.in_graph
         self._classes = classes
         self._joins = ClassJoins(reading, classes)
+        self._root = Path(reading.in_graph.source_root)
+        # The classes of the code at each path, as (the folder that names them, the kebab case of the name); made once.
+        self._code_at: "dict[tuple[str, str], list[Node]] | None" = None
+        # Whether each folder's .context holds a model document of the practice's own, by the folder from the root.
+        self._describes: dict[str, bool] = {}
 
     def add(self) -> None:
         """Add or join each class the documents read now describe, the documents of the folders nearest the code first,
@@ -225,7 +233,7 @@ class DescribedClasses:
         described = sorted(self._documents.described_now(), key=lambda pair: -_depth(_described_folder(pair[0])))
         for relative, oclass in described:
             folder = _described_folder(relative)
-            code = self._code_of(oclass)
+            code = self._code_of(folder, oclass)
             if code is not None:
                 self._joins.join(relative, code, oclass)
                 continue
@@ -233,11 +241,29 @@ class DescribedClasses:
             oclass.set_fact(DESCRIBED_FACT, True)
             oclass.set_fact(PRODUCTION_FACT, True)
 
-    def _code_of(self, card: OoadClass) -> "Node | None":
-        """The class of the code that carries the identity card carries; none when card carries none, or no class of
-        the code carries it."""
-        found = [node for node in self._in_graph.nodes_with_identity(card.identity) if node.type == "OoadClass" and not node.has_fact(DESCRIBED_FACT)] if card.identity else []
-        return found[0] if found else None
+    def _code_of(self, folder: str, card: OoadClass) -> "Node | None":
+        """The class of the code at card's path, folder and the kebab case of its name; none when no class of the code is
+        there, or two are."""
+        if self._code_at is None:
+            self._code_at = {}
+            for node in self._in_graph.nodes("OoadClass"):
+                if not node.has_fact(DESCRIBED_FACT):
+                    path = (self._named_by(PurePosixPath(node.source.file).parent.as_posix()), Name(node.name).kebab)
+                    self._code_at.setdefault(path, []).append(node)
+        found = self._code_at.get((folder, Name(card.name).kebab), [])
+        return found[0] if len(found) == 1 else None
+
+    def _named_by(self, folder: str) -> str:
+        """The nearest folder at or above folder, from the root, whose ``.context`` holds a model document: the folder
+        that names the classes of folder's code; ``.`` for the root."""
+        while folder not in ("", ".") and not self._holds_document(folder):
+            folder = PurePosixPath(folder).parent.as_posix()
+        return "." if folder in ("", ".") else folder
+
+    def _holds_document(self, folder: str) -> bool:
+        if folder not in self._describes:
+            self._describes[folder] = self._documents.describes(self._root / folder)
+        return self._describes[folder]
 
 
 def _described_folder(document: str) -> str:

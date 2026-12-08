@@ -23,7 +23,7 @@ class IdeaHeldError(PermissionError):
         self.path = path
 
 
-class BacklogFolder:  # id:cl-ist5q6
+class BacklogFolder:
     """*BacklogFolder* is the Backlog's folder, ``.sessions/_backlog``: it answers which of its files are ideas. An
     idea is a markdown file in it, or a folder holding a file of its own name: a ticket moved back keeps its whole
     folder, history and all, and a parent keeps its children's files beside its own."""
@@ -49,7 +49,7 @@ class BacklogFolder:  # id:cl-ist5q6
         return IdeaPlace(file, self)
 
 
-class IdeaPlace:  # id:cl-dhj21l
+class IdeaPlace:
     """*IdeaPlace* is where one idea's file lies in the Backlog, and the only mover of it: kept on its own, in a folder
     of its own name, or in its parent's folder beside the parent's file. An idea's file is its only copy, so a move
     never deletes it or writes over another file; a folder a move leaves empty goes."""

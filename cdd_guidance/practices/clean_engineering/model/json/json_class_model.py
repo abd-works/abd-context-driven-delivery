@@ -31,7 +31,7 @@ def _invariants(record: JsonRecord) -> List[Invariant]:
     return [Invariant(text, order) for order, text in enumerate(record["invariants"], 1)]
 
 
-class JsonRelationship(Relationship):  # id:cl-z31t2c
+class JsonRelationship(Relationship):
     @classmethod
     def from_record(cls, record: JsonRecord) -> "JsonRelationship":
         return cls(
@@ -51,7 +51,7 @@ class JsonParameter(Parameter):
         return cls(record["name"], record["sequential_order"], record["type_hint"])
 
 
-class JsonProperty(Property):  # id:cl-nihzr6
+class JsonProperty(Property):
     @classmethod
     def from_record(cls, record: JsonRecord) -> "JsonProperty":
         loaded = cls(record["name"], record["sequential_order"], record["type_hint"])
@@ -67,7 +67,7 @@ class JsonProperty(Property):  # id:cl-nihzr6
         return loaded
 
 
-class JsonOperation(Operation):  # id:cl-jt0dyi
+class JsonOperation(Operation):
     @classmethod
     def from_record(cls, record: JsonRecord) -> "JsonOperation":
         loaded = cls(record["name"], record["sequential_order"], record["return_type"])
@@ -86,7 +86,7 @@ def _concept_of(record: JsonRecord) -> Optional[str]:
     return record["concept"] or ("" if record.get("outside_groups") else None)
 
 
-class JsonOoadClass(OoadClass):  # id:cl-1r7ix1
+class JsonOoadClass(OoadClass):
     def load_property(self, source: Property) -> JsonProperty:
         loaded = JsonProperty(name=source.name)
         loaded.update_self(source)
@@ -100,7 +100,6 @@ class JsonOoadClass(OoadClass):  # id:cl-1r7ix1
     @classmethod
     def from_record(cls, record: JsonRecord) -> "JsonOoadClass":
         loaded = cls(record["name"], record["sequential_order"], record["intent"])
-        loaded.identity = record["identity"]
         loaded.stereotypes = list(record["stereotypes"])
         loaded.module_path = list(record["module_path"])
         loaded.bases = list(record["bases"])
@@ -119,13 +118,12 @@ class JsonOoadClass(OoadClass):  # id:cl-1r7ix1
         return json.dumps(self.as_record(), indent=2)
 
 
-class JsonModule(Module):  # id:cl-i3747e
+class JsonModule(Module):
     class_type = JsonOoadClass
 
     @classmethod
     def from_record(cls, record: JsonRecord) -> "JsonModule":
         loaded = cls(record["name"], record["sequential_order"])
-        loaded.identity = record["identity"]
         loaded.description = record["description"]
         loaded.language = record["language"]
         loaded.seam = record["seam"]
@@ -141,7 +139,7 @@ class JsonModule(Module):  # id:cl-i3747e
         return json.dumps(self.as_record(), indent=2)
 
 
-class JsonCleanEngineeringModel(CleanEngineeringModel):  # id:cl-t3y3uq
+class JsonCleanEngineeringModel(CleanEngineeringModel):
     module_type = JsonModule
 
     def parse(self, text: str, file: str = "") -> "JsonCleanEngineeringModel":

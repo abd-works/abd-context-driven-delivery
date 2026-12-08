@@ -95,7 +95,7 @@ QUOTED_LINES_AFTER = 4
 NOWHERE = Location()
 
 
-class Violation:  # id:cl-nu0atn
+class Violation:
     """A rule broken at one place, or, for a rule that requires a judge, a candidate for a judge to read (``severity``):
     what found it (the rule, the practice that checks it, and the node it was found on),
     the message, and the file and lines (``location``). A finding that names no node, such as a draw.io scanner's or a judged
@@ -251,7 +251,7 @@ class Violation:  # id:cl-nu0atn
         return f"Violation({self.rule!r}, {self.described!r} at {self.location}:{self.line})"
 
 
-class Finding:  # id:cl-w0flqq
+class Finding:
     """One thing a rule's check found: the node it found it on, what it says, and the lines it is on when they are not
     the node's own, such as a module helper only one class uses, which a class rule finds on the class but is on the
     helper's own lines. A viewer marks those lines. A checked rule may also list a finding no program can decide, such as

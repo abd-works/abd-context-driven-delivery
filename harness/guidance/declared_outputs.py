@@ -22,7 +22,7 @@ _ONE_NAME = "*"
 _CONTEXT_FOLDER = ".context"
 
 
-class DeclaredFile:  # id:cl-zzvotk
+class DeclaredFile:
     """A file a fidelity declares in its outputs, such as ``{bounded_context}/{aggregate}/{aggregate}.ts``, as a
     pattern that matches the end of a path. A named folder matches folders at any depth and a named part of a file name
     matches within it; a name used twice must be the same text both times, and ``**/`` and ``*`` keep their glob
@@ -175,7 +175,7 @@ class DeclaredFile:  # id:cl-zzvotk
         return f"(?P<{name}>[^/]+(?:/[^/]+)*)/" if folder else f"(?P<{name}>[^/]+)"
 
 
-class DeclaredOutputs:  # id:cl-buihdz
+class DeclaredOutputs:
     """The files one fidelity declares, made from its ``outputs`` (each format it writes, with its file, pattern, or
     folder) and made again when they change: declarations only, so whether a path is one of them, and the name a render
     of one of them gets, are answered from the patterns alone. The fidelity holds it (``fidelity.declared``); the
@@ -320,7 +320,7 @@ class RenderPlace:
         return root / self.path if self.from_root else Path(self.path)
 
 
-class RenderPlacement:  # id:cl-iity6x
+class RenderPlacement:
     """Where a render is saved, as one fidelity's declared paths answer it from the patterns alone: the name a drawing
     or a document of a source gets, and the file each piece of rendered code goes to. Where the fidelity has written a
     file in the session is the session's own output to answer (``WrittenOutput.saved_beside``)."""

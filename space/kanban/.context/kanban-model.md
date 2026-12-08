@@ -75,7 +75,7 @@ A class marked `@identity(...)` names the data fields that name one of its objec
 
 A `@tool_subject` loader or class tool that takes `project` is handed the project the call works on by its tool, so no tool takes it as an argument.
 
-## Board <!-- id:cl-3pb444 -->
+## Board
 
 + Board(sessions: Sessions, practices: BoardPractices, call: ToolCall | None)
 	// practices is left out by `Board.load(project, call)`, so the board works through its sessions' held `BoardPractices` (`BOARD_PRACTICES.of(sessions)`); a board that works through fewer practices is handed its own. call is the call the board is read for, handed to `Board.load` and to the loaders of `Ticket`, `Stage`, and `BacklogItem` from the call they serve
@@ -156,7 +156,7 @@ A `@tool_subject` loader or class tool that takes `project` is handed the projec
 + stage(name: str): Stage
 	// raises `NotAStageError` for any column that is not a stage, for `stage.*` tools and `ticket.move_to`
 
-## CardPlacement <!-- id:cl-bvmzky -->
+## CardPlacement
 
 The cards one board places, made once with the board: a ticket for each session and an item for each idea in its Backlog, of the kinds the kanban package hands over (`CARD_KINDS`), and what the board's current read has found. A change made through the board starts a new read.
 
@@ -185,7 +185,7 @@ The cards one board places, made once with the board: a ticket for each session 
 + make_backlog_item(path: Path): BacklogItem
 	// the backlog item the board places for the idea kept in path
 
-## BoardReads <!-- id:cl-xrrdtr -->
+## BoardReads
 
 What one read of a board finds, each read once when first asked for: its tickets, its backlog items, its worktrees, its branches, and the chats connected.
 
@@ -207,7 +207,7 @@ What one read of a board finds, each read once when first asked for: its tickets
 	// the first chat connected now, working in the repository's own folder, that has session open, as the cdd server keeps it by the chat's id
 	-> OpenSessions.name_for
 
-## BoardFile <!-- id:cl-n8tq5w -->
+## BoardFile
 
 `.sessions/_board.json`, what a repository's sessions share on its board, read once per board read; the board is its one reader and writer.
 
@@ -230,7 +230,7 @@ What one read of a board finds, each read once when first asked for: its tickets
 - _keep(values: object)
 	// writes values into the file, keeping whatever else it holds
 
-## Column <!-- id:cl-vzkoch -->
+## Column
 
 Marked `@identity("name")`, so a reference to a column is its name.
 
@@ -251,7 +251,7 @@ Marked `@identity("name")`, so a reference to a column is its name.
 	// keeps card just above other; raises `CardNotInColumnError` when either is not a card of its own here
 	-> BoardFile.keep_order
 
-## Backlog : Column <!-- id:cl-tcwusg -->
+## Backlog : Column
 
 + Backlog(board: Board)
 ------
@@ -259,7 +259,7 @@ Marked `@identity("name")`, so a reference to a column is its name.
 	// data field: its cards
 ----
 
-## Complete : Column <!-- id:cl-dx2pfy -->
+## Complete : Column
 
 + Complete(board: Board)
 ------
@@ -267,7 +267,7 @@ Marked `@identity("name")`, so a reference to a column is its name.
 	// data field: its cards, the tickets whose sessions are closed
 ----
 
-## ColumnOverview <!-- id:cl-v0b3kk -->
+## ColumnOverview
 
 A column as `board.overview` sends it to a reader that draws the active session, such as the chat bar, which reads it every turn through MCP, whose answers are cut off past their size limit.
 
@@ -285,7 +285,7 @@ A column as `board.overview` sends it to a reader that draws the active session,
 	-> Backlog.items
 ----
 
-## BacklogItemOverview <!-- id:cl-eirlne -->
+## BacklogItemOverview
 
 A backlog item as the overview sends it: its title and its children by title, without its idea's text, which across the Backlog can run past an MCP answer's size limit.
 
@@ -299,7 +299,7 @@ A backlog item as the overview sends it: its title and its children by title, wi
 	-> BacklogItem.children
 ----
 
-## Stage : Column <!-- id:cl-e1ait1 -->
+## Stage : Column
 
 Made for one `ApproachStage` of `STAGES`, which gives its title as the column's name, its scope, and its actions; the stage keeps it private.
 
@@ -345,7 +345,7 @@ Made for one `ApproachStage` of `STAGES`, which gives its title as the column's 
 	// `stage.set_wip_limit`: the board keeps it
 	-> BoardFile.set_wip_limit
 
-## Card <!-- id:cl-yrbcig -->
+## Card
 
 The base type of Ticket and BacklogItem. It marks `title` and `last_activity` as data; each subtype overrides them, and its data is read through its own override.
 
@@ -369,7 +369,7 @@ The base type of Ticket and BacklogItem. It marks `title` and `last_activity` as
 	// a person's move of it just below other in their column; committed on main and pushed
 	-> Column.place_after
 
-## Ticket : Card <!-- id:cl-dr81zo -->
+## Ticket : Card
 
 Marked `@identity("name")`. Never moves to another column by itself: a person moves it, and the move is written to its session log. It holds five parts, each made once with it: its *TicketWork* (its progress), its *TicketCheckout* (its branch and worktree), its *StageMarks* (the moves and marks a person made), its *TicketTree* (where it sits among its parent and children), and its *TicketMoves* (Move next, Move previous, a drag). Its data fields stay on it, and its tools are declared by job on six bases mixed in ahead of *Card*, each `@hosted_only`, so the toolset still publishes every one as `ticket.*` (`cdr/0004`): *TicketCheckoutTools* (`branch`, `work_branch`, `assign_chat`, `close_choices`, `activate`, each asking its *TicketCheckout*), *TicketChoices* (`fidelity_files`, `root_files`, `format_choices`, `choose_formats`, `overlay_choices`, `choose_overlays`), *TicketMoveTools* (`move_next`, `move_previous`, `move_to`, asking its *TicketMoves*, and `move_before`), *TicketTreeTools* (`add_child`, `pull_out`, `reassign_parent`), *TicketEnding* (`close`, `archive`, `delete`, and `to_backlog`, which is no tool), and *TicketTextTools* (`edit_text`, `tag`). *TicketChoices*, *TicketTreeTools*, and *TicketEnding* do their own work on the ticket they are mixed into, with no part behind them. Below they are listed with the ticket, as its toolset publishes them.
 
@@ -534,7 +534,7 @@ Marked `@identity("name")`. Never moves to another column by itself: a person mo
 	// `ticket.violations`: the rules broken on every fidelity of its stage left with violations, each naming its fidelity, a rule two fidelities share listed once; its path is the session's reports folder from the project
 	-> TicketWork.violations
 
-## TicketTree <!-- id:cl-79hkzd -->
+## TicketTree
 
 `space/kanban/ticket_tree.py`. Where one ticket sits among the tickets its session names as parent and child, made once with the ticket. The changes a person makes to the tree are the ticket's own tools (`add_child`, `pull_out`, `reassign_parent`), declared on *TicketTreeTools*, which raise this file's `NotAChildError` and `ParentLoopError`.
 
@@ -552,7 +552,7 @@ Marked `@identity("name")`. Never moves to another column by itself: a person mo
 + refuse_moving_a_parent()
 	// raises `ParentMovesWithChildrenError` for a ticket with children
 
-## TicketMoves <!-- id:cl-3pcg8k -->
+## TicketMoves
 
 The moves a person makes with one ticket, made once with the ticket in `ticket.py`. A parent moves only with its children, so each move to a stage asks `TicketTree.refuse_moving_a_parent` first, and a move to the Backlog sends its children there before it (`Ticket.to_backlog`); each move is a mark in its *StageMarks*.
 
@@ -607,7 +607,7 @@ A ticket's progress on each fidelity the board requires whose practice its sessi
 	// writes line to its session's log, a move, a mark, or a backlog line; its progress is read from the log again next time
 	-> SessionLog.record
 
-## TicketCheckout <!-- id:cl-6pgle7 -->
+## TicketCheckout
 
 `space/kanban/ticket_checkout.py`. Where one ticket's work sits in git, made once with the ticket and holding its own *Branch*, named as the ticket.
 
@@ -646,7 +646,7 @@ A ticket's progress on each fidelity the board requires whose practice its sessi
 	-> Worktrees.remove
 	-> Branch.delete
 
-## Leaving <!-- id:cl-wybrka -->
+## Leaving
 
 What a person chose to do with a ticket's work as it closes, made by `Ticket.close` from its published `leaving` list (in `ticket_checkout.py`). A step leaving does not take, such as a misspelt one, is refused with UnknownLeavingStepError before anything changes; it was ignored before. Each step of *TicketCheckout* (`write_handoff`, `save_work`, `keep_landing_release`, `leave_branch`) asks it what was chosen, in the documented order of the close.
 
@@ -663,14 +663,14 @@ What a person chose to do with a ticket's work as it closes, made by `Ticket.clo
 + removes_worktree: bool
 	// deletes the worktree, or the branch, which takes its worktree with it
 
-## StagePlace <!-- id:cl-76ktwa -->
+## StagePlace
 
 Where a move puts a ticket that stays on a stage: the stage, and whether in its Done or its In progress. The board sends it on each ticket for Move next and Move previous, so the page shows the card there the moment either is pressed.
 
 + stage: Stage
 + is_done: bool
 
-## StageMarks <!-- id:cl-d3zkwu -->
+## StageMarks
 
 The moves and marks a person made on one ticket's stages, made once with the ticket. They are the board's own fields in its session's session.json (`stage`, `stage_mark`, through `record.extra("ticket")`); a ticket moved before that record existed is read from its log (`SessionLog.latest`). A move or mark is also written to the log through the ticket's work.
 
@@ -692,14 +692,14 @@ The moves and marks a person made on one ticket's stages, made once with the tic
 + place(stage: Stage, mark: StageMark): Ticket
 	// enters stage unless the ticket is there, then marks it there
 
-## StageMark <!-- id:cl-qmkd9h -->
+## StageMark
 
 << enumeration >> The mark a person gives a ticket in a stage; its value is the word the log and session.json keep.
 
 + DONE = "done"
 + IN_PROGRESS = "in-progress"
 
-## Work <!-- id:cl-kmkads -->
+## Work
 
 A ticket's work on some fidelities of one stage: one fidelity's progress (*FidelityProgress*) or a stage's work taken together (*StageWork*), each a *Work*. Each answers the command a chat runs for every action of its stage on its fidelities, which the ticket's session's guidance selection writes: the one place a command and its `format=` are written.
 
@@ -712,7 +712,7 @@ A ticket's work on some fidelities of one stage: one fidelity's progress (*Fidel
 + command(action: str): str
 	-> GuidanceSelection.command
 
-## FidelityProgress <!-- id:cl-t7no86 -->
+## FidelityProgress
 
 How far one fidelity has got through its stage's actions on one ticket, read from session log lines. Marked `@identity("ticket", "slug")`: the ticket's name and the fidelity's slug are what its loader takes, so they are sent as strings until a language adapter can send an identity made of references.
 
@@ -775,7 +775,7 @@ How far one fidelity has got through its stage's actions on one ticket, read fro
 - _with_accepted_left_out(): FidelityProgress
 	// the same progress with its latest validate passed once a person accepted every violation its latest report names
 
-## RequiredFidelity <!-- id:cl-6x3r8q -->
+## RequiredFidelity
 
 A fidelity one of the board's stages requires, as a ticket's session holds it, with that stage.
 
@@ -784,7 +784,7 @@ A fidelity one of the board's stages requires, as a ticket's session holds it, w
 + << association >> stage: Stage
 + << association >> fidelity: FidelityGuidance
 
-## LoggedWork <!-- id:cl-n73sgt -->
+## LoggedWork
 
 What a ticket's session log says was done on one fidelity.
 
@@ -800,7 +800,7 @@ What a ticket's session log says was done on one fidelity.
 + validated(steps: list[str]): LoggedWork
 	// this work with its latest validate passed
 
-## ActionStates <!-- id:cl-8s7thb -->
+## ActionStates
 
 Where each of a stage's actions stands on one fidelity.
 
@@ -813,7 +813,7 @@ Where each of a stage's actions stands on one fidelity.
 + taken_together(every: list[ActionStates]): ActionStates
 	// each action done only once it is done on all, in progress once it is under way on any, else to do
 
-## StageWork <!-- id:cl-fwaxvn -->
+## StageWork
 
 A ticket's work in one stage taken together: the progress of each fidelity the stage requires whose practice the ticket's session works on.
 
@@ -837,7 +837,7 @@ A ticket's work in one stage taken together: the progress of each fidelity the s
 	// data field: the actions every one of its fidelities allows
 ----
 
-## FormatChoice <!-- id:cl-xob6fl -->
+## FormatChoice
 
 `space/kanban/format_choice.py`. One chip of an action bar: a group of formats over the fidelities the bar acts on.
 
@@ -859,7 +859,7 @@ A ticket's work in one stage taken together: the progress of each fidelity the s
 	// a chip per group the fidelities offer, in the order of `Format.GROUPS`
 	-> Format.group
 
-## BacklogFolder <!-- id:cl-ist5q6 -->
+## BacklogFolder
 
 The Backlog's folder, `.sessions/_backlog` (in `backlog_folder.py`): it answers which of its files are ideas. An idea is a markdown file in it, or a folder holding a file of its own name: a ticket moved back keeps its whole folder, and a parent keeps its children's files beside its own.
 
@@ -870,7 +870,7 @@ The Backlog's folder, `.sessions/_backlog` (in `backlog_folder.py`): it answers 
 + idea_files(): list[Path]
 + place_of(file: Path): IdeaPlace
 
-## IdeaPlace <!-- id:cl-dhj21l -->
+## IdeaPlace
 
 Where one idea's file lies in the Backlog, and the only mover and remover of it. An idea's file is its only copy, so a move never deletes it or writes over another file; a folder a move leaves empty goes. Only `remove`, a person's delete, takes it away. *BacklogItem* holds one and asks it, and refuses a nesting (`_nesting_refusal`) before a move could write over a file.
 
@@ -888,7 +888,7 @@ Where one idea's file lies in the Backlog, and the only mover and remover of it.
 	// a folder of its own name goes whole, with its children's files or a ticket's work; a file of its own, or a child's file, goes alone and a parent keeps its folder; renamed aside first, so a file or folder a running program holds open raises `IdeaHeldError` with everything in place
 + remove_emptied_folder()
 
-## BacklogItem : Card <!-- id:cl-krz46t -->
+## BacklogItem : Card
 
 Marked `@identity("title")`. Its two order tools, `move_before` and `move_after`, are declared on *BacklogOrderTools*, a `@hosted_only` base mixed in ahead of *Card*, so the toolset still publishes them as `backlog-item.*`; they are listed below with the item.
 
@@ -957,7 +957,7 @@ Marked `@identity("title")`. Its two order tools, `move_before` and `move_after`
 	// `backlog-item.move_after`: keeps it just below other in the Backlog, as dropping it on other's bottom edge does
 	-> Card.move_after
 
-## Help <!-- id:cl-gvvhp5 -->
+## Help
 
 What `board.help` answers for a practice and `fidelity-progress.help` for a fidelity: the guidance objects themselves, with the text help shows.
 
@@ -986,7 +986,7 @@ What `board.help` answers for a practice and `fidelity-progress.help` for a fide
 	-> CatalogPractice.href
 ----
 
-## BoardFidelity <!-- id:cl-vd9bcp -->
+## BoardFidelity
 
 A fidelity as a board tile names it. The page shows its label and its skill's slash command and works out neither.
 
@@ -1004,7 +1004,7 @@ A fidelity as a board tile names it. The page shows its label and its skill's sl
 	-> CatalogSkills.skill_of
 ----
 
-## Report <!-- id:cl-i045uy -->
+## Report
 
 The rules a validation found broken, built from the saved report and the graph saved beside it, which keeps only the graph's violations and the nodes they were found on. It lives in `report.py`.
 
@@ -1027,7 +1027,7 @@ The rules a validation found broken, built from the saved report and the graph s
 + from_reports(folder: str, reports: list[Report]): Report
 	// every rule broken in reports, each listed once though two fidelities share it
 
-## ReportSource <!-- id:cl-25abwi -->
+## ReportSource
 
 Where a report was read from: its path from the project, or the reports folder of several, and its text.
 
@@ -1036,7 +1036,7 @@ Where a report was read from: its path from the project, or the reports folder o
 + path: str
 + text: str
 
-## SavedGraphStanding <!-- id:cl-w61ugq -->
+## SavedGraphStanding
 
 Whether the graph a validation checked is saved beside its report, and whether it was saved in a shape the graph no longer writes; either way the graph's rules are missing from the report.
 
@@ -1045,7 +1045,7 @@ Whether the graph a validation checked is saved beside its report, and whether i
 + has_saved_graph: bool
 + is_out_of_date: bool
 
-## ReportRule <!-- id:cl-0621oe -->
+## ReportRule
 
 + ReportRule(fidelity: FidelityGuidance, rule: Rule, violations: list[Violation], report_path: str)
 	// report_path: the report, from the project, that found the rule broken
@@ -1081,7 +1081,7 @@ What a report's Fix and False buttons send a ticket's chat about one violation, 
 	// data field: one comment to each finding of a rule in a fidelity, anchored {fidelity} violation {rule} on {node, else file}: {message}, never by line, so the comment stays on its finding when an edit moves its lines; the chat is told the rule and what it asks for, the fidelity, the report, and the error with the lines around it
 ----
 
-## ReportFile <!-- id:cl-458aj7 -->
+## ReportFile
 
 A validation report of one fidelity as the board reads it: the rules it finds broken, with the violations of the graph the validation checked, and the nodes they were found on, saved beside it. It knows which of its practice's rules it answers for, and describes each from its practice: the saved report points at each rule's text instead of copying it.
 
@@ -1126,37 +1126,37 @@ One rule the judgment in a validation report fails, in one judged file. It lives
 + from_report(text: str): list[Judgment]
 	// the rules a report's judgment fails, read from its `## Judgment` sections
 
-## ColumnNotFoundError : LookupError <!-- id:cl-j7a8xl -->
+## ColumnNotFoundError : LookupError
 
-## NotAStageError : ValueError <!-- id:cl-xiqgq6 -->
+## NotAStageError : ValueError
 
 Keeps the column named, as `stage`.
 
-## PracticeNotFoundError : LookupError <!-- id:cl-pwflwk -->
+## PracticeNotFoundError : LookupError
 
 `space/session/sessions.py`, raised by `BoardPractices`.
 
-## FidelityNotFoundError : LookupError <!-- id:cl-fo4qft -->
+## FidelityNotFoundError : LookupError
 
-## TicketNotFoundError : LookupError <!-- id:cl-66tbjs -->
+## TicketNotFoundError : LookupError
 
 Keeps the name asked for, as `ticket`.
 
-## BacklogItemNotFoundError : LookupError <!-- id:cl-y2tv5y -->
+## BacklogItemNotFoundError : LookupError
 
 Keeps the title asked for, as `backlog_item`.
 
-## CardNotInColumnError : ValueError <!-- id:cl-ifnjb7 -->
+## CardNotInColumnError : ValueError
 
 Keeps the card's key and the column's name, as `card` and `column`.
 
-## ParentMovesWithChildrenError : ValueError <!-- id:cl-hi6rz0 -->
+## ParentMovesWithChildrenError : ValueError
 
 `ticket_tree.py`, with `NotAChildError` and `ParentLoopError`.
 
-## NotAChildError : ValueError <!-- id:cl-a5vk09 -->
+## NotAChildError : ValueError
 
-## ParentLoopError : ValueError <!-- id:cl-0v9kto -->
+## ParentLoopError : ValueError
 
 ## MainStaysOpenError : ValueError
 

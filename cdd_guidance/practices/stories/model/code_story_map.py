@@ -51,7 +51,7 @@ from cdd_guidance.practices.stories.model.step_lines import code_words
 from cdd_guidance.practices.stories.model.story_writing import FRONT_MATTER_MARK, NOTES_MARK, OUTLINE_EXAMPLES, SCENARIO_EXAMPLES, StoryFilePlace, StoryWriting, as_read
 
 
-class CodeStoryMapError(Exception):  # id:cl-vc0js2
+class CodeStoryMapError(Exception):
     """Raised when a folder tree is not a valid code story map."""
 
 
@@ -81,7 +81,7 @@ class CodeStoryNode:
         return Name(self.name).title_snake or "unnamed"
 
 
-class StorySyntax:  # id:cl-iaqpoj
+class StorySyntax:
     """How one language's story files write stories, scenarios and steps: the patterns its story tests are read by.
     A language gives its own patterns, and its own reading where a pattern cannot say it; the story and scenario
     classes of the language read their text through the one syntax they hold (``syntax``)."""
@@ -200,7 +200,7 @@ class StorySyntax:  # id:cl-iaqpoj
         return "".join(pieces)
 
 
-class CodeScenario(Scenario, CodeStoryNode):  # id:cl-buygll
+class CodeScenario(Scenario, CodeStoryNode):
     """One scenario. Steps, ands, and examples are the story-map shape on every language."""
 
     syntax = StorySyntax()
@@ -266,7 +266,7 @@ class CodeScenario(Scenario, CodeStoryNode):  # id:cl-buygll
         self.written = written
 
 
-class CodeStory(Story, CodeStoryNode):  # id:cl-kmahgx
+class CodeStory(Story, CodeStoryNode):
     scenario_class = CodeScenario
     syntax = CodeScenario.syntax
     """How this language writes its story files: the syntax its scenarios read their text through."""
@@ -405,7 +405,7 @@ class CodeEpic(Epic, CodeStoryNode):
         return ".".join(reversed(orders))
 
 
-class CodeStoryMap(StoryMap):  # id:cl-a8tv82
+class CodeStoryMap(StoryMap):
     """Source-tree story map. The epics and stories are the story map: this model keeps the layout of the story files
     under the tests root (load, save), and the code a render adopts from the tree already on disk. How its language
     writes each story file is the writing it holds (`writing`), beside the reader of its story files (`story_file`)."""

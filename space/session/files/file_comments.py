@@ -79,7 +79,7 @@ class CommentSending:
         self.sent_text = sent_text
 
 
-class Comment(ABC):  # id:cl-3xcdog
+class Comment(ABC):
     """What every comment holds, whatever it is on: its words, and the chat and message it was sent in once it is sent."""
 
     # A comment's state is read from the chat's message, never kept twice: sent until the chat is done with the message.
@@ -151,7 +151,7 @@ class Comment(ABC):  # id:cl-3xcdog
         return {"text": self._text, "chat": self._sending.chat, "message": self._sending.message, "sent_text": self._sending.sent_text}
 
 
-class FileComment(Comment):  # id:cl-13u246
+class FileComment(Comment):
     """One comment on a range of a file, with the text the range held when the comment was written; the chat and
     message it was sent in, and the whole file's text then, once it is sent."""
 
@@ -203,7 +203,7 @@ class FileComment(Comment):  # id:cl-13u246
         }
 
 
-class CommentSubject:  # id:cl-z36lu0
+class CommentSubject:
     """Something a person comments on that is not lines of a file, such as a violation in a validation report or a
     ticket on the board: the anchor that names it, one comment to each, and the words that tell the chat what it is,
     which the object it names writes, since only that object knows its own context."""
@@ -226,7 +226,7 @@ class CommentSubject:  # id:cl-z36lu0
         return self._about
 
 
-class SubjectComment(Comment):  # id:cl-b61ifd
+class SubjectComment(Comment):
     """One comment on a subject that is not lines of a file, with the words that say what the subject is as they read
     when the comment was written; the chat and message it was sent in, once it is sent."""
 
@@ -263,7 +263,7 @@ class SubjectComment(Comment):  # id:cl-b61ifd
 @identity("session_file")
 @language_adapter(language="typescript")
 @agent_toolset
-class FileComments:  # id:cl-knuqt0
+class FileComments:
     """Comment on lines of a session's files, send the comments to a chat, and clear the ones the chat has processed.
     The comments are kept in the session's work folder, so they stay when a page reloads."""
 

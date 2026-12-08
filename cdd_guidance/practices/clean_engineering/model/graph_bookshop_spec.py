@@ -2,7 +2,6 @@
 property names (`total`, `lines`, `__init__`), a subclass, and properties assigned in constructors; then the class
 models of the same modules, each class of which is the one node its code is."""
 
-import re
 from pathlib import Path
 
 from expects import contain, equal, expect
@@ -15,8 +14,6 @@ BOOKSHOP = Path(__file__).resolve().parent / "fixtures" / "bookshop"
 MODULES = ("catalogue", "ordering", "fulfilment")
 # The classes the modules' models describe, each of which the code declares too.
 MODELLED = ("Book", "Cart", "CartLine", "Catalogue", "ExpressShipment", "Order", "Payment", "Shipment")
-# The identity each modelled class carries on its card and on its code's declaration, which makes the two one node.
-IDENTITIES = {name: f"bk-{index:06d}" for index, name in enumerate(MODELLED)}
 
 
 def _code() -> dict:
@@ -28,19 +25,6 @@ def _code() -> dict:
 def _models() -> dict:
     """Each module's class model, where the model fidelity writes it."""
     return {f"src/{module}/.context/{module}-model.md": (BOOKSHOP / f"{module}-model.md").read_text(encoding="utf-8") for module in MODULES}
-
-
-def _identified(files: dict) -> dict:
-    """files with each modelled class's identity on its card's heading and on its code's declaration."""
-    identified = {}
-    for path, text in files.items():
-        for name, identity in IDENTITIES.items():
-            if path.endswith(".md"):
-                text = re.sub(rf"^(### \*\*{name}\*\* .*)$", rf"\1 <!-- id:{identity} -->", text, flags=re.MULTILINE)
-            else:
-                text = re.sub(rf"^(class {name}\b.*:)$", rf"\1  # id:{identity}", text, flags=re.MULTILINE)
-        identified[path] = text
-    return identified
 
 
 def _owned(fixture, node) -> str:
@@ -127,9 +111,9 @@ with description("Clean Engineering reading the Bookshop into its graph") as sel
             returned = sorted(f"{_owned(self.fixture, edge.parent)} -> {edge.child.name}" for edge in _edges(self.fixture, "returns"))
             expect(returned).to(contain("Catalogue.search -> Book"))
 
-    with context("with a class model of each module beside its code, each card carrying its code's identity"):
+    with context("with a class model of each module beside its code, each card at the path of its code's class"):
         with before.all:
-            self.fixture = practice_from_files(_identified({**_code(), **_models()}))
+            self.fixture = practice_from_files({**_code(), **_models()})
             self.classes = list(self.fixture.practice.reading.in_graph.nodes("OoadClass"))
 
         with it("should hold one node for each class, read from the code"):

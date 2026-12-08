@@ -24,7 +24,7 @@ _FOLDER_KEY = "folder:"
 _WRITING = threading.Lock()
 
 
-class WorkState:  # id:cl-ney9ae
+class WorkState:
     """The open session of one chat in the repository's own folder, or of one checkout folder for a call that names no
     chat; a chat in a ticket's own worktree works on that ticket whatever is kept here. Nothing it keeps is written under
     the checkout."""

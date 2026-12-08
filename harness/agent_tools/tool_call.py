@@ -34,7 +34,7 @@ class CallSession(Protocol):
         """Log that call failed with failure, its trace kept beside the session's log."""
 
 
-class SessionOpener(Protocol):  # id:cl-3upkxd
+class SessionOpener(Protocol):
     """How a call finds the sessions it works in. The framework keeps no sessions of its own: the module that does
     registers its opener with ``SESSION_OPENING.open_with`` when it is imported, so the framework never imports it."""
 
@@ -69,7 +69,7 @@ class SessionsNotLoaded(LookupError):
 
 
 @dataclass(frozen=True)
-class ToolRequest:  # id:cl-n8vs6k
+class ToolRequest:
     """The request a call answers: the chat that sent it and, for a call the cdd server answers, the tool it names by its
     published name, the MCP host answering it, and whether that host answers it for a chat. A call made in process, by
     a spec or a script, answers an empty request: no tool, no host, and no chat unless it names one.
@@ -119,7 +119,7 @@ class CallsBeingAnswered:
 CALLS_BEING_ANSWERED = CallsBeingAnswered()
 
 
-class SessionOpening:  # id:cl-c31brg
+class SessionOpening:
     """How the process's calls open their sessions: the one *SessionOpener* the module that keeps sessions
     (space/session) registers when it is imported (``SESSION_OPENING.open_with(opener)``), so the framework opens a
     call's session without importing it. The process keeps one (``SESSION_OPENING``); where no opener is registered,
@@ -153,7 +153,7 @@ class SessionOpening:  # id:cl-c31brg
 SESSION_OPENING = SessionOpening()
 
 
-class ToolCall:  # id:cl-gugxqb
+class ToolCall:
     """One call of a tool as its caller made it: the arguments it sent, the folder of the project the calling chat
     works on, and the request it answers (``request``): the chat it came from, and for a call the cdd server answers,
     the tool it names and the MCP host answering it. One cdd server answers every chat, so a tool reads its project, its

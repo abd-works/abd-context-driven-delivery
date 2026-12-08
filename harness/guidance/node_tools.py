@@ -17,7 +17,7 @@ MODEL_FILE_FORMAT = "markdown"
 _ADDS = "new_"
 
 
-class PracticeNodeTools:  # id:cl-nt4p8q
+class PracticeNodeTools:
     """The ``@agent_tool`` operations of the ``@agent_toolset`` node classes whose ``practice_class`` is one practice, as
     ``StoryNode.practice_class = Stories`` ties the Stories node toolsets to Stories. They are read from the annotations,
     so the tools a fidelity names and a refusal lists cannot drift from the code. Each node class belongs to the fidelity
@@ -75,7 +75,7 @@ class PracticeNodeTools:  # id:cl-nt4p8q
         return [(name, f"{toolset}.{name}") for name, _ in members.annotated if name in members.tool_names]
 
 
-class HandEditRefusal:  # id:cl-he7r2m
+class HandEditRefusal:
     """Whether an agent may edit one file by hand: a model file a fidelity of the practice declares in markdown and its
     node tools write is refused, naming the file, the practice, and those tools; any other file is allowed."""
 

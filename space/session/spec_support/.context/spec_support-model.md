@@ -6,7 +6,7 @@ What a spec works in; only specs import it.
 - **Seam (terms):** ThrowawayProject, ExampleHome, OPEN_PROJECTS
 - **Dependencies (one-way):** harness/mcp
 
-## ThrowawayProject <!-- id:cl-r1vx51 -->
+## ThrowawayProject
 
 An empty project named by `CDD_PROJECT` while a spec runs, so the actions a spec runs write to their own session log instead of the log of whoever is working in the repository.
 

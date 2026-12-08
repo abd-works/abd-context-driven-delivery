@@ -25,7 +25,7 @@ _PROTOTYPE_FACT = "prototype"
 _MARKDOWN = ".md"
 
 
-class GraphStoryLinks:  # id:cl-wzq093
+class GraphStoryLinks:
     """The links of the Stories nodes of tree, each read from its node. A file's headings and their anchors come from the
     sections its File node keeps, so a link to a heading carries the anchor GitHub and VS Code give it without reading
     the file."""

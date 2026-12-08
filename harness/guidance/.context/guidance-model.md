@@ -6,7 +6,7 @@ A *PracticeGuidance* is one practice: its *FidelityGuidance* fidelities, its *Ru
 - **Seam (terms):** Guidance, PracticeGuidance, FidelityGuidance, GuidanceCollection, SketchLens, DeclaredFile, PracticeFormats, RenderRequest, PracticeReading, Rule, RulesCollection, Schema, PracticeCatalogue, UnknownPractice, ActionCatalogue, Action, ApproachStage, StageScope; `STAGES`, `DISCOVERY`, `SPECIFICATION`, `IMPLEMENTATION`, `GENERATE`, `VALIDATE`, `RENDER`, `REVIEW`; `load_document`, `document_in`, `rules_in`
 - **Dependencies (one-way):** harness/annotations, harness/agent_tools, harness/markdown, harness/installation, harness/hooks, harness/mcp
 
-## Guidance : AgentToolSet <!-- id:cl-ok669n -->
+## Guidance : AgentToolSet
 
 Words and rules an agent follows, read from markdown beside the class.
 
@@ -41,7 +41,7 @@ Words and rules an agent follows, read from markdown beside the class.
 ---<<published as an MCP prompt by>>--> Mcp
 ---<<creates>>--> Name
 
-## PracticeGuidance : Guidance <!-- id:cl-ic7lph -->
+## PracticeGuidance : Guidance
 
 One practice as a class plus its markdown: its identity, overview, shared rules, fidelities, templates, examples, and the set of practices it works with. It holds three parts, each made once: its formats, its part in the knowledge graph, and its schema.
 
@@ -104,7 +104,7 @@ One practice as a class plus its markdown: its identity, overview, shared rules,
 ---<<annotated with>>--> Identity
 ---<<annotated with>>--> HostedOnly
 
-## FidelityGuidance : Guidance <!-- id:cl-cbe3kl -->
+## FidelityGuidance : Guidance
 
 One fidelity of a practice, such as the story map: its stage, its outputs, its rules, its template, and the actions that work on it.
 
@@ -157,7 +157,7 @@ One fidelity of a practice, such as the story map: its stage, its outputs, its r
 ---<<holds the files it declares in>>--> DeclaredOutputs
 ---<<annotated with>>--> Identity
 
-## GuidanceCollection : MarkdownCollection, Guidance <!-- id:cl-s5bs7j -->
+## GuidanceCollection : MarkdownCollection, Guidance
 
 A practice's fidelities, read from its markdown, published together, with the one it is at now (`current`).
 
@@ -176,7 +176,7 @@ A practice's fidelities, read from its markdown, published together, with the on
 ---<<annotated with>>--> ToolSetCollectionAnnotation
 ---<<joins its children's properties with>>--> Collect
 
-## SketchLens <!-- id:cl-qaxhgz -->
+## SketchLens
 
 A practice's section of a sketch: the headings that open it, lower case, such as `stories:`.
 
@@ -186,7 +186,7 @@ A practice's section of a sketch: the headings that open it, lower case, such as
 ----
 + opens(title: str): bool
 
-## DeclaredFile <!-- id:cl-zzvotk -->
+## DeclaredFile
 
 A path a fidelity declares as its output, as a glob over the session's current root, so a session's output makes one for a declared path.
 
@@ -199,7 +199,7 @@ A path a fidelity declares as its output, as a glob over the session's current r
 + parts_of(path: str): dict[str, str]
 + named_with(parts: dict[str, str]): str
 
-## DeclaredOutputs <!-- id:cl-buihdz -->
+## DeclaredOutputs
 
 The files one fidelity declares, made from its outputs: declarations only, answered from the patterns alone. Where they are in a session, and which are there, the fidelity's session output answers (`fidelity.session_output.written`).
 
@@ -216,7 +216,7 @@ The files one fidelity declares, made from its outputs: declarations only, answe
 	// the file a render of source into format is saved as, beside source
 ---<<matches with>>--> DeclaredFile
 
-## PracticeFormats <!-- id:cl-2a8ng6 -->
+## PracticeFormats
 
 A practice's formats, made once: each format's adapter, the format that reads a file, and the conversion of a render request into output. A practice whose formats convert in a way of their own names its own kind (`formats_type`).
 
@@ -239,7 +239,7 @@ A practice's formats, made once: each format's adapter, the format that reads a 
 ---<<renders>>--> RenderRequest
 ---<<creates>>--> Format
 
-## RenderRequest <!-- id:cl-w44f2x -->
+## RenderRequest
 
 One render a practice's formats perform: the target format, the content and its source format, the previous output, the folder, and the fidelity it renders at.
 
@@ -285,7 +285,7 @@ A practice's part in the knowledge graph: the node types the graph treats as cla
 + own_graph_checks(): dict[str, Any]
 + checks(): dict[str, Any]
 
-## Rule <!-- id:cl-cfliqe -->
+## Rule
 
 One rule a practice checks, by its slug, with its body. A rule is on until a person turns it off in a session; a rule turned off is not injected into the chat, not checked by validate, and not shown on the knowledge graph's nodes, because its practice keeps it off for the whole session.
 
@@ -319,7 +319,7 @@ One rule a practice checks, by its slug, with its body. A rule is on until a per
 ---<<annotated with>>--> Identity
 ---<<annotated with>>--> LanguageAdapter
 
-## RulesCollection : MarkdownCollection <!-- id:cl-9170qn -->
+## RulesCollection : MarkdownCollection
 
 The rules of one practice or fidelity, and the paths they apply to; a practice's rules are injected into the chat when a file they apply to is edited. A person turns the whole collection on or off at once, or one Rule of it; either is kept by the collection's practice, so the practice's injection and validate skip what is off, and the knowledge graph shows only the rules that are on. The collection counts the violations its rules have on the session's graph, so a page shows the count beside the rules and opens the full report in the Violations window.
 
@@ -372,7 +372,7 @@ The rules of one practice or fidelity, and the paths they apply to; a practice's
 ---<<annotated with>>--> Identity
 ---<<annotated with>>--> LanguageAdapter
 
-## Schema <!-- id:cl-clv72e -->
+## Schema
 
 The types one schema file declares, keyed by their schema key, in the order written.
 
@@ -387,7 +387,7 @@ The types one schema file declares, keyed by their schema key, in the order writ
 + fidelity_errors(declared: list[str]): list[str]
 + rules(): dict[str, tuple[str, ...]]
 
-## PracticeCatalogue <!-- id:cl-sdxaxc -->
+## PracticeCatalogue
 
 Every practice CDD ships, in the order the approach walks them: Stories, DDD, UX, Clean Engineering, BDD. `cdd_guidance/practices` registers their classes when it is imported; the catalogue holds classes only, so every reader makes and holds its own practices.
 
@@ -404,7 +404,7 @@ Every practice CDD ships, in the order the approach walks them: Stories, DDD, UX
 ---<<raises>>--> UnknownPractice
 ---<<raises>>--> PracticesNotRegistered
 
-## UnknownPractice : KeyError <!-- id:cl-yqk1hn -->
+## UnknownPractice : KeyError
 
 A key names no practice the catalogue holds.
 
@@ -413,7 +413,7 @@ A key names no practice the catalogue holds.
 + key: str
 ----
 
-## ActionCatalogue <!-- id:cl-xi7kaj -->
+## ActionCatalogue
 
 Every action CDD ships: `cdd_guidance/actions` registers each action folder's toolset when it is imported, and each operation a toolset publishes as a skill is one *Action*. harness/guidance_actions registers how an action runs on a fidelity with `run_actions_with`.
 
@@ -439,7 +439,7 @@ Every action CDD ships: `cdd_guidance/actions` registers each action folder's to
 ---<<counts as actions the operations annotated>>--> Skill
 ---<<raises>>--> ActionsNotRegistered
 
-## Action <!-- id:cl-opxyfz -->
+## Action
 
 One action CDD ships: an operation an action toolset installs as a skill, such as generate, repair, or validate.
 
@@ -454,7 +454,7 @@ One action CDD ships: an operation an action toolset installs as a skill, such a
 + run_on(fidelity: WorkedFidelity, **arguments): Any
 	-> ActionRunner.run
 
-## ApproachStage <!-- id:cl-e7q6sx -->
+## ApproachStage
 
 One stage of the CDD approach: the name each fidelity's **Stage:** gives it, its title, and its scope. The actions run on a fidelity are the action catalogue's.
 
@@ -465,7 +465,7 @@ One stage of the CDD approach: the name each fidelity's **Stage:** gives it, its
 + << composition >> scope: StageScope
 ----
 
-## StageScope <!-- id:cl-xdtcd7 -->
+## StageScope
 
 How much of the solution a stage's work covers, drawn as a shape that narrows and deepens along the board: Discovery takes in the whole solution wide and shallow, Implementation one story narrow and deep.
 

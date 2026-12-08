@@ -13,7 +13,7 @@ DOCUMENT_RANK_ON_STAGE = 6
 
 
 @agent_toolset
-class Document(GuidanceAction):  # id:cl-na56yh
+class Document(GuidanceAction):
     """Document existing state for the listed guidance."""
 
     # Document records what is there without correcting it, so an edit it makes is no work the rules should steer.

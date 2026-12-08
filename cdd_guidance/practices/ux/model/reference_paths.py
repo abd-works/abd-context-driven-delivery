@@ -5,7 +5,7 @@ from __future__ import annotations
 from typing import Iterable, Iterator, List, overload
 
 
-class ReferencePaths:  # id:cl-ncygu2
+class ReferencePaths:
     """Paths pointing at story or object-model JS (references only - not the modules)."""
 
     def __init__(self, paths: Iterable[str] | None = None) -> None:

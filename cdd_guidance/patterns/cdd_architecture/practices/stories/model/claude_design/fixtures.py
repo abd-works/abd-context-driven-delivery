@@ -75,7 +75,7 @@ var CanvasFixtures = (function () {
 """
 
 
-class CddCanvasFixtures:  # id:cl-cdfx01
+class CddCanvasFixtures:
     """Builds ``canvas-fixtures.js`` from a CDD project's scenario files: every story by its path, its scenarios and
     outline rows, and the example rows their steps link."""
 

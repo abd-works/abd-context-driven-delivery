@@ -59,7 +59,7 @@ class Origin:
         self._repo.git.run("fetch", "origin")
 
 
-class MergeRefusedError(RepoConnectError):  # id:cl-79uu1u
+class MergeRefusedError(RepoConnectError):
     """Raised when git refuses to merge one branch into the branch a checkout has checked out, such as when both changed
     the same lines. The merge is undone before this is raised, so the checkout is as it was. It names both branches and
     carries git's own words, which say where they disagree."""

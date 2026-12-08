@@ -19,7 +19,7 @@ _KEPT_FENCE = "⟦fence⟧"
 _SUBJECT_DEPTH = 3
 
 
-class SketchBddModel(BddModel):  # id:cl-5oot5j
+class SketchBddModel(BddModel):
     """Reads the BDD section of a sketch, headings for subjects and states above fenced observations, and writes a
     describe tree in that notation."""
 

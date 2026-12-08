@@ -200,7 +200,7 @@ class _MiroCell(DiagramStoryCell):
         self.width, self.height = float(element.get("width", 0)), float(element.get("height", 0))
 
 
-class MiroStoryMap(DiagramStoryMap):  # id:cl-cblma8
+class MiroStoryMap(DiagramStoryMap):
     epic_class = MiroEpic
     increment_class = MiroIncrement
     """Miro story-map I/O. IS the format-typed tree root.

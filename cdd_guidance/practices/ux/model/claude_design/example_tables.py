@@ -21,7 +21,7 @@ if TYPE_CHECKING:
 # The cell a saved row keeps the heading above its table in, which the scenarios reader adds to the row.
 _GROUP = "group"
 
-class ExampleTables:  # id:cl-p6re30
+class ExampleTables:
     """The example rows of each class, by the key of its card, each row as the explorer holds it: its table's title
     (``t``), the class's name for a class's examples and the outline's for an outline's rows, the table's columns (``c``),
     the row's values in them (``v``) and its name (``n``); and, from its example's own edges, the node ids of the members

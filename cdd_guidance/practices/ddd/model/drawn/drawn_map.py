@@ -18,7 +18,7 @@ _TITLE = "Bounded Context Map"
 MODULES_TITLE_ENDING = "Modules Context"
 
 
-class MapCell:  # id:cl-k32ogx
+class MapCell:
     """A module on a drawn map that reads itself back into the map: a context or an aggregate, at the place its labels
     name, which is its path, so a drawing merges with the document it was drawn from by path."""
 
@@ -78,7 +78,7 @@ class AggregateCell(MapCell):
             source.integrations.append(integration)
 
 
-class DrawnBoundedContextMap(BoundedContextMap):  # id:cl-o4rt2y
+class DrawnBoundedContextMap(BoundedContextMap):
     """A map drawn as a Clean Engineering model of some drawn format: its contexts and aggregates are its own modules.
     Each format names its context and aggregate cell types and renders and parses the drawing itself."""
 

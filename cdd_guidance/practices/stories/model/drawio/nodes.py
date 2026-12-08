@@ -351,7 +351,7 @@ class _KeptPlaces:
             vertex.width = kept_width
 
 
-class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):  # id:cl-hg3nuy
+class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
     # Its story map (*_KeptPlaces*) and thin slice (*_ThinSlicePlaces*) place the cells of the drawing they are drawn
     # over themselves.
     keeps_layout = True

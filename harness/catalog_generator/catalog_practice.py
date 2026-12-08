@@ -31,7 +31,7 @@ def giving_stage_examples(practices: list[CatalogPractice]) -> CatalogPractice |
     return next((practice for practice in practices if practice.gives_stage_examples), None)
 
 
-class CatalogSkills:  # id:cl-qma181
+class CatalogSkills:
     """The skill install whose folder names are the slash commands the catalog shows, made once for the practices of one
     catalog, which all share it. It works out each guidance's skill folder once: the folder follows from the guidance
     and the install's place alone, so every catalog made for another project or session (the board makes its practices
@@ -74,7 +74,7 @@ class _PracticeGroup:
         return next((position for position, held in enumerate(self.practices) if held is practice), 0)
 
 
-class CatalogPractice:  # id:cl-rkg54r
+class CatalogPractice:
     """One practice as the catalog shows it: the live ``PracticeGuidance``, the catalog card it gives itself, its place in
     the practice catalogue, and the catalog's view of each fidelity it shows (a ``CatalogFidelity``), made once and
     kept with the fidelity's board column. Every page, board ticket, and grid card for the practice reads it. Its slash

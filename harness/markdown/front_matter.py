@@ -29,7 +29,7 @@ class FlatSettings:
         return found
 
 
-class FrontMatter:  # id:cl-1wk4bj
+class FrontMatter:
     """The settings at the top of a file: a YAML block between ``---`` lines, or, in a code template, the same block
     written as ``# ---`` comment lines. The catalog reads a template's settings to match it to a fidelity and drops an
     example's settings before showing it; the installer reads a standing rule's ``description`` and ``globs``."""

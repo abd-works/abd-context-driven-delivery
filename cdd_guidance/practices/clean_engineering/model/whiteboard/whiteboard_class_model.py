@@ -99,9 +99,8 @@ def _element(role: str, *names: str, parts: Tuple[str, ...] = ()) -> ElementId:
 
 
 def _class_element(cell_id: str, card: Optional["WhiteboardClass"]) -> ElementId:
-    """The element id of the class card drawn at cell_id: ending in the class's identity, so a renamed class keeps its
-    card and the board read back knows the class; keyed by its cell id while it carries none."""
-    return ElementId.of_node("class", card.identity if card is not None else "", cell_id, length=_PlacedOnBoard.KEY_LENGTH)
+    """The element id of the class card drawn at cell_id, keyed by its cell id."""
+    return _element("class", cell_id)
 
 
 def _text_box(text: str) -> Tuple[float, float]:
@@ -370,8 +369,7 @@ class WhiteboardModule(DiagramModule, _PlacedOnBoard):
 
     @property
     def element_id(self) -> str:
-        """The module's element id, ending in the identity it carries, so a renamed module keeps its element and the
-        board read back knows the module; keyed by its name while it carries none."""
+        """The module's element id, keyed by its name."""
         return self._node_element(self.GROUPING_ROLE if self.only_groups else self.ROLE)
 
     @property
@@ -381,7 +379,7 @@ class WhiteboardModule(DiagramModule, _PlacedOnBoard):
         return self._node_element("about")
 
     def _node_element(self, role: str) -> ElementId:
-        return ElementId.of_node(role, self.identity, self.name, length=_PlacedOnBoard.KEY_LENGTH)
+        return _element(role, self.name)
 
     @property
     def about_text(self) -> str:
@@ -826,9 +824,7 @@ class _ModulesReader:
             text = _BoardText(element.text)
         if not text.name:
             return None
-        module = kind(name=text.name, sequential_order=len(self._model.modules) + 1).take_text(text)
-        module.identity = ElementId.read(element.id).identity
-        return module
+        return kind(name=text.name, sequential_order=len(self._model.modules) + 1).take_text(text)
 
     def _take_nesting(self, by_id: Dict[str, WhiteboardModule]) -> None:
         """A module depends on the smallest section it sits in, as the drawio channel reads a nested cell."""
@@ -883,7 +879,6 @@ class _ClassReader:
             module = self._modules[module_name] = WhiteboardModule(name=module_name, sequential_order=len(self._modules) + 1)
             self._model.modules.append(module)
         oclass = WhiteboardClass(name=text.name, sequential_order=len(self._classes) + 1).take_text(text)
-        oclass.identity = ElementId.read(card_id).identity
         module.classes.append(oclass)
         self._classes[card_id] = oclass
 

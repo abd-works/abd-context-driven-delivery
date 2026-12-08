@@ -17,7 +17,6 @@ from cdd_guidance.practices.clean_engineering.model.property import Property
 from cdd_guidance.practices.source_code import CodeBody, CodeLanguage
 from cdd_guidance.practices.source_code import BracketStructure
 from cdd_guidance.practices.source_code import split_top_level
-from cdd_guidance.practices.source_code.identity_comment import IdentityComment
 
 _CLASS_RE = re.compile(
     r"(?:export\s+)?(?:abstract\s+)?class\s+(\w+)",
@@ -118,7 +117,7 @@ _STATIC_RE = re.compile(r"\bstatic\b")
 _PRIVATE_RE = re.compile(r"\bprivate\b")
 
 
-class CFamilyParse:  # id:cl-xq11vn
+class CFamilyParse:
     """The reading every brace-language class model shares: TypeScript and JavaScript. The model it is mixed
     into holds the language it reads and fills its own modules, classes, and members from the text."""
 
@@ -179,7 +178,6 @@ class CFamilyParse:  # id:cl-xq11vn
         head.documented.describe(oclass)
         oclass.stereotypes = head.stereotypes
         oclass.end_line = self._line_at(self._body_start + len(self._class_body))
-        oclass.identity = IdentityComment(self._lines[oclass.line - 1 : self._line_at(self._body_start)]).identity
         oclass.bases = self._bases(self._text[match.end() : self._body_start]) + head.implemented
         self._read_members(oclass)
         return oclass

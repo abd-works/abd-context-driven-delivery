@@ -63,9 +63,9 @@ class FidelityDifferences:
         return public and not member.source.file.endswith(".md") and "markdown" not in member.places
 
 
-# The card and the class it describes carry one identity, the only way a model card joins the code's class.
-_MODEL = "# shop\n\n## Ledger <!-- id:cl-1edger -->\n\n------\n+ balance: int\n----\n+ record(entry: str): str\n+ close(): None\n\n## Till\n\n----\n+ open(): None\n"
-_CODE = "class Ledger:  # id:cl-1edger\n    def record(self, entry: str) -> str:\n        return entry\n\n    def audit(self) -> None:\n        return None\n"
+# The card is at the path of the class the code declares, shop/ledger, which joins the two.
+_MODEL = "# shop\n\n## Ledger\n\n------\n+ balance: int\n----\n+ record(entry: str): str\n+ close(): None\n\n## Till\n\n----\n+ open(): None\n"
+_CODE = "class Ledger:\n    def record(self, entry: str) -> str:\n        return entry\n\n    def audit(self) -> None:\n        return None\n"
 
 
 with description("the repository's report of where its model and its code disagree") as self:
