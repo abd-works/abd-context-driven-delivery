@@ -1618,6 +1618,11 @@ class Epic(CodeHeld):
         return [leaf for child in self.epics for leaf in child.leaf_epics()]
 
 
+def _project_map_first(path: Path) -> tuple[bool, int]:
+    """Rank a story map file: one in a ``.context`` folder before any other, and nearer the root before deeper."""
+    return ".context" not in path.parts, len(path.parts)
+
+
 @identity("file")
 @language_adapter(language="typescript")
 @agent_toolset
@@ -1715,14 +1720,15 @@ class StoryMap(StoryNode, FormatAdapter):
     @mcp
     @agent_tool
     def open_in_session(cls, *, call: ToolCall) -> "StoryMap":
-        """Return the story map of the session open in the project: the first story map file the session's knowledge
-        graph read the map's epics from, so a page that follows the open session shows the ticket activated last."""
+        """Return the story map of the session open in the project: of the story map files the session's knowledge
+        graph read the map's epics from, the one in a ``.context`` folder nearest the root, so an example map elsewhere in
+        the project, such as the catalog's, is never shown in its place, whatever order a whole read found them in."""
         session = call.session
 
         def made() -> tuple[StoryMap, Path]:
             stories = session.graph.practices.of(cls.practice_class)
             session.session_graph.current_of(stories.key)
-            read = stories.reading.story_tree.story_map_files()
+            read = sorted(stories.reading.story_tree.story_map_files(), key=_project_map_first)
             if not read:
                 raise StoryNodeNotFound(f"{session.name}: no story map", cls)
             return cls.load(session.paths.from_project(read[0]), call=call).show(), Path(read[0])
