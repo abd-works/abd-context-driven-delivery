@@ -46,7 +46,7 @@ bounded_context_map = MarkdownBoundedContextMap().parse(text)
 	// each `Event: emitted by [Producer](#producer); consumed by [A](#a), B` entry onto its producer's root
 + write_classes(model: CleanEngineeringModel, draws_repository_in_root: bool = False): None
 	// one module of model's own format per aggregate, named by its code_place; a drawing draws each repository inside its root's class
-	-> AggregateClasses.write_into(module, draws_repository_in_root)
+	-> Aggregate.write_classes_into(module, draws_repository_in_root)
 + read_class_model(model: CleanEngineeringModel): BoundedContextMap
 	// each class's module_path, else the name of the module a drawing keeps it in, names its context and aggregate; classes with no place gather around the roots that hold them
 	-> Aggregate.take_class(oclass)
@@ -156,25 +156,15 @@ What a sketch or a document notes on a bounded context above its aggregates.
 	// each labelled arrow a class drawing shows to another aggregate's class: a call by the operation it names, else an integration
 + take_root_from_classes(): None
 	// once its cards are read: the relationships their types name, then the root card, else a root named after it
-	-> AggregateClasses.infer_relationships
++ write_classes_into(module: Module, draws_repository_in_root: bool = False): None
+	// each card as module's own class, kept in the aggregate's place; the root depends on each class an integration reaches; drawn, the repository is folded into the root's class (OoadClass.fold), however the document writes it, and code keeps it a class of its own
+	-> DomainClass.write_into
+	-> Integration.as_dependency
 + take_words_from(earlier: Aggregate, drawn_in: dict[str, str]): None
 	// keeps its own words and takes earlier's where it has none: sentence, group, consumed events, its root's and its cards'; drawn_in names the card each class of earlier is drawn inside, so a call to a repository is kept while an arrow reaches its root's card
 + load_root(): None
 	// -> take_root(root)
 	// -> root.load_invariant_objects()
-
-## AggregateClasses
-
-An aggregate's cards as a Clean Engineering class model holds them.
-
-+ AggregateClasses(aggregate: Aggregate)
-----
-+ write_into(module: Module, draws_repository_in_root: bool = False): None
-	// each card as module's own class, kept in the aggregate's place; the root depends on each class an integration reaches; drawn, the repository is folded into the root's class (OoadClass.fold), however the document writes it, and code keeps it a class of its own
-	-> DomainClass.write_into
-	-> Integration.as_dependency
-+ infer_relationships(): None
-	// a member the aggregate holds is composed, and a repository's collection of the root is an aggregation
 
 ## Integration
 

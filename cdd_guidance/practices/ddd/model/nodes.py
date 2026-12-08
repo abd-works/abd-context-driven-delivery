@@ -377,38 +377,29 @@ class Aggregate(DomainNode, Module):
     def take_root_from_classes(self) -> None:
         """Once its cards are read from a class model: the relationships their types name, and the root card, else a
         root named after the aggregate."""
-        AggregateClasses(self).infer_relationships()
+        self._infer_relationships()
         self.take_root_card()
         if self.root is None:
             self.root = Entity(self.name, 1)
 
-
-class AggregateClasses:
-    """An aggregate's cards as a Clean Engineering class model holds them: written into a module of a format as that
-    format's own classes, and, once read back from one, the relationships their properties' types name."""
-
-    def __init__(self, aggregate: Aggregate) -> None:
-        self._aggregate = aggregate
-
-    def write_into(self, module: Module, draws_repository_in_root: bool = False) -> None:
+    def write_classes_into(self, module: Module, draws_repository_in_root: bool = False) -> None:
         """Write the aggregate into module as code holds it: each card a class kept in the aggregate's place, and the
         root alone when it has no cards. A drawing draws the repository inside its root's card, as the model fidelity
         lays an aggregate out; code keeps it a class of its own."""
-        aggregate = self._aggregate
-        written = {id(card): card.write_into(module, aggregate.place_labels) for card in aggregate.ordered_cards}
+        written = {id(card): card.write_into(module, self.place_labels) for card in self.ordered_cards}
         if draws_repository_in_root:
             self._fold_into_root(module, written)
-        if not module.classes and aggregate.root is not None:
-            aggregate.root.write_into(module, aggregate.place_labels)
+        if not module.classes and self.root is not None:
+            self.root.write_into(module, self.place_labels)
         self._depend_across(module)
 
     def _fold_into_root(self, module: Module, written: dict[int, OoadClass]) -> None:
         """Draw each repository inside the root's class, below the root's operations, in place of a class of its own,
         however the document writes it."""
-        root = self._aggregate.root_card
+        root = self.root_card
         if root is None or root.is_repository:
             return
-        for card in self._aggregate.classes:
+        for card in self.classes:
             if card.is_repository and id(card) in written:
                 module.classes.remove(written[id(card)])
                 written[id(root)].fold(written[id(card)])
@@ -416,12 +407,12 @@ class AggregateClasses:
     def _depend_across(self, module: Module) -> None:
         """Each class depends on the class of another aggregate its operations call, named by the calling operation,
         and the root on each class an integration reaches, the arc kept whole as that dependency."""
-        local = {card.name for card in self._aggregate.classes} | {self._aggregate.name}
+        local = {card.name for card in self.classes} | {self.name}
         for oclass in module.classes:
             for operation in oclass.operations:
                 self._depend_on_callees(oclass, operation, local)
         if module.classes:
-            module.classes[0].dependencies.extend(item.as_dependency() for item in self._aggregate.integrations if item.target_name)
+            module.classes[0].dependencies.extend(item.as_dependency() for item in self.integrations if item.target_name)
 
     def _depend_on_callees(self, oclass: OoadClass, operation: Operation, local: set[str]) -> None:
         """oclass depends on the class of another aggregate each of the operation's calls names, by the operation."""
@@ -430,10 +421,10 @@ class AggregateClasses:
             if target and target not in local:
                 oclass.arrows.depend_on(target, operation.name)
 
-    def infer_relationships(self) -> None:
+    def _infer_relationships(self) -> None:
         """Code holds `identity: Identity`, not `<< composition >>`: a member the aggregate holds is composed, and a
         repository's collection of the root is an aggregation."""
-        for card in self._aggregate.classes:
+        for card in self.classes:
             for prop in card.plain_properties:
                 prop.stereotype = prop.stereotype or self._relationship_named_by(card, prop)
 
@@ -443,13 +434,13 @@ class AggregateClasses:
         if card.is_repository and self._collects_a_root(prop):
             return "aggregation"
         named = pascal_type_names(prop.type_hint or "")
-        if named and named[0] in {item.name for item in self._aggregate.member_cards}:
+        if named and named[0] in {item.name for item in self.member_cards}:
             return "composition"
         return prop.stereotype
 
     def _collects_a_root(self, prop: Property) -> bool:
         """Whether prop's type is a collection of one of the aggregate's roots, not the root itself."""
-        roots = {item.name for item in self._aggregate.classes if item.is_root}
+        roots = {item.name for item in self.classes if item.is_root}
         return any(part in roots for part in pascal_type_names(prop.type_hint or "")) and prop.type_hint.strip() not in roots
 
 
@@ -766,7 +757,7 @@ class BoundedContextMap(FormatAdapter):
             module = model.load_module(aggregate)
             module.name = aggregate.code_place
             module.sequential_order = len(modules) + 1
-            AggregateClasses(aggregate).write_into(module, draws_repository_in_root)
+            aggregate.write_classes_into(module, draws_repository_in_root)
             modules.append(module)
         model.modules = modules
 
