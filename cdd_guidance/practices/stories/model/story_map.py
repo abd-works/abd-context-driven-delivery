@@ -891,6 +891,12 @@ def _steps_key(steps: List["Step"]) -> tuple:
     return tuple(line.code_key for step in steps for line in (step, *step.ands))
 
 
+def _held_by_all(background: "Background", keys: List[set]) -> bool:
+    """Whether background writes something, steps or examples, and every scenario holds a copy of it (each of keys is
+    the code keys of one scenario's Backgrounds)."""
+    return bool(background.steps or background.examples) and all(background.code_key in each for each in keys)
+
+
 class Background(CodeHeld):
     _semantic_type_name = "Background"
     step_class = Step
@@ -1324,7 +1330,7 @@ class Story(CodeHeld):
         if not held or not all(held):
             return []
         keys = [{background.code_key for background in backgrounds} for backgrounds in held]
-        return [background for background in held[0] if (background.steps or background.examples) and all(background.code_key in each for each in keys)]
+        return [background for background in held[0] if _held_by_all(background, keys)]
 
     @mcp
     @agent_tool

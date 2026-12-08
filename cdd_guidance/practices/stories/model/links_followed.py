@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Tuple
 
 if TYPE_CHECKING:
+    from harness.graph.edge import Edge
     from harness.graph.graph import Node
     from space.session.session import Session
 
@@ -128,20 +129,23 @@ class LinksFollowed:
         linking a Stories node records the edge back from it (a step ``runBy`` the control that runs it), so the Stories
         edges leaving the node name every such node. And each Stories file writing a step that observes an example at
         such a path, since the step links the example by its path in the same file (``observes``)."""
-        nodes = self._stories_nodes
         files: Dict[Path, None] = {}
-        for edge in nodes.edge_index.of():
-            other = edge.child
-            if other.practice is not None and other.practice is nodes.root.practice:
-                linking, linked = (edge.parent, other) if edge.kind == _OBSERVES else (None, None)
-            else:
-                linking, linked = other, edge.parent
-            if linking is None or other.practice is None:
-                continue
-            if _followed(linked.path, moved) != linked.path:
-                for file in _files_of(linking):
-                    files[file] = None
+        for edge in self._stories_nodes.edge_index.of():
+            linking, linked = self._linking_of(edge)
+            if linking is not None and _followed(linked.path, moved) != linked.path:
+                files.update(dict.fromkeys(_files_of(linking)))
         return list(files)
+
+    def _linking_of(self, edge: "Edge") -> Tuple[Optional["Node"], Optional["Node"]]:
+        """The node whose file links a Stories node along edge, and the Stories node it links: the other practice's node
+        at the edge's far end, or a Stories step that observes an example; neither when the edge links nothing written
+        in a file, such as one inside Stories that is not ``observes``."""
+        other = edge.child
+        if other.practice is None:
+            return None, None
+        if other.practice is self._stories_nodes.root.practice:
+            return (edge.parent, other) if edge.kind == _OBSERVES else (None, None)
+        return other, edge.parent
 
     def _rewritten(self, path: Path, moved: Dict[str, str]) -> bool:
         """Write path again with each link to a path in moved naming its new path, through the text the graph keeps of

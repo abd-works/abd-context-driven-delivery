@@ -243,7 +243,7 @@ class _ThinSliceBoard(ThinSliceSurface):
 
     def sub_epic_header(self, sub: Epic, columns: List[ThinSliceColumn]) -> None:
         x, width = _span(columns)
-        self.drawing.add(Shape(sub.element_id("subepic", str(sub.depth)), box=Box(x, ThinSliceLayout.header_y(sub.depth), width - WhiteboardEpic.bar_gap, DiagramEpic.bar_height),
+        self.drawing.add(Shape(sub.element_id("subepic", str(sub.depth)), box=Box(x, self.layout.header_y(sub.depth), width - WhiteboardEpic.bar_gap, DiagramEpic.bar_height),
                                kind="rounded", color="green", size="body", text=sub.name))
 
     def lane(self, lane: ThinSliceLane, layout: ThinSliceLayout) -> None:

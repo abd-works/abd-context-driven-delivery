@@ -451,8 +451,7 @@ class ThinSliceLayout:
         """How deep the deepest sub-epic is nested: 0 when every sub-epic sits straight under its epic."""
         return max((column.node.depth for column in self.columns if column.sub is not column.epic), default=0)
 
-    @staticmethod
-    def header_y(depth: int) -> int:
+    def header_y(self, depth: int) -> int:
         """Top of the header row of the sub-epics nested depth deep: each level one bar lower."""
         return DiagramEpic.nested_row_y + depth * (DiagramEpic.bar_height + DiagramEpic.depth_gap)
 

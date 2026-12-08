@@ -695,7 +695,7 @@ class _ThinSliceDrawing(ThinSliceSurface):
         self._draw(DrawIOStoryMap.Vertex.make(epic.slug, epic.name, bar.x, bar.y, bar.w, bar.h, epic.style))
 
     def sub_epic_header(self, sub: Epic, columns: List[ThinSliceColumn]) -> None:
-        bar = self.places.header(columns, ThinSliceLayout.header_y(sub.depth))
+        bar = self.places.header(columns, self.layout.header_y(sub.depth))
         self._draw(DrawIOStoryMap.Vertex.make(sub.cell_id, sub.name, bar.x, bar.y, bar.w, bar.h, sub.style))
 
     def lane(self, lane: ThinSliceLane, layout: ThinSliceLayout) -> None:

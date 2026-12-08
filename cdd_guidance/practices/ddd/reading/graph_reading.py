@@ -1019,12 +1019,7 @@ class _DescribedDomain:
             node = self._in_graph.add(aggregate, f"ddd:Aggregate:{document.relative}:{described.name}", Location(document.relative, start, end))
             self._edges.link("owns", context, node)
             self._edges.relate("belongsTo", node, context)
-        names = [oclass.name for oclass in described.classes]
-        for oclass in described.classes:
-            tactical = TacticalClass(oclass)
-            kind = tactical.inferred_kind(names)
-            if kind is not None:
-                self._read_block(document, node, tactical, kind, self._keys.of(described))
+        self._read_blocks(document, node, described)
         return node
 
     def _held_aggregate(self, document: _DomainDocument, described: Aggregate) -> Node | None:
@@ -1039,21 +1034,28 @@ class _DescribedDomain:
                 return node
         return None
 
-    def _read_block(self, document: _DomainDocument, aggregate: Node, tactical: TacticalClass, kind: str, key: tuple[str, ...]) -> None:
-        oclass = tactical.oclass
-        document.cards.place(oclass)
+    def _read_blocks(self, document: _DomainDocument, aggregate: Node, described: Aggregate) -> None:
+        """A building block under aggregate for each class the document's section draws in it that is one, at the card
+        that draws it: the block the code declares, else one added at the card, with its members."""
+        names = [oclass.name for oclass in described.classes]
         start = aggregate.source.start_line
-        location = Location(document.relative, oclass.line or start, oclass.end_line or start)
-        block = self._declared_block(aggregate, oclass)
-        if block is not None:
-            block.written_at(location)
-        else:
-            block = self._blocks.add(aggregate, tactical, kind, location)
-            block.set_fact(DESCRIBED_FACT, True)
-        self._read_members(document, block, oclass)
-        self._described.setdefault(document.relative, []).append((block, oclass))
-        if kind == "EntityRoot":
-            self._roots[key] = block
+        for oclass in described.classes:
+            tactical = TacticalClass(oclass)
+            kind = tactical.inferred_kind(names)
+            if kind is None:
+                continue
+            document.cards.place(oclass)
+            location = Location(document.relative, oclass.line or start, oclass.end_line or start)
+            block = self._declared_block(aggregate, oclass)
+            if block is not None:
+                block.written_at(location)
+            else:
+                block = self._blocks.add(aggregate, tactical, kind, location)
+                block.set_fact(DESCRIBED_FACT, True)
+            self._read_members(document, block, oclass)
+            self._described.setdefault(document.relative, []).append((block, oclass))
+            if kind == "EntityRoot":
+                self._roots[self._keys.of(described)] = block
 
     def _declared_block(self, aggregate: Node, card: OoadClass) -> Node | None:
         """The building block the code declares in aggregate that card, the document's card, describes: the one at the
