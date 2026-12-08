@@ -107,7 +107,7 @@ Catalog.open()
 
 *Then* the {_CART} holds a {_LINE} and no carts
 *Then* the {_LINE_AS_CART} is still empty
-*Then* the {_CART} ++[empty cart](#ex-emptyc)++ is no longer empty
+*Then* the {_CART} ++[empty cart](#onboard-a-customer/select-plan/choose-plan/background/empty-cart)++ is no longer empty
 
 #### Scenario Outline: {OUTLINE} <!-- id:{OUTLINE_IDENTITY} -->
 
@@ -121,7 +121,7 @@ Catalog.open()
 
 #### Scenario: Keep the carts
 
-*Given* the Customer keeps a {_CART} ++[empty cart](#ex-emptyc)++ and a {_CART} ++[one Atlas line](#ex-oneatl)++
+*Given* the Customer keeps a {_CART} ++[empty cart](#onboard-a-customer/select-plan/choose-plan/background/empty-cart)++ and a {_CART} ++[one Atlas line](#onboard-a-customer/select-plan/choose-plan/background/one-atlas-line)++
 """
 
 # The screen's link to Choose Plan, a markdown link to the story's path.

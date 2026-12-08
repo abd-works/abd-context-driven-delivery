@@ -38149,3 +38149,14 @@
 2026-12-07T23:16:07Z EVENT 'sessionStart' tool='' path='' conversation_id='' payload_keys=['hook_event_name']
 2026-12-07T23:16:07Z ENABLED ['CddServerHooks.ensure_mcp_server_on_session_start']
 2026-12-07T23:16:07Z MERGED {"permission": "allow"}
+2026-12-07T23:46:02Z EVENT 'stop' tool='' path='' conversation_id='' payload_keys=['hook_event_name']
+2026-12-07T23:46:02Z ENABLED ['_RaisingFixture.on_stop']
+2026-12-07T23:46:02Z MERGED {"permission": "allow"}
+2026-12-07T23:46:02Z EVENT 'stop' tool='' path='' conversation_id='' payload_keys=['hook_event_name']
+2026-12-07T23:46:02Z ENABLED ['_RaisingFixture.on_stop']
+2026-12-07T23:46:02Z MERGED {"permission": "allow"}
+2026-12-07T23:46:02Z EVENT 'stop' tool='' path='' conversation_id='' payload_keys=['hook_event_name']
+2026-12-07T23:46:02Z ENABLED ['_RaisingFixture.on_stop']
+2026-12-07T23:46:02Z MERGED {"permission": "allow"}
+2026-12-07T23:46:02Z EVENT '' tool='' path='' conversation_id='' payload_keys=[]
+2026-12-07T23:46:02Z NO_EVENT merged={}

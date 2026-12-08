@@ -291,7 +291,6 @@ with description("a walk of an explorer listing a scenario of the same name as o
         screen = Screen("Cart", 1)
         screen.prototype = "cart.dc.html"
         listed = _cart_map("Choose Lines")
-        listed.mint_identities()
         screen.show_story(listed.epics[0].stories[0])
         ux_map = UxMap.create()
         ux_map.append_screen(screen)

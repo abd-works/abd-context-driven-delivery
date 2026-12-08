@@ -46,7 +46,6 @@ def ordering_story_map(graph):
     check_out.scenarios.append(pay)
     epic.stories.append(check_out)
     story_map.epics.append(epic)
-    story_map.mint_identities()
     return story_map
 
 

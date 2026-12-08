@@ -8,7 +8,6 @@ it does not; and Far Screen, whose prototype is a file outside the folder. Activ
 from __future__ import annotations
 
 from harness.graph.rule_fixture import RuleFixture
-from harness.markdown.markdown import heading_anchor
 
 from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
 from cdd_guidance.practices.stories.stories import Stories
@@ -28,8 +27,8 @@ UX_MAP = "ux/ux.json"
 PORTED_SCREEN = "ux/design-canvas/version-1/project/screens/select-sim.dc.html"
 # A file beside the folder, which Far Screen's prototype leads to from the canvas's project folder, five folders down.
 OUTSIDE_SCREEN = "elsewhere/far.dc.html"
-# Each screen's link to Select Sim, a markdown link to the story map heading the story is written at.
-SELECT_SIM = f"[Select Sim]({MAP_FILE}#{heading_anchor('(S) Customer --> Select Sim')})"
+# Each screen's link to Select Sim, a markdown link to the story's path on the map.
+SELECT_SIM = "[Select Sim](#onboard-a-customer/get-sim/select-sim)"
 _SCREENS = (
     ("Select Sim Screen", "screens/select-sim.dc.html"),
     ("Pick Plan", "screens/pick-plan.dc.html"),

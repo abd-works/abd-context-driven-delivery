@@ -1310,7 +1310,7 @@ class Story(CodeHeld):  # id:cl-ul6mzu
         if not held or not all(held):
             return []
         keys = [{background.code_key for background in backgrounds} for backgrounds in held]
-        return [background for background in held[0] if background.steps and all(background.code_key in each for each in keys)]
+        return [background for background in held[0] if (background.steps or background.examples) and all(background.code_key in each for each in keys)]
 
     @mcp
     @agent_tool

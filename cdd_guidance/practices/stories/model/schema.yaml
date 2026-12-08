@@ -179,6 +179,7 @@ then:
 background:
   fidelity: scenarios
   is: given
+  named_by: name
   given: [given]
   belongsTo: [story | scenario]
   scopes?: [example]

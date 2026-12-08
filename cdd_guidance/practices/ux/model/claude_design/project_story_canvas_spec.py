@@ -592,8 +592,8 @@ with description("a project's story canvas whose ux.json links steps reworded, o
                                   f"  - Writing ux.json keeps 12 of the 13 links it holds: 1 dropped, its story's file deleted: {gone_file}."]))
 
 
-# A scenario only a story test in Python writes, carrying no identity: no heading and no identity names its step, so no
-# link to the step can be written.
+# A scenario only a story test in Python writes, carrying no identity comment: its step still has a path, the story's
+# path, the scenario's kebab name and the step's place, so the link to it is written by that path.
 _CODE_ONLY_STORY_TEST = '''from story_test import given, scenario, story, when
 
 with story("Order Plan"):  # id:st-ordpln
@@ -605,7 +605,7 @@ with story("Order Plan"):  # id:st-ordpln
 '''
 
 
-with description("a project's story canvas whose ux.json links a step no link can be written to") as self:
+with description("a project's story canvas whose ux.json links a step only a story test in code writes") as self:
     with before.all:
         from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
 
@@ -627,8 +627,11 @@ with description("a project's story canvas whose ux.json links a step no link ca
     with after.all:
         shutil.rmtree(self.root, ignore_errors=True)
 
-    with it("should render the canvas, naming the link it left out in its warnings"):
-        expect(" ".join(self.rendered.warnings)).to(contain("Left out the step link 'Order Plan › Customer orders by voice › the Customer says Ace' of order-plan"))
+    with it("should keep the link to the step in ux.json, written by the step's path"):
+        expect((self.root / "ux" / "ux.json").read_text(encoding="utf-8")).to(contain("place-order/order-plan/customer-orders-by-voice/step-2"))
+
+    with it("should render the canvas leaving no link out"):
+        expect(self.rendered.warnings).to(equal([]))
 
 
 PROTOTYPE = '<div class="flow">{{ order.plan }}</div>\n<script src="multiline.js"></script>\n'
