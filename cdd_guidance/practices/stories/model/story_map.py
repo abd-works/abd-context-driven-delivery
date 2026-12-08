@@ -1899,8 +1899,12 @@ class StoryTestScenarios:  # id:cl-nvhu6l
             for scenario in read.scenarios:
                 read_at = scenario.source or source_at(file)
                 scenario.source = source_at(file, read_at.start_line, read_at.end_line)
-        held = self._story_map.descendants.stories()
-        return [(read, story) for read in stories for story in held if same_story(story, read, file)]
+        by_path: Dict[str, List["Story"]] = {}
+        for story in self._story_map.descendants.stories():
+            by_path.setdefault(story.path_by(None), []).append(story)
+        # Each read story is at one path, so it is looked up there rather than compared with every story of the map
+        # (``same_story``), which a whole read did once for each story of each story test.
+        return [(read, story) for read in stories if (path := story_path_in(file, read.name)) for story in by_path.get(path, [])]
 
 
 def _written_in_markdown(scenario: "Scenario") -> bool:
