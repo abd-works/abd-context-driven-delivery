@@ -633,7 +633,7 @@ section: body
 - *Generate Base UI Components For UX Practice*
 - *Generate Base UI Components For Clean Engineering Practice*
 - *Generate Base UI Components For BDD Practice*
-- *Refactor All Actions To Use Graph Editing Tools Rather Than Templates*
+- *Refactor Actions Onto Node Tools*
 - *Add Edit Delete And Move Practice Graph Node*
 - *Generate Structure Using Node Tools*
 - *Edit And Validate Stories Nodes*

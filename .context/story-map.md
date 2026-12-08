@@ -1194,7 +1194,7 @@ Observed: saving merges into the existing `graph.json`, so practices already sav
 
 ## (E) Edit And Validate Graph Using Agentic Operations
 
-### (S:technical) Guidance --> Refactor All Actions To Use Graph Editing Tools Rather Than Templates
+### (S:technical) Guidance --> Refactor Actions Onto Node Tools
 
 ### (S) Guidance --> Add Edit Delete And Move Practice Graph Node
 

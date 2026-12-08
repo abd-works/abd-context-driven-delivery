@@ -1,4 +1,4 @@
-## Story: Refactor All Actions To Use Graph Editing Tools Rather Than Templates
+## Story: Refactor Actions Onto Node Tools
 
 ### Domain terms
 
