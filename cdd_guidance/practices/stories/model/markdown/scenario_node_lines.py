@@ -7,7 +7,6 @@ import re
 from typing import TYPE_CHECKING
 
 from harness.graph.node_lines import NodeLines
-from harness.markdown.identity_mark import IdentityMark
 
 from cdd_guidance.practices.stories.model.markdown.map_reading import described
 from cdd_guidance.practices.stories.model.markdown.markup import _CONTINUATION_INDENT, _LINE_BREAK, STEP_LINE, step_line
@@ -95,7 +94,7 @@ class ScenarioNodeLines(NodeLines):
         lines = self._stripped
         marks = _HEADING_MARKS.match(lines[start - 1])
         kind = "Scenario Outline" if scenario.is_outline else "Scenario"
-        heading = IdentityMark(f"{marks.group(0) if marks else '###'} {kind}: {scenario.name}").on(scenario.identity)
+        heading = f"{marks.group(0) if marks else '###'} {kind}: {scenario.name}"
         if end < len(lines) and not lines[end].strip():
             self._replace(end + 2, end + 1, [heading, ""])
             return

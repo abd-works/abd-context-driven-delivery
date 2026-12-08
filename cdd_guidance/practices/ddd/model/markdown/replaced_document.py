@@ -5,15 +5,15 @@ for each integration and each call to another aggregate. It holds none of the do
 heading, a note, an invariant, the fields of an integration, the events, a call inside an aggregate. The Render action
 hands the markdown adapter the file as it is before the render (`RenderedFile.previous`), or, with no file there, the
 document the drawing keeps hidden (`KeepsDocumentInDrawing`), and the adapter asks that
-file, read as the map it was, to give those words to everything still on the map: the node carrying the same identity,
-whatever the drawing names it, else the node at the same place under the same parent, which takes the file's identity (``SameNodes``). What the drawing
+file, read as the map it was, to give those words to everything still on the map: the node at the same place under
+the same parent, whatever the drawing names it (``SamePlaces``). What the drawing
 does hold is the drawing's: a context, a class, a member or an arrow removed from it stays removed.
 """
 
 from __future__ import annotations
 
 from cdd_guidance.practices.ddd.model.nodes import Aggregate, BoundedContext, BoundedContextMap, Integration
-from harness.graph.same_nodes import SameNodes, tree_places
+from harness.graph.same_places import SamePlaces, tree_places
 
 
 class ReplacedDocument:
@@ -33,14 +33,14 @@ class ReplacedDocument:
 
     def give_its_words(self) -> None:
         """Give the map read from the drawing what the replaced file writes round its title, and each context still on
-        it the words of the file's context it writes again (``SameNodes``)."""
+        it the words of the file's context it writes again (``SamePlaces``)."""
         read, replaced = self._read, self._replaced
         read.title = read.title or replaced.title
         read.opening = read.opening or list(replaced.opening)
         read.description = read.description or list(replaced.description)
         read.rules_between_contexts = read.rules_between_contexts or replaced.rules_between_contexts
         contexts, places = tree_places(replaced.contexts, lambda context: context.contexts)
-        held = SameNodes(contexts, places)
+        held = SamePlaces(contexts, places)
         for context, place in zip(*tree_places(read.contexts, lambda context: context.contexts)):
             if (was := held.of(context, place)) is not None:
                 self._give_context(was, context)
@@ -48,7 +48,7 @@ class ReplacedDocument:
     def _give_context(self, was: BoundedContext, context: BoundedContext) -> None:
         """The context's sentence, notes, module, and group notes, then each of its aggregates' words."""
         context.take_words_from(was)
-        held = SameNodes(was.aggregates)
+        held = SamePlaces(was.aggregates)
         for place, aggregate in enumerate(context.aggregates):
             if (earlier := held.of(aggregate, place)) is not None:
                 _ReplacedAggregate(self, earlier, aggregate).give_its_words()

@@ -1,7 +1,7 @@
 """A draw.io drawing rendered onto one that is already there, page by page: what only the file held stays in it.
 
 Each page of the file is matched with the page of the render that draws it: the page with the same id, else the page
-that draws more than half of its cards (its vertices, not its arrows) under the names, or the identities, the file
+that draws more than half of its cards (its vertices, not its arrows) under the names the file
 gives them. Any other page is a page of a person's own, such as a "System Wide" overview drawn by hand: it stays its
 own page, after the render's, with every cell on it.
 
@@ -21,7 +21,6 @@ import copy
 import xml.etree.ElementTree as ET
 from typing import Dict, List, Optional, Tuple
 
-from harness.drawio.drawio import IDENTITY_FIELD
 from harness.guidance.practice_formats import Reshaped
 
 # The two cells every draw.io page holds, which no one draws.
@@ -87,17 +86,11 @@ class _Page:
     def depth(self, cell_id: str) -> int:
         return 0 if cell_id not in self.cells else 1 + self.depth(self.parent_of(cell_id))
 
-    def name_in(self, drawn: "_Page", changed: frozenset[str]) -> Dict[str, ET.Element]:
-        """Each cell of this page by the name drawn gives it: the id of the cell drawing the same node (``cdd_id``),
-        else its own id. A cell of a node the source changed on purpose is left out, since it is written anew."""
-        by_identity = {cell.get(IDENTITY_FIELD): name for name, cell in drawn.cells.items() if cell.get(IDENTITY_FIELD)}
-        return {by_identity.get(cell.get(IDENTITY_FIELD) or "", name): cell for name, cell in self.cells.items() if cell.get(IDENTITY_FIELD) not in changed}
-
-    def mostly_drawn_by(self, drawn: "_Page", changed: frozenset[str]) -> bool:
+    def mostly_drawn_by(self, drawn: "_Page") -> bool:
         """Whether drawn draws more than half of this page's cards, the vertices with or without words, under the names
         this page gives them: a page of the render's, not of a person's own. Arrows are not counted, since a person
         draws many of them between the render's cards."""
-        named = self.name_in(drawn, changed)
+        named = self.cells
         cards = [name for name, cell in named.items() if self._is_vertex(cell)]
         return 2 * sum(1 for name in cards if name in drawn.cells) > len(cards)
 
@@ -126,15 +119,15 @@ class _Page:
 class _PageKept:
     """One page of the file kept on the page of the render that draws it."""
 
-    def __init__(self, held: _Page, drawn: _Page, changed: frozenset[str], layout_kept: bool) -> None:
+    def __init__(self, held: _Page, drawn: _Page, layout_kept: bool) -> None:
         self._held = held
         self._drawn = drawn
         self._layout_kept = layout_kept
-        self._by_name = held.name_in(drawn, changed)
+        self._by_name = dict(held.cells)
         # A cell drawn again under another name is one of the cells the file does not hold: a cell the file holds is
         # its own, never the redrawing of another that says the same words, such as one story's actor for another's.
         self._said = {_words_of(cell): name for name, cell in drawn.cells.items() if _words_of(cell) and name not in self._by_name}
-        self._keeps_names = held.mostly_drawn_by(drawn, changed)
+        self._keeps_names = held.mostly_drawn_by(drawn)
         self.kept: List[str] = []
         self.dropped: List[str] = []
         self.moved = False
@@ -193,12 +186,11 @@ class KeptDrawing:
     """A draw.io drawing rendered onto the drawing a file already holds, with what only the file held put back, page by
     page, and what it left out named."""
 
-    def __init__(self, existing: str, rendered: str, layout_kept: bool = False, changed: frozenset[str] = frozenset()) -> None:
+    def __init__(self, existing: str, rendered: str, layout_kept: bool = False) -> None:
         self._rendered = rendered
         self._before = ET.fromstring(existing)
         self._after = ET.fromstring(rendered)
         self._layout_kept = layout_kept
-        self._changed = changed
 
     def reshaped(self) -> Reshaped:
         drawn = [_Page(diagram) for diagram in self._after.iter("diagram")]
@@ -212,7 +204,7 @@ class KeptDrawing:
                 self._after.append(copy.deepcopy(page.diagram))
                 kept += [f"{name} '{_words_of(cell)}'" for name, cell in page.cells.items()]
                 continue
-            keeping = _PageKept(page, onto, self._changed, self._layout_kept)
+            keeping = _PageKept(page, onto, self._layout_kept)
             keeping.keep()
             kept += keeping.kept
             dropped += keeping.dropped
@@ -234,7 +226,7 @@ class KeptDrawing:
         """The page of the render that draws page: the one with its id, else the one that draws more than half of its
         cards under the names the file gives them; none for a page of a person's own."""
         same = next((each for each in drawn if page.id and each.id == page.id), None)
-        return same or next((each for each in drawn if page.mostly_drawn_by(each, self._changed)), None)
+        return same or next((each for each in drawn if page.mostly_drawn_by(each)), None)
 
     def _drawn_new(self, held: List[_Page], drawn: List[_Page]) -> List[str]:
         """Each cell the render drew whose words no cell of the file says, by its id and words: what may have replaced

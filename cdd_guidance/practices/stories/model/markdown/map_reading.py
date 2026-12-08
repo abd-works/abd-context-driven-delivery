@@ -10,7 +10,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, List, Optional
 
-from harness.graph.same_nodes import SameNodes, tree_places
+from harness.graph.same_places import SamePlaces, tree_places
 from harness.guidance.rewritten_lines import RewrittenLines
 from harness.markdown.identity_mark import IdentityMark
 
@@ -281,16 +281,16 @@ class OutlineLines:
 class ReplacedOutline:
     """The outline story map a render writes over, read as it is before the render. A format that holds no words under
     a heading, such as a drawing, hands back a map without them; each node of that map takes the lines the replaced
-    map's node it writes again was read with: the epic or story carrying the same identity, whatever the drawing names
-    it, else the one at the same place under the same parent (``SameNodes``), so a description, a story's link to its scenarios file
+    map's node it writes again was read with: the epic or story at the same place under the same parent, whatever the
+    drawing names it (``SamePlaces``), so a description, a story's link to its scenarios file
     and the lines after the last story come back as the person wrote them. The sections after the map, such as a scope
     boundary, are the replaced map's own lines (``OutlineLines.after``), not the node read last's, so a card a person
     drags after that node in the drawing is written above them, not below."""
 
     def __init__(self, replaced: "MarkdownStoryMap") -> None:
         self._map = replaced
-        self._epics = SameNodes(*_epic_places(replaced))
-        self._stories = SameNodes(*_story_places(replaced))
+        self._epics = SamePlaces(*_epic_places(replaced))
+        self._stories = SamePlaces(*_story_places(replaced))
 
     def lend_to(self, story_map: "MarkdownStoryMap") -> None:
         """Give story_map, and each of its epics and stories read with no lines of its own, the lines of the replaced

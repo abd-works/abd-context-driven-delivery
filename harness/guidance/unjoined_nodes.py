@@ -1,8 +1,8 @@
-"""UnjoinedNodes. The nodes a render wrote that joined no node of the file it was written over: each carries no identity,
-and no node of the file stands at its place, so it takes none of the words, links or identity the file held, and the
+"""UnjoinedNodes. The nodes a render wrote that joined no node of the file it was written over: no node of the file
+stands at its place, so it takes none of the words or links the file held, and the
 render's result names it for the agent to check (``Rendered.unjoined``).
 
-A render gathers them while it runs (``gathering``), and whatever joins a render's nodes to the file's (``SameNodes``)
+A render gathers them while it runs (``gathering``), and whatever joins a render's nodes to the file's (``SamePlaces``)
 notes each one it could not join (``note``); outside a render nothing is gathered.
 """
 

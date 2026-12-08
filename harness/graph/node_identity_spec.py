@@ -84,15 +84,15 @@ with description("a node's identity"):
                 restored = self.restored.practices.named("clean_engineering").reading.in_graph
                 expect(restored.node_with_identity("cl-4k2p9x")).to(equal(_cart(self.restored)))
 
-    with context("that a markdown line carries"):
+    with context("that a markdown line written before nodes were named by their paths still carries"):
         with before.all:
             (self.root / "board" / ".context").mkdir(parents=True)
             (self.root / "board" / ".context" / "story-map.md").write_text(_STORY_MAP, encoding="utf-8")
             self.stories = Graph()
             self.stories.load_files(str(self.root), ["stories"], ["board/.context/story-map.md"])
 
-        with it("should be the identity of the node the line writes"):
-            expect(_story(self.stories, "Open Board").identity).to(equal("st-4k2p9x"))
+        with it("should give the node the line writes no identity, since the graph names it by its path"):
+            expect(_story(self.stories, "Open Board").identity).to(equal(""))
 
         with it("should leave the node's name without the mark"):
             expect(_story(self.stories, "Open Board").name).to(equal("Open Board"))
@@ -100,12 +100,12 @@ with description("a node's identity"):
         with it("should leave a node whose line carries none without an identity"):
             expect(_story(self.stories, "Draw Columns").identity).to(equal(""))
 
-    with context("that a code class's declaration carries"):
+    with context("that a code class's declaration written before nodes were named by their paths still carries"):
         with before.all:
             (self.root / "src" / "ledger.ts").write_text(_LEDGER, encoding="utf-8")
             self.ledger = Graph()
             self.ledger.load_files(str(self.root), ["clean_engineering"], ["src/ledger.ts"])
 
-        with it("should be the identity of the class the code declares"):
+        with it("should give the class the code declares no identity, since the graph names it by its path"):
             in_graph = self.ledger.practices.named("clean_engineering").reading.in_graph
-            expect(in_graph.node_with_identity("cl-7m3q1z").name).to(equal("Ledger"))
+            expect(in_graph.node_with_identity("cl-7m3q1z")).to(be_none)

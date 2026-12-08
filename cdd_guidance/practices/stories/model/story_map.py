@@ -148,7 +148,7 @@ class StoryNodeNotFound(LookupError):
 
 @hosted_only
 @identity("file", "read_path")
-class StoryNode(ModelNode, ABC):  # id:cl-xeda9l
+class StoryNode(ModelNode, ABC):
     """A story-map object and the graph node for that object.
 
     Subclasses declare `_semantic_type_name` so cross-format nodes
@@ -334,7 +334,7 @@ class StoryNode(ModelNode, ABC):  # id:cl-xeda9l
         return False
 
 
-class CodeHeld(StoryNode):  # id:cl-6zm7km
+class CodeHeld(StoryNode):
     """The code a node of the story map was read with in a language: the block it was written as (``written``), the
     story file a story was read with (``file_written``, its path and its own code around its stories, which the stories
     read from one file share), and the code its scenarios or steps share (``setup``). An epic, a story, a background, a
@@ -357,7 +357,7 @@ class CodeHeld(StoryNode):  # id:cl-6zm7km
 
 @language_adapter(language="typescript")
 @agent_toolset
-class Example(StoryNode):  # id:cl-s6hap2
+class Example(StoryNode):
     """One named example. `value` is any object and defaults to a field map.
 
     `scope` is the story node that shares this example: a background, a scenario,
@@ -504,7 +504,7 @@ class Example(StoryNode):  # id:cl-s6hap2
         self.parent = None
 
 
-class Examples(dict):  # id:cl-8s08ju
+class Examples(dict):
     """Example name to value. Iterates as a table and each value can be written as code.
 
     `scope` is the story node these examples belong to. Putting an example in the
@@ -558,7 +558,7 @@ class Examples(dict):  # id:cl-8s08ju
 
 @language_adapter(language="typescript")
 @agent_toolset
-class Increment(StoryNode):  # id:cl-be6xl2
+class Increment(StoryNode):
     """A thin slice of the story map: the stories one release delivers. The increment refers to the map's own Story
     objects, which stay under their epics; a story is delivered by one increment at most. An increment that changes
     existing behaviour also names the stories it retires (``retires``): stories an earlier increment delivered, which
@@ -632,7 +632,7 @@ class Increment(StoryNode):  # id:cl-be6xl2
 
 @language_adapter(language="typescript")
 @agent_toolset
-class Step(CodeHeld):  # id:cl-minexu
+class Step(CodeHeld):
     _semantic_type_name = "Step"
     graph_facts = ("keyword", "text", "written_text", "phase", "concepts", "values", "linked_terms", "actor", "continuation", "callees", "body_text", "realization_calls", "realization_nested_calls", "realization")
 
@@ -891,7 +891,7 @@ def _steps_key(steps: List["Step"]) -> tuple:
     return tuple(line.code_key for step in steps for line in (step, *step.ands))
 
 
-class Background(CodeHeld):  # id:cl-ezaf3x
+class Background(CodeHeld):
     _semantic_type_name = "Background"
     step_class = Step
     """The step class this format's backgrounds are made of; a background copied into this format makes its steps of
@@ -936,7 +936,7 @@ class Background(CodeHeld):  # id:cl-ezaf3x
             step.record(recording, file, node)
 
 
-class StepType(str, Enum):  # id:cl-3ksxht
+class StepType(str, Enum):
     """Given, When, or Then. A step's list is this type."""
 
     GIVEN = "given"
@@ -946,7 +946,7 @@ class StepType(str, Enum):  # id:cl-3ksxht
 
 @language_adapter(language="typescript")
 @agent_toolset
-class Scenario(CodeHeld):  # id:cl-38hpjs
+class Scenario(CodeHeld):
     """Behaviour walk-through under a story.
 
     Tree children: Background, Step, Example.
@@ -1099,7 +1099,7 @@ class Scenario(CodeHeld):  # id:cl-38hpjs
             example.record_used_by(recording, node, lines)
 
 
-class StoryType(str, Enum):  # id:cl-kyobp4
+class StoryType(str, Enum):
     """What kind of story it is. The outline notations (story-map.md, the sketch) mark a story ``(S)`` and add the
     kind only when it is not a user story, ``(S:system)`` or ``(S:technical)``, so a map of user stories reads as it
     always has and the kind survives every format."""
@@ -1147,7 +1147,7 @@ class Headings(list):
 
 @language_adapter(language="typescript")
 @agent_toolset
-class Story(CodeHeld):  # id:cl-ul6mzu
+class Story(CodeHeld):
     _semantic_type_name = "Story"
     # Its notes and front matter save with the graph, so a view drawn from the graph shows them as its file writes them.
     graph_facts = (*StoryNode.graph_facts, "notes", "front_matter", "term_targets")
@@ -1348,7 +1348,7 @@ class Story(CodeHeld):  # id:cl-ul6mzu
 
 @language_adapter(language="typescript")
 @agent_toolset
-class Epic(CodeHeld):  # id:cl-6pnh6o
+class Epic(CodeHeld):
     """An epic. A nested epic is an epic whose parent is an epic."""
 
     _semantic_type_name = "Epic"
@@ -1554,7 +1554,7 @@ class Epic(CodeHeld):  # id:cl-6pnh6o
 @identity("file")
 @language_adapter(language="typescript")
 @agent_toolset
-class StoryMap(StoryNode, FormatAdapter):  # id:cl-b3746t
+class StoryMap(StoryNode, FormatAdapter):
     """A story map: its epics, and the increments that deliver its stories. One opened in a session through its tools
     (``load``) holds the file it was read from (an *OpenedStoryMap*) and saves itself there after every edit."""
 
@@ -1835,7 +1835,7 @@ class NumberedChildren(ModelChildren):
         _renumber(self)
 
 
-class Descendants:  # id:cl-zm6j25
+class Descendants:
     """The epics and stories under an epic or a story map, at any depth, in map order, and the node a path names
     among them: what a story map is searched and placed by."""
 
@@ -1876,7 +1876,7 @@ class Descendants:  # id:cl-zm6j25
         return [*own, *self.epics()]
 
 
-class StoryTestScenarios:  # id:cl-nvhu6l
+class StoryTestScenarios:
     """The scenarios a story map's stories take from the story tests that specify them. A story test names the Story
     it specifies, and the markdown and the drawio of one story map each hold that Story, so every Story of that name
     takes its scenarios. A Story the map does not have takes nothing.

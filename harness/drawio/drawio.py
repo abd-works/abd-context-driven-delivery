@@ -23,8 +23,6 @@ _HEADER = "<?xml version='1.0' encoding='utf-8'?>\n"
 _KEPT_FORMAT = "cddSourceFormat"
 _KEPT_TEXT = "cddSourceDocument"
 _HOLDERS = ("UserObject", "object")
-# The field of a cell's UserObject that carries the identity of the node the cell draws; draw.io keeps the cell's own id.
-IDENTITY_FIELD = "cdd_id"
 
 
 class UnreadableDrawio(ValueError):
@@ -90,12 +88,6 @@ class DrawioCell:
     @property
     def link(self) -> str:
         return self._holder.get("link", "") if self._holder is not None else ""
-
-    @property
-    def identity(self) -> str:
-        """The identity of the node the cell draws (``cdd_id`` on the UserObject round it), so a node drawn here is
-        known as the one another format writes; empty for a cell that carries none."""
-        return self._holder.get(IDENTITY_FIELD, "") if self._holder is not None else ""
 
     @property
     def source(self) -> str:
@@ -179,18 +171,16 @@ class DrawioPage:
                 continue
         return found
 
-    def add(self, cell_id: str, label: str, style: str, box: Box, link: Optional[Dict[str, str]] = None, identity: str = "") -> DrawioCell:
+    def add(self, cell_id: str, label: str, style: str, box: Box, link: Optional[Dict[str, str]] = None) -> DrawioCell:
         """A vertex drawn in box on this page's layer; with link, inside a UserObject that carries its id, its words, and
-        the link's fields (``link``, and any others a practice writes, such as ``entry``); with identity, the identity of
-        the node it draws as the UserObject's ``cdd_id``, so the drawing read back knows the node through a rename."""
+        the link's fields (``link``, and any others a practice writes, such as ``entry``)."""
         attributes = {"id": cell_id, "value": label, "style": style, "vertex": "1", "parent": "1"}
         holder = self._root
         user = None
-        if link or identity:
-            fields = dict(link or {})
-            linked = {"link": fields.pop("link", "")} if link else {}
-            carried = {IDENTITY_FIELD: identity} if identity else {}
-            user = ET.SubElement(self._root, "UserObject", attrib={"label": attributes.pop("value"), **linked, "id": attributes.pop("id"), **fields, **carried})
+        if link:
+            fields = dict(link)
+            linked = {"link": fields.pop("link", "")}
+            user = ET.SubElement(self._root, "UserObject", attrib={"label": attributes.pop("value"), **linked, "id": attributes.pop("id"), **fields})
             holder = user
         element = ET.SubElement(holder, "mxCell", attrib=attributes)
         ET.SubElement(element, "mxGeometry", attrib={"x": str(box.x), "y": str(box.y), "width": str(box.w), "height": str(box.h), "as": "geometry"})

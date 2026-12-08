@@ -7,7 +7,6 @@ import re
 from typing import TYPE_CHECKING
 
 from harness.graph.node_lines import NodeLines
-from harness.markdown.identity_mark import IdentityMark
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -80,7 +79,7 @@ class OutlineNodeLines(NodeLines):
         lines = self._stripped
         end = self._span_with_under[1] if under else self._span[1]
         mark = "(E)" if isinstance(part, Epic) else " ".join([part.story_type.outline_mark, *part.actors[:1], "-->"])
-        heading = IdentityMark(f"{'#' * min(level, _MARKED_LEVELS)} {mark} {part.name}").on(part.identity)
+        heading = f"{'#' * min(level, _MARKED_LEVELS)} {mark} {part.name}"
         put = [heading, ""] if end and not lines[end - 1].strip() else ["", heading]
         self._replace(end + 1, end, put)
 

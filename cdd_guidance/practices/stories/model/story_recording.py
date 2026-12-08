@@ -209,7 +209,7 @@ class StorySources:
         return iter([self._by_file[file] for file in sorted(self._by_file)])
 
 
-class StoryRecording:  # id:cl-fzu4qz
+class StoryRecording:
     """One writing of a story map onto the practice that holds Stories: the practice and graph it writes to, where in
     the map's own files each node sits, and how many stories it has announced. The map makes one per ``record`` and
     each node records itself through it."""
