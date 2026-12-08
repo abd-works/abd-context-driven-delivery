@@ -996,6 +996,17 @@ describe('an epic dragged onto another epic on the page', () => {
   const movesSent = (posted: Posted[]) => posted.filter(each => each.path.endsWith('/move-before')).map(each => [each.path, each.body])
   const MOVED = [[toolPath('epic', VERSION_EPIC, 'move-before'), { other: { file: FILE, read_path: 'ep-epic01' } }]]
 
+  // Seen on main, 2026-12-08: an epic dragged over another epic's place to drop inside it was taken out of the epics
+  // the layout placed while the page still drew it as an epic, so the page failed to draw: "Cannot read properties of
+  // undefined (reading 'start')".
+  it('should keep drawing the map while it is held over another epic to drop inside it', async () => {
+    await opened([])
+    fireEvent.dragStart(laneOf('Keep CDD Version Current In Chat Bar'))
+    await new Promise(resolve => setTimeout(resolve, 10))
+    fireEvent.dragOver(laneOf('Move Work Forward From Chat Bar').querySelector('.lane-drop-inside')!)
+    expect(screen.queryByText(/The Story UI page failed/)).toBeNull()
+  })
+
   it('should move it before that epic on the story map', async () => {
     const posted: Posted[] = []
     await opened(posted)

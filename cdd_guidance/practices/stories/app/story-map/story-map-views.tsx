@@ -1305,7 +1305,9 @@ export function StoryHierarchyView({
             onAdd={(name) => edit(() => map.addEpic(named(name, NEW_NAMES.epic)))}
           />
         : epics.map((epic, epicIdx) => {
-            const at = epicCols.get(epic.id)!;
+            // An epic the layout does not place, as one moving under another epic until its save answers, draws nothing.
+            const at = epicCols.get(epic.id);
+            if (!at) return null;
             return (
               <EpicLane
                 key={epic.id}
@@ -1325,7 +1327,8 @@ export function StoryHierarchyView({
 
       {/* ── Row 2: SubEpic lanes ──────────────────────────────────────── */}
       {epics.flatMap((epic) => {
-        const epicAt = epicCols.get(epic.id)!;
+        const epicAt = epicCols.get(epic.id);
+        if (!epicAt) return [];
         const displaySubEpicIds = computeDisplayIds(getSubEpicIdsOf(epic.id), { listKey: epic.id, kind: 'sub-epic' }, dragVisuals);
         if (folded.has(epic.id)) return [];
         // An epic left with no lanes, as while its last sub-epic is dragged away, shows where to add or drop one.
