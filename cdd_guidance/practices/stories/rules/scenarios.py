@@ -124,6 +124,56 @@ class OutlineRequiresManyPermutations(PracticeGraphRule):
         """The scenario's node records it as an outline."""
         return bool(node.facts.get("is_outline"))
 
+# A placeholder in an outline's step, {copies}; a column heading written as a link, [plan](domain-model.md#plan), or
+# underlined, ++plan++, is named by its words.
+_PLACEHOLDER = re.compile(r"\{([^{}\n]+)\}")
+_HEADING_LINK = re.compile(r"\[([^\]]*)\]\([^)]*\)")
+
+
+def _column_key(heading: str) -> str:
+    """A column heading or a placeholder as the words that name it: links, underlines, code marks and case set aside."""
+    words = _HEADING_LINK.sub(r"\1", heading).replace("++", "").replace("`", "")
+    return " ".join(words.split()).casefold()
+
+
+class OutlineExamplesFillEveryPlaceholder(StepRule):
+    """An outline's steps and their And and But lines name placeholders, and each of the outline's own examples holds a
+    cell for each in its ``row`` fact, so the rule reads only the graph."""
+
+    slug = "outline-examples-fill-every-placeholder"
+    node_types = ("Scenario",)
+
+    def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
+        if not node.get_fact("is_outline"):
+            return []
+        placeholders = self._placeholders(node, context)
+        findings = []
+        for example in context.targets(node, "examples"):
+            if not example.get_fact("outline_row"):
+                continue
+            empty = self._empty(example, placeholders)
+            if empty:
+                findings.append(Finding(node, (
+                    f"Example {example.name!r} of outline {node.name!r} leaves {', '.join(empty)} empty, so a step "
+                    "reads as an empty line: fill it, or write that case as a scenario of its own."
+                )))
+        return findings
+
+    def _placeholders(self, scenario: Node, context: RuleCheckContext) -> list[str]:
+        """The placeholders the outline's steps name, each once, in the order the steps name them."""
+        named: dict[str, str] = {}
+        for step in _with_ands(context.targets(scenario, "steps"), context):
+            for placeholder in _PLACEHOLDER.findall(self.text(step)):
+                named.setdefault(_column_key(placeholder), placeholder)
+        return list(named.values())
+
+    def _empty(self, example: Node, placeholders: list[str]) -> list[str]:
+        """The placeholders example's line of the table has a column for and leaves blank. A placeholder with no column
+        is not this rule's to judge."""
+        cells = {_column_key(str(column)): str(value or "").strip() for column, value in (example.get_fact("row") or {}).items()}
+        return [placeholder for placeholder in placeholders if cells.get(_column_key(placeholder)) == ""]
+
+
 class ExamplesTraceDomainModel(PracticeGraphRule):
     """A scenario's examples edges hold its own examples and those its own and its story's Backgrounds hold, so the
     rule reads only the graph."""

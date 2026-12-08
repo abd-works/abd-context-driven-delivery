@@ -122,6 +122,24 @@ _CUSTOMER_ACTS = _steps_scenario("No profile before the account is verified", "*
     "*When* the **Customer** opens the profile page", "*Then* the page says the account is not verified yet")
 
 
+def _catalog_outline(*lines: str) -> str:
+    """An outline of the catalog, whose Then names a book and its place, with the given lines of its Examples table."""
+    return (
+        "#### Scenario Outline: See the catalog\n\n*Given* the shop sells the [book](domain-model.md#book) {book}\n"
+        "*When* the Customer opens the catalog\n*Then* the catalog shows {book} {position}\n\n#### Examples\n\n"
+        "| example | [book](domain-model.md#book) | position |\n|---|---|---|\n" + "\n".join(lines) + "\n"
+    )
+
+
+_LISTED_BOOKS = ("| Dune | ++Dune++ | first |", "| Emma | ++Emma++ | second |")
+# The withdrawn book is not shown at all, so its line leaves the Then's {position} empty; repaired, it is a scenario of
+# its own.
+_WITHDRAWN_IN_THE_OUTLINE = _catalog_outline(*_LISTED_BOOKS, "| Secret | ++Secret++ | |", "| Walden | ++Walden++ | last |")
+_WITHDRAWN_APART = _catalog_outline(*_LISTED_BOOKS, "| Walden | ++Walden++ | last |") + "\n" + _steps_scenario(
+    "A withdrawn book is not shown", "*Given* the shop has withdrawn the book ++Secret++",
+    "*When* the Customer opens the catalog", "*Then* the catalog does not show Secret")
+
+
 # A rule's failing files and its repaired files, written here where an example folder of story tests would say no more:
 # each side is a small story map, with a scenarios file or a story test where the rule reads one.
 FILE_PAIRS: dict[str, tuple[dict[str, str], dict[str, str]]] = {
@@ -130,6 +148,9 @@ FILE_PAIRS: dict[str, tuple[dict[str, str], dict[str, str]]] = {
         {"story-map.md": _map(("Take Orders", 2), ("Ship Orders", 2))},
     ),
     "outline-requires-many-permutations": (_scenarios("Place Order", _outline(2)), _scenarios("Place Order", _outline(3))),
+    "outline-examples-fill-every-placeholder": (
+        _scenarios("Place Order", _WITHDRAWN_IN_THE_OUTLINE), _scenarios("Place Order", _WITHDRAWN_APART),
+    ),
     "scenarios-name-a-story-on-the-map": (_scenarios("Refund Order", _scenario("Order one book")), _scenarios("Place Order", _scenario("Order one book"))),
     "when-holds-the-operation": (_scenarios("Place Order", _scenario("Order one book", when="…")), _scenarios("Place Order", _scenario("Order one book"))),
     "story-scenarios-at-most-seven": (

@@ -96,6 +96,8 @@ section: body
 | ++Scenario 2++ | `<value>`   | `<value>`   | `<value>`   |
 | ++Scenario 3++ | `<value>`   | `<value>`   | `<value>`   |
 
+> Fill every placeholder in every example (`outline-examples-fill-every-placeholder`): each example runs every step of the outline, so a blank cell makes its step an empty line. Keep each placeholder inside a step's own words (`a ++`<related concept>`++ shows {`<field_3>`}`), never a whole step (`*And* {`<field_3>`}`). A case that needs other steps, or fewer, such as an item that is not shown at all, is not an example here: write it as a Scenario of its own, like the variation below.
+>
 > Markdown keeps examples tables for documentation. Code wires values via `{Type}ExampleFactory` (AI fills helper/story method bodies). Do not copy inventable `examples: [{ … }]` literals into code story files.
 
 #### Scenario: `<variation — delta from the outline>`

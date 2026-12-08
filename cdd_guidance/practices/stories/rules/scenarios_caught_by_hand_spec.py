@@ -52,3 +52,17 @@ with description("a scenario rule for what a person caught by hand") as self:
 
         with it("should pass the scenario once the Customer acts in it"):
             expect(self.repaired).to(equal([]))
+
+    with context("outline-examples-fill-every-placeholder"):
+        with before.all:
+            slug = "outline-examples-fill-every-placeholder"
+            self.faulty, self.repaired = _hits(slug, 0), _hits(slug, 1)
+
+        with it("should flag the example of an outline that leaves a step's placeholder empty"):
+            expect(self.faulty).to(contain(contain("Example 'Secret' of outline 'See the catalog' leaves position empty")))
+
+        with it("should flag no example that fills every placeholder"):
+            expect(len(self.faulty)).to(equal(1))
+
+        with it("should pass the outline once the case that leaves a step empty is a scenario of its own"):
+            expect(self.repaired).to(equal([]))

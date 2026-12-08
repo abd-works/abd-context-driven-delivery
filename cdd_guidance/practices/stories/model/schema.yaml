@@ -100,6 +100,7 @@ scenario:
   rules:
     - scenarios-shape
     - outline-requires-many-permutations
+    - outline-examples-fill-every-placeholder
     - explore-full-interaction-surface
     - and-chaining
     - examples-trace-domain-model
