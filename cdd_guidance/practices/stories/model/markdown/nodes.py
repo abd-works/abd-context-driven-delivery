@@ -198,8 +198,10 @@ class MarkdownStory(Story):
 
     def _template_lines(self) -> List[str]:
         """The story's examples, its background and its scenarios under the headings the scenarios template writes:
-        Examples, Background, then Behaviors with each scenario under it."""
-        story_examples = self.backgrounds[0].examples if self.backgrounds and self.backgrounds[0].examples else self._shared_examples()
+        Examples, Background, then Behaviors with each scenario under it. Only a Background with Given steps scopes
+        examples, so a story whose background has no steps writes no Examples table above its scenarios."""
+        own = self.backgrounds[0] if self.backgrounds else None
+        story_examples = own.examples if own is not None and own.steps and own.examples else self._shared_examples()
         lines = example_table_lines(story_examples)
         for background in (background for background in self.backgrounds if background.steps):
             heading = "### Background" if background.name == _SHARED_BACKGROUND else f"### Story Background: {background.name}"
@@ -251,8 +253,9 @@ class MarkdownStory(Story):
         return lines
 
     def _shared_examples(self):
-        """The examples the first of this story's scenarios with a background that holds any shares."""
-        return next((background.examples for scenario in self.scenarios for background in scenario.backgrounds if background.examples), {})
+        """The examples the first of this story's scenarios with a background that holds any shares: a background with
+        Given steps, the only one that scopes examples."""
+        return next((background.examples for scenario in self.scenarios for background in scenario.backgrounds if background.steps and background.examples), {})
 
     def load_scenarios(self, sections: List[StorySection]) -> None:
         """Take a copy of each scenario of the sections that write this story (``StorySection.names``), once each, with

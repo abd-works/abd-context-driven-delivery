@@ -139,3 +139,28 @@ with description("a story not read from a scenarios document"):
 
     with it("should write each scenario whole, its examples included"):
         expect(_unread_story().document_text()).to(contain("lamp order"))
+
+
+def _story_with_examples_but_no_given():
+    """A story whose shared background holds an example but no Given step, which no scenarios template lays out: only
+    a Background with Given steps scopes examples."""
+    from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownScenario, MarkdownStory
+    from cdd_guidance.practices.stories.model.story_map import Background, Step, StepType
+
+    story = MarkdownStory("Pack Order", 1)
+    background = Background("Background", 1)
+    background.examples["paid order"] = {"number": "1001"}
+    story.backgrounds.append(background)
+    scenario = MarkdownScenario("Pack a paid order", 1)
+    scenario.steps = [Step("the Shop Clerk packs the Order", StepType.WHEN, 1)]
+    scenario.backgrounds.append(background)
+    story.scenarios.append(scenario)
+    return story
+
+
+with description("a story whose background holds examples but no Given step"):
+    with it("should write no Examples table above its scenarios in its own scenarios file"):
+        expect(_story_with_examples_but_no_given().scenarios_text()).not_to(contain("Examples"))
+
+    with it("should write no Examples table above its scenarios in a scenarios document"):
+        expect(_story_with_examples_but_no_given().document_text()).not_to(contain("Examples"))
