@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import traceback
+from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterable
 
@@ -108,10 +109,16 @@ class LogLine:
         """The line as the log holds it, its time first."""
         return " ".join(part for part in (self.time, self.written) if part)
 
-    @property
+    @cached_property
     def words(self) -> list[str]:
-        """The words after the verb, without the commas that join the paths and names a line lists."""
+        """The words after the verb, without the commas that join the paths and names a line lists; split once, since a
+        board reads them for every fidelity of every ticket on each poll (#159)."""
         return [word.rstrip(",") for word in self.written.split()[1:]]
+
+    @cached_property
+    def word_set(self) -> frozenset[str]:
+        """The words after the verb, each once, as ``names`` matches them."""
+        return frozenset(self.words)
 
     @property
     def stage(self) -> str:
@@ -128,7 +135,7 @@ class LogLine:
     def names(self, fidelity: FidelityGuidance) -> bool:
         """Whether this line names fidelity and its practice, by its key or, in an older validate line, its class."""
         practice = fidelity.practice_guidance
-        words = set(self.words)
+        words = self.word_set
         return fidelity.name in words and bool({practice.key, type(practice).__name__} & words)
 
 
