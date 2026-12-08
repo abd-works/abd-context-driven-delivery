@@ -637,6 +637,8 @@ section: body
 - *Add Edit Delete And Move Practice Graph Node*
 - *Generate Structure Using Node Tools*
 - *Edit And Validate Stories Nodes*
+- *Refuse Hand Edit Of Practice Model File*
+- *Hand Actions The Node Tools Of Each Fidelity*
 
 ### Increment 5: Robust Guideline Builder
 

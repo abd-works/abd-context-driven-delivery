@@ -1210,6 +1210,10 @@ Replaces Fix Graph Violations From Files App (2026-12-06).
 
 ### (S) Action --> Generate Structure Using Node Tools
 
+### (S) Guidance --> Hand Actions The Node Tools Of Each Fidelity
+
+### (S) Guidance --> Refuse Hand Edit Of Practice Model File
+
 ## (E) Edit Each Practice Graph Using Agentic Operations
 
 ### (S) Person --> Edit And Validate Stories Nodes
