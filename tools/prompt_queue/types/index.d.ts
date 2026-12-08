@@ -42,6 +42,7 @@ declare module 'claude-code' {
       askedAbout: string
       plan: PromptStep[]
       isPlanSeen: boolean
+      isPlanSetThisTurn: boolean
       isSideTaskRunning: boolean
       openSteps: string[]
       expandedAgents: number[]

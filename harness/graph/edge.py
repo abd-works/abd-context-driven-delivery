@@ -154,10 +154,13 @@ class EdgeIndex:
     the pairs of nodes each kind joins, which keep an edge from being recorded twice, the edges of each kind leaving each
     parent, and the parent a direct edge hangs each child under. Every change to the edges goes through here, so the
     indexes change with them, and each change is counted through changed, the count of changes to what the graph
-    holds. A practice's part of the graph makes one and keeps it (``in_graph.edge_index``)."""
+    holds. A change to a direct edge also calls placed, since a direct edge places a node in its tree and so gives it
+    its path: with the child a new edge places, or with none when an edge dropped or moved may have changed any node's
+    place. A practice's part of the graph makes one and keeps it (``in_graph.edge_index``)."""
 
-    def __init__(self, changed: Callable[[], None]) -> None:
+    def __init__(self, changed: Callable[[], None], placed: Callable[[Node | None], None]) -> None:
         self._changed = changed
+        self._placed = placed
         self._edges: dict[str, list[Edge[Node]]] = {}
         self.types: dict[str, EdgeType] = {}
         self._pairs: dict[str, set[tuple[int, int]]] = {}
@@ -191,8 +194,10 @@ class EdgeIndex:
         self._edges.setdefault(kind, []).append(edge)
         pairs.add((id(parent), id(child)))
         self._from_parent.setdefault(kind, {}).setdefault(id(parent), []).append(edge)
-        if self._direct_edges is not None and edge.display == "direct":
-            self._direct_edges.setdefault(id(child), edge)
+        if edge.display == "direct":
+            if self._direct_edges is not None:
+                self._direct_edges.setdefault(id(child), edge)
+            self._placed(child)
         self._changed()
         return True
 
@@ -208,6 +213,8 @@ class EdgeIndex:
                 self._index(kind, [edge for edge in edges if id(edge) not in ids])
         if removed:
             self._direct_edges = None
+        if any(edge.display == "direct" for edge in removed):
+            self._placed(None)
         return removed
 
     def move_before(self, kind: str, child: Node, other: Node) -> bool:
@@ -222,6 +229,8 @@ class EdgeIndex:
         kept.insert(kept.index(before), Edge(moved.type, before.parent, child, moved.facts))
         self._index(kind, kept)
         self._direct_edges = None
+        if moved.display == "direct":
+            self._placed(None)
         self._changed()
         return True
 
@@ -237,6 +246,15 @@ class EdgeIndex:
     def from_parent(self, kind: str, parent: Node) -> list[Edge]:
         """The edges of kind leaving parent, in the order they were recorded."""
         return list(self._from_parent.get(kind, {}).get(id(parent), []))
+
+    def direct_children(self, parent: Node) -> list[Node]:
+        """The nodes the direct edges leaving parent hang under it, of every kind, in the order each kind was recorded."""
+        return [
+            edge.child
+            for kind, by_parent in self._from_parent.items()
+            if self.types[kind].display == "direct"
+            for edge in by_parent.get(id(parent), [])
+        ]
 
     def direct_parent(self, child: Node) -> Node | None:
         """The node the first direct edge to child hangs it under; none when no direct edge leads to it."""
@@ -260,3 +278,4 @@ class EdgeIndex:
         self._pairs = {}
         self._from_parent = {}
         self._direct_edges = None
+        self._placed(None)

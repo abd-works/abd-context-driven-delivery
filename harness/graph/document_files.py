@@ -34,7 +34,7 @@ class DocumentFiles:
         self._graph = graph
         self._own: dict[Path, Node] = {}
         self._read = DocumentsRead()
-        self._edges = EdgeIndex(lambda: None)
+        self._edges = EdgeIndex(lambda: None, lambda node: None)
         self._linked: set[int] = set()
 
     def file_node(self, path: Path) -> Node | None:
