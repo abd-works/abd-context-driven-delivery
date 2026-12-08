@@ -646,6 +646,26 @@ with description("a story map edited through its tools") as self:
             with it("should remove a story"):
                 expect(self.project.story_names(self.story_map)).not_to(contain("Trace Story Through Artifacts"))
 
+        # Card f860548bbfff: in the Story UI, deleting a second story left the page on Saving: its removal was not taken on
+        # the graph in place, so the save read the map again with every story file, waiting behind another read.
+        with context("that removes two stories of one sub-epic, one after the other, their scenarios file beside the map"):
+            with before.all:
+                self.project = _scenarios_snapshot_project()
+                sub_epic = "Integrate Practice Content Editor Apps In Chat Bar"
+                stories = _part_named(self.project.call("story-map.show", file=MAP_FILE), sub_epic)["stories"]
+                self.removed = [stories[0]["name"], stories[1]["name"]]
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                    shown = self.project.call("story.remove", **_subject(stories[0]))
+                    second = next(each for each in _part_named(shown, sub_epic)["stories"] if each["name"] == self.removed[1])
+                    self.story_map = self.project.call("story.remove", **_subject(second))
+                self.left = [each["name"] for each in _part_named(self.story_map, sub_epic)["stories"]]
+
+            with it("should remove both stories"):
+                expect(self.left).not_to(contain(*self.removed))
+
+            with it("should take both removals onto the knowledge graph without reading the files again"):
+                expect(self.read_again.call_count).to(equal(0))
+
         with context("that moves a story before an epic"):
             with before.all:
                 project = self.read_only.project
