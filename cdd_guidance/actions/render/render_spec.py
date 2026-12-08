@@ -299,12 +299,12 @@ with description("Render"):
         with before.all:
             folder = Path(tempfile.mkdtemp(prefix="render-story-tests-"))
             (folder / "story-map.md").write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
-            story_test = folder / "manage-customer-orders" / "place-new-order" / "browse-product-catalog"
+            story_test = folder / "story_tests" / "manage-customer-orders" / "place-new-order" / "browse-product-catalog"
             story_test.mkdir(parents=True)
             (story_test / "browse_product_catalog_story.test.py").write_text(_STORY_TEST, encoding="utf-8")
             stories = Stories(fidelity="scenarios")
             stories.work_in(Sessions(folder).named("main").practice("stories"))
-            self.story_tests_rendered = stories.fidelities.current.render_files("markdown", "manage-customer-orders", "python")
+            self.story_tests_rendered = stories.fidelities.current.render_files("markdown", "story_tests", "python")
 
         with it("should read the story tests in a folder under their story map"):
             expect(str(self.story_tests_rendered.content)).to(contain("Scenario: Show the products in stock"))
@@ -800,11 +800,11 @@ with description("Render asked for a path, in a session") as self:
         with it("should save the drawing beside it"):
             expect((self.own.folder / "story-map.drawio").read_text(encoding="utf-8")).to(contain("Browse Product Catalog"))
 
-    with context("that is under the session's root, with a story file beside the story map"):
+    with context("that is under the session's root, with a story file at its story's path beside the story map"):
         with before.all:
             self.own = _SessionProject()
-            story_file = self.own.folder / "orders" / "browse_product_catalog_story.test.md"
-            story_file.parent.mkdir()
+            story_file = self.own.folder / "story_tests" / "manage-customer-orders" / "place-new-order" / "browse_product_catalog_story.test.md"
+            story_file.parent.mkdir(parents=True)
             story_file.write_text("## Story: Browse Product Catalog <!-- id:st-brwprd -->\n", encoding="utf-8")
             self.own.action.render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown")
 
@@ -813,7 +813,7 @@ with description("Render asked for a path, in a session") as self:
 
         # A path named from the project's root is the project's, never the folder the process happens to run in.
         with it("should link each story to its own file in the project"):
-            expect((self.own.folder / "story-map.drawio").read_text(encoding="utf-8")).to(contain('link="orders/browse_product_catalog_story.test.md"'))
+            expect((self.own.folder / "story-map.drawio").read_text(encoding="utf-8")).to(contain('link="story_tests/manage-customer-orders/place-new-order/browse_product_catalog_story.test.md"'))
 
     # Defect #118: a render of one story map made the session's whole graph current first, which, with no saved graph
     # it could use, read every practice over the whole working copy and held a server thread for minutes. A drawing
@@ -824,7 +824,7 @@ with description("Render asked for a path, in a session") as self:
         with before.all:
             self.unsaved = ThrowawayProject()
             folder = self.unsaved.root / ".context"
-            story_file = folder / "orders" / "browse_product_catalog_story.test.md"
+            story_file = folder / "story_tests" / "manage-customer-orders" / "place-new-order" / "browse_product_catalog_story.test.md"
             story_file.parent.mkdir(parents=True)
             (folder / "story-map.md").write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
             story_file.write_text("## Story: Browse Product Catalog <!-- id:st-brwprd -->\n", encoding="utf-8")
@@ -844,14 +844,14 @@ with description("Render asked for a path, in a session") as self:
         with it("should read the story file the story is headed in"):
             stories = self.unsaved_graph.graph.practices.named("stories").reading
             story = next(iter(stories.in_graph.nodes("Story")))
-            expect([(place.file, place.line) for place in stories.headings_of(story)]).to(equal([(".context/orders/browse_product_catalog_story.test.md", 1)]))
+            expect([(place.file, place.line) for place in stories.headings_of(story)]).to(equal([(".context/story_tests/manage-customer-orders/place-new-order/browse_product_catalog_story.test.md", 1)]))
 
         with it("should start no build of the whole graph, which saves it"):
             expect(self.unsaved_graph.saved_file.exists()).to(equal(False))
 
         with it("should still link the story to its own file"):
             drawing = self.unsaved.root / ".context" / "story-map.drawio"
-            expect(drawing.read_text(encoding="utf-8")).to(contain('link="orders/browse_product_catalog_story.test.md"'))
+            expect(drawing.read_text(encoding="utf-8")).to(contain('link="story_tests/manage-customer-orders/place-new-order/browse_product_catalog_story.test.md"'))
 
     # Card 16954ff0f043: a whiteboard render of an increment, a file no practice's graph reads, waited minutes on a
     # refresh of it in a worker build, only to answer "Drawn without links". A graph that holds the whole working copy

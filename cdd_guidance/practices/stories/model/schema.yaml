@@ -62,6 +62,7 @@ story:
   notes?: string
   front_matter?: string
   background?: [background]
+  examples?: [example]
   scenarios: [scenario]
   invokes?: [operation | property]
   shownOn?: [screen]
