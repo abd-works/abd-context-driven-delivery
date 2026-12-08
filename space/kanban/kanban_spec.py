@@ -240,9 +240,9 @@ with description("a board") as self:
         with it("should name the ticket of the current session as active"):
             expect(self.board.active.name).to(equal("pet-visits"))
 
-        # The chat bar draws the active session from this alone, so it never finds the ticket again by its name.
-        with it("should send the active ticket whole, with its progress"):
-            expect(list(self.sent["active"])).to(contain("progress"))
+        # Its column sends it whole; board.overview sends it whole to the chat bar, which draws the active session alone.
+        with it("should send the active ticket by its name"):
+            expect(self.sent["active"]).to(equal({"name": "pet-visits"}))
 
         with it("should offer the tickets in a stage to switch to, neither backlog items nor closed tickets"):
             expect(names(self.board.open_tickets)).to(equal(["main", "pet-visits", "sign-up"]))

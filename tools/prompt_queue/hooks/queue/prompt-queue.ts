@@ -33,6 +33,11 @@ const QUEUE_INSTRUCTIONS = [
   'After you add, assign, move or take off cards, call prompt-queue.show and check what you placed: each card stands once, on the goal or robot you meant,',
   'with no card left over that is only talk or a copy of another; fix what is wrong before you answer the person, so they never have to point it out.',
 ].join(' ')
+// What the lead is told before it waits on a robot: a chat restart, a plugin reload or an /mcp reconnect ends every
+// sub-agent the chat started, with nothing in the chat to say so.
+const CHECK_ROBOT_ALIVE =
+  "Before you say you are waiting on a robot, check that it is alive: its sub-agent is listed as running among this chat's background tasks, or answers a SendMessage. " +
+  'A chat restart, a plugin reload or an /mcp reconnect ends every robot this chat started; a robot that is gone sends no report, so take its card back or start a new robot on it instead of waiting.'
 // What marks a prompt put back on the queue to wait for the person's answer; play passes over it.
 const DECISION_FLAG = '[decision required]'
 // How long play waits for the person to answer a question the agent ended its turn with, before it moves on.
@@ -655,6 +660,99 @@ function checkOnRobotOf(robot: string, card: QueuedPrompt, agentId: string, chat
   ].join(' ')
 }
 
+/** This chat started, or started again after a restart, a plugin reload or an /mcp reconnect: a restart ends every
+ * sub-agent the chat started, and the queue would still show its robot on its cards with nothing to say it is gone. Each
+ * robot holding a card not done whose sub-agent the engine no longer lists, or lists as killed or failed, is reported to
+ * this chat by name, with its cards in progress and the uncommitted changes in the folder it worked in; its cards go back
+ * to no robot, their steps as they stood, and the robot's sub-agent is forgotten, so no check or hand-out sends to it. */
+export async function reportUnreachableRobots($: EngineInterface): Promise<void> {
+  const agents = await read($, robotAgents)
+  if (Object.keys(agents).length === 0 || !(await isQueueOn($))) {
+    return
+  }
+  const listed = await $.agent.list()
+  const gone: GoneRobot[] = []
+  for (const [robot, agentId] of Object.entries(agents)) {
+    const agent = listed.find(info => info.id === agentId)
+    if (agent !== undefined && !UNREACHABLE_STATUSES.includes(agent.status)) {
+      continue
+    }
+    const cards = (await heldQueue($)).prompts.filter(prompt => isSameRobot(prompt.robot, robot) && !prompt.is_done)
+    gone.push({ robot, agentId, cards, worktree: agent?.cwd ?? (await worktreeOfGoneAgent($, agentId)) })
+  }
+  const holding = gone.filter(robot => robot.cards.length > 0)
+  for (const { robot } of gone) {
+    await forgetRobotAgent($, robot)
+  }
+  if (holding.length === 0) {
+    return
+  }
+  const reports: string[] = []
+  for (const robot of holding) {
+    reports.push(goneRobotReportOf(robot, await uncommittedChangesIn($, robot.worktree)))
+    for (const card of robot.cards) {
+      await changeQueue($, 'assign', { prompt: card.id, robot: '' })
+    }
+  }
+  $.prompt.submit({ text: goneRobotsNoticeOf(reports), asUser: true }).catch(thrown =>
+    showFailure($, `Not sent: ${reasonOf(thrown)}`, `Reporting the robots this chat can no longer reach after it started again: ${holding.map(({ robot }) => robot).join(', ')}`))
+}
+
+// The states in which the engine lists a sub-agent that a message can no longer reach: a sub-agent that ended its turn
+// (completed) is woken by SendMessage, one killed by a restart or that failed is not.
+const UNREACHABLE_STATUSES: readonly string[] = ['killed', 'failed']
+
+/** A robot whose sub-agent this chat can no longer reach: its cards not done and the folder its sub-agent worked in. */
+type GoneRobot = { robot: string; agentId: string; cards: QueuedPrompt[]; worktree: string }
+
+/** The folder a sub-agent the engine no longer lists worked in: the worktree Claude Code made for it under the chat's
+ * folder, when it ran isolated in one, else the chat's own folder. */
+async function worktreeOfGoneAgent($: EngineInterface, agentId: string): Promise<string> {
+  const root = await $.session.root()
+  const isolated = `${root}/.claude/worktrees/agent-${agentId}`
+  return (await $.fs.exists(isolated)) ? isolated : root
+}
+
+/** The files git reports changed and not committed in folder, one per line as `git status --porcelain` gives them, or
+ * why they could not be read. */
+async function uncommittedChangesIn($: EngineInterface, folder: string): Promise<string> {
+  try {
+    const status = await $.process.run(['git', 'status', '--porcelain'], { cwd: folder })
+    if (status.exitCode !== 0) {
+      return `git status could not read them: ${status.stderr.trim() || `exit ${status.exitCode}`}`
+    }
+    return status.stdout.trim() === '' ? 'none' : status.stdout.trimEnd()
+  } catch (thrown) {
+    return `git status could not run: ${reasonOf(thrown)}`
+  }
+}
+
+/** The robot, its sub-agent and the card it was handed are forgotten, so no check, hand-out or message goes to them. */
+async function forgetRobotAgent($: EngineInterface, robot: string): Promise<void> {
+  const agentId = (await read($, robotAgents))[robot]
+  await update($, robotAgents, ({ [robot]: _, ...others }) => others)
+  await update($, sentCards, ({ [robot]: _, ...others }) => others)
+  await update($, workingAgents, working => working.filter(id => id !== agentId))
+}
+
+/** One gone robot as this chat reads it: its name and sub-agent, its cards in progress, and its folder's changes. */
+function goneRobotReportOf(gone: GoneRobot, changes: string): string {
+  return [
+    `- ${gone.robot} (sub-agent ${gone.agentId}) is gone. Its cards in progress, now given to no robot: ${gone.cards.map(card => `[${card.id}] ${card.text.slice(0, GOAL_TITLE_COLUMNS)}`).join('; ')}.`,
+    `  It worked in ${gone.worktree}. Uncommitted changes there:`,
+    ...changes.split('\n').map(line => `    ${line}`),
+  ].join('\n')
+}
+
+/** What this chat is told at its start about the robots it can no longer reach. */
+function goneRobotsNoticeOf(reports: string[]): string {
+  return [
+    'This chat started again, and a restart ends every sub-agent the chat started: these robots can no longer be reached, so do not wait on them or say they are still working.',
+    ...reports,
+    'Tell the person which robots are gone. For each card, read the uncommitted changes in its folder against the card and its steps, then either finish the card yourself or start a new robot on it from the step it stands at, with prompt-queue.assign and an Agent call, and tell that robot about the changes already made.',
+  ].join('\n')
+}
+
 /** The agent's wrap-up asked the person something: play waits for the answer before it moves on. */
 export async function noteDecisionAsked($: EngineInterface, wrapUp: Record<string, unknown>): Promise<void> {
   const isAsking = wrapUp.blocked === true || (typeof wrapUp.ask === 'string' && wrapUp.ask.trim() !== '')
@@ -866,6 +964,7 @@ function robotsNoteOf(robots: SubAgentTask[], goals: QueuedPrompt[]): string[] {
     "Give one robot for each card that can run on its own, so independent work runs at the same time: never stack independent cards on one robot because robots are already running.",
     "Work that waits on a robot's result goes to that robot, after the card it waits on, and only work that needs the result of that card or changes the same files goes there, so no robot waits on another or hands its result over.",
     "In everything you write about the work, to the person or to a robot, name each card by its card id and robot name, such as Bolt [b], so each piece of work can be found on the queue.",
+    CHECK_ROBOT_ALIVE,
     "A robot works only the words this chat sends it, and says when it finished: send it new work with SendMessage to its robot name. The robots' queues:",
     ...robots.map((robot, place) => `${agentNameOf(robot, place)}: ${robotPromptsOf(goals, robot, place).map(goal => `[${goal.id}] ${goal.text.slice(0, GOAL_TITLE_COLUMNS)}`).join('; ')}`),
   ]
@@ -1243,6 +1342,7 @@ function handOutOf(handed: { robot: string; card: QueuedPrompt }[], agents: Reco
     'Tell each robot too: name card [<card id>] in every report, with your robot name, so each report is matched to its card.',
     'Tell each robot too: fix every failing test you meet, including one that failed before your change, and never report a failure as left because it was already there.',
     'When a robot tells you it finished, mark its card done with prompt-queue.done; its next card follows.',
+    CHECK_ROBOT_ALIVE,
     ...handed.map(({ robot, card }) => {
       const how = agents[robot]
         ? `SendMessage to ${agents[robot]}`

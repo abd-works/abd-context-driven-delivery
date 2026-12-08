@@ -14,6 +14,7 @@ from cdd_guidance.practices.source_code.code_reach import CodeReach
 from cdd_guidance.practices.stories.stories import Stories
 from cdd_guidance.practices.tdd.tiers import TEST_CODE_SUFFIXES, is_code_file, real_resources_in, stubs_in, tier_of
 from harness.graph.graph import Graph, Node
+from harness.graph.load_scope import LoadScope
 from harness.graph.pattern_overlays import GraphOverlay
 from harness.graph.skipped_folders import scanned_files
 
@@ -65,10 +66,14 @@ class TddOverlay(GraphOverlay):
     def _read_test_code(self, graph: Graph, clean: CleanEngineering, texts: dict[str, str]) -> None:
         """Add the text of each file of test code Clean Engineering's reading names under the graph's folder, which a
         graph that holds no BDD, such as a validate of the code, reads as no spec: without them every exception only a
-        spec names would read as named by no test."""
+        spec names would read as named by no test. A refresh of named files in a graph of the whole working copy reads
+        every file of test code, as the whole read did: what a test reaches is worked out again over all the code, so a
+        test left out would leave the operations only it reaches unreached."""
         root = Path(graph.folder)
         test_code = clean.reading.test_code
-        for path in graph.scope.source_files(root, set(TEST_CODE_SUFFIXES)):
+        scope = graph.scope
+        whole = LoadScope(scope.folder, under=scope.under) if scope.over_whole else scope
+        for path in whole.source_files(root, set(TEST_CODE_SUFFIXES)):
             relative = path.relative_to(root).as_posix() if path.is_absolute() else path.as_posix()
             file = root / relative
             if relative not in texts and test_code.is_test_code(relative) and file.is_file():

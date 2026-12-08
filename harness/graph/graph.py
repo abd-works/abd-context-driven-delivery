@@ -343,6 +343,9 @@ class Node:  # id:cl-kzcc2q
         self.practice = practice
         self.type = identity["type"]
         self.node_id = identity["node_id"]
+        # The path worked out last, with the count of times every path was forgotten and the schema it was worked out
+        # under (``path``); none once a change to the node or a node above it forgot it (``forget_paths``).
+        self._kept_path: tuple[int, PracticeSchema, str] | None = None
         self.name = identity["name"]
         self.identity = identity.get("identity", "")
         self.source = source
@@ -353,6 +356,29 @@ class Node:  # id:cl-kzcc2q
         self._parent: Node | None = None
         self._rules = None
         self.tree = NodeTree(self)
+
+    @property
+    def name(self) -> str:
+        """The node's name, which its path is made of, as the path of every node under it is. A node a toolset made
+        without its constructor, to list its tools, holds none, and the class after Node answers, as a toolset's name
+        does (``AgentToolSetOrigin.name``)."""
+        if "_name" in self.__dict__:
+            return self._name
+        return super().name
+
+    @name.setter
+    def name(self, name: str) -> None:
+        self._name = name
+        held_paths = self._held_paths()
+        if held_paths is not None:
+            held_paths.placed(self)
+
+    def _held_paths(self) -> HeldPaths | None:
+        """The paths of the graph that holds the node; none for a node no graph holds yet, or one a toolset made
+        without its constructor, which has no practice."""
+        practice = self.__dict__.get("practice")
+        graph = practice.reading.graph if practice is not None else None
+        return graph.paths if graph is not None else None
 
     @property
     def children(self) -> list[Node]:
@@ -413,8 +439,39 @@ class Node:  # id:cl-kzcc2q
 
     @property
     def path(self) -> str:
-        """The node's full identity, by its practice's schema (``path_by``)."""
-        return self.path_by(self.schema if self.practice is not None else None)
+        """The node's full identity, by its practice's schema (``path_by``): worked out once, and kept until the node
+        or a node above it is renamed, let go of or moved (``HeldPaths``)."""
+        held_paths = self._held_paths()
+        if held_paths is None:
+            return self.path_by(None if self.practice is None else self.schema)
+        schema = self.schema
+        kept = self._kept_path_by(schema)
+        if kept is not None:
+            return kept
+        path = self.path_by(schema)
+        self._kept_path = (held_paths.generation, schema, path)
+        return path
+
+    def _kept_path_by(self, schema: PracticeSchema | None) -> str | None:
+        """The path kept for the node by schema, while it still holds; none when none is kept."""
+        kept = self._kept_path
+        if kept is None or kept[1] is not schema:
+            return None
+        held_paths = self._held_paths()
+        return kept[2] if held_paths is not None and kept[0] == held_paths.generation else None
+
+    def forget_paths(self) -> None:
+        """Forget the path kept for the node and for every node its direct edges hang under it, whose paths start with
+        the node's, so each is worked out again when next asked."""
+        waiting, seen = [self], set()
+        while waiting:
+            node = waiting.pop()
+            if id(node) in seen:
+                continue
+            seen.add(id(node))
+            node._kept_path = None
+            if node.__dict__.get("practice") is not None:
+                waiting.extend(node.graph.edges.direct_children(node))
 
     def local_name_by(self, schema: PracticeSchema | None) -> str:
         """What names the node among its siblings: the kebab case of its name (``place-order``), else, when schema says
@@ -428,23 +485,33 @@ class Node:  # id:cl-kzcc2q
         place = next((index for index, sibling in enumerate(self._place_in_tree()[1], 1) if sibling is self), 1)
         return f"{named_by.key}-{place}"
 
-    def path_by(self, schema: PracticeSchema | None) -> str:
+    def path_by(self, schema: PracticeSchema | None, known: dict[int, str] | None = None) -> str:
         """The node's full identity: the local name of each node from the top of its tree down to it, joined by slashes
         (``sell-books/take-orders/place-order``), each in the folder schema names for its type (``path: increments``).
         A node a practice holds is placed by the direct edge that hangs it under its parent; a node parsed from a file
         no practice holds yet, by the tree its parser built (``_place_in_tree``), so an edit finds the graph's node for
-        the part it changes by the same path. Worked out each time, so a node renamed or moved is at its new path, and
-        every node under it follows. The practice's root, and the top of a parsed tree, start the path."""
+        the part it changes by the same path. Worked out from the nearest node above it whose path is kept (``path``), so
+        a node renamed or moved, which forgets the paths under it, is at its new path, and every node under it follows.
+        The practice's root, and the top of a parsed tree, start the path. A parsed tree keeps no path, so a caller
+        reading the paths of many of its nodes in one pass, while none moves, gives known: each path worked out is kept
+        there by the node's id, and a node below one already in it starts from that path."""
         levels: list[str] = []
         node: Node | None = self
         seen: set[int] = set()
         while node is not None and id(node) not in seen and not node._is_top_of_tree(asked=node is self):
+            above = None if node is self else (known or {}).get(id(node)) or (node._kept_path_by(schema) if schema is not None else None)
+            if above is not None:
+                levels.append(above)
+                break
             seen.add(id(node))
             folder = schema.declaring(node.type, "path") if schema is not None else None
             name = node.local_name_by(schema)
             levels.append(f"{folder.field('path')}/{name}" if folder is not None else name)
             node = node._place_in_tree()[0]
-        return "/".join(reversed(levels))
+        path = "/".join(reversed(levels))
+        if known is not None:
+            known[id(self)] = path
+        return path
 
     def _place_in_tree(self) -> tuple[Node | None, list[Node]]:
         """The node this one hangs under and the children that node holds by the same kind of edge, this one among
@@ -1015,7 +1082,9 @@ class PracticeNodes:  # id:cl-0gopbs
         # The relationship groups the explorer tree puts edges under, such as an operation's invokes; no node of the
         # practice, so the practice's nodes and rules leave them out, but an explorer opens them by id.
         self._groups: dict[str, Node] = {}
-        self.edge_index = EdgeIndex(graph.build.changed)
+        self.edge_index = EdgeIndex(graph.build.changed, graph.paths.placed)
+        # The practice's nodes by path, with the count of changes and the schema they were gathered under (``_by_path``).
+        self._paths: tuple[int, PracticeSchema, dict[str, list[Node]]] | None = None
         self.rule_run = PracticeRuleRun(self)
         self.loading = PracticeLoading(self)
         self.restore = PracticeRestore(self)
@@ -1062,6 +1131,7 @@ class PracticeNodes:  # id:cl-0gopbs
         """Keep root as the practice's root, held by its id but by no type, so no list of nodes holds it."""
         self._root = root
         self._by_id[root.node_id] = root
+        self.graph.paths.placed(None)
 
     ## nodes
 
@@ -1161,6 +1231,7 @@ class PracticeNodes:  # id:cl-0gopbs
     def hold(self, node: Node) -> None:
         """Keep node, one of this practice's, by its type and its id."""
         self.graph.build.changed()
+        self.graph.paths.held()
         self._by_type.setdefault(node.type, []).append(node)
         self._by_id[node.node_id] = node
         self.hold_identity(node)
@@ -1201,11 +1272,17 @@ class PracticeNodes:  # id:cl-0gopbs
         return found
 
     def _by_path(self) -> dict[str, list[Node]]:
-        """The practice's nodes by path; a File node stands for a whole file, not a part of the model, so it has none."""
+        """The practice's nodes by path, gathered once and kept until a node of the graph is held, let go of, renamed or
+        moved (``HeldPaths.revision``); a File node stands for a whole file, not a part of the model, so it has none."""
+        revision, schema = self.graph.paths.revision, self.rule_run.schema
+        kept = self._paths
+        if kept is not None and kept[0] == revision and kept[1] is schema:
+            return kept[2]
         found: dict[str, list[Node]] = {}
         for node in self.nodes():
             if node.type != FILE_NODE_TYPE:
                 found.setdefault(node.path, []).append(node)
+        self._paths = (self.graph.paths.revision, schema, found)
         return found
 
     def node_with_identity(self, identity: str) -> Node | None:
@@ -1226,6 +1303,7 @@ class PracticeNodes:  # id:cl-0gopbs
         if self._by_id.get(node.node_id) is not node:
             return
         self.graph.build.changed()
+        self.graph.paths.placed(node)
         del self._by_id[node.node_id]
         held = self._by_identity.get(node.identity, [])
         if node in held:
@@ -1238,6 +1316,7 @@ class PracticeNodes:  # id:cl-0gopbs
         """Drop the nodes whose ``id`` is in dropped; answer dropped."""
         if dropped:
             self.graph.build.changed()
+            self.graph.paths.held()
             self._by_id = {node_id: node for node_id, node in self._by_id.items() if id(node) not in dropped}
             self._by_identity = {identity: [node for node in held if id(node) not in dropped] for identity, held in self._by_identity.items()}
             self._by_type = {kind: [node for node in group if id(node) not in dropped] for kind, group in self._by_type.items()}
@@ -1246,6 +1325,7 @@ class PracticeNodes:  # id:cl-0gopbs
     def forget_all(self) -> None:
         """Forget the root, every node, and every relationship group."""
         self.graph.build.changed()
+        self.graph.paths.placed(None)
         self._root = None
         self._by_id.clear()
         self._by_type.clear()
@@ -1257,6 +1337,7 @@ class PracticeNodes:  # id:cl-0gopbs
         two duplicate bodies, would report another node after a refresh than after a fresh build."""
         for kind, group in self._by_type.items():
             self._by_type[kind] = sorted(group, key=self._where_it_sits)
+        self.graph.paths.held()
 
     def _where_it_sits(self, node: Node) -> tuple:
         """Where node sits: its file, its lines, then its id, which tells apart two nodes on one line."""
@@ -1573,6 +1654,44 @@ class PracticeRestore:
                     node.rules.restore(violation)
 
 
+class HeldPaths:
+    """What keeps the paths of a graph's nodes true (``graph.paths``). A node's path is made of the names and places of
+    the nodes above it, so a node keeps its path once worked out (``Node.path``) until it or a node above it is renamed,
+    let go of, or hung under a parent, which forgets the paths of that node and every node under it (``placed``). A
+    change that can move any node, such as an edge dropped or moved, or the practice's root changed, forgets every
+    path at once by counting a new generation. Each practice's nodes by path (``nodes_at_path``) are gathered again
+    after any change to the nodes or their paths, which the revision counts."""
+
+    def __init__(self) -> None:
+        self._revision = 0
+        self._generation = 0
+
+    @property
+    def revision(self) -> int:
+        """How many changes to the nodes held or their paths were counted so far: the same count later says the nodes
+        by path still hold."""
+        return self._revision
+
+    @property
+    def generation(self) -> int:
+        """How many times every path kept was forgotten at once: a path kept in an earlier generation is worked out
+        again."""
+        return self._generation
+
+    def held(self) -> None:
+        """Count a change to which nodes are held, or in what order, that moves no node: a node held or dropped."""
+        self._revision += 1
+
+    def placed(self, node: Node | None) -> None:
+        """Forget the paths of node and every node under it, renamed, let go of or hung under a parent; of every node
+        when node is none, as when an edge is dropped or moved, or the root changes."""
+        self._revision += 1
+        if node is None:
+            self._generation += 1
+            return
+        node.forget_paths()
+
+
 class GraphEdges:
     """The edges between the nodes of one graph, which the graph makes once and keeps (``graph.edges``). Each edge is
     kept on its parent's practice, and its display says where the explorer tree shows it: a direct edge hangs the
@@ -1616,6 +1735,10 @@ class GraphEdges:
         """The node a direct edge of the child's practice hangs the child under; available before populate sets
         ``parent``."""
         return self._graph.practices.part_of(child.practice).edge_index.direct_parent(child)
+
+    def direct_children(self, parent: Node) -> list[Node]:
+        """The nodes the direct edges of the parent's practice hang under parent, of every kind."""
+        return self._graph.practices.part_of(parent.practice).edge_index.direct_children(parent)
 
     def direct_edge(self, child: Node) -> Edge | None:
         """The direct edge of the child's practice that hangs the child under its parent; none when none does."""
@@ -1663,6 +1786,7 @@ class Graph(GraphExplorer):  # id:cl-rixr7y
         # The File node of any file a view opens, and the links drawn to or from a file no practice reads.
         self.documents = DocumentFiles(self)
         self.build = GraphBuild(self)
+        self.paths = HeldPaths()
         held = list(PRACTICE_CATALOGUE.create_all(fidelity=None) if practices is None else practices)
         readers = [practice for practice in held if _built_on_in(practice, held) is None]
         for practice in readers:

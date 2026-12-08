@@ -183,6 +183,9 @@ class ActionCatalogue:  # id:cl-xi7kaj
         self._toolsets: ClassRegistry[object] = ClassRegistry(lambda toolset_class: class_folder(toolset_class).name)
         self._actions: tuple[Action, ...] | None = None
         self._on_fidelities: tuple[Action, ...] | None = None
+        # The actions on a fidelity of each kind the board asks for, such as the steps, each picked out once and kept:
+        # one board answer asks them for every action of every fidelity of every ticket.
+        self._kinds: dict[str, tuple[Action, ...]] = {}
         self._runner: ActionRunner | None = None
 
     def register(self, *toolset_classes: type) -> None:
@@ -190,6 +193,7 @@ class ActionCatalogue:  # id:cl-xi7kaj
         self._toolsets.register(*toolset_classes)
         self._actions = None
         self._on_fidelities = None
+        self._kinds = {}
 
     def run_actions_with(self, runner: ActionRunner) -> None:
         """Have every action of this catalogue run on a fidelity through runner."""
@@ -244,7 +248,7 @@ class ActionCatalogue:  # id:cl-xi7kaj
     def steps(self) -> tuple[Action, ...]:
         """What every fidelity goes through in its stage, in order: generate, then validate. A fidelity is done once its
         latest validate passes."""
-        return tuple(action for action in self.on_fidelities if action.place.step)
+        return self._of_kind("steps", lambda place: place.step)
 
     @property
     def writing_step(self) -> Action:
@@ -259,19 +263,26 @@ class ActionCatalogue:  # id:cl-xi7kaj
     @property
     def producing(self) -> tuple[Action, ...]:
         """The actions that write a fidelity's files: every action on a fidelity but validate, which checks them."""
-        return tuple(action for action in self.on_fidelities if not action.place.checks)
+        return self._of_kind("producing", lambda place: not place.checks)
 
     @property
     def taking_formats(self) -> tuple[Action, ...]:
         """The actions whose command takes the formats a person picks: generate, iterate, sketch and document write a
         fidelity in them and render converts it into them, so each writes the same formats once they are picked;
         validate reads a fidelity's files in the formats they already have, and partition indexes a source."""
-        return tuple(action for action in self.on_fidelities if action.place.takes_formats)
+        return self._of_kind("taking_formats", lambda place: place.takes_formats)
 
     @property
     def needing_output(self) -> tuple[Action, ...]:
         """The actions that work on a fidelity's output, so they wait until there is some: validate and render."""
-        return tuple(action for action in self.on_fidelities if action.place.needs_output)
+        return self._of_kind("needing_output", lambda place: place.needs_output)
+
+    def _of_kind(self, kind: str, is_of_kind: Callable[[OnStage], bool]) -> tuple[Action, ...]:
+        """The actions on a fidelity whose place is_of_kind says are of kind, in their order; picked out once and kept."""
+        held = self._kinds.get(kind)
+        if held is None:
+            held = self._kinds[kind] = tuple(action for action in self.on_fidelities if is_of_kind(action.place))
+        return held
 
 
 # The actions are classes' operations, and a class is defined once per process, so the catalogue of them is one per

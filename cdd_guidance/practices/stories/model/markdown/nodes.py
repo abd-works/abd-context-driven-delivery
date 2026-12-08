@@ -260,7 +260,8 @@ class MarkdownStory(Story):
         each section read anywhere but where this story was."""
         took_examples = False
         seen = set()
-        for section in (section for section in sections if section.names(self)):
+        path = self.path_by(None)
+        for section in (section for section in sections if section.names(self, path)):
             if (section.file, section.line) != (self.source.file, self.source.start_line):
                 self.headings.add(section.file, section.line)
             section.give_notes(self)
@@ -436,7 +437,9 @@ class MarkdownStoryMap(StoryMap):  # id:cl-svu2gx
         for story in placed:
             story.load_scenarios(sections)
         self._keep_tree_headings(sections)
-        self._keep_unplaced([section for section in sections if not any(section.names(story) for story in placed)])
+        # A story's path as read, worked out once: nothing read here moves a story the map places.
+        paths = [(story, story.path_by(None)) for story in placed]
+        self._keep_unplaced([section for section in sections if not any(section.names(story, path) for story, path in paths)])
         if not self.increments and StoryMapFiles(root).thin_slicing() is not None:
             # Each increment names its thin slice from base, as every other node of the map names its file.
             self.slicing = ThinSlice.from_folder(root, self, base or root)
@@ -446,9 +449,9 @@ class MarkdownStoryMap(StoryMap):  # id:cl-svu2gx
         writes it (``# Sub-epic: Pay``): at the epic's path, which the file's folders under ``story_tests`` give
         (``TreeHeading.path``), never its name alone; a heading whose file is outside ``story_tests`` is kept on no
         epic."""
-        epics = self.descendants.epics()
+        epics = [(epic, epic.path_by(None)) for epic in self.descendants.epics()]
         for section in (section for section in sections if section.tree_heading is not None and section.tree_heading.path):
-            for epic in (epic for epic in epics if epic.path_by(None) == section.tree_heading.path):
+            for epic in (epic for epic, path in epics if path == section.tree_heading.path):
                 epic.headings.add(section.file, section.tree_heading.line)
 
     def _keep_unplaced(self, sections: List[StorySection]) -> None:
@@ -456,13 +459,16 @@ class MarkdownStoryMap(StoryMap):  # id:cl-svu2gx
         scenarios of every section headed with that name, read where the first of them stands in its scenarios file. A
         section with no scenarios specifies nothing, so it keeps no
         story."""
+        # Each unplaced story's path as read, worked out once as it is kept: it hangs under nothing, so it never moves.
+        kept: List[tuple] = [(story, story.path_by(None)) for story in self.unplaced_stories]
         for section in sections:
-            if not section.scenarios or any(section.names(story) for story in self.unplaced_stories):
+            if not section.scenarios or any(section.names(story, path) for story, path in kept):
                 continue
             story = self.story_class(section.name.strip(), len(self.unplaced_stories) + 1)
             story.source = source_at(section.file, section.line)
             story.load_scenarios(sections)
             self.unplaced_stories.append(story)
+            kept.append((story, story.path_by(None)))
 
     # -- Uniform Callable Surface ----------------------------------------------
 

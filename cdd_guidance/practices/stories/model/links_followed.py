@@ -38,17 +38,20 @@ class LinksFollowed:
         self._story_map = story_map
         self._session = session
         self._schema = self._stories_nodes.root.schema if session is not None else None
-        self._before: List[Tuple["StoryNode", str, int]] = [self._held_at(part) for part in story_map.written_parts if part.read_path]
+        # The paths of the map's parts as read, each worked out once in this pass and kept by the part's id.
+        known: Dict[int, str] = {}
+        self._before: List[Tuple["StoryNode", str, int]] = [self._held_at(part, known) for part in story_map.written_parts if part.read_path]
 
     @property
     def _stories_nodes(self):
         return self._session.graph.practices.of(self._story_map.practice_class).reading.in_graph
 
-    def _held_at(self, part: "StoryNode") -> Tuple["StoryNode", str, int]:
+    def _held_at(self, part: "StoryNode", known: Dict[int, str]) -> Tuple["StoryNode", str, int]:
         """part, its path on the graph, and how many levels of its path on the edited map lie above the map's own
-        levels on the graph; none when the graph's path does not end the way the map's does."""
+        levels on the graph; none when the graph's path does not end the way the map's does. known holds the paths of
+        the parts read before it in this pass."""
         on_graph = part.read_path.split("/")
-        on_map = part.path_by(self._schema).split("/") if self._schema is not None else []
+        on_map = part.path_by(self._schema, known).split("/") if self._schema is not None else []
         shared = 0
         while shared < min(len(on_graph), len(on_map)) and on_graph[-1 - shared] == on_map[-1 - shared]:
             shared += 1
@@ -58,17 +61,20 @@ class LinksFollowed:
         """The new path of each part whose path the edit changed, by its old path; a part the edit removed has none."""
         held = {id(part) for part in self._story_map.written_parts}
         moved: Dict[str, str] = {}
+        # The parts' paths on the edited map, each worked out once in this pass: the edit is made, so none moves now.
+        known: Dict[int, str] = {}
         for part, old, above in self._before:
             if id(part) not in held:
                 continue
-            new = self._now_at(part, old, above)
+            new = self._now_at(part, old, above, known)
             if new and new != old:
                 moved[old] = new
         return moved
 
-    def _now_at(self, part: "StoryNode", old: str, above: int) -> str:
-        """The path part is at on the edited map, under the levels above the map its old path started with."""
-        on_map = part.path_by(self._schema).split("/")
+    def _now_at(self, part: "StoryNode", old: str, above: int, known: Dict[int, str]) -> str:
+        """The path part is at on the edited map, under the levels above the map its old path started with; known holds
+        the paths of the parts worked out before it in this pass."""
+        on_map = part.path_by(self._schema, known).split("/")
         before_on_map = len(old.split("/")) - (len(on_map) - above)
         if before_on_map < 0:
             return ""

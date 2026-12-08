@@ -110,3 +110,36 @@ with description("a node's path"):
 
         with it("should find neither node by it, never guessing between them"):
             expect(self.twins.node_at_path("sell-books/take-orders/place-order")).to(be_none)
+
+    # A path is kept once worked out, so these read every path before the change, as a view would have.
+    with context("of a story whose sub-epic is renamed after its path was read"):
+        with before.all:
+            self.renamed = RuleFixture(Stories, _FILES).practice.reading.in_graph
+            self.story = _named(self.renamed, "Story", "Place Order")
+            self.old_path = self.story.path
+            self.renamed.node_at_path(self.old_path)
+            _named(self.renamed, "SubEpic", "Take Orders").name = "Take Bookings"
+
+        with it("should go through the sub-epic's new name"):
+            expect(self.story.path).to(equal("sell-books/take-bookings/place-order"))
+
+        with it("should be found at its new path"):
+            expect(self.renamed.node_at_path("sell-books/take-bookings/place-order")).to(equal(self.story))
+
+        with it("should be found no longer at its old path"):
+            expect(self.renamed.node_at_path(self.old_path)).to(be_none)
+
+    with context("of a story moved under another sub-epic after its path was read"):
+        with before.all:
+            self.moved = RuleFixture(Stories, _FILES).practice.reading.in_graph
+            self.story = _named(self.moved, "Story", "Place Order")
+            self.scenario = _named(self.moved, "Scenario", "Order one book")
+            self.scenario.path
+            kind = self.moved.graph.edges.direct_edge(self.story).kind
+            self.moved.edge_index.move_before(kind, self.story, _named(self.moved, "Story", "Pack Order"))
+
+        with it("should go through the sub-epic it moved under"):
+            expect(self.story.path).to(equal("sell-books/ship-orders/place-order"))
+
+        with it("should take the scenarios under it along"):
+            expect(self.scenario.path).to(equal("sell-books/ship-orders/place-order/order-one-book"))

@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from pathlib import Path
 from typing import Any, Iterator, Mapping
 
+from harness.process.answer_reads import ANSWER_READS, AnswersGiven
 from harness.process.file_swap import SWAP_RETRY_SECONDS, SWAP_SECONDS, FileSwap
 from harness.process.lock_file import LockFile, LockFileHeld
 
@@ -136,12 +137,19 @@ class JsonFile:  # id:cl-jv1aba
 class HeldJsonFile:
     """A *JsonFile* that many reads ask in quick succession, such as a session's ``session.json``, which one board read
     asks thousands of times. It holds what it read and reads the file again only once the file's last-written time or
-    size changes, so a change another process writes is still seen, at the cost of one ``stat`` per read."""
+    size changes, so a change another process writes is still seen, at the cost of one ``stat`` per read, or one per
+    answer for a holder handed the answers its reader gives."""
 
-    def __init__(self, file: JsonFile) -> None:
+    def __init__(self, file: JsonFile, answers: AnswersGiven | None = None) -> None:
         self._file = file
         # What the file held, and the time and size it had when it was read.
         self._held: tuple[tuple[int, int], dict[str, Any]] | None = None
+        # The answers the process gives from the file's owner, such as a session's sessions: while one is being given,
+        # the file's time and size are asked once for it rather than on every read, since one board answer reads a
+        # project's config.json thousands of times. None, or no answer being given, asks them on every read.
+        self._answers = answers
+        # The answer the file's time and size were last asked in, and what they were.
+        self._checked: tuple[int, tuple[int, int] | None] | None = None
 
     @property
     def path(self) -> Path:
@@ -159,10 +167,27 @@ class HeldJsonFile:
         return dict(held[1])
 
     def write(self, json_object: Mapping[str, Any]) -> Path:
+        """Write json_object as the whole file and begin a new answer, so no read in this process, through this holder
+        or another of the same file, answers what the file held before."""
         self._held = None
-        return self._file.write(json_object)
+        self._checked = None
+        try:
+            return self._file.write(json_object)
+        finally:
+            ANSWER_READS.begin()
 
     def _version(self) -> tuple[int, int] | None:
+        """The file's last-written time and size, asked once for the answer being given, else on every read."""
+        answer = self._answers.current if self._answers is not None else None
+        checked = self._checked
+        if answer is not None and checked is not None and checked[0] == answer:
+            return checked[1]
+        version = self._stat()
+        if answer is not None:
+            self._checked = (answer, version)
+        return version
+
+    def _stat(self) -> tuple[int, int] | None:
         try:
             status = self._file.path.stat()
         except FileNotFoundError:

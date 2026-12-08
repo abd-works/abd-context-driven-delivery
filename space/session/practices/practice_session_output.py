@@ -11,7 +11,7 @@ from harness.agent_tools import agent_tool, agent_toolset
 from harness.agent_tools.agent_tools import noSessionLog, tool_subject
 from harness.agent_tools.tool_call import ToolCall
 from harness.design_canvas.versions import CanvasVersions
-from harness.guidance.declared_outputs import DeclaredFile
+from harness.guidance.declared_outputs import DeclaredFile, DeclaredOutputs
 from harness.installation.data_class import data_field, identity, language_adapter
 from harness.mcp.mcp_annotations import mcp
 from harness.whiteboard import Whiteboard
@@ -330,6 +330,8 @@ class FidelitySessionOutput:  # id:cl-tn3knm
         self.written = WrittenFiles(self)
         # The folders it proposes for the pieces the session's ticket works on, before a person confirms them as roots.
         self.proposed_roots = ProposedRoots(self)
+        # The formats it offers, worked out from the outputs it declared: kept until it declares others.
+        self._offered: tuple[DeclaredOutputs, list[str]] | None = None
 
     @classmethod
     @tool_subject
@@ -364,8 +366,13 @@ class FidelitySessionOutput:  # id:cl-tn3knm
     @data_field
     def offered_formats(self) -> list[str]:
         """The formats this fidelity writes, in the order its practice declares them: what a person can choose. An output
-        named for what it holds, such as thin_slice, is files the fidelity writes, not a format, so it is not offered."""
-        return [name for name in self._fidelity.outputs if Format(name).is_offered]
+        named for what it holds, such as thin_slice, is files the fidelity writes, not a format, so it is not offered.
+        Worked out once for the outputs the fidelity declares: every chip and command of every ticket asks it."""
+        declared = self._fidelity.declared
+        held = self._offered
+        if held is None or held[0] is not declared:
+            held = self._offered = (declared, [name for name in declared.outputs if Format(name).is_offered])
+        return list(held[1])
 
     @property
     @data_field
@@ -515,6 +522,9 @@ class WrittenFiles:  # id:cl-gn2u15
 
     def __init__(self, output: FidelitySessionOutput) -> None:
         self._output = output
+        # Where it writes each format, worked out once for each answer: one board answer asks it for every action and
+        # command of every ticket, and each asks the practice where every declared name lands under its root.
+        self._output_paths = HeldForAnswer[dict[str, list[str]]]()
 
     @property
     def _fidelity(self) -> FidelityGuidance:
@@ -526,10 +536,15 @@ class WrittenFiles:  # id:cl-gn2u15
 
     def output_paths(self) -> dict[str, list[str]]:
         """Where this fidelity writes each format in the session: its declared paths under its root. session.json can
-        name a file per format for a single-file output."""
+        name a file per format for a single-file output. Worked out once for each answer the session gives, as what it
+        reads from session.json is."""
+        held = self._output_paths.get(self._session.answer, self._read_output_paths)
+        return {label: list(paths) for label, paths in held.items()}
+
+    def _read_output_paths(self) -> dict[str, list[str]]:
         chosen = self._output.fields.file_names
         # A file kept as a root holds no declared output: only a folder has paths under it.
-        roots = [root for root in self._output.roots if not root.is_file()]
+        roots = [root for root in self._output.roots if not self._session.paths.is_file(root)]
         return {
             label: list(dict.fromkeys(path for root in roots for name in self._output_names(declared, chosen.get(label)) if (path := self._under_root(name, root))))
             for label, declared in self._fidelity.outputs.items()
@@ -721,7 +736,9 @@ class WrittenFiles:  # id:cl-gn2u15
         # A root that is the top of the repository is named "" from it, so its pattern starts at "**", never at "/",
         # which a search reads as the top of the drive.
         patterns = [PurePosixPath(repo.path_from_top(root), "**", f"*{extension}").as_posix() for root in roots if root.is_dir() for extension in extensions]
-        found = {file.resolve() for files in self._session.session_files.find_each(patterns).values() for file in files}
+        # A search names each file from the roots, resolved above, so it is looked up as it is: resolving each of
+        # thousands of files asked the disk once for each.
+        found = {file for files in self._session.session_files.find_each(patterns).values() for file in files}
         found |= {root for root in roots if root.is_file() and root.suffix in extensions}
         code = sorted(file for file in found if self._is_production_code(file.as_posix()))
         return [FileEntry(repo.path_from_top(file), True, file in changed()) for file in code]

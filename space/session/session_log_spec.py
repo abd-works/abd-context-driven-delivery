@@ -37,6 +37,11 @@ def _call_from(repo: Path, chat: str, project: Path | None) -> ToolCall:
     return ToolCall.sent({"conversation_id": chat, "transcript_path": str(repo / f"{chat}.jsonl")}, project)
 
 
+def _append_as_another_process(log: Path) -> None:
+    """A validate line written to log by another process, such as a hook, while this one gives an answer."""
+    log.write_text(log.read_text(encoding="utf-8") + "2026-12-07T10:00:00Z validate second no-chat\n", encoding="utf-8")
+
+
 # (E) Record Session Log
 with description("a session loop"):
     with before.each:
@@ -96,6 +101,35 @@ with description("a session loop"):
             call = ToolCall.sent({"conversation_id": "chat-b", "transcript_path": str(transcript)}, repo)
             call.session.log.by(call.request.chat).next_loop()
             expect(call.session.log.path.read_text(encoding="utf-8")).to(contain(f"--- 1 chat-b {transcript} 1"))
+
+    # One board answer asks each ticket's log for its progress, moves, marks, and last activity.
+    with context("read while its sessions give an answer"):
+        with before.each:
+            self.repo = Path(tempfile.mkdtemp())
+            (self.repo / ".git").mkdir()
+            sessions = Sessions(self.repo)
+            sessions.switch("alpha", self.repo, create=True)
+            self.session = sessions.current()
+            self.answers = sessions.answers
+            self.answers.begin()
+            self.session.log.record(LogLine("generate", subject="first"))
+            self.session.log.entries
+
+        with after.each:
+            shutil.rmtree(self.repo, ignore_errors=True)
+
+        with it("should read the lines the answer first read, once for it"):
+            _append_as_another_process(self.session.log.path)
+            expect([entry.verb for entry in self.session.log.entries][-1]).to(equal("generate"))
+
+        with it("should read what another process appended in the next answer"):
+            _append_as_another_process(self.session.log.path)
+            self.answers.begin()
+            expect([entry.verb for entry in self.session.log.entries][-1]).to(equal("validate"))
+
+        with it("should read a line it wrote itself in the same answer"):
+            self.session.log.record(LogLine("render", subject="third"))
+            expect([entry.verb for entry in self.session.log.entries][-1]).to(equal("render"))
 
     with context("read by two calls from two chats"):
         with it("should be one session object, which holds no chat of either"):

@@ -1,4 +1,4 @@
-import { BoardClientGenerated, type BoardData, type BoardFidelityData } from '@cdd/space/kanban/board'
+import { BoardClientGenerated, type BoardData, type BoardFidelityData, type SaveFailureData } from '@cdd/space/kanban/board'
 
 import type { BacklogItemClient } from '../backlog-item/backlog-item-client'
 import type { TicketClient } from '../ticket/ticket-client'
@@ -30,23 +30,24 @@ export class BoardClient extends BoardClientGenerated {
   }
 
   get shownPractices(): PracticeClient[] {
-    this.heldPractices ??= this.practices.map(practice => new PracticeClient(practice, this.fidelities.filter(shown => shown.practice.key === practice.key)))
+    this.heldPractices ??= this.practices.map(shown => new PracticeClient(shown, this.fidelities.filter(fidelity => fidelity.practice.key === shown.practice.key)))
     return this.heldPractices
   }
 
-  // Set once for the repository: Python keeps it in the board's file, and the board is read again to show it.
-  override async setSendsFixesDirectly(sends: boolean): Promise<this | null> {
-    const saved = await super.setSendsFixesDirectly(sends)
+  // Set once for the repository: Python keeps it in the board's file and answers the setting alone, and the board is
+  // read again to show it.
+  override async setSendsFixesDirectly(sends: boolean): Promise<boolean | null> {
+    const kept = await super.setSendsFixesDirectly(sends)
     await this.page.reader.refresh()
-    return saved
+    return kept
   }
 
-  // A save git refused stays on disk; saving again runs on Python's saving thread, so the board is read again to show
-  // whether it went through.
-  override async saveAgain(): Promise<this | null> {
-    const saved = await super.saveAgain()
+  // A save git refused stays on disk; saving again runs on Python's saving thread, so Python answers the failure still
+  // recorded, and the board is read again to show whether it went through.
+  override async saveAgain(): Promise<SaveFailureData | null> {
+    const unsaved = await super.saveAgain()
     await this.page.reader.refresh()
-    return saved
+    return unsaved
   }
 
   practiceNamed(key: string): PracticeClient | undefined {

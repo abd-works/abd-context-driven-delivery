@@ -520,8 +520,9 @@ class Ticket(TicketCheckoutTools, TicketChoices, TicketMoveTools, TicketTreeTool
     @property
     @data_field
     def text(self) -> str:
-        """What its work is about: the text of the idea file its session folder keeps; empty while it has none."""
-        return self._session.text
+        """What its work is about: the text of the idea file its session folder keeps; empty while it has none. Read once
+        per board read, since its card and its comment subject both send it."""
+        return self._remember("text", lambda: self._session.text)
 
     @property
     @data_field
@@ -604,7 +605,7 @@ class Ticket(TicketCheckoutTools, TicketChoices, TicketMoveTools, TicketTreeTool
     @data_field
     def is_active(self) -> bool:
         """Whether its session is the one the board's chat has open, which the agent works in."""
-        return self._remember("is_active", lambda: self._board.sessions.opened.name_for(self._board.chat) == self.name)
+        return self._board.reads.active_name == self.name
 
     @property
     @data_field

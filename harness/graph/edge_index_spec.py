@@ -21,7 +21,7 @@ def _children(index: EdgeIndex, parent: _Node) -> list[str]:
 def _index_of(parents: dict[str, list[str]]) -> tuple[EdgeIndex, dict[str, _Node]]:
     """An index holding each parent's children in the order given, every node by its name."""
     nodes: dict[str, _Node] = {}
-    index = EdgeIndex(lambda: None)
+    index = EdgeIndex(lambda: None, lambda node: None)
     kind = EdgeType("decomposedInto", 2, "direct")
     for parent, children in parents.items():
         held = nodes.setdefault(parent, _Node(parent))

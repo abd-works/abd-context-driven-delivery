@@ -811,7 +811,7 @@ with description("the board tools") as self:
         # The board app names and colours each practice from these, and finds a fidelity's practice among its slugs.
         with it("should name and colour every practice the board shows"):
             stories = self.board["practices"][0]
-            expect((stories["key"], stories["short_name"], stories["colour"])).to(equal(("stories", "Stories", "#6BCB77")))
+            expect((stories["practice"]["key"], stories["short_name"], stories["colour"])).to(equal(("stories", "Stories", "#6BCB77")))
 
         # The board sends each fidelity once: in its own list, with its practice, which a tile finds it by.
         with it("should name each fidelity's practice beside the fidelity"):
@@ -1746,9 +1746,8 @@ with description("the board tools") as self:
         with it("should send a Ticket's next fidelity by its ticket and slug alone, since its progress sends it"):
             expect(ticket_of(self.board, "pet-visits")["next"]).to(equal({"ticket": {"name": "pet-visits"}, "fidelity": {"slug": "stories-story-map"}}))
 
-        with it("should send the board's active ticket whole, so the chat bar never finds it again by its name"):
-            active = self.active
-            expect((active["name"], "progress" in active)).to(equal(("pet-visits", True)))
+        with it("should send the board's active ticket by its name, since its column sends it whole"):
+            expect(self.active).to(equal({"name": "pet-visits"}))
 
         with it("should return exactly the fields a BacklogItem marks as its data"):
             expect(set(column_of(self.board, "Backlog")["items"][0])).to(equal(set(DataClass(BacklogItem).fields)))

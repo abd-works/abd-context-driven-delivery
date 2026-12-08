@@ -2694,6 +2694,111 @@ test('a robot whose sub-agent started again before the check is not checked on',
   expect(asked).toEqual([])
 })
 
+// Reported 2026-12-07 (#154): the graph-fixes lead chat restarted and its robot Sparky died partway through its cards,
+// leaving uncommitted edits; the queue still showed Sparky on them and the lead waited 30 minutes on a dead robot.
+const RESTART_FOLDER = 'C:/dev/abd-cdd-graph-fixes'
+// Sparky's first card is partway through, its first step done and its second being worked.
+const RESTARTED_CARDS = ROBOT_CARDS.map(card => (card.id === 'a' ? { ...card, steps: [{ text: 'Read the map', state: 'done' }, { text: 'Write them', state: 'in_progress' }] } : card)) as Prompt[]
+
+/** This chat starts again holding Sparky and Bolt on their cards; the engine still lists the sub-agents in listed.
+ * What this chat is asked at its start, the git calls the mod made, and the queue and stored state after. */
+async function chatRestarted($: TestEngine, on: TestOn, listed: { id: string; status: string; cwd: string }[] = [], prompts: Prompt[] = RESTARTED_CARDS) {
+  const seeded = seedQueue(on, true, '', prompts)
+  seeded.stored.isSubAgentMode = { value: true, version: 1 }
+  seeded.stored.tasks = { value: GROUPED, version: 1 }
+  seeded.stored.sentCards = { value: { Sparky: 'a', Bolt: 'b' }, version: 1 }
+  seeded.stored.robotAgents = { value: { Sparky: 'a1111111111', Bolt: 'a2222222222' }, version: 1 }
+  // The engine's answers the test needs, given only the fields the mod reads.
+  on('command.register', () => ({ value: undefined }) as never)
+  on('session.start', (_, e) => ({ cwd: (e as { cwd: string }).cwd }))
+  on('agent.list', () => ({ value: listed }) as never)
+  on('fs.exists', () => ({ value: false }))
+  const gitRuns: { argv: string[]; cwd?: string }[] = []
+  on('process.run', ((_: unknown, e: { argv: string[]; init?: { cwd?: string } }) => {
+    gitRuns.push({ argv: e.argv, cwd: e.init?.cwd })
+    return { value: { exitCode: 0, stdout: ' M harness/graph/graph_rules.py\n?? harness/graph/new_rule.py\n', stderr: '' } }
+  }) as never)
+  const asked: string[] = []
+  on('prompt.submit', (_, e) => {
+    asked.push(e.text)
+    return { text: e.text }
+  })
+  await $.session.start({ cwd: RESTART_FOLDER, surface: 'desktop', isInteractive: true })
+  await unawaitedWorkSettled()
+  return { asked, gitRuns, seeded }
+}
+
+test("a chat that starts again holding a robot's cards says the robot is gone, naming it, its cards in progress and its worktree's uncommitted changes", async ($, on) => {
+  const { asked } = await chatRestarted($, on)
+
+  const warning = asked.find(text => text.includes('Sparky')) ?? ''
+  expect([warning.includes('[a]'), warning.includes('[c]'), warning.includes('C:/work'), warning.includes('harness/graph/graph_rules.py'), warning.includes('harness/graph/new_rule.py')]).toEqual([true, true, true, true, true])
+})
+
+test("a chat that starts again tells the lead not to wait on a robot it can no longer reach", async ($, on) => {
+  const { asked } = await chatRestarted($, on)
+
+  expect(asked.join('\n')).toContain('do not wait')
+})
+
+test("a chat that starts again reads the uncommitted changes in the folder the gone robot worked in", async ($, on) => {
+  const { gitRuns } = await chatRestarted($, on)
+
+  expect(gitRuns.map(run => [run.argv.join(' '), run.cwd])).toEqual([['git status --porcelain', 'C:/work'], ['git status --porcelain', 'C:/work']])
+})
+
+test("a chat that starts again moves a gone robot's cards back to no robot, leaving their steps in progress", async ($, on) => {
+  const { seeded } = await chatRestarted($, on)
+
+  expect(seeded.prompts.map(prompt => [prompt.id, prompt.robot ?? '', (prompt.steps ?? []).map(step => step.state).join()])).toEqual([['a', '', 'done,in_progress'], ['c', '', ''], ['b', '', '']])
+})
+
+test("a chat that starts again forgets the gone robot's sub-agent, so no check or hand-out sends to it", async ($, on) => {
+  const { seeded } = await chatRestarted($, on)
+
+  expect([seeded.stored.robotAgents!.value, seeded.stored.sentCards!.value]).toEqual([{}, {}])
+})
+
+test("a chat that starts again names the worktree a gone robot ran in, as the engine still lists it", async ($, on) => {
+  const { asked, gitRuns } = await chatRestarted($, on, [{ id: 'a1111111111', status: 'killed', cwd: 'C:/work/.claude/worktrees/agent-a1111111111' }])
+
+  expect([asked.join('\n').includes('C:/work/.claude/worktrees/agent-a1111111111'), gitRuns[0]?.cwd]).toEqual([true, 'C:/work/.claude/worktrees/agent-a1111111111'])
+})
+
+test("a chat that starts again with a robot's sub-agent still running says nothing about that robot and keeps its cards", async ($, on) => {
+  const { asked, seeded } = await chatRestarted($, on, [
+    { id: 'a1111111111', status: 'running', cwd: 'C:/work' },
+    { id: 'a2222222222', status: 'completed', cwd: 'C:/work' },
+  ])
+
+  expect([asked, seeded.prompts.map(prompt => prompt.robot)]).toEqual([[], ['Sparky', 'Sparky', 'Bolt']])
+})
+
+test("a chat that starts again with a robot whose cards are all done says nothing about it", async ($, on) => {
+  const { asked } = await chatRestarted($, on, [{ id: 'a2222222222', status: 'running', cwd: 'C:/work' }], RESTARTED_CARDS.map(card => (card.robot === 'Sparky' ? { ...card, is_done: true } : card)))
+
+  expect(asked).toEqual([])
+})
+
+test("in sub-agent mode the note on a new message says to check a robot is alive before waiting on it", async ($, on) => {
+  groupedQueue(on)
+  const carried: string[] = []
+  on('prompt.submit', (_, e) => {
+    carried.push(...(e.context ?? []))
+    return { text: e.text }
+  })
+
+  await $.prompt.submit({ text: 'Fix the Files app', wait: false, origin: { kind: 'composer' } })
+
+  expect(carried.join('\n')).toContain('check that it is alive')
+})
+
+test("the hand-out tells this chat to check a robot is alive before saying it waits on it", async ($, on) => {
+  const { asked } = await handOut($, on, ROBOT_CARDS)
+
+  expect(asked[0]).toContain('check that it is alive')
+})
+
 
 test("in sub-agent mode the note on a new message says work that waits on a robot's result goes to that robot, so no robot waits on another", async ($, on) => {
   groupedQueue(on)

@@ -13,6 +13,7 @@ import {
   finishPlan,
   noteDecisionAsked,
   refreshQueue,
+  reportUnreachableRobots,
   finishTurn,
   finishAgentTurn,
   startAgentTurn,
@@ -40,6 +41,8 @@ export const register: Register = on => {
     })
     // The queue lives on the cdd server: the agent or a session starting in this chat may already have queued prompts.
     await refreshQueue($)
+    // A restart ends every robot this chat started: say which are gone, with their cards and uncommitted changes.
+    await reportUnreachableRobots($)
 
     return next(e)
   })
