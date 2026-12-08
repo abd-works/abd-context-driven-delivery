@@ -47,6 +47,8 @@ class MapReadInPlace:
         self._names = NodeNames(nodes)
         # The story files of the nodes moved, to be read again once the map is taken; none until it is.
         self.story_files: list[Path] = []
+        # Why the file was not taken on the graph's nodes, said to the person; empty until a read refuses it.
+        self.refusal = ""
 
     def taken(self, practice: PracticeGuidance) -> bool:
         """Take the file as it now reads on the graph's nodes; whether the graph took it, and so holds what a read of the
@@ -55,18 +57,22 @@ class MapReadInPlace:
         read = self._as_read.story_map()
         written = self._written(read)
         held = self._held()
-        if written is None or held is None:
-            return False
+        if written is None:
+            return self._refused("it writes a part other than an epic, sub-epic, story or increment, or two parts at one path")
+        if held is None:
+            return self._refused("the knowledge graph holds two of its nodes at one path")
         found = self._renamed(held, written)
         if found is None:
-            return False
+            return self._refused("two nodes written anew could each be the one moved")
         renamed, moved = found
         now_at = {**{path: path for path in held if path in written}, **{path: anew for path, (anew, _) in {**renamed, **moved}.items()}}
         gone = [path for path in held if path not in now_at]
         added = [path for path in written if path not in set(now_at.values())]
         files = MovedStoryFiles(self._nodes, self._file, [(held[path], anew, part) for path, (anew, part) in moved.items()])
-        if not self._may_change(held, written, gone, added, renamed) or not self._may_move(written, moved, added) or not files.may_move():
-            return False
+        if not self._may_change(held, written, gone, added, renamed):
+            return self._refused("a node it takes out or renames holds a node read from another file, such as a scenario, or a node it adds is written in another file too")
+        if not self._may_move(written, moved, added) or not files.may_move():
+            return self._refused("a node moves under an epic it writes anew, or a story moves away from the folder its scenarios file sits in")
         for path in sorted(gone, key=lambda each: self._depth(held[each])):
             if self._moved_read_here(path):
                 self._moved.removed(path)
@@ -85,11 +91,16 @@ class MapReadInPlace:
                 continue
             parent = written[path].parent
             if not self._moved.added(path, self._as_read.path_of(parent) if isinstance(parent, Epic) else None, practice):
-                return False
+                return self._refused(f"the node it adds at {path} could not be recorded")
         self._moved.kept_as_read(self._ordered(read))
         files.drop_gone()
         self.story_files = files.to_read()
         return True
+
+    def _refused(self, refusal: str) -> bool:
+        """Keep why the file was not taken, and answer that it was not."""
+        self.refusal = refusal
+        return False
 
     def _written(self, read: StoryMap) -> dict[str, StoryNode] | None:
         """Each epic, sub-epic and story the file writes, by the path the graph holds it at; none when it writes any

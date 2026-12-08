@@ -203,20 +203,37 @@ class StoryTree:
         return [step for background in self._below(story, "background", ("Background",)) for step in self.steps(background)]
 
     def story_tests(self, story: Node) -> list[str]:
-        """The story tests in code that write story's scenarios, as the graph names their files: each file the places of
-        the story, its scenarios and its backgrounds name (``Node.places``) that the practice reads as a story test in
-        code, in the order first found. A story whose scenarios only markdown writes has none."""
-        nodes = [story, *self.scenarios(story), *self._below(story, "background", ("Background",))]
-        files = (place.file for node in nodes for place in node.places.values())
-        return list(dict.fromkeys(file for file in files if file and self._is_story_test(file)))
+        """The story tests in code that write story's scenarios, as the graph names their files: each file that writes
+        the story, its scenarios or its backgrounds (*files_writing*) that the practice reads as a story test in code.
+        A story whose scenarios only markdown writes has none."""
+        return self.tests_and_scenarios_files(story)[0]
 
     def scenarios_files(self, story: Node) -> list[str]:
-        """The markdown scenarios files that hold story's scenarios, as the graph names their files: each file the places
-        of the story, its scenarios and its backgrounds name that is neither a story map nor a story test in code, in
-        the order first found. A story whose scenarios only the map or code writes has none."""
-        nodes = [story, *self.scenarios(story), *self._below(story, "background", ("Background",))]
-        files = (place.file for node in nodes for place in node.places.values())
-        return list(dict.fromkeys(file for file in files if file and not is_story_map_file(file) and not self._is_story_test(file)))
+        """The markdown scenarios files that hold story's scenarios, as the graph names their files: each file that
+        writes the story, its scenarios or its backgrounds (*files_writing*) that is neither a story map nor a story test
+        in code. A story whose scenarios only the map or code writes has none."""
+        return self.tests_and_scenarios_files(story)[1]
+
+    def tests_and_scenarios_files(self, story: Node) -> tuple[list[str], list[str]]:
+        """story's story tests in code and its markdown scenarios files (*story_tests*, *scenarios_files*), from one walk
+        of the nodes that write it, since the map made from the graph asks both of every story it shows."""
+        tests, scenarios = [], []
+        for file in self.files_writing(story):
+            if self._is_story_test(file):
+                tests.append(file)
+            elif not is_story_map_file(file):
+                scenarios.append(file)
+        return tests, scenarios
+
+    def files_writing(self, story: Node) -> list[str]:
+        """Each file that writes story, its scenarios or its backgrounds, as the graph names its files, in the order
+        first found: each node's own file, then the other places it is written in (``Node.other_places``)."""
+        files: list[str] = []
+        for node in [story, *self.scenarios(story), *self._below(story, "background", ("Background",))]:
+            if node.source is not None and node.source.file:
+                files.append(node.source.file)
+            files.extend(place.file for place in node.other_places if place.file)
+        return list(dict.fromkeys(files))
 
     def _is_story_test(self, file: str) -> bool:
         files = self._files_of_root()

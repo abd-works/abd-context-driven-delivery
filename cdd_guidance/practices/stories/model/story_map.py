@@ -1727,7 +1727,7 @@ class StoryMap(StoryNode, FormatAdapter):
         writes (its session output), markdown before drawio, never another map that lies under the session's roots."""
         session = call.session
 
-        def made() -> tuple[StoryMap, Path]:
+        def made(waits: bool) -> tuple[StoryMap | None, Path]:
             stories = session.graph.practices.of(cls.practice_class)
             # The declared paths alone: listing the fidelity's files places every file of the practice, which took the
             # server seconds on each poll after the graph changed.
@@ -1737,9 +1737,12 @@ class StoryMap(StoryNode, FormatAdapter):
                 raise StoryNodeNotFound(f"{session.name}: no story map where the session writes its story map", cls)
             file = session.checkout.root / there[0]
             session.session_files.file_manager.read(os.path.relpath(file, session.session_files.file_manager.workpath))
-            return OpenedStoryMap(file, session).shown().show(), file
+            opened = OpenedStoryMap(file, session)
+            shown = opened.shown() if waits else opened.shown_unless_edited()
+            return (shown.show() if shown is not None else None), file
 
-        # The Story UI asks every two seconds; a map nothing changed since is answered as it was last shown.
+        # The Story UI asks every two seconds; a map nothing changed since is answered as it was last shown, and so is
+        # one asked for while another call edits the story files.
         return SHOWN_MAPS.shown_for(session, made)
 
     @property

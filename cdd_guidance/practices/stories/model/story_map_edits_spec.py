@@ -7,7 +7,10 @@ integrate_practice_content_editor_apps_in_chat_bar_story.test.md)."""
 
 import difflib
 import json
+import os
 import shutil
+import threading
+import time
 from functools import cached_property
 from unittest.mock import patch
 from pathlib import Path
@@ -24,7 +27,7 @@ from harness.installation.repository_toolsets import RepositoryToolsets
 RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
-from cdd_guidance.practices.stories.model.opened_story_map import OpenedStoryMap, StoryMapChangedOutside, StoryMapChangedSinceShown, StoryMapEditRefused  # noqa: E402
+from cdd_guidance.practices.stories.model.opened_story_map import MAP_FILE_EDITS, OpenedStoryMap, StoryMapChangedOutside, StoryMapChangedSinceShown, StoryMapEditRefused, StoryMapOutsideChangeNotTaken  # noqa: E402
 from cdd_guidance.practices.stories.model.story_map import StoryMap, StoryNodeNotFound  # noqa: E402
 from cdd_guidance.practices.stories.stories import Stories  # noqa: E402
 from space.session import Sessions  # noqa: E402
@@ -493,6 +496,36 @@ with description("a story map edited through its tools") as self:
 
             with it("should show the edit"):
                 expect([epic["name"] for epic in self.again["epics"]]).to(contain("Pay Later"))
+
+        # #163, 2026-12-08: the Story UI's read every two seconds waited more than 20 seconds on another call that held
+        # the story files while it read the map again, and the page said the server was not answering.
+        with context("while another call edits the story files"):
+            with before.all:
+                shown = self.project.call("story-map.open_in_session")
+                later = time.time() + 5
+                os.utime(self.project.map, (later, later))
+                holding, released = threading.Event(), threading.Event()
+
+                def edit_held() -> None:
+                    with MAP_FILE_EDITS.of(self.project.root.resolve()):
+                        holding.set()
+                        released.wait(30)
+
+                editing = threading.Thread(target=edit_held)
+                editing.start()
+                holding.wait(10)
+                started = time.monotonic()
+                self.again = self.project.call("story-map.open_in_session")
+                self.took = time.monotonic() - started
+                released.set()
+                editing.join()
+                self.shown = shown
+
+            with it("should answer at once, without waiting for the edit"):
+                expect(self.took < 1).to(equal(True))
+
+            with it("should answer the map it last showed"):
+                expect(self.again["epics"]).to(equal(self.shown["epics"]))
 
     with context("opened on the session open in a project whose only story map lies where its fidelity writes none"):
         with before.all:
@@ -1550,6 +1583,25 @@ with description("a story map edited through its tools") as self:
 
                 with it("should write the new epic in the file"):
                     expect(self.project.text(MAP_FILE)).to(contain("Retire Old Boards"))
+
+        # #163, 2026-12-08: keeping a change the map alone could not take read the map with every story file in a worker,
+        # for minutes, while every other edit and the Story UI's reads waited, and then failed.
+        with context("with a story taken out by hand that holds a scenario of its scenarios file, which the person keeps"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.call("story.new_scenario", **self.project.named("Open Story UI Side Panel From Chat Bar"), name="Press opens the editor")
+                self.project.call("story-map.show", file=MAP_FILE)
+                self.before = self.project.text(MAP_FILE)
+                kept = [line for line in self.before.splitlines(keepends=True) if not line.rstrip().endswith("(S) Person --> Open Story UI Side Panel From Chat Bar")]
+                self.project.map.write_text("".join(kept), encoding="utf-8")
+                with patch.object(SessionGraph, "current_of", return_value=None), patch.object(GraphReads, "refresh") as self.refreshed:
+                    self.keeping = _failure(lambda: self.project.call("story-map.take_outside_change", file=MAP_FILE))
+
+            with it("should refuse to keep it, saying the map alone cannot take it"):
+                expect(lambda: _again(self.keeping)).to(raise_error(StoryMapOutsideChangeNotTaken, contain("cannot be taken on the map alone")))
+
+            with it("should read no file for the refusal"):
+                expect(self.refreshed.called).to(be_false)
 
         with context("with an epic added while the file holds a sub-epic the knowledge graph has not read, which the person overwrites"):
             with before.all:

@@ -46,14 +46,18 @@ class ShownMaps:
         self._held: WeakKeyDictionary[object, _Shown] = WeakKeyDictionary()
         self._lock = threading.Lock()
 
-    def shown_for(self, session: Session, made: Callable[[], tuple[object, Path]]) -> object:
-        """The map held for session while it still holds, or the one made (with the file it was made from) otherwise."""
+    def shown_for(self, session: Session, made: Callable[[bool], tuple[object | None, Path]]) -> object:
+        """The map held for session while it still holds, or the one made (with the file it was made from) otherwise.
+        made is told whether to wait for a call editing the story files: it waits only when no map is held, and answers
+        none at once when it does not wait and one is editing, so the map held is answered again."""
         revision = session.graph.paths.revision
         with self._lock:
             held = self._held.get(session.session_graph)
         if held is not None and held.holds(revision):
             return held.shown
-        shown, path = made()
+        shown, path = made(held is None)
+        if shown is None and held is not None:
+            return held.shown
         with self._lock:
             self._held[session.session_graph] = _Shown(shown, path, session.graph.paths.revision, _stamp_of(path))
         return shown
