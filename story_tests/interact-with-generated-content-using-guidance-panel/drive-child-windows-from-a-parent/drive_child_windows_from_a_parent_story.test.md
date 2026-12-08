@@ -62,7 +62,7 @@ The person names one pane as the parent; the panes that follow it show what is s
 *And* the board is the parent
 *And* the Story UI is synchronized with it
 *And* the Knowledge Graph app is synchronized with it
-*When* the Person makes the Knowledge Graph app [pane](../../../harness/panes/.context/panes-model.md#pane) the parent
+*When* the Person makes the Knowledge Graph app [pane](../../../harness/panes/.context/panes-model.md#pane) the parent, with a double click on the Knowledge Graph app's button in the sync row of the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)
 *Then* the sync row of the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) marks the Knowledge Graph app as the parent
 *And* it marks the board and the Story UI as following the Knowledge Graph app
 *But* it no longer marks the board as the parent
@@ -105,7 +105,7 @@ The person names one pane as the parent; the panes that follow it show what is s
 *And* the Story Explorer is on, showing the story Toggle Stages
 *And* the Knowledge Graph app is the parent
 *And* the Story Explorer is synchronized with it
-*When* the Person turns off the sync of the Story Explorer [pane](../../../harness/panes/.context/panes-model.md#pane)
+*When* the Person stops syncing the Story Explorer [pane](../../../harness/panes/.context/panes-model.md#pane) with the parent, with the Story Explorer's sync button in the sync row of the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)
 *Then* the sync row of the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) marks the Story Explorer as keeping what it shows, no longer following the Knowledge Graph app
 *When* the Person selects the story Toggle Formats in the Knowledge Graph app, the parent [pane](../../../harness/panes/.context/panes-model.md#pane)
 *Then* the [session](../../../space/session/.context/session-model.md#session)'s selection holds Toggle Formats, and the Knowledge Graph app shows it
@@ -120,7 +120,7 @@ The person names one pane as the parent; the panes that follow it show what is s
 *And* the Story Explorer is on, showing the story Toggle Stages
 *And* the Knowledge Graph app is the parent
 *And* the Story Explorer is not synchronized
-*When* the Person turns on the sync of the Story Explorer [pane](../../../harness/panes/.context/panes-model.md#pane)
+*When* the Person syncs the Story Explorer [pane](../../../harness/panes/.context/panes-model.md#pane) with the parent, with the Story Explorer's sync button in the sync row of the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)
 *Then* the sync row of the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) marks the Story Explorer as following the Knowledge Graph app
 *And* the Story Explorer shows Toggle Formats, the story the parent has selected
 
