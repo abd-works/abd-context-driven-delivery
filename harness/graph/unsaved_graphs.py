@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
-import atexit
 import os
 import threading
 import weakref
 from pathlib import Path
 from typing import TYPE_CHECKING
+
+from harness.process.process_ending import PROCESS_ENDING
 
 if TYPE_CHECKING:
     from harness.graph.put_off_save import PutOffSave
@@ -50,4 +51,5 @@ def _file_key(path: Path) -> str:
 
 
 UNSAVED_GRAPHS = UnsavedGraphs()
-atexit.register(UNSAVED_GRAPHS.save_all)
+# Written before the process ends, also when a cdd server the front door swapped away from ends itself at once.
+PROCESS_ENDING.before_ending(UNSAVED_GRAPHS.save_all)

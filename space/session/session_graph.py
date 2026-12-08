@@ -12,6 +12,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
 from harness.agent_tools.thread_waits import THREAD_WAITS
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 from harness.graph.graph import Graph
 from harness.graph.lines_reached import LinesReached, ReachedOn
 from harness.graph.node_filter import FilterRequest
@@ -24,7 +25,6 @@ from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 IDLE_GRAPH_SECONDS = 30 * 60
 
 if TYPE_CHECKING:
-    from harness.agent_tools.tool_call import ToolCall
     from harness.graph.graph_rebuilt import GraphRebuilt
     from space.session.session import Session
     from space.session.practices.session_practices import SessionPractices
@@ -201,9 +201,15 @@ class SessionGraph:
 
     def _warmed(self, call: ToolCall | None) -> None:
         """Make the graph current on the warm thread; a failure no call is waiting to hear is written to the session's
-        error log, then raised."""
+        error log, then raised. A chat's call is answered on this thread as a call of its own, which no one listens to
+        any more, so the read builds in a worker and the changes it makes are written to the graph's file once they stop
+        (#157): a restart that comes later then loads them instead of reading the same files again."""
         try:
-            self._made_current(call, None)
+            if call is None:
+                self._made_current(None, None)
+                return
+            with CALLS_BEING_ANSWERED.answering(ToolCall(call.arguments, call.project, call.request)):
+                self._made_current(call, None)
         except Exception as failure:
             self._session.log.by(call.request.chat if call is not None else None).failure(failure, tool="session graph warm")
             raise

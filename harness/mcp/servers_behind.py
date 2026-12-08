@@ -1,7 +1,6 @@
 """The cdd servers a lane runs behind its front door: started on a private port each, swapped in, and retired."""
 from __future__ import annotations
 
-import os
 import threading
 import time
 import uuid
@@ -12,6 +11,7 @@ from harness.mcp.mcp_address import RESTART_WAIT_SECONDS, McpAddress
 from harness.process.lock_file import LockFile
 from harness.process.launcher import LaunchedProcess
 from harness.process.process import RunningProcess
+from harness.process.process_ending import PROCESS_ENDING
 from harness.process.server_daemon import ServerDidNotStart, ServerFolderMissing
 
 if TYPE_CHECKING:
@@ -115,12 +115,14 @@ class ServersBehind:
 
     def _retire_this_process(self, previous: BackServer) -> None:
         """Retire this process as ``_retire`` retires another, then end it: a virtual environment's Python that started
-        it ends with it, and the server's own stop already stopped every worker process it started."""
+        it ends with it, and the server's own stop already stopped every worker process it started. The steps the process
+        runs before it ends run first (``PROCESS_ENDING``), so a graph's changes not yet in its file are written, and the
+        next server loads them instead of reading the same files again (#157)."""
         left = McpAddress(previous.port).calls_left_after_waiting(self.restart_wait_seconds)
         self._daemon.log.write_line(f"ending {previous}: the front door swapped to a new server; calls still running when it ended: {left or 0}")
         previous.heartbeat.path.with_suffix(".pid").unlink(missing_ok=True)
         previous.heartbeat.path.unlink(missing_ok=True)
-        os._exit(0)
+        PROCESS_ENDING.end()
 
     def _stopped(self, server: BackServer, reason: str) -> None:
         heartbeat = server.heartbeat
