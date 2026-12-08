@@ -76,6 +76,11 @@ class SessionFiles:
         self._listing = WORKING_COPY_FILES
         # The files the session's branch changed, which the board's changed-files filter reads.
         self.branch_changes = BranchChanges(session)
+        # Each folder's files as last looked at on the disk, with the listing they were looked at for: looking at some
+        # 7,000 files takes seconds, so the look is kept for as long as the working copy's listing is.
+        self._looked: dict[Path, tuple[list[str], list[Path]]] = {}
+        # under_root's answer, with the files and the branch's changes it was made from.
+        self._under_root: tuple[list[Path], set[Path], list[FileEntry]] | None = None
 
     @property
     def file_manager(self) -> FileManager:
@@ -151,9 +156,15 @@ class SessionFiles:
         .gitignore leaves out, such as node_modules or a build, is left out; elsewhere every file under it but those
         folders' kind."""
         changed = self.branch_changes.files()
+        files = self._files_at(self._session.work_root)
+        held = self._under_root
+        if held is not None and held[0] is files and held[1] is changed:
+            return held[2]
         repo = self._session.repo
         # A file's real path asks the disk, so it is found only while the branch changed something to look for.
-        return [FileEntry(repo.path_from_top(path), True, bool(changed) and path.resolve() in changed) for path in sorted(self._files_at(self._session.work_root))]
+        entries = [FileEntry(repo.path_from_top(path), True, bool(changed) and path.resolve() in changed) for path in sorted(files)]
+        self._under_root = (files, changed, entries)
+        return entries
 
     def in_roots(self) -> list[FileEntry]:
         """Every file in the session's folders: under the folder it works in, as ``under_root`` lists it, and in each
@@ -209,13 +220,21 @@ class SessionFiles:
             return [root]
         if not root.is_dir():
             return []
-        listed = self._tracked_under(root) if self._session.repo.is_clone else self._walked_under(root)
+        if not self._session.repo.is_clone:
+            return self._on_disk(root, self._walked_under(root))
+        names = self._listing.tracked_under(root)
+        held = self._looked.get(root)
+        if held is not None and held[0] is names:
+            return held[1]
+        files = self._on_disk(root, [root / name for name in names])
+        self._looked[root] = (names, files)
+        return files
+
+    def _on_disk(self, root: Path, listed: list[Path]) -> list[Path]:
+        """The files among listed, files under root, that are on the disk under their own path and someone's work."""
         record = self._session.record
         linked = cache(is_link)
         return [path for path in listed if long_path(path).is_file() and not record.is_left_beside(path) and not any(map(linked, _folders_between(root, path)))]
-
-    def _tracked_under(self, root: Path) -> list[Path]:
-        return [root / name for name in self._listing.tracked_under(root)]
 
     def _walked_under(self, root: Path) -> list[Path]:
         return [path for path in _files_below(root) if not UNREAD_FOLDERS.intersection(path.relative_to(root).parts)]

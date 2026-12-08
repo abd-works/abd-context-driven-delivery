@@ -275,6 +275,52 @@ with description("the files of a session's folder, as the Files app lists them")
             expect(self.listed()).to(equal(["notes.lock", "session.json", "session.log"]))
 
 
+class _KeptListing:
+    """A working copy's listing as WORKING_COPY_FILES keeps it: the same list on every search until files change."""
+
+    def __init__(self, names: list[str]) -> None:
+        self._names = names
+        self._listed = list(names)
+
+    def tracked_under(self, folder: Path) -> list[str]:
+        return self._listed
+
+    def changed(self) -> None:
+        self._listed = list(self._names)
+
+
+with description("the files under a session's root, as the Files app lists them in a clone") as self:
+    with before.each:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.project = Path(self.tmp.name).resolve()
+        (self.project / "src").mkdir()
+        (self.project / "src" / "cart.py").write_text(CART_TEXT, encoding="utf-8")
+        (self.project / "src" / "till.py").write_text(CART_TEXT, encoding="utf-8")
+        MockGit(self.project).make_clone()
+        self.files = _working_in(self.project, self.project).session_files
+        self.listing = _KeptListing(["src/cart.py", "src/till.py"])
+        self.files._listing = self.listing
+        self.listed = lambda: [entry.path for entry in self.files.under_root()]
+        self.first = self.listed()
+        (self.project / "src" / "till.py").unlink()
+
+    with after.each:
+        self.tmp.cleanup()
+
+    with context("that is asked again while the working copy's listing is kept"):
+        with it("should answer the files it found the first time, without looking at each on the disk again"):
+            expect(self.listed()).to(equal(self.first))
+
+    with context("that is asked again once files changed"):
+        with it("should look at the disk again"):
+            self.listing.changed()
+            expect(self.listed()).to(equal(["src/cart.py"]))
+
+    with context("that is asked for every file in its roots"):
+        with it("should answer them from the same look at the disk"):
+            expect([entry.path for entry in self.files.in_roots()]).to(equal(self.first))
+
+
 # The person's answer (2026-11-23, pixel-05): the repository's .git folder holds git's own record, its config and the
 # hooks git runs on the next commit, so no file call reads or writes inside it.
 with description("session.read_file and session.write_file, on a path inside the repository's .git folder") as self:
