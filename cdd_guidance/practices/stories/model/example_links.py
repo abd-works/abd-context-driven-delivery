@@ -65,3 +65,25 @@ class ExampleLinks:
     def _examples_by_file(self) -> dict[str, list["Node"]]:
         """The examples of the Stories graph by the story file each is recorded for, read once."""
         return self.tree.examples_by_file()
+
+
+class ExampleReferences:
+    """The ``refersTo`` edges of the Stories practice: an example refers to each example a cell of its table links by
+    path (``++[from three subscriptions](#choose-lines/apply-family-discount/from-three-subscriptions)++``), such as a
+    cart whose family discount is a tier of another table, so the story explorer can show the example a cell names.
+    Words that spell an example's name refer to nothing. Read from the paths every example saves with the graph
+    (``example_links``), so the same whichever process holds the graph."""
+
+    def __init__(self, tree: StoryTree) -> None:
+        self.tree = tree
+        self._edges = tree.stories.graph.edges
+        self._examples = ExampleLinks(tree)
+
+    def link(self) -> None:
+        """Relate each example to the examples its cells link; a link to itself, or to a path no example is at, relates
+        nothing."""
+        for example in self.tree.examples():
+            for path in example.get_fact("example_links") or []:
+                for named in self._examples.at_path(path):
+                    if named.node_id != example.node_id:
+                        self._edges.relate("refersTo", example, named)

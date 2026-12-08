@@ -24,6 +24,7 @@ from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeSpan, SpanReach
 from cdd_guidance.practices.stories.model.maps_as_read import MapsAsRead
 from cdd_guidance.practices.stories.model.markdown.thin_slice import ThinSlice
+from cdd_guidance.practices.stories.model.example_links import ExampleReferences
 from cdd_guidance.practices.stories.model.modelled_areas import ExampleObservations, ModelledAreas
 from cdd_guidance.practices.stories.model.script_story_map import ScriptStoryMap
 from cdd_guidance.practices.stories.model.story_map import CODE_FILE_FACT, HEADED_IN_FACT
@@ -304,6 +305,7 @@ class StoriesReading(PracticeReading):
             story_map.record(self.practice, on_node=lambda detail: report_progress(f"stories · record · {detail}"))
         self._link_background_givens()
         ExampleObservations(self.story_tree).link()
+        ExampleReferences(self.story_tree).link()
         clean = self.object_model
         # A refresh links again only the steps and examples its change can reach (*RelinkedSteps*).
         relinked = RelinkedSteps(self, clean)

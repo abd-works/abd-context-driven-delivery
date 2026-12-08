@@ -187,9 +187,11 @@ example:
   row: string
   demonstrates: class
   retrievedUsing: [operation | property]
+  refersTo?: [example]
   where:
     - row holds the value of each column of its examples table, by the column's name
     - demonstrates and retrievedUsing are required only where a model is written for the story's area of the map
+    - refersTo is each example a cell of its table links by path (example-cells-link-the-examples-they-name); a name with no link refers to nothing
   rules:
     - examples-declare-seed-vs-interaction
     - examples-trace-domain-model

@@ -6,6 +6,7 @@ from __future__ import annotations
 import re
 from typing import Dict, List, NamedTuple, Optional
 
+from cdd_guidance.practices.stories.model.example_links import EXAMPLE_LINK
 from cdd_guidance.practices.stories.model.markdown.links import unlink
 from cdd_guidance.practices.stories.model.story_map import Example, Step
 
@@ -69,9 +70,10 @@ class MarkdownExample(Example):
     """An example read from a row of a markdown examples table. It keeps the row's line and its table's headers, so an
     unchanged example is written back as read, an edited one changes only the cells the edit changed, and one taken off
     its scope writes no line. The links its table's headings write save with the graph (``heading_links``), so the
-    example is linked to the class each one names."""
+    example is linked to the class each one names, and so do the paths of the examples its cells link
+    (``example_links``), so it refers to each of them."""
 
-    graph_facts = (*Example.graph_facts, "heading_links")
+    graph_facts = (*Example.graph_facts, "heading_links", "example_links")
 
     def __init__(self, name: str, fields: "Dict[str, str] | str", read: ExampleRowLine) -> None:
         super().__init__(name, fields)
@@ -82,6 +84,12 @@ class MarkdownExample(Example):
     def heading_links(self) -> Dict[str, List[str]]:
         """The links to a model's headings its table's group heading and header row write, by the heading's words."""
         return self.read.links
+
+    @property
+    def example_links(self) -> List[str]:
+        """The path of each example a cell of its row links by name (``[from three subscriptions](#choose-lines/apply-family-discount/from-three-subscriptions)``),
+        in the order its cells write them: the examples it refers to."""
+        return [found.group("path") for found in EXAMPLE_LINK.finditer(self.line() or self.read.line)]
 
     def line(self) -> str:
         """Its row as it stands now: the line it was read from while no cell under its headers changed, the line with the
