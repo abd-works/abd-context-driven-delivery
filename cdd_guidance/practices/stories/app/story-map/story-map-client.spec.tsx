@@ -750,6 +750,38 @@ describe('a story map folded on the page', () => {
     })
   })
 
+  // Unassigned unfolded stays in view under the epics and sub-epics as the map scrolls down, as they stay at the top,
+  // so a story can be dropped on it from any increment below. The sticky placement comes with the unassigned-lane class.
+  describe('with the unassigned stories unfolded in Increment View', () => {
+    const inLane = (element: Element | null) => element?.closest('.unassigned-lane') != null
+
+    it('should keep its name bar at the top as the map scrolls down', async () => {
+      await openedWithUnassigned()
+      expect(inLane(screen.getByRole('button', { name: 'Fold increment Unassigned' }))).toBe(true)
+    })
+
+    it('should keep its story cards at the top under its name bar', async () => {
+      await openedWithUnassigned()
+      expect(inLane(screen.getByText('Trace Story Through Artifacts'))).toBe(true)
+    })
+
+    it('should keep its row buttons at the top beside its cards', async () => {
+      await openedWithUnassigned()
+      expect(inLane(screen.getByRole('button', { name: 'Collapse every story in Unassigned' }))).toBe(true)
+    })
+
+    it('should let an increment\'s cards scroll under it', async () => {
+      await openedWithUnassigned()
+      expect(inLane(screen.getByText('Open Story UI Side Panel From Chat Bar'))).toBe(false)
+    })
+
+    it('should let its name bar scroll away once folded', async () => {
+      await openedWithUnassigned()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold increment Unassigned' }))
+      expect(inLane(screen.getByRole('button', { name: 'Unfold increment Unassigned' }))).toBe(false)
+    })
+  })
+
   describe('with the unassigned stories folded up', () => {
     it('should hide the stories no increment delivers', async () => {
       await openedWithUnassigned()

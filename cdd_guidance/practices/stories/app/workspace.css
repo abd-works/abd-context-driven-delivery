@@ -1369,6 +1369,29 @@ body {
 .sub-epic-row-buttons { top: calc(var(--epic-row-height, 0px) + var(--row-gap)); }
 .nested-sub-epic-row-buttons { position: sticky; top: auto; z-index: 5; align-self: start; }
 .story-row-buttons { position: sticky; top: auto; z-index: 5; align-self: start; }
+/* Unassigned, unfolded in Increment View, stays in view under the epic and sub-epic rows as the map scrolls down, its
+   name bar above its cards, so a story can be dropped on it from any increment below; the increments scroll under it,
+   and its drop band, on the page's background, hides them behind its cards. */
+.unassigned-lane {
+  --unassigned-top: calc(var(--epic-row-height, 0px) + var(--sub-epic-row-height, 0px) + 2 * var(--row-gap));
+  position: sticky;
+  top: var(--unassigned-top);
+  z-index: 16;
+  background: var(--bg);
+}
+.increment-cards-dropzone.unassigned-lane,
+.story-cell.unassigned-lane,
+.empty-parent-dropzone.unassigned-lane,
+.row-buttons.unassigned-lane {
+  top: calc(var(--unassigned-top) + var(--unassigned-bar-height, 0px) + var(--row-gap));
+}
+/* The drop band also covers the gap above it, so nothing scrolling under shows between the name bar and the cards. */
+.increment-cards-dropzone.unassigned-lane { z-index: 15; box-shadow: 0 calc(-1 * var(--row-gap)) 0 var(--bg); }
+.story-cell.unassigned-lane, .empty-parent-dropzone.unassigned-lane { z-index: 17; background: transparent; }
+.row-buttons.unassigned-lane { z-index: 18; }
+/* A story held over it still lights it, on a background nothing shows through. */
+.increment-row.unassigned-lane.drag-over,
+.increment-cards-dropzone.unassigned-lane.drag-over { background: linear-gradient(var(--accent-dim), var(--accent-dim)), var(--bg); }
 .col-resize {
   position: absolute;
   top: 0;

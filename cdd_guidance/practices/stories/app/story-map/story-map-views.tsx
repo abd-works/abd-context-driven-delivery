@@ -786,9 +786,13 @@ function useStickySubEpicRow() {
   useEffect(() => {
     const grid = gridRef.current;
     if (!grid || typeof ResizeObserver === 'undefined') return;
+    // Unassigned, unfolded in Increment View, stays under the sub-epic row and its name bar over its cards, so the
+    // sub-epic row's height and the bar's are kept too.
+    const tallestOf = (selector: string) => Math.max(0, ...[...grid.querySelectorAll<HTMLElement>(selector)].map((lane) => lane.offsetHeight));
     const measure = () => {
-      const tallest = Math.max(0, ...[...grid.querySelectorAll<HTMLElement>('.epic-lane')].map((lane) => lane.offsetHeight));
-      grid.style.setProperty('--epic-row-height', `${tallest}px`);
+      grid.style.setProperty('--epic-row-height', `${tallestOf('.epic-lane')}px`);
+      grid.style.setProperty('--sub-epic-row-height', `${tallestOf('.sub-epic-lane:not(.nested-sub-epic-lane)')}px`);
+      grid.style.setProperty('--unassigned-bar-height', `${tallestOf('.increment-row.unassigned-lane')}px`);
     };
     const observer = new ResizeObserver(measure);
     observer.observe(grid);
@@ -1079,11 +1083,11 @@ export function StoryHierarchyView({
   const gridCols = colTemplate(layout, widths);
   // A story's cell, in the spine or an increment: at its column, cut off when titles are hugged or its column was
   // sized, with the handle that sizes it.
-  const storyCell = (story: StoryOnPage, rowType: string, gridRow: number, card: React.ReactNode) => (
+  const storyCell = (story: StoryOnPage, rowType: string, gridRow: number, card: React.ReactNode, lane = '') => (
     <div
       key={story.id}
       data-row-type={rowType}
-      className={`story-cell${hugTitles || widths.has(story.id) ? ' clipped' : ''}`}
+      className={`story-cell${hugTitles || widths.has(story.id) ? ' clipped' : ''}${lane}`}
       style={{ gridRow, gridColumn: storyCol.get(story.id) }}
     >
       {card}
@@ -1108,6 +1112,9 @@ export function StoryHierarchyView({
   // cards on row 4 under it, as every increment's cards stand under its name bar.
   const ROW_UNASSIGNED_LABEL = 3 + nestedRows;
   const ROW_SPINE = (showIncrements ? 4 : 3) + nestedRows;
+  // Unassigned unfolded in Increment View stays in view under the epic and sub-epic rows as the map scrolls down, so a
+  // story can be dropped on it from any increment below: its name bar, cards, drop band and row buttons are placed so.
+  const unassignedLane = showIncrements && !folded.has(UNASSIGNED) ? ' unassigned-lane' : '';
   const incLabelRow = (i: number) => 5 + nestedRows + 2 * i;
   const incCardsRow = (i: number) => 5 + nestedRows + 2 * i + 1;
   const incAddRow   = (n: number) => 5 + nestedRows + 2 * n;
@@ -1402,7 +1409,7 @@ export function StoryHierarchyView({
         });
         const over = dragOverIncrementId === UNASSIGNED ? ' drag-over' : '';
         return (<>
-          <div className={`increment-row${over}`} style={{ gridRow: ROW_UNASSIGNED_LABEL, gridColumn: `1 / span ${totalCols}` }} {...unassignedDrop}>
+          <div className={`increment-row${over}${unassignedLane}`} style={{ gridRow: ROW_UNASSIGNED_LABEL, gridColumn: `1 / span ${totalCols}` }} {...unassignedDrop}>
             <div className="increment-label unassigned-label">
               <FoldButton kind="increment" name="Unassigned" isFolded={folded.has(UNASSIGNED)} onToggle={() => toggleIncrement(UNASSIGNED, (story) => !story.increment)} glyphs={UPWARDS} />
               <FocusButton name="Unassigned" onFocus={() => focusIncrement(UNASSIGNED, (story) => !story.increment)} />
@@ -1412,7 +1419,7 @@ export function StoryHierarchyView({
           </div>
           {folded.has(UNASSIGNED) && keptColumnWidths(storiesShown.filter((story) => !story.increment), ROW_UNASSIGNED_LABEL)}
           {!folded.has(UNASSIGNED) && (
-            <div className={`increment-cards-dropzone${over}`} style={{ gridRow: ROW_SPINE, gridColumn: `1 / span ${totalCols}`, alignSelf: 'stretch' }} {...unassignedDrop} />
+            <div className={`increment-cards-dropzone${over}${unassignedLane}`} style={{ gridRow: ROW_SPINE, gridColumn: `1 / span ${totalCols}`, alignSelf: 'stretch' }} {...unassignedDrop} />
           )}
         </>);
       })()}
@@ -1431,7 +1438,7 @@ export function StoryHierarchyView({
               // small, but the drop target spans the whole reserved (now 2-column) cell.
               <div
                 key={`story-empty-${sub.id}`}
-                className={`empty-parent-dropzone${isDropScopeActive(dropEdge, sub.id) ? ' drop-target-active' : ''}`}
+                className={`empty-parent-dropzone${isDropScopeActive(dropEdge, sub.id) ? ' drop-target-active' : ''}${unassignedLane}`}
                 data-sub-epic-id={sub.id}
                 style={{ gridRow: ROW_SPINE, gridColumn: `${subAt.start} / span ${subAt.span}`, alignSelf: 'stretch' }}
                 {...makeDropLastZone(() => dragKindRef.current === 'story', sub.id, dragVisuals)}
@@ -1453,12 +1460,12 @@ export function StoryHierarchyView({
             // vanish entirely, leaving a phantom reserved column in this SubEpic.
             .filter((s) => !showIncrements || !s.increment)
             .filter((s) => storyCol.has(s.id))
-            .map((story, storyIdx) => storyCell(story, 'spine', ROW_SPINE, renderStoryCard(story, sub, storyIdx === 0)));
+            .map((story, storyIdx) => storyCell(story, 'spine', ROW_SPINE, renderStoryCard(story, sub, storyIdx === 0), unassignedLane));
         }),
       )}
 
       {epics.length > 0 && !(showIncrements && folded.has(UNASSIGNED)) && (
-        <RowButtons row={storyRowOf(showIncrements ? 'story in Unassigned' : 'story', storiesShown.filter((story) => !showIncrements || !story.increment))} gridRow={ROW_SPINE} />
+        <RowButtons row={{ ...storyRowOf(showIncrements ? 'story in Unassigned' : 'story', storiesShown.filter((story) => !showIncrements || !story.increment)), placement: `story-row-buttons${unassignedLane}` }} gridRow={ROW_SPINE} />
       )}
 
       {/* ── Rows 5+: Increment rows (label + cards) ──────────────────── */}
