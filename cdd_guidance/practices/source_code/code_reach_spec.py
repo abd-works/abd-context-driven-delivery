@@ -4,12 +4,14 @@ project that names none reaches code only by calls and imports. Each project is 
 working-copy build, for the examples that look at it."""
 
 import json
+from pathlib import Path
 
 from expects import equal, expect
 from mamba import before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+from cdd_guidance.practices.source_code import code_reach
 from cdd_guidance.practices.source_code.code_reach import CodeReach
 from harness.graph.graph import Graph
 from harness.graph.rule_fixture import RuleFixture
@@ -198,6 +200,19 @@ with description("the ways a project reaches code") as self:
 
         with it("should reach the class each way names, and not the class nothing reaches"):
             expect(self.classes).to(equal(["Bookshop", "CartView", "OrdersClient", "OrdersOverlay", "OrdersProbe", "Shop", "TrackedView"]))
+
+    # Another chat can delete a code file between the project's listing and its read, as a scratch spec run by a robot.
+    with context("that its config names, with a code file deleted after it was listed"):
+        with before.all:
+            listed = code_reach.scanned_files
+            code_reach.scanned_files = lambda root, suffixes: [*listed(root, suffixes), Path(root) / "gone_since_listed.py"]
+            try:
+                self.operations, self.classes = _reached({**_FILES, ".context/config.json": json.dumps({"code_reach": _WAYS})})
+            finally:
+                code_reach.scanned_files = listed
+
+        with it("should reach what the files still there reach, reading the deleted file as nothing"):
+            expect(self.operations).to(equal(["componentDidCatch", "for_call", "instructions", "label", "last_activity", "last_activity", "main", "on_close", "open_shop", "orders", "publish_at", "read", "release", "render", "render", "stamp"]))
 
     # A graph that read no folder belongs to no project, so it reads no config, whatever folder the process runs in.
     with context("of a graph that read no folder"):
