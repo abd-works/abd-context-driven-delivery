@@ -128,7 +128,8 @@ export const register: Register = on => {
     return result
   })
 
-  // Tab, or the arrows, moving the band's focus off the text box open in place saves what was typed in it.
+  // Tab, or the arrows, moving the band's focus off the text box open in place onto another of its elements saves what
+  // was typed in it; the focus leaving the band's elements, as the desktop app moves it when it takes Escape, cancels.
   on('ui.focus', { component: 'AbovePrompt' }, async ($, e, next) => {
     await leaveEdit($, e.element)
 
@@ -136,7 +137,7 @@ export const register: Register = on => {
   })
 
   // Escape in the text box open in place closes it and leaves what it edits as it was. The terminal alone raises a key
-  // in the band; on the desktop the box's cancel button does the same.
+  // in the band; on the desktop the app takes Escape and moves the focus off the band, which cancels as well.
   on('ui.key', { component: 'AbovePrompt', key: 'escape' }, async ($, e, next) => {
     if (!(await isEditing($))) {
       return next(e)

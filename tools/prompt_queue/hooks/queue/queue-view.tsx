@@ -45,6 +45,7 @@ import {
   ADD_SVG,
   FLUSH_SVG,
   IconButtonView,
+  PENCIL_SVG,
   TipView,
   TipLabelView,
   LOOK,
@@ -276,7 +277,7 @@ function CardView($: EngineInterface, e: AbovePromptEvent, state: QueueState, pr
         {isEditing
           ? EditBoxView($, e, state.editing!)
           : <Box flexGrow={1} flexShrink={1} minWidth={0}>
-              <Text wrap="truncate-end" color={isWorking ? LOOK.accent : undefined} bold={isWorking} underline={isWorking} dimColor={isFinished}>
+              <Text wrap="wrap" color={isWorking ? LOOK.accent : undefined} bold={isWorking} underline={isWorking} dimColor={isFinished}>
                 {`${index + 1}. ${prompt.text.replace(/\s+/g, ' ')}`}
               </Text>
             </Box>}
@@ -284,14 +285,16 @@ function CardView($: EngineInterface, e: AbovePromptEvent, state: QueueState, pr
         {pointer && (
           <Box position="absolute" top={0} bottom={0} left={1} flexDirection="row" alignItems="center">{pointer}</Box>
         )}
-        <Box position="relative" width={0} height={0} flexShrink={0} alignSelf="center">
-          <Box position="absolute" top={0} bottom={0} left={-(CARD_BAR_COLUMNS + (hasInterruptionsToDo(prompt) ? SPLIT_BUTTON_COLUMNS : 0))} flexDirection="row" alignItems="center">
-            <Box flexDirection="row" alignItems="center" gap={1}
-              display="none" hover={{ display: 'flex' }} backgroundColor={LOOK.popover} borderStyle="round" borderColor={LOOK.popover} paddingX="xs">
-              {CardButtonsView($, e, prompt, index, state.selected.includes(prompt.id))}
+        {!isEditing && (
+          <Box position="relative" width={0} height={0} flexShrink={0} alignSelf="center">
+            <Box position="absolute" top={0} bottom={0} left={-(CARD_BAR_COLUMNS + (hasInterruptionsToDo(prompt) ? SPLIT_BUTTON_COLUMNS : 0))} flexDirection="row" alignItems="center">
+              <Box flexDirection="row" alignItems="center" gap={1}
+                display="none" hover={{ display: 'flex' }} backgroundColor={LOOK.popover} borderStyle="round" borderColor={LOOK.popover} paddingX="xs">
+                {CardButtonsView($, e, prompt, index, state.selected.includes(prompt.id))}
+              </Box>
             </Box>
           </Box>
-        </Box>
+        )}
       </Box>
     </Box>
   )
@@ -330,15 +333,16 @@ function isAddingStepTo(editing: InPlaceEdit | null, prompt: QueuedPrompt): bool
   return editing?.target === 'new-step' && editing.item === prompt.id
 }
 
-/** The one text box the band opens in place of what it edits, holding the text typed so far, and its cancel button:
- * Enter saves, Tab off it saves, Escape or the cancel button closes it with nothing changed. */
+/** The one text box the band opens in place of what it edits, as wide as what it edits, holding the text typed so far,
+ * and its cancel button: Enter saves, Tab off it saves, Escape, the focus leaving the band or the cancel button closes
+ * it with nothing changed. */
 function EditBoxView($: EngineInterface, e: AbovePromptEvent, edit: InPlaceEdit) {
   const elements = $.ui.resolve(e)
   const { Box, Button, Input } = elements
 
   return (
-    <Box key="queue-edit" flexGrow={1} flexShrink={1} minWidth={0} flexDirection="row" alignItems="center" gap={1}>
-      <Box flexGrow={1} flexShrink={1} minWidth={0}>
+    <Box key="queue-edit" width="100%" flexGrow={1} flexShrink={1} minWidth={0} flexDirection="row" alignItems="center" gap={1}>
+      <Box key="queue-edit-field" width="100%" flexGrow={1} flexShrink={1} minWidth={0}>
         <Input key={EDIT_BOX} value={edit.text} placeholder={edit.target === 'new-step' ? 'Type the task' : ''} submitLabel="save" autoFocus
           onInput={text => typeEdit($, text)} onSubmit={text => saveEdit($, text)} />
       </Box>
@@ -435,8 +439,7 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
         <Button key={`collapse-agent-${number}`} plain label={rowBlanks} onPress={() => toggleAgentQueue($, place)} />
       </Box>
       {IconButtonView(elements, { key: `flush-agent-${number}`, svg: FLUSH_SVG, glyph: '⇣', tip: `Flush ${name}: take its finished cards off, keeping a copy of each in the queue archive; its open cards stay` }, () => flushRobot($, name))}
-      {!isEditingTopic && TipView(elements, `edit-topic-${number}`, 'Edit topic', `opens a box for ${name}'s theme: Enter or Tab saves, Escape cancels`,
-        <Button key={`edit-topic-${number}`} label="✎" onPress={() => editTopic($, name, theme)} />)}
+      {!isEditingTopic && IconButtonView(elements, { key: `edit-topic-${number}`, svg: PENCIL_SVG, glyph: '✎', tip: `Edit topic: opens a box for ${name}'s theme; Enter or Tab saves, Escape cancels` }, () => editTopic($, name, theme))}
     </Box>
   )
 }
@@ -540,13 +543,13 @@ function StepView($: EngineInterface, e: AbovePromptEvent, state: QueueState, pr
               {`${STEP_MARK[step.state]} ${step.text}`}
             </Text>
           </Box>}
-      <Box flexDirection="row" gap={1} display="none" hover={{ display: 'flex' }} backgroundColor={LOOK.popover} borderStyle="round" borderColor={LOOK.popover} paddingX="xs">
+      {!isEditing && <Box flexDirection="row" gap={1} display="none" hover={{ display: 'flex' }} backgroundColor={LOOK.popover} borderStyle="round" borderColor={LOOK.popover} paddingX="xs">
         {TipView(elements, `send-now-step-${prompt.id}-${number}`, 'Send now', 'sends this task to the chat at once', <Button key={`send-now-step-${prompt.id}-${number}`} label="↵" onPress={() => sendStepNow($, prompt, index)} />)}
         {TipView(elements, `edit-step-${prompt.id}-${number}`, 'Edit', 'opens a box in its place: Enter or Tab saves, Escape cancels', <Button key={`edit-step-${prompt.id}-${number}`} label="✎" onPress={() => editStep($, prompt, index)} />)}
         {TipView(elements, `up-step-${prompt.id}-${number}`, 'Move up', '', <Button key={`up-step-${prompt.id}-${number}`} label="↑" onPress={() => moveStep($, prompt, index, index - 1)} />)}
         {TipView(elements, `down-step-${prompt.id}-${number}`, 'Move down', '', <Button key={`down-step-${prompt.id}-${number}`} label="↓" onPress={() => moveStep($, prompt, index, index + 1)} />)}
         {TipView(elements, `remove-step-${prompt.id}-${number}`, 'Remove', 'takes this task off', <Button key={`remove-step-${prompt.id}-${number}`} label="✕" onPress={() => removeStep($, prompt, index)} />)}
-      </Box>
+      </Box>}
     </Box>
   )
 }

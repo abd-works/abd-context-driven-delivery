@@ -514,9 +514,13 @@ export async function cancelEdit($: EngineInterface): Promise<void> {
   await update($, editing, () => null)
 }
 
-/** The band's focus ring moving off the open box, by Tab or the arrows, onto another element saves the box. */
+/** The band's focus ring moving off the open box, by Tab or the arrows, onto another element saves the box. The ring
+ * leaving the band's elements altogether, as the desktop app moves it when it takes Escape itself, cancels the box, so
+ * Escape never leaves a stale edit and puts back the text it edits. */
 export async function leaveEdit($: EngineInterface, element: string | undefined): Promise<void> {
-  if (element !== undefined && element !== EDIT_BOX) {
+  if (element === undefined) {
+    await cancelEdit($)
+  } else if (element !== EDIT_BOX) {
     await saveEdit($)
   }
 }

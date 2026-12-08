@@ -118,6 +118,10 @@ export const SUB_AGENTS_SVG = (colour: string) =>
 export const FLUSH_SVG = (colour: string) =>
   svgOf(colour, '<path d="M8 2v7M5 6.5 8 9.5l3-3M2.5 10v3.5h11V10"/>')
 
+/** Edit: a pencil, drawn as every band button is, so the robot line's edit reads as one of the band's buttons. */
+export const PENCIL_SVG = (colour: string) =>
+  svgOf(colour, '<path d="M10.5 2.5l3 3-8 8H2.5v-3zM9 4l3 3"/>')
+
 /** Send to chat: an arrow leaving a card for another chat. */
 export const SEND_TO_CHAT_SVG = (colour: string) =>
   svgOf(colour, '<path d="M2.5 3.5h7v9h-7zM9.5 8h5M12 5.5 14.5 8 12 10.5"/>')

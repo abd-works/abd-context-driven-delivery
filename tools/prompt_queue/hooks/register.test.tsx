@@ -744,6 +744,76 @@ test("the cancel button beside a card's text box closes it and leaves the card's
     .toEqual([['Write the scenarios', 'Run the unit tier'], null, false])
 })
 
+// Seen live 2026-12-08 (card b80d68659073): the polish of the queue band.
+test("the in-place edit box takes the card's full width", async ($, on) => {
+  seedQueue(on, true)
+
+  const ui = await boxOpenedBy($, 'edit-b')
+  const widths = [(await ui.find({ type: 'Box', key: 'queue-edit' }))?.props.width, (await ui.find({ type: 'Box', key: 'queue-edit-field' }))?.props.width]
+  await ui.unmount()
+
+  expect(widths).toEqual(['100%', '100%'])
+})
+
+test("a card's text wraps onto more lines rather than being cut off with an ellipsis", async ($, on) => {
+  seedQueue(on, true)
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const words = await ui.find({ type: 'Text', text: '1. Write the scenarios' })
+  await ui.unmount()
+
+  expect(words?.props.wrap).toBe('wrap')
+})
+
+// On the desktop the app takes Escape itself and moves the focus off the band: that is a cancel, never a stale box.
+test("the band losing the focus while a card's text box is open closes it and puts the card's text back", async ($, on) => {
+  const seeded = seedQueue(on, true)
+
+  // Nothing beneath the plugins moves a ring in a test: the engine's own answer, that the ring moved.
+  on('ui.focus', () => ({}))
+  const ui = await boxOpenedBy($, 'edit-a')
+  await ui.input({ key: EDIT_BOX, text: 'Something else', kind: 'change' })
+  await $.ui.focus({ component: 'AbovePrompt', requestId: BAND.requestId, origin: { kind: 'person' } })
+  await ui.unmount()
+
+  expect([seeded.prompts.map(prompt => prompt.text), seeded.stored.editing?.value, seeded.calls.some(call => call.tool === 'item.edit')])
+    .toEqual([['Write the scenarios', 'Run the unit tier'], null, false])
+})
+
+test('a card being edited shows none of its hover buttons', async ($, on) => {
+  seedQueue(on, true)
+
+  const ui = await boxOpenedBy($, 'edit-b')
+  const shown = await Promise.all(['select-b', 'send-now-b', 'edit-b', 'up-b', 'down-b', 'remove-b'].map(key => ui.find({ type: 'Button', key })))
+  await ui.unmount()
+
+  expect(shown).toEqual([undefined, undefined, undefined, undefined, undefined, undefined])
+})
+
+test("a step being edited shows none of its hover buttons", async ($, on) => {
+  seedQueue(on, true, '', [{ id: 'a', text: 'Write the scenarios', steps: [{ text: 'Read the epic', state: 'pending' }] }])
+
+  const opening = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await opening.press({ key: 'steps-a' })
+  await opening.unmount()
+  const ui = await boxOpenedBy($, 'edit-step-a-1')
+  const shown = await Promise.all(['send-now-step-a-1', 'up-step-a-1', 'down-step-a-1', 'remove-step-a-1'].map(key => ui.find({ type: 'Button', key })))
+  await ui.unmount()
+
+  expect(shown).toEqual([undefined, undefined, undefined, undefined])
+})
+
+test("every band button has one look and size: the robot line's topic pencil is an icon button, as its flush is", async ($, on) => {
+  groupedQueue(on)
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const [pencil, flush] = await Promise.all(['edit-topic-1', 'flush-agent-1'].map(key => ui.find({ type: 'Button', key })))
+  const pencilImage = await ui.find({ type: 'Box', key: 'edit-topic-1-box' })
+  await ui.unmount()
+
+  expect([pencil?.props.plain, pencil?.props.label, pencilImage !== undefined]).toEqual([flush?.props.plain, flush?.props.label, true])
+})
+
 // Reported 2026-12-08: a done card edited from the band came back open, every done step pending again.
 test("saving a done card's text leaves it done, its steps as they were", async ($, on) => {
   const steps: Step[] = [{ text: 'Read the epic', state: 'done' }, { text: 'Write them', state: 'done' }]
