@@ -127,8 +127,9 @@ class BuildTask:
     so the rules run again only when a person asks, as a validate does. A worker carries out its order itself, so its
     order never says apart."""
 
-    def __init__(self, step: BuildStep, saves: bool = False, checked: CheckedFiles | None = None, apart: bool = False, checks: bool = True) -> None:
+    def __init__(self, step: BuildStep, saves: bool = False, checked: CheckedFiles | None = None, apart: bool = False, checks: bool = True, reads_back: bool = False) -> None:
         self.step = BuildStep(step)
+        self.reads_back = reads_back
         self.saves = saves
         self.checked = checked
         self.apart = apart
@@ -138,6 +139,11 @@ class BuildTask:
     def from_document(cls, document: BuildTaskDocument) -> BuildTask:
         checked = CheckedFiles.from_document(document.get("checked"))
         return cls(BuildStep(document["step"]), bool(document.get("saves")), checked, checks=bool(document.get("checks", True)))
+
+    @property
+    def is_read_back(self) -> bool:
+        """Whether it only reads back files the call just wrote (reads_back), running no rule and saving nothing."""
+        return self.reads_back and self.step is BuildStep.REFRESH and not self.checks and not self.saves and self.checked is None
 
     @property
     def document(self) -> BuildTaskDocument:
@@ -430,7 +436,12 @@ class GraphBuild:
         worker process carries out a task that runs apart, and every task while a chat's call is being answered on this
         thread, whatever the task asked: a build holds the interpreter while it reads, and the cdd server answers every
         chat with that one interpreter, so a caller that forgot to ask for a worker would stop the server answering
-        anyone (defect #113)."""
+        anyone (defect #113). A call reading back the files it just wrote, running no rule, runs here: it reads
+        a few files in a second, while a worker's answer is the whole graph taken back in, which held a Story UI move
+        for minutes."""
+        if task.is_read_back:
+            self._run_in_process(task, state)
+            return
         if task.apart or answers_a_chat():
             self._run_apart(task, state)
             return
