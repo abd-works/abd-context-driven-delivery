@@ -217,6 +217,19 @@
 
 ```
 // existing Python: rename, change a field, delete, move before, add under
+// gains @language_adapter, so the installer writes ModelNodeClientGenerated and its base views
+```
+
+##### ModelNodeClientGenerated : ModelNode
+
+```
+rename name
+changeField field value
+delete
+moveBefore sibling
+addUnder parent
+   -> ModelNode's MCP tools               // one tool per base edit, so every node of every practice has them once
+// every practice node's client extends it as the Python classes do: StoryClientGenerated : CodeHeldClientGenerated : ModelNodeClientGenerated
 ```
 
 ##### Graph
@@ -248,7 +261,10 @@
 ##### NodeGraphView
 
 ```
-// base: any node the same way — name, kind, facts, edges, the base edits
+node                                      // a ModelNodeClientGenerated
+// any node the same way: name, kind, facts, edges
+// the base edits drawn with ModelNode's generated controls (rename, move before, delete)
+// select -> SessionClientGenerated.select, drag -> node.moveBefore, drop -> parent.addUnder: the domain operation only, nothing kept in the page; every pane reads again on Session.after
 ```
 
 ##### NodeGraphViews
@@ -272,8 +288,35 @@
 ##### TypeScriptViews
 
 ```
-// existing: {Object}ViewGenerated, {Object}NewViewGenerated
-// extended: the base UI code every app's views borrow — a field per data field, a control per node tool, the node's events
+render                                    // existing: writes one object's views
+   -> fieldParts                          // new: one component per data field
+   -> operationParts                      // new: one component per operation
+   -> wholeView                           // existing {Object}ViewGenerated, now composed of those parts
+   // writes a practice's node views to its ui/base/, generated on every install, never edited
+   // ModelNode's views are written once; a node's views are only the fields and operations its own class adds
+```
+
+##### {Object}{Field}FieldGenerated
+
+```
+client                                    // the {Object}ClientGenerated it reads through use{Object}
+// editable where a domain operation changes the field (EditableField, saving through that operation), read-only elsewhere (ReadOnlyField), a source file as SourceField
+```
+
+##### {Object}{Operation}ControlGenerated
+
+```
+client
+// one operation of the object as a button or a form (OperationForm), calling only that operation on the client
+```
+
+##### {Object}ViewGenerated
+
+```
+client
+fields operations                          // existing overrides by name
+   {Object}{Field}FieldGenerated           <-- one of each
+   {Object}{Operation}ControlGenerated     <-- one of each
 ```
 
 #### files_app/
@@ -343,7 +386,15 @@
 
 ```
 // Python domain (existing): StoryMap, Increment, Epic, Story, Scenario, Step, Example — each @agent_toolset, its node tools @agent_tool
-// ui/, a peer of model/ (the person, 2026-12-08: model is getting overloaded): each UI a folder, ui/{ui}/, holding that UI's app and its view of each node, hand-written and kept, each from its node's generated base UI code
+// ui/, a peer of model/ (the person, 2026-12-08: model is getting overloaded): each UI a folder, ui/{ui}/, holding that UI's app and its view of each node, hand-written and kept, each from its node's generated base UI code in ui/base/
+```
+
+#### stories/ui/base/
+
+```
+// generated base UI code of the Stories nodes, written by the installer on every install, never edited
+// StoryMap, Increment, Epic, Story, Scenario, Step, Example: each its {Object}ClientGenerated, use{Object}, one field component per data field, one control per node tool, and the whole {Object}ViewGenerated
+// every UI folder beside it imports from here
 ```
 
 #### stories/ui/story_editor/
