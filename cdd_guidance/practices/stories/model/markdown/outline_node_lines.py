@@ -16,6 +16,8 @@ from cdd_guidance.practices.stories.model.story_map import Epic, StoryNode
 from cdd_guidance.practices.stories.model.markdown.map_reading import _DOCUMENT_SECTION, _OUTLINE_EPIC_PATTERN, _OUTLINE_ESTIMATE_PATTERN, _OUTLINE_STORY_PATTERN
 
 
+# A story heading's marks and kind, the actor it points from when it names one, and its name with its identity mark.
+_STORY_HEADING_PARTS = re.compile(r"^(?P<mark>\s*(?:#{1,6}\s+)?\(S(?::\w+)?\)\s+)(?:(?:.*?)\s*-->\s*)?(?P<name>.+)$")
 # The levels a heading of marks stands at; an outline written as indented lines stands below them all.
 _MARKED_LEVELS = 6
 
@@ -81,6 +83,18 @@ class OutlineNodeLines(NodeLines):
         heading = IdentityMark(f"{'#' * min(level, _MARKED_LEVELS)} {mark} {part.name}").on(part.identity)
         put = [heading, ""] if end and not lines[end - 1].strip() else ["", heading]
         self._replace(end + 1, end, put)
+
+    def actor_changed(self, actor: str) -> bool:
+        """Write actor as the one its story heading points from (``(S) actor --> name``), or no one when actor is empty
+        (``(S) --> name``), the heading's marks, kind, name and identity kept; whether the line is a story heading, and
+        so was written."""
+        start = self._node.source.start_line
+        heading = self._stripped[start - 1]
+        found = _STORY_HEADING_PARTS.match(heading)
+        if found is None:
+            return False
+        self._replace(start, start, [f"{found.group('mark')}{' '.join([*([actor] if actor else []), '-->'])} {found.group('name')}"])
+        return True
 
     def moved_under(self, parent: Node) -> bool:
         """Move its heading, the lines under it and every epic or story under it to be the last lines of parent and the

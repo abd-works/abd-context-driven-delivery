@@ -1414,6 +1414,17 @@ with description("a story map edited through its tools") as self:
                 removed, added = _changed(self.project.written, self.project.text(MAP_FILE))
                 expect((removed, [line for line in added if line])).to(equal(([], ["#### (S) Chat Bar --> Close Story UI Side Panel"])))
 
+        with context("with a story's actor changed"):
+            with before.all:
+                self.project = _snapshot_project()
+                story = self.project.named("Open Story UI Side Panel From Chat Bar")
+                self.changing = _failure(lambda: setattr(self, "shown", self.project.call("story.change_actor", **story, actor="Chat Bar")))
+
+            with it("should write the story's heading pointing from its new actor, and no other line"):
+                _again(self.changing)
+                removed, added = _changed(self.project.written, self.project.text(MAP_FILE))
+                expect((removed, added)).to(equal((["#### (S) Person --> Open Story UI Side Panel From Chat Bar"], ["#### (S) Chat Bar --> Open Story UI Side Panel From Chat Bar"])))
+
         with context("with a sub-epic added to an epic"):
             with before.all:
                 self.project = _snapshot_project()

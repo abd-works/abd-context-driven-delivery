@@ -1336,6 +1336,15 @@ class Story(CodeHeld):  # id:cl-ul6mzu
         self.story_map.refuse_story_path_too_long(plain_name(name), self.parent, self, "rename")
         return super().rename(name)
 
+    @mcp
+    @agent_tool
+    def change_actor(self, actor: str) -> "StoryMap":
+        """Make actor the one this story's heading points from, such as Chat Bar in ``(S) Chat Bar --> Open Board``;
+        none when actor is empty. Save its story map and return it: only the story's heading on the map is written
+        (``OpenedStoryMap.save_actor_changed``)."""
+        self.actors = [actor.strip()] if actor.strip() else []
+        return self.story_map.opened.save_actor_changed(self)
+
 
 @language_adapter(language="typescript")
 @agent_toolset

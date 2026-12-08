@@ -245,6 +245,24 @@ class OpenedStoryMap:
         delivered = any(part in increment.stories for increment in self._story_map.increments)
         return self._save_on_own_lines(part, nodes, lambda lines, node: lines.renamed(node.name, part.name), lambda in_graph: in_graph.renamed({part.read_path: part.name}), self._slice_renamed(old, part.name) if delivered else None)
 
+    def save_actor_changed(self, story: StoryNode) -> StoryMap:
+        """Save the actor change of story, made on the map last shown, by writing its heading on the story map pointing
+        from its first actor (*OutlineNodeLines* ``actor_changed``), every other line left as it was, and having the
+        knowledge graph read the map again; answer the map as it then holds it. Saved as any other edit (``save``) when
+        the story is not written on its own lines of an outline story map."""
+        # The markdown story map's module imports this one.
+        from cdd_guidance.practices.stories.model.markdown.outline_node_lines import OutlineNodeLines
+
+        root = Path(self._stories.reading.in_graph.source_root)
+        nodes = [node for node in self._nodes_written_on_own_lines(story) if is_story_map_file(root / node.source.file)]
+        if not nodes:
+            return self.save()
+        with self._edits:
+            self._refuse_when_changed_since_shown()
+            wrote = [OutlineNodeLines(node, self._session.graph.file_texts).actor_changed(" ".join(story.actors[:1])) for node in nodes]
+            self._session.session_graph.read_again(sorted({(root / node.source.file).resolve() for node in nodes}))
+        return self.shown() if all(wrote) else self.save()
+
     def _slice_renamed(self, old: str, new: str) -> tuple[Path, Callable[[], bool]] | None:
         """The thin slice beside the file, and the write of it with each bullet naming the story called old naming new
         (*DeliveredLines* ``renamed``), answering whether it held such a bullet; none when the file keeps no thin
@@ -1087,6 +1105,9 @@ class UnopenedStoryMap:
         raise StoryMapEditRefused(self._story_map, "save", self.refusal)
 
     def save_moved(self, moved: StoryNode, before: StoryNode) -> StoryMap:
+        raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+
+    def save_actor_changed(self, story: StoryNode) -> StoryMap:
         raise StoryMapEditRefused(self._story_map, "save", self.refusal)
 
     def save_moved_under(self, moved: StoryNode, parent: StoryNode) -> StoryMap:
