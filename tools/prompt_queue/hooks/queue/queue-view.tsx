@@ -67,10 +67,6 @@ const ADD_COLUMNS = 3
 /** The columns kept before a card's text for its task button, 3/3 or +, so every card's text starts in one place. */
 const TASK_BUTTON_COLUMNS = 6
 
-/** Where a step's text starts under its card: the task button's column, the gap after it, and the card's border and
- * padding, so the steps read straight under the goal's title at the queue's full width. */
-const STEP_INDENT_COLUMNS = TASK_BUTTON_COLUMNS + 3
-
 /** A space the desktop never collapses: a label of ordinary spaces shrinks to nothing, so its button takes no press. */
 const NO_BREAK_SPACE = ' '
 
@@ -222,7 +218,7 @@ function CardsView($: EngineInterface, e: AbovePromptEvent, state: QueueState, p
   return (
     <Box flexDirection="column" rowGap="sm" width="100%">
       {prompts.map((prompt, place) => (
-        <Box key={`card-${prompt.id}`} flexDirection="column">
+        <Box key={`card-${prompt.id}`} flexDirection="column" width="100%">
           {CardView($, e, state, prompt, all.indexOf(prompt), place === current ? arrowsOf(prompt) : null)}
           {state.openSteps.includes(prompt.id) && (prompt.steps ?? []).length > 0 && StepsView($, e, prompt, state.shownDoneSteps.includes(prompt.id))}
         </Box>
@@ -473,7 +469,7 @@ function StepsView($: EngineInterface, e: AbovePromptEvent, prompt: QueuedPrompt
   const isFolding = pointer >= FOLD_DONE_STEPS_FROM
 
   return (
-    <Box key={`steps-of-${prompt.id}`} flexDirection="column" paddingLeft={STEP_INDENT_COLUMNS}>
+    <Box key={`steps-of-${prompt.id}`} flexDirection="column" width="100%">
       {isFolding && DoneStepsLineView($, e, prompt, pointer, isDoneShown)}
       {steps.map((step, index) => (isFolding && !isDoneShown && index < pointer ? null : StepView($, e, prompt, step, index,
         index === pointer ? PointerArrowsView($, e, `step-pointer-up-${prompt.id}`, `step-pointer-down-${prompt.id}`, up, down) : null)))}
@@ -507,7 +503,7 @@ function StepView($: EngineInterface, e: AbovePromptEvent, prompt: QueuedPrompt,
   const number = index + 1
 
   return (
-    <Box key={`step-row-${prompt.id}-${number}`} flexDirection="row" justifyContent="space-between" alignItems="center" gap={1}>
+    <Box key={`step-row-${prompt.id}-${number}`} flexDirection="row" justifyContent="space-between" alignItems="center" gap={1} width="100%">
       {PointerOverlayView($, e, pointer)}
       <Box flexGrow={1} flexShrink={1} minWidth={0}>
         <Text key={`step-${prompt.id}-${number}`} wrap="wrap" dimColor={step.state === 'done'}

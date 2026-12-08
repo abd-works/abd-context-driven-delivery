@@ -1100,6 +1100,37 @@ test("a card with steps shows how many are done, and opens them under it", async
   await ui.unmount()
 })
 
+/** The boxes that hold a card's open steps, from the card down to one step's line, with the props that set their
+ * width and indent, the card selected or not. */
+async function openStepsBoxes($: TestEngine, on: TestOn, isSelected: boolean) {
+  const seeded = seedQueue(on, true, '', [
+    { id: 'a', text: 'Write the scenarios', steps: [{ text: 'Reload the plugin once no robot is running', state: 'pending' }] },
+  ] as Prompt[])
+  seeded.stored.openSteps = { value: ['a'], version: 1 }
+  if (isSelected) seeded.stored.selected = { value: ['a'], version: 1 }
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const boxes = await Promise.all(['card-a', 'steps-of-a', 'step-row-a-1'].map(key => ui.find({ type: 'Box', key })))
+  await ui.unmount()
+  return boxes.map(box => [box?.props.width, box?.props.paddingLeft ?? 0])
+}
+
+// Reported 2026-12-08: a selected card's steps wrapped a word or two a line, and every card's steps sat indented right
+// of its number beside the 4/5 pill. They sit under the card and its pill, at the band's whole width.
+for (const isSelected of [false, true]) {
+  test(`a card's steps sit under the card and its pill at the band's full width, not indented, ${isSelected ? 'selected' : 'not selected'}`, async ($, on) => {
+    expect(await openStepsBoxes($, on, isSelected)).toEqual([['100%', 0], ['100%', 0], ['100%', 0]])
+  })
+}
+
+test('a card whose steps show draws them in the card\'s own column, under its row', async ($, on) => {
+  seedQueue(on, true, '', [{ id: 'a', text: 'Write the scenarios', steps: [{ text: 'Read the epic', state: 'pending' }] }] as Prompt[]).stored.openSteps = { value: ['a'], version: 1 }
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const card = await ui.find({ type: 'Box', key: 'card-a' })
+  await ui.unmount()
+
+  expect([card?.props.flexDirection, JSON.stringify(card?.children).indexOf('card-row-a') < JSON.stringify(card?.children).indexOf('steps-of-a')]).toEqual(['column', true])
+})
+
 test("a card's progress comes before its text, so a long prompt cannot push it past the card's right edge", async ($, on) => {
   seedQueue(on, true, '', [
     { id: 'a', text: 'Write the scenarios '.repeat(20), steps: [{ text: 'Read the epic', state: 'done' }, { text: 'Write the stories', state: 'pending' }] },
