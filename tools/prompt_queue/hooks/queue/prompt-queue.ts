@@ -1,13 +1,12 @@
 import { atom, read, update } from 'claude-code'
 import type { AgentSpawnInput, AgentSpawnResult, EngineInterface, PromptSubmitAttachment, ToolCallResult } from 'claude-code'
 
-import type { PromptStep, QueueFailure, QueueJson, QueuedPrompt, SubAgentTask } from '../../types'
-import { EMPTY_TASK_NOTICE, isTaskAwaited, noticeAfterChange, personsWords } from './awaited-task'
+import type { InPlaceEdit, PromptStep, QueueFailure, QueueJson, QueuedPrompt, SubAgentTask } from '../../types'
 import { finishedPlan, nextPlan, type PlanCall } from './plan-steps'
 import { PromptQueue, listedItems, parseJsonArray, slashCommandOf } from './queue-order'
-import { botClear, botFlush, botNew } from './bot-client'
-import { itemAddInterruption, itemAssign, itemAttach, itemDone, itemEdit, itemMove, itemRemove, itemReopen, itemSetSteps, itemSplit } from './item-client'
-import { itemStepBack, itemStepMove, itemStepOn, itemStepRemove } from './item-step-client'
+import { botClear, botFlush, botNew, botSetTheme } from './bot-client'
+import { itemAddInterruption, itemAddStep, itemAssign, itemAttach, itemDone, itemEdit, itemMove, itemRemove, itemReopen, itemSetSteps, itemSplit } from './item-client'
+import { itemStepBack, itemStepEdit, itemStepMove, itemStepOn, itemStepRemove } from './item-step-client'
 import { QueueCallFailed, SERVERS, chatsList, queueClear, queueFlush, queueIsOnlyTalk, queueNewItem, queueSendToChat, queueShow, queueHandOut, queueSwitchOff, queueSwitchOn, type Answered, type HandOut, type HandOutCard } from './queue-client'
 
 const GROUPING_MODEL = 'sonnet'
@@ -95,7 +94,9 @@ const isTurnRunning = atom({ plugin: 'prompt-queue', key: 'isTurnRunning' } as c
 /** The draft Alt+Enter just queued: the desktop still submits it after the key, so that submission is dropped. */
 const queuedByKey = atom({ plugin: 'prompt-queue', key: 'queuedByKey' } as const, '')
 /** The prompt being edited in the prompt box: it keeps its place, shaded, and the next add puts the draft back there. */
-const editingId = atom({ plugin: 'prompt-queue', key: 'editingId' } as const, '')
+/** The text box open in place on a card, a step, a new task or a robot's topic, with what was typed in it; none while
+ * no box is open. Only one is open at a time. */
+const editing = atom({ plugin: 'prompt-queue', key: 'editing' } as const, null as InPlaceEdit | null)
 /** The prompt the agent was last asked to take: still first on the queue after that turn, the agent left it, so play pauses. */
 const askedAbout = atom({ plugin: 'prompt-queue', key: 'askedAbout' } as const, '')
 /** Whether the agent ended its turn asking the person something, so play waits a minute for the answer. */
@@ -132,7 +133,8 @@ export type QueueState = {
   isExpanded: boolean
   isSubAgentMode: boolean
   isPlaying: boolean
-  editingId: string
+  /** The text box open in place, and what was typed in it; null while none is open. */
+  editing: InPlaceEdit | null
   openSteps: string[]
   shownDoneSteps: string[]
   expandedAgents: number[]
@@ -165,7 +167,7 @@ export async function currentQueue($: EngineInterface): Promise<QueueState> {
     isExpanded: await read($, isExpanded),
     isSubAgentMode: await read($, isSubAgentMode),
     isPlaying: await read($, isPlaying),
-    editingId: await read($, editingId),
+    editing: await read($, editing),
     openSteps: await read($, openSteps),
     shownDoneSteps: await read($, shownDoneSteps),
     expandedAgents: await read($, expandedAgents),
@@ -231,7 +233,7 @@ async function drawQueue($: EngineInterface): Promise<void> {
     throw new QueueCallFailed('queue.show', `queue.show answered something that is not a queue: ${JSON.stringify(shown).slice(0, 200)}`)
   }
   await update($, queue, () => shown)
-  await update($, notice, noticeAfterChange)
+  await update($, notice, () => '')
 }
 
 /** A call of the queue's tools that failed, shown with the tool it called and the servers it tried. */
@@ -253,30 +255,7 @@ export async function queuePrompt($: EngineInterface, text: string): Promise<boo
   if (text.trim() === '') {
     return false
   }
-  const edited = await read($, editingId)
-  const isEditing = (await heldQueue($)).prompts.some(prompt => prompt.id === edited)
-  const isChanged = await changeQueue($, () => (isEditing ? itemEdit($, edited, text) : queueNewItem($, text)))
-  await update($, editingId, () => '')
-  const editedCard = (await heldQueue($)).prompts.find(prompt => prompt.id === edited)
-  if (isChanged && isEditing && editedCard) {
-    await tellRobotOfChange($, editedCard, `its words are now: ${text.trim()}`)
-  }
-
-  return isChanged
-}
-
-/** Enter while a card is being edited: the changed text goes back on that card, in its place, with anything pasted in
- * it, and is not sent to the chat; false while no card on the queue is being edited, so the message is sent as usual. */
-export async function putBackEditedCard($: EngineInterface, text: string, attachments: readonly PromptSubmitAttachment[]): Promise<boolean> {
-  const edited = await read($, editingId)
-  if (edited === '' || !(await heldQueue($)).prompts.some(prompt => prompt.id === edited)) {
-    return false
-  }
-  if (await queuePrompt($, text)) {
-    await attachAll($, edited, attachments)
-  }
-
-  return true
+  return Boolean(await changeQueue($, () => queueNewItem($, text)))
 }
 
 /** Alt+Enter: the draft goes to the bottom of the queue instead of being sent, or back in its place when edited. */
@@ -303,20 +282,15 @@ function sameDraft(text: string): string {
   return text.split(/\r?\n/).map(line => line.trimEnd()).join('\n').trim()
 }
 
-/** The `+` button runs /queue on the prompt box's draft, which places it into the plan; an edited prompt goes back in
- * its place instead. Alt+Enter is the plain add. The box empties once the draft is placed, and keeps it when the model
+/** The `+` button runs /queue on the prompt box's draft, which places it into the plan. Alt+Enter is the plain add. The box empties once the draft is placed, and keeps it when the model
  * could not place it. */
 export async function queueDraft($: EngineInterface): Promise<void> {
   const { text } = await $.prompt.read()
   if (text.trim() === '') {
     return
   }
-  const edited = await read($, editingId)
-  const isEditing = (await heldQueue($)).prompts.some(prompt => prompt.id === edited)
   const robot = await openRobotOf($)
-  const isPlaced = isEditing
-    ? await queuePrompt($, text)
-    : robot ? await queueForRobot($, text, robot) : (await runQueueCommand($, text)).isPlaced
+  const isPlaced = robot ? await queueForRobot($, text, robot) : (await runQueueCommand($, text)).isPlaced
   if (isPlaced) {
     await $.prompt.fill({ text: '', mode: 'replace' })
   }
@@ -467,11 +441,89 @@ async function robotOrderOf($: EngineInterface, robot: string | undefined): Prom
   return cards.map(prompt => `[${prompt.id}]`).join(', ')
 }
 
-/** The pencil on a card: the prompt goes to the prompt box to be changed, and keeps its place in the queue, shaded,
- * until the next add puts the changed text back there. */
+/** The key of the one text box the band opens in place, whichever card, step, new task or topic it edits. */
+export const EDIT_BOX = 'queue-edit-box'
+
+/** ✎ on a card: a text box opens in the card's place holding its text. */
 export async function editPrompt($: EngineInterface, prompt: QueuedPrompt): Promise<void> {
-  await $.prompt.fill({ text: prompt.text, mode: 'replace' })
-  await update($, editingId, () => prompt.id)
+  await openEdit($, { target: 'card', item: prompt.id, step: 0, robot: '', text: prompt.text })
+}
+
+/** ✎ on a step: a text box opens in the step's place holding its text. */
+export async function editStep($: EngineInterface, prompt: QueuedPrompt, index: number): Promise<void> {
+  const step = (prompt.steps ?? [])[index]
+  if (step) {
+    await openEdit($, { target: 'step', item: prompt.id, step: index + 1, robot: '', text: step.text })
+  }
+}
+
+/** + on a card: its tasks open with an empty text box under them for a new task. */
+export async function addStep($: EngineInterface, prompt: QueuedPrompt): Promise<void> {
+  await update($, openSteps, open => (open.includes(prompt.id) ? open : [...open, prompt.id]))
+  await openEdit($, { target: 'new-step', item: prompt.id, step: 0, robot: '', text: '' })
+}
+
+/** ✎ on a robot's topic: a text box opens on its line holding its whole theme. */
+export async function editTopic($: EngineInterface, robot: string, theme: string): Promise<void> {
+  await openEdit($, { target: 'topic', item: '', step: 0, robot, text: theme })
+}
+
+/** Open the one text box in place, closing any other without saving it. The box is drawn autoFocus, so it holds the
+ * band's keys as the band takes them; a click on it gives them too. */
+async function openEdit($: EngineInterface, edit: InPlaceEdit): Promise<void> {
+  await update($, editing, () => edit)
+}
+
+/** Each edit typed into the open box, kept so Tab off the box saves what was typed. */
+export async function typeEdit($: EngineInterface, text: string): Promise<void> {
+  await update($, editing, open => (open ? { ...open, text } : open))
+}
+
+/** Enter in the box, or Tab off it: the box closes first, so a second Enter saves nothing twice, then its text goes to
+ * the one domain operation it edits. A text left as it was calls nothing. */
+export async function saveEdit($: EngineInterface, text?: string): Promise<void> {
+  const open = await read($, editing)
+  if (!open) {
+    return
+  }
+  await update($, editing, () => null)
+  await saveEditOf($, { ...open, text: text ?? open.text })
+}
+
+async function saveEditOf($: EngineInterface, edit: InPlaceEdit): Promise<void> {
+  const card = (await heldQueue($)).prompts.find(prompt => prompt.id === edit.item)
+  if (edit.target === 'topic') {
+    await changeQueue($, () => botSetTheme($, edit.robot, edit.text))
+  } else if (card && edit.target === 'card' && edit.text.trim() !== card.text) {
+    await editCard($, card, edit.text)
+  } else if (card && edit.target === 'step' && edit.text.trim() !== (card.steps ?? [])[edit.step - 1]?.text) {
+    await changeStepsBy($, card, () => itemStepEdit($, card.id, edit.step, edit.text))
+  } else if (card && edit.target === 'new-step' && edit.text.trim() !== '') {
+    await changeStepsBy($, card, () => itemAddStep($, card.id, edit.text))
+  }
+}
+
+async function editCard($: EngineInterface, card: QueuedPrompt, text: string): Promise<void> {
+  if (await changeQueue($, () => itemEdit($, card.id, text))) {
+    await tellRobotOfChange($, card, `its words are now: ${text.trim()}`)
+  }
+}
+
+/** Escape in the box, or its cancel button: the box closes and what it edits stays as it was. */
+export async function cancelEdit($: EngineInterface): Promise<void> {
+  await update($, editing, () => null)
+}
+
+/** The band's focus ring moving off the open box, by Tab or the arrows, onto another element saves the box. */
+export async function leaveEdit($: EngineInterface, element: string | undefined): Promise<void> {
+  if (element !== undefined && element !== EDIT_BOX) {
+    await saveEdit($)
+  }
+}
+
+/** Whether a text box is open in place, so Escape closes it rather than leaving the band. */
+export async function isEditing($: EngineInterface): Promise<boolean> {
+  return (await read($, editing)) !== null
 }
 
 export async function clearQueue($: EngineInterface): Promise<void> {
@@ -800,8 +852,14 @@ export async function sendNextPrompt($: EngineInterface): Promise<void> {
 /** The prompts the agent is to do, in order: every queued prompt not done but one the person is editing, which waits in
  * its place. */
 async function promptsToDo($: EngineInterface): Promise<QueuedPrompt[]> {
-  const edited = await read($, editingId)
+  const edited = await editedCardOf($)
   return (await heldQueue($)).prompts.filter(prompt => prompt.id !== edited && prompt.is_waiting)
+}
+
+/** The id of the card whose text box is open, which waits in its place until it is saved; empty while none is. */
+async function editedCardOf($: EngineInterface): Promise<string> {
+  const open = await read($, editing)
+  return open?.target === 'card' ? open.item : ''
 }
 
 async function nextToDo($: EngineInterface): Promise<QueuedPrompt | undefined> {
@@ -912,8 +970,8 @@ export async function queueSentPrompt($: EngineInterface, text: string): Promise
   if (!(await isQueueOn($)) || (await isOnlyTalk($, text))) {
     return undefined
   }
-  const editing = await read($, editingId)
-  const goals = (await heldQueue($)).prompts.filter(prompt => !prompt.is_done && prompt.id !== editing)
+  const edited = await editedCardOf($)
+  const goals = (await heldQueue($)).prompts.filter(prompt => !prompt.is_done && prompt.id !== edited)
   const working = await interruptedPrompt($)
   const sentNote = sentNoteOf(await $.session.id(), working?.id, goals)
   if (!(await read($, isSubAgentMode))) {
@@ -1076,13 +1134,14 @@ function keptInterruptions(before: PromptStep[], after: PromptStep[]): PromptSte
 
 /** The agent gave a queued prompt steps it started: that is the prompt it took, so it becomes the one being worked, and
  * the task list's next changes follow onto it from those steps. Steps that are all pending only plan a card queued for
- * later, so the prompt being worked stays as it was, and the chat's task list never finishes steps nobody started. */
+ * later, and steps that are all done only put a finished card's steps back, so in both the prompt being worked stays as
+ * it was: the chat's task list never finishes steps nobody started, nor writes over a finished card. */
 export async function followTakenPrompt($: EngineInterface, call: { item?: unknown; steps?: unknown }): Promise<void> {
   if (typeof call.item !== 'string' || call.item === '') {
     return
   }
   const steps = Array.isArray(call.steps) ? (call.steps as PromptStep[]) : []
-  if (steps.every(step => step.state === 'pending')) {
+  if (steps.every(step => step.state === 'pending') || steps.every(step => step.state === 'done')) {
     await refreshQueue($)
     return
   }
@@ -1124,66 +1183,6 @@ export async function sendNow($: EngineInterface, prompt: QueuedPrompt): Promise
     showFailure($, `Not sent: ${reasonOf(thrown)}`, `Pressing send now on "${prompt.text}"`))
 }
 
-/** The steps toggle on a card: its steps show under it, or fold away again. */
-/** The card whose + was pressed on an empty prompt box: the next message sent becomes its task. */
-const stepAwaitedBy = atom({ plugin: 'prompt-queue', key: 'stepAwaitedBy' } as const, '')
-
-/** + on a card: the prompt box's draft becomes the prompt's last step, not started, and the box empties; the steps open.
- * With the box empty, + waits for the task: the next message sent becomes it (takeAwaitedStep). */
-export async function addStep($: EngineInterface, prompt: QueuedPrompt): Promise<void> {
-  const { text } = await $.prompt.read()
-  if (text.trim() === '') {
-    await update($, notice, () => EMPTY_TASK_NOTICE)
-    await update($, stepAwaitedBy, () => prompt.id)
-    return
-  }
-  await appendStep($, prompt, text)
-  await $.prompt.fill({ text: '', mode: 'replace' })
-}
-
-/** A message sent while + waits on a card becomes that card's task instead of a prompt, with the items pasted in it kept
- * beside the card; answers whether it did. + waits only while its hint shows and the queue is on: a wait that has ended
- * lets the message go to the chat. The task is the person's words, never a board viewer's state, and a message that is
- * only a viewer's state leaves + waiting. */
-export async function takeAwaitedStep($: EngineInterface, text: string, attachments: readonly PromptSubmitAttachment[]): Promise<boolean> {
-  const awaited = await read($, stepAwaitedBy)
-  const words = personsWords(text)
-  if (awaited === '' || words === '') {
-    return false
-  }
-  const isAwaited = isTaskAwaited(awaited, await read($, notice), await isQueueOn($))
-  const prompt = (await heldQueue($)).prompts.find(held => held.id === awaited)
-  await update($, stepAwaitedBy, () => '')
-  await update($, notice, said => (said === EMPTY_TASK_NOTICE ? '' : said))
-  if (!isAwaited || prompt === undefined) {
-    return false
-  }
-  await appendStep($, prompt, words)
-  await attachAll($, prompt.id, attachments)
-  return true
-}
-
-/** The text becomes the prompt's last step, not started, and its steps open. A done card opens again first, since it has
- * work to run: the queue answers a done card without its steps, so its steps are read from the reopened card. */
-async function appendStep($: EngineInterface, prompt: QueuedPrompt, text: string): Promise<void> {
-  await update($, notice, said => (said === EMPTY_TASK_NOTICE ? '' : said))
-  await update($, stepAwaitedBy, () => '')
-  const opened = prompt.is_done ? await reopened($, prompt) : prompt
-  if (opened === undefined) {
-    return
-  }
-  await changeSteps($, opened, [...(opened.steps ?? []), { text: text.trim(), state: 'pending' }])
-  await update($, openSteps, open => (open.includes(prompt.id) ? open : [...open, prompt.id]))
-}
-
-/** A done card opened again, with its steps as the queue then answers them; none when the queue refused to open it. */
-async function reopened($: EngineInterface, prompt: QueuedPrompt): Promise<QueuedPrompt | undefined> {
-  if (!(await changeQueue($, () => itemReopen($, prompt.id)))) {
-    return undefined
-  }
-  return (await heldQueue($)).prompts.find(held => held.id === prompt.id) ?? { ...prompt, is_done: false }
-}
-
 /** ✕ on a step: it comes off its prompt. */
 export async function removeStep($: EngineInterface, prompt: QueuedPrompt, index: number): Promise<void> {
   await changeStepsBy($, prompt, () => itemStepRemove($, prompt.id, index + 1))
@@ -1205,16 +1204,6 @@ async function changeStepsBy($: EngineInterface, prompt: QueuedPrompt, change: (
     await update($, plan, () => changed?.steps ?? [])
   }
   await tellRobotOfSteps($, changed ?? prompt)
-}
-
-/** Gives a prompt its changed steps; for the prompt being worked the task list's next changes start from them. */
-async function changeSteps($: EngineInterface, prompt: QueuedPrompt, steps: PromptStep[]): Promise<void> {
-  if (prompt.id === (await read($, askedAbout))) {
-    await update($, plan, () => steps)
-  }
-  if (await changeQueue($, () => itemSetSteps($, prompt.id, steps))) {
-    await tellRobotOfSteps($, { ...prompt, steps })
-  }
 }
 
 /** A robot is told the steps of its card the person changed, numbered as step_done counts them. */
@@ -1684,19 +1673,3 @@ export async function sendStepNow($: EngineInterface, prompt: QueuedPrompt, inde
     showFailure($, `Not sent: ${reasonOf(thrown)}`, `Pressing send now on the step "${step.text}"`))
 }
 
-/** ✎ on a step: with the prompt box empty, the step's text goes to the box to change; with a draft there, the draft
- * becomes the step's text and the box empties. */
-export async function editStep($: EngineInterface, prompt: QueuedPrompt, index: number): Promise<void> {
-  const steps = prompt.steps ?? []
-  const step = steps[index]
-  if (!step) {
-    return
-  }
-  const { text } = await $.prompt.read()
-  if (text.trim() === '') {
-    await $.prompt.fill({ text: step.text, mode: 'replace' })
-    return
-  }
-  await changeSteps($, prompt, steps.map((held, place) => (place === index ? { ...held, text: text.trim() } : held)))
-  await $.prompt.fill({ text: '', mode: 'replace' })
-}

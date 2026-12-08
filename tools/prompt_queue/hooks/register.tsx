@@ -12,7 +12,6 @@ import {
   followTakenPrompt,
   finishPlan,
   noteDecisionAsked,
-  putBackEditedCard,
   refreshQueue,
   reportUnreachableRobots,
   finishTurn,
@@ -23,7 +22,9 @@ import {
   startTurn,
   followQueueAnswer,
   followRobotMessage,
-  takeAwaitedStep,
+  isEditing,
+  leaveEdit,
+  cancelEdit,
 } from './queue/prompt-queue'
 import { QueueView } from './queue/queue-view'
 import { PLAN_TOOL, PROMPT_QUEUE_TOOL, SET_STEPS_TOOL, WRAP_UP_TOOL } from './queue/plan-steps'
@@ -69,14 +70,6 @@ export const register: Register = on => {
     if (e.origin?.kind !== 'plugin' && (await isQueuedByKey($, e.text))) {
       await keepQueuedAttachments($, e.text, e.attachments ?? [])
       return { drop: 'Queued for later' }
-    }
-    // Enter on a card being edited puts the changed text back on the card instead of sending it.
-    if (e.origin?.kind !== 'plugin' && !e.command && (await putBackEditedCard($, e.text, e.attachments ?? []))) {
-      return { drop: 'Card changed' }
-    }
-    // + pressed on an empty prompt box waits for the task: the message sent next becomes it, not a prompt.
-    if (e.origin?.kind !== 'plugin' && !e.command && (await takeAwaitedStep($, e.text, e.attachments ?? []))) {
-      return { drop: 'Added as a task' }
     }
     const sent = e.command || e.origin?.kind === 'plugin' ? undefined : await queueSentPrompt($, e.text)
     const queued = e.command ? undefined : await queueContext($, sent?.id)
@@ -133,6 +126,24 @@ export const register: Register = on => {
     }
 
     return result
+  })
+
+  // Tab, or the arrows, moving the band's focus off the text box open in place saves what was typed in it.
+  on('ui.focus', { component: 'AbovePrompt' }, async ($, e, next) => {
+    await leaveEdit($, e.element)
+
+    return next(e)
+  })
+
+  // Escape in the text box open in place closes it and leaves what it edits as it was. The terminal alone raises a key
+  // in the band; on the desktop the box's cancel button does the same.
+  on('ui.key', { component: 'AbovePrompt', key: 'escape' }, async ($, e, next) => {
+    if (!(await isEditing($))) {
+      return next(e)
+    }
+    await cancelEdit($)
+
+    return {}
   })
 
   // The queue's box goes first in the band, so it sits above the chat bar rather than among its rows.

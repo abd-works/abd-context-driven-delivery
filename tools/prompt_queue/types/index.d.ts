@@ -22,6 +22,10 @@ export type QueueJson = { chat: string; prompts: QueuedPrompt[]; next?: { id: st
  * in, and its number, which grows with each failure so a newer one shows after an older one was handled. */
 export type QueueFailure = { id: number; failure: string; context: string }
 
+/** The text box the band opens in place: what it edits (a card, one of its steps by number from 1, a new task for a
+ * card, or a robot's topic), and the text typed into it so far. */
+export type InPlaceEdit = { target: 'card' | 'step' | 'new-step' | 'topic'; item: string; step: number; robot: string; text: string }
+
 /** One task a sub-agent runs: the queued prompts the model grouped together. */
 /** name: what the person called the sub-agent; until then it goes by a fun name for its place. */
 export type SubAgentTask = { description: string; prompts: string[]; name?: string }
@@ -38,8 +42,10 @@ declare module 'claude-code' {
       queuedByKey: string
       isPlaying: boolean
       isTurnRunning: boolean
-      editingId: string
+      editing: InPlaceEdit | null
       askedAbout: string
+      // The unassigned cards this chat was last asked to give robots, so it is asked once per change of them.
+      askedToAssign: string
       plan: PromptStep[]
       isPlanSeen: boolean
       isPlanSetThisTurn: boolean
@@ -57,8 +63,6 @@ declare module 'claude-code' {
       workingAgents: string[]
       // Which check on each sub-agent is the current one, so an older check ends quietly.
       robotChecks: Record<string, number>
-      // The card whose + was pressed on an empty prompt box: the next message sent becomes its task.
-      stepAwaitedBy: string
       // The cards whose finished steps are shown rather than folded into one line.
       shownDoneSteps: string[]
       isAwaitingDecision: boolean

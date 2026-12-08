@@ -33,6 +33,11 @@ export async function itemAddInterruption($: EngineInterface, item: string, text
   return changeTool($, 'item.add_interruption', { item, text })
 }
 
+/** Add text as the item's last step, not started, every other step keeping its state; a done item opens again. */
+export async function itemAddStep($: EngineInterface, item: string, text: string): Promise<Answered> {
+  return changeTool($, 'item.add_step', { item, text })
+}
+
 export async function itemSplit($: EngineInterface, item: string): Promise<Answered> {
   return changeTool($, 'item.split', { item })
 }

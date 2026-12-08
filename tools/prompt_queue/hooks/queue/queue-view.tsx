@@ -24,6 +24,11 @@ import {
   pointerOf,
   sendStepNow,
   editStep,
+  editTopic,
+  typeEdit,
+  saveEdit,
+  cancelEdit,
+  EDIT_BOX,
   movePointerUp,
   movePointerDown,
   moveStepPointerUp,
@@ -36,7 +41,7 @@ import {
   sendSelectedToChat,
   type QueueState,
 } from './prompt-queue'
-import type { PromptStep, QueuedPrompt, SubAgentTask } from '../../types'
+import type { InPlaceEdit, PromptStep, QueuedPrompt, SubAgentTask } from '../../types'
 import { progressOf } from './plan-steps'
 import {
   ADD_SVG,
@@ -220,7 +225,7 @@ function CardsView($: EngineInterface, e: AbovePromptEvent, state: QueueState, p
       {prompts.map((prompt, place) => (
         <Box key={`card-${prompt.id}`} flexDirection="column" width="100%">
           {CardView($, e, state, prompt, all.indexOf(prompt), place === current ? arrowsOf(prompt) : null)}
-          {state.openSteps.includes(prompt.id) && (prompt.steps ?? []).length > 0 && StepsView($, e, prompt, state.shownDoneSteps.includes(prompt.id))}
+          {state.openSteps.includes(prompt.id) && ((prompt.steps ?? []).length > 0 || isAddingStepTo(state.editing, prompt)) && StepsView($, e, state, prompt)}
         </Box>
       ))}
     </Box>
@@ -257,7 +262,7 @@ function PointerArrowsView($: EngineInterface, e: AbovePromptEvent, upKey: strin
  * its buttons over its right end. */
 function CardView($: EngineInterface, e: AbovePromptEvent, state: QueueState, prompt: QueuedPrompt, index: number, pointer: ReturnType<typeof PointerArrowsView> | null) {
   const { Box, Text, Button } = $.ui.resolve(e)
-  const isEditing = prompt.id === state.editingId
+  const isEditing = state.editing?.target === 'card' && state.editing.item === prompt.id
   const isWorking = pointer !== null
   const progress = progressOf(prompt.steps)
   const isFinished = Boolean(prompt.is_done)
@@ -267,19 +272,20 @@ function CardView($: EngineInterface, e: AbovePromptEvent, state: QueueState, pr
       <Box width={TASK_BUTTON_COLUMNS} flexShrink={0}>
         {progress !== ''
           ? TaskButtonView($, e, `steps-${prompt.id}`, progress, 'Tasks', 'shows or hides them', () => toggleSteps($, prompt.id))
-          : TaskButtonView($, e, `steps-${prompt.id}`, '+', 'Add task', 'from the draft in the prompt box', () => addStep($, prompt))}
+          : TaskButtonView($, e, `steps-${prompt.id}`, '+', 'Add task', 'opens a box under the card to type it in', () => addStep($, prompt))}
       </Box>
       {state.selected.includes(prompt.id) && <Box key={`selected-${prompt.id}`}><Text color={LOOK.accent}>☑</Text></Box>}
       {(prompt.attachments ?? []).length > 0 && <Text key={`attached-${prompt.id}`} color={LOOK.muted}>{`📎${prompt.attachments!.length}`}</Text>}
       <Box position="relative" flexGrow={1} flexShrink={1} minWidth={0} flexDirection="row" alignItems="center" paddingX={1}
         backgroundColor={LOOK.card} borderStyle="round" borderColor={isWorking ? LOOK.accent : LOOK.card}>
-        <Box flexGrow={1} flexShrink={1} minWidth={0}>
-          <Text wrap="truncate-end" color={isEditing ? LOOK.placeholder : isWorking ? LOOK.accent : undefined}
-            italic={isEditing} bold={isWorking} underline={isWorking} dimColor={isEditing || isFinished}>
-            {`${index + 1}. ${prompt.text.replace(/\s+/g, ' ')}${isEditing ? '  (editing)' : ''}`}
-          </Text>
-        </Box>
-        {PressAreaView($, e, `card-text-${prompt.id}`, CARD_PRESS_AREA, () => editPrompt($, prompt), isEditing || isFinished)}
+        {isEditing
+          ? EditBoxView($, e, state.editing!)
+          : <Box flexGrow={1} flexShrink={1} minWidth={0}>
+              <Text wrap="truncate-end" color={isWorking ? LOOK.accent : undefined} bold={isWorking} underline={isWorking} dimColor={isFinished}>
+                {`${index + 1}. ${prompt.text.replace(/\s+/g, ' ')}`}
+              </Text>
+            </Box>}
+        {!isEditing && PressAreaView($, e, `card-text-${prompt.id}`, CARD_PRESS_AREA, () => editPrompt($, prompt), isFinished)}
         {pointer && (
           <Box position="absolute" top={0} bottom={0} left={1} flexDirection="row" alignItems="center">{pointer}</Box>
         )}
@@ -324,6 +330,28 @@ function PressAreaView($: EngineInterface, e: AbovePromptEvent, key: string, are
   )
 }
 
+/** Whether the text box for a new task is open under this card. */
+function isAddingStepTo(editing: InPlaceEdit | null, prompt: QueuedPrompt): boolean {
+  return editing?.target === 'new-step' && editing.item === prompt.id
+}
+
+/** The one text box the band opens in place of what it edits, holding the text typed so far, and its cancel button:
+ * Enter saves, Tab off it saves, Escape or the cancel button closes it with nothing changed. */
+function EditBoxView($: EngineInterface, e: AbovePromptEvent, edit: InPlaceEdit) {
+  const elements = $.ui.resolve(e)
+  const { Box, Button, Input } = elements
+
+  return (
+    <Box key="queue-edit" flexGrow={1} flexShrink={1} minWidth={0} flexDirection="row" alignItems="center" gap={1}>
+      <Box flexGrow={1} flexShrink={1} minWidth={0}>
+        <Input key={EDIT_BOX} value={edit.text} placeholder={edit.target === 'new-step' ? 'Type the task' : ''} submitLabel="save" autoFocus
+          onInput={text => typeEdit($, text)} onSubmit={text => saveEdit($, text)} />
+      </Box>
+      {TipView(elements, 'queue-edit-cancel', 'Cancel', 'closes the box, changing nothing (Escape)', <Button key="queue-edit-cancel" label="✕" onPress={() => cancelEdit($)} />)}
+    </Box>
+  )
+}
+
 /** A card's own buttons: select to send to another chat, send now, edit, move up and down, and remove. */
 function CardButtonsView($: EngineInterface, e: AbovePromptEvent, prompt: QueuedPrompt, index: number, isSelected: boolean) {
   const elements = $.ui.resolve(e)
@@ -332,7 +360,7 @@ function CardButtonsView($: EngineInterface, e: AbovePromptEvent, prompt: Queued
   return [
     TipView(elements, `select-${prompt.id}`, isSelected ? 'Unselect' : 'Select', 'to send to another chat, done or not', <Button key={`select-${prompt.id}`} label={isSelected ? '☑' : '☐'} onPress={() => toggleSelected($, prompt.id)} />),
     TipView(elements, `send-now-${prompt.id}`, 'Send now', 'sends it to the chat at once', <Button key={`send-now-${prompt.id}`} label="↵" onPress={() => sendNow($, prompt)} />),
-    TipView(elements, `edit-${prompt.id}`, 'Edit', 'puts it in the prompt box to change', <Button key={`edit-${prompt.id}`} label="✎" onPress={() => editPrompt($, prompt)} />),
+    TipView(elements, `edit-${prompt.id}`, 'Edit', 'opens a box in its place: Enter or Tab saves, Escape cancels', <Button key={`edit-${prompt.id}`} label="✎" onPress={() => editPrompt($, prompt)} />),
     TipView(elements, `up-${prompt.id}`, 'Move up', '', <Button key={`up-${prompt.id}`} label="↑" onPress={() => movePrompt($, index, index - 1)} />),
     TipView(elements, `down-${prompt.id}`, 'Move down', '', <Button key={`down-${prompt.id}`} label="↓" onPress={() => movePrompt($, index, index + 1)} />),
     TipView(elements, `remove-${prompt.id}`, 'Remove', 'takes it off the queue', <Button key={`remove-${prompt.id}`} label="✕" onPress={() => removePrompt($, prompt.id)} />),
@@ -389,10 +417,12 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
     : <Text key={`robot-${number}`} color={LOOK.accent}>🤖</Text>
 
   const progress = `${items.filter(item => item.is_done).length}/${items.length} ${robotStateOf(items, state.startedRobots.includes(name))}`
-  const topic = topicOf(themeOf(state.themes, name))
+  const theme = themeOf(state.themes, name)
+  const topic = topicOf(theme)
+  const isEditingTopic = state.editing?.target === 'topic' && state.editing.robot === name
   // The see-through Button lies over the whole line, robot, name, topic and count, so a press anywhere on it opens the
-  // queue.
-  const rowBlanks = ' '.repeat(ROBOT_COLUMNS + 1 + [...name].length + (topic ? 3 + [...topic].length : 0) + 3 + progress.length)
+  // queue; while the topic's text box is open it lies over the robot and its name alone, clear of the box.
+  const rowBlanks = ' '.repeat(ROBOT_COLUMNS + 1 + [...name].length + (isEditingTopic ? 0 : (topic ? 3 + [...topic].length : 0) + 3 + progress.length))
 
   return (
     <Box key={`agent-robot-${number}`} flexDirection="row" alignItems="center" gap={1}>
@@ -400,8 +430,10 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
         {picture}
       </Box>
       <Text bold color={isOpen ? LOOK.accent : LOOK.muted}>{name}</Text>
-      {topic && <Text color={LOOK.muted}>-</Text>}
-      {topic && <Text key={`agent-theme-${number}`} color={LOOK.muted}>{topic}</Text>}
+      {(topic || isEditingTopic) && <Text color={LOOK.muted}>-</Text>}
+      {isEditingTopic
+        ? EditBoxView($, e, state.editing!)
+        : topic && <Text key={`agent-theme-${number}`} color={LOOK.muted}>{topic}</Text>}
       <Text color={LOOK.muted}>-</Text>
       <Text key={`agent-progress-${number}`} color={LOOK.muted}>{progress}</Text>
       <Box position="absolute" top={0} left={0}>
@@ -409,6 +441,8 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
       </Box>
       {IconButtonView(elements, { key: `flush-agent-${number}`, svg: FLUSH_SVG, glyph: '⇣', tip: `Flush ${name}: keep a copy of its cards in the queue archive, then take them all off` }, () => flushRobot($, name))}
       {IconButtonView(elements, { key: `clear-agent-${number}`, svg: CLEAR_SVG, glyph: '✕', tip: `Clear ${name}: take its done cards off, keeping a copy in the queue archive` }, () => clearRobot($, name))}
+      {!isEditingTopic && TipView(elements, `edit-topic-${number}`, 'Edit topic', `opens a box for ${name}'s theme: Enter or Tab saves, Escape cancels`,
+        <Button key={`edit-topic-${number}`} label="✎" onPress={() => editTopic($, name, theme)} />)}
     </Box>
   )
 }
@@ -453,9 +487,10 @@ const ROBOT_PIXELS = 28
 
 /** A card's steps under it, in order: done ones ticked and dim, the one being worked marked and bright. Once three or
  * more are finished, the finished ones, every step above the step pointer, fold into one line that shows them again. */
-function StepsView($: EngineInterface, e: AbovePromptEvent, prompt: QueuedPrompt, isDoneShown: boolean) {
+function StepsView($: EngineInterface, e: AbovePromptEvent, state: QueueState, prompt: QueuedPrompt) {
   const elements = $.ui.resolve(e)
   const { Box, Button } = elements
+  const isDoneShown = state.shownDoneSteps.includes(prompt.id)
   const steps = prompt.steps ?? []
   // Where the cdd server says the card's step pointer stands: its first step not done.
   const pointer = prompt.step_pointer ?? steps.length
@@ -466,11 +501,13 @@ function StepsView($: EngineInterface, e: AbovePromptEvent, prompt: QueuedPrompt
   return (
     <Box key={`steps-of-${prompt.id}`} flexDirection="column" width="100%">
       {isFolding && DoneStepsLineView($, e, prompt, pointer, isDoneShown)}
-      {steps.map((step, index) => (isFolding && !isDoneShown && index < pointer ? null : StepView($, e, prompt, step, index,
+      {steps.map((step, index) => (isFolding && !isDoneShown && index < pointer ? null : StepView($, e, state, prompt, step, index,
         index === pointer ? PointerArrowsView($, e, `step-pointer-up-${prompt.id}`, `step-pointer-down-${prompt.id}`, up, down) : null)))}
       <Box flexDirection="row" gap={1}>
         {PointerOverlayView($, e, pointer === steps.length ? PointerArrowsView($, e, `step-pointer-up-${prompt.id}`, '', up) : null)}
-        {TipView(elements, `add-step-${prompt.id}`, 'Add task', 'from the draft in the prompt box', <Button key={`add-step-${prompt.id}`} label="+" onPress={() => addStep($, prompt)} />)}
+        {isAddingStepTo(state.editing, prompt)
+          ? EditBoxView($, e, state.editing!)
+          : TipView(elements, `add-step-${prompt.id}`, 'Add task', 'opens a box here to type it in', <Button key={`add-step-${prompt.id}`} label="+" onPress={() => addStep($, prompt)} />)}
       </Box>
     </Box>
   )
@@ -492,23 +529,26 @@ function DoneStepsLineView($: EngineInterface, e: AbovePromptEvent, prompt: Queu
 
 /** One task under its card: its mark and text, and, with the pointer on it, the card's own buttons for it: ↵ to do it
  * now, ✎ to change it, ↑ ↓ to move it and ✕ to take it off. */
-function StepView($: EngineInterface, e: AbovePromptEvent, prompt: QueuedPrompt, step: PromptStep, index: number, pointer: ReturnType<typeof PointerArrowsView> | null) {
+function StepView($: EngineInterface, e: AbovePromptEvent, state: QueueState, prompt: QueuedPrompt, step: PromptStep, index: number, pointer: ReturnType<typeof PointerArrowsView> | null) {
   const elements = $.ui.resolve(e)
   const { Box, Button, Text } = elements
   const number = index + 1
+  const isEditing = state.editing?.target === 'step' && state.editing.item === prompt.id && state.editing.step === number
 
   return (
     <Box key={`step-row-${prompt.id}-${number}`} flexDirection="row" justifyContent="space-between" alignItems="center" gap={1} width="100%">
       {PointerOverlayView($, e, pointer)}
-      <Box flexGrow={1} flexShrink={1} minWidth={0}>
-        <Text key={`step-${prompt.id}-${number}`} wrap="wrap" dimColor={step.state === 'done'}
-          color={step.state === 'in_progress' ? LOOK.accent : undefined}>
-          {`${STEP_MARK[step.state]} ${step.text}`}
-        </Text>
-      </Box>
+      {isEditing
+        ? EditBoxView($, e, state.editing!)
+        : <Box flexGrow={1} flexShrink={1} minWidth={0}>
+            <Text key={`step-${prompt.id}-${number}`} wrap="wrap" dimColor={step.state === 'done'}
+              color={step.state === 'in_progress' ? LOOK.accent : undefined}>
+              {`${STEP_MARK[step.state]} ${step.text}`}
+            </Text>
+          </Box>}
       <Box flexDirection="row" gap={1} display="none" hover={{ display: 'flex' }} backgroundColor={LOOK.popover} borderStyle="round" borderColor={LOOK.popover} paddingX="xs">
         {TipView(elements, `send-now-step-${prompt.id}-${number}`, 'Send now', 'sends this task to the chat at once', <Button key={`send-now-step-${prompt.id}-${number}`} label="↵" onPress={() => sendStepNow($, prompt, index)} />)}
-        {TipView(elements, `edit-step-${prompt.id}-${number}`, 'Edit', 'with the prompt box empty, takes its text; with a draft, replaces it', <Button key={`edit-step-${prompt.id}-${number}`} label="✎" onPress={() => editStep($, prompt, index)} />)}
+        {TipView(elements, `edit-step-${prompt.id}-${number}`, 'Edit', 'opens a box in its place: Enter or Tab saves, Escape cancels', <Button key={`edit-step-${prompt.id}-${number}`} label="✎" onPress={() => editStep($, prompt, index)} />)}
         {TipView(elements, `up-step-${prompt.id}-${number}`, 'Move up', '', <Button key={`up-step-${prompt.id}-${number}`} label="↑" onPress={() => moveStep($, prompt, index, index - 1)} />)}
         {TipView(elements, `down-step-${prompt.id}-${number}`, 'Move down', '', <Button key={`down-step-${prompt.id}-${number}`} label="↓" onPress={() => moveStep($, prompt, index, index + 1)} />)}
         {TipView(elements, `remove-step-${prompt.id}-${number}`, 'Remove', 'takes this task off', <Button key={`remove-step-${prompt.id}-${number}`} label="✕" onPress={() => removeStep($, prompt, index)} />)}

@@ -12,6 +12,11 @@ export async function itemStepMove($: EngineInterface, item: string, move: StepM
   return changeTool($, 'item-step.move', { item, step: move.step, place: move.place })
 }
 
+/** Change the step's text, keeping its place and its state. */
+export async function itemStepEdit($: EngineInterface, item: string, step: number, text: string): Promise<Answered> {
+  return changeTool($, 'item-step.edit', { item, step, text })
+}
+
 export async function itemStepRemove($: EngineInterface, item: string, step: number): Promise<Answered> {
   return changeTool($, 'item-step.remove', { item, step })
 }

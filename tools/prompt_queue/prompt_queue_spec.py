@@ -457,6 +457,29 @@ with describe(Queue):
         self.queue.item(goal).add_interruption("cut the text with an ellipsis")
         expect(self.queue.prompts[0].is_done).to(equal(False))
 
+    with context("that the person adds a task to a card"):
+        with before.each:
+            self.goal = self.queue.prompts[0].id
+            self.queue.item(self.goal).set_steps([{"text": "Read the epic", "state": "done"}, {"text": "Write the stories", "state": "done"}])
+
+        with it("adds the task as the card's last step, not started"):
+            self.queue.item(self.goal).add_step("Render the map")
+            expect(self.queue.prompts[0].listed_steps[-1]).to(equal({"text": "Render the map", "state": "pending"}))
+
+        with it("keeps the state of every step the card already had"):
+            self.queue.item(self.goal).add_step("Render the map")
+            expect([step["state"] for step in self.queue.prompts[0].listed_steps]).to(equal(["done", "done", "pending"]))
+
+        with it("opens a done card again, since it has work again, its done steps still done"):
+            self.queue.item(self.goal).done()
+            self.queue.item(self.goal).add_step("Render the map")
+            expect([self.queue.prompts[0].is_done, [step["state"] for step in self.queue.prompts[0].listed_steps]]).to(equal([False, ["done", "done", "pending"]]))
+
+        with it("adds nothing and opens nothing for a task of only spaces"):
+            self.queue.item(self.goal).done()
+            self.queue.item(self.goal).add_step("   ")
+            expect([self.queue.prompts[0].is_done, len(self.queue.prompts[0].listed_steps)]).to(equal([True, 2]))
+
     with it("refuses to file a message under a goal the queue does not hold"):
         expect(lambda: self.queue.item("gone").add_interruption("cut the text")).to(raise_error(PromptNotQueued))
 

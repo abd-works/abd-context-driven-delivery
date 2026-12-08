@@ -500,6 +500,12 @@ class Item:
 
     @mcp
     @agent_tool
+    def add_step(self, text: str) -> dict:
+        """Add the person's words of text as this item's last step, not started, keeping every step it had in the state it was: a done item opens again, since it has work again. Text that is only spaces adds nothing and opens nothing. Answers only that it worked."""
+        return self._held_queue.change(self._id, lambda found: found._add_step(text))
+
+    @mcp
+    @agent_tool
     def split(self) -> dict:
         """Split this item when it has gathered the person's interruptions: each [interruption] step not done yet becomes an item of its own, in order, right after it and given its bot, and comes off its steps. It keeps its own steps and the interruptions already done. An item with no interruption still to do changes nothing. Answers only that it worked."""
         return self._held_queue.split_item(self._id)
@@ -569,6 +575,14 @@ class Item:
         if not words:
             return
         self.steps.add(f"{INTERRUPTION_MARK} {words}")
+        self._has_steps = True
+        self._is_done = False
+
+    def _add_step(self, text: str) -> None:
+        words = persons_words(text)
+        if not words:
+            return
+        self.steps.add(words)
         self._has_steps = True
         self._is_done = False
 

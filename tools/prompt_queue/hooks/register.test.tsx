@@ -215,6 +215,19 @@ function promptQueueTools(prompts: Prompt[]) {
       }
       return ok
     },
+    'item-step.edit': args => {
+      if (String(args.text).trim()) stepsOf(args)[Number(args.step) - 1]!.text = String(args.text).trim()
+      return ok
+    },
+    // As Item.add_step: the task goes last, not started, every other step kept as it was, and a done card opens again.
+    'item.add_step': args => {
+      const item = itemOf(args)
+      if (String(args.text).trim()) {
+        item.steps = [...(item.steps ?? []), { text: String(args.text).trim(), state: 'pending' }]
+        item.is_done = false
+      }
+      return ok
+    },
     'item-step.remove': args => {
       stepsOf(args).splice(Number(args.step) - 1, 1)
       return ok
@@ -240,7 +253,7 @@ function promptQueueTools(prompts: Prompt[]) {
 
 /** The mod's stored values, kept in memory as the engine keeps them: each write raises the value's version; the queue
  * itself is the cdd server's, through the queue's tools. */
-function seedQueue(on: TestOn, isExpanded: boolean, queuedByKey = '', queued = QUEUED, isPlaying = false, editingId = '', askedAbout = '', servers = ['cdd']) {
+function seedQueue(on: TestOn, isExpanded: boolean, queuedByKey = '', queued = QUEUED, isPlaying = false, editing: InPlaceEdit | null = null, askedAbout = '', servers = ['cdd']) {
   // A deep copy, as the cdd server reads its own file: a shallow one shared each prompt's steps with the test's
   // examples, so a test that took a step off or moved the step pointer changed the examples the next test seeded.
   const server = promptQueueTools(structuredClone(queued))
@@ -270,7 +283,7 @@ function seedQueue(on: TestOn, isExpanded: boolean, queuedByKey = '', queued = Q
     isExpanded: { value: isExpanded, version: 1 },
     queuedByKey: { value: queuedByKey, version: 1 },
     isPlaying: { value: isPlaying, version: 1 },
-    editingId: { value: editingId, version: 1 },
+    editing: { value: editing, version: 1 },
     askedAbout: { value: askedAbout, version: 1 },
     // These tests read the single queue; a test of sub-agent mode seeds it on, and one of the default takes this off.
     isSubAgentMode: { value: false, version: 1 },
@@ -454,7 +467,7 @@ test('flush answers only success, so the mod draws the emptied queue queue.show 
 })
 
 test("the queue is read from the cdd plugin's server in a chat whose project names no cdd server of its own", async ($, on) => {
-  const seeded = seedQueue(on, true, '', QUEUED, false, '', '', ['plugin:cdd:cdd'])
+  const seeded = seedQueue(on, true, '', QUEUED, false, null, '', ['plugin:cdd:cdd'])
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'queue-clear' })
@@ -464,7 +477,7 @@ test("the queue is read from the cdd plugin's server in a chat whose project nam
 })
 
 test('a prompt being edited is left out of the queue the agent sees', async ($, on) => {
-  seedQueue(on, false, '', QUEUED, true, 'a')
+  seedQueue(on, false, '', QUEUED, true, { target: 'card', item: 'a', step: 0, robot: '', text: 'Write the scenarios' })
   const carried: string[] = []
   on('prompt.submit', (_, e) => {
     carried.push(...(e.context ?? []))
@@ -479,7 +492,7 @@ test('a prompt being edited is left out of the queue the agent sees', async ($, 
 })
 
 test('play pauses when the agent left the prompt it was asked to take on the queue', async ($, on) => {
-  const seeded = seedQueue(on, false, '', QUEUED, true, '', 'a')
+  const seeded = seedQueue(on, false, '', QUEUED, true, null, 'a')
   const submitted: string[] = []
   on('prompt.submit', (_, e) => {
     submitted.push(e.text)
@@ -617,7 +630,34 @@ test('a message the person sends carries no note while the queue is switched off
   expect(carried).toEqual([])
 })
 
-test('the pencil on a card puts its prompt in the prompt box to be edited', async ($, on) => {
+/** What the band keeps while a text box is open in place: what it edits, and the text typed into it so far. */
+type InPlaceEdit = { target: 'card' | 'step' | 'new-step' | 'topic'; item: string; step: number; robot: string; text: string }
+
+// The one text box the band opens in place, whichever card, step or topic it edits.
+const EDIT_BOX = 'queue-edit-box'
+
+/** The band after pressing press, drawn again with the text box it opened, as the person sees it next. */
+async function boxOpenedBy($: TestEngine, press: string, surface: 'desktop' | 'terminal' = 'desktop') {
+  const pressing = await $.ui.mount({ ...BAND, surface })
+  await pressing.press({ key: press })
+  await pressing.unmount()
+  return $.ui.mount({ ...BAND, surface })
+}
+
+for (const surface of ['desktop', 'terminal'] as const) {
+  test(`✎ on a card opens a text box in its place holding the card's text, on ${surface}`, async ($, on) => {
+    seedQueue(on, true)
+
+    const ui = await boxOpenedBy($, 'edit-b', surface)
+    const box = await ui.find({ type: 'Input', key: EDIT_BOX })
+    const row = await ui.find({ type: 'Box', key: 'card-row-b' })
+    await ui.unmount()
+
+    expect([box?.props.value, JSON.stringify(row).includes(EDIT_BOX)]).toEqual(['Run the unit tier', true])
+  })
+}
+
+test("✎ on a card puts nothing in the prompt box", async ($, on) => {
   seedQueue(on, true)
   const filled: string[] = []
   on('prompt.fill', (_, e) => {
@@ -625,42 +665,87 @@ test('the pencil on a card puts its prompt in the prompt box to be edited', asyn
     return { isFilled: true }
   })
 
-  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  await ui.press({ key: 'edit-b' })
-
-  expect(filled).toEqual(['Run the unit tier'])
+  const ui = await boxOpenedBy($, 'edit-b')
   await ui.unmount()
+
+  expect(filled).toEqual([])
 })
 
-// Reported 2026-12-08 (card 167b170c68e4): press edit, change the text, press Enter, and the card kept its old text, as
-// Enter sent the changed text to the chat instead of putting it back on the card.
-test('Enter on an edited card puts the changed text on the card, in its place, and sends nothing to the chat', async ($, on) => {
-  const seeded = seedQueue(on, true, '', QUEUED, false, 'a')
+// Reported 2026-12-08 (card 167b170c68e4, then fdd2d16cf268): an edit went through the prompt box, so Enter sent the
+// text to the chat, and a + pressed later put the whole draft on the card being edited.
+test("Enter in a card's text box saves the text through item.edit and sends nothing to the chat", async ($, on) => {
+  const seeded = seedQueue(on, true)
   const reached: string[] = []
   on('prompt.submit', (_, e) => {
     reached.push(e.text)
     return { text: e.text }
   })
 
-  await $.prompt.submit({ text: 'Write the scenarios again', wait: false, origin: { kind: 'composer' } })
-  const drawn = seeded.stored.queue?.value as { prompts: { id: string; text: string }[] }
+  const ui = await boxOpenedBy($, 'edit-a')
+  await ui.input({ key: EDIT_BOX, text: 'Write the scenarios again' })
+  await ui.unmount()
 
-  expect(seeded.calls.filter(call => call.tool === 'item.edit').map(call => call.args.text)).toEqual(['Write the scenarios again'])
-  expect(drawn.prompts.map(prompt => prompt.text)).toEqual(['Write the scenarios again', 'Run the unit tier'])
-  expect(seeded.stored.editingId?.value).toBe('')
-  expect(reached).toEqual([])
+  expect([seeded.calls.filter(call => call.tool === 'item.edit').map(call => [call.args.item, call.args.text]), seeded.prompts.map(prompt => prompt.text), reached])
+    .toEqual([[['a', 'Write the scenarios again']], ['Write the scenarios again', 'Run the unit tier'], []])
 })
 
-test('adding while a prompt is being edited puts the draft back in its place', async ($, on) => {
-  const written = seedQueue(on, true, '', QUEUED, false, 'a')
-  on('prompt.read', () => ({ value: { text: 'Write the scenarios again', cursor: 25 } }))
+test("Enter in a card's text box closes the box", async ($, on) => {
+  const seeded = seedQueue(on, true)
+
+  const ui = await boxOpenedBy($, 'edit-a')
+  await ui.input({ key: EDIT_BOX, text: 'Write the scenarios again' })
+  await ui.unmount()
+
+  expect(seeded.stored.editing?.value).toBeNull()
+})
+
+test("Enter twice on one card's text box saves the text once", async ($, on) => {
+  const seeded = seedQueue(on, true)
+
+  const ui = await boxOpenedBy($, 'edit-a')
+  await ui.input({ key: EDIT_BOX, text: 'Write the scenarios again' })
+  await ui.input({ key: EDIT_BOX, text: 'Write the scenarios again' }).catch(() => undefined)
+  await ui.unmount()
+
+  expect(seeded.calls.filter(call => call.tool === 'item.edit')).toHaveLength(1)
+})
+
+test("the cancel button beside a card's text box closes it and leaves the card's text unchanged", async ($, on) => {
+  const seeded = seedQueue(on, true)
+
+  const ui = await boxOpenedBy($, 'edit-a')
+  await ui.input({ key: EDIT_BOX, text: 'Something else', kind: 'change' })
+  await ui.press({ key: 'queue-edit-cancel' })
+  await ui.unmount()
+
+  expect([seeded.prompts.map(prompt => prompt.text), seeded.stored.editing?.value, seeded.calls.some(call => call.tool === 'item.edit')])
+    .toEqual([['Write the scenarios', 'Run the unit tier'], null, false])
+})
+
+// Reported 2026-12-08: a done card edited from the band came back open, every done step pending again.
+test("saving a done card's text leaves it done, its steps as they were", async ($, on) => {
+  const steps: Step[] = [{ text: 'Read the epic', state: 'done' }, { text: 'Write them', state: 'done' }]
+  const seeded = seedQueue(on, true, '', [{ id: 'a', text: 'Write the scenarios', is_done: true, steps }])
+
+  const ui = await boxOpenedBy($, 'edit-a')
+  await ui.input({ key: EDIT_BOX, text: 'Write the scenarios again' })
+  await ui.unmount()
+
+  expect([seeded.prompts[0]!.is_done, seeded.prompts[0]!.steps!.map(step => step.state), seeded.calls.some(call => call.tool === 'item.reopen' || call.tool === 'item.set_steps')])
+    .toEqual([true, ['done', 'done'], false])
+})
+
+test('+ on the queue leaves a card alone while a text box is open on it, filing the draft as + always does', async ($, on) => {
+  const seeded = seedQueue(on, true, '', QUEUED, false, { target: 'card', item: 'a', step: 0, robot: '', text: 'Write the scenarios' })
+  on('prompt.read', () => ({ value: { text: 'fff\n\nadd task no longer works', cursor: 5 } }))
   on('prompt.fill', () => ({ isFilled: true }))
+  on('model.fork', () => ({ value: { isAnswered: true, text: '[]', usage: NO_USAGE } }))
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'queue-add' })
-
-  expect(written.prompts).toEqual([{ id: 'a', text: 'Write the scenarios again' }, QUEUED[1]])
   await ui.unmount()
+
+  expect(seeded.prompts[0]!.text).toBe('Write the scenarios')
 })
 
 /** + with a draft in the prompt box, the model answering where it files the draft with placed. */
@@ -949,7 +1034,7 @@ const NO_SERVER_FAILURE = 'The queue did not change: prompt-queue: $.mcp.call: n
 /** A chat no cdd server answers, where pressing clear fails: the box drawn again after the press, as its next render
  * draws it, with the failure the press stored. */
 async function boxAfterFailedClear($: Parameters<Parameters<typeof test>[1]>[0], on: TestOn) {
-  const seeded = seedQueue(on, true, '', QUEUED, false, '', '', [])
+  const seeded = seedQueue(on, true, '', QUEUED, false, null, '', [])
   const pressed = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await pressed.press({ key: 'queue-clear' })
   await pressed.unmount()
@@ -998,7 +1083,7 @@ function planToolAnswers(on: TestOn): void {
 }
 
 test('the task list the agent sets is copied onto the prompt it was asked to take', async ($, on) => {
-  const seeded = seedQueue(on, true, '', QUEUED, true, '', 'a')
+  const seeded = seedQueue(on, true, '', QUEUED, true, null, 'a')
   planToolAnswers(on)
 
   await $.tool.call({ tool: PLAN_TOOL, items: PLANNED })
@@ -1010,7 +1095,7 @@ test('the task list the agent sets is copied onto the prompt it was asked to tak
 })
 
 test('advancing the task list finishes the step being worked and starts the next on the prompt', async ($, on) => {
-  const seeded = seedQueue(on, true, '', QUEUED, true, '', 'a')
+  const seeded = seedQueue(on, true, '', QUEUED, true, null, 'a')
   planToolAnswers(on)
 
   await $.tool.call({ tool: PLAN_TOOL, items: PLANNED })
@@ -1024,7 +1109,7 @@ test('advancing the task list finishes the step being worked and starts the next
 
 for (const isPlanSeen of [false, true]) {
   test(`the queue beside a prompt ${isPlanSeen ? 'leaves ticking steps to the task list once one is seen' : 'tells the agent to tick its steps itself until a task list is seen'}`, async ($, on) => {
-    seedQueue(on, false, '', QUEUED, true, '', 'a')
+    seedQueue(on, false, '', QUEUED, true, null, 'a')
     planToolAnswers(on)
     const carried: string[] = []
     on('prompt.submit', (_, e) => {
@@ -1045,7 +1130,7 @@ for (const isPlanSeen of [false, true]) {
 const SIDE_TASK = [{ content: 'Capture the stuck call', status: 'in_progress' }, { content: 'Failing spec, then the fix', status: 'pending' }]
 
 test("a side task's task list leaves the steps of the card being worked as they were, filed on it as an interruption", async ($, on) => {
-  const seeded = seedQueue(on, true, '', QUEUED, true, '', 'a')
+  const seeded = seedQueue(on, true, '', QUEUED, true, null, 'a')
   planToolAnswers(on)
 
   await $.tool.call({ tool: PLAN_TOOL, items: PLANNED })
@@ -1060,7 +1145,7 @@ test("a side task's task list leaves the steps of the card being worked as they 
 })
 
 test("the card's own task list follows onto it again once the side task is done", async ($, on) => {
-  const seeded = seedQueue(on, true, '', QUEUED, true, '', 'a')
+  const seeded = seedQueue(on, true, '', QUEUED, true, null, 'a')
   planToolAnswers(on)
 
   await $.tool.call({ tool: PLAN_TOOL, items: PLANNED })
@@ -1071,7 +1156,7 @@ test("the card's own task list follows onto it again once the side task is done"
 })
 
 test('a wrapped-up turn finishes every step of the prompt being worked', async ($, on) => {
-  const seeded = seedQueue(on, true, '', QUEUED, true, '', 'a')
+  const seeded = seedQueue(on, true, '', QUEUED, true, null, 'a')
   planToolAnswers(on)
 
   await $.tool.call({ tool: PLAN_TOOL, items: PLANNED })
@@ -1209,34 +1294,40 @@ test("send now on a step sends that step of its prompt to the chat at once", asy
   expect(submitted).toEqual(['Take step 2 of prompt [a] on the queue now: Write them'])
 })
 
-test("✎ on a step with an empty prompt box puts the step's text in the box to change", async ($, on) => {
+test("✎ on a step opens a text box in its place holding the step's text", async ($, on) => {
   const seeded = seedQueue(on, true, '', STEPPED.map(prompt => ({ ...prompt })))
   seeded.stored.openSteps = { value: ['a'], version: 1 }
-  const filled: string[] = []
-  on('prompt.read', () => ({ value: { text: '', cursor: 0 } }))
-  on('prompt.fill', (_, e) => {
-    filled.push((e as { text: string }).text)
-    return { isFilled: true }
-  })
 
-  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  await ui.press({ key: 'edit-step-a-2' })
+  const ui = await boxOpenedBy($, 'edit-step-a-2')
+  const row = await ui.find({ type: 'Box', key: 'step-row-a-2' })
+  const box = await ui.find({ type: 'Input', key: EDIT_BOX })
   await ui.unmount()
 
-  expect(filled).toEqual(['Write them'])
+  expect([box?.props.value, JSON.stringify(row).includes(EDIT_BOX)]).toEqual(['Write them', true])
 })
 
-test("✎ on a step with a draft in the prompt box makes the draft the step's text, and the box empties", async ($, on) => {
+test("Enter in a step's text box saves the text through item-step.edit, every step keeping its state", async ($, on) => {
   const seeded = seedQueue(on, true, '', STEPPED.map(prompt => ({ ...prompt })))
   seeded.stored.openSteps = { value: ['a'], version: 1 }
-  on('prompt.read', () => ({ value: { text: 'Write them all', cursor: 14 } }))
-  on('prompt.fill', () => ({ isFilled: true }))
 
-  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  await ui.press({ key: 'edit-step-a-2' })
+  const ui = await boxOpenedBy($, 'edit-step-a-2')
+  await ui.input({ key: EDIT_BOX, text: 'Write them all' })
   await ui.unmount()
 
-  expect(seeded.prompts[0]!.steps!.map(step => step.text)).toEqual(['Read the epic', 'Write them all'])
+  expect([seeded.calls.filter(call => call.tool === 'item-step.edit').map(call => [call.args.item, call.args.step, call.args.text]), seeded.prompts[0]!.steps, seeded.calls.some(call => call.tool === 'item.set_steps')])
+    .toEqual([[['a', 2, 'Write them all']], [{ text: 'Read the epic', state: 'done' }, { text: 'Write them all', state: 'in_progress' }], false])
+})
+
+test("the cancel button beside a step's text box leaves the step's text unchanged", async ($, on) => {
+  const seeded = seedQueue(on, true, '', STEPPED.map(prompt => ({ ...prompt })))
+  seeded.stored.openSteps = { value: ['a'], version: 1 }
+
+  const ui = await boxOpenedBy($, 'edit-step-a-2')
+  await ui.input({ key: EDIT_BOX, text: 'Something else', kind: 'change' })
+  await ui.press({ key: 'queue-edit-cancel' })
+  await ui.unmount()
+
+  expect(seeded.prompts[0]!.steps!.map(step => step.text)).toEqual(['Read the epic', 'Write them'])
 })
 
 test("a card's button bar hangs from the last thing in the card, an anchor at its right end laid out in the row, so the bar floats over the card's right end", async ($, on) => {
@@ -1289,7 +1380,7 @@ test('a done prompt keeps its card, drawn dim, so the person sees it finish', as
 })
 
 test('play takes the next prompt not done, passing over done ones', async ($, on) => {
-  seedQueue(on, false, '', ONE_DONE, true, '', 'a')
+  seedQueue(on, false, '', ONE_DONE, true, null, 'a')
   const submitted: string[] = []
   on('prompt.submit', (_, e) => {
     submitted.push(e.text)
@@ -1329,7 +1420,7 @@ function heldClock(on: TestOn) {
 
 /** A turn that ends with the agent asking the person something, while the queue plays prompt a. */
 async function turnEndedAsking($: Parameters<Parameters<typeof test>[1]>[0], on: TestOn) {
-  seedQueue(on, false, '', QUEUED, true, '', 'a')
+  seedQueue(on, false, '', QUEUED, true, null, 'a')
   const waits = heldClock(on)
   const submitted: string[] = []
   on('prompt.submit', (_, e) => {
@@ -1377,7 +1468,7 @@ test('play passes over a prompt put back as needing a decision', async ($, on) =
   seedQueue(on, false, '', [
     { id: 'a', text: '[decision required] Which failure route? A or B' },
     { id: 'b', text: 'Run the unit tier' },
-  ] as Prompt[], true, '', 'b')
+  ] as Prompt[], true, null, 'b')
   const submitted: string[] = []
   on('prompt.submit', (_, e) => {
     submitted.push(e.text)
@@ -1393,7 +1484,7 @@ test('play passes over a prompt put back as needing a decision', async ($, on) =
 
 
 test('the prompt the agent gives steps to becomes the one being worked, so its task list follows onto it', async ($, on) => {
-  const seeded = seedQueue(on, true, '', QUEUED, true, '', 'a')
+  const seeded = seedQueue(on, true, '', QUEUED, true, null, 'a')
   planToolAnswers(on)
 
   await $.tool.call({ tool: 'mcp__cdd__item_set_steps', item: 'b', steps: [
@@ -1409,7 +1500,7 @@ test('the prompt the agent gives steps to becomes the one being worked, so its t
 
 
 test('steps planned for a card, none started, leave the prompt being worked as it was', async ($, on) => {
-  const seeded = seedQueue(on, true, '', QUEUED, true, '', 'a')
+  const seeded = seedQueue(on, true, '', QUEUED, true, null, 'a')
   planToolAnswers(on)
 
   await $.tool.call({ tool: 'mcp__cdd__item_set_steps', item: 'b', steps: [
@@ -1422,7 +1513,7 @@ test('steps planned for a card, none started, leave the prompt being worked as i
 
 test("a wrapped-up turn leaves pending the steps just planned for a card nobody started", async ($, on) => {
   const planned = [{ text: 'Reproduce it', state: 'pending' }, { text: 'Fix it', state: 'pending' }]
-  const seeded = seedQueue(on, true, '', [QUEUED[0]!, { ...QUEUED[1]!, steps: planned }] as Prompt[], true, '', 'a')
+  const seeded = seedQueue(on, true, '', [QUEUED[0]!, { ...QUEUED[1]!, steps: planned }] as Prompt[], true, null, 'a')
   planToolAnswers(on)
 
   await $.tool.call({ tool: PLAN_TOOL, items: PLANNED })
@@ -1438,7 +1529,7 @@ test("a wrapped-up turn that set no task list leaves a card's steps as set_steps
     { text: 'Rewrite the links', state: 'in_progress' },
     { text: 'Strip the marks', state: 'pending' },
   ]
-  const seeded = seedQueue(on, true, '', [QUEUED[0]!, { ...QUEUED[1]!, steps }] as Prompt[], true, '', 'a')
+  const seeded = seedQueue(on, true, '', [QUEUED[0]!, { ...QUEUED[1]!, steps }] as Prompt[], true, null, 'a')
   planToolAnswers(on)
 
   await $.tool.call({ tool: 'mcp__cdd__item_set_steps', item: 'b', steps })
@@ -1467,115 +1558,65 @@ async function stepsOpenAfter($: Parameters<Parameters<typeof test>[1]>[0], pres
   await pressing.unmount()
 }
 
-test("+ on a card with no tasks adds the prompt box's draft as its first task, not started, and empties the box", async ($, on) => {
-  const seeded = seedQueue(on, true, '', WITH_STEPS.map(prompt => ({ ...prompt })))
-  on('prompt.read', () => ({ value: { text: 'Render the map', cursor: 14 } }))
+test("+ on a card with no tasks opens a text box for its first task, and puts nothing in the prompt box", async ($, on) => {
+  seedQueue(on, true, '', WITH_STEPS.map(prompt => ({ ...prompt })))
   const filled: string[] = []
   on('prompt.fill', (_, e) => {
     filled.push(e.text)
     return { isFilled: true }
   })
 
-  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  await ui.press({ key: 'steps-b' })
+  const ui = await boxOpenedBy($, 'steps-b')
+  const box = await ui.find({ type: 'Input', key: EDIT_BOX })
+  const steps = await ui.find({ type: 'Box', key: 'steps-of-b' })
+  await ui.unmount()
+
+  expect([box?.props.value, JSON.stringify(steps).includes(EDIT_BOX), filled]).toEqual(['', true, []])
+})
+
+test("Enter in a new task's text box adds it as the card's last task, not started, through item.add_step", async ($, on) => {
+  const seeded = seedQueue(on, true, '', WITH_STEPS.map(prompt => ({ ...prompt })))
+
+  const ui = await boxOpenedBy($, 'steps-b')
+  await ui.input({ key: EDIT_BOX, text: 'Render the map' })
+  await ui.unmount()
+
+  expect([seeded.calls.filter(call => call.tool === 'item.add_step').map(call => [call.args.item, call.args.text]), seeded.prompts[1]!.steps])
+    .toEqual([[['b', 'Render the map']], [{ text: 'Render the map', state: 'pending' }]])
+})
+
+// Reported 2026-12-08: adding the task "thi s a test" once put it on the card twice.
+test("Enter twice on a new task's text box adds the task once", async ($, on) => {
+  const seeded = seedQueue(on, true, '', WITH_STEPS.map(prompt => ({ ...prompt })))
+
+  const ui = await boxOpenedBy($, 'steps-b')
+  await ui.input({ key: EDIT_BOX, text: 'Render the map' })
+  await ui.input({ key: EDIT_BOX, text: 'Render the map' }).catch(() => undefined)
   await ui.unmount()
 
   expect(seeded.prompts[1]!.steps).toEqual([{ text: 'Render the map', state: 'pending' }])
-  expect(filled).toEqual([''])
 })
 
-test('+ with an empty prompt box says to type the task there first, instead of doing nothing', async ($, on) => {
-  const seeded = seedQueue(on, true, '', QUEUED.map(prompt => ({ ...prompt })))
-  on('prompt.read', () => ({ value: { text: '  ', cursor: 0 } }))
+test("+ under a card's open tasks opens a text box for one more, every task it had keeping its state", async ($, on) => {
+  const seeded = seedQueue(on, true, '', WITH_STEPS.map(prompt => ({ ...prompt })))
+  seeded.stored.openSteps = { value: ['a'], version: 1 }
 
-  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  await ui.press({ key: 'steps-a' })
+  const ui = await boxOpenedBy($, 'add-step-a')
+  await ui.input({ key: EDIT_BOX, text: 'Render the map' })
   await ui.unmount()
 
-  expect(seeded.stored.notice?.value).toBe('Type the task in the prompt box and send it, or press + again, to add it to this card.')
+  expect(seeded.prompts[0]!.steps!.map(step => step.state)).toEqual(['done', 'in_progress', 'pending', 'pending'])
 })
 
-/** + pressed on card a with the prompt box empty, which leaves + waiting for the task. */
-async function plusPressedEmpty($: TestEngine, on: TestOn) {
+test("a message sent after + on a card goes to the chat, and adds no task", async ($, on) => {
   const seeded = seedQueue(on, true, '', QUEUED.map(prompt => ({ ...prompt })))
-  on('prompt.read', () => ({ value: { text: '', cursor: 0 } }))
   on('prompt.submit', (_, e) => ({ text: e.text }))
-  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  await ui.press({ key: 'steps-a' })
+
+  const ui = await boxOpenedBy($, 'steps-a')
   await ui.unmount()
-  return seeded
-}
-
-// Seen 2026-11-26: after + on an empty prompt box, the task typed and sent with Enter went to the chat as a prompt.
-test('after + on an empty prompt box, the message sent next becomes that card\'s task', async ($, on) => {
-  const seeded = await plusPressedEmpty($, on)
-
-  await $.prompt.submit({ text: 'Render the map', wait: false, origin: { kind: 'composer' } })
-
-  expect(seeded.prompts[0]!.steps).toEqual([{ text: 'Render the map', state: 'pending' }])
-})
-
-test('after + on an empty prompt box, the message sent next does not reach the chat', async ($, on) => {
-  await plusPressedEmpty($, on)
-
-  const submitted = await $.prompt.submit({ text: 'Render the map', wait: false, origin: { kind: 'composer' } })
-
-  expect(submitted.drop).toBe('Added as a task')
-})
-
-test('the message that became a task clears the hint, and the message after it goes to the chat', async ($, on) => {
-  const seeded = await plusPressedEmpty($, on)
-
-  await $.prompt.submit({ text: 'Render the map', wait: false, origin: { kind: 'composer' } })
-  const after = await $.prompt.submit({ text: 'Why is the map late?', wait: false, origin: { kind: 'composer' } })
-
-  expect([seeded.stored.notice?.value, after.drop, seeded.prompts[0]!.steps!.length]).toEqual(['', undefined, 1])
-})
-
-// Rivet-2, 2026-11-26: a queue change wiped the hint while + still waited, so a later answer to the agent became a task.
-test('after + on an empty prompt box, the hint stays shown while the queue changes, since + still waits', async ($, on) => {
-  const seeded = await plusPressedEmpty($, on)
-
-  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  await ui.press({ key: 'queue-clear' })
-  await ui.unmount()
-
-  expect(seeded.stored.notice?.value).toBe('Type the task in the prompt box and send it, or press + again, to add it to this card.')
-})
-
-test('after + on an empty prompt box, a message sent once the hint is gone goes to the chat', async ($, on) => {
-  const seeded = await plusPressedEmpty($, on)
-  seeded.stored.notice = { value: '', version: seeded.stored.notice!.version + 1 }
-
-  const submitted = await $.prompt.submit({ text: 'yes, go ahead with option 2', wait: false, origin: { kind: 'composer' } })
+  const submitted = await $.prompt.submit({ text: 'Why is the map late?', wait: false, origin: { kind: 'composer' } })
 
   expect([submitted.drop, seeded.prompts[0]!.steps ?? []]).toEqual([undefined, []])
-})
-
-// Rivet-3, 2026-11-26: the task kept the board viewer's state as its text, and the image pasted with it was lost.
-test("after + on an empty prompt box, the task sent from a board viewer is only the person's words", async ($, on) => {
-  const seeded = await plusPressedEmpty($, on)
-
-  await $.prompt.submit({ text: `${VIEWER_STATE} make the header blue`, wait: false, origin: { kind: 'composer' } })
-
-  expect(seeded.prompts[0]!.steps).toEqual([{ text: 'make the header blue', state: 'pending' }])
-})
-
-test("after + on an empty prompt box, a message that is only a board viewer's state is no task, and + still waits", async ($, on) => {
-  const seeded = await plusPressedEmpty($, on)
-
-  const submitted = await $.prompt.submit({ text: VIEWER_STATE, wait: false, origin: { kind: 'composer' } })
-
-  expect([submitted.drop, seeded.prompts[0]!.steps ?? [], seeded.stored.stepAwaitedBy?.value]).toEqual([undefined, [], 'a'])
-})
-
-test('after + on an empty prompt box, a message sent once the queue is switched off goes to the chat', async ($, on) => {
-  const seeded = await plusPressedEmpty($, on)
-  seeded.switchOff()
-
-  const submitted = await $.prompt.submit({ text: 'yes, go ahead with option 2', wait: false, origin: { kind: 'composer' } })
-
-  expect(submitted.drop).toBeUndefined()
 })
 
 test('the open queue counts the older done cards the cdd server left out of its answer, and draws the latest', async ($, on) => {
@@ -1590,28 +1631,39 @@ test('the open queue counts the older done cards the cdd server left out of its 
   expect([String(list?.text).startsWith('2 older done cards not shown'), oldest, latest === undefined]).toEqual([true, undefined, false])
 })
 
-test('a new task on a done card keeps the steps it had, read from the card opened again', async ($, on) => {
+// Reported 2026-12-08: a task added to a done card reopened it with every done step back to pending.
+test('a new task on a done card opens the card again, its done tasks still done', async ($, on) => {
   const seeded = seedQueue(on, true, '', [{ id: 'a', text: 'Write the scenarios', is_done: true, steps: [{ text: 'Draft them', state: 'done' }] }])
-  on('prompt.read', () => ({ value: { text: 'Render the map', cursor: 14 } }))
-  on('prompt.fill', () => ({ isFilled: true }))
 
-  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  await ui.press({ key: 'steps-a' })
+  // The queue answers a done card in brief, without its steps, so its task button is +.
+  const ui = await boxOpenedBy($, 'steps-a')
+  await ui.input({ key: EDIT_BOX, text: 'Render the map' })
   await ui.unmount()
 
-  expect([seeded.prompts[0]!.steps, seeded.prompts[0]!.is_done ?? false]).toEqual([[{ text: 'Draft them', state: 'pending' }, { text: 'Render the map', state: 'pending' }], false])
+  expect([seeded.prompts[0]!.steps, seeded.prompts[0]!.is_done ?? false]).toEqual([[{ text: 'Draft them', state: 'done' }, { text: 'Render the map', state: 'pending' }], false])
 })
 
 test('+ shows on a done card with no tasks too, and its new task opens the card again so it runs', async ($, on) => {
   const seeded = seedQueue(on, true, '', [{ id: 'a', text: 'Write the scenarios', is_done: true }])
-  on('prompt.read', () => ({ value: { text: 'Render the map', cursor: 14 } }))
-  on('prompt.fill', () => ({ isFilled: true }))
 
-  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  await ui.press({ key: 'steps-a' })
+  const ui = await boxOpenedBy($, 'steps-a')
+  await ui.input({ key: EDIT_BOX, text: 'Render the map' })
   await ui.unmount()
 
   expect([seeded.prompts[0]!.steps, seeded.prompts[0]!.is_done ?? false]).toEqual([[{ text: 'Render the map', state: 'pending' }], false])
+})
+
+// Reported 2026-12-08 (card 99e2a9148168): the lead put a done card's steps back, all done, with item.set_steps; the band
+// took that card as the one being worked, and the lead's next task list was copied over its steps.
+test('steps set all done on a card leave the prompt being worked as it was, so no task list is copied onto it', async ($, on) => {
+  const done = [{ text: 'Research', state: 'done' }, { text: 'Rewrite the rules', state: 'done' }]
+  const seeded = seedQueue(on, true, '', [QUEUED[0]!, { ...QUEUED[1]!, is_done: true, steps: done }] as Prompt[], true, null, 'a')
+  planToolAnswers(on)
+
+  await $.tool.call({ tool: 'mcp__cdd__item_set_steps', item: 'b', steps: done })
+  await $.tool.call({ tool: PLAN_TOOL, items: PLANNED })
+
+  expect([seeded.stored.askedAbout?.value, seeded.prompts[1]!.steps]).toEqual(['a', done])
 })
 
 test('✕ on a step takes it off its prompt', async ($, on) => {
@@ -1641,7 +1693,7 @@ test("↓ on a step moves it one place down among its prompt's steps", async ($,
 
 /** A turn is running on prompt a, the one being worked, when the person sends a message. */
 async function messageSentMidWork($: Parameters<Parameters<typeof test>[1]>[0], on: TestOn, text: string, arrange: (seeded: ReturnType<typeof seedQueue>) => void = () => {}) {
-  const seeded = seedQueue(on, false, '', QUEUED.map(prompt => ({ ...prompt })), true, '', 'a')
+  const seeded = seedQueue(on, false, '', QUEUED.map(prompt => ({ ...prompt })), true, null, 'a')
   arrange(seeded)
   planToolAnswers(on)
   on('turn.start', (_, e) => e)
@@ -2337,7 +2389,7 @@ async function messageSentAfterQuestion($: TestEngine, on: TestOn, text: string)
   const seeded = seedQueue(on, false, '', [
     { id: 'a', text: 'Write the scenarios', is_done: true },
     { id: 'b', text: 'Run the unit tier' },
-  ] as Prompt[], true, '', 'a')
+  ] as Prompt[], true, null, 'a')
   planToolAnswers(on)
   const carried: string[] = []
   on('prompt.submit', (_, e) => {
@@ -2451,7 +2503,7 @@ test("the queue is drawn from the answer of the agent's own queue.show call at o
 })
 
 test("the orange working mark stands on the pointer's card, whichever card the agent last touched, so it moves with the pointer", async ($, on) => {
-  seedQueue(on, true, '', QUEUED, false, '', 'b')
+  seedQueue(on, true, '', QUEUED, false, null, 'b')
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const pointed = JSON.stringify(await ui.find({ type: 'Box', key: 'card-row-a' }))
@@ -2462,7 +2514,7 @@ test("the orange working mark stands on the pointer's card, whichever card the a
 })
 
 test('a set_steps call the server refused leaves the prompt being worked as it was', async ($, on) => {
-  const seeded = seedQueue(on, true, '', QUEUED, true, '', 'a')
+  const seeded = seedQueue(on, true, '', QUEUED, true, null, 'a')
   on('tool.call', () => ({ result: { content: [{ type: 'text', text: "PromptNotQueued: no prompt 'b' is on the queue" }], isError: true } }))
 
   await $.tool.call({ tool: 'mcp__cdd__item_set_steps', item: 'b', steps: [{ text: 'Read the epic', state: 'in_progress' }] })
@@ -2791,6 +2843,38 @@ function themedQueue(on: TestOn, open: number[]) {
   seeded.stored.expandedAgents = { value: open, version: 1 }
   return seeded
 }
+
+test("✎ on a robot's topic opens a text box on its line holding its whole theme", async ($, on) => {
+  themedQueue(on, [])
+
+  const ui = await boxOpenedBy($, 'edit-topic-1')
+  const box = await ui.find({ type: 'Input', key: EDIT_BOX })
+  const line = await ui.find({ type: 'Box', key: 'agent-robot-1' })
+  await ui.unmount()
+
+  expect([box?.props.value, JSON.stringify(line).includes(EDIT_BOX)]).toEqual([SPARKY_THEME, true])
+})
+
+test("Enter in a robot's topic box saves the theme through bot.set_theme", async ($, on) => {
+  const seeded = themedQueue(on, [])
+
+  const ui = await boxOpenedBy($, 'edit-topic-1')
+  await ui.input({ key: EDIT_BOX, text: 'Writes the scenarios' })
+  await ui.unmount()
+
+  expect(seeded.calls.filter(call => call.tool === 'bot.set_theme').map(call => [call.args.bot, call.args.theme])).toEqual([['Sparky', 'Writes the scenarios']])
+})
+
+test("the cancel button beside a robot's topic box leaves its theme unchanged", async ($, on) => {
+  const seeded = themedQueue(on, [])
+
+  const ui = await boxOpenedBy($, 'edit-topic-1')
+  await ui.input({ key: EDIT_BOX, text: 'Something else', kind: 'change' })
+  await ui.press({ key: 'queue-edit-cancel' })
+  await ui.unmount()
+
+  expect(seeded.calls.some(call => call.tool === 'bot.set_theme')).toBe(false)
+})
 
 test("a robot whose cards are closed shows its theme beside its name, cut to its topic", async ($, on) => {
   themedQueue(on, [])
