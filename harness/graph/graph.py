@@ -687,6 +687,16 @@ class Node:
         return list(self.places.values())[1:]
 
     @property
+    def written_files(self) -> list[Path]:
+        """Each file this node's lines are written in, its own first, under its practice's source root: none for a node
+        read from a folder, as a module node is from its module's folder, which holds no lines of its own."""
+        if self.source is None or self.practice is None:
+            return []
+        root = Path(self.practice.reading.in_graph.source_root)
+        files = [(root / place.file).resolve() for place in [self.source, *self.other_places] if place.file]
+        return [file for file in files if not file.is_dir()]
+
+    @property
     def failed_rules(self) -> list[str]:
         return self.rules.failed_slugs
 

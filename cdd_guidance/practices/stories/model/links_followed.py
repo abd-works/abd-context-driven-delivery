@@ -142,7 +142,7 @@ class LinksFollowed:
         for edge in self._stories_nodes.edge_index.of():
             linking, linked = self._linking_of(edge)
             if linking is not None and _followed(linked.path, moved) != linked.path:
-                files.update(dict.fromkeys(_files_of(linking)))
+                files.update(dict.fromkeys(linking.written_files))
         return list(files)
 
     def _linking_of(self, edge: "Edge") -> Tuple[Optional["Node"], Optional["Node"]]:
@@ -166,16 +166,6 @@ class LinksFollowed:
             return False
         texts.write(path, changed.splitlines(keepends=True))
         return True
-
-
-def _files_of(node: "Node") -> List[Path]:
-    """The file node is read from, and each other file that writes it, under its practice's source root; never a folder,
-    such as the one a module node is read from, which holds no link to rewrite."""
-    if node.source is None:
-        return []
-    root = Path(node.practice.reading.in_graph.source_root)
-    places = [(root / place.file).resolve() for place in [node.source, *node.other_places] if place.file]
-    return [path for path in places if not path.is_dir()]
 
 
 def _followed(path: str, moved: Dict[str, str]) -> str:

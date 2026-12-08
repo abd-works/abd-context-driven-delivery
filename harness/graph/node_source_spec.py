@@ -14,6 +14,7 @@ from harness.graph.edge import Edge, EdgeType
 from harness.graph.explorer import NodeSource
 from harness.graph.graph import Graph
 from harness.graph.lines_reached import ReachedOn
+from harness.graph.location import Location
 from harness.installation.data_class import data_of
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
@@ -45,6 +46,28 @@ with description("a node's source"):
         with it("should fold each heading over its section, numbered as the file's lines, the one in the code block left out"):
             folds = NodeSource(self.graph.practices.opened["stories"].reading.in_graph.file_node(STORY_MAP)).heading_folds
             expect([(fold.anchor, fold.start_line, fold.end_line) for fold in folds]).to(equal([("e-move-work-on-board", 3, 11), ("e-display-board", 9, 11)]))
+
+    with context("whose lines are written in a file"):
+        with before.all:
+            self.root = Path(tempfile.mkdtemp())
+            (self.root / STORY_MAP).parent.mkdir(parents=True)
+            (self.root / STORY_MAP).write_text(STORY_MAP_TEXT, encoding="utf-8")
+            self.graph = Graph()
+            self.graph.load_files(str(self.root), ["stories"], [STORY_MAP])
+            self.epic = next(node for node in self.graph.practices.opened["stories"].reading.in_graph.nodes() if node.name == "Move Work On Board")
+
+        with after.all:
+            shutil.rmtree(self.root, ignore_errors=True)
+
+        with it("should name that file as the one it is written in"):
+            expect(self.epic.written_files).to(equal([(self.root / STORY_MAP).resolve()]))
+
+        with context("that is read from a folder, as a module is"):
+            with before.all:
+                self.epic.place(Location("board", 1))
+
+            with it("should name no file it is written in"):
+                expect(self.epic.written_files).to(equal([]))
 
     with context("that is read from a code file, whose comments open with #"):
         with it("should fold no heading"):
