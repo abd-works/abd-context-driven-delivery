@@ -169,11 +169,13 @@ class LinksFollowed:
 
 
 def _files_of(node: "Node") -> List[Path]:
-    """The file node is read from, and each other file that writes it, under its practice's source root."""
+    """The file node is read from, and each other file that writes it, under its practice's source root; never a folder,
+    such as the one a module node is read from, which holds no link to rewrite."""
     if node.source is None:
         return []
     root = Path(node.practice.reading.in_graph.source_root)
-    return [(root / place.file).resolve() for place in [node.source, *node.other_places] if place.file]
+    places = [(root / place.file).resolve() for place in [node.source, *node.other_places] if place.file]
+    return [path for path in places if not path.is_dir()]
 
 
 def _followed(path: str, moved: Dict[str, str]) -> str:

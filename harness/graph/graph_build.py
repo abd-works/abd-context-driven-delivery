@@ -440,8 +440,9 @@ class GraphBuild:
         chat with that one interpreter, so a caller that forgot to ask for a worker would stop the server answering
         anyone (defect #113). A refresh of a few files that runs no rules reads in this process even then, as a save
         that writes a story's lines asks, since a worker takes the whole graph and hands it back for a read of
-        milliseconds."""
-        if task.apart or (answers_a_chat() and not self._reads_a_few_files(task, state)):
+        milliseconds, even when it asked to run apart: a view checking the few files of the nodes it shows, after an
+        edit wrote them, would otherwise wait seconds for a worker to start and hand the whole graph back."""
+        if (task.apart or answers_a_chat()) and not self._reads_a_few_files(task, state):
             self._run_apart(task, state)
             return
         self._run_in_process(task, state)
