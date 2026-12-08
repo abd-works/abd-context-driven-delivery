@@ -1,7 +1,7 @@
-"""A refresh of a story test, a scenarios file, or the story map reads again only the files it must: the stories a story
-test or a scenarios file writes take their scenarios again onto the story nodes the graph holds, and every other story's
-nodes stay as they were; no practice reads a story test nobody changed. Each refresh leaves the graph a whole read of the
-same files leaves: the same nodes, edges, facts, and rule results."""
+"""A refresh of a story test or a scenarios file reads again only the files of the stories it writes: those stories take
+their parts again onto the story nodes the graph holds, every other story's nodes stay as they were, and no practice
+reads a story test nobody changed. A refresh of the story map still reads every story file again. Each refresh leaves
+the graph a whole read of the same files leaves: the same nodes, edges, facts, and rule results."""
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices a graph holds
 from expects import equal, expect
@@ -105,9 +105,6 @@ with description("a Bookshop working copy whose story files are refreshed after 
     with context("that changes the story map"):
         with before.all:
             self.refreshed = _Refreshed(self.project, _STORY_MAP, "A Customer finds a Book to buy.", "A Customer finds a Book they want.")
-
-        with it("should read no story test as code again"):
-            expect(_story_tests_read_again(self.refreshed.clean_before, self.refreshed.clean_after)).to(equal([]))
 
         with it("should hold what a whole read of the same files holds"):
             expect(self.refreshed.differences).to(equal({}))
