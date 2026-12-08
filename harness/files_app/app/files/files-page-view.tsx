@@ -430,9 +430,10 @@ function OpenFileView({ page }: { page: FilesPage }) {
       {isOneOfSeveral ? <OpenFileHeadView page={page} path={state.file.path} /> : null}
       {/* The source shown while the folds are read is drawn in an editor of its own, and the file read with its folds in a
           new one: Monaco folds the lines a node asks for when its editor is drawn, and the folds arriving in an editor
-          already folded around the source left another function open than the one selected. */}
+          already folded around the source left another function open than the one selected. The file view itself stays,
+          so Source pressed while the folds are read stays pressed. */}
       {page.openFiles.isCollapsed(state.file.path) ? null : (
-        <FileView key={state.isReadingFolds ? `${state.file.path}#source` : state.file.path} file={state.file} callouts={page.callouts} frames={page.frames} actions={page.comments} onAddToContext={addLines} openAround={page.linesShownIn(state.file.path)} anchor={state.openAnchor} onGoToFile={goToFile} members={state.graph.members} keys={page.foldKeys} fail={wrapFailed(page)} />
+        <FileView key={state.file.path} sourceEditor={state.isReadingFolds ? 'source' : 'folds'} file={state.file} callouts={page.callouts} frames={page.frames} actions={page.comments} onAddToContext={addLines} openAround={page.linesShownIn(state.file.path)} anchor={state.openAnchor} onGoToFile={goToFile} members={state.graph.members} keys={page.foldKeys} fail={wrapFailed(page)} />
       )}
       {state.moreFiles.map(file => (
         <MoreFileView key={file.path} page={page} file={file} />

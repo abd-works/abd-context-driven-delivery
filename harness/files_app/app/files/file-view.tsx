@@ -22,7 +22,9 @@ const NO_MEMBERS: NodeSourceData[] = []
 // What the source view takes; callouts, which reads another file's callouts for a section opened in place; frames,
 // which shows an HTML page running its own scripts; and anchor, the heading a link named, which the rendered page
 // scrolls to, at the line of the session's section of that name.
-type FileViewProps = ComponentProps<typeof FileSourceView> & { callouts: FileCallouts; frames: PageFrames; anchor?: string }
+// sourceEditor names the editor that draws the source: a new name draws it in a new editor, as the file read with its
+// folds is, while the Rendered or Source a person chose stays chosen.
+type FileViewProps = ComponentProps<typeof FileSourceView> & { callouts: FileCallouts; frames: PageFrames; anchor?: string; sourceEditor?: string }
 
 // Rendered and Source, the two ways a file with a rendered form shows; the one showing is pressed.
 function RenderedToggleView({ rendered, onChoose }: { rendered: boolean; onChoose: (rendered: boolean) => void }) {
@@ -207,7 +209,7 @@ function useRenderedCallouts({ callouts, members = NO_MEMBERS, onGoToFile }: Pic
   return useMemo(() => new RenderedCallouts({ calloutsIn: path => now.current.callouts.in(path), within: (callout, stack) => now.current.within(callout, stack), goTo: callout => now.current.onGoToFile?.(callout) }), [])
 }
 
-function RenderableFileView({ form, callouts, frames, anchor = '', ...props }: FileViewProps & { form: RenderedForm }) {
+function RenderableFileView({ form, callouts, frames, anchor = '', sourceEditor, ...props }: FileViewProps & { form: RenderedForm }) {
   const around = props.openAround ?? []
   // It opens rendered unless lines of it are asked to show, such as a node selected in the graph view, whose lines and
   // broken rules only the source view marks.
@@ -226,7 +228,7 @@ function RenderableFileView({ form, callouts, frames, anchor = '', ...props }: F
   const rendered = useRenderedCallouts({ callouts, members: props.members, onGoToFile: props.onGoToFile })
   const comments = usePageComments(props)
   const toggle = <RenderedToggleView rendered={isRendered} onChoose={setRendered} />
-  if (!rendering) return <FileSourceView {...props} toggle={toggle} />
+  if (!rendering) return <FileSourceView key={sourceEditor} {...props} toggle={toggle} />
   return (
     <div className="file-source" ref={comments.wrapper}>
       <div className="file-source-bar">{toggle}</div>
@@ -239,8 +241,8 @@ function RenderableFileView({ form, callouts, frames, anchor = '', ...props }: F
 // An open file: a file the session answers a rendered form for (markdown, HTML, SVG, JSON) opens rendered, unless lines of it are asked to
 // show, with Rendered and Source to switch between the two; any other file opens in the source view alone. Both views
 // show the file's callouts and follow its links.
-export function FileView({ callouts, anchor, ...props }: FileViewProps) {
+export function FileView({ callouts, anchor, sourceEditor, ...props }: FileViewProps) {
   const form = props.file.rendered_form as RenderedForm | ''
-  if (!form) return <FileSourceView {...props} />
-  return <RenderableFileView {...props} callouts={callouts} form={form} anchor={anchor} />
+  if (!form) return <FileSourceView key={sourceEditor} {...props} />
+  return <RenderableFileView {...props} callouts={callouts} form={form} anchor={anchor} sourceEditor={sourceEditor} />
 }
