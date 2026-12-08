@@ -1,0 +1,65 @@
+## Story: Add Edit Delete And Move Practice Graph Node
+
+### Domain terms
+
+- ++story map++ — the Stories model the knowledge graph read from `.context/story-map.md`, each epic, sub-epic and story a node.
+- ++node edit++ — one base edit on `ModelNode` (add under a parent, rename, move before a sibling, remove), which changes the node in the graph and its own lines in its file, and keeps the file as read.
+
+> Evidence: every scenario here is Intended (`.sessions/graph-fixes/model-editing-strategy.md`, section 1). `epic.new_story`, `story.rename`, `story.move_before` and `story.remove` exist on the Stories node toolsets.
+
+## Examples
+
+### checkout map
+
+| node | type | parent |
+| --- | --- | --- |
+| ++Sell Books++ | Epic | |
+| ++Fill Cart++ | Sub-epic | Sell Books |
+| ++Add Book To Cart++ | Story | Fill Cart |
+| ++Remove Book From Cart++ | Story | Fill Cart |
+
+### Behaviors
+
+#### Scenario: A story is added under its sub-epic
+
+*Given* the ++story map++ holds the epic ++Sell Books++ with the sub-epic ++Fill Cart++  
+  *And* ++Fill Cart++ holds the story ++Add Book To Cart++  
+*When* the Agent adds the story Empty Cart under ++Fill Cart++ through epic.new_story  
+*Then* the ++story map++ holds Empty Cart after ++Add Book To Cart++ under ++Fill Cart++  
+  *And* `.context/story-map.md` holds Empty Cart's heading under ++Fill Cart++'s heading, its other lines as they were
+
+#### Scenario: A story is renamed
+
+*Given* ++Fill Cart++ holds the story ++Add Book To Cart++  
+*When* the Agent renames ++Add Book To Cart++ to Put Book In Cart through story.rename  
+*Then* the ++story map++ holds Put Book In Cart under ++Fill Cart++  
+  *And* `.context/story-map.md` holds Put Book In Cart on the line that held ++Add Book To Cart++
+
+#### Scenario: A story is moved before its sibling
+
+*Given* ++Fill Cart++ holds ++Add Book To Cart++ and then ++Remove Book From Cart++  
+*When* the Agent moves ++Remove Book From Cart++ before ++Add Book To Cart++ through story.move_before  
+*Then* ++Fill Cart++ holds ++Remove Book From Cart++ and then ++Add Book To Cart++  
+  *And* `.context/story-map.md` holds the two stories' headings in that order
+
+#### Scenario: A sub-epic is removed with the nodes under it
+
+*Given* ++Fill Cart++ holds ++Add Book To Cart++ and ++Remove Book From Cart++  
+*When* the Agent removes ++Fill Cart++ through epic.remove  
+*Then* the ++story map++ holds ++Sell Books++ with no ++Fill Cart++  
+  *And* the ++story map++ holds neither ++Add Book To Cart++ nor ++Remove Book From Cart++  
+  *And* `.context/story-map.md` holds none of their lines
+
+#### Scenario: A node of a type its parent cannot hold is refused
+
+*Given* the ++story map++ holds the story ++Add Book To Cart++  
+*When* the Agent adds an epic under ++Add Book To Cart++  
+*Then* the Agent receives a refusal saying a story holds no epic  
+  *And* `.context/story-map.md` holds the same lines it held before
+
+#### Scenario: A node named as its sibling is refused
+
+*Given* ++Fill Cart++ holds the story ++Add Book To Cart++  
+*When* the Agent adds a second story named Add Book To Cart under ++Fill Cart++ through epic.new_story  
+*Then* the Agent receives a refusal saying ++Fill Cart++ already holds Add Book To Cart  
+  *And* `.context/story-map.md` holds the same lines it held before
