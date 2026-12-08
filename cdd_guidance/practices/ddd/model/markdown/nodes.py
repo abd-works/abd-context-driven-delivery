@@ -241,13 +241,15 @@ class MarkdownBoundedContextMap(BoundedContextMap):
             if index and source.rules_between_contexts:
                 lines.extend([_RULE, ""])
             lines.extend(ContextSection(context).lines())
-        events = [event for aggregate in source.every_aggregate for event in aggregate.events]
-        if events:
-            lines.append(f"{_CONTEXT}{_EVENT_MAP}")
-            lines.append("")
-            lines.extend(f"- {event.map_entry()}" for event in events)
-            lines.append("")
+        lines.extend(self._event_map_lines(source))
         return "\n".join(lines)
+
+    def _event_map_lines(self, source: BoundedContextMap) -> list[str]:
+        """The event map's section of source, each domain event its aggregates emit; none when they emit none."""
+        events = [event for aggregate in source.every_aggregate for event in aggregate.events]
+        if not events:
+            return []
+        return [f"{_CONTEXT}{_EVENT_MAP}", "", *(f"- {event.map_entry()}" for event in events), ""]
 
     def _wrap_bounded_context_document(self, body: str, sketch: str) -> str:
         document = DiscoveryDocument("bounded-context-map", "Bounded Context Map", sketch)
