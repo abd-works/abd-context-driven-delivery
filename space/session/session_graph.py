@@ -204,6 +204,10 @@ class SessionGraph:
         error log, then raised. A chat's call is answered on this thread as a call of its own, which no one listens to
         any more, so the read builds in a worker and the changes it makes are written to the graph's file once they stop
         (#157): a restart that comes later then loads them instead of reading the same files again."""
+        if self.graph.reads.holds_whole_read:
+            # The saved graph is held: each view reads again only its own practice's changed files (``current_of``),
+            # so the story map never waits for, or reads, code changed since the graph was saved.
+            return
         try:
             if call is None:
                 self._made_current(None, None)
