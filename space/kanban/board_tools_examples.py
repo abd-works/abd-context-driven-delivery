@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from collections.abc import Callable
 from pathlib import Path
 from typing import TypeVar
@@ -253,3 +254,34 @@ def ticket_of(board: dict, name: str) -> dict:
                 for ticket in column.get(key, []) if ticket["name"] == name)
 
 
+def sign_up(project: ProjectTools, *log_lines: str) -> None:
+    """A ticket called sign-up whose session log holds log_lines."""
+    project.ticket("sign-up", *log_lines, title="Sign up")
+
+
+def root_files_listed(modules: int, parts_per_module: int) -> tuple[int, float, float, int]:
+    """ticket.root_files asked twice from sign-up's chat, on a root holding modules folders of code, each with
+    parts_per_module parts, each part with its spec, and a module card: how many files the second listing named, the
+    seconds each listing took, and how many reads of code the graph put off."""
+    def listed(project: ProjectTools) -> tuple[int, float, float, int]:
+        sign_up(project)
+        for module in range(modules):
+            folder = project.root / "src" / f"module_{module}"
+            (folder / ".context").mkdir(parents=True)
+            (folder / ".context" / "module-context.md").write_text("# Module\n", encoding="utf-8")
+            for number in range(parts_per_module):
+                (folder / f"part_{number}.py").write_text("class Part:\n    pass\n", encoding="utf-8")
+                (folder / f"part_{number}_spec.py").write_text("from mamba import description\n", encoding="utf-8")
+        # Listed as a chat's call, which the cdd server answers. The read the graph puts off, in a worker process, is
+        # stood in for, so only the listings are timed and no process starts.
+        with patch.object(PutOffReads, "_start", lambda reads: None):
+            started = time.perf_counter()
+            project.call_from_chat("ticket.root_files", ticket="sign-up")
+            first = time.perf_counter() - started
+            started = time.perf_counter()
+            entries = project.call_from_chat("ticket.root_files", ticket="sign-up")
+            again = time.perf_counter() - started
+            put_off = len(project.put_off_reads("sign-up").waiting)
+        return len(entries), first, again, put_off
+
+    return ProjectTools.answer_of(listed)
