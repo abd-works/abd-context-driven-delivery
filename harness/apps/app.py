@@ -43,6 +43,9 @@ PORT_ARGUMENT = "--port"
 CDD_HOME_ARGUMENT = "--cdd-home"
 # What an app server knows of its ports before it first probes them.
 NOT_PROBED = object()
+# How long an app server answers what it last found on its ports before it probes them again, so a server started or
+# stopped by someone else shows on the board within that time.
+PROBE_KEPT_SECONDS = 5
 # How long a restarted server has to answer on one of its ports, and how often it is asked.
 RESTART_SECONDS = 30
 RESTART_CHECK_SECONDS = 0.25
@@ -150,11 +153,13 @@ class AppServer:  # id:cl-67xrip
     serves. The chat that opens an app starts it, as long as that chat lasts, so this says how; two apps the same server
     serves, as the board's server serves the Story UI editor, share one."""
 
-    def __init__(self, script: NodeScript, ports: tuple[int, ...], probe: PortProbe | None = None, lane: ServerLane | None = None) -> None:
+    def __init__(self, script: NodeScript, ports: tuple[int, ...], probe: PortProbe | None = None, lane: ServerLane | None = None, clock: Callable[[], float] = time.monotonic) -> None:
         self._file_ports = tuple(ports)
         self._probe = probe or PortProbe()
+        self._clock = clock
         # The port the last probe found answering, none when nothing did; NOT_PROBED until the first probe.
         self._answering: int | None | object = NOT_PROBED
+        self._probed_at = 0.0
         self._lane = lane or ServerLane.from_home()
         self._script = self._served(script)
 
@@ -192,15 +197,17 @@ class AppServer:  # id:cl-67xrip
     @property
     def port(self) -> int | None:
         """The first of its ports that answered when last probed; none while it is not running. Its ports are probed
-        the first time this is asked and again each time it is started or stopped, so a board drawn many times asks
-        the machine once: on Windows each probe of a closed port waits out its whole timeout."""
-        if self._answering is NOT_PROBED:
+        the first time this is asked, again once that answer is PROBE_KEPT_SECONDS old, and each time it is started or
+        stopped, so a board drawn many times asks the machine seldom: on Windows each probe of a closed port waits out
+        its whole timeout."""
+        if self._answering is NOT_PROBED or self._clock() - self._probed_at > PROBE_KEPT_SECONDS:
             return self._probed()
         return self._answering
 
     def _probed(self) -> int | None:
         """Probe its ports now and keep the first that answers, none when none does."""
         self._answering = next((port for port in self.ports if self._probe.answers(port)), None)
+        self._probed_at = self._clock()
         return self._answering
 
     def restart(self) -> bool:
@@ -515,7 +522,7 @@ class App:  # id:cl-uo28u3
 
     # open answers an app installed and its server running, or refuses.
     # status is read from the folder each time it is asked, and from what its server last found on its ports, which it
-    # probes again each time it starts or stops.
+    # probes again once that is a few seconds old and each time it starts or stops.
 
     def __init__(self, label: str, package: AppPackage, page: AppPage) -> None:
         self._label = label

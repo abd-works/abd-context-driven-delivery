@@ -128,12 +128,25 @@ class ServingLane:
         return ports
 
 
+class StoppedClock:
+    """A clock that stands still until moved on, so an example ages an app server's answer without waiting."""
+
+    def __init__(self) -> None:
+        self.seconds = 0.0
+
+    def __call__(self) -> float:
+        return self.seconds
+
+    def move_on(self, seconds: float) -> None:
+        self.seconds += seconds
+
+
 class StartedHere(AppServer):
     """An app server whose start listens on its port among the stubbed ports instead of running its script, so starting
     it runs no process; counts its starts."""
 
-    def __init__(self, ports: MachinePorts) -> None:
-        super().__init__(NodeScript(Path("app"), "serve.js"), (8778,), ports, ServingLane(Path("served")))
+    def __init__(self, ports: MachinePorts, clock: StoppedClock) -> None:
+        super().__init__(NodeScript(Path("app"), "serve.js"), (8778,), ports, ServingLane(Path("served")), clock)
         self._machine = ports
         self.starts = 0
 
@@ -286,16 +299,26 @@ with description("an app's server"):
             expect(AppServer(NodeScript(Path("app"), "serve.js"), (8778,), MachinePorts()).stop()).to(equal(False))
 
     # A board drawn many times asks each app's status each time, and on Windows each probe of a closed port waits out its
-    # timeout, so the server answers what it last found until it is started or stopped.
+    # timeout, so the server answers what it last found for a few seconds, or until it is started or stopped.
     with context("whose ports were probed once"):
         with before.each:
             self.ports = MachinePorts()
-            self.server = StartedHere(self.ports)
+            self.clock = StoppedClock()
+            self.server = StartedHere(self.ports, self.clock)
             self.server.port
 
         with it("should answer what it found without probing them again"):
             self.server.port
             expect(self.ports.probes).to(equal(1))
+
+        # A server someone else started or stopped shows within a few seconds.
+        with context("more than five seconds ago"):
+            with before.each:
+                self.ports.listen(8778)
+                self.clock.move_on(5.1)
+
+            with it("should probe them again and answer the port that now answers"):
+                expect(self.server.port).to(equal(8778))
 
         with context("and that a chat then started by hand"):
             with before.each:
