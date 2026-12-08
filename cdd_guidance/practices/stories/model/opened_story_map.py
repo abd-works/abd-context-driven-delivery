@@ -25,6 +25,7 @@ from cdd_guidance.practices.stories.model.story_map_files import CONTEXT_FOLDER,
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
+    from harness.graph.graph_manifest import GraphManifest
     from harness.guidance.guidance import FidelityGuidance
     from space.session.session import Session
 
@@ -896,8 +897,23 @@ class OpenedStoryMap:
         if manifest is not None and not manifest.file_key.keeps_as_is(self._path):
             # Read the one file again, so the edit repeated on the map shown again (``edited_again``) edits its lines as
             # the file now holds them: shown reads nothing, and an edit made on the lines the graph kept wrote past them.
-            self._session.session_graph.read_again([self._path, *map_files_beside(self._path)])
+            self._read_changed_outside(manifest)
             raise StoryMapChangedSinceShown(self._story_map, "save", f"{self.file} changed since the knowledge graph read it, as by hand while another call held the graph: show the map again, which reads the file, and repeat the edit")
+
+    def _read_changed_outside(self, manifest: GraphManifest) -> None:
+        """Read the file again once it changed outside the graph: in place, the map by itself (*MapReadInPlace*), when
+        it is markdown and the graph can take it there, and the thin slice beside it when that changed too, which reads
+        only its increments; else with every story file, which on a real map takes seconds."""
+        # The story map's module imports this one, and the read in place imports the story map's module.
+        from cdd_guidance.practices.stories.model.map_read_in_place import MapReadInPlace
+
+        beside = [path for path in map_files_beside(self._path) if not manifest.file_key.keeps_as_is(path)]
+        in_place = MapReadInPlace(self._stories.reading.in_graph, self._file_in_graph)
+        if self._path.suffix == ".md" and self._session.session_graph.changed_in_place([self._path], lambda: in_place.taken(self._stories)):
+            if beside:
+                self._session.session_graph.read_again(beside)
+            return
+        self._session.session_graph.read_again([self._path, *map_files_beside(self._path)])
 
     def _slice_now(self) -> str | None:
         """The text of the thin slice beside the file now; none when it has none."""

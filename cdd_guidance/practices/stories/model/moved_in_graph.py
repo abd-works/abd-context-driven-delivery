@@ -303,6 +303,19 @@ class MovedInGraph:
         for fact in ("row", "outline_row"):
             self._fact_given(node, fact, getattr(found, fact))
 
+    def kept_as_read(self, parents: list[Node]) -> None:
+        """Keep the file's heading sections, the order its nodes sit in under its File node and each of parents' count
+        of children as the file now reads, and the tree with them, once the file was read again in place."""
+        held = self._nodes.file_node(self._file)
+        if held is not None:
+            nodes = sorted((edge.child for edge in self._nodes.edge_index.from_parent(_MOVED_KINDS[1], held) if edge.child.source is not None and edge.child.source.start_line), key=lambda node: node.source.start_line)
+            for at in range(len(nodes) - 2, -1, -1):
+                self._nodes.edge_index.move_before(_MOVED_KINDS[1], nodes[at], nodes[at + 1])
+        self._read_sections_of(self._file)
+        for parent in parents:
+            self._count_children_of(parent)
+        self._nodes.root.tree.rebuild()
+
     def _took(self, parent: Node) -> bool:
         """Keep the file's heading sections and parent's count of children as the file now reads, and the tree with
         them; the addition was taken."""
