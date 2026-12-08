@@ -181,11 +181,8 @@ class SessionGraph:
         return self._made_current(call, None)
 
     def current_of(self, practice_key: str, files: list[Path], call: ToolCall | None = None) -> GraphRebuilt | None:
-        """Make the session's graph hold files, the files of the nodes a view of the practice keyed practice_key shows,
-        as they are now: only those of them changed since the graph was saved are read again, never another file of the
-        practice or of another practice, so the Story UI showing the map's epics and stories checks the map and its thin
-        slice alone, and a node a person expands checks its own files when its view asks for them. The whole graph is
-        read again only when it cannot be trusted, logged as *current* logs it."""
+        """Load the session's graph for the objects of the practice keyed practice_key, checking only files, the files
+        of the nodes asked for, when it is not loaded yet (``GraphReads.current``); a graph already loaded reads none."""
         return self._made_current(call, [practice_key], files)
 
     def warm(self, call: ToolCall | None = None) -> None:

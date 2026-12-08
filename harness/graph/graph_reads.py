@@ -282,6 +282,10 @@ class GraphReads:
         other files stay as the manifest kept them, so the next current naming no practice finds them changed and reads
         them. The whole working copy is still read again when what the graph was read from changed."""
         graph = self._graph
+        if practices is not None and self.holds_whole_read:
+            # Objects loaded through the API from a graph already loaded read no file: every edit changes the nodes and
+            # writes the files from them, and files are read only on load or when a command asks for a refresh.
+            return None
         if self.changing.is_held_elsewhere and self.holds_whole_read:
             report_progress("Reading the graph as last held, while another call changes it")
             return None
@@ -403,7 +407,7 @@ class GraphReads:
                 return False
             manifest = self._graph.manifest
             if manifest is not None:
-                self._graph.manifest = manifest.read_again(files)
+                self._graph.manifest = manifest.read_with_added(files)
             self._changed_unsaved()
             return True
 
@@ -420,7 +424,7 @@ class GraphReads:
             return False
         manifest = self._graph.manifest
         if manifest is not None:
-            self._graph.manifest = manifest.read_again(files)
+            self._graph.manifest = manifest.read_with_added(files)
         self._edited_beside_build.extend(files)
         return True
 
@@ -644,7 +648,7 @@ class GraphReads:
         """The graph's manifest with files hashed now, before a refresh reads them again; none for a graph that keeps
         none."""
         manifest = self._graph.manifest
-        return None if manifest is None else manifest.read_again(files)
+        return None if manifest is None else manifest.read_with_added(files)
 
     def _read_with(self, files: list[Path]) -> list[Path]:
         """The files each chosen practice reads together with files, which a refresh of files then reads again too: a
