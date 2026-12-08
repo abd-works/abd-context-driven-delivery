@@ -104,6 +104,17 @@ NAMED_EXAMPLES = """# Sub-epic: Integrate Practice Content Editor Apps In Chat B
 | not running | not running |
 | running | running :8778 |
 """
+# A scenario that holds only a Given and the But that continues it, as chat fix's red icon scenario did.
+GIVEN_BUT_FILE = f"story_tests/{CHAT_BAR_FOLDER}/given_but_story.test.md"
+GIVEN_BUT = """# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar
+
+## Story: Open Story UI Side Panel From Chat Bar
+
+#### Scenario: Show a failure nobody sent to be fixed as a red icon
+
+*Given* a call failed in this chat
+*But* nobody sent it to be fixed
+"""
 DRAWIO_FILE = ".context/story-map.drawio"
 SESSION_FILE = ".sessions/checkout-flow/session.json"
 # The checkout-flow story map, as the chat bar scenarios name its stories.
@@ -1151,6 +1162,28 @@ with description("a story map edited through its tools") as self:
             with it("should write the step under that scenario and change nothing else"):
                 removed, added = _changed(self.written, self.project.text(SCENARIO_FILE))
                 expect((removed, [line.strip() for line in added])).to(equal(([], ["*Then* the story map file keeps its other lines"])))
+
+        # Seen on main, 2026-12-08 (chat fix): the second step added to a Given + But scenario was written above the
+        # first, the answer left it out, and the steps' paths no longer followed the file.
+        with context("with two steps added one after the other to a scenario of a Given and a But"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(GIVEN_BUT_FILE, GIVEN_BUT)
+                shown = self.project.call("story-map.show", file=GIVEN_BUT_FILE)
+                scenario = self.project.story_at(shown, "Open Story UI Side Panel From Chat Bar")["scenarios"][0]
+                self.project.call("scenario.new_step", **_subject(scenario), step_type="when", text="the chat bar shows its status row")
+                self.answered = self.project.call("scenario.new_step", **_subject(scenario), step_type="then", text="the status row shows the failure icon in red")
+                self.steps = self.project.story_at(self.answered, "Open Story UI Side Panel From Chat Bar")["scenarios"][0]["steps"]
+
+            with it("should write the steps in the order they were added, after the But"):
+                lines = [line.strip() for line in self.project.text(GIVEN_BUT_FILE).splitlines() if line.startswith("*")]
+                expect(lines).to(equal(["*Given* a call failed in this chat", "*But* nobody sent it to be fixed", "*When* the chat bar shows its status row", "*Then* the status row shows the failure icon in red"]))
+
+            with it("should answer every step of the scenario, in the file's order"):
+                expect([step["text"] for step in self.steps]).to(equal(["a call failed in this chat", "the chat bar shows its status row", "the status row shows the failure icon in red"]))
+
+            with it("should give each step its own path"):
+                expect(len({step["read_path"] for step in self.steps})).to(equal(3))
 
         with context("with an And chained onto a step"):
             with before.all:

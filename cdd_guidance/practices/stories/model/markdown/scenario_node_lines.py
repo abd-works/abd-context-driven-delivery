@@ -43,15 +43,16 @@ class ScenarioNodeLines(NodeLines):
         self._replace(start, end, [])
 
     def step_put_after_its_steps(self, step: Step) -> None:
-        """Put in step's line just after its last step line, after its heading when it has none."""
+        """Put in step's line just after its last step line, after its heading when it has none. When that line was the
+        scenario's last, the scenario's lines grow to hold the new one, so a step added next goes after it, not above."""
         start, end = self._span
         held = self.text
         steps = [at for at, line in enumerate(held) if at and STEP_LINE.match(line)]
-        if steps:
-            at = start + steps[-1]
-            self._replace(at + 1, at, [step_line(step)])
-            return
-        self._replace(start + 1, start, ["", step_line(step)])
+        at = start + steps[-1] if steps else start
+        added = [step_line(step)] if steps else ["", step_line(step)]
+        self._replace(at + 1, at, added)
+        if at >= end:
+            self._node.source.end_line = at + len(added)
 
     def step_said(self, at: int, step: Step) -> bool:
         """Write step's line in place of its at-th step line, counting each And and But, keeping the line's indent and
