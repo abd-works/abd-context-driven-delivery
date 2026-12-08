@@ -74,6 +74,11 @@ function chatOnCheckoutFlow(on: TestOn) {
   return { called, edited }
 }
 
+// The bar's own reads after a tool call run without holding the call up, so each test waits for them before it ends.
+async function settled(): Promise<void> {
+  await new Promise(resolve => setTimeout(resolve, WAIT_MS * WAITS))
+}
+
 async function boardRead($: TestEngine, called: { tool: string }[]): Promise<void> {
   await $.turn.complete(FINISHED_TURN)
   for (let tries = 0; tries < WAITS && !called.some(call => call.tool === 'board.overview'); tries += 1) await new Promise(resolve => setTimeout(resolve, WAIT_MS))
@@ -85,6 +90,7 @@ test('an edit of the story map is denied with the session\'s reason', async ($, 
 
   const ran = await $.tool.call({ tool: 'Edit', file_path: STORY_MAP, old_string: 'Order Placement', new_string: 'Place Order' })
 
+  await settled()
   expect(ran.deny).toBe(REFUSAL)
 })
 
@@ -94,6 +100,7 @@ test('a denied edit of the story map never runs', async ($, on) => {
 
   await $.tool.call({ tool: 'Write', file_path: STORY_MAP, content: '# Story Map\n' })
 
+  await settled()
   expect(edited).toEqual([])
 })
 
@@ -103,6 +110,7 @@ test('an edit of a file no practice declares runs', async ($, on) => {
 
   await $.tool.call({ tool: 'Edit', file_path: README, old_string: 'shop', new_string: 'book shop' })
 
+  await settled()
   expect(edited).toEqual([README])
 })
 
@@ -112,5 +120,6 @@ test('a read of the story map asks nothing', async ($, on) => {
 
   await $.tool.call({ tool: 'Read', file_path: STORY_MAP })
 
+  await settled()
   expect(called.filter(call => call.tool === 'session.hand_edit_refusal')).toEqual([])
 })
