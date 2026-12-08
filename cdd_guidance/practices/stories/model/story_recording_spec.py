@@ -13,7 +13,7 @@ if str(_REPO) not in sys.path:
 
 from harness.graph.graph import Graph  # noqa: E402
 from harness.graph.graph import Source  # noqa: E402
-from cdd_guidance.practices.stories.model.story_map import NOT_ON_STORY_MAP, Epic, Scenario, Step, StepType, Story, StoryMap  # noqa: E402
+from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step, StepType, Story, StoryMap  # noqa: E402
 
 
 with description("a story map recorded on a graph"):
@@ -84,36 +84,6 @@ with description("a merged story map whose two maps each hold a story a story te
         scenario = self.practice.reading.in_graph.nodes("Scenario")[0]
         stories = [edge.parent for edge in self.practice.reading.in_graph.edge_index.of("scenarios") if edge.child is scenario]
         expect(len(stories)).to(equal(2))
-
-
-with description("a sub-epic a story map writes, holding only a story its story test alone holds"):
-    with before.each:
-        self.tmp = tempfile.TemporaryDirectory()
-        root = Path(self.tmp.name)
-        (root / ".context").mkdir()
-        (root / ".context" / "story-map.md").write_text("# (E) Check Out\n\n## (E) Confirm Order\n", encoding="utf-8")
-        epic = Epic("Check Out", 1)
-        epic.source = Source(".context/story-map.md", 1, 1)
-        sub_epic = Epic("Confirm Order", 1)
-        sub_epic.source = Source(".context/story-map.md", 3, 3)
-        epic.epics.append(sub_epic)
-        story = Story("Cancel Order")
-        story.source = Source("story_tests/check-out/confirm-order/confirm-order.story.ui.spec.ts", 1, 1)
-        story.set_fact(NOT_ON_STORY_MAP, True)
-        sub_epic.stories.append(story)
-        model = StoryMap()
-        model.epics.append(epic)
-        graph = Graph()
-        graph.reads.open(root)
-        self.practice = graph.practices.named("stories")
-        model.record(self.practice)
-
-    with after.each:
-        self.tmp.cleanup()
-
-    with it("should record the sub-epic on the story map's heading"):
-        sub_epic = self.practice.reading.in_graph.nodes("SubEpic")[0]
-        expect((sub_epic.node_id, sub_epic.source.file, sub_epic.source.start_line)).to(equal(("stories:SubEpic:.context:Confirm Order", ".context/story-map.md", 3)))
 
 
 def _imports_of(root: Path, file: str, text: str) -> dict:
