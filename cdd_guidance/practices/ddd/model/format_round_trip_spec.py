@@ -100,7 +100,7 @@ def _aggregate(aggregate):
 
 def _shape(model):
     return [
-        (item.name, item.owner, item.notes.on_context, item.notes.module_name, item.notes.on_module, [_aggregate(a) for a in item.aggregates])
+        (item.name, item.owner, item.notes, item.module_name, item.module_notes, [_aggregate(a) for a in item.aggregates])
         for item in model.contexts
     ]
 

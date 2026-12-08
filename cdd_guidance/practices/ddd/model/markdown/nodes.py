@@ -110,9 +110,9 @@ class ContextSection:
         if grouped:
             return grouped.group(1)
         if line.startswith(_MODULE):
-            context.notes.module_name = line[len(_MODULE):].strip().strip("`")
+            context.module_name = line[len(_MODULE):].strip().strip("`")
         elif line.startswith(_NOTE):
-            context.notes.keep(line[len(_NOTE):].strip(), group)
+            context.keep_note(line[len(_NOTE):].strip(), group)
         elif line.strip("-"):
             context.description = f"{context.description}\n{line}".strip()
         return group
@@ -139,10 +139,10 @@ class ContextSection:
         written = [f"{_CONTEXT}{context.name} | {context.owner or ''}", ""]
         if context.description:
             written.extend([*context.description.split("\n"), ""])
-        written.extend(_quoted(context.notes.on_context))
-        if context.notes.module_name:
-            written.append(f"{_MODULE} `{context.notes.module_name}`")
-            written.extend(_quoted(context.notes.on_module))
+        written.extend(_quoted(context.notes))
+        if context.module_name:
+            written.append(f"{_MODULE} `{context.module_name}`")
+            written.extend(_quoted(context.module_notes))
             written.append("")
         for nested in context.contexts:
             written.extend(ContextSection(nested).lines())
@@ -155,7 +155,7 @@ class ContextSection:
         return written
 
     def _group_lines(self, group: str) -> list[str]:
-        notes = self._context.notes.of_group(group)
+        notes = self._context.group_notes.get(group, [])
         if not notes:
             return []
         return [f"*{group}*"] + _quoted(notes) + [""]

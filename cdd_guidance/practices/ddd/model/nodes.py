@@ -110,6 +110,17 @@ class Integration:
         return integration
 
     @classmethod
+    def read_arcs(cls, lines: list[str]) -> list["Integration"]:
+        """The arcs the lines write: each `- target` line opens one, and the `key: value` lines under it fill it."""
+        arcs: list[Integration] = []
+        for line in (raw.strip() for raw in lines):
+            if line.startswith("- "):
+                arcs.append(cls.targeting(line[2:]))
+            elif arcs and ":" in line:
+                arcs[-1].read_field(line)
+        return arcs
+
+    @classmethod
     def targeting(cls, text: str) -> "Integration":
         """An arc to the target text names: `→ [Context · Aggregate · Entity](#aggregate) (by Identity)`, the link
         opening the heading of the aggregate it reaches, or the same words unlinked, or one class alone."""
@@ -538,39 +549,6 @@ class ContextFile:
         return next((index for index, line in enumerate(self._lines) if _CONTEXT_ARROW.match(line.strip())), len(self._lines))
 
 
-class ContextNotes:
-    """What a sketch or a document notes on a bounded context above its aggregates: why the context exists and what it
-    must not do, the Clean Engineering module it is built as with the seam and constraint noted on it, and the notes
-    under each heading that groups its aggregates."""
-
-    def __init__(self) -> None:
-        self.on_context: list[str] = []
-        self.module_name = ""
-        self.on_module: list[str] = []
-        # The notes under each heading that groups aggregates, by that heading.
-        self.on_group: dict[str, list[str]] = {}
-
-    def keep(self, text: str, group: str | None) -> None:
-        """A note goes to the group it sits under, else the module, else the context."""
-        if group:
-            self.on_group.setdefault(group, []).append(text)
-        elif self.module_name:
-            self.on_module.append(text)
-        else:
-            self.on_context.append(text)
-
-    def take_from(self, earlier: "ContextNotes") -> None:
-        """Keep the notes and module it has, and take earlier's where it has none."""
-        self.on_context = self.on_context or list(earlier.on_context)
-        self.module_name = self.module_name or earlier.module_name
-        self.on_module = self.on_module or list(earlier.on_module)
-        self.on_group = self.on_group or dict(earlier.on_group)
-
-    def of_group(self, group: str) -> list[str]:
-        """The notes under the heading group; none for a heading with no notes."""
-        return self.on_group.get(group, [])
-
-
 class BoundedContext(DomainNode, Module):
     """A module of aggregates. A nested context is a context whose parent is a context."""
 
@@ -594,7 +572,13 @@ class BoundedContext(DomainNode, Module):
         self.mappings: list[ContextMapping] = []
         # The aggregates the context's own file names as links to their headings in the domain model.
         self.aggregate_links: list[AggregateLink] = []
-        self.notes = ContextNotes()
+        # Why the context exists and what it must not do, as a sketch or a document notes it above its aggregates.
+        self.notes: list[str] = []
+        # The Clean Engineering module the context is built as, with the seam and constraint noted on it.
+        self.module_name = ""
+        self.module_notes: list[str] = []
+        # The notes under each heading that groups aggregates, by that heading.
+        self.group_notes: dict[str, list[str]] = {}
 
     @property
     def label(self) -> str:
@@ -622,7 +606,19 @@ class BoundedContext(DomainNode, Module):
         """Keep the sentence, notes, module, and group notes it has, and take earlier's where it has none, as a context
         read from a drawing takes what the document it is written onto held."""
         self.description = self.description or earlier.description
-        self.notes.take_from(earlier.notes)
+        self.notes = self.notes or list(earlier.notes)
+        self.module_name = self.module_name or earlier.module_name
+        self.module_notes = self.module_notes or list(earlier.module_notes)
+        self.group_notes = self.group_notes or dict(earlier.group_notes)
+
+    def keep_note(self, text: str, group: str | None) -> None:
+        """A note goes to the group it sits under, else the module, else the context."""
+        if group:
+            self.group_notes.setdefault(group, []).append(text)
+        elif self.module_name:
+            self.module_notes.append(text)
+        else:
+            self.notes.append(text)
 
     def append_context(self, context: "BoundedContext") -> None:
         self.contexts.append(context)
@@ -641,7 +637,7 @@ class BoundedContext(DomainNode, Module):
     @property
     def module_path(self) -> str:
         """The context as a module nested in the contexts around it: each enclosing context's label, joined by `/`."""
-        return _PATH.join([*(context.label for context in self.enclosing_contexts[:-1]), self.label])
+        return _PATH.join(context.label for context in self.enclosing_contexts)
 
     @property
     def every_aggregate(self) -> list[Aggregate]:

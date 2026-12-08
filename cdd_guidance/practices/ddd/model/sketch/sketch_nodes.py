@@ -119,7 +119,7 @@ class SketchBoundedContext(BoundedContext):
             if aggregate is not None:
                 aggregate.take_sketch_line(raw)
                 continue
-            self.notes.keep(stripped, group)
+            self.keep_note(stripped, group)
         for item in self.aggregates:
             item.load_sketch()
 
@@ -134,14 +134,14 @@ class SketchBoundedContext(BoundedContext):
         """A holder line: a note, the module the context is built as, or a heading that groups aggregates, which
         is the group in force after it."""
         if stripped.lower().startswith(_SKETCH_NOTE):
-            self.notes.on_context.append(stripped)
+            self.notes.append(stripped)
             return None
         if stripped.rstrip(":").strip().endswith("/"):
-            self.notes.module_name = stripped.rstrip(":").strip().rstrip("/").strip()
-            self.notes.on_module = []
+            self.module_name = stripped.rstrip(":").strip().rstrip("/").strip()
+            self.module_notes = []
             return None
         group = without_marks(stripped.rstrip(":"))
-        self.notes.on_group.setdefault(group, [])
+        self.group_notes.setdefault(group, [])
         return group
 
     def _open_sketch_entity(self, name: str, current: SketchAggregate | None, group: str | None) -> SketchAggregate:
@@ -153,7 +153,7 @@ class SketchBoundedContext(BoundedContext):
             return current
         aggregate_name = name
         if marks:
-            holder = group or self.notes.module_name
+            holder = group or self.module_name
             aggregate_name = holder if holder and holder not in self._used_holders else plain_class_name(name)
             self._used_holders.add(holder)
         aggregate = self.aggregate_type(aggregate_name, len(self.aggregates) + 1)
@@ -200,15 +200,15 @@ class SketchedContext:
 
     def lines(self) -> list[str]:
         context = self._context
-        notes = [note if note.lower().startswith(_SKETCH_NOTE) else f"{_SKETCH_NOTE} {note}" for note in context.notes.on_context]
+        notes = [note if note.lower().startswith(_SKETCH_NOTE) else f"{_SKETCH_NOTE} {note}" for note in context.notes]
         written = [f"{SKETCH_CONTEXT}{context.name} | {context.owner or ''}", ""] + fenced(notes)
-        if context.notes.module_name:
-            written.extend([f"{_SKETCH_HOLDER}{context.notes.module_name}/", ""] + fenced(context.notes.on_module))
+        if context.module_name:
+            written.extend([f"{_SKETCH_HOLDER}{context.module_name}/", ""] + fenced(context.module_notes))
         group: str | None = None
         for aggregate in (SketchedAggregate(item) for item in context.aggregates):
             holder = aggregate.holder
             if holder and holder != group:
-                written.extend([f"{_SKETCH_HOLDER}{holder}", ""] + fenced(context.notes.of_group(holder)))
+                written.extend([f"{_SKETCH_HOLDER}{holder}", ""] + fenced(context.group_notes.get(holder, [])))
                 group = holder
             written.extend(aggregate.lines())
         return written
