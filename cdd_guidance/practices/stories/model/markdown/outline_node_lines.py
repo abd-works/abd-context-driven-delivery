@@ -12,7 +12,7 @@ if TYPE_CHECKING:
     from harness.graph.graph import Node
 
 from cdd_guidance.practices.stories.model.story_map import Epic, StoryNode
-from cdd_guidance.practices.stories.model.markdown.map_reading import _DOCUMENT_SECTION, _OUTLINE_EPIC_PATTERN, _OUTLINE_ESTIMATE_PATTERN, _OUTLINE_STORY_PATTERN
+from cdd_guidance.practices.stories.model.markdown.map_reading import _DOCUMENT_SECTION, _OUTLINE_EPIC_PATTERN, _OUTLINE_ESTIMATE_PATTERN, _OUTLINE_STORY_PATTERN, start_taken_out
 
 
 # A story heading's marks and kind, the actor it points from when it names one, and its name.
@@ -50,11 +50,8 @@ class OutlineNodeLines(NodeLines):
     def taken_out_with_under(self) -> None:
         """Take out its heading, the lines under it and every epic or story under it (``_span_with_under``); the last
         node of the file takes the blank lines above it with it, so the file ends as it did."""
-        lines = self._stripped
         start, end = self._span_with_under
-        while end == len(lines) and start > 1 and not lines[start - 2].strip():
-            start -= 1
-        self._replace(start, end, [])
+        self._replace(start_taken_out(self._stripped, start, end), end, [])
 
     def moved_before(self, other: Node) -> bool:
         """Move its heading, the lines under it and every epic or story under it to just before other's heading, each

@@ -7,7 +7,7 @@ from typing import TYPE_CHECKING
 
 from harness.graph.node_lines import NodeLines
 
-from cdd_guidance.practices.stories.model.markdown.map_reading import described
+from cdd_guidance.practices.stories.model.markdown.map_reading import described, start_taken_out
 from cdd_guidance.practices.stories.model.markdown.thin_slice import _INCREMENT_H3, _STORIES_LABEL, NumberedIncrements
 
 if TYPE_CHECKING:
@@ -44,11 +44,8 @@ class IncrementNodeLines(NodeLines):
     def taken_out(self) -> None:
         """Take out its lines, the last increment of the file taking the blank lines above it with it, so the file ends
         as it did, and number every heading after it again in order (*NumberedIncrements*)."""
-        lines = self._stripped
         start, end = self._span
-        while end == len(lines) and start > 1 and not lines[start - 2].strip():
-            start -= 1
-        self._replace(start, end, [])
+        self._replace(start_taken_out(self._stripped, start, end), end, [])
         self._numbered()
 
     def increment_put_after(self, name: str) -> None:
