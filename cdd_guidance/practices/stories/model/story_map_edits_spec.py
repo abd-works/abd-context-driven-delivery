@@ -78,9 +78,9 @@ with story("Open Story UI Side Panel From Chat Bar"):  # id:st-osuis1
 """
 NAMED_EXAMPLES_FILE = f"story_tests/{CHAT_BAR_FOLDER}/press_story_ui_story.test.md"
 # A scenario whose example rows are named by their example column.
-NAMED_EXAMPLES = """# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar <!-- id:ep-ipcea1 -->
+NAMED_EXAMPLES = """# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar
 
-## Story: Open Story UI Side Panel From Chat Bar <!-- id:st-osuis1 -->
+## Story: Open Story UI Side Panel From Chat Bar
 
 #### Scenario Outline: A press on the Story UI editor readies it by its status
 
@@ -99,35 +99,35 @@ NAMED_EXAMPLES = """# Sub-epic: Integrate Practice Content Editor Apps In Chat B
 DRAWIO_FILE = ".context/story-map.drawio"
 SESSION_FILE = ".sessions/checkout-flow/session.json"
 # The checkout-flow story map, as the chat bar scenarios name its stories, carrying the identities they carry.
-HAND_WRITTEN_MAP = """# (E) Move Work Forward From Chat Bar <!-- id:ep-mwfcb1 -->
-## (E) Integrate Practice Content Editor Apps In Chat Bar <!-- id:ep-ipcea1 -->
-### (S) Person --> Open Story UI Side Panel From Chat Bar <!-- id:st-osuis1 -->
-### (S) Person --> Open Kanban Side Panel From Chat Bar <!-- id:st-oksp01 -->
-### (S) Person --> Trace Story Through Artifacts <!-- id:st-tsta01 -->
+HAND_WRITTEN_MAP = """# (E) Move Work Forward From Chat Bar
+## (E) Integrate Practice Content Editor Apps In Chat Bar
+### (S) Person --> Open Story UI Side Panel From Chat Bar
+### (S) Person --> Open Kanban Side Panel From Chat Bar
+### (S) Person --> Trace Story Through Artifacts
 """
 # The idea file of the checkout-flow session, whose Story: headings link the stories its ticket covers.
 IDEA_FILE = ".sessions/checkout-flow/checkout-flow.md"
 # The checkout-flow story map with identities, a blank line between its headings, which no format writes.
-SPACED_MAP = """# (E) Move Work Forward From Chat Bar <!-- id:ep-mwfcb1 -->
+SPACED_MAP = """# (E) Move Work Forward From Chat Bar
 
-## (E) Integrate Practice Content Editor Apps In Chat Bar <!-- id:ep-ipcea1 -->
+## (E) Integrate Practice Content Editor Apps In Chat Bar
 
-### (S) Person --> Open Story UI Side Panel From Chat Bar <!-- id:st-osuis1 -->
+### (S) Person --> Open Story UI Side Panel From Chat Bar
 
-### (S) Person --> Open Kanban Side Panel From Chat Bar <!-- id:st-oksp01 -->
+### (S) Person --> Open Kanban Side Panel From Chat Bar
 
-### (S) Person --> Trace Story Through Artifacts <!-- id:st-tsta01 -->
+### (S) Person --> Trace Story Through Artifacts
 """
 # The spaced checkout-flow story map with two sub-epics of one name after its first, each with its own identity, as the
 # Story UI adds them.
 TWIN_SUB_EPICS_MAP = SPACED_MAP + """
-## (E) ew <!-- id:ep-ew0001 -->
+## (E) ew
 
-## (E) ew <!-- id:ep-ew0002 -->
+## (E) ew
 """
 # The spaced checkout-flow story map with its last story written twice, each with its own identity.
 TWIN_STORIES_MAP = SPACED_MAP + """
-### (S) Person --> Trace Story Through Artifacts <!-- id:st-tsta02 -->
+### (S) Person --> Trace Story Through Artifacts
 """
 # A thin slice of the checkout-flow story map, laid out as this repository's thin slice is.
 THIN_SLICE = """# Thin slicing
@@ -332,23 +332,17 @@ def _part_named(story_map: dict, name: str) -> dict:
     raise LookupError(name)
 
 
-def _identity_on(text: str, words: str) -> str:
-    """The identity the heading that ends in words carries in text; empty when no heading does or it carries none."""
-    found = [re.search(r"<!-- id:(\S+) -->", line) for line in text.splitlines() if line.startswith("#") and re.sub(r" <!-- id:\S+ -->", "", line).endswith(words)]
-    return found[0].group(1) if found and found[0] else ""
-
-
 # The checkout-flow story map with a second epic, Pay For Orders, after it.
 PAYING_MAP = HAND_WRITTEN_MAP + """# (E) Pay For Orders
 ## (E) Take Payment
 ### (S) Person --> Pay By Card
 """
 # Scout-8 (ab8e96e3bb77): the small orders map kept from the tester's snapshot, with its thin slice and the scenarios
-# file of its Take Orders sub-epic beside it, every part identified.
-ORDERS_MAP = '# Story Map\n\nProduct intro line that no format writes.\n\n# (E) Manage Orders <!-- id:ep-aaaa01 -->\n\nOrders epic description.\n\n## (E) Take Orders <!-- id:ep-aaaa02 -->\n\n### (S) Customer --> Submit Order 1 <!-- id:st-aaaa03 -->\n\nPlace order description.\n\n### (S) Customer --> Withdraw Order <!-- id:st-aaaa04 -->\n\n## (E) Pay For Orders <!-- id:ep-aaaa06 -->\n\n### (S) Customer --> [Pay By Card Now](../docs/pay.md) <!-- id:st-aaaa07 -->\n\n### (S) Customer --> Refund Card Payment <!-- id:st-aaaa08 -->\n'
-ORDERS_THIN_SLICE = '# Thin slicing\n\n## Increments\n\n### Increment 1: Walking Skeleton <!-- id:in-a29f0s -->\n\n**Outcome:** a customer places and pays.\n\n**Stories in this increment:**\n\n- *Pay By Card Now*\n\n### Increment 2: Later <!-- id:in-j1t13o -->\n\n**Stories in this increment:**\n\n- *Withdraw Order*\n\n### Increment 3: Polish <!-- id:in-vwbpnu -->\n\n**Stories in this increment:**\n\n- *Submit Order 1*\n- *Follow Order*\n'
+# file of its Take Orders sub-epic beside it.
+ORDERS_MAP = '# Story Map\n\nProduct intro line that no format writes.\n\n# (E) Manage Orders\n\nOrders epic description.\n\n## (E) Take Orders\n\n### (S) Customer --> Submit Order 1\n\nPlace order description.\n\n### (S) Customer --> Withdraw Order\n\n## (E) Pay For Orders\n\n### (S) Customer --> [Pay By Card Now](../docs/pay.md)\n\n### (S) Customer --> Refund Card Payment\n'
+ORDERS_THIN_SLICE = '# Thin slicing\n\n## Increments\n\n### Increment 1: Walking Skeleton\n\n**Outcome:** a customer places and pays.\n\n**Stories in this increment:**\n\n- *Pay By Card Now*\n\n### Increment 2: Later\n\n**Stories in this increment:**\n\n- *Withdraw Order*\n\n### Increment 3: Polish\n\n**Stories in this increment:**\n\n- *Submit Order 1*\n- *Follow Order*\n'
 ORDERS_SCENARIOS_FILE = "story_tests/manage-orders/take-orders/take_orders_story.test.md"
-ORDERS_SCENARIOS = '# Sub-epic: Take Orders <!-- id:ep-aaaa02 -->\n\nNotes paragraph a person wrote.\n\n## Story: Submit Order 1 <!-- id:st-aaaa03 -->\n\n#### Scenario: A customer submits an order <!-- id:sc-41wnt8 -->\n\n*Given* a cart with two items <!-- id:st-3aqayu -->  \n*When* the customer submits it <!-- id:st-bgd6fl -->  \n*Then* an order is placed <!-- id:st-8vsew1 -->\n\n#### Scenario: An empty cart is refused <!-- id:sc-x89k9h -->\n\n*Given* an empty cart <!-- id:st-ra88q9 -->  \n*When* the customer submits it <!-- id:st-5kyz9i -->  \n*Then* the order is refused <!-- id:st-cmpeyc -->\n\n## Story: Withdraw Order <!-- id:st-aaaa04 -->\n\n#### Scenario: A placed order is withdrawn <!-- id:sc-o49oia -->\n\n*Given* a placed order <!-- id:st-yye4fg -->  \n*When* the customer withdraws it <!-- id:st-t8gtan -->  \n*Then* the order is cancelled <!-- id:st-uusu6y -->\n'
+ORDERS_SCENARIOS = '# Sub-epic: Take Orders\n\nNotes paragraph a person wrote.\n\n## Story: Submit Order 1\n\n#### Scenario: A customer submits an order\n\n*Given* a cart with two items  \n*When* the customer submits it  \n*Then* an order is placed\n\n#### Scenario: An empty cart is refused\n\n*Given* an empty cart  \n*When* the customer submits it  \n*Then* the order is refused\n\n## Story: Withdraw Order\n\n#### Scenario: A placed order is withdrawn\n\n*Given* a placed order  \n*When* the customer withdraws it  \n*Then* the order is cancelled\n'
 _GRAPH_STORY_MAP = GraphStoryMap.story_map
 
 
@@ -358,25 +352,6 @@ def _pay_for_orders_unread(graph_map: GraphStoryMap) -> StoryMap:
     shown = _GRAPH_STORY_MAP(graph_map)
     shown.epics = [epic for epic in shown.epics if epic.name != "Pay For Orders"]
     return shown
-
-
-def _identified(text: str) -> str:
-    """text, a story map with no identity, as the tools write it once they have given its parts identities."""
-    project = StoryMapProject(_laid_out(text))
-    return project.text(MAP_FILE)
-
-
-def _pay_by_card_copied() -> str:
-    """The paying map with identities, its Pay By Card heading copied below itself with its identity mark and called
-    Pay By Card Copy: a person duplicating a story to split it."""
-    text = _identified(PAYING_MAP)
-    heading = re.search(r"^### \(S\) Person --> Pay By Card <!-- id:[^>]+ -->$", text, re.MULTILINE).group(0)
-    return text.replace(heading, heading + "\n" + heading.replace("Pay By Card", "Pay By Card Copy"))
-
-
-def _identity_of(text: str, name: str) -> str:
-    """The identity mark on the story heading of text called name."""
-    return re.search(rf"^### \(S\) Person --> {re.escape(name)} <!-- id:([^ >]+) -->$", text, re.MULTILINE).group(1)
 
 
 def _changed_lines(before: str, after: str) -> int:
@@ -453,79 +428,10 @@ with description("a story map edited through its tools") as self:
         with it("should take edits"):
             expect(self.shown["refusal"]).to(equal(""))
 
-    # Card 5fc0a8decc59: showing a map only reads it; its parts' identities are written by the first edit saved.
-    with context("opened on a story map whose parts carry no identity"):
-        with before.all:
-            self.unmarked = StoryMapProject()
-            self.written = self.unmarked.text(MAP_FILE)
-            self.first = self.unmarked.call("story-map.show", file=MAP_FILE)
-            self.second = self.unmarked.call("story-map.show", file=MAP_FILE)
 
-        with it("should write nothing to story-map.md"):
-            expect(self.unmarked.text(MAP_FILE)).to(equal(self.written))
 
-        with it("should show every epic and story with an identity"):
-            parts = [part for epic in self.first["epics"] for part in [epic, *epic["epics"], *(story for sub in epic["epics"] for story in sub["stories"])]]
-            expect([part["name"] for part in parts if not part["identity"]]).to(equal([]))
 
-        with it("should show each part with the identity it was shown with before"):
-            expect(self.second["epics"][0]["identity"]).to(equal(self.first["epics"][0]["identity"]))
 
-    with context("edited after it was shown with no identity on its parts"):
-        with before.all:
-            self.marked_by_edit = StoryMapProject()
-            self.marked_by_edit.call("story.rename", **self.marked_by_edit.named("Open Kanban Side Panel From Chat Bar"), name="Open Board Side Panel From Chat Bar")
-            self.headings = [line for line in self.marked_by_edit.text(MAP_FILE).splitlines() if line.startswith("#") and "(" in line]
-
-        with it("should save the edit"):
-            expect(self.marked_by_edit.text(MAP_FILE)).to(contain("Open Board Side Panel From Chat Bar"))
-
-        with it("should write the identity each part was shown with on every epic and story heading"):
-            expect([heading for heading in self.headings if "<!-- id:" not in heading]).to(equal([]))
-
-    # Card 9661029b0912: a map is given identities once, the migration every format's identity starts from.
-    with context("that is given identities"):
-        with before.all:
-            self.identified = StoryMapProject()
-            self.headings = [line for line in self.identified.text(MAP_FILE).splitlines() if line.startswith("#") and "(" in line]
-
-        with it("should write an identity on every epic and story heading of story-map.md"):
-            expect([heading for heading in self.headings if "<!-- id:" not in heading]).to(equal([]))
-
-        with it("should give each heading an identity of its own"):
-            identities = {heading.rsplit("<!-- id:", 1)[-1] for heading in self.headings}
-            expect(len(identities)).to(equal(len(self.headings) or 1))
-
-    # Card 222191704cd1: a scenario file is given identities once too, every scenario heading and step line marked.
-    with context("whose scenario file is given identities"):
-        with before.all:
-            self.project, self.written, _, _ = _scenario_project()
-            self.lines = self.project.text(SCENARIO_FILE).splitlines()
-
-        with it("should write an identity on every scenario heading"):
-            expect([line for line in self.lines if line.startswith("### Scenario") and "<!-- id:" not in line]).to(equal([]))
-
-        with it("should write an identity on every step line"):
-            steps = [line for line in self.lines if line.lstrip().startswith(("*Given*", "*When*", "*Then*", "*And*", "*But*"))]
-            expect([line for line in steps if "<!-- id:" not in line]).to(equal([]))
-
-        with it("should change no line but by its identity mark"):
-            unmarked = [re.sub(r" <!-- id:[0-9a-z]{2}-[0-9a-z]{6} -->", "", line) for line in self.lines]
-            expect(_changed(self.written, "\n".join(unmarked))).to(equal(([], [])))
-
-        with it("should write no empty file beside it"):
-            folder = (self.project.root / SCENARIO_FILE).parent
-            expect([path.name for path in folder.iterdir() if path.is_file() and path.stat().st_size == 0]).to(equal([]))
-
-    with context("whose scenario file is given identities after its story map"):
-        with before.all:
-            self.project, _, _, _ = _scenario_project()
-
-        with it("should write the sub-epic's heading with the identity the story map gave it"):
-            expect(_identity_on(self.project.text(SCENARIO_FILE), "Sub-epic: Integrate Practice Content Editor Apps In Chat Bar")).to(equal(_identity_on(self.project.text(MAP_FILE), "(E) Integrate Practice Content Editor Apps In Chat Bar")))
-
-        with it("should write a story's heading with the identity the story map gave it"):
-            expect(_identity_on(self.project.text(SCENARIO_FILE), "Story: Trace Story Through Artifacts")).to(equal(_identity_on(self.project.text(MAP_FILE), "Person --> Trace Story Through Artifacts")))
 
     # (S) Person --> Refactor Story UI App To Web Domain Access: an edit is saved and rendered to the chosen formats.
     with context("whose story-map fidelity has markdown and drawio chosen"):
@@ -584,9 +490,9 @@ with description("a story map edited through its tools") as self:
             with it("should add an epic after the map's epics"):
                 expect([epic["name"] for epic in self.story_map["epics"]]).to(equal(["Move Work Forward From Chat Bar", "Deploy Story UI App"]))
 
-            with it("should name each node by its file and the identity it carries"):
+            with it("should name each node by its file and its path"):
                 sub_epic = self.story_map["epics"][0]["epics"][0]
-                expect((sub_epic["file"], sub_epic["identity"])).to(equal((MAP_FILE, _identity_on(self.project.text(MAP_FILE), "(E) Integrate Practice Content Editor Apps In Chat Bar"))))
+                expect((sub_epic["file"], sub_epic["read_path"])).to(equal((MAP_FILE, "move-work-forward-from-chat-bar/integrate-practice-content-editor-apps-in-chat-bar")))
 
         with context("that moves a story"):
             with before.all:
@@ -666,11 +572,11 @@ with description("a story map edited through its tools") as self:
                 headings = [line for line in self.project.text(MAP_FILE).splitlines() if line.startswith("#") and ("(E)" in line or "(S)" in line)]
                 expect(headings).to(equal([
                     "# (E) Deploy Story UI App",
-                    f"## (E) Move Work Forward From Chat Bar <!-- id:{_identity_on(self.was, 'Move Work Forward From Chat Bar')} -->",
-                    f"### (E) Integrate Practice Content Editor Apps In Chat Bar <!-- id:{_identity_on(self.was, 'Integrate Practice Content Editor Apps In Chat Bar')} -->",
-                    f"#### (S) Person --> Open Story UI Side Panel From Chat Bar <!-- id:{_identity_on(self.was, 'Open Story UI Side Panel From Chat Bar')} -->",
-                    f"#### (S) Person --> Open Kanban Side Panel From Chat Bar <!-- id:{_identity_on(self.was, 'Open Kanban Side Panel From Chat Bar')} -->",
-                    f"#### (S) Person --> Trace Story Through Artifacts <!-- id:{_identity_on(self.was, 'Trace Story Through Artifacts')} -->",
+                    f"## (E) Move Work Forward From Chat Bar",
+                    f"### (E) Integrate Practice Content Editor Apps In Chat Bar",
+                    f"#### (S) Person --> Open Story UI Side Panel From Chat Bar",
+                    f"#### (S) Person --> Open Kanban Side Panel From Chat Bar",
+                    f"#### (S) Person --> Trace Story Through Artifacts",
                 ]))
 
             with it("should keep the lines below the map's epics after them"):
@@ -1126,7 +1032,7 @@ with description("a story map edited through its tools") as self:
     with context("opened in a session whose ticket links its stories"):
         with before.all:
             self.project = StoryMapProject(SPACED_MAP)
-            self.project.write(IDEA_FILE, "# Checkout flow\n\n## Story: Open Kanban Side Panel From Chat Bar <!-- id:st-oksp01 -->\n\n## Story: Open Story UI Side Panel From Chat Bar <!-- id:st-osuis1 -->\n")
+            self.project.write(IDEA_FILE, "# Checkout flow\n\n## Story: Open Kanban Side Panel From Chat Bar\n\n## Story: Open Story UI Side Panel From Chat Bar\n")
             self.shown = self.project.call("story-map.open_in_session")
 
         with it("should scope the map to the stories the session links and the epics above them, in map order"):
@@ -1140,7 +1046,7 @@ with description("a story map edited through its tools") as self:
     with context("opened in a session whose ticket links a story renamed on the map since"):
         with before.all:
             project = StoryMapProject(SPACED_MAP.replace("Open Story UI Side Panel From Chat Bar", "Open Story UI Beside The Chat"))
-            project.write(IDEA_FILE, "# Checkout flow\n\n## Story: Open Story UI Side Panel From Chat Bar <!-- id:st-osuis1 -->\n")
+            project.write(IDEA_FILE, "# Checkout flow\n\n## Story: Open Story UI Side Panel From Chat Bar\n")
             self.shown = project.call("story-map.open_in_session")
 
         with it("should scope the map to that story under its new name"):
@@ -1156,7 +1062,7 @@ with description("a story map edited through its tools") as self:
             expect(self.shown["scope"]).to(equal([_in_map(_WORK_FORWARD), _in_map(_EDITOR_APPS), _in_map(f"{_EDITOR_APPS}/open-kanban-side-panel-from-chat-bar")]))
 
         with it("should link the heading to that story by writing its identity on it"):
-            expect(self.project.text(IDEA_FILE)).to(contain("## Story: Open Kanban Side Panel From Chat Bar <!-- id:st-oksp01 -->\n"))
+            expect(self.project.text(IDEA_FILE)).to(contain("## Story: Open Kanban Side Panel From Chat Bar\n"))
 
     with context("opened in a session that names no story"):
         with before.all:
@@ -1208,7 +1114,7 @@ with description("a story map edited through its tools") as self:
 
     with context("holding an epic the knowledge graph did not read, edited"):
         with before.all:
-            self.project = StoryMapProject(_identified(PAYING_MAP))
+            self.project = StoryMapProject(_laid_out(PAYING_MAP))
             self.written = self.project.text(MAP_FILE)
             with patch.object(GraphStoryMap, "story_map", _pay_for_orders_unread):
                 trace = self.project.named("Trace Story Through Artifacts")
@@ -1230,73 +1136,8 @@ with description("a story map edited through its tools") as self:
             self.written = self.project.copy(CHAT_BAR_SCENARIOS, SCENARIO_FILE)
             self.project.call("story-map.show", file=SCENARIO_FILE)
 
-        with it("should change no line of the file but by its identity marks, every example row kept"):
+        with it("should change no line of the file, every example row kept"):
             expect(_changed(self.written, self.project.text(SCENARIO_FILE))).to(equal(([], [])))
-
-    # Scout-5 (card f2d7165f7677): the knowledge graph names a story by its file and its name, so two stories of one
-    # name on one map would be read as one, the second shown with the first's identity and no longer editable.
-    with context("holding a story heading copied with its identity mark, shown"):
-        with before.all:
-            self.project = StoryMapProject(_pay_by_card_copied())
-            self.written = self.project.text(MAP_FILE)
-            self.original = _identity_of(self.written, "Pay By Card")
-            self.shown = self.project.call("story-map.show", file=MAP_FILE)
-
-        with it("should write nothing to the file"):
-            expect(self.project.text(MAP_FILE)).to(equal(self.written))
-
-        with it("should show the original story with its identity"):
-            expect(_part_named(self.shown, "Pay By Card")["identity"]).to(equal(self.original))
-
-        with it("should show the copy with an identity of its own"):
-            expect(_part_named(self.shown, "Pay By Card Copy")["identity"]).not_to(equal(self.original))
-
-    with context("holding a story heading copied with its identity mark, the copy renamed by its own identity"):
-        with before.all:
-            self.project = StoryMapProject(_pay_by_card_copied())
-            self.original = _identity_of(self.project.text(MAP_FILE), "Pay By Card")
-            self.project.call("story.rename", **self.project.named("Pay By Card Copy"), name="Pay By Phone")
-            self.written = self.project.text(MAP_FILE)
-
-        with it("should write the copy with its new name"):
-            expect(self.written).to(contain("### (S) Person --> Pay By Phone <!-- id:"))
-
-        with it("should leave the story above with its identity"):
-            expect(_identity_of(self.written, "Pay By Card")).to(equal(self.original))
-
-    with context("holding a story heading copied with its identity mark, given identities"):
-        with before.all:
-            self.project = StoryMapProject(_pay_by_card_copied())
-            self.original = _identity_of(self.project.text(MAP_FILE), "Pay By Card")
-            self.written = self.project.text(MAP_FILE)
-
-        with it("should give the copy an identity of its own"):
-            expect(_identity_of(self.written, "Pay By Card Copy")).not_to(equal(self.original))
-
-    with context("holding a story heading copied with its identity mark, the story above renamed by its path"):
-        with before.all:
-            self.project = StoryMapProject(_pay_by_card_copied())
-            self.was = self.project.text(MAP_FILE)
-            self.project.call("story.rename", **self.project.named("Pay By Card"), name="Pay By Phone")
-            self.written = self.project.text(MAP_FILE)
-
-        with it("should rename the story above"):
-            heading = next(line for line in _unmarked(self.was).splitlines() if line.startswith("#") and line.endswith("Pay By Card"))
-            expect(_changed(self.was, self.written)).to(equal(([heading], [heading.replace("Pay By Card", "Pay By Phone")])))
-
-        with it("should leave the copy as it was written"):
-            expect([line for line in self.written.splitlines() if "Pay By Card Copy" in line]).to(equal([line for line in self.was.splitlines() if "Pay By Card Copy" in line]))
-
-    # Card 4e8b08c5fa71 (Sparky): two sub-epics of one name added from the Story UI under one epic, as two "ew" were
-    # under Customize Board. The graph knows each by its identity mark, so both are read and an edit saves both.
-    with context("holding two sibling sub-epics of one name, each with its own identity, shown"):
-        with before.all:
-            self.project = StoryMapProject(TWIN_SUB_EPICS_MAP)
-            self.shown = self.project.call("story-map.show", file=MAP_FILE)
-
-        with it("should show both sub-epics, each with its own identity"):
-            twins = [sub["identity"] for sub in self.shown["epics"][0]["epics"] if sub["name"] == "ew"]
-            expect(twins).to(equal(["ep-ew0001", "ep-ew0002"]))
 
     with context("holding two sibling sub-epics of one name, a story beside them renamed"):
         with before.all:
@@ -1309,40 +1150,29 @@ with description("a story map edited through its tools") as self:
             expect(self.refused).to(equal(None))
 
         with it("should keep both sub-epics in the file"):
-            expect(_lines_starting(self.written, "## (E) ew <!-- id:ep-ew")).to(equal(2))
+            expect(_lines_starting(self.written, "## (E) ew")).to(equal(2))
 
-    with context("holding two sibling stories of one name, each with its own identity, shown"):
-        with before.all:
-            self.project = StoryMapProject(TWIN_STORIES_MAP)
-            self.shown = self.project.call("story-map.show", file=MAP_FILE)
-
-        with it("should show both stories, each with its own identity"):
-            twins = [story["identity"] for story in self.shown["epics"][0]["epics"][0]["stories"] if story["name"] == "Trace Story Through Artifacts"]
-            expect(twins).to(equal(["st-tsta01", "st-tsta02"]))
 
     # Exploratory testing, quill-03: a person gave a story, by hand, the name of a story under another sub-epic; the
     # graph read the two as one, so show answered both with the first's identity and refused the edit. Card
-    # 4e8b08c5fa71 makes two stories of one name that carry different identity marks two nodes, so show answers both
-    # with their own identities and the edit is saved.
+    # 4e8b08c5fa71 makes two stories of one name under two sub-epics two nodes, at two paths, so show answers both
+    # with their own paths and the edit is saved.
     with context("holding two stories a person gave one name by hand, under two sub-epics"):
         with before.all:
-            self.project = StoryMapProject(ORDERS_MAP.replace("Refund Card Payment <!-- id:st-aaaa08", "Submit Order 1 <!-- id:st-aaaa08"))
+            self.project = StoryMapProject(ORDERS_MAP.replace("Refund Card Payment", "Submit Order 1"))
             self.shown = self.project.call("story-map.show", file=MAP_FILE)
             self.editing = _failure(lambda: self.project.call("story.edit_description", **self.project.named("Submit Order 1"), description="Desc for submit."))
 
         with it("should say on show that an edit is saved"):
             expect(self.shown["refusal"]).to(equal(""))
 
-        with it("should show both stories, each with its own identity"):
-            twins = [story["identity"] for sub in self.shown["epics"][0]["epics"] for story in sub["stories"] if story["name"] == "Submit Order 1"]
-            expect(twins).to(equal(["st-aaaa03", "st-aaaa08"]))
 
         with it("should save the edit"):
             _again(self.editing)
-            expect(self.project.text(MAP_FILE)).to(contain("Submit Order 1 <!-- id:st-aaaa03 -->\n\nDesc for submit."))
+            expect(self.project.text(MAP_FILE)).to(contain("Submit Order 1\n\nDesc for submit."))
 
         with it("should keep both stories in the file"):
-            expect(_lines_starting(self.project.text(MAP_FILE), "### (S) Customer --> Submit Order 1 <!-- id:st-aaaa0")).to(equal(2))
+            expect(_lines_starting(self.project.text(MAP_FILE), "### (S) Customer --> Submit Order 1")).to(equal(2))
 
     # Card e605f0e0bcc3: an edit changes the knowledge graph's nodes, and the save writes every file holding a changed
     # node. Scout-6 (94024ddb31e4): a story's name across the story map and its scenarios file.
@@ -1353,7 +1183,7 @@ with description("a story map edited through its tools") as self:
             self.project.call("story.rename", **self.project.named("Trace Story Through Artifacts"), name="Follow Story Through Artifacts")
 
         with it("should rename the story's heading in its scenarios file, at the level it was written"):
-            expect(_lines_starting(self.project.text(SCENARIO_FILE), "## Story: Follow Story Through Artifacts <!-- id:")).to(equal(1))
+            expect(_lines_starting(self.project.text(SCENARIO_FILE), "## Story: Follow Story Through Artifacts")).to(equal(1))
 
         with it("should leave the scenarios file's other lines as they were"):
             expect(_changed_lines(self.scenarios, self.project.text(SCENARIO_FILE))).to(equal(1))
@@ -1377,10 +1207,10 @@ with description("a story map edited through its tools") as self:
             self.project.call("story.rename", **self.project.named("Trace Story Through Artifacts", SCENARIO_FILE), name="Follow Story Through Artifacts")
 
         with it("should rename the story's heading in its scenarios file"):
-            expect(_lines_starting(self.project.text(SCENARIO_FILE), "## Story: Follow Story Through Artifacts <!-- id:")).to(equal(1))
+            expect(_lines_starting(self.project.text(SCENARIO_FILE), "## Story: Follow Story Through Artifacts")).to(equal(1))
 
         with it("should rename the story on the story map"):
-            expect(self.project.text(MAP_FILE)).to(contain("--> Follow Story Through Artifacts <!-- id:"))
+            expect(self.project.text(MAP_FILE)).to(contain("--> Follow Story Through Artifacts\n"))
 
     with context("whose sub-epic is renamed on the map, its scenarios file beside it"):
         with before.all:
@@ -1389,7 +1219,7 @@ with description("a story map edited through its tools") as self:
 
         with it("should rename the sub-epic's heading in its scenarios file, moved to the folder and name of its new path"):
             moved = SCENARIO_FILE.replace("integrate-practice-content-editor-apps-in-chat-bar", "integrate-editor-apps-in-chat-bar").replace("integrate_practice_content_editor_apps_in_chat_bar", "integrate_editor_apps_in_chat_bar")
-            expect(_lines_starting(self.project.text(moved), "# Sub-epic: Integrate Editor Apps In Chat Bar <!-- id:")).to(equal(1))
+            expect(_lines_starting(self.project.text(moved), "# Sub-epic: Integrate Editor Apps In Chat Bar")).to(equal(1))
 
     # Scout-7 (1a4fb9bcfb5d): a story removed from the map leaves the increment that delivered it.
     with context("whose story is removed while an increment delivers it"):
@@ -1501,7 +1331,7 @@ with description("a story map edited through its tools") as self:
             with before.all:
                 self.project = _snapshot_project()
                 self.project.call("story-map.show", file=MAP_FILE)
-                self.restored = "## (E) Archive Finished Boards <!-- id:ep-afb001 -->\n\n### (S) Person --> Archive A Finished Board <!-- id:st-aafb01 -->\n\n### (S) Person --> Restore A Finished Board <!-- id:st-rafb01 -->\n\n"
+                self.restored = "## (E) Archive Finished Boards\n\n### (S) Person --> Archive A Finished Board\n\n### (S) Person --> Restore A Finished Board\n\n"
                 self.project.write(MAP_FILE, self.project.written.replace("## (E) Register Guidance And Actions", self.restored + "## (E) Register Guidance And Actions", 1))
                 with patch.object(GraphReads, "current", return_value=None):
                     self.adding = _failure(lambda: setattr(self, "shown", self.project.call("story-map.new_epic", file=MAP_FILE, name="Retire Old Boards")))
@@ -1629,8 +1459,6 @@ with description("a story map edited through its tools") as self:
                 removed, added = _changed(self.project.written, self.project.text(MAP_FILE))
                 expect(([re.sub(r" <!-- id:\S+ -->", "", line) for line in removed], [re.sub(r" <!-- id:\S+ -->", "", line) for line in added])).to(equal((["#### (S) Person --> Open Story UI Side Panel From Chat Bar"], ["#### (S) Person --> Open Story UI Beside The Chat"])))
 
-            with it("should keep the story's identity on its heading"):
-                expect(_identity_on(self.project.text(MAP_FILE), "Open Story UI Beside The Chat")).to(equal(_identity_on(self.project.written, "Open Story UI Side Panel From Chat Bar")))
 
             with it("should change only the story's line in the thin slice"):
                 expect(_changed(self.project.sliced, self.project.text(THIN_SLICE_FILE))).to(equal((["- *Open Story UI Side Panel From Chat Bar*"], ["- *Open Story UI Beside The Chat*"])))
@@ -1640,7 +1468,7 @@ with description("a story map edited through its tools") as self:
                 expect(([re.sub(r" <!-- id:\S+ -->", "", line) for line in removed], [re.sub(r" <!-- id:\S+ -->", "", line) for line in added])).to(equal((["## Story: Open Story UI Side Panel From Chat Bar"], ["## Story: Open Story UI Beside The Chat"])))
 
             with it("should answer the map with the story renamed"):
-                expect(self.project.story_at(self.shown, "Open Story UI Beside The Chat")["identity"]).to(equal(_identity_on(self.project.written, "Open Story UI Side Panel From Chat Bar")))
+                expect(self.project.story_at(self.shown, "Open Story UI Beside The Chat")["read_path"].rsplit("/", 1)[-1]).to(equal("open-story-ui-beside-the-chat"))
 
         with context("with a sub-epic renamed, its scenarios file beside it"):
             with before.all:
@@ -1669,7 +1497,7 @@ with description("a story map edited through its tools") as self:
                 expect(([re.sub(r" <!-- id:\S+ -->", "", line) for line in removed], [re.sub(r" <!-- id:\S+ -->", "", line) for line in added])).to(equal((["# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar"], ["# Sub-epic: Open Editor Apps In Chat Bar"])))
 
             with it("should answer the map with the sub-epic renamed"):
-                expect(_part_named(self.shown, "Open Editor Apps In Chat Bar")["identity"]).to(equal(_identity_on(self.project.written, "Integrate Practice Content Editor Apps In Chat Bar")))
+                expect(_part_named(self.shown, "Open Editor Apps In Chat Bar")["read_path"].rsplit("/", 1)[-1]).to(equal("open-editor-apps-in-chat-bar"))
 
         with context("with an epic renamed"):
             with before.all:
@@ -1688,7 +1516,7 @@ with description("a story map edited through its tools") as self:
                 expect(([re.sub(r" <!-- id:\S+ -->", "", line) for line in removed], [re.sub(r" <!-- id:\S+ -->", "", line) for line in added])).to(equal((["# (E) Move Work Forward From Chat Bar"], ["# (E) Advance Work From Chat Bar"])))
 
             with it("should answer the map with the epic renamed"):
-                expect(_part_named(self.shown, "Advance Work From Chat Bar")["identity"]).to(equal(_identity_on(self.project.written, "Move Work Forward From Chat Bar")))
+                expect(_part_named(self.shown, "Advance Work From Chat Bar")["read_path"]).to(equal("advance-work-from-chat-bar"))
 
         # A description edit writes only the lines under the node's heading, and the graph takes it, moving the lines of
         # every node below, so the next edit is written at the right lines.
@@ -1891,12 +1719,12 @@ with description("a story map edited through its tools") as self:
     # Scout-9 (ee30a80e12d4): a renamed story whose heading is a link keeps the link.
     with context("whose story heading is a link, renamed"):
         with before.all:
-            self.project = StoryMapProject(_identified(HAND_WRITTEN_MAP).replace("--> Trace Story Through Artifacts <!--", "--> [Trace Story Through Artifacts](../docs/trace.md) <!--"))
+            self.project = StoryMapProject(_laid_out(HAND_WRITTEN_MAP).replace("--> Trace Story Through Artifacts\n", "--> [Trace Story Through Artifacts](../docs/trace.md)\n"))
             self.project.write("docs/trace.md", "# Trace\n")
             self.project.call("story.rename", **self.project.named("Trace Story Through Artifacts"), name="Follow Story Through Artifacts")
 
         with it("should rename the story inside its link"):
-            expect(self.project.text(MAP_FILE)).to(contain("--> [Follow Story Through Artifacts](../docs/trace.md) <!-- id:"))
+            expect(self.project.text(MAP_FILE)).to(contain("--> [Follow Story Through Artifacts](../docs/trace.md)\n"))
 
     # Scout-2 (da5f776ccd61): a rename made in the drawing alone is never drawn over by a save from the markdown.
     with context("whose drawing renamed a story by hand, saved from its markdown"):
@@ -1935,7 +1763,7 @@ with description("a story map edited through its tools") as self:
 
     with context("whose story is renamed to the name of another story on the map"):
         with before.all:
-            self.project = StoryMapProject(_identified(PAYING_MAP))
+            self.project = StoryMapProject(_laid_out(PAYING_MAP))
             self.written = self.project.text(MAP_FILE)
             card = self.project.named("Pay By Card")
             self.renaming = _failure(lambda: self.project.call("story.rename", **card, name="Trace Story Through Artifacts"))
@@ -1948,7 +1776,7 @@ with description("a story map edited through its tools") as self:
 
     with context("given a new story named as another story on the map"):
         with before.all:
-            self.project = StoryMapProject(_identified(PAYING_MAP))
+            self.project = StoryMapProject(_laid_out(PAYING_MAP))
             payment = self.project.named("Take Payment")
             self.adding = _failure(lambda: self.project.call("epic.new_story", **payment, name="Trace Story Through Artifacts"))
 

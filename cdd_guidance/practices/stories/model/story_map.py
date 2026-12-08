@@ -1707,29 +1707,29 @@ class StoryMap(StoryNode, FormatAdapter):  # id:cl-b3746t
         return found
 
     def refuse_same_named_stories(self, operation: str) -> None:
-        """Refuse operation with StoryMapEditRefused when two stories of this map carry one name: the knowledge graph
-        names a story by its file and its name, so it reads the two as one node."""
+        """Refuse operation with StoryMapEditRefused when two stories under one epic of this map carry one name: they
+        are at one path, which the knowledge graph names a story by, so it reads the two as one node."""
         for held, copy in self.same_named_stories[:1]:
             raise StoryMapEditRefused(self, operation, self._called_alike(held, copy))
 
     @property
     def same_named_stories(self) -> List[tuple]:
-        """Each two stories of this map a person gave one name, as (above, below): the knowledge graph names a story by
-        its file and its name, so it reads them as one node, shown in both places, and the second is not reachable
-        until one is renamed in the file."""
-        first: Dict[str, Story] = {}
+        """Each two stories under one epic of this map a person gave one name, as (above, below): they are at one path,
+        which the knowledge graph names a story by, so it reads them as one node, shown in both places, and the second
+        is not reachable until one is renamed in the file. Two stories of one name under two epics are at two paths."""
+        first: Dict[tuple, Story] = {}
         pairs: List[tuple] = []
         for part in self.written_parts:
             if isinstance(part, Story):
-                held = first.setdefault(part.name, part)
+                held = first.setdefault((id(part.parent), part.name), part)
                 if held is not part:
                     pairs.append((held, part))
         return pairs
 
     def _called_alike(self, held: "Story", copy: "Story") -> str:
-        """Why two stories called alike stop an edit, naming their name and the epics they sit under."""
-        return (f"two stories of {self.file} are called {held.name}, under {held.parent.name} and {copy.parent.name}: the knowledge graph "
-                f"names a story by its file and its name, so it reads them as one; rename one of them in the file")
+        """Why two stories called alike under one epic stop an edit, naming their name and the epic they sit under."""
+        return (f"two stories of {self.file} under {held.parent.name} are called {held.name}: they are at one path, which the "
+                f"knowledge graph names a story by, so it reads them as one; rename one of them in the file")
 
     def refuse_story_named(self, name: str, node: StoryNode, operation: str) -> None:
         """Refuse operation on node with StoryMapEditRefused when a story of this map other than node is called name:
