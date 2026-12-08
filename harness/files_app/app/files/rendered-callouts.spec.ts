@@ -1,6 +1,6 @@
-// Open Linked Sections In Place, on a rendered page, as story_tests/review-generated-work-in-file-viewer/
-// review-files-in-files-app/review_files_in_files_app_story.test.md writes it (View File In Source View, the rendered
-// view's callouts and links). The session answers each file's callouts; the page draws them and opens them in place.
+// Open Linked Sections In Place, on a rendered page, as story_tests/read-files-in-content-viewer/
+// open-links-in-place-in-content-viewer/open_links_in_place_in_content_viewer_story.test.md writes it (Follow Links And
+// Callouts In A File, the rendered view's callouts and links). The session answers each file's callouts; the page draws them and opens them in place.
 import { describe, expect, it } from 'vitest'
 
 import { linkCalloutAt, type SourceCallout } from '@source-view/source-callouts'

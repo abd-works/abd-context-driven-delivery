@@ -66,7 +66,7 @@ _SAMPLE = _Project({".": "harness/graph/_examples/input"}, ("lern_domain_driven"
 # and its model documents, the story map, and the information architecture drawn in draw.io; the graph's app, samples,
 # fixtures, and decision records are left out.
 _SLICE = _Project({
-    "story_tests/review-generated-work-in-file-viewer": "story_tests/review-generated-work-in-file-viewer",
+    "story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session": "story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session",
     "harness/graph": "harness/graph",
     ".context/story-map.md": ".context/story-map.md",
     "harness/.context/information-architecture.drawio": "harness/.context/information-architecture.drawio",
@@ -142,7 +142,7 @@ _CHANGE_MODEL_HEADING_CODE_LINKS_TO = _Edit(_SLICE, "change a class heading code
 _RENAME_PYTHON_OPERATION_STEPS_INVOKE = _Edit(_SLICE, "rename an operation a story's steps invoke", "harness/graph/graph_reads.py",
                                               "    def load(self, force: bool, apart: bool)", "    def load_all(self, force: bool, apart: bool)")
 _CHANGE_SLICE_SCENARIO_FILE = _Edit(_SLICE, "change a story's scenario file",
-                                    "story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md",
+                                    "story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md",
                                     "*Then* the file bar lists *order.py* alone", "*Then* the file bar lists *order.py* and nothing else")
 _CHANGE_STORY_MAP = _Edit(_SLICE, "change an epic's description in the story map", ".context/story-map.md",
                           "None of it is built yet:", "Nothing of it is built yet:")

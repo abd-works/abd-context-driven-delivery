@@ -1,5 +1,5 @@
 """What the lines of a source open in place, as the story Open Calls Across Files In Files App asks
-(story_tests/review-generated-work-in-file-viewer/explore-graph-in-files-app/): each member a node written on them calls
+(story_tests/read-files-in-content-viewer/open-links-in-place-in-content-viewer/): each member a node written on them calls
 and each class it reaches, on the line of its file the graph's invokes and dependsOn edges keep (``named_on``)."""
 
 from types import SimpleNamespace

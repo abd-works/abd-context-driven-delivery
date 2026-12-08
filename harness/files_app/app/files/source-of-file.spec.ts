@@ -61,8 +61,8 @@ describe('Calls A Code File Opens', () => {
   })
 })
 
-// A Code File Opens With Its Classes Open And Their Members Folded, as story_tests/review-generated-work-in-file-viewer/
-// open-graph-nodes-in-files-app/open_graph_nodes_in_files_app_story.test.md writes it. The session answers the folds the
+// A Code File Opens With Its Classes Open And Their Members Folded, as story_tests/read-files-in-content-viewer/
+// fold-and-mark-code-in-source-view/fold_and_mark_code_in_source_view_story.test.md writes it. The session answers the folds the
 // graph reads in the file, each class whole and each operation or property a block (space/session/files/session_file.py
 // SessionFile.folds); the page closes the blocks that sit in a class as the file opens with no node selected.
 const fold = (kind: 'class' | 'block' | 'section', name: string, start_line: number, end_line: number) => ({ kind, name, range: { path: 'space/kanban/ticket.py', start_line, end_line, content: '', anchor: '' } })

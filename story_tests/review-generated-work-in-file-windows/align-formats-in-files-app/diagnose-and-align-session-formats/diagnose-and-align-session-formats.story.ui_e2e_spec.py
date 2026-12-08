@@ -2,7 +2,7 @@
 Diagnose asks the real cdd server for the session's gaps (format-alignment.diagnose_alignment) and Align has it render the
 missing formats (format-alignment.align_formats), which writes the drawing and the whiteboard into the project.
 
-Scenarios: align_formats_in_files_app_story.test.md. With ``FILES_E2E_SHOTS`` naming a folder, each step's screen is
+Scenarios: align_formats_in_files_app_story.test.md, in align-formats-in-files-app. With ``FILES_E2E_SHOTS`` naming a folder, each step's screen is
 saved there."""
 
 import json

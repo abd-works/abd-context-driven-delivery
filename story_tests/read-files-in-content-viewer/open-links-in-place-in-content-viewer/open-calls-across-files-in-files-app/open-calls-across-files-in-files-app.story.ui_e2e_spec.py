@@ -1,8 +1,8 @@
-"""Explore Graph In Files App in a real browser: the scenarios only the page and Monaco show, on the Files app served
-for real (files_app_browser.FilesStack).
+"""Open Calls Across Files In Files App in a real browser: the scenarios only the page and Monaco show, on the Files app
+served for real (files_app_browser.FilesStack).
 
-Scenarios: explore_graph_in_files_app_story.test.md. The Python tiers replay the rest from
-explore-graph-in-files-app.story.shared.py."""
+Scenarios: open_links_in_place_in_content_viewer_story.test.md, in open-links-in-place-in-content-viewer. The Python
+tiers replay the rest from open-links-in-place-in-content-viewer.story.shared.py."""
 
 import sys
 from pathlib import Path

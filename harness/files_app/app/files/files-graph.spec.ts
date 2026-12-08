@@ -1,6 +1,6 @@
 // The Files app's acceptance tests for its graph view, story by story as
 // story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/render_practice_graph_in_practice_explorer_story.test.md
-// writes them; what the session's graph answers is proved by the sub-epic's story tests in story_tests/review-generated-work-in-file-viewer/.
+// writes them; what the session's graph answers is proved by the story tests of the Files app's stories under story_tests/.
 import { fireEvent, render } from '@testing-library/react'
 import { createElement } from 'react'
 import { beforeEach, describe, expect, it } from 'vitest'

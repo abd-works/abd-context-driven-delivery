@@ -1,6 +1,6 @@
 """Keep Folders Open In Files App in a real browser, on the Files app served for real (files_app_browser.FilesStack).
 
-Scenarios: filter_files_in_files_app_story.test.md, Story: Keep Folders Open In Files App. Found live on pml-web's main
+Scenarios: list_files_in_file_explorer_story.test.md, in list-files-in-file-explorer. Found live on pml-web's main
 session (2026-12-02): every folder of All files opened as the page opened, 515 of them, and opening one showed its whole
 subtree open."""
 
