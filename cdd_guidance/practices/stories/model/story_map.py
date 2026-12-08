@@ -32,6 +32,7 @@ from cdd_guidance.practices.source_code import CodeBody, WrittenBlock
 from .name_facts import NameFacts
 from .node_links import NodeLinks
 from .opened_story_map import OpenedStoryMap, StoryMapEditRefused, UnopenedStoryMap
+from .shown_maps import SHOWN_MAPS
 from .story_copies import StoryCopies
 from .story_map_files import source_at
 from .story_recording import StoryRecording, StorySources, file_of
@@ -1651,12 +1652,17 @@ class StoryMap(StoryNode, FormatAdapter):  # id:cl-b3746t
         """Return the story map of the session open in the project: the first story map file the session's knowledge
         graph read the map's epics from, so a page that follows the open session shows the ticket activated last."""
         session = call.session
-        stories = session.graph.practices.of(cls.practice_class)
-        session.session_graph.current_of(stories.key)
-        read = stories.reading.story_tree.story_map_files()
-        if not read:
-            raise StoryNodeNotFound(f"{session.name}: no story map", cls)
-        return cls.load(session.paths.from_project(read[0]), call=call).show()
+
+        def made() -> tuple[StoryMap, Path]:
+            stories = session.graph.practices.of(cls.practice_class)
+            session.session_graph.current_of(stories.key)
+            read = stories.reading.story_tree.story_map_files()
+            if not read:
+                raise StoryNodeNotFound(f"{session.name}: no story map", cls)
+            return cls.load(session.paths.from_project(read[0]), call=call).show(), Path(read[0])
+
+        # The Story UI asks every two seconds; a map nothing changed since is answered as it was last shown.
+        return SHOWN_MAPS.shown_for(session, made)
 
     @property
     @data_field
