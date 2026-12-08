@@ -49,6 +49,11 @@ _ENDED_FROM_OUTSIDE = 4294967295
 SERVER_TURN = threading.Lock()
 
 
+# The most files a refresh that runs no rules reads in the cdd server's own process while it answers a chat: reading a
+# few files holds the interpreter for milliseconds, while a worker takes the whole graph and hands it back.
+FILES_REFRESHED_IN_PROCESS = 20
+
+
 class BuildStep(str, Enum):
     """What a build does with the graph it is given: read the working copy into it and run the rules (``read``); drop
     the nodes of the files in scope, read those files again, and run the rules (``refresh``); or only run the rules on
@@ -430,11 +435,19 @@ class GraphBuild:
         worker process carries out a task that runs apart, and every task while a chat's call is being answered on this
         thread, whatever the task asked: a build holds the interpreter while it reads, and the cdd server answers every
         chat with that one interpreter, so a caller that forgot to ask for a worker would stop the server answering
-        anyone (defect #113)."""
-        if task.apart or answers_a_chat():
+        anyone (defect #113). A refresh of a few files that runs no rules reads in this process even then, as a save
+        that writes a story's lines asks, since a worker takes the whole graph and hands it back for a read of
+        milliseconds."""
+        if task.apart or (answers_a_chat() and not self._reads_a_few_files(task, state)):
             self._run_apart(task, state)
             return
         self._run_in_process(task, state)
+
+    def _reads_a_few_files(self, task: BuildTask, state: SavedGraph | None) -> bool:
+        """Whether task refreshes only a few files of what the graph holds now and runs no rules: quick enough to read
+        on the thread answering a chat (``FILES_REFRESHED_IN_PROCESS``)."""
+        named = self.graph.scope.named
+        return task.step is BuildStep.REFRESH and not task.checks and state is None and named is not None and len(named) <= FILES_REFRESHED_IN_PROCESS
 
     def _run_apart(self, task: BuildTask, state: SavedGraph | None) -> None:
         # The worker's answer is taken into the graph's nodes, which then stand in the trees placed before it.

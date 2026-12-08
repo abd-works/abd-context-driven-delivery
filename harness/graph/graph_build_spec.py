@@ -1,11 +1,14 @@
 """A graph build, and where it runs: in this process, or in a worker process while a chat's call is being answered."""
 
+from pathlib import Path
+
 from mamba import before, context, describe, it
 from expects import equal, expect
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph
-from harness.graph.graph_build import BuildStep, BuildTask
+from harness.graph.graph_build import FILES_REFRESHED_IN_PROCESS, BuildStep, BuildTask
+from harness.graph.load_scope import LoadScope
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 
 
@@ -35,6 +38,29 @@ with describe("a graph build that does not ask for a worker process"):
         with it("runs in a worker process, so the server keeps answering every other chat"):
             with CALLS_BEING_ANSWERED.answering(ToolCall({}, None, ToolRequest(answers_a_chat=True))):
                 self.graph.build.run(self.task)
+            expect(self.places).to(equal(["worker"]))
+
+    # A save that writes a story's lines refreshes two or three files, and a worker took the whole graph to read them
+    # and handed it back, which took longer than the edit. Reading a few files holds the interpreter for milliseconds.
+    with context("that refreshes a few files with no rules to run, while a chat's call is being answered"):
+        with it("runs in this process"):
+            self.graph.scope = LoadScope.of_paths(Path.cwd(), ["a.md", "b.md"])
+            with CALLS_BEING_ANSWERED.answering(ToolCall({}, None, ToolRequest(answers_a_chat=True))):
+                self.graph.build.run(BuildTask(BuildStep.REFRESH, checks=False))
+            expect(self.places).to(equal(["in process"]))
+
+    with context("that refreshes more files than a call can read in a moment, while a chat's call is being answered"):
+        with it("runs in a worker process"):
+            self.graph.scope = LoadScope.of_paths(Path.cwd(), [f"{index}.md" for index in range(FILES_REFRESHED_IN_PROCESS + 1)])
+            with CALLS_BEING_ANSWERED.answering(ToolCall({}, None, ToolRequest(answers_a_chat=True))):
+                self.graph.build.run(BuildTask(BuildStep.REFRESH, checks=False))
+            expect(self.places).to(equal(["worker"]))
+
+    with context("that refreshes a few files and runs the rules on them, while a chat's call is being answered"):
+        with it("runs in a worker process, since the rules can run over the whole graph"):
+            self.graph.scope = LoadScope.of_paths(Path.cwd(), ["a.md"])
+            with CALLS_BEING_ANSWERED.answering(ToolCall({}, None, ToolRequest(answers_a_chat=True))):
+                self.graph.build.run(BuildTask(BuildStep.REFRESH))
             expect(self.places).to(equal(["worker"]))
 
     with context("while a call made in process, which answers no chat, is being answered"):
