@@ -180,6 +180,19 @@ class StoryMapProject:
     """A throwaway project holding the checkout-flow session and its story map, whose story map tools run on an
     ProjectToolsets, as the Story UI's server reaches them."""
 
+    # The one project the contexts that write share: made once per file and put back to its first files for each.
+    _shared: "StoryMapProject | None" = None
+
+    @classmethod
+    def fresh(cls, map_text: str = "") -> "StoryMapProject":
+        """The file's shared project, holding only the files it was made with and the story map map_text: starting a
+        server and reading a new project's graph whole for every context took most of this spec's time."""
+        if cls._shared is None:
+            cls._shared = cls(map_text)
+        else:
+            cls._shared.put_back(map_text)
+        return cls._shared
+
     def __init__(self, map_text: str = "") -> None:
         self.root = ThrowawayProject().root
         (self.root / ".git").mkdir()
@@ -192,6 +205,31 @@ class StoryMapProject:
         self.server.start([ToolsetReference.parsed(text) for text in TOOLSETS])
         # The Story UI works in the session open in the project, as the board's server reaches the cdd server.
         self.call("sessions.switch", name="checkout-flow", create=True)
+        self._first_files = self._files()
+
+    def _files(self) -> dict[Path, bytes]:
+        """Every file of the project a context may write, and what it holds: all but git's and the session's own
+        graph and log, which the server keeps true to the files itself."""
+        kept = {}
+        for path in self.root.rglob("*"):
+            relative = path.relative_to(self.root).parts
+            if path.is_file() and relative[0] != ".git" and path.name not in ("graph.json", "session.log"):
+                kept[path] = path.read_bytes()
+        return kept
+
+    def put_back(self, map_text: str = "") -> None:
+        """Put the project back as it was made, with the story map map_text: each file a context added goes, with the
+        folders left empty, and each file it changed is written as it was."""
+        for path in set(self._files()) - set(self._first_files):
+            path.unlink()
+        for folder in sorted((path for path in self.root.rglob("*") if path.is_dir()), key=lambda path: len(path.parts), reverse=True):
+            if folder.parts[len(self.root.parts)] != ".git" and not any(folder.iterdir()):
+                folder.rmdir()
+        for path, held in self._first_files.items():
+            if not path.exists() or path.read_bytes() != held:
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(held)
+        self.map.write_text(map_text or _laid_out(HAND_WRITTEN_MAP), encoding="utf-8")
 
     @property
     def map(self) -> Path:
@@ -259,7 +297,7 @@ class ReadOnlyProject:
 
 def _sliced_project() -> StoryMapProject:
     """A project holding the checkout-flow story map and its thin slice beside it."""
-    project = StoryMapProject()
+    project = StoryMapProject.fresh()
     project.write(THIN_SLICE_FILE, THIN_SLICE)
     return project
 
@@ -267,7 +305,7 @@ def _sliced_project() -> StoryMapProject:
 def _snapshot_project() -> StoryMapProject:
     """A project holding the snapshot of this repository's story map and its thin slice, given identities once, so each
     of its parts carries one; written and sliced keep the two files as that left them."""
-    project = StoryMapProject()
+    project = StoryMapProject.fresh()
     project.copy(STORIES / "story-map.md", MAP_FILE)
     project.copy(STORIES / "thin-slice.md", THIN_SLICE_FILE)
     project.written, project.sliced = project.text(MAP_FILE), project.text(THIN_SLICE_FILE)
@@ -286,7 +324,7 @@ def _scenarios_snapshot_project() -> StoryMapProject:
 def _scenario_project() -> tuple[StoryMapProject, str, dict, dict]:
     """A project holding the chat bar's scenario file: the project, the file as written, the map shown from it, and its
     Refactor Story UI App To Web Domain Access story."""
-    project = StoryMapProject()
+    project = StoryMapProject.fresh()
     project.copy(CHAT_BAR_SCENARIOS, SCENARIO_FILE)
     shown = project.call("story-map.show", file=SCENARIO_FILE)
     return project, project.text(SCENARIO_FILE), shown, project.story_at(shown, "Refactor Story UI App To Web Domain Access")
@@ -294,7 +332,7 @@ def _scenario_project() -> tuple[StoryMapProject, str, dict, dict]:
 
 def _named_examples_project() -> tuple[StoryMapProject, dict]:
     """A project holding a scenario file whose examples are named: the project and its scenario as shown."""
-    project = StoryMapProject()
+    project = StoryMapProject.fresh()
     project.write(NAMED_EXAMPLES_FILE, NAMED_EXAMPLES)
     shown = project.call("story-map.show", file=NAMED_EXAMPLES_FILE)
     return project, project.story_at(shown, "Open Story UI Side Panel From Chat Bar")["scenarios"][0]
@@ -362,7 +400,7 @@ def _pay_for_orders_unread(graph_map: GraphStoryMap) -> StoryMap:
 
 def _identified(text: str) -> str:
     """text, a story map with no identity, as the tools write it once they have given its parts identities."""
-    project = StoryMapProject(_laid_out(text))
+    project = StoryMapProject.fresh(_laid_out(text))
     return project.text(MAP_FILE)
 
 
@@ -391,7 +429,7 @@ def _lines_starting(text: str, start: str) -> int:
 
 def _orders_project() -> StoryMapProject:
     """A project holding the small orders map, its thin slice and its Take Orders scenarios file."""
-    project = StoryMapProject(ORDERS_MAP)
+    project = StoryMapProject.fresh(ORDERS_MAP)
     project.write(THIN_SLICE_FILE, ORDERS_THIN_SLICE)
     project.write(ORDERS_SCENARIOS_FILE, ORDERS_SCENARIOS)
     project.write("docs/pay.md", "# Pay\n")
@@ -428,7 +466,7 @@ with description("a story map edited through its tools") as self:
 
     with context("opened on the session open in a project whose story map lies where its fidelity declares none"):
         with before.all:
-            project = StoryMapProject()
+            project = StoryMapProject.fresh()
             project.write(MOVED_MAP_FILE, project.text(MAP_FILE))
             project.map.unlink()
             self.opened = project.call("story-map.open_in_session")
@@ -456,7 +494,7 @@ with description("a story map edited through its tools") as self:
     # Card 5fc0a8decc59: showing a map only reads it; its parts' identities are written by the first edit saved.
     with context("opened on a story map whose parts carry no identity"):
         with before.all:
-            self.unmarked = StoryMapProject()
+            self.unmarked = StoryMapProject.fresh()
             self.written = self.unmarked.text(MAP_FILE)
             self.first = self.unmarked.call("story-map.show", file=MAP_FILE)
             self.second = self.unmarked.call("story-map.show", file=MAP_FILE)
@@ -473,7 +511,7 @@ with description("a story map edited through its tools") as self:
 
     with context("edited after it was shown with no identity on its parts"):
         with before.all:
-            self.marked_by_edit = StoryMapProject()
+            self.marked_by_edit = StoryMapProject.fresh()
             self.marked_by_edit.call("story.rename", **self.marked_by_edit.named("Open Kanban Side Panel From Chat Bar"), name="Open Board Side Panel From Chat Bar")
             self.headings = [line for line in self.marked_by_edit.text(MAP_FILE).splitlines() if line.startswith("#") and "(" in line]
 
@@ -486,7 +524,7 @@ with description("a story map edited through its tools") as self:
     # Card 9661029b0912: a map is given identities once, the migration every format's identity starts from.
     with context("that is given identities"):
         with before.all:
-            self.identified = StoryMapProject()
+            self.identified = StoryMapProject.fresh()
             self.headings = [line for line in self.identified.text(MAP_FILE).splitlines() if line.startswith("#") and "(" in line]
 
         with it("should write an identity on every epic and story heading of story-map.md"):
@@ -530,7 +568,7 @@ with description("a story map edited through its tools") as self:
     # (S) Person --> Refactor Story UI App To Web Domain Access: an edit is saved and rendered to the chosen formats.
     with context("whose story-map fidelity has markdown and drawio chosen"):
         with before.all:
-            self.project = StoryMapProject()
+            self.project = StoryMapProject.fresh()
             self.project.choose("drawio", True)
             self.renamed = self.project.call("story.rename", **self.project.named("Open Kanban Side Panel From Chat Bar"), name="Open Board Side Panel From Chat Bar")
 
@@ -549,7 +587,7 @@ with description("a story map edited through its tools") as self:
     # A format turned off in the Story UI is left out of the next save.
     with context("whose drawio is turned off"):
         with before.all:
-            self.project = StoryMapProject()
+            self.project = StoryMapProject.fresh()
             self.project.choose("drawio", True)
             self.project.call("story.rename", **self.project.named("Trace Story Through Artifacts"), name="Trace Story Across Artifacts")
             self.drawn = self.project.drawio.read_text(encoding="utf-8")
@@ -568,7 +606,7 @@ with description("a story map edited through its tools") as self:
     # The Story UI shows an edit the agent made through the tools: the next read takes the file as it is.
     with context("renamed by the agent through the story map's tools"):
         with before.all:
-            self.project = StoryMapProject()
+            self.project = StoryMapProject.fresh()
             self.project.call("story.rename", **self.project.named("Trace Story Through Artifacts"), name="Trace Story Across Artifacts")
             self.read = self.project.call("story-map.show", file=MAP_FILE)
 
@@ -578,7 +616,7 @@ with description("a story map edited through its tools") as self:
     with context("with each edit"):
         with context("that adds an epic"):
             with before.all:
-                self.project = StoryMapProject()
+                self.project = StoryMapProject.fresh()
                 self.story_map = self.project.call("story-map.new_epic", file=MAP_FILE, name="Deploy Story UI App")
 
             with it("should add an epic after the map's epics"):
@@ -590,7 +628,7 @@ with description("a story map edited through its tools") as self:
 
         with context("that moves a story"):
             with before.all:
-                self.project = StoryMapProject()
+                self.project = StoryMapProject.fresh()
                 self.was = self.project.text(MAP_FILE)
                 moved, other = self.project.named("Trace Story Through Artifacts"), self.project.named("Open Story UI Side Panel From Chat Bar")
                 with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again, patch.object(FilesWritten, "save", autospec=True, side_effect=FilesWritten.save) as self.rendered:
@@ -611,7 +649,7 @@ with description("a story map edited through its tools") as self:
 
         with context("that removes a story"):
             with before.all:
-                self.project = StoryMapProject()
+                self.project = StoryMapProject.fresh()
                 self.story_map = self.project.call("story.remove", **self.project.named("Trace Story Through Artifacts"))
 
             with it("should remove a story"):
@@ -629,7 +667,7 @@ with description("a story map edited through its tools") as self:
         # every node under it off the file.
         with context("that moves an epic before a sub-epic of its own"):
             with before.all:
-                self.project = StoryMapProject()
+                self.project = StoryMapProject.fresh()
                 self.was = self.project.text(MAP_FILE)
                 epic, sub_epic = self.project.named("Move Work Forward From Chat Bar"), self.project.named("Integrate Practice Content Editor Apps In Chat Bar")
                 self.moving = _failure(lambda: self.project.call("epic.move_before", **epic, other=sub_epic))
@@ -644,7 +682,7 @@ with description("a story map edited through its tools") as self:
         # becomes its last sub-epic, every node under it going with it.
         with context("that moves an epic under an epic holding no sub-epics"):
             with before.all:
-                self.project = StoryMapProject()
+                self.project = StoryMapProject.fresh()
                 self.project.call("story-map.new_epic", file=MAP_FILE, name="Deploy Story UI App")
                 self.was = self.project.text(MAP_FILE)
                 epic, parent = self.project.named("Move Work Forward From Chat Bar"), self.project.named("Deploy Story UI App")
@@ -681,7 +719,7 @@ with description("a story map edited through its tools") as self:
 
         with context("that moves a sub-epic under another epic"):
             with before.all:
-                self.project = StoryMapProject()
+                self.project = StoryMapProject.fresh()
                 self.project.call("story-map.new_epic", file=MAP_FILE, name="Deploy Story UI App")
                 self.story_map = self.project.call("epic.move_under", **self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), parent=self.project.named("Deploy Story UI App"))
 
@@ -692,7 +730,7 @@ with description("a story map edited through its tools") as self:
 
         with context("that moves an epic under a sub-epic of its own"):
             with before.all:
-                self.project = StoryMapProject()
+                self.project = StoryMapProject.fresh()
                 self.was = self.project.text(MAP_FILE)
                 epic, sub_epic = self.project.named("Move Work Forward From Chat Bar"), self.project.named("Integrate Practice Content Editor Apps In Chat Bar")
                 self.moving = _failure(lambda: self.project.call("epic.move_under", **epic, parent=sub_epic))
@@ -723,7 +761,7 @@ with description("a story map edited through its tools") as self:
     # (S) Refactor Story UI App To Web Domain Access: a story map laid out by hand is edited, not read only.
     with context("opened on a story map laid out by hand"):
         with before.all:
-            self.project = StoryMapProject("# Checkout notes\n\nWritten by hand above the map.\n\n" + HAND_WRITTEN_MAP)
+            self.project = StoryMapProject.fresh("# Checkout notes\n\nWritten by hand above the map.\n\n" + HAND_WRITTEN_MAP)
             self.project.call("story.rename", **self.project.named("Trace Story Through Artifacts"), name="Trace Story Across Artifacts")
 
         with it("should save the rename"):
@@ -736,7 +774,7 @@ with description("a story map edited through its tools") as self:
     # ends, which markdown reads back trimmed, so a rename saves the name as plain text, never refused for its spaces.
     with context("with a story, an epic and a sub-epic renamed to names typed with non-breaking and trailing spaces"):
         with before.all:
-            self.project = StoryMapProject()
+            self.project = StoryMapProject.fresh()
             self.project.call("story.rename", **self.project.named("Trace Story Through Artifacts"), name="\xa0Trace Story Across\xa0Artifacts\xa0 \xa0")
             self.project.call("epic.rename", **self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), name=" Open Editor Apps\xa0In Chat Bar\xa0")
             self.project.call("epic.rename", **self.project.named("Move Work Forward From Chat Bar"), name="Move Work\xa0Forward \xa0")
@@ -755,7 +793,7 @@ with description("a story map edited through its tools") as self:
     with context("opened on a story map whose lines are spaced as no format writes them, its nodes carrying identities"):
         with before.all:
             self.spaced_map = SPACED_MAP
-            self.spaced = StoryMapProject(self.spaced_map)
+            self.spaced = StoryMapProject.fresh(self.spaced_map)
             self.spaced_shown = self.spaced.call("story-map.show", file=MAP_FILE)
             self.spaced.call("story.rename", **self.spaced.named("Trace Story Through Artifacts"), name="Trace Story Across Artifacts")
 
@@ -1107,7 +1145,7 @@ with description("a story map edited through its tools") as self:
     # (S) Refactor Story UI App To Web Domain Access: acceptance-test files are linked, not edited.
     with context("whose story has an acceptance-test file in the session"):
         with before.all:
-            self.project = StoryMapProject()
+            self.project = StoryMapProject.fresh()
             self.project.write(STORY_TEST_FILE, STORY_TEST)
             self.shown = self.project.call("story-map.show", file=MAP_FILE)
             self.loaded = StoryMap.load(MAP_FILE, call=ToolCall({}, self.project.root))
@@ -1125,7 +1163,7 @@ with description("a story map edited through its tools") as self:
     # (S) Open Story UI On Ticket Scope: the story map says which part of it the ticket's session covers.
     with context("opened in a session whose ticket links its stories"):
         with before.all:
-            self.project = StoryMapProject(SPACED_MAP)
+            self.project = StoryMapProject.fresh(SPACED_MAP)
             self.project.write(IDEA_FILE, "# Checkout flow\n\n## Story: Open Kanban Side Panel From Chat Bar <!-- id:st-oksp01 -->\n\n## Story: Open Story UI Side Panel From Chat Bar <!-- id:st-osuis1 -->\n")
             self.shown = self.project.call("story-map.open_in_session")
 
@@ -1139,7 +1177,7 @@ with description("a story map edited through its tools") as self:
 
     with context("opened in a session whose ticket links a story renamed on the map since"):
         with before.all:
-            project = StoryMapProject(SPACED_MAP.replace("Open Story UI Side Panel From Chat Bar", "Open Story UI Beside The Chat"))
+            project = StoryMapProject.fresh(SPACED_MAP.replace("Open Story UI Side Panel From Chat Bar", "Open Story UI Beside The Chat"))
             project.write(IDEA_FILE, "# Checkout flow\n\n## Story: Open Story UI Side Panel From Chat Bar <!-- id:st-osuis1 -->\n")
             self.shown = project.call("story-map.open_in_session")
 
@@ -1148,7 +1186,7 @@ with description("a story map edited through its tools") as self:
 
     with context("opened in a session whose ticket names a story by a heading with no identity"):
         with before.all:
-            self.project = StoryMapProject(SPACED_MAP)
+            self.project = StoryMapProject.fresh(SPACED_MAP)
             self.project.write(IDEA_FILE, "# Checkout flow\n\n## Story: Open Kanban Side Panel From Chat Bar\n")
             self.shown = self.project.call("story-map.open_in_session")
 
@@ -1177,7 +1215,7 @@ with description("a story map edited through its tools") as self:
     # saved. The edit shown first must not write the map it was shown over the other's save, nor answer success.
     with context("edited by a call shown before another call's edit saved"):
         with before.all:
-            self.project = StoryMapProject()
+            self.project = StoryMapProject.fresh()
             kanban, trace = self.project.named("Open Kanban Side Panel From Chat Bar"), self.project.named("Trace Story Through Artifacts")
             stale = StoryMap.load(MAP_FILE, call=ToolCall({}, self.project.root)).part_with(kanban["read_path"])
             self.project.call("story.edit_description", **trace, description="Traced end to end.")
@@ -1198,7 +1236,7 @@ with description("a story map edited through its tools") as self:
     # that placed two sub-epics in the board's story ui spec files. Showing the map, or editing it, must not drop them.
     with context("holding an epic the knowledge graph did not read, whose parts carry no identity yet"):
         with before.all:
-            self.project = StoryMapProject(_laid_out(PAYING_MAP))
+            self.project = StoryMapProject.fresh(_laid_out(PAYING_MAP))
             self.written = self.project.text(MAP_FILE)
             with patch.object(GraphStoryMap, "story_map", _pay_for_orders_unread):
                 self.project.call("story-map.show", file=MAP_FILE)
@@ -1208,7 +1246,7 @@ with description("a story map edited through its tools") as self:
 
     with context("holding an epic the knowledge graph did not read, edited"):
         with before.all:
-            self.project = StoryMapProject(_identified(PAYING_MAP))
+            self.project = StoryMapProject.fresh(_identified(PAYING_MAP))
             self.written = self.project.text(MAP_FILE)
             with patch.object(GraphStoryMap, "story_map", _pay_for_orders_unread):
                 trace = self.project.named("Trace Story Through Artifacts")
@@ -1226,7 +1264,7 @@ with description("a story map edited through its tools") as self:
 
     with context("whose scenario file declares named example tables, shown for the first time"):
         with before.all:
-            self.project = StoryMapProject()
+            self.project = StoryMapProject.fresh()
             self.written = self.project.copy(CHAT_BAR_SCENARIOS, SCENARIO_FILE)
             self.project.call("story-map.show", file=SCENARIO_FILE)
 
@@ -1237,7 +1275,7 @@ with description("a story map edited through its tools") as self:
     # name on one map would be read as one, the second shown with the first's identity and no longer editable.
     with context("holding a story heading copied with its identity mark, shown"):
         with before.all:
-            self.project = StoryMapProject(_pay_by_card_copied())
+            self.project = StoryMapProject.fresh(_pay_by_card_copied())
             self.written = self.project.text(MAP_FILE)
             self.original = _identity_of(self.written, "Pay By Card")
             self.shown = self.project.call("story-map.show", file=MAP_FILE)
@@ -1253,7 +1291,7 @@ with description("a story map edited through its tools") as self:
 
     with context("holding a story heading copied with its identity mark, the copy renamed by its own identity"):
         with before.all:
-            self.project = StoryMapProject(_pay_by_card_copied())
+            self.project = StoryMapProject.fresh(_pay_by_card_copied())
             self.original = _identity_of(self.project.text(MAP_FILE), "Pay By Card")
             self.project.call("story.rename", **self.project.named("Pay By Card Copy"), name="Pay By Phone")
             self.written = self.project.text(MAP_FILE)
@@ -1266,7 +1304,7 @@ with description("a story map edited through its tools") as self:
 
     with context("holding a story heading copied with its identity mark, given identities"):
         with before.all:
-            self.project = StoryMapProject(_pay_by_card_copied())
+            self.project = StoryMapProject.fresh(_pay_by_card_copied())
             self.original = _identity_of(self.project.text(MAP_FILE), "Pay By Card")
             self.written = self.project.text(MAP_FILE)
 
@@ -1275,7 +1313,7 @@ with description("a story map edited through its tools") as self:
 
     with context("holding a story heading copied with its identity mark, the story above renamed by its path"):
         with before.all:
-            self.project = StoryMapProject(_pay_by_card_copied())
+            self.project = StoryMapProject.fresh(_pay_by_card_copied())
             self.was = self.project.text(MAP_FILE)
             self.project.call("story.rename", **self.project.named("Pay By Card"), name="Pay By Phone")
             self.written = self.project.text(MAP_FILE)
@@ -1291,7 +1329,7 @@ with description("a story map edited through its tools") as self:
     # under Customize Board. The graph knows each by its identity mark, so both are read and an edit saves both.
     with context("holding two sibling sub-epics of one name, each with its own identity, shown"):
         with before.all:
-            self.project = StoryMapProject(TWIN_SUB_EPICS_MAP)
+            self.project = StoryMapProject.fresh(TWIN_SUB_EPICS_MAP)
             self.shown = self.project.call("story-map.show", file=MAP_FILE)
 
         with it("should show both sub-epics, each with its own identity"):
@@ -1300,7 +1338,7 @@ with description("a story map edited through its tools") as self:
 
     with context("holding two sibling sub-epics of one name, a story beside them renamed"):
         with before.all:
-            self.project = StoryMapProject(TWIN_SUB_EPICS_MAP)
+            self.project = StoryMapProject.fresh(TWIN_SUB_EPICS_MAP)
             trace = self.project.named("Trace Story Through Artifacts")
             self.refused = _failure(lambda: self.project.call("story.rename", **trace, name="Trace A Story"))
             self.written = self.project.text(MAP_FILE)
@@ -1313,7 +1351,7 @@ with description("a story map edited through its tools") as self:
 
     with context("holding two sibling stories of one name, each with its own identity, shown"):
         with before.all:
-            self.project = StoryMapProject(TWIN_STORIES_MAP)
+            self.project = StoryMapProject.fresh(TWIN_STORIES_MAP)
             self.shown = self.project.call("story-map.show", file=MAP_FILE)
 
         with it("should show both stories, each with its own identity"):
@@ -1326,7 +1364,7 @@ with description("a story map edited through its tools") as self:
     # with their own identities and the edit is saved.
     with context("holding two stories a person gave one name by hand, under two sub-epics"):
         with before.all:
-            self.project = StoryMapProject(ORDERS_MAP.replace("Refund Card Payment <!-- id:st-aaaa08", "Submit Order 1 <!-- id:st-aaaa08"))
+            self.project = StoryMapProject.fresh(ORDERS_MAP.replace("Refund Card Payment <!-- id:st-aaaa08", "Submit Order 1 <!-- id:st-aaaa08"))
             self.shown = self.project.call("story-map.show", file=MAP_FILE)
             self.editing = _failure(lambda: self.project.call("story.edit_description", **self.project.named("Submit Order 1"), description="Desc for submit."))
 
@@ -1579,7 +1617,7 @@ with description("a story map edited through its tools") as self:
         # own, so a map whose files carry no identity marks writes only the lines the edit changes, as a marked map does.
         with context("with a story renamed on a map whose file carries no identity marks"):
             with before.all:
-                self.project = StoryMapProject(_laid_out(re.sub(r" <!-- id:[^>]*-->", "", HAND_WRITTEN_MAP)))
+                self.project = StoryMapProject.fresh(_laid_out(re.sub(r" <!-- id:[^>]*-->", "", HAND_WRITTEN_MAP)))
                 self.unmarked = self.project.text(MAP_FILE)
                 with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
                     self.renaming = _failure(lambda: self.project.call("story.rename", **self.project.named("Open Kanban Side Panel From Chat Bar"), name="Open Kanban Beside The Chat"))
@@ -1891,7 +1929,7 @@ with description("a story map edited through its tools") as self:
     # Scout-9 (ee30a80e12d4): a renamed story whose heading is a link keeps the link.
     with context("whose story heading is a link, renamed"):
         with before.all:
-            self.project = StoryMapProject(_identified(HAND_WRITTEN_MAP).replace("--> Trace Story Through Artifacts <!--", "--> [Trace Story Through Artifacts](../docs/trace.md) <!--"))
+            self.project = StoryMapProject.fresh(_identified(HAND_WRITTEN_MAP).replace("--> Trace Story Through Artifacts <!--", "--> [Trace Story Through Artifacts](../docs/trace.md) <!--"))
             self.project.write("docs/trace.md", "# Trace\n")
             self.project.call("story.rename", **self.project.named("Trace Story Through Artifacts"), name="Follow Story Through Artifacts")
 
@@ -1901,7 +1939,7 @@ with description("a story map edited through its tools") as self:
     # Scout-2 (da5f776ccd61): a rename made in the drawing alone is never drawn over by a save from the markdown.
     with context("whose drawing renamed a story by hand, saved from its markdown"):
         with before.all:
-            self.project = StoryMapProject()
+            self.project = StoryMapProject.fresh()
             self.project.choose("drawio", True)
             self.project.call("story.rename", **self.project.named("Trace Story Through Artifacts"), name="Trace Story Across Artifacts")
             self.project.drawio.write_text(self.project.drawio.read_text(encoding="utf-8").replace("Open Kanban Side Panel From Chat Bar", "Open Board Side Panel From Chat Bar"), encoding="utf-8")
@@ -1935,7 +1973,7 @@ with description("a story map edited through its tools") as self:
 
     with context("whose story is renamed to the name of another story on the map"):
         with before.all:
-            self.project = StoryMapProject(_identified(PAYING_MAP))
+            self.project = StoryMapProject.fresh(_identified(PAYING_MAP))
             self.written = self.project.text(MAP_FILE)
             card = self.project.named("Pay By Card")
             self.renaming = _failure(lambda: self.project.call("story.rename", **card, name="Trace Story Through Artifacts"))
@@ -1948,7 +1986,7 @@ with description("a story map edited through its tools") as self:
 
     with context("given a new story named as another story on the map"):
         with before.all:
-            self.project = StoryMapProject(_identified(PAYING_MAP))
+            self.project = StoryMapProject.fresh(_identified(PAYING_MAP))
             payment = self.project.named("Take Payment")
             self.adding = _failure(lambda: self.project.call("epic.new_story", **payment, name="Trace Story Through Artifacts"))
 
