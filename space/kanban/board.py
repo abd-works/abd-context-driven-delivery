@@ -192,10 +192,17 @@ class Board:  # id:cl-3pb444
         return self.reads.worktrees
 
     @property
-    @data_field
     def practices(self) -> list[PracticeGuidance]:
-        """The practices every ticket works through, in the order the board shows them, each with its name and colour."""
+        """The practices every ticket works through, in the order the board shows them."""
         return [catalogued.practice for catalogued in self.catalogued_practices.catalogued]
+
+    @property
+    @data_field(key="practices")
+    def shown_practices(self) -> list[BoardPractice]:
+        """The practices as the board draws them, each by its key with its short name, colour, and editor: a practice's
+        guidance text runs to tens of thousands of characters and only its help reads it, so the board, read every two
+        seconds, never sends it."""
+        return [BoardPractice(practice) for practice in self.practices]
 
     @property
     @data_field
@@ -253,10 +260,10 @@ class Board:  # id:cl-3pb444
         return [card for stage in self._stages for card in stage.cards]
 
     @property
-    @data_field
+    @data_field(reference=True)
     def active(self) -> Ticket | None:
-        """The ticket of the session the board's chat has open, main's own ticket while main is. Sent whole, so
-        a reader such as the chat bar draws the active session from it without finding the ticket again by its name."""
+        """The ticket of the session the board's chat has open, main's own ticket while main is. Sent by its name, since
+        its column sends it whole; `board.overview` sends it whole to a reader that draws only the active session."""
         return self.placement.ticket(self.sessions.opened.name_for(self.chat))
 
     def column(self, name: str) -> Column:
@@ -269,24 +276,24 @@ class Board:  # id:cl-3pb444
     @agent_tool
     @noSessionLog
     def show(self) -> Board:
-        """Return the session board: Backlog, Discovery, Specification, Implementation, Hardening, and Complete, with every ticket's progress through Generate and Validate, and the active ticket."""
+        """Return the session board: Backlog, Discovery, Specification, Implementation, Hardening, and Complete, with every ticket's progress through Generate and Validate, and the active ticket by its name; each practice by its key, colour, and short name, its guidance text read through board.help."""
         return self
 
     @mcp
     @agent_tool
     @noSessionLog
-    def save_again(self) -> Board:
-        """Commit and push again the tickets' changes whose save on main git refused, as the board's Save again does; the save runs on the saving thread, and the board shows whether it went through."""
+    def save_again(self) -> SaveFailure | None:
+        """Commit and push again the tickets' changes whose save on main git refused, as the board's Save again does; the save runs on the saving thread, so it answers the failure still recorded, and the board read after it shows whether the save went through."""
         self.sessions.saves.retry()
-        return self
+        return self.unsaved
 
     @mcp
     @agent_tool
     @noSessionLog
-    def set_sends_fixes_directly(self, sends: bool) -> Board:
-        """Set whether a report's Fix sends straight to the ticket's chat as a message, or puts it in the chat's prompt to edit before sending; kept for the repository in the board's file."""
+    def set_sends_fixes_directly(self, sends: bool) -> bool:
+        """Set whether a report's Fix sends straight to the ticket's chat as a message, or puts it in the chat's prompt to edit before sending; kept for the repository in the board's file. Answers the setting as kept."""
         self.shared.set_sends_fixes_directly(sends)
-        return self
+        return self.sends_fixes_directly
 
     @idempotent
     @mcp
@@ -899,7 +906,7 @@ class BoardOverview:
     @data_field
     def practices(self) -> list[BoardPractice]:
         """The board's practices, each with the colour and short name its fidelities are drawn in."""
-        return [BoardPractice(practice) for practice in self._board.practices]
+        return self._board.shown_practices
 
     @property
     @data_field

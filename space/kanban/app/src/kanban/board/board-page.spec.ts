@@ -152,7 +152,7 @@ describe('Display Board', () => {
 function boardRead(): BoardData {
   const progress = { fidelity: { slug: 'stories-story-map' }, stage: { name: 'Discovery' }, state: 'not_started', is_enabled: true }
   const ticket = { name: 'sign-up', title: 'Sign up', column: { name: 'Discovery' }, progress: [progress], stage_work: [], next: null }
-  const practice = { key: 'stories', slug: 'stories', short_name: 'Stories', colour: '#000' }
+  const practice = { practice: { key: 'stories' }, short_name: 'Stories', colour: '#000', editor: null }
   return {
     project: 'shop',
     practices: [practice],

@@ -40,8 +40,8 @@ export class FixSending {
   // Turns the switch, and shows it as the board answers it.
   async turn(sends: boolean): Promise<void> {
     try {
-      const board = await this.board.setSendsFixesDirectly(sends)
-      if (board) this.store.change(() => ({ sendsFixesDirectly: board.sendsFixesDirectly }))
+      const kept = await this.board.setSendsFixesDirectly(sends)
+      if (kept !== null) this.store.change(() => ({ sendsFixesDirectly: kept }))
     } catch (failure) {
       this.notices.fail(`Send fixes directly was not turned ${sends ? 'on' : 'off'}: ${reasonOf(failure)}`, 'Turning Send fixes directly in the Files app, calling board.set_sends_fixes_directly')
     }

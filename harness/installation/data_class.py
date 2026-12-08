@@ -248,7 +248,9 @@ class DataClass(Generic[Described]):  # id:cl-q3wl6w
         sent: dict[str, Any] = {}
         for key, getter, by_identity, declared in self._sent:
             held = getter(instance)
-            if by_identity:
+            if type(held) in _PLAIN_TYPES:  # most fields: sent as they are, without a call
+                sent[key] = held
+            elif by_identity:
                 sent[key] = self._referenced(held)
             elif declared is not None and held is not None:
                 sent[key] = declared.data(held)
@@ -260,14 +262,15 @@ class DataClass(Generic[Described]):  # id:cl-q3wl6w
         """instance by its identity alone, such as `{"name": "Discovery"}` for a stage, so data can name an object that is
         sent in full elsewhere without sending it again. An identity field that holds an object with an identity of its
         own sends that object by its reference too, so a fidelity's progress is `{ticket: {name}, fidelity: {slug}}`."""
-        if not self.identity:
+        identity = self.identity
+        if not identity:
             raise ReferenceWithoutIdentityError(self.data_class)
         fields = self.fields
-        return {key: self._identity_data(fields[key].fget(instance)) for key in self.identity}
+        return {key: self._identity_data(fields[key].fget(instance)) for key in identity}
 
     def _identity_data(self, held: SentValue[Described]) -> Any:
-        if held is None:
-            return data_of(held)
+        if type(held) in _PLAIN_TYPES:  # most identities are a name or a slug
+            return held
         held_class = DataClass.of(type(held))
         return held_class.reference(held) if held_class.identity else data_of(held)
 

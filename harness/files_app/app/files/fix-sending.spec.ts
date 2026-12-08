@@ -12,7 +12,7 @@ import { FilesNotices } from './files-notices'
 import { FilesStore } from './files-state'
 
 // The Files server as the page calls it for the board: board.show answers the setting as it is kept, and
-// board.set_sends_fixes_directly keeps a new one; a server that refuses fails every call.
+// board.set_sends_fixes_directly keeps a new one and answers it alone; a server that refuses fails every call.
 class FakeBoardServer implements CddApi {
   readonly posts: { path: string; body: Record<string, unknown> }[] = []
   isRefusing = false
@@ -22,8 +22,9 @@ class FakeBoardServer implements CddApi {
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
     this.posts.push({ path, body })
     if (this.isRefusing) throw new Error('the cdd server did not answer')
-    if (path === '/board/set-sends-fixes-directly') this.sends = Boolean(body.sends)
-    return { sends_fixes_directly: this.sends } as Result
+    if (path !== '/board/set-sends-fixes-directly') return { sends_fixes_directly: this.sends } as Result
+    this.sends = Boolean(body.sends)
+    return this.sends as Result
   }
 }
 
