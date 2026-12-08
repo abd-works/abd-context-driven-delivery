@@ -13,6 +13,7 @@ from cdd_guidance.practices.stories.model.story_map import CODE_FILE_FACT, HEADE
 from cdd_guidance.practices.stories.model.story_map_files import STORY_GRAPH_FILE, THIN_SLICING_FILES, is_story_map_file
 
 if TYPE_CHECKING:
+    from cdd_guidance.practices.stories.model.project_story_files import ProjectStoryFiles
     from harness.graph.graph import Node
     from harness.graph.practice_reading import PracticeReading
 
@@ -35,12 +36,16 @@ class StoriesReadAgain:
         """The files a refresh of files reads with them, when each is a story test or scenarios file that is there and
         every story it writes is one the story map holds: every file a part of those stories was read from, and of every
         story written in one of those files too. None when the refresh reads every story file again: a story map, a thin
-        slice or a saved story graph among files, a file that is gone, a story the map does not hold, or a story only a
-        story test holds, whose node and epics that file itself gives."""
+        slice or a saved story graph among files, a file that is gone, a file no story type or Stories format reads, such
+        as a story test's server tier in TypeScript, a story the map does not hold, or a story only a story test holds,
+        whose node and epics that file itself gives."""
         if not files or any(self._read_with_the_map(path) for path in files):
             return None
+        story_files = self._reading.practice.story_files(self._root)
+        if any(story_files.reader_of(path) is None and self._reading.practice.formats.reading(path) is None for path in files):
+            return None
         mapped = self._stories_on_a_map()
-        named = self._story_names_in(files)
+        named = self._story_names_in(files, story_files)
         if not named <= mapped.keys():
             return None
         parts = self._parts_by_story()
@@ -75,10 +80,9 @@ class StoriesReadAgain:
                 found.setdefault(story.name, []).append(story)
         return found
 
-    def _story_names_in(self, files: list[Path]) -> set[str]:
+    def _story_names_in(self, files: list[Path], story_files: "ProjectStoryFiles") -> set[str]:
         """The name of every story files write, each read by the format that reads it: a story test in code by its
         story type, a scenarios file in markdown as a story map of its own."""
-        story_files = self._reading.practice.story_files(self._root)
         names: set[str] = set()
         for path in files:
             reader = story_files.reader_of(path)
