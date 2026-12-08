@@ -1,7 +1,7 @@
 """Mamba spec for the examples each step of a story map observes, as a graph refresh links them (defect #123): every
 refresh links every step of the Stories graph, so finding the examples a step links must not test each step against
 every example on the map. A step observes an example only through an explicit link (requirement 8b): in markdown the
-example's name is itself a link to the example's identity (``[paid order](#ex-000001)``), and in code the step's body
+example's name is itself a link to the example's path (``[paid order](#shop/pay/pay-order/paid-order-1)``), and in code the step's body
 reads the example's identifier, imported from the examples module. Words that spell an example's name, straight after
 a domain term's link or anywhere else, link nothing."""
 
@@ -38,8 +38,8 @@ def _step(n: int, written: str, body: str = "") -> _Node:
 
 
 def _example(n: int) -> _Node:
-    """Example n, which an examples module declares as ``paid_order_n`` and markdown carries as identity ``ex-n``."""
-    return _Node(name=f"paid_order_{n}", node_id=f"stories:Example:{n}", type="Example", identity=f"ex-{n:06d}", facts={}, source=SimpleNamespace(file=f"{_EXAMPLES_MODULE}.py", start_line=1, root=None))
+    """Example n, which an examples module declares as ``paid_order_n`` and markdown links at its path ``shop/pay/pay-order/paid-order-n``."""
+    return _Node(name=f"paid_order_{n}", node_id=f"stories:Example:{n}", type="Example", identity="", facts={}, source=SimpleNamespace(file=f"{_EXAMPLES_MODULE}.py", start_line=1, root=None))
 
 
 class _Edges:
@@ -56,10 +56,10 @@ class _Edges:
 class _InGraph:
     def __init__(self, examples: list[_Node]) -> None:
         self.source_root = mkdtemp()
-        self._by_identity = {example.identity: example for example in examples}
+        self._by_path = {f"shop/pay/pay-order/paid-order-{n}": example for n, example in enumerate(examples)}
 
-    def node_with_identity(self, identity: str):
-        return self._by_identity.get(identity)
+    def node_at_path(self, path: str):
+        return self._by_path.get(path)
 
 
 class _StoryMap:
@@ -93,9 +93,9 @@ def _each_step_and_its_example() -> list:
 
 
 with description("the examples the steps of a story map observe") as self:
-    with context("whose markdown steps link each example's name to its identity, linked again by a graph refresh"):
+    with context("whose markdown steps link each example's name to its path, linked again by a graph refresh"):
         with before.each:
-            self.story_map = _StoryMap(STEPS_ON_THE_MAP, EXAMPLES_ON_THE_MAP, lambda n: f"{_ORDER_LINK} [paid order {n}](#ex-{n:06d})")
+            self.story_map = _StoryMap(STEPS_ON_THE_MAP, EXAMPLES_ON_THE_MAP, lambda n: f"{_ORDER_LINK} [paid order {n}](#shop/pay/pay-order/paid-order-{n})")
             started = time.perf_counter()
             ExampleObservations(self.story_map).link()
             self.seconds = time.perf_counter() - started

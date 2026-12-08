@@ -156,7 +156,7 @@ Observed (`term_links_spec.py`). Card [010606456ed7] (pike-03).
 
 Observed (`cdd_guidance/practices/stories/model/term_links_spec.py`).
 
-*Given* a When of `add_book_to_cart_story.test.md` links the example Tiny Tales to its identity `#ex-tnytls` straight after the term Book, linked to `domain-model.md#book-aggregate-root-entity` <!-- id:st-1srera -->
+*Given* a When of `add_book_to_cart_story.test.md` links the example Tiny Tales to its path `#fill-cart/add-books/add-book-to-cart/tiny-tales` straight after the term Book, linked to `domain-model.md#book-aggregate-root-entity` <!-- id:st-1srera -->
 *When* the Knowledge Graph reads the bookshop project for Stories and DDD <!-- id:st-stxzfg -->
 *Then* the example Tiny Tales demonstrates the root Book of `.context/domain-model.md` <!-- id:st-btjc1p -->
 

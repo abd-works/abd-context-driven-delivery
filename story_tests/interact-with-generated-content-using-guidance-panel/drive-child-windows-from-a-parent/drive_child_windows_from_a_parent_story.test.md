@@ -48,7 +48,7 @@ The person names one pane as the parent; the panes that follow it show what is s
 
 #### Scenario: Make a pane the parent <!-- id:sc-d3eom7 -->
 
-*Given* the [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [board leads](#ex-tm7trr) has the board as the parent pane <!-- id:st-oonavm -->
+*Given* the [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [board leads](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/board-leads) has the board as the parent pane <!-- id:st-oonavm -->
 *When* the Person makes the Knowledge Graph app the parent <!-- id:st-dez8nq -->
 *Then* the Knowledge Graph app is the parent, marked on its title <!-- id:st-60a2jz -->
 *And* the board is a child <!-- id:st-h9pxz7 -->
@@ -81,7 +81,7 @@ The person names one pane as the parent; the panes that follow it show what is s
 
 #### Scenario: Stop a pane following the parent <!-- id:sc-vmyg5t -->
 
-*Given* the [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [graph leads the explorer](#ex-oepwxk) has the Knowledge Graph app as the parent and the Story Explorer following it, showing Toggle Stages <!-- id:st-fhnqwp -->
+*Given* the [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [graph leads the explorer](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/graph-leads-the-explorer) has the Knowledge Graph app as the parent and the Story Explorer following it, showing Toggle Stages <!-- id:st-fhnqwp -->
 *When* the Person turns the Story Explorer's sync switch off <!-- id:st-4p5brv -->
 *And* selects the story Toggle Formats in the Knowledge Graph app <!-- id:st-z4nnbk -->
 *Then* the Story Explorer still shows Toggle Stages <!-- id:st-5sbit7 -->
@@ -89,7 +89,7 @@ The person names one pane as the parent; the panes that follow it show what is s
 
 #### Scenario: Start a pane following the parent <!-- id:sc-3kzrfq -->
 
-*Given* the [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [explorer not following](#ex-qw9bl7) has the Knowledge Graph app as the parent with Toggle Formats selected, and the Story Explorer not following it <!-- id:st-kvsr0u -->
+*Given* the [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [explorer not following](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/explorer-not-following) has the Knowledge Graph app as the parent with Toggle Formats selected, and the Story Explorer not following it <!-- id:st-kvsr0u -->
 *When* the Person turns the Story Explorer's sync switch on <!-- id:st-sk76j6 -->
 *Then* the Story Explorer moves to Toggle Formats <!-- id:st-drnxgq -->
 
@@ -99,7 +99,7 @@ The person names one pane as the parent; the panes that follow it show what is s
 
 #### Scenario: Make every pane follow the parent at once <!-- id:sc-dbww2x -->
 
-*Given* the [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [graph leads alone](#ex-obhtt0) has the Knowledge Graph app as the parent, and the board and the Story UI not following it <!-- id:st-kjvyok -->
+*Given* the [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [graph leads alone](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/graph-leads-alone) has the Knowledge Graph app as the parent, and the board and the Story UI not following it <!-- id:st-kjvyok -->
 *When* the Person syncs every pane with the parent from the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) <!-- id:st-k9qv49 -->
 *Then* the board and the Story UI follow the Knowledge Graph app <!-- id:st-0kudey -->
 *And* the Knowledge Graph app stays the parent <!-- id:st-ro5tf5 -->
@@ -107,7 +107,7 @@ The person names one pane as the parent; the panes that follow it show what is s
 
 #### Scenario: Offer no Sync all while no pane is the parent <!-- id:sc-fc3hk0 -->
 
-*Given* the [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [no parent](#ex-83gtwd) has no pane as the parent <!-- id:st-y1ldhu -->
+*Given* the [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [no parent](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/no-parent) has no pane as the parent <!-- id:st-y1ldhu -->
 *When* the Person looks at the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) <!-- id:st-hwmcs0 -->
 *Then* each pane offers its ◆ Parent button <!-- id:st-uefg3e -->
 *But* Sync all is not offered <!-- id:st-junahb -->
