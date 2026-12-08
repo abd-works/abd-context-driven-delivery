@@ -1236,6 +1236,49 @@ test("a side task's task list leaves the steps of the card being worked as they 
   ])
 })
 
+// Reported 2026-12-08 (card acce3f6a95fc): a done card came back open, its last finished step in progress, while the
+// person edited other cards: the chat still held the done card as the one being worked, with the task list it had
+// then, and the chat's next task list went onto it. A done card is no longer the one being worked.
+const FINISHED_CARD = [
+  { id: 'a', text: 'Write the scenarios', is_done: true, steps: [{ text: 'Read the epic', state: 'done' }, { text: 'Write the stories', state: 'done' }] },
+  { id: 'b', text: 'Run the unit tier' },
+] as Prompt[]
+
+/** Card a was being worked, its task list half done, then finished on the cdd server, as a robot's report or
+ * item.done finishes it; the person then changes card b as change does. */
+async function finishedCardThenOtherCardChanged($: TestEngine, on: TestOn, change: (ui: Awaited<ReturnType<typeof boxOpenedBy>>) => Promise<void>, press: string) {
+  const seeded = seedQueue(on, true, '', FINISHED_CARD, true, null, '')
+  planToolAnswers(on)
+  await $.tool.call({ tool: 'mcp__cdd__item_set_steps', item: 'a', steps: [{ text: 'Read the epic', state: 'done' }, { text: 'Write the stories', state: 'in_progress' }] })
+  seeded.prompts[0]!.is_done = true
+  seeded.prompts[0]!.steps = FINISHED_CARD[0]!.steps!.map(step => ({ ...step }))
+  const ui = await boxOpenedBy($, press)
+  await change(ui)
+  await ui.unmount()
+  return seeded
+}
+
+for (const [said, call] of [['a new task list', { items: PLANNED }], ['a side task', { items: SIDE_TASK, scope: 'new_task' }], ['a move along the task list', { advance: true }]] as const) {
+  test(`editing one card leaves every other card's done state and steps as they were, when the chat then sets ${said}`, async ($, on) => {
+    const seeded = await finishedCardThenOtherCardChanged($, on, ui => ui.input({ key: EDIT_BOX, text: 'Run the unit tier again' }).then(() => undefined), 'edit-b')
+
+    await $.tool.call({ tool: PLAN_TOOL, ...call })
+
+    expect([seeded.prompts[0]!.is_done, seeded.prompts[0]!.steps!.map(step => [step.text, step.state])])
+      .toEqual([true, [['Read the epic', 'done'], ['Write the stories', 'done']]])
+  })
+}
+
+test("adding a task on one card leaves every other card's done state and steps as they were", async ($, on) => {
+  const seeded = await finishedCardThenOtherCardChanged($, on, ui => ui.input({ key: EDIT_BOX, text: 'Run the heavy tier too' }).then(() => undefined), 'steps-b')
+
+  await $.tool.call({ tool: PLAN_TOOL, items: PLANNED })
+  await $.tool.call({ tool: 'mcp__ccd_turn__wrap_up', recap: 'Done.' })
+
+  expect([seeded.prompts[0]!.is_done, seeded.prompts[0]!.steps!.map(step => step.state), seeded.prompts[1]!.steps!.map(step => step.text)])
+    .toEqual([true, ['done', 'done'], ['Run the heavy tier too']])
+})
+
 test("the card's own task list follows onto it again once the side task is done", async ($, on) => {
   const seeded = seedQueue(on, true, '', QUEUED, true, null, 'a')
   planToolAnswers(on)

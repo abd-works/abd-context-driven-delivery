@@ -134,6 +134,15 @@ with describe(Queue):
         self.queue.item(first).reopen()
         expect((self.queue.prompts[0].is_done, self.queue.prompts[0].listed_steps)).to(equal((False, [{"text": "Write them", "state": "pending"}])))
 
+    with it("leaves every other item's done state and steps as they were when one item is edited or given a task"):
+        first, second = (prompt.id for prompt in self.queue.prompts)
+        self.queue.item(first).set_steps([{"text": "Read the epic", "state": "done"}, {"text": "Write them", "state": "done"}])
+        self.queue.item(first).done()
+        self.queue.item(second).edit("Run the unit tier again")
+        self.queue.item(second).add_step("Run the heavy tier too")
+        held = self.queue.item(first)
+        expect([held.is_done, held.listed_steps]).to(equal([True, [{"text": "Read the epic", "state": "done"}, {"text": "Write them", "state": "done"}]]))
+
     with it("refuses to mark done a prompt the queue does not hold"):
         expect(lambda: self.queue.item("gone").done()).to(raise_error(PromptNotQueued))
 

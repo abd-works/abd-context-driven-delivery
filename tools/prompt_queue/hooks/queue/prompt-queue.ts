@@ -1104,7 +1104,7 @@ export async function followPlan($: EngineInterface, call: PlanCall): Promise<vo
  * the task list's scope says new_task, and the card's steps are the card's own plan, which the side task must not
  * replace. */
 async function isSideTask($: EngineInterface, call: PlanCall): Promise<boolean> {
-  return call.scope === 'new_task' && Array.isArray(call.items) && (await read($, askedAbout)) !== '' && (await read($, plan)).length > 0
+  return call.scope === 'new_task' && Array.isArray(call.items) && (await workedCard($)) !== '' && (await read($, plan)).length > 0
 }
 
 /** A side task goes on the card being worked as one interruption step naming its first step and how many it has, so
@@ -1114,7 +1114,7 @@ async function fileSideTask($: EngineInterface, call: PlanCall): Promise<void> {
   const steps = nextPlan([], call)
   const first = steps[0]?.text ?? 'new work'
   const text = `Side task: ${first} (${steps.length} steps)`
-  const working = await read($, askedAbout)
+  const working = await workedCard($)
   await changeQueue($, () => itemAddInterruption($, working, text))
   // The card's own task list keeps the interruptions it does not list, so the step stays when that list comes back.
   await update($, plan, kept => [...kept, { text: `${INTERRUPTION_MARK} ${text}`, state: 'pending' }])
@@ -1159,12 +1159,30 @@ export async function finishPlan($: EngineInterface): Promise<void> {
 }
 
 async function copyPlanOntoWorkingPrompt($: EngineInterface): Promise<void> {
-  const working = await read($, askedAbout)
-  if (!(await heldQueue($)).prompts.some(prompt => prompt.id === working)) {
+  const working = await workedCard($)
+  if (working === '') {
     return
   }
   const steps = await read($, plan)
   await changeQueue($, () => itemSetSteps($, working, steps))
+}
+
+/** The id of the card being worked: the one the agent was asked to take, while the queue holds it and it is not done;
+ * empty when there is none. A card finished since, by a robot's report or item.done, is no longer worked, so the mod
+ * forgets it and the task list it had then: the chat's next task list never writes over a finished card's steps nor
+ * opens it again with a side task. */
+async function workedCard($: EngineInterface): Promise<string> {
+  const working = await read($, askedAbout)
+  const card = (await heldQueue($)).prompts.find(prompt => prompt.id === working)
+  if (!card) {
+    return ''
+  }
+  if (!card.is_done) {
+    return working
+  }
+  await update($, askedAbout, () => '')
+  await update($, plan, () => [])
+  return ''
 }
 
 /** The send-now button on a card: the prompt moves to the top of the queue and goes to the chat at once, as the prompt
