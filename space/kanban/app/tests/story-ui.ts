@@ -5,12 +5,12 @@
  */
 
 
-import { readFileSync } from 'node:fs'
+import { readFileSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { expect, test, type Locator, type Page } from '@playwright/test'
 
-import { fixtureRoot, openSession, STAMP } from '../test-utils/fixture-repo'
+import { fixtureRoot, openSession, resetSessions, STAMP, writeInto } from '../test-utils/fixture-repo'
 import { card, FakeChat, openBoard } from './support'
 
 export { expect, test } from '@playwright/test'
@@ -156,3 +156,108 @@ export async function typeOverName(page: Page, field: Locator, typed: string): P
 
 // The failed saves the Story UI shows.
 export const failureShown = (page: Page): Locator => page.locator('.edit-failure')
+
+// Seed: the bookshop story map whose Browse Catalogue sub-epic keeps its stories' scenarios in a scenarios file of its
+// own, as a project's story tests folder does: Search Books has a scenario and a scenario outline with two examples,
+// and View Book a scenario.
+export const BOOKSHOP_STORY_MAP = `# (E) Shop For Books
+
+## (E) Browse Catalogue
+
+### (S) Shopper --> Search Books
+
+### (S) Shopper --> View Book
+
+## (E) Keep Wishlist
+
+### (S) Shopper --> Add Book To Wishlist
+
+### (S) Shopper --> Share Wishlist
+`
+export const BROWSE_CATALOGUE_SCENARIOS_FILE = 'story_tests/shop-for-books/browse-catalogue/browse_catalogue_story.test.md'
+export const BROWSE_CATALOGUE_SCENARIOS = `# Sub-epic: Browse Catalogue
+
+## Story: Search Books
+
+#### Scenario: A shopper finds a book by its title
+
+*Given* a catalogue holding Dune
+*When* the shopper searches for Dune
+*Then* the results show Dune
+
+#### Scenario Outline: A shopper searches by a field
+
+*Given* a catalogue holding \${title}
+*When* the shopper searches by \${field}
+*Then* the results show \${title}
+
+##### Examples
+
+| title | field |
+| --- | --- |
+| Dune | title |
+| Emma | author |
+
+## Story: View Book
+
+#### Scenario: A shopper opens a book
+
+*Given* a catalogue holding Dune
+*When* the shopper opens Dune
+*Then* the page shows Dune's details
+`
+
+// The fixture project holding the bookshop story map and the Browse Catalogue scenarios file, with nothing else under
+// story_tests, so the Story UI's first show reads only these.
+export function seedBookshopScenarios(): void {
+  resetSessions(fixtureRoot)
+  rmSync(join(fixtureRoot, 'story_tests'), { recursive: true, force: true })
+  rmSync(join(fixtureRoot, THIN_SLICE_FILE), { force: true })
+  writeInto(join(fixtureRoot, STORY_MAP_FILE), BOOKSHOP_STORY_MAP)
+  writeInto(join(fixtureRoot, BROWSE_CATALOGUE_SCENARIOS_FILE), BROWSE_CATALOGUE_SCENARIOS)
+  seedActive('checkout-flow')
+}
+
+// The longest a story's scenarios file takes to show once its card is opened: the page reads the file with its own show.
+export const SCENARIOS_SHOWN_MILLISECONDS = 30_000
+
+// The Story UI opened on the bookshop story map with Show Scenarios on and story's card opened, once the scenarios its
+// scenarios file holds are drawn.
+export async function openStoryScenarios(page: Page, story: string): Promise<void> {
+  await openStoryUi(page, story)
+  await page.getByRole('button', { name: 'Show Scenarios', exact: true }).click()
+  await storyCard(page, story).getByTitle('Expand story', { exact: true }).click()
+  await expect(page.locator('.scenario-name-input').first()).toBeVisible({ timeout: SCENARIOS_SHOWN_MILLISECONDS })
+}
+
+// What each field matched by selector holds now, in page order: the page sets an input's value, not its attribute.
+export const fieldValues = (scope: Page | Locator, selector: string): Promise<string[]> =>
+  scope.locator(selector).evaluateAll(found => found.map(each => (each as HTMLInputElement).value))
+
+// The field matched by selector that holds value.
+export async function fieldHolding(scope: Page | Locator, selector: string, value: string): Promise<Locator> {
+  const values = await fieldValues(scope, selector)
+  expect(values).toContain(value)
+  return scope.locator(selector).nth(values.indexOf(value))
+}
+
+// The scenarios the Story UI shows, by name, and the panel of the one named name.
+export const scenarioNamesShown = (page: Page): Promise<string[]> => fieldValues(page, '.scenario-name-input')
+export async function scenarioPanel(page: Page, name: string): Promise<Locator> {
+  return (await fieldHolding(page, '.scenario-name-input', name)).locator('xpath=ancestor::div[contains(@class, "scenario-panel")][1]')
+}
+
+// The step whose text field holds text, its keyword selector, text field and Delete beside it.
+export async function stepRow(page: Page, text: string): Promise<Locator> {
+  return (await fieldHolding(page, '.step-text-input', text)).locator('xpath=ancestor::li[contains(@class, "step-row")][1]')
+}
+
+// A field's whole text replaced by typed, then Enter, as a person edits a scenario name, a step or an example's cell.
+export async function typeInto(field: Locator, typed: string): Promise<void> {
+  await field.fill(typed)
+  await field.press('Enter')
+}
+
+// The scenario headings a scenarios file writes, in order, each by its name.
+export const scenariosInFile = (file: string): string[] =>
+  [...fixtureText(file).matchAll(/^#### Scenario(?: Outline)?: (.+?)\s*$/gm)].map(found => found[1])
