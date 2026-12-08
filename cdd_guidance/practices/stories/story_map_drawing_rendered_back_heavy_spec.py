@@ -46,8 +46,9 @@ Nothing about refunds.
 """
 
 
-def _cell(drawing: str, identity: str):
-    return next(cell for cell in DrawIOStoryMap()._placed_cells(drawing) if cell.identity == identity)
+def _cell(drawing: str, label: str):
+    """The card the drawing draws with the words label."""
+    return next(cell for cell in DrawIOStoryMap()._placed_cells(drawing) if cell.text == label)
 
 
 with description("a story map's drawing a person edited, rendered back over its markdown in a session") as self:
@@ -77,13 +78,18 @@ with description("a story map's drawing a person edited, rendered back over its 
         return self.markdown.read_text(encoding="utf-8")
 
     with context("with a card renamed"):
-        with it("should write the story under its new name, with the identity it had"):
-            written = self._rendered_back(self.drawn.replace('label="Cancel Order"', 'label="Cancel Placed Order"'))
-            expect(written).to(contain("### (S) Customer --> Cancel Placed Order"))
+        with before.each:
+            self.written = self._rendered_back(self.drawn.replace('label="Cancel Order"', 'label="Cancel Placed Order"'))
+
+        with it("should write the story under its new name"):
+            expect(self.written).to(contain("### (S) Customer --> Cancel Placed Order"))
+
+        with it("should keep no line of the story's old name, since a rename is a move to its new path"):
+            expect(self.written).not_to(contain("Kept from this file"))
 
     with context("with a card dragged under another sub-epic"):
         with it("should write the story under the sub-epic it was dragged to"):
-            cancel, pack = _cell(self.drawn, "st-dddddd"), _cell(self.drawn, "st-ffffff")
+            cancel, pack = _cell(self.drawn, "Cancel Order"), _cell(self.drawn, "Pack Order")
             dragged = self.drawn.replace(f'x="{int(cancel.x)}" y="{int(cancel.y)}"', f'x="{int(pack.x) + 5}" y="{int(pack.y)}"')
             written = self._rendered_back(dragged)
             placed = written.index("Cancel Order")

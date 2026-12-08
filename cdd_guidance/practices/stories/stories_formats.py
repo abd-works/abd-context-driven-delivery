@@ -128,7 +128,7 @@ class StoriesFormats(PracticeFormats):
         rendered = super().render(request)
         if not self._keeps_layout(request.format):
             return rendered
-        return Rendered(rendered.format, rendered.content, layout_kept=True, unlinked=rendered.unlinked)
+        return Rendered(rendered.format, rendered.content, layout_kept=True, unlinked=rendered.unlinked, unjoined=rendered.unjoined, rewritten=rendered.rewritten)
 
     def _keeps_layout(self, format: Format) -> bool:
         """Whether a story map drawn in format places the cells of the drawing it is drawn over itself, so the save

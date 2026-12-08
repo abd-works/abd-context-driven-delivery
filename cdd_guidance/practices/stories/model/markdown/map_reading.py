@@ -11,6 +11,7 @@ import re
 from typing import TYPE_CHECKING, List, Optional
 
 from harness.graph.same_nodes import SameNodes, tree_places
+from harness.guidance.rewritten_lines import RewrittenLines
 from harness.markdown.identity_mark import IdentityMark
 
 
@@ -302,8 +303,12 @@ class ReplacedOutline:
                     self._lend(read, node)
 
     def _lend(self, read: "StoryNode", node: "StoryNode") -> None:
+        """Give node the lines read was read with; a node at read's place under another name, renamed in the format it
+        was read from, writes read's heading again in its new words (``RewrittenLines``), since a rename is a move."""
         if node.outline is not None or read.outline is None:
             return
+        if node.name != read.name:
+            RewrittenLines.note(read.outline.heading)
         node.outline = read.outline
         if not node.description_text.strip():
             node.description_text = read.outline.description
