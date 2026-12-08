@@ -25,23 +25,24 @@
     "Select Parent UI To Drive Synchronization \u203a A following pane shows what the parent selected: example-7 \u203a .context/story-map.md marked at line 1785, the file that holds Toggle Formats",
     "Select Parent UI To Drive Synchronization \u203a A following pane shows what the parent selected: example-8 \u203a the Story Explorer",
     "Select Parent UI To Drive Synchronization \u203a A following pane shows what the parent selected: example-8 \u203a the story Toggle Stages",
-    "Select Parent UI To Drive Synchronization \u203a A following pane shows what the parent selected: example-8 \u203a Toggle Stages under the epic Filter All UIs By Stage And Fidelity"
+    "Select Parent UI To Drive Synchronization \u203a A following pane shows what the parent selected: example-8 \u203a Toggle Stages under the epic Filter All UIs By Stage And Fidelity",
+    "Enable Or Disable Synchronization Across UIs \u203a Stop a pane following the parent \u203a (screen stays as it was after): When the Person selects the story Toggle Formats in the Knowledge Graph app"
   ],
   "walked_files": {
     "canvas.json": "e05bfcd3354d73dd4083bba7734f730a3724ec62706bdc28cc9e60b53b0c1231",
-    "context/guidance-page-arrange.dc.html": "136a93f9d7b39acea588c11d3cb29c45b62a22dea76a650c91787973c904e55b",
-    "context/guidance-page-following.dc.html": "c014bfa5eb55e1fb48b1c15fe38fe9e6decf02a57fee5cb5859383e6c483d269",
-    "context/guidance-page-layout.dc.html": "13a1b16958a5fbd0c6d142e3a3354fc3fe35c316e4f565735aed968dec18bd02",
-    "context/guidance-page-panes.dc.html": "dd71744fab687763fab8bbc70b321ad3c11b0218b494e287e8d6bc13cf2a813e",
-    "fixtures/canvas-fixtures.js": "2aa4266ec7685f03def3d39286fd6eea71ac0e11784aea4f89ffdeed6c94652d",
-    "graph.js": "1f1b2c91941d8d91cb37f36817d2cad0440c20675d3946a9762d35d21660f8ed",
-    "Main.dc.html": "7eb3e56f6d6917ea8224e4c7cef217700fbd5b5af962a3bca27a7ff31982194a",
+    "context/guidance-page-arrange.dc.html": "a2dd104fbcf544cc19a57c52d10a9064c16efbb99c01d6852a10df42fe979ea6",
+    "context/guidance-page-following.dc.html": "f8a491d3e149c891beb5136c8d38031b1af573e297ed0877ea7098794a999747",
+    "context/guidance-page-layout.dc.html": "5d3016bfd730d5789ac1e1d1f9cfb9969933a71a2a048fbc9d9051c0cfd33d19",
+    "context/guidance-page-panes.dc.html": "63df9df8edc3f2827c504410ebae107e85ace0d6cf467f8088eb97a2814633ad",
+    "fixtures/canvas-fixtures.js": "7017550ce8d4ed311c3f898baca0b4c1f01a7c4d3ef3c04b03973b2a0443e0df",
+    "graph.js": "7773d36a58b1f63f4cf860be2875dea7516c0d26f84e1a8d9ca499be07c0b45c",
+    "Main.dc.html": "e34d8165bd85015ec361b53dc272102849b7e3791dc19c08b9888b09c546ffdd",
     "screen-sources.json": "186ffe43b6c73a097f4d63b792457fb3e77344a17407ca00f53d449331739a11",
-    "screens/explorer.dc.html": "43455017fa670728ea223a6bc74a0219fb077620d9dfc5877d36b28e21244fc5",
+    "screens/explorer.dc.html": "1abba4d43d2fa94371b5163e813fc89ef68a9d8a6dadca3424b04f680aabae1a",
     "screens/guidance-page-arrange.dc.html": "7b2513e1bcaca3e6b3c5ef562e18939cd4e3de199045ec7fa8cb065cccd83c3d",
-    "screens/guidance-page-following.dc.html": "8f4b9802f9a05f4ca4d7f131bcfa1071b721796f6299e843f0b1d106df3be25f",
+    "screens/guidance-page-following.dc.html": "c27e81f7fde9afdf27795473c8c93c39169ab1f4644366a7a8b039908a706b8c",
     "screens/guidance-page-layout.dc.html": "beefb49ed24b12b162c8aee157759f88bb7d3c412a41a89a3f52fec098acdc88",
-    "screens/guidance-page-panes.dc.html": "f0654d2994aa55cf38e3ff9a9ab794f157193a5026513378e4ff516a9c8d19b5",
-    "screens/GuidancePage.dc.html": "2741e36b6b4c03b9f2a1b4d91034a03a1d7d7075cbff208079e308d816ae812f"
+    "screens/guidance-page-panes.dc.html": "2b74d83bf0a7a70bba7d418695688807c4c54be0130308eed9317f06c55ff249",
+    "screens/GuidancePage.dc.html": "08448e81ba4492ae832bc8a8357ab7377cfb56583609556ebd7b3e827aa3b72c"
   }
 }

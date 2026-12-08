@@ -56,37 +56,41 @@
 <div class="cx-sub" style="padding-left: 12px">Drive Child Windows From A Parent</div>
 <div class="cx-story cx-on">Enable Or Disable Synchronization Across UIs</div>
 <div class="cx-scenario">Stop a pane following the parent</div>
-<div class="cx-steps">Given the pane layout ‘graph leads the explorer’ has the Knowledge Graph app as the parent and the Story Explorer following it, showing Toggle Stages
-When the Person turns the Story Explorer&#x27;s sync switch off
-    And selects the story Toggle Formats in the Knowledge Graph app
-Then the Story Explorer still shows Toggle Stages</div>
+<div class="cx-steps">Given the pane layout ‘graph leads the explorer’, in which the Knowledge Graph app is the parent and the Story Explorer follows it, both showing the story Toggle Stages
+When the Person stops the Story Explorer following the parent
+Then the Story Explorer&#x27;s title shows it on its own
+When the Person selects the story Toggle Formats in the Knowledge Graph app
+Then the Knowledge Graph app shows Toggle Formats
+    But the Story Explorer still shows Toggle Stages</div>
 <div class="cx-scenario">Start a pane following the parent</div>
-<div class="cx-steps">Given the pane layout ‘explorer not following’ has the Knowledge Graph app as the parent with Toggle Formats selected, and the Story Explorer not following it
-When the Person turns the Story Explorer&#x27;s sync switch on
-Then the Story Explorer moves to Toggle Formats</div>
+<div class="cx-steps">Given the pane layout ‘explorer not following’, in which the Knowledge Graph app is the parent, showing the story Toggle Formats, and the Story Explorer is on its own, showing the story Toggle Stages
+When the Person makes the Story Explorer follow the parent
+Then the Story Explorer&#x27;s title shows it follows the Knowledge Graph app
+    And the Story Explorer shows Toggle Formats</div>
 <div class="cx-story cx-on">Select Parent UI To Drive Synchronization</div>
 <div class="cx-scenario">Make a pane the parent</div>
-<div class="cx-steps">Given the pane layout ‘board leads’ has the board as the parent pane
+<div class="cx-steps">Given the pane layout ‘board leads’, in which the board is the parent and the Story UI and the Knowledge Graph app follow it
 When the Person makes the Knowledge Graph app the parent
-Then the Knowledge Graph app is the parent, marked on its title
-    And the board is a child
-    But no other pane is marked</div>
+Then the Knowledge Graph app&#x27;s title marks it as the parent
+    And the board and the Story UI follow the Knowledge Graph app
+    But the board&#x27;s title no longer marks it as the parent</div>
 <div class="cx-scenario">A following pane shows what the parent selected</div>
-<div class="cx-steps">Given the pane layout has ${parent} as the parent and ${child} following it, both showing the story Toggle Formats
+<div class="cx-steps">Given in the pane layout, ${parent} is the parent and ${child} follows it, both showing the story Toggle Formats
 When the Person selects ${selected} in ${parent}
 Then the session&#x27;s selection holds ${selected}
     And ${child} shows ${shown}</div>
 <div class="cx-story cx-on">Sync All Panes With Parent</div>
 <div class="cx-scenario">Make every pane follow the parent at once</div>
-<div class="cx-steps">Given the pane layout ‘graph leads alone’ has the Knowledge Graph app as the parent, and the board and the Story UI not following it
-When the Person syncs every pane with the parent from the guidance panel
-Then the board and the Story UI follow the Knowledge Graph app
+<div class="cx-steps">Given the pane layout ‘graph leads alone’, in which the Knowledge Graph app is the parent, showing the story Toggle Formats, and the board and the Story UI are each on their own
+When the Person makes every pane follow the parent from the guidance panel
+Then the titles of the board and the Story UI show they follow the Knowledge Graph app
+    And the Story UI shows Toggle Formats
     And the Knowledge Graph app stays the parent</div>
 <div class="cx-scenario">Offer no Sync all while no pane is the parent</div>
-<div class="cx-steps">Given the pane layout ‘no parent’ has no pane as the parent
-When the Person looks at the guidance panel
-Then each pane offers its ◆ Parent button
-    But Sync all is not offered</div>
+<div class="cx-steps">Given the pane layout ‘no parent’, in which the board, the Story UI and the Knowledge Graph app are on and no pane is the parent
+When the Person opens the guidance page
+Then the guidance panel offers to make the board, the Story UI or the Knowledge Graph app the parent
+    But it offers no Sync all</div>
 <div class="cx-story">Filter Node Children To Edges From Selected Node In Explorer UI</div>
 <div class="cx-story">Filter Other Practice Node Children To Items Linked To Parent UI Selected Node</div>
 <div class="cx-story">Sync And Filter Across Stories UX And Clean Engineering Practice Views</div>

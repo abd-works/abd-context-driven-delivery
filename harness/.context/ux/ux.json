@@ -263,7 +263,8 @@
       "scenario_keys": [
         "[Toggle Pane On Or Off \u203a Turn a pane on from the panel](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/turn-a-pane-on-from-the-panel)",
         "[Toggle Pane On Or Off \u203a Turn a pane off from its title](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/turn-a-pane-off-from-its-title)",
-        "[Turn On Practice With Its Pane \u203a Turn on Stories with a pane that shows it](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane/turn-on-stories-with-a-pane-that-shows-it)",
+        "[Turn On Practice With Its Pane \u203a Turn on Stories with the Story UI](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane/turn-on-stories-with-the-story-ui)",
+        "[Turn On Practice With Its Pane \u203a Turn on Stories with the Story Explorer](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane/turn-on-stories-with-the-story-explorer)",
         "[Turn On Practice With Its Pane \u203a Turn on no practice with a pane that shows every practice](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane/turn-on-no-practice-with-a-pane-that-shows-every-practice)",
         "[Notify Panes Of Change \u203a Tell every pane when a filter changes](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-every-pane-when-a-filter-changes)",
         "[Notify Panes Of Change \u203a Tell the following panes when the parent selects](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-the-following-panes-when-the-parent-selects)",
@@ -274,8 +275,10 @@
         "[Toggle Pane On Or Off \u203a Turn a pane on from the panel \u203a step 4](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/turn-a-pane-on-from-the-panel/step-3/step-1)",
         "[Toggle Pane On Or Off \u203a Turn a pane off from its title \u203a step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/turn-a-pane-off-from-its-title/step-1)",
         "[Toggle Pane On Or Off \u203a Turn a pane off from its title \u203a step 4](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/turn-a-pane-off-from-its-title/step-3/step-1)",
-        "[Turn On Practice With Its Pane \u203a Turn on Stories with a pane that shows it \u203a step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane/turn-on-stories-with-a-pane-that-shows-it/step-1)",
-        "[Turn On Practice With Its Pane \u203a Turn on Stories with a pane that shows it \u203a step 4](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane/turn-on-stories-with-a-pane-that-shows-it/step-3/step-1)",
+        "[Turn On Practice With Its Pane \u203a Turn on Stories with the Story UI \u203a step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane/turn-on-stories-with-the-story-ui/step-1)",
+        "[Turn On Practice With Its Pane \u203a Turn on Stories with the Story Explorer \u203a step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane/turn-on-stories-with-the-story-explorer/step-1)",
+        "[Turn On Practice With Its Pane \u203a Turn on Stories with the Story UI \u203a step 4](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane/turn-on-stories-with-the-story-ui/step-3/step-1)",
+        "[Turn On Practice With Its Pane \u203a Turn on Stories with the Story Explorer \u203a step 4](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane/turn-on-stories-with-the-story-explorer/step-3/step-1)",
         "[Turn On Practice With Its Pane \u203a Turn on no practice with a pane that shows every practice \u203a step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane/turn-on-no-practice-with-a-pane-that-shows-every-practice/step-1)",
         "[Turn On Practice With Its Pane \u203a Turn on no practice with a pane that shows every practice \u203a step 4](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane/turn-on-no-practice-with-a-pane-that-shows-every-practice/step-3/step-1)",
         "[Notify Panes Of Change \u203a Tell every pane when a filter changes \u203a step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/notify-panes-of-change/tell-every-pane-when-a-filter-changes/step-1)",
@@ -311,15 +314,27 @@
           }
         },
         {
-          "step": "[Turn On Practice With Its Pane \u203a Turn on Stories with a pane that shows it \u203a step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane/turn-on-stories-with-a-pane-that-shows-it/step-1)",
+          "step": "[Turn On Practice With Its Pane \u203a Turn on Stories with the Story UI \u203a step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane/turn-on-stories-with-the-story-ui/step-1)",
           "state": {
             "act": "none"
           }
         },
         {
-          "step": "[Turn On Practice With Its Pane \u203a Turn on Stories with a pane that shows it \u203a step 4](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane/turn-on-stories-with-a-pane-that-shows-it/step-3/step-1)",
+          "step": "[Turn On Practice With Its Pane \u203a Turn on Stories with the Story Explorer \u203a step 1](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane/turn-on-stories-with-the-story-explorer/step-1)",
           "state": {
-            "act": "turn-example-pane-on"
+            "act": "none"
+          }
+        },
+        {
+          "step": "[Turn On Practice With Its Pane \u203a Turn on Stories with the Story UI \u203a step 4](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane/turn-on-stories-with-the-story-ui/step-3/step-1)",
+          "state": {
+            "act": "turn-story-ui-on-with-stories"
+          }
+        },
+        {
+          "step": "[Turn On Practice With Its Pane \u203a Turn on Stories with the Story Explorer \u203a step 4](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane/turn-on-stories-with-the-story-explorer/step-3/step-1)",
+          "state": {
+            "act": "turn-story-explorer-on-with-stories"
           }
         },
         {
@@ -414,7 +429,8 @@
         "[Select Parent UI To Drive Synchronization \u203a A following pane shows what the parent selected \u203a step 1](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/a-following-pane-shows-what-the-parent-selected/step-1)",
         "[Select Parent UI To Drive Synchronization \u203a A following pane shows what the parent selected \u203a step 2](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/a-following-pane-shows-what-the-parent-selected/step-2)",
         "[Enable Or Disable Synchronization Across UIs \u203a Stop a pane following the parent \u203a step 1](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/stop-a-pane-following-the-parent/step-1)",
-        "[Enable Or Disable Synchronization Across UIs \u203a Stop a pane following the parent \u203a step 4](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/stop-a-pane-following-the-parent/step-3)",
+        "[Enable Or Disable Synchronization Across UIs \u203a Stop a pane following the parent \u203a step 3](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/stop-a-pane-following-the-parent/step-3)",
+        "[Enable Or Disable Synchronization Across UIs \u203a Stop a pane following the parent \u203a step 6](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/stop-a-pane-following-the-parent/step-5/step-1)",
         "[Enable Or Disable Synchronization Across UIs \u203a Start a pane following the parent \u203a step 1](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/start-a-pane-following-the-parent/step-1)",
         "[Enable Or Disable Synchronization Across UIs \u203a Start a pane following the parent \u203a step 3](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/start-a-pane-following-the-parent/step-3)",
         "[Sync All Panes With Parent \u203a Make every pane follow the parent at once \u203a step 1](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/sync-all-panes-with-parent/make-every-pane-follow-the-parent-at-once/step-1)",
@@ -454,9 +470,15 @@
           }
         },
         {
-          "step": "[Enable Or Disable Synchronization Across UIs \u203a Stop a pane following the parent \u203a step 4](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/stop-a-pane-following-the-parent/step-3)",
+          "step": "[Enable Or Disable Synchronization Across UIs \u203a Stop a pane following the parent \u203a step 3](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/stop-a-pane-following-the-parent/step-3)",
           "state": {
             "act": "stop-explorer-following"
+          }
+        },
+        {
+          "step": "[Enable Or Disable Synchronization Across UIs \u203a Stop a pane following the parent \u203a step 6](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/stop-a-pane-following-the-parent/step-5/step-1)",
+          "state": {
+            "act": "select-toggle-formats-in-graph"
           }
         },
         {

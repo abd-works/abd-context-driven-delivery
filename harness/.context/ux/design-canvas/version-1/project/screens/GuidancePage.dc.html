@@ -105,7 +105,7 @@ button{font:inherit;cursor:pointer}
 </div>
 </div>
 </x-dc>
-<script type="text/x-dc" data-dc-script data-props='{"paneLayout":{"editor":null},"session":{"editor":null},"example":{"editor":null},"act":{"editor":"select","options":["none","turn-file-explorer-on","turn-story-ui-off","turn-example-pane-on","widen-board","widen-board-past-the-limit","move-graph-before-board","move-board-along","stack-viewer-on-explorer","unstack-viewer","add-specification-stage","select-in-parent","rename-in-graph","make-graph-parent","stop-explorer-following","start-explorer-following","sync-all"]},"$preview":{"width":1600,"height":900}}'>
+<script type="text/x-dc" data-dc-script data-props='{"paneLayout":{"editor":null},"session":{"editor":null},"example":{"editor":null},"act":{"editor":"select","options":["none","turn-file-explorer-on","turn-story-ui-off","turn-story-ui-on-with-stories","turn-story-explorer-on-with-stories","widen-board","widen-board-past-the-limit","move-graph-before-board","move-board-along","stack-viewer-on-explorer","unstack-viewer","add-specification-stage","select-in-parent","rename-in-graph","make-graph-parent","stop-explorer-following","select-toggle-formats-in-graph","start-explorer-following","sync-all"]},"$preview":{"width":1600,"height":900}}'>
 // The page draws what the scenario's Givens hold: the pane layout, the session and an outline's example row, which the
 // canvas fixtures bind from the example rows the steps link. `act` is the When, one of the page's own actions.
 const KINDS = ['board', 'story-ui', 'kg', 'files', 'content', 'explorer', 'mockup'];
@@ -154,16 +154,16 @@ function followingRow(s, example) {
   const panes = order(s.panes.map(p => Object.assign({}, p, { on: p.kind === parent || p.kind === child, stackedOn: null, width: 0.5, parent: p.kind === parent, synced: p.kind === child })), [parent, child]);
   return { panes };
 }
+// A pane turned on with the practice it shows, which the panel enables and turns on
+function paneOnWithPractice(s, kind, practice) {
+  return { panes: set(s.panes, kind, { on: true }), practices: Object.assign({}, s.practices, { [practice]: true }), practiceOn: Object.assign({}, s.practiceOn, { [practice]: true }) };
+}
 // The When of each scenario, by the act its step group names
 const ACTS = {
   'turn-file-explorer-on': s => ({ panes: order(set(s.panes, 'files', { on: true, byHand: true }), s.panes.filter(p => p.on && p.kind !== 'files').map(p => p.kind).concat('files')) }),
   'turn-story-ui-off': s => ({ panes: set(s.panes, 'story-ui', { on: false }) }),
-  'turn-example-pane-on': (s, example) => {
-    const kind = kindOf(example.pane), practice = example.practice;
-    const next = { panes: set(s.panes, kind, { on: true }) };
-    if (practice) Object.assign(next, { practices: Object.assign({}, s.practices, { [practice]: true }), practiceOn: Object.assign({}, s.practiceOn, { [practice]: true }) });
-    return next;
-  },
+  'turn-story-ui-on-with-stories': s => paneOnWithPractice(s, 'story-ui', 'Stories'),
+  'turn-story-explorer-on-with-stories': s => paneOnWithPractice(s, 'explorer', 'Stories'),
   'widen-board': s => ({ panes: set(set(s.panes, 'board', { width: 0.6 }), 'kg', { width: 0.4 }) }),
   'widen-board-past-the-limit': s => ({ panes: set(set(s.panes, 'board', { width: 0.9 }), 'kg', { width: 0.1 }) }),
   'move-graph-before-board': s => ({ panes: order(s.panes, ['kg', 'board', 'story-ui']) }),
@@ -174,6 +174,7 @@ const ACTS = {
   'select-in-parent': (s, example) => ({ selection: said(example.selected || ''), followerShows: said(example.shown || ''), why: 'the selection changed', toldOnly: s.panes.filter(p => p.synced && !p.parent).map(p => p.kind) }),
   'rename-in-graph': () => ({ why: 'the graph changed' }),
   'make-graph-parent': s => ({ panes: s.panes.map(p => Object.assign({}, p, { parent: p.kind === 'kg' })) }),
+  'select-toggle-formats-in-graph': s => ({ selection: 'the story Toggle Formats', why: 'the selection changed' }),
   'stop-explorer-following': s => ({ panes: set(s.panes, 'explorer', { synced: false }) }),
   'start-explorer-following': s => ({ panes: set(s.panes, 'explorer', { synced: true }) }),
   'sync-all': s => ({ panes: s.panes.map(p => Object.assign({}, p, { synced: p.on && !p.parent })) }),
