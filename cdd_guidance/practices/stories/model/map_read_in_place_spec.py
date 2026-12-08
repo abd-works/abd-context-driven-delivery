@@ -129,6 +129,16 @@ with description("a story map changed outside the knowledge graph") as self:
         with it("should hold the story under its epic, where the file writes it"):
             expect(_stories_under(self.project, "Fulfil Order")).to(equal(["Pack Order", "Create Shipment", "Mark Order Shipped", "Print Packing Slip", "Track Shipment"]))
 
+    with context("that has an epic added with its stories"):
+        with before.all:
+            self.taken = _changed(self.project, "\n---\n\n## Scope boundary", "\n# (E) Return Books\n\n## (S) Customer --> Request Return\n## (S) Shop Clerk --> Accept Return\n\n---\n\n## Scope boundary")
+
+        with it("should be taken in place"):
+            expect(self.taken).to(be_true)
+
+        with it("should hold the epic's stories under it"):
+            expect(_stories_under(self.project, "Return Books")).to(equal(["Request Return", "Accept Return"]))
+
     with context("that has a story taken out"):
         with before.all:
             self.taken = _changed(self.project, "## (S) Customer --> Filter Books\n", "")

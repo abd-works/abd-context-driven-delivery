@@ -80,6 +80,9 @@ class MapReadInPlace:
             for path, anew in now_at.items():
                 self._take(held[path], written[anew])
         for path in added:
+            if any(path.startswith(f"{above}/") for above in added):
+                # Recorded with the epic added above it, which records every node under it.
+                continue
             parent = written[path].parent
             if not self._moved.added(path, self._as_read.path_of(parent) if isinstance(parent, Epic) else None, practice):
                 return False

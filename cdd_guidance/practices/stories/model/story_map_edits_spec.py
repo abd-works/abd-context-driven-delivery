@@ -24,7 +24,7 @@ from harness.installation.repository_toolsets import RepositoryToolsets
 RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
-from cdd_guidance.practices.stories.model.opened_story_map import OpenedStoryMap, StoryMapChangedSinceShown, StoryMapEditRefused  # noqa: E402
+from cdd_guidance.practices.stories.model.opened_story_map import OpenedStoryMap, StoryMapChangedOutside, StoryMapChangedSinceShown, StoryMapEditRefused  # noqa: E402
 from cdd_guidance.practices.stories.model.story_map import StoryMap, StoryNodeNotFound  # noqa: E402
 from cdd_guidance.practices.stories.stories import Stories  # noqa: E402
 from space.session import Sessions  # noqa: E402
@@ -1505,15 +1505,52 @@ with description("a story map edited through its tools") as self:
                 expect(self.shown["epics"][-1]["name"]).to(equal("Retire Old Boards"))
 
         # The person restored a sub-epic into the file by hand while another call held the knowledge graph, so the graph
-        # read the file as it was before: the edit reads that one file again and is made on it, so both are kept.
+        # read the file as it was before: the edit is refused, and the person chooses to keep that change or overwrite it.
         with context("with an epic added while the file holds a sub-epic the knowledge graph has not read"):
             with before.all:
                 self.project = _snapshot_project()
                 self.project.call("story-map.show", file=MAP_FILE)
                 self.restored = "## (E) Archive Finished Boards\n\n### (S) Person --> Archive A Finished Board\n\n### (S) Person --> Restore A Finished Board\n\n"
-                self.project.write(MAP_FILE, self.project.written.replace("## (E) Register Guidance And Actions", self.restored + "## (E) Register Guidance And Actions", 1))
-                with patch.object(GraphReads, "current", return_value=None), patch.object(GraphReads, "refresh") as self.refreshed:
+                self.project.map.write_text(self.project.written.replace("## (E) Register Guidance And Actions", self.restored + "## (E) Register Guidance And Actions", 1), encoding="utf-8")
+                with patch.object(SessionGraph, "current_of", return_value=None), patch.object(GraphReads, "refresh") as self.refreshed:
                     self.adding = _failure(lambda: self.project.call("story-map.new_epic", file=MAP_FILE, name="Retire Old Boards"))
+
+            with it("should refuse the edit as made on a map without the change made outside"):
+                expect(lambda: _again(self.adding)).to(raise_error(StoryMapChangedOutside))
+
+            with it("should leave the file as the person changed it"):
+                expect(self.project.text(MAP_FILE)).not_to(contain("Retire Old Boards"))
+
+            with it("should read no file for the refusal"):
+                expect(self.refreshed.called).to(be_false)
+
+            with context("that the person keeps"):
+                with before.all:
+                    with patch.object(SessionGraph, "current_of", return_value=None), patch.object(GraphReads, "refresh") as self.refreshed:
+                        self.adding = _failure(lambda: (self.project.call("story-map.take_outside_change", file=MAP_FILE), self.project.call("story-map.new_epic", file=MAP_FILE, name="Retire Old Boards")))
+
+                with it("should save the new epic"):
+                    _again(self.adding)
+
+                with it("should run no refresh of the whole graph"):
+                    expect(self.refreshed.called).to(be_false)
+
+                with it("should keep the restored sub-epic and its stories in the file"):
+                    expect([line for line in self.project.text(MAP_FILE).splitlines() if "Finished Board" in line]).to(have_length(3))
+
+                with it("should write the new epic in the file"):
+                    expect(self.project.text(MAP_FILE)).to(contain("Retire Old Boards"))
+
+        with context("with an epic added while the file holds a sub-epic the knowledge graph has not read, which the person overwrites"):
+            with before.all:
+                self.project = _snapshot_project()
+                self.project.call("story-map.show", file=MAP_FILE)
+                restored = "## (E) Archive Finished Boards\n\n### (S) Person --> Archive A Finished Board\n\n### (S) Person --> Restore A Finished Board\n\n"
+                self.project.map.write_text(self.project.written.replace("## (E) Register Guidance And Actions", restored + "## (E) Register Guidance And Actions", 1), encoding="utf-8")
+                with patch.object(SessionGraph, "current_of", return_value=None):
+                    _failure(lambda: self.project.call("story-map.new_epic", file=MAP_FILE, name="Retire Old Boards"))
+                    with patch.object(GraphReads, "refresh") as self.refreshed:
+                        self.adding = _failure(lambda: (self.project.call("story-map.overwrite_outside_change", file=MAP_FILE), self.project.call("story-map.new_epic", file=MAP_FILE, name="Retire Old Boards")))
 
             with it("should save the new epic"):
                 _again(self.adding)
@@ -1521,11 +1558,12 @@ with description("a story map edited through its tools") as self:
             with it("should run no refresh of the whole graph"):
                 expect(self.refreshed.called).to(be_false)
 
-            with it("should keep the restored sub-epic and its stories in the file"):
-                expect([line for line in self.project.text(MAP_FILE).splitlines() if "Finished Board" in line]).to(have_length(3))
+            with it("should take the restored sub-epic out of the file"):
+                expect(self.project.text(MAP_FILE)).not_to(contain("Finished Board"))
 
-            with it("should write the new epic in the file"):
-                expect(self.project.text(MAP_FILE)).to(contain("Retire Old Boards"))
+            with it("should change the file only by the new epic"):
+                removed, added = _changed(self.project.written, self.project.text(MAP_FILE))
+                expect((removed, [line for line in added if line])).to(equal(([], ["# (E) Retire Old Boards"])))
 
         with context("with an increment added"):
             with before.all:

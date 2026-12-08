@@ -1757,6 +1757,22 @@ class StoryMap(StoryNode, FormatAdapter):
 
     @mcp
     @agent_tool
+    def take_outside_change(self) -> "StoryMap":
+        """Keep the change made to the map's file outside the knowledge graph, as by hand, which an edit was refused for
+        (StoryMapChangedOutside): the graph reads the file as it now is, and the map is returned as it then holds it, so
+        the edit can be made again on it."""
+        return self.opened.take_outside_change()
+
+    @mcp
+    @agent_tool
+    def overwrite_outside_change(self) -> "StoryMap":
+        """Overwrite the change made to the map's file outside the knowledge graph, as by hand, which an edit was refused
+        for (StoryMapChangedOutside), with the map as it was shown: the file is made to say what the graph holds, every
+        line no node is written on kept, and the map is returned, so the edit can be made again on it."""
+        return self.opened.overwrite_outside_change()
+
+    @mcp
+    @agent_tool
     @_repeated_when_changed
     def new_epic(self, name: str) -> "StoryMap":
         """Add an epic called name after the map's epics; save the map and return it."""

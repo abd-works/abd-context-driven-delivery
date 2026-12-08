@@ -60,6 +60,13 @@ class StoryMapChangedSinceShown(StoryMapEditRefused):
     this name."""
 
 
+class StoryMapChangedOutside(StoryMapEditRefused):
+    """An edit refused because the file changed outside the knowledge graph since the graph read it, as by hand: the
+    map the edit was made on does not hold that change, so the person chooses to keep it (``take_outside_change``) or
+    to overwrite it with the map as shown (``overwrite_outside_change``), and the edit is then made again. The Story UI
+    asks the person by this name."""
+
+
 class MapFileEdits:
     """One lock for the story files of each project this process edits, so two calls, the Story UI's and an agent's,
     take turns: a call shows the map, then saves its edit, and no other call reads a file while it is half written or
@@ -890,15 +897,39 @@ class OpenedStoryMap:
 
     def _refuse_when_changed_since_shown(self) -> None:
         """Refuse the edit when another call saved an edit to the file since this map was shown from it: the map does not
-        hold that edit, so writing it would undo it."""
+        hold that edit, so writing it would undo it. Refuse it as changed outside (*StoryMapChangedOutside*) when the
+        file changed since the knowledge graph read it, as by hand: the person chooses which change the file keeps."""
         if self._shown_text is not None and self._text_now() != self._shown_text:
             raise StoryMapChangedSinceShown(self._story_map, "save", f"another edit changed {self.file} since it was shown: show the map again and repeat the edit")
         manifest = self._session.graph.manifest
         if manifest is not None and not manifest.file_key.keeps_as_is(self._path):
-            # Read the one file again, so the edit repeated on the map shown again (``edited_again``) edits its lines as
-            # the file now holds them: shown reads nothing, and an edit made on the lines the graph kept wrote past them.
+            raise StoryMapChangedOutside(self._story_map, "save", f"{self.file} changed outside the knowledge graph since it read it, as by hand: keep that change (story-map.take_outside_change) or overwrite it with the map as shown (story-map.overwrite_outside_change), then make the edit again")
+
+    def take_outside_change(self) -> StoryMap:
+        """Keep the change made to the file outside the knowledge graph, as by hand: the graph reads the file as it now
+        is (``_read_changed_outside``), and the map is answered as it then holds it, for the edit refused to be made
+        again on it. A file the graph holds as it is reads nothing."""
+        with self._edits:
+            manifest = self._session.graph.manifest
+            if manifest is not None and not manifest.file_key.keeps_as_is(self._path):
+                self._read_changed_outside(manifest)
+            return self._shown_as_held()
+
+    def overwrite_outside_change(self) -> StoryMap:
+        """Overwrite the change made to the file outside the knowledge graph, as by hand, with the map the graph holds,
+        the one the person was shown: the file is made to say what that map says (*StoryMapAsRead*), every line no node
+        is written on kept as the file holds it, and the graph takes the file as written in place. The map is answered
+        as the graph then holds it, for the edit refused to be made again on it. A file the graph holds as it is is left
+        as it is."""
+        with self._edits:
+            manifest = self._session.graph.manifest
+            if manifest is None or manifest.file_key.keeps_as_is(self._path):
+                return self._shown_as_held()
+            shown = self._shown_as_held()
+            written = FilesWritten()
+            written.save(self._path, self.own_format, self._rendered(self.own_format, self._as_read(shown)), as_read=True)
             self._read_changed_outside(manifest)
-            raise StoryMapChangedSinceShown(self._story_map, "save", f"{self.file} changed since the knowledge graph read it, as by hand while another call held the graph: show the map again, which reads the file, and repeat the edit")
+            return self._shown_as_held()
 
     def _read_changed_outside(self, manifest: GraphManifest) -> None:
         """Read the file again once it changed outside the graph: in place, the map by itself (*MapReadInPlace*), when
@@ -1169,6 +1200,12 @@ class UnopenedStoryMap:
 
     def save(self) -> StoryMap:
         raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+
+    def take_outside_change(self) -> StoryMap:
+        return self._story_map
+
+    def overwrite_outside_change(self) -> StoryMap:
+        raise StoryMapEditRefused(self._story_map, "overwrite_outside_change", self.refusal)
 
     def save_moved(self, moved: StoryNode, before: StoryNode) -> StoryMap:
         raise StoryMapEditRefused(self._story_map, "save", self.refusal)

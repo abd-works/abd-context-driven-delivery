@@ -1321,6 +1321,68 @@ describe('an epic dragged onto another epic on the page', () => {
     })
   })
 
+  // A move refused because the story map's file changed outside the knowledge graph, as by hand, is not repeated by
+  // itself: the person keeps the outside change or overwrites it with the map as shown, and the move is made again.
+  describe('with the move refused because the story map changed outside the knowledge graph', () => {
+    const MOVED_FIRST: StoryMapData = { ...WITH_TWO_EPICS, epics: [WITH_TWO_EPICS.epics[1]!, WITH_TWO_EPICS.epics[0]!] }
+    const CHANGED_OUTSIDE = { error: 'cdd epic.move_before failed: StoryMapChangedOutside: .context/story-map.md changed outside the knowledge graph since it read it, as by hand: keep that change (story-map.take_outside_change) or overwrite it with the map as shown (story-map.overwrite_outside_change), then make the edit again' }
+    const refusedOutside = async (posted: Posted[]) => {
+      const moves: (StoryMapData | typeof CHANGED_OUTSIDE)[] = [CHANGED_OUTSIDE, MOVED_FIRST]
+      const show = serverAnswering({ '/show': WITH_TWO_EPICS, '/take-outside-change': WITH_TWO_EPICS, '/overwrite-outside-change': WITH_TWO_EPICS }, posted)
+      vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+        if (!path.endsWith('/move-before')) return show(path, init)
+        posted.push({ path, body: JSON.parse(String(init.body)) })
+        const answer = moves.shift()!
+        return new Response(JSON.stringify(answer), { status: 'error' in answer ? 500 : 200, headers: { 'content-type': 'application/json' } })
+      })
+      render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+      await screen.findAllByText('Display CDD Version Badge')
+      dropVersionEpicOnFirst()
+    }
+    const callsAfter = (posted: Posted[], before: number) => posted.slice(before).map(each => each.path.split('/').at(-1))
+
+    it('should offer to keep the outside change', async () => {
+      await refusedOutside([])
+      expect(await screen.findByRole('button', { name: 'Keep the outside change' })).toBeTruthy()
+    })
+
+    it('should offer to overwrite it with the edit', async () => {
+      await refusedOutside([])
+      expect(await screen.findByRole('button', { name: 'Overwrite it with my edit' })).toBeTruthy()
+    })
+
+    it('should not repeat the move by itself', async () => {
+      const posted: Posted[] = []
+      await refusedOutside(posted)
+      await screen.findByRole('button', { name: 'Keep the outside change' })
+      expect(posted.filter(each => each.path.endsWith('/move-before')).length).toBe(1)
+    })
+
+    it('should keep the outside change and make the move again', async () => {
+      const posted: Posted[] = []
+      await refusedOutside(posted)
+      const keep = await screen.findByRole('button', { name: 'Keep the outside change' })
+      const before = posted.length
+      fireEvent.click(keep)
+      await waitFor(() => expect(callsAfter(posted, before).filter(each => each !== 'show')).toEqual(['take-outside-change', 'move-before']))
+    })
+
+    it('should overwrite the outside change and make the move again', async () => {
+      const posted: Posted[] = []
+      await refusedOutside(posted)
+      const overwrite = await screen.findByRole('button', { name: 'Overwrite it with my edit' })
+      const before = posted.length
+      fireEvent.click(overwrite)
+      await waitFor(() => expect(callsAfter(posted, before).filter(each => each !== 'show')).toEqual(['overwrite-outside-change', 'move-before']))
+    })
+
+    it('should take the choice away once the move saves', async () => {
+      await refusedOutside([])
+      fireEvent.click(await screen.findByRole('button', { name: 'Keep the outside change' }))
+      await waitFor(() => expect(screen.queryByRole('button', { name: 'Keep the outside change' })).toBeNull())
+    })
+  })
+
   describe('in Increment View', () => {
     it('should move it before that epic on the story map', async () => {
       const posted: Posted[] = []
