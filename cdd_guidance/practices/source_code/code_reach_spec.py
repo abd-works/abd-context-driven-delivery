@@ -3,10 +3,12 @@
 project that names none reaches code only by calls and imports. Each project is read once, through the real
 working-copy build, for the examples that look at it."""
 
+import gc
 import json
+import time
 from pathlib import Path
 
-from expects import equal, expect
+from expects import be_below, equal, expect
 from mamba import before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -26,6 +28,27 @@ _WAYS = {
     "generated_adapters": ["adapters/*.py"],
     "instruction_files": ["recipes/*.md"],
 }
+# How many classes the timed example reads, a quarter of them, and how much longer the whole may take than the quarter:
+# time that grows with the code takes about four times as long, time that grows with its square sixteen times.
+_GROWN = 200
+_QUARTER = _GROWN // 4
+_ABOUT_FOUR_TIMES = 8
+
+
+def _fastest(read, times: int = 3) -> float:
+    """The fewest seconds read takes in times runs, with Python's collection of other examples' objects held off."""
+    took = []
+    gc.disable()
+    try:
+        for _ in range(times):
+            start = time.perf_counter()
+            read()
+            took.append(time.perf_counter() - start)
+    finally:
+        gc.enable()
+    return min(took)
+
+
 # Code reached each way, beside a helper of each class that nothing reaches.
 _SHOP = """
 from tools import agent_tool, agent_toolset
@@ -213,6 +236,22 @@ with description("the ways a project reaches code") as self:
 
         with it("should reach what the files still there reach, reading the deleted file as nothing"):
             expect(self.operations).to(equal(["componentDidCatch", "for_call", "instructions", "label", "last_activity", "last_activity", "main", "on_close", "open_shop", "orders", "publish_at", "read", "release", "render", "render", "stamp"]))
+
+    # A refresh asks which of every property the ways reach (#157): each property's class is found in a map made once,
+    # so four times the properties are read in about four times the time, not sixteen.
+    with context("that its config names, over code of many classes each holding a property"):
+        with before.all:
+            def properties_read(count: int):
+                text = "".join(f"class Till{each}:\n    @property\n    def total(self) -> int:\n        return {each}\n\n\n" for each in range(count))
+                fixture = RuleFixture(CleanEngineering, {"tills.py": text, ".context/config.json": json.dumps({"code_reach": _WAYS})})
+                reading = fixture.practice.reading
+                return reading.graph, reading.in_graph.nodes("Property")
+
+            self.tills = {count: properties_read(count) for count in (_GROWN, _QUARTER)}
+
+        with it("should read four times the properties in about four times the time"):
+            took = lambda count: _fastest(lambda: CodeReach.from_graph(self.tills[count][0]).operations(self.tills[count][1]))
+            expect(took(_GROWN) / took(_QUARTER)).to(be_below(_ABOUT_FOUR_TIMES))
 
     # A graph that read no folder belongs to no project, so it reads no config, whatever folder the process runs in.
     with context("of a graph that read no folder"):
