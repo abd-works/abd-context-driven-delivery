@@ -167,93 +167,81 @@ def _quoted(notes: list[str]) -> list[str]:
 
 
 class MarkdownBoundedContextMap(BoundedContextMap):
-    """The `markdown` format: `## Context | owner` headings, `### Aggregate` sections under them, then the event map."""
-
-    def __init__(self) -> None:
-        super().__init__()
-        # The lines of the text being parsed, and the line the next context is looked for from.
-        self._lines: list[str] = []
-        self._index = 0
-
-    def _read_context_at(self, start: int) -> BoundedContext:
-        """The context whose `## Context | owner` heading is at start, holding the lines up to the next heading."""
-        heading = self._lines[start].strip()[len(_CONTEXT):]
-        context = self.bounded_context_type(plain_name(heading), len(self.contexts) + 1)
-        context.owner = owner_from(heading)
-        end = self._next_heading_after(start)
-        ContextSection(context).read(self._lines[start + 1:end])
-        self._index = end
-        return context
+    """The `markdown` format: `## Context | owner` headings, `### Aggregate` sections under them, then the event map. It
+    reads a text through *MarkdownMapText* and writes one through *MarkdownMapDocument*."""
 
     def parse(self, text: str, file: str = "") -> "MarkdownBoundedContextMap":
         """Read the text's contexts into this map, and return it."""
         self.contexts = []
-        self._lines = text.splitlines()
-        self._index = 0
-        self._read_title()
-        self._read_contexts()
+        MarkdownMapText(self, text).read()
         return self
-
-    def _read_title(self) -> None:
-        """The map's own name from its `# ` heading, the lines above it, and the lines between it and the first `## `
-        heading, which say what the map is of; none of them for a text with no title."""
-        title_at = next((index for index, line in enumerate(self._lines) if line.strip().startswith(_TITLE)), None)
-        self.title, self.opening, self.description = "", [], []
-        if title_at is None:
-            return
-        self.title = self._lines[title_at].strip()[len(_TITLE):].strip()
-        below = self._lines[title_at + 1:]
-        first_heading = next((index for index, line in enumerate(below) if line.strip().startswith(_CONTEXT)), len(below))
-        self.opening = self._without_blank_ends(self._lines[:title_at])
-        self.description = self._without_blank_ends(below[:first_heading])
-
-    def _without_blank_ends(self, lines: list[str]) -> list[str]:
-        return "\n".join(lines).strip("\n").splitlines() if any(line.strip() for line in lines) else []
 
     @property
     def holds_classes_only(self) -> bool:
         """A markdown text that names no aggregate is a plain class model, which Clean Engineering's markdown reads."""
-        return not self.every_aggregate
+        return not any(context.every_aggregate for context in self.contexts)
 
     def render(self, canonical: BoundedContextMap, written: Written = Written()) -> str:
         """canonical as markdown; under the header of the sketch it came from when the previous text is a sketch. A map
         read from a drawing first takes, from the markdown file it is written over, the words a drawing does not
         hold."""
-        source = canonical
         previous = written.previous
         from_sketch = bool(previous) and "## domain driven design:" in previous.lower()
-        if previous and not from_sketch and not source.holds_document_words:
-            ReplacedDocument(MarkdownBoundedContextMap().parse(previous), source).give_its_words()
-        body = self._text(source)
-        return self._wrap_bounded_context_document(body, previous) if from_sketch else body
+        if previous and not from_sketch and not canonical.holds_document_words:
+            ReplacedDocument(MarkdownBoundedContextMap().parse(previous), canonical).give_its_words()
+        document = MarkdownMapDocument(canonical)
+        return document.under_sketch(previous) if from_sketch else document.text()
 
     def save(self) -> str:
-        return self._text(self)
+        return MarkdownMapDocument(self).text()
 
-    def _text(self, source: BoundedContextMap) -> str:
-        """source as markdown: what it writes round its title, each context's own lines, then the event map."""
-        heading = source.title or ("Domain Model" if source.has_class_cards else "Bounded Context Map")
-        lines = [*source.opening, ""] if source.opening else []
-        lines.extend([f"{_TITLE}{heading}", ""])
-        if source.description:
-            lines.extend([*source.description, ""])
-        for index, context in enumerate(source.contexts):
-            if index and source.rules_between_contexts:
-                lines.extend([_RULE, ""])
-            lines.extend(ContextSection(context).lines())
-        lines.extend(self._event_map_lines(source))
-        return "\n".join(lines)
 
-    def _event_map_lines(self, source: BoundedContextMap) -> list[str]:
-        """The event map's section of source, each domain event its aggregates emit; none when they emit none."""
-        events = [event for aggregate in source.every_aggregate for event in aggregate.events]
-        if not events:
-            return []
-        return [f"{_CONTEXT}{_EVENT_MAP}", "", *(f"- {event.map_entry()}" for event in events), ""]
+class MarkdownMapText:
+    """A markdown text being read into a map: its lines, and the line the next context is looked for from. It reads
+    the map's title and the words round it, each `## Context | owner` section, and the event map."""
 
-    def _wrap_bounded_context_document(self, body: str, sketch: str) -> str:
-        document = DiscoveryDocument("bounded-context-map", "Bounded Context Map", sketch)
-        return "\n".join(document.lines(body.removeprefix("# Bounded Context Map\n\n")))
+    def __init__(self, bounded_context_map: MarkdownBoundedContextMap, text: str) -> None:
+        self._map = bounded_context_map
+        self._lines = text.splitlines()
+        self._index = 0
+
+    def read(self) -> None:
+        """Read the title, then each context, into the map."""
+        self._read_title()
+        self._read_contexts()
+
+    def _read_title(self) -> None:
+        """The map's own name from its `# ` heading, the lines above it, and the lines between it and the first `## `
+        heading, which say what the map is of; none of them for a text with no title."""
+        title_at = next((index for index, line in enumerate(self._lines) if line.strip().startswith(_TITLE)), None)
+        self._map.title, self._map.opening, self._map.description = "", [], []
+        if title_at is None:
+            return
+        self._map.title = self._lines[title_at].strip()[len(_TITLE):].strip()
+        below = self._lines[title_at + 1:]
+        first_heading = next((index for index, line in enumerate(below) if line.strip().startswith(_CONTEXT)), len(below))
+        self._map.opening = _without_blank_ends(self._lines[:title_at])
+        self._map.description = _without_blank_ends(below[:first_heading])
+
+    def _read_contexts(self) -> None:
+        """Read each context heading after the last one read, then wire the event map onto the aggregates."""
+        start = self._next_context_at()
+        while start is not None:
+            if self._map.contexts and self._ruled_above(start):
+                self._map.rules_between_contexts = True
+            self._map.contexts.append(self._read_context_at(start))
+            start = self._next_context_at()
+        self._map.wire_events(self._event_map_entries())
+
+    def _read_context_at(self, start: int) -> BoundedContext:
+        """The context whose `## Context | owner` heading is at start, holding the lines up to the next heading."""
+        heading = self._lines[start].strip()[len(_CONTEXT):]
+        context = self._map.bounded_context_type(plain_name(heading), len(self._map.contexts) + 1)
+        context.owner = owner_from(heading)
+        end = self._next_heading_after(start)
+        ContextSection(context).read(self._lines[start + 1:end])
+        self._index = end
+        return context
 
     def _next_context_at(self) -> int | None:
         index = self._index
@@ -275,16 +263,6 @@ class MarkdownBoundedContextMap(BoundedContextMap):
             index += 1
         return len(self._lines)
 
-    def _read_contexts(self) -> None:
-        """Read each context heading after the last one read, then wire the event map onto the aggregates."""
-        start = self._next_context_at()
-        while start is not None:
-            if self.contexts and self._ruled_above(start):
-                self.rules_between_contexts = True
-            self.contexts.append(self._read_context_at(start))
-            start = self._next_context_at()
-        self.wire_events(self._event_map_entries())
-
     def _ruled_above(self, start: int) -> bool:
         """Whether the last line above the heading at start that is not blank is a ``---`` rule."""
         above = next((line.strip() for line in reversed(self._lines[:start]) if line.strip()), "")
@@ -300,3 +278,41 @@ class MarkdownBoundedContextMap(BoundedContextMap):
             elif in_event_map and line.startswith("- ") and ":" in line:
                 entries.append(line[2:])
         return entries
+
+
+class MarkdownMapDocument:
+    """A map written as a markdown document: what it writes round its title, each context's own lines, then the event
+    map; under the header of the sketch it came from when it is written over a sketch."""
+
+    def __init__(self, source: BoundedContextMap) -> None:
+        self._source = source
+
+    def text(self) -> str:
+        source = self._source
+        heading = source.title or ("Domain Model" if source.has_class_cards else "Bounded Context Map")
+        lines = [*source.opening, ""] if source.opening else []
+        lines.extend([f"{_TITLE}{heading}", ""])
+        if source.description:
+            lines.extend([*source.description, ""])
+        for index, context in enumerate(source.contexts):
+            if index and source.rules_between_contexts:
+                lines.extend([_RULE, ""])
+            lines.extend(ContextSection(context).lines())
+        lines.extend(self._event_map_lines())
+        return "\n".join(lines)
+
+    def under_sketch(self, sketch: str) -> str:
+        """The document under the header of sketch, the discovery document it came from."""
+        document = DiscoveryDocument("bounded-context-map", "Bounded Context Map", sketch)
+        return "\n".join(document.lines(self.text().removeprefix("# Bounded Context Map\n\n")))
+
+    def _event_map_lines(self) -> list[str]:
+        """The event map's section, each domain event the map's aggregates emit; none when they emit none."""
+        events = [event for aggregate in self._source.every_aggregate for event in aggregate.events]
+        if not events:
+            return []
+        return [f"{_CONTEXT}{_EVENT_MAP}", "", *(f"- {event.map_entry()}" for event in events), ""]
+
+
+def _without_blank_ends(lines: list[str]) -> list[str]:
+    return "\n".join(lines).strip("\n").splitlines() if any(line.strip() for line in lines) else []

@@ -352,15 +352,39 @@ The `markdown` format.
 ----
 + parse(text: str): MarkdownBoundedContextMap
 	// fills this map and returns it
+	-> MarkdownMapText.read
 + render(canonical: BoundedContextMap | None = None, previous: str | None = None): str
 	// writes the map it is given: each context's own lines, then the event map
+	-> MarkdownMapDocument.text
+	-> MarkdownMapDocument.under_sketch
 + save(): str
 	// this map, as render writes it
 + holds_classes_only: bool
 	// the text named no aggregate: a plain class model
+
+## MarkdownMapText
+
+A markdown text being read into a map: its lines, and the line the next context is looked for from.
+
++ MarkdownMapText(bounded_context_map: MarkdownBoundedContextMap, text: str)
+----
++ read(): None
+	// the map's title and the words round it, then each context
 - _read_contexts(): None
 	// each `## Context | owner` heading in turn; the context reads the lines under it, then the event map is wired
 	-> ContextSection.read
+
+## MarkdownMapDocument
+
+A map written as a markdown document.
+
++ MarkdownMapDocument(source: BoundedContextMap)
+----
++ text(): str
+	// what it writes round its title, each context's own lines, then the event map
+	-> ContextSection.lines
++ under_sketch(sketch: str): str
+	// the document under the header of the sketch it came from
 
 ## ContextSection
 
