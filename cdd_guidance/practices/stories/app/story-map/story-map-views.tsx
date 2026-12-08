@@ -1090,6 +1090,12 @@ export function StoryHierarchyView({
       <ResizeHandle name={story.name} onResize={(width) => setWidth(story.id, width)} />
     </div>
   );
+  // An increment folds up, not sideways: each story it hides keeps its column a card wide, so the map keeps its width
+  // and stays where it was scrolled to. A column the person dragged to a width, or sized to the titles above it, keeps
+  // its width without one.
+  const keptColumnWidths = (stories: StoryOnPage[], gridRow: number) => (hugTitles ? [] : stories
+    .filter((story) => storyCol.has(story.id) && !widths.has(story.id))
+    .map((story) => <div key={`kept-width-${story.id}`} className="folded-story-width" aria-hidden="true" style={{ gridRow, gridColumn: storyCol.get(story.id) }} />));
 
   // Grid row constants — keep in sync with test assertions
   const ROW_EPICS = 1;
@@ -1404,6 +1410,7 @@ export function StoryHierarchyView({
               <span className="unassigned-hint">drop a story here to take it out of its increment</span>
             </div>
           </div>
+          {folded.has(UNASSIGNED) && keptColumnWidths(storiesShown.filter((story) => !story.increment), ROW_UNASSIGNED_LABEL)}
           {!folded.has(UNASSIGNED) && (
             <div className={`increment-cards-dropzone${over}`} style={{ gridRow: ROW_SPINE, gridColumn: `1 / span ${totalCols}`, alignSelf: 'stretch' }} {...unassignedDrop} />
           )}
@@ -1479,6 +1486,7 @@ export function StoryHierarchyView({
               />
             </div>
             {/* A folded increment keeps only its name bar, which still takes a dropped story. */}
+            {folded.has(inc.id) && keptColumnWidths(storiesShown.filter((story) => inc.delivers(story)), labelRow)}
             {!folded.has(inc.id) && (<>
             {/* Full-width drop band behind the cards row — lets a Story be dropped
                 anywhere in the Increment, not just on its thin label bar above.

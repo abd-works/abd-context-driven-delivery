@@ -658,6 +658,20 @@ describe('a story map folded on the page', () => {
       expect(screen.getAllByText('Open Story UI Side Panel From Chat Bar').length).toBe(1)
     })
 
+    // An increment folds up, not sideways: the columns its stories stand in keep a card's width, so the map keeps its
+    // width and stays where it was scrolled to, instead of narrowing and jumping back towards its left edge.
+    it("should keep its stories' columns as wide as a card", async () => {
+      await openedOnIncrements()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold increment Integrate Practice Content Editor Apps' }))
+      expect(document.querySelectorAll('.story-hierarchy-view > .folded-story-width').length).toBe(1)
+    })
+
+    it("should keep the Unassigned stories' columns as wide as a card when Unassigned is folded", async () => {
+      await openedWithUnassigned()
+      fireEvent.click(screen.getByRole('button', { name: 'Fold increment Unassigned' }))
+      expect(document.querySelectorAll('.story-hierarchy-view > .folded-story-width').length).toBe(1)
+    })
+
     it('should leave the other increments unfolded', async () => {
       await openedWithUnassigned()
       fireEvent.click(screen.getByRole('button', { name: 'Fold increment Integrate Practice Content Editor Apps' }))

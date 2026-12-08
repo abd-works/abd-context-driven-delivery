@@ -1393,6 +1393,8 @@ body {
 .story-cell.clipped { min-width: 0; overflow: hidden; }
 .story-cell.clipped .story-card { min-width: 0; max-width: 100%; width: auto; }
 .hug-titles .story-cell { contain: inline-size; }
+/* A story a folded increment hides keeps its column a card wide, so folding never moves the map sideways. */
+.folded-story-width { width: var(--story-width); height: 0; pointer-events: none; }
 
 /* An epic's or sub-epic's name stays in view while the canvas scrolls along a wide lane, so a lane never shows only
    its type label. */
