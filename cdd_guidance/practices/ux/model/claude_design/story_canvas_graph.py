@@ -61,14 +61,13 @@ class StoryCanvasGraph:
 
     def drawn_on(self, canvas: StoryMap) -> StoryMap:
         """canvas, holding the graph's story map; stops with *StoryMapNotOnGraph* when the graph holds no epic."""
-        kept = self._scoped_stories()
-        epics = [epic for epic in self._top_epics() if kept is None or self._holds_kept(epic, kept)]
+        epics = [epic for epic in self._top_epics() if self._draws(epic)]
         if not epics:
             raise StoryMapNotOnGraph("The knowledge graph holds no story map to draw the story canvas from: it reads no Stories "
                                      "practice, or the practice's root holds no story map and no story test.")
         self._parts = GraphStoryParts(self.tree, canvas.epic_class.story_class)
         for order, epic in enumerate(epics, start=1):
-            canvas.epics.append(self._epic(canvas.epic_class, epic, order, kept))
+            canvas.epics.append(self._epic(canvas.epic_class, epic, order))
         return canvas
 
     def node_of(self, part: StoryNode) -> Optional[Node]:
@@ -129,40 +128,43 @@ class StoryCanvasGraph:
         """The paths the scope links, each epic or increment the canvas draws."""
         return [link.group("path") for link in _SCOPE_LINK.finditer(self.scope)]
 
+    @cached_property
     def _scoped_stories(self) -> Optional[Set[str]]:
         """The node ids of the stories the scope reaches; none when the scope links nothing, for the whole map."""
-        paths = self.scope_links
-        if not paths or self.tree is None:
+        if not self.scope_links or self.tree is None:
             return None
-        kept: Set[str] = set()
-        increments = {increment.node_id for increment in self.tree.stories.in_graph.nodes("Increment")}
-        for path in paths:
-            node = self.tree.stories.in_graph.node_at_path(path)
-            if node is not None and self.tree.is_epic(node):
-                kept.update(story.node_id for story in self._stories_within(node))
-            elif node is not None and node.node_id in increments:
-                kept.update(edge.child.node_id for edge in self.graph.edges.from_parent("stories", node))
-            else:
-                raise ScopeLinkReachesNothing(
-                    f"The UX map's scope links #{path}, which names no epic and no increment of the story map; link the "
-                    f"increment or each epic the canvas draws by its path: [Epic](#epic-path) or [Increment](#increments/increment-name).")
-        return kept
+        return {story for path in self.scope_links for story in self._stories_linked_at(path)}
+
+    def _stories_linked_at(self, path: str) -> List[str]:
+        """The node ids of the stories under the epic at path, or in the increment at path; stops with
+        *ScopeLinkReachesNothing* when path names neither."""
+        node = self.tree.stories.in_graph.node_at_path(path)
+        if node is not None and self.tree.is_epic(node):
+            return [story.node_id for story in self._stories_within(node)]
+        if node is not None and node.type == "Increment":
+            return [edge.child.node_id for edge in self.graph.edges.from_parent("stories", node)]
+        raise ScopeLinkReachesNothing(
+            f"The UX map's scope links #{path}, which names no epic and no increment of the story map; link the "
+            f"increment or each epic the canvas draws by its path: [Epic](#epic-path) or [Increment](#increments/increment-name).")
 
     def _stories_within(self, epic: Node) -> List[Node]:
         return self.tree.stories_under(epic) + [story for sub in self.tree.sub_epics(epic) for story in self._stories_within(sub)]
 
-    def _holds_kept(self, epic: Node, kept: Set[str]) -> bool:
-        return any(story.node_id in kept for story in self._stories_within(epic))
+    def _draws(self, epic: Node) -> bool:
+        """Whether the canvas draws epic: every epic when the scope links nothing, else one holding a story it reaches."""
+        kept = self._scoped_stories
+        return kept is None or any(story.node_id in kept for story in self._stories_within(epic))
 
     def _under_an_epic(self, node: Node) -> bool:
         above = self.graph.edges.direct_parent(node)
         return above is not None and self.tree.is_epic(above)
 
-    def _epic(self, epic_class: type, node: Node, order: int, kept: Optional[Set[str]] = None):
+    def _epic(self, epic_class: type, node: Node, order: int):
         epic = self._parts.made(epic_class(node.name, order), node)
-        subs = [sub for sub in self.tree.sub_epics(node) if kept is None or self._holds_kept(sub, kept)]
+        subs = [sub for sub in self.tree.sub_epics(node) if self._draws(sub)]
         for place, sub in enumerate(subs, start=1):
-            epic.epics.append(self._epic(epic_class, sub, place, kept))
+            epic.epics.append(self._epic(epic_class, sub, place))
+        kept = self._scoped_stories
         stories = [story for story in self.tree.stories_under(node) if kept is None or story.node_id in kept]
         for place, story in enumerate(stories, start=1):
             epic.stories.append(self._story(epic_class.story_class, story, place))

@@ -1176,7 +1176,7 @@ class _HeadingKeys:
         # Each document with the paths its headings stand at so far.
         self._held: set[tuple[str, tuple[str, ...]]] = set()
 
-    def hold(self, document: "_DomainDocument", described, path: tuple[str, ...]) -> tuple[str, ...]:
+    def hold(self, document: "_DomainDocument", described: BoundedContext | Aggregate, path: tuple[str, ...]) -> tuple[str, ...]:
         """The key of described, a heading of document standing at path, held for ``of``."""
         key = ("path", *path)
         if (document.relative, path) in self._held:
@@ -1185,7 +1185,7 @@ class _HeadingKeys:
         self._by_heading[id(described)] = key
         return key
 
-    def of(self, described) -> tuple[str, ...] | None:
+    def of(self, described: BoundedContext | Aggregate) -> tuple[str, ...] | None:
         """The key held for described; none for a heading no document heads."""
         return self._by_heading.get(id(described))
 

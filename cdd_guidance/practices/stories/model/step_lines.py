@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 from harness.graph.edge import NAMED_ON_FACT, EdgeFacts
 
@@ -89,7 +89,7 @@ class StepFile:
         (``[the atlas](#sell-books/stock-books/stock-book/grand-atlas)``); the step's own line when none does."""
         return self._first_line(step_line, lambda line: f"(#{path})" in line)
 
-    def _first_line(self, step_line: int, holds) -> int:
+    def _first_line(self, step_line: int, holds: Callable[[str], object]) -> int:
         """The first line of the step starting at step_line, before the next step starts, that holds answers for; the
         step's own line when none does."""
         last = min(len(self._lines), self._next_step_after(step_line) - 1)

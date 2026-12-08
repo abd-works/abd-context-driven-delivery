@@ -25,6 +25,7 @@ from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import (
     UxMapUnreadable,
 )
 from cdd_guidance.practices.ux.model.claude_design.screen_files import ScreenFiles
+from cdd_guidance.practices.ux.model.claude_design.story_canvas_graph import ScopeLinkReachesNothing
 from cdd_guidance.practices.ux.model.claude_design.story_screen import PortedCanvasMarkup, StoryScreen, WrittenMarkup
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
 from harness.design_canvas.versions import UnshownStepValues
@@ -372,6 +373,12 @@ with description("a project's story canvas rendered in one call") as self:
             write(self.root, "ux/ux.json", json.dumps({**UX_MAP, "scope": "Place Order"}, indent=2))
             canvas = project_canvas(self.root, graph_of(self.root), RecordedFixtures())
             expect(lambda: canvas.render({"order-plan": order_screen()})).to(raise_error(UxMapScopesNothing))
+
+    with context("with a UX map whose scope links a path that names no epic and no increment"):
+        with it("should stop naming the path, saying to link the increment or epics by their paths"):
+            write(self.root, "ux/ux.json", json.dumps({**UX_MAP, "scope": "[Pay Order](#pay-order)"}, indent=2))
+            canvas = project_canvas(self.root, graph_of(self.root), RecordedFixtures())
+            expect(lambda: canvas.render({"order-plan": order_screen()})).to(raise_error(ScopeLinkReachesNothing, contain("#pay-order")))
 
     with context("when the project keeps one canvas and it is already published"):
         with before.each:
