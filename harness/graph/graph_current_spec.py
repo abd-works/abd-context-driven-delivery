@@ -106,6 +106,25 @@ def _saved_read_whole(folder: Path) -> None:
     graph.save_json()
 
 
+def _saved_hash(folder: Path, name: str) -> str:
+    """The content hash the file saved in folder keeps for the file called name, read from disk as it is, writing nothing first."""
+    saved = SavedGraph.from_document(json.loads((folder / ".context" / "graph.json").read_text(encoding="utf-8")))
+    return saved.manifest.file_key.state_of(name).content_hash
+
+
+def _counting_saves(graph: Graph) -> list[int]:
+    """A list holding how often graph writes its file from now on, counted as it writes."""
+    count = [0]
+    save = graph.save_json
+
+    def counted():
+        count[0] += 1
+        return save()
+
+    graph.save_json = counted
+    return count
+
+
 with description("a graph made current before it is read"):
 
     with before.each:
@@ -152,8 +171,8 @@ with description("a graph made current before it is read"):
         with it("should answer that nothing was rebuilt"):
             expect(self.rebuilt).to(be_none)
 
-        with it("should run one refresh naming exactly that file, which saves the graph"):
-            expect([(run.step, run.named, run.saves) for run in self.build.runs]).to(equal([(BuildStep.REFRESH, ["src/item_3.py"], True)]))
+        with it("should run one refresh naming exactly that file, putting off the save"):
+            expect([(run.step, run.named, run.saves) for run in self.build.runs]).to(equal([(BuildStep.REFRESH, ["src/item_3.py"], False)]))
 
         with it("should save it with the manifest of the file as it is now"):
             state = self.build.runs[0].manifest.file_key.state_of("src/item_3.py")
@@ -240,8 +259,33 @@ with description("a graph made current before it is read"):
             _write(self.folder, "src/item_4.py", "class Item4:\n    sold = True\n")
             self.graph.refresh([str(self.folder / "src" / "item_4.py")])
 
-        with it("should save the graph with the refresh, so a restarted server finds the file read"):
-            expect([(run.step, run.named, run.saves) for run in self.build.runs]).to(equal([(BuildStep.REFRESH, ["src/item_4.py"], True)]))
+        with it("should refresh that file without saving the graph"):
+            expect([(run.step, run.named, run.saves) for run in self.build.runs]).to(equal([(BuildStep.REFRESH, ["src/item_4.py"], False)]))
+
+        with it("should leave the graph's file unwritten"):
+            expect((self.folder / ".context" / "graph.json").is_file()).to(equal(False))
+
+        with context("then refreshed again, and its file read in this process"):
+
+            with before.each:
+                self.saves = _counting_saves(self.graph)
+                _write(self.folder, "src/item_4.py", "class Item4:\n    sold = False\n")
+                self.graph.refresh([str(self.folder / "src" / "item_4.py")])
+                self.saved = SavedGraph.from_file(self.folder / ".context" / "graph.json")
+
+            with it("should write the graph once, before the file is read"):
+                expect(self.saves).to(equal([1]))
+
+            with it("should keep the file as the last refresh read it"):
+                expect(self.saved.manifest.file_key.state_of("src/item_4.py").content_hash).to(equal(content_hash(self.folder / "src" / "item_4.py")))
+
+        with context("then saved as a spec asks"):
+
+            with before.each:
+                self.graph.reads.saving.wait_until_saved()
+
+            with it("should keep the file as the refresh read it"):
+                expect(_saved_hash(self.folder, "src/item_4.py")).to(equal(content_hash(self.folder / "src" / "item_4.py")))
 
     with context("narrowed to the files being edited, then refreshed with one of them"):
 
@@ -370,8 +414,8 @@ with description("a graph made current before it is read"):
                 self.graph, self.build = _opened(self.folder)
                 self.rebuilt = self.graph.current()
 
-            with it("should read again only that file and save the graph"):
-                expect([(run.step, run.named, run.saves) for run in self.build.runs]).to(equal([(BuildStep.REFRESH, ["src/item_6.py"], True)]))
+            with it("should read again only that file, putting off the save"):
+                expect([(run.step, run.named, run.saves) for run in self.build.runs]).to(equal([(BuildStep.REFRESH, ["src/item_6.py"], False)]))
 
     with context("opened on a folder whose graph was saved with no manifest"):
 

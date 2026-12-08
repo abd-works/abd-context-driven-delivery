@@ -19,6 +19,7 @@ from harness.graph.edge import Edge, EdgeRecord
 from harness.graph.graph_manifest import GraphKey, GraphManifest, GraphManifestUnreadable
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.location import Location
+from harness.graph.unsaved_graphs import UNSAVED_GRAPHS
 from harness.graph.violation import Violation, ViolationData
 from harness.installation.data_class import data_of
 from harness.installation.json_file import JsonFile, JsonFileUnreadable
@@ -439,7 +440,9 @@ class SavedGraph:  # id:cl-8tz1o5
 
     @classmethod
     def from_file(cls, path: Path) -> SavedGraph:
-        """The graph a checked graph file holds, read as ``from_text`` reads its text."""
+        """The graph a checked graph file holds, read as ``from_text`` reads its text; a graph of this process saved
+        there writes the changes it holds first (*UnsavedGraphs*)."""
+        UNSAVED_GRAPHS.save_before_reading(path)
         return cls.from_text(path.read_text(encoding="utf-8"), str(path))
 
     @classmethod
@@ -598,6 +601,7 @@ class SavedGraphFile:
         """The saved graph; ``SavedGraphUnusable``, naming the reason, when no graph is saved, the file cannot be read,
         or it is not a saved graph of the shape this code writes, with a manifest that can be read. The file is a copy
         of what a load reads from the folder, so a load reads the folder again instead, and says why."""
+        UNSAVED_GRAPHS.save_before_reading(self.path)
         if not self._file.exists():
             raise SavedGraphUnusable(self.path, GraphRebuilt("no graph is saved yet"))
         self._report_progress("Reading the saved graph")
