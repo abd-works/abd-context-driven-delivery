@@ -30,7 +30,7 @@ from harness.agent_tools.tool_call import SESSION_OPENING, ToolCall, ToolRequest
 from harness.mcp.mcp_server import ProjectToolsets
 from harness.whiteboard import Whiteboard
 from space.repo.mock_repo import MockGit
-from tools.prompt_queue.prompt_queue import PromptQueue
+from tools.prompt_queue.prompt_queue import Queue
 from space.repo.repo import Repo
 from space.session import Session, Sessions
 from space.session.practices.guidance_selection import UnknownSelectionName, UnknownSelectionPart
@@ -178,14 +178,14 @@ with description("a session"):
             self.instructions = Sessions(self.repo).switch("alpha", call=self.call, create=True)
 
         with it("should queue the handoff's steps on the chat's prompt queue, in order"):
-            expect([prompt.text for prompt in PromptQueue.of_chat(self.chat).prompts]).to(equal(["Read the handoff", "Run the unit tier"]))
+            expect([prompt.text for prompt in Queue.of_chat(self.chat).prompts]).to(equal(["Read the handoff", "Run the unit tier"]))
 
         with it("should tell the agent to work through them, marking each one done"):
-            expect(self.instructions).to(contain("prompt-queue.done"))
+            expect(self.instructions).to(contain("item.done"))
 
         with it("should queue them once, however often the chat switches to it again"):
             Sessions(self.repo).switch("alpha", call=self.call, create=True)
-            expect(len(PromptQueue.of_chat(self.chat).prompts)).to(equal(2))
+            expect(len(Queue.of_chat(self.chat).prompts)).to(equal(2))
 
         with after.all:
             if self.chats_folder is None:

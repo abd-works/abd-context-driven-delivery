@@ -14,7 +14,7 @@ export type PromptStep = { text: string; state: StepState }
 
 /** is_on: whether the person switched the queue on for the chat; off, the mod leaves the chat alone. */
 /** done_left_out: how many older done prompts the answer left out; it brings only the latest done prompts, without their steps or files. */
-/** The chat's queue as prompt-queue's tools answer it, PromptQueueData in the language adapter, its prompts typed: the
+/** The chat's queue as queue.show answers it, QueueData in the language adapter, its prompts typed: the
  * contract imports nothing, so the client file checks its answer against the adapter's type. */
 export type QueueJson = { chat: string; prompts: QueuedPrompt[]; next?: { id: string } | null; is_on?: boolean; themes?: Record<string, string>; done_left_out?: number }
 

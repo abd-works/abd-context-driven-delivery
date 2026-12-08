@@ -14,7 +14,7 @@ if str(_REPO_ROOT) not in sys.path:
 from expects import equal, expect
 from mamba import before, context, description, it
 
-from tools.prompt_queue.prompt_queue import PromptQueue
+from tools.prompt_queue.prompt_queue import Queue
 
 CHAT = "chat-1"
 QUEUED_BEFORE = 20
@@ -24,15 +24,15 @@ START_TOGETHER_SECONDS = 2.0
 # How long a reading process keeps reading the queue, which covers the time the others take to make their changes.
 READING_SECONDS = 1.0
 
-# One process: it waits for the shared moment, then makes its calls on its own PromptQueue of the one file, a reader
+# One process: it waits for the shared moment, then makes its calls on its own Queue of the one file, a reader
 # reading for READING_SECONDS, and prints the calls that were refused and each queue length it read.
 CALLER = """
 import json, sys, time
 from pathlib import Path
-from tools.prompt_queue.prompt_queue import PromptQueue
+from tools.prompt_queue.prompt_queue import Queue
 file, job, place, count, start = Path(sys.argv[1]), sys.argv[2], int(sys.argv[3]), int(sys.argv[4]), float(sys.argv[5])
 reading_seconds = float(sys.argv[6])
-queue = PromptQueue("chat-1", file)
+queue = Queue("chat-1", file)
 mine = [prompt.id for prompt in queue.prompts][place * count:(place + 1) * count]
 while time.time() < start:
     pass
@@ -40,9 +40,9 @@ refused, lengths = [], set()
 def call(number):
     try:
         if job == "add":
-            queue.add(f"added-{place}-{number}")
+            queue.new_item(f"added-{place}-{number}")
         elif job == "done":
-            queue.done(mine[number])
+            queue.item(mine[number]).done()
         else:
             lengths.add(len(queue.prompts))
     except Exception as error:
@@ -81,12 +81,14 @@ def callers(file: Path, jobs: list[tuple[str, int]]) -> list[dict]:
 with description("a chat's prompt queue changed by several processes at once") as self:
     with before.all:
         self.file = Path(tempfile.mkdtemp(prefix="queue-processes-")) / CHAT / "prompt-queue.json"
-        PromptQueue(CHAT, self.file).add_all([f"queued-before-{number}" for number in range(QUEUED_BEFORE)])
+        before = Queue(CHAT, self.file)
+        for number in range(QUEUED_BEFORE):
+            before.new_item(f"queued-before-{number}")
 
     with context("that three processes add cards, one marks cards done and two read, all at the same moment"):
         with before.all:
             self.answers = callers(self.file, [("add", 0), ("add", 1), ("add", 2), ("done", 0), ("read", 0), ("read", 1)])
-            self.held = PromptQueue(CHAT, self.file).prompts
+            self.held = Queue(CHAT, self.file).prompts
 
         with it("should refuse no call"):
             expect([refusal for answer in self.answers for refusal in answer["refused"]]).to(equal([]))
@@ -112,5 +114,7 @@ with description("a chat's prompt queue changed by several processes at once") a
             self.holder.wait()
 
         with it("should take the next change, since the hold ended with the process"):
-            texts = [prompt.text for prompt in PromptQueue(CHAT, self.file).add("Run the heavy tier").prompts]
+            queue = Queue(CHAT, self.file)
+            queue.new_item("Run the heavy tier")
+            texts = [prompt.text for prompt in queue.prompts]
             expect(texts[-1]).to(equal("Run the heavy tier"))

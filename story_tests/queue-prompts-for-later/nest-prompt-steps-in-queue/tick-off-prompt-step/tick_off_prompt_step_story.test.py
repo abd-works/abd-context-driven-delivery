@@ -27,30 +27,30 @@ with story("Tick Off Prompt Step"):
     with scenario("Mark one step done"):
         with given("WRITE_THE_SCENARIOS has three steps, none done"):
             self.queue = seed_queue(WRITE_THE_SCENARIOS)
-            self.queue.set_steps(id_of(self.queue, WRITE_THE_SCENARIOS), three_steps_pending())
+            self.queue.item(id_of(self.queue, WRITE_THE_SCENARIOS)).set_steps(three_steps_pending())
         with when("the agent marks the first step of WRITE_THE_SCENARIOS done"):
-            # Agent -> PromptQueue.step_done(prompt, 1)
-            self.answered = self.queue.step_done(id_of(self.queue, WRITE_THE_SCENARIOS), 1)
+            # Agent -> item-step.done -> ItemStep.done()
+            self.queue.item(id_of(self.queue, WRITE_THE_SCENARIOS)).step(1).done()
         with then("the queue answers WRITE_THE_SCENARIOS with READ_THE_EPIC done and the other two not done"):
             expected = steps((READ_THE_EPIC, "done"), (WRITE_THE_STORIES, "pending"), (VALIDATE_THE_SCENARIOS, "pending"))
-            expect(steps_of(self.answered, WRITE_THE_SCENARIOS)).to(equal(expected))
+            expect(steps_of(self.queue, WRITE_THE_SCENARIOS)).to(equal(expected))
     with scenario("Leave the prompt on the queue once every step is done"):
         with given("WRITE_THE_SCENARIOS has three steps, two of them done"):
             self.queue = seed_queue(WRITE_THE_SCENARIOS)
             planned = steps((READ_THE_EPIC, "done"), (WRITE_THE_STORIES, "done"), (VALIDATE_THE_SCENARIOS, "pending"))
-            self.queue.set_steps(id_of(self.queue, WRITE_THE_SCENARIOS), planned)
+            self.queue.item(id_of(self.queue, WRITE_THE_SCENARIOS)).set_steps(planned)
         with when("the agent marks the last step of WRITE_THE_SCENARIOS done"):
-            self.answered = self.queue.step_done(id_of(self.queue, WRITE_THE_SCENARIOS), 3)
+            self.queue.item(id_of(self.queue, WRITE_THE_SCENARIOS)).step(3).done()
         with then("the queue answers WRITE_THE_SCENARIOS with every step done"):
-            expect([step["state"] for step in steps_of(self.answered, WRITE_THE_SCENARIOS)]).to(equal(["done", "done", "done"]))
+            expect([step["state"] for step in steps_of(self.queue, WRITE_THE_SCENARIOS)]).to(equal(["done", "done", "done"]))
         with and_("WRITE_THE_SCENARIOS stays on the queue until the agent marks it done"):
-            expect([prompt.text for prompt in self.answered.prompts]).to(equal([WRITE_THE_SCENARIOS]))
+            expect([prompt.text for prompt in self.queue.prompts]).to(equal([WRITE_THE_SCENARIOS]))
     with scenario("Refuse a step the prompt does not have"):
         with given("WRITE_THE_SCENARIOS has three steps"):
             self.queue = seed_queue(WRITE_THE_SCENARIOS)
-            self.queue.set_steps(id_of(self.queue, WRITE_THE_SCENARIOS), three_steps_pending())
+            self.queue.item(id_of(self.queue, WRITE_THE_SCENARIOS)).set_steps(three_steps_pending())
         with when("the agent marks step 4 of WRITE_THE_SCENARIOS done"):
-            self.marking = lambda: self.queue.step_done(id_of(self.queue, WRITE_THE_SCENARIOS), 4)
+            self.marking = lambda: self.queue.item(id_of(self.queue, WRITE_THE_SCENARIOS)).step(4).done()
         with then("the agent is told WRITE_THE_SCENARIOS has three steps"):
             expect(self.marking).to(raise_error(StepNotPlanned, contain("has 3 steps")))
         with and_("WRITE_THE_SCENARIOS still has no step done"):

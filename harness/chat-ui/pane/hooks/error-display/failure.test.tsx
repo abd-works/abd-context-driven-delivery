@@ -24,7 +24,7 @@ type TestOn = Parameters<Extract<Parameters<typeof test>[1], (...args: never[]) 
 const QUEUE_FAILURE = {
   id: 3,
   failure: 'The queue did not change: no MCP server plugin:cdd:cdd',
-  context: 'Calling prompt-queue.clear on the cdd server, tried as cdd then plugin:cdd:cdd',
+  context: 'Calling queue.clear on the cdd server, tried as cdd then plugin:cdd:cdd',
 }
 
 /** A chat whose prompt queue holds a failure: every stored value in memory, kept under its plugin's name; the cdd

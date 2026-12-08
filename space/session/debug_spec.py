@@ -61,7 +61,7 @@ with description("a session's debug instructions, which the chat bar's debug but
 
     with context("with the fix to be made on another branch"):
         with it("should queue it on the prompt queue of the chat that works that branch"):
-            expect(self.prompt).to(contain("prompt-queue.add"))
+            expect(self.prompt).to(contain("queue.new_item"))
 
     with context("with the fix resolved"):
         with it("should close the issue"):

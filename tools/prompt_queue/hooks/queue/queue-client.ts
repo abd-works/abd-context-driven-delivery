@@ -1,0 +1,116 @@
+import { atom, read, update } from 'claude-code'
+import type { EngineInterface, McpToolResult } from 'claude-code'
+
+import type { QueueJson } from '../../types'
+
+// The cdd servers a chat may hold, first choice first: a dev-lane worktree's own .mcp.json names cdd, the dev lane's
+// server, which outranks the cdd plugin's; elsewhere the plugin declares it, and Claude Code names a plugin's server
+// plugin:{plugin}:{server}.
+export const SERVERS = ['cdd', 'plugin:cdd:cdd']
+
+// The cdd server that answered last, asked first next time, kept in the chat's state so a reload asks it first too.
+const answeringServer = atom({ plugin: 'prompt-queue', key: 'answeringServer' } as const, '')
+
+/** A tool of the prompt queue the cdd server failed on, named by tool; the message is the server's own text. */
+export class QueueCallFailed extends Error {
+  constructor(readonly tool: string, message: string) {
+    super(message)
+  }
+}
+
+/** What a call that changes or creates something answers: only that it worked, with the ids of what it created. */
+export type Answered = { ok: true; id?: string; ids?: string[] }
+
+/** The one place the mod calls the cdd server for this chat's queue: tool, such as item.done, on this chat's queue, its
+ * answer read as JSON. A reply flagged isError, one that is not JSON, or a call no server answers is a QueueCallFailed
+ * naming the tool and carrying the server's own text. */
+export async function callTool<T>($: EngineInterface, tool: string, args: Record<string, unknown> = {}): Promise<T> {
+  const chat = await $.session.id()
+  const result = await answerOf($, tool, { chat, ...args, chat_folder: await $.session.root(), conversation_id: chat })
+  const text = result.content[0]?.text ?? ''
+  if (result.isError) {
+    throw new QueueCallFailed(tool, text || `${tool} failed`)
+  }
+  try {
+    return JSON.parse(text) as T
+  } catch {
+    throw new QueueCallFailed(tool, text || `${tool} sent back nothing`)
+  }
+}
+
+/** tool, a call that changes the queue, answered only with success: anything else it answers is a QueueCallFailed. */
+export async function changeTool($: EngineInterface, tool: string, args: Record<string, unknown> = {}): Promise<Answered> {
+  const answered = await callTool<Partial<Answered>>($, tool, args)
+  if (answered?.ok !== true) {
+    throw new QueueCallFailed(tool, `${tool} answered something that is not success: ${JSON.stringify(answered).slice(0, 200)}`)
+  }
+  return answered as Answered
+}
+
+/** Call tool on the first cdd server the chat holds that answers, the one that answered last first. */
+export async function callCddServer($: EngineInterface, tool: string, args: Record<string, unknown>): Promise<McpToolResult> {
+  let failure: unknown = new QueueCallFailed(tool, 'this chat holds no cdd server')
+  const answered = await read($, answeringServer)
+  for (const server of answered ? [answered, ...SERVERS.filter(other => other !== answered)] : SERVERS) {
+    try {
+      const result = await $.mcp.call(server, tool, args)
+      await update($, answeringServer, () => server)
+      return result
+    } catch (unreached) {
+      failure = unreached
+    }
+  }
+  throw failure
+}
+
+/** callCddServer for one of the queue's tools: a call no server answers is a QueueCallFailed naming tool. */
+async function answerOf($: EngineInterface, tool: string, args: Record<string, unknown>): Promise<McpToolResult> {
+  try {
+    return await callCddServer($, tool, args)
+  } catch (unreached) {
+    throw unreached instanceof QueueCallFailed ? unreached : new QueueCallFailed(tool, unreached instanceof Error ? unreached.message : String(unreached))
+  }
+}
+
+/** The whole queue: the only call that answers it. */
+export async function queueShow($: EngineInterface): Promise<QueueJson> {
+  return callTool<QueueJson>($, 'queue.show')
+}
+
+export async function queueNewItem($: EngineInterface, text: string, steps: string[] = []): Promise<Answered> {
+  return changeTool($, 'queue.new_item', steps.length ? { text, steps } : { text })
+}
+
+export async function queueSwitchOn($: EngineInterface): Promise<Answered> {
+  return changeTool($, 'queue.switch_on')
+}
+
+export async function queueSwitchOff($: EngineInterface): Promise<Answered> {
+  return changeTool($, 'queue.switch_off')
+}
+
+export async function queueClear($: EngineInterface): Promise<Answered> {
+  return changeTool($, 'queue.clear')
+}
+
+export async function queueFlush($: EngineInterface): Promise<Answered> {
+  return changeTool($, 'queue.flush')
+}
+
+export async function queueSendToChat($: EngineInterface, items: string[], toChat: string): Promise<Answered> {
+  return changeTool($, 'queue.send_to_chat', { items, to_chat: toChat })
+}
+
+export async function queueIsOnlyTalk($: EngineInterface, message: string): Promise<boolean> {
+  return (await callTool<{ is_only_talk: boolean }>($, 'queue.is_only_talk', { message })).is_only_talk
+}
+
+/** The chats connected now, as chats.list answers them; it takes no chat, since it lists every chat. */
+export async function chatsList<T>($: EngineInterface): Promise<T[]> {
+  const result = await answerOf($, 'chats.list', {})
+  const listed = result.content[0]?.text ?? '[]'
+  if (result.isError) {
+    throw new QueueCallFailed('chats.list', listed)
+  }
+  return JSON.parse(listed) as T[]
+}

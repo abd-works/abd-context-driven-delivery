@@ -1,17 +1,17 @@
 import { atom, read, update } from 'claude-code'
-import type { AgentSpawnInput, AgentSpawnResult, EngineInterface, McpToolResult, PromptSubmitAttachment, ToolCallResult } from 'claude-code'
+import type { AgentSpawnInput, AgentSpawnResult, EngineInterface, PromptSubmitAttachment, ToolCallResult } from 'claude-code'
 
 import type { PromptStep, QueueFailure, QueueJson, QueuedPrompt, SubAgentTask } from '../../types'
 import { EMPTY_TASK_NOTICE, isTaskAwaited, noticeAfterChange, personsWords } from './awaited-task'
 import { finishedPlan, nextPlan, type PlanCall } from './plan-steps'
 import { PromptQueue, listedItems, parseJsonArray, slashCommandOf } from './queue-order'
+import { botNew } from './bot-client'
+import { itemAddInterruption, itemAssign, itemAttach, itemDone, itemEdit, itemMove, itemRemove, itemReopen, itemSetSteps, itemSplit } from './item-client'
+import { itemStepBack, itemStepMove, itemStepOn, itemStepRemove } from './item-step-client'
+import { QueueCallFailed, SERVERS, chatsList, queueClear, queueFlush, queueIsOnlyTalk, queueNewItem, queueSendToChat, queueShow, queueSwitchOff, queueSwitchOn, type Answered } from './queue-client'
 
 const GROUPING_MODEL = 'sonnet'
 const GROUPING_TOKENS = 4096
-// The cdd servers a chat may hold, first choice first: a dev-lane worktree's own .mcp.json names cdd, the dev lane's
-// server, which outranks the cdd plugin's; elsewhere the plugin declares it, and Claude Code names a plugin's server
-// plugin:{plugin}:{server}.
-const SERVERS = ['cdd', 'plugin:cdd:cdd']
 // What play sends when a turn ends: the queue itself rides beside it, in queueContext.
 const ASK_FOR_NEXT = 'Take the next prompt on the queue.'
 // How a plan with parts maps onto the queue, for the note on each message and the standing instructions alike.
@@ -27,17 +27,17 @@ const TEST_ONLY_WHAT_CHANGED =
 const QUEUE_INSTRUCTIONS = [
   "This chat's prompt queue: work the person queued for you, in order.",
   'Finish what you are doing now, then take the first prompt below and do it as if the person had just sent it.',
-  "When it is done, call prompt-queue.done with its id, then take the next, until the queue is empty or the person stops you.",
-  'prompt-queue.show reads the queue again. Mark a prompt done only once its work is done; never take one off that you have not done.',
+  "When it is done, call item.done with its id, then take the next, until the queue is empty or the person stops you.",
+  'queue.show reads the whole queue again; every other call of the queue answers only that it worked. Mark a prompt done only once its work is done; never take one off that you have not done.',
   `A prompt whose text starts with ${'"[decision required]"'} waits for the person's answer; pass over it.`,
-  'When you take a prompt, first call prompt-queue.set_steps with its id and the steps you plan for it, so the queue shows your work on the prompt you took.',
+  'When you take a prompt, first call item.set_steps with its id and the steps you plan for it, so the queue shows your work on the prompt you took.',
   'Plan each card as its major steps, five at most: a goal that needs more becomes several cards, one for each major part with its own few steps, never one card with dozens of steps, so the person can see where the work stands at a glance.',
-  'Keep one card for each goal: when a message the person sends belongs to a goal already on the queue, make it a task of that goal with prompt-queue.set_steps',
-  'and take its own card off with prompt-queue.remove; gather related [interruption] cards under one goal card the same way, written as a short title of the goal.',
+  'Keep one card for each goal: when a message the person sends belongs to a goal already on the queue, make it a task of that goal with item.set_steps',
+  'and take its own card off with item.remove; gather related [interruption] cards under one goal card the same way, written as a short title of the goal.',
   'Keep the order done, then being worked, then not started.',
   PLAN_ON_THE_QUEUE,
   TEST_ONLY_WHAT_CHANGED,
-  'After you add, assign, move or take off cards, call prompt-queue.show and check what you placed: each card stands once, on the goal or robot you meant,',
+  'Queue new work in one call each: queue.new_item with its text and steps for one card, bot.new with a robot\'s name, theme and all its cards, each with its steps. After you add, assign, move or take off cards, call queue.show and check what you placed: each card stands once, on the goal or robot you meant,',
   'with no card left over that is only talk or a copy of another; fix what is wrong before you answer the person, so they never have to point it out.',
 ].join(' ')
 // What the lead is told before it waits on a robot: a chat restart, a plugin reload or an /mcp reconnect ends every
@@ -63,7 +63,7 @@ const ROBOT_MARK_OPEN = '[for '
 // What marks a step that came from a message the person sent while the agent worked.
 const INTERRUPTION_MARK = '[interruption]'
 // Until the mod has seen the agent's task list, the agent keeps a prompt's steps on the queue itself.
-const KEEP_STEPS_YOURSELF = 'Mark each step done with prompt-queue.step_done as you finish it.'
+const KEEP_STEPS_YOURSELF = 'Mark each step done with item-step.done as you finish it.'
 
 /** The chat's queue as prompt-queue's tools last answered it: the cdd server keeps the queue, so the mod, the agent in
  * the chat and a session starting in it all change the same one, and the mod draws what the server answered. */
@@ -186,51 +186,13 @@ export async function isQueueOn($: EngineInterface): Promise<boolean> {
  * is switched on again until the person plays it. */
 export async function toggleQueueOn($: EngineInterface): Promise<void> {
   if (!(await isQueueOn($))) {
-    await changeQueue($, 'switch_on')
+    await changeQueue($, () => queueSwitchOn($))
     await update($, isSubAgentMode, () => true)
     return
   }
-  if (await changeQueue($, 'switch_off')) {
+  if (await changeQueue($, () => queueSwitchOff($))) {
     await update($, isPlaying, () => false)
   }
-}
-
-/** A prompt-queue tool the queue failed on; the message is the server's own text. */
-class QueueCallFailed extends Error {}
-
-/** The one place the mod calls the cdd server: a prompt-queue operation on this chat's queue, its answer read as JSON.
- * A reply flagged isError, or one that is not JSON, is a QueueCallFailed carrying the server's own text. */
-async function callQueue<T>($: EngineInterface, operation: string, args: Record<string, unknown> = {}): Promise<T> {
-  const chat = await $.session.id()
-  const result = await callCddServer($, `prompt-queue.${operation}`, { chat, ...args, chat_folder: await $.session.root(), conversation_id: chat })
-  const text = result.content[0]?.text ?? ''
-  if (result.isError) {
-    throw new QueueCallFailed(text || `prompt-queue.${operation} failed`)
-  }
-  try {
-    return JSON.parse(text) as T
-  } catch {
-    throw new QueueCallFailed(text || `prompt-queue.${operation} sent back nothing`)
-  }
-}
-
-// The cdd server that answered last, asked first next time, kept in the chat's state so a reload asks it first too.
-const answeringServer = atom({ plugin: 'prompt-queue', key: 'answeringServer' } as const, '')
-
-/** Call tool on the first cdd server the chat holds that answers, the one that answered last first. */
-async function callCddServer($: EngineInterface, tool: string, args: Record<string, unknown>): Promise<McpToolResult> {
-  let failure: unknown = new QueueCallFailed('this chat holds no cdd server')
-  const answered = await read($, answeringServer)
-  for (const server of answered ? [answered, ...SERVERS.filter(other => other !== answered)] : SERVERS) {
-    try {
-      const result = await $.mcp.call(server, tool, args)
-      await update($, answeringServer, () => server)
-      return result
-    } catch (unreached) {
-      failure = unreached
-    }
-  }
-  throw failure
 }
 
 /** The queue as last stored: a value an earlier version stored that is not a queue reads as this chat's queue with no
@@ -246,26 +208,43 @@ function isQueue(value: unknown): value is QueueJson {
   return typeof held?.chat === 'string' && Array.isArray(held.prompts)
 }
 
-/** Run an operation that answers the queue and draw what it answered; a failure shows in the queue box, and the queue
- * stays as the server last answered it. */
-async function changeQueue($: EngineInterface, operation: string, args: Record<string, unknown> = {}): Promise<boolean> {
+/** Run change, one call of the queue's tools that answers only that it worked, then draw the queue queue.show
+ * answers; a failure shows in CDD's failure line, and the queue stays as the server last showed it. Answers what change
+ * answered, such as the id of an item it created; nothing when it failed. */
+async function changeQueue($: EngineInterface, change: () => Promise<Answered>): Promise<Answered | undefined> {
   try {
-    const answered = await callQueue<unknown>($, operation, args)
-    if (!isQueue(answered)) {
-      throw new QueueCallFailed(`prompt-queue.${operation} answered something that is not a queue: ${JSON.stringify(answered).slice(0, 200)}`)
-    }
-    await update($, queue, () => answered)
-    await update($, notice, noticeAfterChange)
-    return true
+    const answered = await change()
+    await drawQueue($)
+    return answered
   } catch (thrown) {
-    await showFailure($, `The queue did not change: ${reasonOf(thrown)}`, `Calling prompt-queue.${operation} on the cdd server, tried as ${SERVERS.join(' then ')}`)
-    return false
+    await showCallFailure($, thrown)
+    return undefined
   }
+}
+
+/** Store the whole queue queue.show answers, for the band to draw; an answer that is not a queue is a QueueCallFailed. */
+async function drawQueue($: EngineInterface): Promise<void> {
+  const shown = await queueShow($)
+  if (!isQueue(shown)) {
+    throw new QueueCallFailed('queue.show', `queue.show answered something that is not a queue: ${JSON.stringify(shown).slice(0, 200)}`)
+  }
+  await update($, queue, () => shown)
+  await update($, notice, noticeAfterChange)
+}
+
+/** A call of the queue's tools that failed, shown with the tool it called and the servers it tried. */
+async function showCallFailure($: EngineInterface, thrown: unknown): Promise<void> {
+  const tool = thrown instanceof QueueCallFailed ? thrown.tool : "the queue's tools"
+  await showFailure($, `The queue did not change: ${reasonOf(thrown)}`, `Calling ${tool} on the cdd server, tried as ${SERVERS.join(' then ')}`)
 }
 
 /** Read the queue again, as the agent or a starting session may have queued prompts the mod has not drawn yet. */
 export async function refreshQueue($: EngineInterface): Promise<void> {
-  await changeQueue($, 'show')
+  try {
+    await drawQueue($)
+  } catch (thrown) {
+    await showCallFailure($, thrown)
+  }
 }
 
 export async function queuePrompt($: EngineInterface, text: string): Promise<boolean> {
@@ -274,7 +253,7 @@ export async function queuePrompt($: EngineInterface, text: string): Promise<boo
   }
   const edited = await read($, editingId)
   const isEditing = (await heldQueue($)).prompts.some(prompt => prompt.id === edited)
-  const isChanged = await changeQueue($, isEditing ? 'edit' : 'add', isEditing ? { prompt: edited, text } : { text })
+  const isChanged = await changeQueue($, () => (isEditing ? itemEdit($, edited, text) : queueNewItem($, text)))
   await update($, editingId, () => '')
   const editedCard = (await heldQueue($)).prompts.find(prompt => prompt.id === edited)
   if (isChanged && isEditing && editedCard) {
@@ -356,11 +335,7 @@ async function openRobotOf($: EngineInterface): Promise<string | undefined> {
 
 /** + while a robot's queue is open: the draft becomes the last card of that robot's queue, where the person sees it. */
 async function queueForRobot($: EngineInterface, text: string, robot: string): Promise<boolean> {
-  if (!(await changeQueue($, 'add', { text: text.trim() }))) {
-    return false
-  }
-  const added = (await heldQueue($)).prompts.at(-1)
-  return added ? changeQueue($, 'assign', { prompt: added.id, robot }) : false
+  return Boolean(await changeQueue($, () => botNew($, { name: robot, theme: '', items: [{ text: text.trim() }] })))
 }
 
 /** Where the model put one piece of a draft: a task of the goal whose id it names, or a card of its own. */
@@ -390,7 +365,7 @@ async function placeDraft($: EngineInterface, draft: string): Promise<QueueComma
 
 async function placeDraftPiece($: EngineInterface, goals: QueuedPrompt[], place: DraftPlace): Promise<void> {
   if (place.goal && place.text && goals.some(goal => goal.id === place.goal)) {
-    await changeQueue($, 'add_interruption', { prompt: place.goal, text: place.text })
+    await changeQueue($, () => itemAddInterruption($, place.goal!, place.text!))
     return
   }
   if (!place.card) {
@@ -402,15 +377,9 @@ async function placeDraftPiece($: EngineInterface, goals: QueuedPrompt[], place:
   }
 }
 
-/** A card added at the bottom of the queue, given steps when it has any, each not started. */
+/** A card added at the bottom of the queue with its steps, when it has any, each not started, in one call. */
 async function addCardWithSteps($: EngineInterface, text: string, steps: string[]): Promise<void> {
-  if (!(await changeQueue($, 'add', { text }))) {
-    return
-  }
-  const added = (await heldQueue($)).prompts.at(-1)
-  if (steps.length > 0 && added) {
-    await changeQueue($, 'set_steps', { prompt: added.id, steps: steps.map(step => ({ text: step, state: 'pending' })) })
-  }
+  await changeQueue($, () => queueNewItem($, text, steps))
 }
 
 /** The steps a placed card was given, as texts, in runs of five at most: a card shows a part's major steps, and a part
@@ -444,14 +413,14 @@ export async function movePrompt($: EngineInterface, from: number, to: number): 
   if (!moving || from === to) {
     return
   }
-  if (await changeQueue($, 'move', { prompt: moving.id, to })) {
+  if (await changeQueue($, () => itemMove($, moving.id, to))) {
     await tellRobotOfChange($, moving, `its cards were reordered; its cards still to do, in order: ${await robotOrderOf($, moving.robot)}`)
   }
 }
 
 export async function removePrompt($: EngineInterface, id: string): Promise<void> {
   const removing = (await heldQueue($)).prompts.find(prompt => prompt.id === id)
-  if ((await changeQueue($, 'remove', { prompt: id })) && removing) {
+  if ((await changeQueue($, () => itemRemove($, id))) && removing) {
     await tellRobotOfChange($, removing, 'the card was taken off the queue: stop its work, and keep what is done')
     await forgetRobotsNoCardNames($)
   }
@@ -504,20 +473,17 @@ export async function editPrompt($: EngineInterface, prompt: QueuedPrompt): Prom
 }
 
 export async function clearQueue($: EngineInterface): Promise<void> {
-  await changeQueue($, 'clear')
+  await changeQueue($, () => queueClear($))
 }
 
-/** Flush: the cdd server keeps a timestamped copy of the whole queue file in the chat's queue archive, then takes the
- * finished cards off, as prompt-queue.flush does; the button asks for nothing more. A toast says what it did, as a
- * flush with no card done changes nothing on the queue the person can see. */
+/** Flush: the cdd server keeps a timestamped copy of the whole queue file in the chat's queue archive, which
+ * queue.load_from_file builds the queue again from, then empties the queue, every card and every robot's theme, as
+ * queue.flush does; the button asks for nothing more. A toast says what it did and where the copy is kept. */
 export async function flushQueue($: EngineInterface): Promise<void> {
   const before = (await heldQueue($)).prompts.length
-  if (await changeQueue($, 'flush')) {
+  if (await changeQueue($, () => queueFlush($))) {
     await forgetRobotsNoCardNames($)
-    const taken = before - (await heldQueue($)).prompts.length
-    $.ui.toast(taken > 0
-      ? `Flushed: kept a copy of the queue and took off ${taken} done card${taken === 1 ? '' : 's'}.`
-      : 'Flushed: kept a copy of the queue. No card is done, so none was taken off.')
+    $.ui.toast(`Flushed: kept a copy of the queue in its archive and took off all ${before} card${before === 1 ? '' : 's'}.`)
   }
 }
 
@@ -535,12 +501,7 @@ export async function toggleChatChoices($: EngineInterface): Promise<void> {
   }
   try {
     const own = await $.session.id()
-    const answered = await callCddServer($, 'chats.list', {})
-    const listed = answered.content[0]?.text ?? '[]'
-    if (answered.isError) {
-      throw new QueueCallFailed(listed)
-    }
-    const chats = (JSON.parse(listed) as ChatChoice[]).filter(chat => chat.id !== own)
+    const chats = (await chatsList<ChatChoice>($)).filter(chat => chat.id !== own)
     await update($, chatChoices, () => chats.map(chat => ({ id: chat.id, name: chat.name || chat.id })))
   } catch (thrown) {
     await showFailure($, `No chats to send to: ${reasonOf(thrown)}`, 'Listing the chats with chats.list on the cdd server')
@@ -548,11 +509,11 @@ export async function toggleChatChoices($: EngineInterface): Promise<void> {
 }
 
 /** A chat picked from the list: the cdd server sends it the selected cards, done or not, with word to file each on its
- * own queue under the card's robot, and takes them off this queue, as prompt-queue.send_to_chat does. The selection and
+ * own queue under the card's robot, and takes them off this queue, as queue.send_to_chat does. The selection and
  * the list close once it is sent; a refused send keeps both, so the person can pick again. */
 export async function sendSelectedToChat($: EngineInterface, chat: string): Promise<void> {
   const prompts = selectedOn((await heldQueue($)).prompts, await read($, selected))
-  if (!(await changeQueue($, 'send_to_chat', { prompts, to_chat: chat }))) {
+  if (!(await changeQueue($, () => queueSendToChat($, prompts, chat)))) {
     return
   }
   await update($, selected, () => [])
@@ -578,7 +539,7 @@ export async function toggleSubAgentMode($: EngineInterface): Promise<void> {
 /** Every card given to a robot is given to none, and the robots, their sub-agents and their open queues are forgotten. */
 async function takeRobotsOff($: EngineInterface): Promise<void> {
   for (const goal of (await heldQueue($)).prompts.filter(prompt => prompt.robot)) {
-    await changeQueue($, 'assign', { prompt: goal.id, robot: '' })
+    await changeQueue($, () => itemAssign($, goal.id, ''))
   }
   await update($, tasks, () => [])
   await update($, robotAgents, () => ({}))
@@ -677,8 +638,8 @@ async function stoppedRobotOf($: EngineInterface, agentId: string): Promise<{ ro
 function checkOnRobotOf(robot: string, card: QueuedPrompt, agentId: string, chat: string): string {
   return [
     `${robot}'s sub-agent ${agentId} has stopped, and its card [${card.id}] is not done. Nothing a sub-agent started runs once its turn ends, so do not take its word that work is still running.`,
-    `Read its last report. If it says the card is finished, check the result and mark it done with prompt-queue.done(chat="${chat}", prompt="${card.id}").`,
-    `If it waits on another robot's card that is not done, leave it and say so. If it waits on the person's answer, mark the card with prompt-queue.wait_on_person(chat="${chat}", prompt="${card.id}") and ask the person; if it waits on another chat's work, mark it with prompt-queue.wait_on_chat(chat="${chat}", prompt="${card.id}", on_chat=<that chat's id from chats.list>): either keeps this check quiet until prompt-queue.stop_waiting clears the wait.`,
+    `Read its last report. If it says the card is finished, check the result and mark it done with item.done(chat="${chat}", item="${card.id}").`,
+    `If it waits on another robot's card that is not done, leave it and say so. If it waits on the person's answer, mark the card with item.wait_on_person(chat="${chat}", item="${card.id}") and ask the person; if it waits on another chat's work, mark it with item.wait_on_chat(chat="${chat}", item="${card.id}", on_chat=<that chat's id from chats.list>): either keeps this check quiet until item.stop_waiting clears the wait.`,
     `Otherwise resume it with SendMessage to ${agentId}, telling it to finish card [${card.id}] in its own turn and report.`,
   ].join(' ')
 }
@@ -714,7 +675,7 @@ export async function reportUnreachableRobots($: EngineInterface): Promise<void>
   for (const robot of holding) {
     reports.push(goneRobotReportOf(robot, await uncommittedChangesIn($, robot.worktree)))
     for (const card of robot.cards) {
-      await changeQueue($, 'assign', { prompt: card.id, robot: '' })
+      await changeQueue($, () => itemAssign($, card.id, ''))
     }
   }
   $.prompt.submit({ text: goneRobotsNoticeOf(reports), asUser: true }).catch(thrown =>
@@ -772,7 +733,7 @@ function goneRobotsNoticeOf(reports: string[]): string {
   return [
     'This chat started again, and a restart ends every sub-agent the chat started: these robots can no longer be reached, so do not wait on them or say they are still working.',
     ...reports,
-    'Tell the person which robots are gone. For each card, read the uncommitted changes in its folder against the card and its steps, then either finish the card yourself or start a new robot on it from the step it stands at, with prompt-queue.assign and an Agent call, and tell that robot about the changes already made.',
+    'Tell the person which robots are gone. For each card, read the uncommitted changes in its folder against the card and its steps, then either finish the card yourself or start a new robot on it from the step it stands at, with item.assign and an Agent call, and tell that robot about the changes already made.',
   ].join('\n')
 }
 
@@ -797,7 +758,7 @@ async function decisionTimedOut($: EngineInterface, wait: number): Promise<void>
   await update($, isAwaitingDecision, () => false)
   const asked = await read($, askedAbout)
   const text = `No answer came within a minute. Put prompt [${asked}] back on the queue as unfinished: give it with ` +
-    `prompt-queue.edit a text that starts with "${DECISION_FLAG}", then the question and your recommendation. Then take the next prompt on the queue.`
+    `item.edit a text that starts with "${DECISION_FLAG}", then the question and your recommendation. Then take the next prompt on the queue.`
   $.prompt.submit({ text, asUser: true }).catch(thrown =>
     showFailure($, `Not sent: ${reasonOf(thrown)}`, 'Waiting a minute for an answer, then moving play on'))
 }
@@ -817,7 +778,7 @@ export async function sendNextPrompt($: EngineInterface): Promise<void> {
   }
   await workOn($, next.id)
   const command = slashCommandOf(next.text)
-  const sent = command ? $.command.run(command).then(() => changeQueue($, 'done', { prompt: next.id })) : $.prompt.submit({ text: ASK_FOR_NEXT, asUser: true })
+  const sent = command ? $.command.run(command).then(() => changeQueue($, () => itemDone($, next.id))) : $.prompt.submit({ text: ASK_FOR_NEXT, asUser: true })
   sent.catch(thrown => showFailure($, `Not sent: ${reasonOf(thrown)}`, command ? `Playing the queue, running /${command.command} from it` : 'Playing the queue, asking the agent to take the next prompt'))
 }
 
@@ -834,7 +795,7 @@ async function nextToDo($: EngineInterface): Promise<QueuedPrompt | undefined> {
 
 /** What the agent reads beside each prompt while the queue plays: the queue, in order, and how to work through it; none
  * while paused or empty, so a paused queue never pulls the agent away from what the person asked. */
-export async function queueContext($: EngineInterface, sentId = ''): Promise<string | undefined> {
+export async function queueContext($: EngineInterface, sentId: string = ''): Promise<string | undefined> {
   if (!(await read($, isPlaying)) || !(await isQueueOn($))) {
     return undefined
   }
@@ -846,14 +807,14 @@ export async function queueContext($: EngineInterface, sentId = ''): Promise<str
   return [instructions, '', ...prompts.map((prompt, place) => `${place + 1}. [${prompt.id}] ${prompt.text}${attachedNote(prompt)}`), ...unplannedNote(prompts)].join('\n')
 }
 
-/** The cards still to do that have no steps, named so the agent plans each with prompt-queue.set_steps before working
+/** The cards still to do that have no steps, named so the agent plans each with item.set_steps before working
  * it: a card with no steps shows nothing of where its work stands. */
 function unplannedNote(prompts: QueuedPrompt[]): string[] {
   const unplanned = prompts.filter(prompt => (prompt.steps ?? []).length === 0)
   if (unplanned.length === 0) {
     return []
   }
-  return ['', `No steps yet: ${unplanned.map(prompt => `[${prompt.id}]`).join(', ')}. Give each its major steps, five at most, with prompt-queue.set_steps (all pending) before you work it.`]
+  return ['', `No steps yet: ${unplanned.map(prompt => `[${prompt.id}]`).join(', ')}. Give each its major steps, five at most, with item.set_steps (all pending) before you work it.`]
 }
 
 /** The files queued with a prompt, as the agent reads them beside it, to open when it takes the prompt. */
@@ -878,7 +839,7 @@ async function attachAll($: EngineInterface, prompt: string, attachments: readon
   for (const attachment of attachments) {
     const data = attachment.id ? await mediaOf($, attachment.id) : undefined
     if (data) {
-      await changeQueue($, 'attach', { prompt, filename: attachment.filename ?? '', media_type: data.mediaType, data: data.base64 })
+      await changeQueue($, () => itemAttach($, prompt, { filename: attachment.filename ?? '', mediaType: data.mediaType, data: data.base64 }))
     }
   }
 }
@@ -913,9 +874,9 @@ async function workOn($: EngineInterface, id: string): Promise<void> {
  * goes. */
 async function isOnlyTalk($: EngineInterface, message: string): Promise<boolean> {
   try {
-    return (await callQueue<{ is_only_talk: boolean }>($, 'is_only_talk', { message })).is_only_talk
+    return await queueIsOnlyTalk($, message)
   } catch (thrown) {
-    await showFailure($, `Not read as talk or work: ${reasonOf(thrown)}`, 'Calling prompt-queue.is_only_talk on the cdd server')
+    await showFailure($, `Not read as talk or work: ${reasonOf(thrown)}`, 'Calling queue.is_only_talk on the cdd server')
     return false
   }
 }
@@ -926,7 +887,7 @@ export type SentPrompt = { id: string; note: string }
 /** A prompt the person sent straight to the chat goes to the chat as sent and puts nothing on the queue: the agent is
  * told about the queue beside it and decides whether it is work, and only then puts it there, as a step of the goal it
  * belongs to or a card of its own with a clean title. A message the cdd server reads as only talk
- * (prompt-queue.is_only_talk) carries no note, since the chat just answers it. */
+ * (queue.is_only_talk) carries no note, since the chat just answers it. */
 export async function queueSentPrompt($: EngineInterface, text: string): Promise<SentPrompt | undefined> {
   if (text.trim() === '' || text.trim() === ASK_FOR_NEXT || SYSTEM_NOTICE.test(text)) {
     return undefined
@@ -964,11 +925,11 @@ function sentNoteOf(chat: string, working: string | undefined, goals: QueuedProm
   return [
     `The person sent this message in this chat, chat "${chat}"; it is on no card of the queue. Decide what it is before any other work:`,
     `1. Only talk (a question, an answer, a complaint or a comment): answer it, and put nothing on the queue.`,
-    `2. Work for a goal on the queue${working ? `, such as the one being worked, [${working}]` : ''}: file it there with prompt-queue.add_interruption, as a short clean step.`,
-    '3. New work no goal covers: queue it with prompt-queue.add as a card of its own, titled as a short statement of the goal in plain words, with the typing mistakes and any venting left out, and, when its work has clear parts, give it its steps with prompt-queue.set_steps as you add it.',
+    `2. Work for a goal on the queue${working ? `, such as the one being worked, [${working}]` : ''}: file it there with item.add_interruption, as a short clean step.`,
+    '3. New work no goal covers: queue it with queue.new_item as a card of its own, titled as a short statement of the goal in plain words, with the typing mistakes and any venting left out, and, when its work has clear parts, give it its steps in the same queue.new_item call.',
     PLAN_ON_THE_QUEUE,
     `Pass chat "${chat}" to every prompt-queue call. A block the Claude app puts before the message, such as <artifact-view-context>, is a viewer's state, not the person's words: never put any of it in a title or a step.`,
-    'Then call prompt-queue.show and check that what you placed stands once, where you meant it. The goals on the queue:',
+    'Then call queue.show and check that what you placed stands once, where you meant it. The goals on the queue:',
     ...goals.map(goalLineOf),
   ].join('\n')
 }
@@ -983,10 +944,10 @@ function goalLineOf(goal: QueuedPrompt): string {
  * item. With no robot yet it still carries the rules, and names every open card as on no robot. */
 function robotsNoteOf(robots: SubAgentTask[], goals: QueuedPrompt[], themes: Record<string, string>): string[] {
   return [
-    "Sub-agent mode is on. You decide where this message goes: do it yourself; make it a task of an item in a robot's queue with prompt-queue.add_interruption;",
-    'or give it to a robot as a new item: prompt-queue.add, then prompt-queue.assign with the robot\'s name, so it stands in that robot\'s queue alone. Take it off this goal when it goes elsewhere,',
-    "then call prompt-queue.show and check each card stands once, in the robot's queue you meant.",
-    "Give every card you add its steps with prompt-queue.set_steps as you add it, so the queue shows the plan before anyone starts: five major steps at most, with a goal that needs more split into several cards.",
+    "Sub-agent mode is on. You decide where this message goes: do it yourself; make it a task of an item in a robot's queue with item.add_interruption;",
+    'or give it to a robot as a new item: bot.new with the robot\'s name and the item, its text and steps, in one call, so it stands in that robot\'s queue alone. Take it off this goal when it goes elsewhere,',
+    "then call queue.show and check each card stands once, in the robot's queue you meant.",
+    "Give every card you add its steps in the call that adds it, so the queue shows the plan before anyone starts: five major steps at most, with a goal that needs more split into several cards.",
     ...ROBOT_GROUPING_RULES,
     "In everything you write about the work, to the person or to a robot, name each card by its card id and robot name, such as Bolt [b], so each piece of work can be found on the queue.",
     CHECK_ROBOT_ALIVE,
@@ -1006,7 +967,7 @@ function unassignedNoteOf(robots: SubAgentTask[], goals: QueuedPrompt[]): string
     return []
   }
   return [
-    'NO ROBOT: these cards are on no robot, so nobody works them. Before you answer, give each one with prompt-queue.assign to the robot that owns its code area, or to a new robot given its theme with prompt-queue.set_theme:',
+    'NO ROBOT: these cards are on no robot, so nobody works them. Before you answer, give each one with item.assign to the robot that owns its code area, or to a new robot given its theme with bot.set_theme:',
     ...unassigned.map(goalLineOf),
   ]
 }
@@ -1015,7 +976,7 @@ function unassignedNoteOf(robots: SubAgentTask[], goals: QueuedPrompt[]): string
  * without its code area named on the queue band. */
 function themeLineOf(themes: Record<string, string>, name: string): string {
   const theme = Object.entries(themes).find(([robot]) => isSameRobot(robot, name))?.[1]?.trim()
-  return theme ? `theme: ${theme}` : 'NO THEME: give it one now with prompt-queue.set_theme, its code area in a few words'
+  return theme ? `theme: ${theme}` : 'NO THEME: give it one now with bot.set_theme, its code area in a few words'
 }
 
 /** A robot's items as they stand on the queue, in queue order: the cards given to it, and any card given to no robot
@@ -1086,7 +1047,8 @@ async function fileSideTask($: EngineInterface, call: PlanCall): Promise<void> {
   const steps = nextPlan([], call)
   const first = steps[0]?.text ?? 'new work'
   const text = `Side task: ${first} (${steps.length} steps)`
-  await changeQueue($, 'add_interruption', { prompt: await read($, askedAbout), text })
+  const working = await read($, askedAbout)
+  await changeQueue($, () => itemAddInterruption($, working, text))
   // The card's own task list keeps the interruptions it does not list, so the step stays when that list comes back.
   await update($, plan, kept => [...kept, { text: `${INTERRUPTION_MARK} ${text}`, state: 'pending' }])
 }
@@ -1100,8 +1062,8 @@ function keptInterruptions(before: PromptStep[], after: PromptStep[]): PromptSte
 /** The agent gave a queued prompt steps it started: that is the prompt it took, so it becomes the one being worked, and
  * the task list's next changes follow onto it from those steps. Steps that are all pending only plan a card queued for
  * later, so the prompt being worked stays as it was, and the chat's task list never finishes steps nobody started. */
-export async function followTakenPrompt($: EngineInterface, call: { prompt?: unknown; steps?: unknown }): Promise<void> {
-  if (typeof call.prompt !== 'string' || call.prompt === '') {
+export async function followTakenPrompt($: EngineInterface, call: { item?: unknown; steps?: unknown }): Promise<void> {
+  if (typeof call.item !== 'string' || call.item === '') {
     return
   }
   const steps = Array.isArray(call.steps) ? (call.steps as PromptStep[]) : []
@@ -1109,7 +1071,7 @@ export async function followTakenPrompt($: EngineInterface, call: { prompt?: unk
     await refreshQueue($)
     return
   }
-  await update($, askedAbout, () => call.prompt as string)
+  await update($, askedAbout, () => call.item as string)
   await update($, plan, () => steps)
   await refreshQueue($)
 }
@@ -1133,14 +1095,15 @@ async function copyPlanOntoWorkingPrompt($: EngineInterface): Promise<void> {
   if (!(await heldQueue($)).prompts.some(prompt => prompt.id === working)) {
     return
   }
-  await changeQueue($, 'set_steps', { prompt: working, steps: await read($, plan) })
+  const steps = await read($, plan)
+  await changeQueue($, () => itemSetSteps($, working, steps))
 }
 
 /** The send-now button on a card: the prompt moves to the top of the queue and goes to the chat at once, as the prompt
  * being worked, whether the queue plays or not. The message names its id, since a plugin's own prompt carries no
  * context, so the agent can mark it done. */
 export async function sendNow($: EngineInterface, prompt: QueuedPrompt): Promise<void> {
-  await changeQueue($, 'move', { prompt: prompt.id, to: 0 })
+  await changeQueue($, () => itemMove($, prompt.id, 0))
   await workOn($, prompt.id)
   $.prompt.submit({ text: `Take prompt [${prompt.id}] on the queue now: ${prompt.text}`, asUser: true }).catch(thrown =>
     showFailure($, `Not sent: ${reasonOf(thrown)}`, `Pressing send now on "${prompt.text}"`))
@@ -1200,7 +1163,7 @@ async function appendStep($: EngineInterface, prompt: QueuedPrompt, text: string
 
 /** A done card opened again, with its steps as the queue then answers them; none when the queue refused to open it. */
 async function reopened($: EngineInterface, prompt: QueuedPrompt): Promise<QueuedPrompt | undefined> {
-  if (!(await changeQueue($, 'reopen', { prompt: prompt.id }))) {
+  if (!(await changeQueue($, () => itemReopen($, prompt.id)))) {
     return undefined
   }
   return (await heldQueue($)).prompts.find(held => held.id === prompt.id) ?? { ...prompt, is_done: false }
@@ -1208,18 +1171,18 @@ async function reopened($: EngineInterface, prompt: QueuedPrompt): Promise<Queue
 
 /** ✕ on a step: it comes off its prompt. */
 export async function removeStep($: EngineInterface, prompt: QueuedPrompt, index: number): Promise<void> {
-  await changeStepsBy($, prompt, 'remove_step', { step: index + 1 })
+  await changeStepsBy($, prompt, () => itemStepRemove($, prompt.id, index + 1))
 }
 
 /** ↑ or ↓ on a step: it moves one place among its prompt's steps. */
 export async function moveStep($: EngineInterface, prompt: QueuedPrompt, from: number, to: number): Promise<void> {
-  await changeStepsBy($, prompt, 'move_step', { step: from + 1, place: to + 1 })
+  await changeStepsBy($, prompt, () => itemStepMove($, prompt.id, { step: from + 1, place: to + 1 }))
 }
 
-/** Runs one prompt-queue operation on a prompt's steps; for the prompt being worked the task list's next changes start
- * from the steps the server answered. */
-async function changeStepsBy($: EngineInterface, prompt: QueuedPrompt, operation: string, args: Record<string, unknown> = {}): Promise<void> {
-  if (!(await changeQueue($, operation, { prompt: prompt.id, ...args }))) {
+/** Runs change, one item-step call on a prompt's steps; for the prompt being worked the task list's next changes start
+ * from the steps the server then shows. */
+async function changeStepsBy($: EngineInterface, prompt: QueuedPrompt, change: () => Promise<Answered>): Promise<void> {
+  if (!(await changeQueue($, change))) {
     return
   }
   const changed = (await heldQueue($)).prompts.find(held => held.id === prompt.id)
@@ -1234,7 +1197,7 @@ async function changeSteps($: EngineInterface, prompt: QueuedPrompt, steps: Prom
   if (prompt.id === (await read($, askedAbout))) {
     await update($, plan, () => steps)
   }
-  if (await changeQueue($, 'set_steps', { prompt: prompt.id, steps })) {
+  if (await changeQueue($, () => itemSetSteps($, prompt.id, steps))) {
     await tellRobotOfSteps($, { ...prompt, steps })
   }
 }
@@ -1273,9 +1236,9 @@ export async function toggleDoneSteps($: EngineInterface, id: string): Promise<v
 }
 
 /** Split on a card: the cdd server puts each interruption the goal holds and has not done on a card of its own, right
- * after the goal, as prompt-queue.split does for the agent. */
+ * after the goal, as item.split does for the agent. */
 export async function splitGoal($: EngineInterface, prompt: QueuedPrompt): Promise<void> {
-  await changeQueue($, 'split', { prompt: prompt.id })
+  await changeQueue($, () => itemSplit($, prompt.id))
 }
 
 /** Whether a goal holds an interruption not done yet, which split would put on a card of its own. */
@@ -1324,7 +1287,7 @@ async function assignRobots($: EngineInterface, grouped: SubAgentTask[]): Promis
   const named = grouped.map((task, place) => ({ ...task, name: names[place]! }))
   for (const robot of named) {
     for (const goal of goals.filter(goal => !goal.is_done && !goal.robot && robot.prompts.includes(goal.text))) {
-      await changeQueue($, 'assign', { prompt: goal.id, robot: robot.name })
+      await changeQueue($, () => itemAssign($, goal.id, robot.name))
     }
   }
   await update($, tasks, described => [...described.filter(task => !named.some(robot => robot.name === task.name)), ...named])
@@ -1380,9 +1343,9 @@ export async function sendTasksToSubAgents($: EngineInterface): Promise<void> {
 function handOutOf(handed: { robot: string; card: QueuedPrompt }[], agents: Record<string, string>, chat: string): string {
   return [
     "Hand out the robots' next cards. Send each robot its card's words exactly as written below, followed by one line: " +
-      `"Before you start, break card [<card id>] into a discrete task list of your own plan, and put it on the card with prompt-queue.set_steps(chat=\\"${chat}\\", prompt=\\"<card id>\\", steps=[...]); ` +
-      'keep it as your own task list too, and as you finish each task tick it with prompt-queue.step_done(chat, prompt, step=N), so the queue shows your progress."',
-    'When a card already has steps, work them, adding or changing steps with prompt-queue.set_steps as the robot learns more.',
+      `"Before you start, break card [<card id>] into a discrete task list of your own plan, and put it on the card with item.set_steps(chat=\\"${chat}\\", item=\\"<card id>\\", steps=[...]); ` +
+      'keep it as your own task list too, and as you finish each task tick it with item-step.done(chat, item, step=N), so the queue shows your progress."',
+    'When a card already has steps, work them, adding or changing steps with item.set_steps as the robot learns more.',
     'Start each robot below that is not running yet with one Agent call per message, in the background, and send nothing else in that message: ' +
       'a background robot runs alongside the others, so starting them one message after another costs nothing. SendMessage calls to robots already running may go together in one message.',
     'An Agent call that returned an error started no robot: start that robot again, alone in its own message. ' +
@@ -1390,7 +1353,7 @@ function handOutOf(handed: { robot: string; card: QueuedPrompt }[], agents: Reco
     'Tell each robot too: name card [<card id>] in every report, with your robot name, so each report is matched to its card.',
     'Tell each robot too: fix every failing test you meet, including one that failed before your change, and never report a failure as left because it was already there.',
     `Tell each robot too: ${TEST_ONLY_WHAT_CHANGED}`,
-    'When a robot tells you it finished, mark its card done with prompt-queue.done; its next card follows.',
+    'When a robot tells you it finished, mark its card done with item.done; its next card follows.',
     CHECK_ROBOT_ALIVE,
     ...handed.map(({ robot, card }) => {
       const how = agents[robot]
@@ -1556,7 +1519,9 @@ async function planFromConversation($: EngineInterface): Promise<string> {
 }
 
 async function queueAll($: EngineInterface, texts: string[]): Promise<void> {
-  await changeQueue($, 'add_all', { texts })
+  for (const text of texts.filter(text => text.trim())) {
+    await changeQueue($, () => queueNewItem($, text))
+  }
   await update($, isExpanded, () => true)
 }
 
@@ -1576,7 +1541,7 @@ export const ROBOT_GROUPING_RULES = [
   "Put work that must happen in order on one robot, after the card it waits on: a fix and the test of it, a change and the work that builds on it, so no robot waits on another or hands its result over.",
   `Run at most ${MOST_ROBOTS_AT_ONCE} robots at once. Every robot runs specs, builds, the server and a browser on this one machine, so past that they compete for processor and memory and each one goes slower. Before starting a robot, give its card to a robot already in that code area; start a new robot only for a code area no robot owns, and only while fewer than ${MOST_ROBOTS_AT_ONCE} run.`,
   'Let one robot at a time use each thing there is only one of: the cdd server restart, the browser pane, a heavy or e2e run, a shared spec file. Name in the brief which robot owns each one, and tell the others to leave it alone or ask this chat.',
-  'Give every robot its theme with prompt-queue.set_theme in the same message that starts it or gives it its first card: its code area in a few words, so the queue band shows what each robot owns and the next card finds its robot.',
+  'Create each robot with its theme and all its cards in one bot.new call, or give a robot already on the queue its theme with bot.set_theme, in the same message that starts it or gives it its first card: its code area in a few words, so the queue band shows what each robot owns and the next card finds its robot.',
   'Group cards by the code they change, not by the words in their titles: two cards about the Story UI that change the saving code belong to the saving robot. Read the files each card touches before assigning it.',
 ]
 
@@ -1613,7 +1578,7 @@ export async function movePointerUp($: EngineInterface, prompts: QueuedPrompt[])
   if (!above) {
     return
   }
-  await changeQueue($, 'reopen', { prompt: above.id })
+  await changeQueue($, () => itemReopen($, above.id))
   await update($, askedAbout, working => (working === above.id ? '' : working))
 }
 
@@ -1621,26 +1586,28 @@ export async function movePointerUp($: EngineInterface, prompts: QueuedPrompt[])
 export async function movePointerDown($: EngineInterface, prompts: QueuedPrompt[]): Promise<void> {
   const pointed = prompts[pointerOf(prompts)]
   if (pointed) {
-    await changeQueue($, 'done', { prompt: pointed.id })
+    await changeQueue($, () => itemDone($, pointed.id))
   }
 }
 
 /** ▲ on a card's step pointer: the done step above it is worked again, and every step after it is not started. */
 export async function moveStepPointerUp($: EngineInterface, prompt: QueuedPrompt): Promise<void> {
-  await changeStepsBy($, prompt, 'step_back')
+  await changeStepsBy($, prompt, () => itemStepBack($, prompt.id))
 }
 
 /** ▼ on a card's step pointer: its step is done and the next step is the one worked. */
 export async function moveStepPointerDown($: EngineInterface, prompt: QueuedPrompt): Promise<void> {
-  await changeStepsBy($, prompt, 'step_on')
+  await changeStepsBy($, prompt, () => itemStepOn($, prompt.id))
 }
 
-/** The answer of a prompt-queue call the agent or a sub-agent made: the queue as the server now holds it, drawn at once,
- * so the cards, the pointer and the working mark keep up with the agent instead of waiting for the mod's next read. */
+/** A call of the queue's tools the agent or a sub-agent made: queue.show's answer is the queue as the server now holds
+ * it, drawn at once; any other call answered only that it worked, so the queue is read again. Either way the cards, the
+ * pointer and the working mark keep up with the agent instead of waiting for the mod's next read. */
 export async function followQueueAnswer($: EngineInterface, ran: unknown): Promise<void> {
   const text = (ran as { result?: { content?: { text?: string }[] } } | undefined)?.result?.content?.[0]?.text ?? ''
   const answered = parseQueueAnswer(text)
   if (!answered) {
+    await refreshQueue($)
     return
   }
   const held = await heldQueue($)

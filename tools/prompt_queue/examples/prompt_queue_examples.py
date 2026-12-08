@@ -1,14 +1,14 @@
-"""The examples the Nest Prompt Steps In Queue stories share: a chat's prompt queue in a throwaway folder, the prompts
-queued on it, and the steps the agent plans for one of them.
+"""The examples the prompt queue's stories share: a chat's prompt queue in a throwaway folder, the items queued on it,
+the steps the agent plans for one of them, and the bot and saved file the Build Queue In One Call stories use.
 
-Scenarios: story_tests/queue-prompts-for-later/nest-prompt-steps-in-queue/ and track-working-prompt-from-chat/, one folder per story.
+Scenarios: story_tests/queue-prompts-for-later/, one folder per story.
 """
 from __future__ import annotations
 
 import tempfile
 from pathlib import Path
 
-from tools.prompt_queue.prompt_queue import QUEUE_FILE, PromptQueue, PromptStep
+from tools.prompt_queue.prompt_queue import QUEUE_FILE, PromptStep, Queue
 
 # Seed: the chat whose queue the stories work on.
 CHAT = "chat-1"
@@ -19,6 +19,19 @@ RUN_THE_UNIT_TIER = "Run the unit tier"
 READ_THE_EPIC = "Read the epic"
 WRITE_THE_STORIES = "Write the stories"
 VALIDATE_THE_SCENARIOS = "Validate the scenarios"
+# Seed: the bot the Build Queue In One Call stories create, and its theme.
+SPARK = "Spark"
+RUNS_THE_TIERS = "Runs the tiers"
+# Interaction: the items and steps an agent creates in one call.
+RUN_THE_HEAVY_TIER = "Run the heavy tier"
+RUN_THE_E2E_TIER = "Run the e2e tier"
+RUN_IT = "Run it"
+FIX_IT = "Fix it"
+RUN_THE_SPECS = "Run the specs"
+FIX_WHAT_FAILS = "Fix what fails"
+# Interaction: the file a queue is saved to and built again from, and one that is not there.
+SAVED_QUEUE = "saved-queue.json"
+MISSING_FILE = "missing.json"
 # Interaction: a prompt id the queue does not hold.
 MISSING_PROMPT = "z"
 
@@ -33,25 +46,26 @@ def three_steps_pending() -> list[PromptStep]:
     return steps((READ_THE_EPIC, "pending"), (WRITE_THE_STORIES, "pending"), (VALIDATE_THE_SCENARIOS, "pending"))
 
 
-def seed_queue(*texts: str) -> PromptQueue:
+def seed_queue(*texts: str) -> Queue:
     """CHAT's queue in a folder of its own, holding texts in order."""
     return seed_queue_in(Path(tempfile.mkdtemp()), *texts)
 
 
-def seed_queue_in(folder: Path, *texts: str) -> PromptQueue:
+def seed_queue_in(folder: Path, *texts: str) -> Queue:
     """CHAT's queue kept in folder, its queue archive beside it, holding texts in order."""
-    queue = PromptQueue(CHAT, folder / QUEUE_FILE)
-    queue.add_all(list(texts))
+    queue = Queue(CHAT, folder / QUEUE_FILE)
+    for text in texts:
+        queue.new_item(text)
     return queue
 
 
-def id_of(queue: PromptQueue, text: str) -> str:
-    """The id of the queued prompt whose text is text."""
+def id_of(queue: Queue, text: str) -> str:
+    """The id of the item whose text is text."""
     return next(prompt.id for prompt in queue.prompts if prompt.text == text)
 
 
-def steps_of(queue: PromptQueue, text: str) -> list[PromptStep]:
-    """The steps the queue answers for the prompt whose text is text; none when it has none."""
+def steps_of(queue: Queue, text: str) -> list[PromptStep]:
+    """The steps the queue answers for the item whose text is text; none when it has none."""
     return next(prompt for prompt in queue.prompts if prompt.text == text).listed_steps
 
 # Interaction: an image pasted in a queued draft, as its file is named, and its bytes: a one-pixel PNG.

@@ -230,7 +230,7 @@ Also when the person clears the queue with ++Write the scenarios++ done. A file 
 *Given* the chat's prompt queue holds ++Write the scenarios++ (a), then ++Run the unit tier++ (b)
 *But* no cdd server answers the chat
 *When* the person clears the queue
-*Then* the failure line shows failure 1, "The queue did not change: prompt-queue: $.mcp.call: no MCP server plugin:cdd:cdd", from calling prompt-queue.clear on the cdd server, tried as cdd then plugin:cdd:cdd
+*Then* the failure line shows failure 1, "The queue did not change: prompt-queue: $.mcp.call: no MCP server plugin:cdd:cdd", from calling queue.clear on the cdd server, tried as cdd then plugin:cdd:cdd
 *And* the queue box shows no failure line or Fix button of its own
 *When* the person clears the queue again
 *Then* the failure line shows failure 2, so it shows again after Fix or ✕ handled failure 1
@@ -274,7 +274,7 @@ Also when the person clears the queue with ++Write the scenarios++ done. A file 
 
 #### Scenario: Move a prompt down one place
 
-Intended: built (`movePrompt`, `prompt-queue.move`); the evidence missing is a test of the mod's ↓ on a card.
+Intended: built (`movePrompt`, `item.move`); the evidence missing is a test of the mod's ↓ on a card.
 
 *Given* the open prompt queue holds ++Write the scenarios++ (a), then ++Run the unit tier++ (b)
 *When* the person moves ++Write the scenarios++ down
@@ -314,18 +314,18 @@ Answered 2026-11-23 (sparky-10): clear only ever takes off done prompts, so pres
 
 ## Story: Flush Prompt Queue
 
-Requested 2026-11-23 (the person): a flush button that keeps a timestamped copy of the queue file, then takes the finished cards off. Evidence: `tools/prompt_queue/prompt_queue_spec.py`, `prompt_queue_heavy_spec.py`, the plugin tests "flush keeps a copy of the queue as it stood, then takes the finished cards off" and "flush with nothing finished keeps the copy and every card", and `flush-prompt-queue/flush_prompt_queue_story.test.py`.
+Requested 2026-11-23 (the person): a flush button that keeps a timestamped copy of the queue file. Changed 2026-12-08 (card 12297b0be37e): flush then empties the whole queue, every card and every bot's theme, in one call, and queue.load_from_file builds it again from the copy. Evidence: `tools/prompt_queue/prompt_queue_spec.py`, `prompt_queue_heavy_spec.py`, the plugin tests "flush keeps a copy of the queue as it stood, then empties the queue" and "flush with nothing finished keeps the copy and still empties the queue", and `flush-prompt-queue/flush_prompt_queue_story.test.py`.
 
-#### Scenario: Flush keeps a copy of the whole queue file, then takes the done prompts off
+#### Scenario: Flush keeps a copy of the whole queue file, then empties the queue
 
-*Given* the chat's prompt queue holds ++Write the scenarios++ (a), done, then ++Run the unit tier++ (b)
+*Given* the chat's prompt queue holds ++Write the scenarios++ (a), done, then ++Run the unit tier++ (b), given to ++Spark++, whose theme ++Runs the tiers++ says it runs the test tiers
 *When* the person flushes the queue
 *Then* the queue archive holds a copy of the whole queue file as it stood, named prompt-queue and the time it was flushed
-*And* the queue holds only ++Run the unit tier++
+*And* the queue holds no prompts and no bot's theme
 
-#### Scenario: Flush with no prompt done keeps the copy and takes nothing off
+#### Scenario: Flush with no prompt done keeps the copy and still empties the queue
 
 *Given* the chat's prompt queue holds ++Write the scenarios++ (a), then ++Run the unit tier++ (b), neither done
 *When* the person flushes the queue
 *Then* the queue archive holds one copy of the whole queue file
-*And* the queue still holds ++Write the scenarios++, then ++Run the unit tier++
+*And* the queue holds no prompts, though neither was done

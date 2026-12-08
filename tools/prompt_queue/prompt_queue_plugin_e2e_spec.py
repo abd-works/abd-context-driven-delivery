@@ -2,10 +2,10 @@
 queue on a real cdd server.
 
 The plugin's own tests (hooks/register.test.tsx) stub the cdd server, the stored state and the clock; this spec runs the
-same hooks for real. A SpecServer serves the PromptQueue toolset; a scratch project's .mcp.json names it ``cdd``; the
+same hooks for real. A SpecServer serves the prompt queue's toolsets; a scratch project's .mcp.json names it ``cdd``; the
 Claude Code CLI (the chat's own, else the desktop app's newest) loads the plugin from this checkout with ``--plugin-dir`` and takes each message through
 stream-json input, so the plugin's prompt.submit, tool.call and turn hooks run as they do in a chat. The queue is then
-read back through the server with prompt-queue.show.
+read back through the server with queue.show.
 
 The scratch .mcp.json names the chat in the header the app's connect script sends, so a call that names no chat, or the
 chat's id, reaches this chat's queue, as it does in the app.
@@ -35,7 +35,7 @@ from harness.mcp.mcp_address import CHAT_HEADER
 from harness.mcp.spec_support import SpecChat, SpecServer
 from harness.mcp.claude_plugins import ClaudePlugins
 
-TOOLSETS = ("tools.prompt_queue.prompt_queue:PromptQueue",)
+TOOLSETS = tuple(f"tools.prompt_queue.prompt_queue:{toolset}" for toolset in ("Queue", "Bot", "Item", "ItemStep"))
 PLUGIN_FOLDER = _REPO_ROOT / "tools" / "prompt_queue"
 # The environment the desktop app gives the chat running this spec, which would join the headless chat to that chat: its
 # id, its own plugins, its messaging pipe and its terminal tools.
@@ -61,8 +61,8 @@ _WORK = _VIEWER_STATE + "Please add a flush button to the queue band"
 _LONG_TURN = "Run the Bash command `ping -n 31 127.0.0.1` in the foreground, then reply only: pinged"
 # The tools the agent may call without asking: the queue's, to place work, and Bash, for the long turn.
 _QUEUE_TOOLS = (
-    "mcp__cdd__prompt-queue_add", "mcp__cdd__prompt-queue_add_interruption", "mcp__cdd__prompt-queue_show",
-    "mcp__cdd__prompt-queue_set_steps", "mcp__cdd__prompt-queue_remove", "Bash",
+    "mcp__cdd__queue_new_item", "mcp__cdd__item_add_interruption", "mcp__cdd__queue_show",
+    "mcp__cdd__item_set_steps", "mcp__cdd__item_remove", "Bash",
 )
 
 
@@ -115,18 +115,18 @@ class HeadlessChat:
 
     def queue_work(self, texts: list[str], done: int = 0) -> list[dict]:
         """Queue texts on this chat's queue through the server, the first done of them marked done."""
-        prompts = self._queue.answer("prompt-queue.add_all", chat=self.id, texts=texts)["prompts"]
-        for prompt in prompts[:done]:
-            self._queue.answer("prompt-queue.done", chat=self.id, prompt=prompt["id"])
+        made = [self._queue.answer("queue.new_item", chat=self.id, text=text)["id"] for text in texts]
+        for item in made[:done]:
+            self._queue.answer("item.done", chat=self.id, item=item)
         return self.prompts()
 
     def switch_queue_on(self) -> None:
         """Switch this chat's queue on, as the person does with the queue bar's on/off button: a chat's queue is off until
         then, and off, the plugin leaves the chat's messages alone."""
-        self._queue.answer("prompt-queue.switch_on", chat=self.id)
+        self._queue.answer("queue.switch_on", chat=self.id)
 
     def prompts(self) -> list[dict]:
-        return self._queue.answer("prompt-queue.show", chat=self.id)["prompts"]
+        return self._queue.answer("queue.show", chat=self.id)["prompts"]
 
     def start(self) -> None:
         self._process = subprocess.Popen(

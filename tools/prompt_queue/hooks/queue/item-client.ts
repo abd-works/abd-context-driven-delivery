@@ -1,0 +1,49 @@
+import type { EngineInterface } from 'claude-code'
+
+import type { PromptStep } from '../../types'
+import { changeTool, type Answered } from './queue-client'
+
+// Each action changes the item whose id is item on this chat's queue, and answers only that it worked.
+
+export async function itemEdit($: EngineInterface, item: string, text: string): Promise<Answered> {
+  return changeTool($, 'item.edit', { item, text })
+}
+
+export async function itemDone($: EngineInterface, item: string): Promise<Answered> {
+  return changeTool($, 'item.done', { item })
+}
+
+export async function itemReopen($: EngineInterface, item: string): Promise<Answered> {
+  return changeTool($, 'item.reopen', { item })
+}
+
+export async function itemMove($: EngineInterface, item: string, to: number): Promise<Answered> {
+  return changeTool($, 'item.move', { item, to })
+}
+
+export async function itemRemove($: EngineInterface, item: string): Promise<Answered> {
+  return changeTool($, 'item.remove', { item })
+}
+
+export async function itemAssign($: EngineInterface, item: string, bot: string): Promise<Answered> {
+  return changeTool($, 'item.assign', { item, bot })
+}
+
+export async function itemAddInterruption($: EngineInterface, item: string, text: string): Promise<Answered> {
+  return changeTool($, 'item.add_interruption', { item, text })
+}
+
+export async function itemSplit($: EngineInterface, item: string): Promise<Answered> {
+  return changeTool($, 'item.split', { item })
+}
+
+/** An image or document pasted in a queued draft: its file name, its media type, and its bytes in base64. */
+export type PastedFile = { filename: string; mediaType: string; data: string }
+
+export async function itemAttach($: EngineInterface, item: string, pasted: PastedFile): Promise<Answered> {
+  return changeTool($, 'item.attach', { item, filename: pasted.filename, media_type: pasted.mediaType, data: pasted.data })
+}
+
+export async function itemSetSteps($: EngineInterface, item: string, steps: PromptStep[]): Promise<Answered> {
+  return changeTool($, 'item.set_steps', { item, steps })
+}

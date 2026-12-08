@@ -7,7 +7,7 @@ section: body
 
 # Sub-epic: Share Queue Among Robots
 
-In sub-agent mode the queue's work is shared among robots, sub-agents that run side by side, each with its own queue of the queue's cards. The cdd server keeps each card's robot (`tools/prompt_queue/prompt_queue.py`, `prompt-queue.assign`); the mod groups the work, draws the robots' queues and starts the sub-agents (`tools/prompt_queue/hooks/queue/prompt-queue.ts`, `queue-view.tsx`). Evidence: `tools/prompt_queue/prompt_queue_spec.py` and the mod's plugin tests (`tools/prompt_queue/hooks/register.test.tsx`).
+In sub-agent mode the queue's work is shared among robots, sub-agents that run side by side, each with its own queue of the queue's cards. The cdd server keeps each card's robot (`tools/prompt_queue/prompt_queue.py`, `item.assign`); the mod groups the work, draws the robots' queues and starts the sub-agents (`tools/prompt_queue/hooks/queue/prompt-queue.ts`, `queue-view.tsx`). Evidence: `tools/prompt_queue/prompt_queue_spec.py` and the mod's plugin tests (`tools/prompt_queue/hooks/register.test.tsx`).
 
 ### Domain terms
 
@@ -269,7 +269,7 @@ Evidence: plugin tests "pressing the open robot goes back to the main conversati
 
 ## Story: Send Queued Prompts To Another Chat
 
-Built 2026-11-26 on `ui-fixes-as-i-use-it` (`prompt-queue.send_to_chat`); scenarios written in the hardening round from Rivet's defect reports. No story of the story map holds it yet: it belongs beside Assign Queued Prompt To Robot, and the map needs the story added.
+Built 2026-11-26 on `ui-fixes-as-i-use-it` (`queue.send_to_chat`); scenarios written in the hardening round from Rivet's defect reports. No story of the story map holds it yet: it belongs beside Assign Queued Prompt To Robot, and the map needs the story added.
 
 #### Scenario: Take the sent cards off this queue only once the other chat has them
 

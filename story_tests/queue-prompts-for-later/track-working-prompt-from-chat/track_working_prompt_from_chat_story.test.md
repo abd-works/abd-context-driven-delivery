@@ -125,7 +125,7 @@ Not yet known: whether a mod's tool-call hook sees the desktop app's `update_pla
 *And* ++Write the scenarios++ was the goal last worked
 *When* the person sends ++also run the heavy tier++
 *Then* the agent reads each robot's queue beside it, such as "Bolt: [b] Run the unit tier"
-*And* it is told it decides where the message goes: do it itself, make it a task of an item in a robot's queue, or give it to a robot with prompt-queue.assign
+*And* it is told it decides where the message goes: do it itself, make it a task of an item in a robot's queue, or give it to a robot with item.assign
 
 Evidence: plugin test "in sub-agent mode the note on a new message shows the robots' queues and lets the agent decide where it goes" (commit 140dba085).
 
@@ -170,8 +170,8 @@ Evidence: plugin test "a message sent while a prompt is worked adds no step to i
 *Given* a turn runs on ++Write the scenarios++ (a), the working prompt, and ++Run the unit tier++ (b) is still to do
 *When* the person sends ++cut the text++
 *Then* the agent is told the message is on no card of the queue, with the goals still to do and the one being worked, [a]
-*And* it is told to answer talk only, to file work for a goal with prompt-queue.add_interruption, and to queue new work with prompt-queue.add, titled as a short statement of the goal with the typing mistakes and venting left out
-*And* it is told to call prompt-queue.show and check that what it placed stands once, where it meant it
+*And* it is told to answer talk only, to file work for a goal with item.add_interruption, and to queue new work with queue.new_item, titled as a short statement of the goal with the typing mistakes and venting left out
+*And* it is told to call queue.show and check that what it placed stands once, where it meant it
 
 Evidence: plugin tests "the agent is told the message is on no card and to queue it only when it is work, titled cleanly", "the agent is told the goal being worked when a message is sent mid-work", "the agent is told how to file work under the goal being worked, by its id" and "the agent is told to check the queue after placing the message".
 
@@ -222,7 +222,7 @@ Evidence: `prompt_queue_spec.py` "files nothing under a goal for a message that 
 #### Scenario: Keep the split cards in the goal's robot's queue
 
 *Given* sub-agent mode is on and ++Bolt++ holds ++Write the scenarios++ (a) with ++gathered steps++
-*When* the agent splits ++Write the scenarios++ with prompt-queue.split
+*When* the agent splits ++Write the scenarios++ with item.split
 *Then* "[interruption] Fix the Files app" and "[interruption] Run the heavy tier" are each given to ++Bolt++
 
 #### Scenario: Offer no split for a goal with no interruption still to do

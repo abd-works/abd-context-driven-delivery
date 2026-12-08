@@ -1,5 +1,7 @@
-"""PromptQueue - the prompts one chat has queued to send next, in order, kept behind the cdd server so the chat's
-prompt-queue mod, the agent working in the chat, and a session starting in it all add to the same queue."""
+"""Queue - the items one chat has queued to do next, in order, its own and its bots', kept behind the cdd server so
+the chat's prompt-queue mod, the agent working in the chat, and a session starting in it all add to the same queue.
+One toolset for each object of it: queue, bot, item and item-step. A call that creates an object creates it whole, a
+call that changes one answers only that it worked, and queue.show alone answers the whole queue."""
 
 from __future__ import annotations
 
@@ -54,8 +56,8 @@ _QUEUED_SOURCES = "handoffs"
 # What a chat that opened a session is told once its latest handoff's next steps are on its queue.
 _HANDOFF_QUEUED_NOTE = (
     "**Handoff queued.** The {count} steps of {handoff}'s Approach for Next Agent are on this chat's prompt queue, in "
-    "order: work through them first to last, calling prompt-queue.done with each prompt's id as you finish it; "
-    "prompt-queue.show lists them.\n\n"
+    "order: work through them first to last, calling item.done with each item's id as you finish it; "
+    "queue.show lists them.\n\n"
 )
 
 # The opening of a handoff's Prompt Queue section: the copy of the queue file it keeps, and how the next chat takes the
@@ -63,30 +65,28 @@ _HANDOFF_QUEUED_NOTE = (
 _HANDOFF_SECTION = (
     "## Prompt Queue\n\n"
     "This chat worked through its prompt queue with {robots} robots. The queue file as it was left is copied to "
-    "`{copy}`; the cards below hold all of it.\n\n"
+    "`{copy}`; the cards below show what it holds.\n\n"
     "To pick the queue up exactly where it was left:\n"
-    "1. Switch your chat's queue on with prompt-queue.switch_on.\n"
-    "2. Queue every card below in the order of its number, across all the parts: its whole text with prompt-queue.add, "
-    "its steps each in the state shown with prompt-queue.set_steps, its robot with prompt-queue.assign, "
-    "prompt-queue.wait_on_chat when it says waits on chat, and prompt-queue.done when it says done: yes. A line starting > goes on from the line above it.\n"
-    "3. Give each robot its theme with prompt-queue.set_theme, then check the queue with prompt-queue.show.\n"
-    "4. Start each robot as a sub-agent on its own cards, from its first card not done and the step it stands at: a "
+    "1. Build the whole queue again in one call: queue.load_from_file with path set to `{copy}`. It brings back every "
+    "card, its robot, its steps in their states and each robot's theme.\n"
+    "2. Switch your chat's queue on with queue.switch_on, then check it with queue.show.\n"
+    "3. Start each robot as a sub-agent on its own cards, from its first card not done and the step it stands at: a "
     "background Agent call whose description opens with the robot's name, with its prompt opening \"Card [<card id>]: \" "
     "to name that card, since the chat bar ties a sub-agent to its robot by that prefix and shows a robot started any "
     "other way nowhere. Never send to an agent id of this chat: its agents ended with it. The main chat works the cards "
-    "given to no robot. Mark each step and card done on the queue as it finishes.\n\n"
+    "given to no robot. Mark each step done with item-step.done and each card with item.done as it finishes.\n\n"
 )
 # What a chat is told as the cards another chat's queue sends it arrive: file each on its own queue, under its robot.
 _SENT_CARDS_NOTE = (
     "**Cards sent from the prompt queue of chat {chat}.** File each card below on this chat's prompt queue, in order, "
-    "and do none of their work now: queue its text with prompt-queue.add, give it its steps with prompt-queue.set_steps, "
-    "each in the state shown, mark it waiting with prompt-queue.wait_on_chat when it says waits on chat, and mark it done "
-    "with prompt-queue.done when it says done: yes. A card that names a robot "
-    "goes to that robot with prompt-queue.assign, and the robot keeps its theme with prompt-queue.set_theme; when this "
-    "chat works with no robots, it stays on the main chat's queue. A card that names no robot stays on the main chat's "
-    "queue, given to no robot. A line starting > goes on from the line above it: it belongs to that card's text, or that "
-    "step's, never to a card of its own. Then call prompt-queue.show and check each card stands once, where you "
-    "meant.\n\n{cards}"
+    "and do none of their work now. Create each robot the cards name with all its cards in one bot.new call, with the "
+    "robot's theme and each card's text and steps; queue each card that names no robot with queue.new_item, text and "
+    "steps in one call; when this chat works with no robots, a card that names one stays on the main chat's queue, "
+    "queued with queue.new_item. Each call answers the ids of the items it made: mark a card done with item.done when "
+    "it says done: yes, each step shown done with item-step.done, and a card waiting with item.wait_on_chat when it "
+    "says waits on chat. A line starting > goes on from the line above it: it belongs to that card's text, or that "
+    "step's, never to a card of its own. Then call queue.show and check each card stands once, where you meant.\n\n"
+    "{cards}"
 )
 # How far a card's own fields (its robot, whether it is done, its steps, its files) stand in from its number in a
 # message that sends it to another chat.
@@ -169,18 +169,31 @@ class SentMessage:
 
 
 class PromptStep(TypedDict):
-    """One thing the agent plans to do for a queued prompt, as the queue's file and set_steps hold it: its text and
-    where it stands. A step has no behaviour of its own: its prompt's *PromptSteps* change it."""
+    """One step of an item, as the queue's file and set_steps hold it: its text and where it stands. A step has no
+    behaviour of its own: its item's *ItemSteps* change it, and *ItemStep* is the tool that names one."""
 
     text: str
     state: StepState
 
 
+class NewItem(TypedDict, total=False):
+    """An item a call creates whole: its text, and the steps planned for it, in order, each not started."""
+
+    text: str
+    steps: list[str]
+
+
+def _ok(**created: object) -> dict:
+    """What a call that changes or creates something answers: only that it worked, with the id of each thing it created.
+    The whole queue is queue.show's answer alone, so a chat's context is not filled with it after every change."""
+    return {"ok": True, **created}
+
+
 class StepNotPlanned(LookupError):
-    """A call named a step of a queued prompt that the prompt's steps do not reach."""
+    """A call named a step of an item that the item's steps do not reach."""
 
     def __init__(self, prompt: str, step: int, planned: int) -> None:
-        super().__init__(f"prompt {prompt!r} has {planned} steps, so it has no step {step}")
+        super().__init__(f"item {prompt!r} has {planned} steps, so it has no step {step}")
         self.prompt = prompt
         self.step = step
         self.planned = planned
@@ -194,10 +207,44 @@ class StepStateUnknown(ValueError):
         self.state = state
 
 
-class PromptSteps:
-    """*PromptSteps* are the steps the agent planned for one queued prompt, in order, and their pointer: the first step
-    not done, which the agent works next. Each change moves a step or its state; steps are numbered from 1, as a person
-    counts them."""
+class ItemTextEmpty(ValueError):
+    """A call asked for a new item whose text is only spaces, or only a board viewer's state: there is no work to queue."""
+
+    def __init__(self, chat: str) -> None:
+        super().__init__(f"the new item for the queue of chat {chat} has no text: give it the words of its work")
+        self.chat = chat
+
+
+class SavedQueueNotFound(FileNotFoundError):
+    """A call asked to load a queue from a file that is not there."""
+
+    def __init__(self, path: Path) -> None:
+        super().__init__(f"no saved queue file is at {path}: name a file queue.save_to_file, queue.flush or a handoff wrote, or a queue archive copy")
+        self.path = path
+
+
+class PastedFile:
+    """An image or document pasted in a queued draft: its file name, its media type, and its bytes in base64."""
+
+    def __init__(self, filename: str, media_type: str, data: str) -> None:
+        self._filename = filename
+        self._media_type = media_type
+        self._data = data
+
+    def saved_as(self, folder: Path, name: str) -> Path:
+        """The file in folder these bytes are saved as, called name with the extension of the pasted file's name,
+        else of its media type."""
+        extension = Path(self._filename).suffix or mimetypes.guess_extension(self._media_type) or ""
+        saved = folder / f"{name}{extension}"
+        saved.parent.mkdir(parents=True, exist_ok=True)
+        saved.write_bytes(base64.b64decode(self._data))
+        return saved
+
+
+class ItemSteps:
+    """*ItemSteps* are the steps planned for one item, in order, and their pointer: the first step not done, which the
+    agent works next. Each change moves a step or its state; steps are numbered from 1, as a person counts them, and a
+    step number of 0 names the step the pointer stands on."""
 
     def __init__(self, prompt: str, steps: list[PromptStep]) -> None:
         self._prompt = prompt
@@ -217,6 +264,12 @@ class PromptSteps:
         """Mark step number done."""
         self._step(number)["state"] = "done"
 
+    def edit(self, number: int, text: str) -> None:
+        """Change the text of step number to the person's words of text; text with no words changes nothing."""
+        words = persons_words(text)
+        if words:
+            self._step(number)["text"] = words
+
     def move(self, step: int, place: int) -> None:
         """Move step number step to place place among the steps, both counted from 1; a place past either end moves
         nothing."""
@@ -230,28 +283,29 @@ class PromptSteps:
         """Take step number step off."""
         self._steps.remove(self._step(step))
 
-    def back(self) -> None:
-        """The pointer moves up: the done step above it is worked again, and every step after that is not started.
-        With no step done, nothing changes."""
-        above = self.pointer - 1
+    def back(self, number: int = 0) -> None:
+        """Step number is worked again, and every step after it is not started; with no number, the done step above the
+        pointer. With no step done above the pointer, nothing changes."""
+        above = number - 1 if number else self.pointer - 1
         if above < 0:
             return
+        self._step(above + 1)
         for place, step in enumerate(self._steps):
             if place >= above:
                 step["state"] = "in_progress" if place == above else "pending"
 
-    def on(self) -> None:
-        """The pointer moves down: its step is done, and the step after it is the one worked. With every step done,
-        nothing changes."""
-        pointed = self.pointer
+    def on(self, number: int = 0) -> None:
+        """Step number is done, and the step after it is the one worked; with no number, the step the pointer stands
+        on. With every step done, nothing changes."""
+        pointed = number - 1 if number else self.pointer
         if pointed >= len(self._steps):
             return
-        self._steps[pointed]["state"] = "done"
+        self._step(pointed + 1)["state"] = "done"
         if pointed + 1 < len(self._steps):
             self._steps[pointed + 1]["state"] = "in_progress"
 
     def restarted(self) -> None:
-        """Every step not started, as when its prompt opens again."""
+        """Every step not started, as when its item opens again."""
         for step in self._steps:
             step["state"] = "pending"
 
@@ -282,19 +336,23 @@ class PromptSteps:
         return self._steps[number - 1]
 
 
+@noCatalog
 @identity("id")
-class QueuedPrompt:
-    """*QueuedPrompt* is one prompt on a chat's queue: its own id, which stays when the prompt moves or is edited, its
-    text, the steps the agent planned for it, the files queued with it, the robot it is given to in sub-agent mode, and
-    whether its work is done; a finished prompt stays on the queue, drawn dim, until the queue is cleared. It changes
-    itself, and ``record`` is what the queue's file keeps of it, in the keys every lane's server reads."""
+@agent_toolset
+class Item:
+    """*Item* is one piece of work on a chat's queue, drawn as a card: its own id, which stays when it moves or is
+    edited, its text, the steps planned for it, the files queued with it, the bot it is given to in sub-agent mode, and
+    whether its work is done; a finished item stays on the queue, drawn dim, until the queue is cleared. Each of its
+    tools changes it on its queue, holding the queue's file from its read to its write, and answers only that it worked;
+    ``record`` is what the queue's file keeps of it, in the keys every lane's server reads."""
 
-    def __init__(self, record: dict) -> None:
+    def __init__(self, record: dict, queue: Queue | None = None) -> None:
+        self._queue = queue
         self._id: str = record["id"]
         self._text: str = record["text"]
         # Whether the file named each optional field, so record writes back exactly the keys it read.
         self._has_steps = "steps" in record
-        self.steps = PromptSteps(self._id, list(record.get("steps", [])))
+        self.steps = ItemSteps(self._id, list(record.get("steps", [])))
         self._attachments: list[str] | None = list(record["attachments"]) if "attachments" in record else None
         self._is_done: bool | None = record.get("is_done") if "is_done" in record else None
         self._robot: str = record.get("robot", "")
@@ -302,9 +360,19 @@ class QueuedPrompt:
         self._deleted_attachments: list[str] = list(record.get("deleted_attachments", []))
 
     @classmethod
-    def new(cls, text: str) -> QueuedPrompt:
-        """A new prompt of text, with an id of its own."""
-        return cls({"id": uuid.uuid4().hex[:_PROMPT_ID_LENGTH], "text": persons_words(text)})
+    def new(cls, text: str, steps: list[str] | None = None, robot: str = "") -> Item:
+        """A new item of text, with an id of its own, its steps each not started, given to robot."""
+        made = cls({"id": uuid.uuid4().hex[:_PROMPT_ID_LENGTH], "text": persons_words(text)})
+        if steps:
+            made._plan([{"text": step, "state": "pending"} for step in steps])
+        made._assign(robot)
+        return made
+
+    @classmethod
+    @tool_subject
+    def load(cls, chat: str, item: str, *, call: ToolCall) -> Item:
+        """The item whose id is item on the queue of chat, as *Queue.load* finds that queue."""
+        return Queue.load(chat, call=call).item(item)
 
     @property
     @data_field
@@ -342,68 +410,158 @@ class QueuedPrompt:
     @property
     @data_field
     def robot(self) -> str:
-        """The robot it is given to in sub-agent mode; empty for none."""
+        """The bot it is given to in sub-agent mode; empty for none."""
         return self._robot
 
     @property
     @data_field
     def waits_on_chat(self) -> str:
         """The id of the other chat whose work it waits on, such as fixes that must reach stable first; empty for none.
-        A card waiting on the person is one asking a decision, whose text starts with [decision required]."""
+        An item waiting on the person is one asking a decision, whose text starts with [decision required]."""
         return self._waits_on_chat
 
     @property
     @data_field
     def is_waiting(self) -> bool:
-        """Whether it waits to be done: not done, asking no decision of the person, which a prompt whose text starts
-        with [decision required] does, and waiting on no other chat. The queue's pointer stands on the first prompt
-        that waits, and a robot's stopped sub-agent is checked on only for a card that waits to be done."""
+        """Whether it waits to be done: not done, asking no decision of the person, which an item whose text starts
+        with [decision required] does, and waiting on no other chat. The queue's pointer stands on the first item that
+        waits, and a bot's stopped sub-agent is checked on only for an item that waits to be done."""
         return not self.is_done and not self._text.startswith(DECISION_MARK) and not self._waits_on_chat
 
-    def edit(self, text: str) -> None:
-        """Change its text to text; text that is only spaces changes nothing."""
+    def step(self, number: int = 0) -> ItemStep:
+        """Its step number, counted from 1; with no number, the step its pointer stands on."""
+        return ItemStep(self._held_queue, self._id, number)
+
+    @mcp
+    @agent_tool
+    def edit(self, text: str) -> dict:
+        """Change the text of this item, keeping its place. Text that is only spaces changes nothing. Answers only that it worked."""
+        return self._held_queue.change(self._id, lambda found: found._edit(text))
+
+    @mcp
+    @agent_tool
+    def done(self) -> dict:
+        """Mark this item done once its work is done: it stays in its place, drawn dim, so the person sees it finish, and the next item not done is the next to do. An agent working through the queue does each item in order, first to last, and calls this as it finishes each one. Answers only that it worked."""
+        return self._held_queue.change(self._id, Item._mark_done)
+
+    @mcp
+    @agent_tool
+    def reopen(self) -> dict:
+        """Open this done item again so it runs again: it is no longer done, and its steps are not started. Answers only that it worked."""
+        return self._held_queue.change(self._id, Item._reopen)
+
+    @mcp
+    @agent_tool
+    def move(self, to: int) -> dict:
+        """Move this item to place to, counted from 0 at the front of the queue as queue.show lists it: the older done items the answer leaves out keep their places. Answers only that it worked."""
+        return self._held_queue.move_item(self._id, to)
+
+    @mcp
+    @agent_tool
+    def remove(self) -> dict:
+        """Take this item off the queue, keeping a copy of it in the chat's queue archive; the files attached to it are deleted with it. Answers only that it worked."""
+        return self._held_queue.remove_item(self._id)
+
+    @mcp
+    @agent_tool
+    def assign(self, bot: str) -> dict:
+        """Give this item to the bot named bot, the sub-agent that works it in sub-agent mode: the queue keeps it, so each bot's items come back after a reload. An empty bot takes the item off its bot. A bot already on the queue is matched with no regard to case or outer spaces and keeps the spelling the queue first held, so bOLT and Bolt are one bot. Answers only that it worked."""
+        named = self._held_queue.bot(bot).name
+        return self._held_queue.change(self._id, lambda found: found._assign(named))
+
+    @mcp
+    @agent_tool
+    def wait_on_person(self) -> dict:
+        """Mark this item waiting on the person's answer, such as their yes: its text starts with [decision required], so the queue's pointer passes over it and a bot whose sub-agent stopped on it is not checked on, until stop_waiting clears the wait. It waits on no other chat. Answers only that it worked."""
+        return self._held_queue.change(self._id, Item._wait_on_person)
+
+    @mcp
+    @agent_tool
+    def wait_on_chat(self, on_chat: str) -> dict:
+        """Mark this item waiting on the work of the chat whose id is on_chat, one picked from chats.list, such as fixes that must reach stable first: the queue's pointer passes over it and a bot whose sub-agent stopped on it is not checked on, until stop_waiting clears the wait. It no longer waits on the person. A chat the chats folder keeps no folder for is refused. Answers only that it worked."""
+        if not _chat_folder(on_chat).is_dir():
+            raise ChatNotKnown(on_chat, CHATS_FOLDER.path)
+        return self._held_queue.change(self._id, lambda found: found._wait_on_chat(on_chat))
+
+    @mcp
+    @agent_tool
+    def stop_waiting(self) -> dict:
+        """Clear the wait of this item, on the person or on another chat: it waits to be done again, so the queue's pointer stands on it in its turn and a bot that stops with it not done is checked on again. Answers only that it worked."""
+        return self._held_queue.change(self._id, Item._stop_waiting)
+
+    @mcp
+    @agent_tool
+    def add_interruption(self, text: str) -> dict:
+        """File a message the person sent under this item, the goal it belongs to: it becomes the item's last step, not started, its text starting [interruption], and a done item opens again, since it has work again. Move it to an item of its own with queue.new_item when it is separate work. A message that is only spaces files nothing and opens nothing. Answers only that it worked."""
+        return self._held_queue.change(self._id, lambda found: found._interrupt(text))
+
+    @mcp
+    @agent_tool
+    def split(self) -> dict:
+        """Split this item when it has gathered the person's interruptions: each [interruption] step not done yet becomes an item of its own, in order, right after it and given its bot, and comes off its steps. It keeps its own steps and the interruptions already done. An item with no interruption still to do changes nothing. Answers only that it worked."""
+        return self._held_queue.split_item(self._id)
+
+    @mcp
+    @agent_tool
+    def attach(self, filename: str, media_type: str, data: str) -> dict:
+        """Keep an image or document pasted in a queued draft beside this item: data is its bytes in base64, saved as a file in this chat's folder whose path the item lists under attachments, for the agent to open when it takes the item. Answers only that it worked."""
+        return self._held_queue.attach_to_item(self._id, PastedFile(filename, media_type, data))
+
+    @mcp
+    @agent_tool
+    def set_steps(self, steps: list[PromptStep]) -> dict:
+        """Give this item the steps planned for it, in order, each its text and its state: pending, in_progress, or done. Plan an item as its major steps, five at most: a goal that needs more is several items, one for each major part. They replace any steps it had, so the agent's task list for the item is copied whole each time it changes. A step whose text is only spaces is left out, and a state that is none of the three is refused. Answers only that it worked."""
+        unknown = next((step["state"] for step in steps if step["state"] not in STEP_STATES), None)
+        if unknown is not None:
+            raise StepStateUnknown(unknown)
+        return self._held_queue.change(self._id, lambda found: found._plan(steps))
+
+    @property
+    def _held_queue(self) -> Queue:
+        """The queue this item stands on; an item made outside a queue, such as one being created, has none to change."""
+        if self._queue is None:
+            raise PromptNotQueued(self._id, "", [])
+        return self._queue
+
+    def _edit(self, text: str) -> None:
         if text.strip():
             self._text = text.strip()
 
-    def mark_done(self) -> None:
+    def _mark_done(self) -> None:
         self._is_done = True
 
-    def reopen(self) -> None:
-        """Not done, and each of its steps not started, so it runs again."""
+    def _reopen(self) -> None:
         self._is_done = False
         self.steps.restarted()
 
-    def wait_on_person(self) -> None:
-        """Wait on the person's answer: its text starts with [decision required], once, and it waits on no chat."""
+    def _wait_on_person(self) -> None:
         self._waits_on_chat = ""
         if not self._text.startswith(DECISION_MARK):
             self._text = f"{DECISION_MARK} {self._text}"
 
-    def wait_on_chat(self, chat: str) -> None:
-        """Wait on the work of the chat whose id is chat, and no longer on the person."""
-        self.stop_waiting()
+    def _wait_on_chat(self, chat: str) -> None:
+        self._stop_waiting()
         self._waits_on_chat = chat
 
-    def stop_waiting(self) -> None:
-        """Wait on nobody: the [decision required] mark comes off its text and the chat it waited on is forgotten, so it
-        waits to be done again."""
+    def _stop_waiting(self) -> None:
         self._waits_on_chat = ""
         if self._text.startswith(DECISION_MARK):
             self._text = self._text[len(DECISION_MARK):].strip()
 
-    def assign(self, robot: str) -> None:
-        """Give it to robot; an empty robot takes it off its robot."""
+    def _assign(self, robot: str) -> None:
         self._robot = robot.strip()
 
-    def plan(self, steps: list[PromptStep]) -> None:
-        """Give it steps, in place of any it had."""
+    def _plan(self, steps: list[PromptStep]) -> None:
         self.steps.plan(steps)
         self._has_steps = True
 
-    def interrupt(self, text: str) -> None:
-        """File a message the person sent under it: its last step, not started, marked as an interruption; a done
-        prompt opens again, since it has work again. Only the person's words are filed, so a message that is only spaces,
-        or only a board viewer's state, files nothing."""
+    def _change_steps(self, change: Callable[[ItemSteps], None]) -> None:
+        change(self.steps)
+        self._has_steps = True
+
+    def _interrupt(self, text: str) -> None:
+        """Only the person's words are filed, so a message that is only spaces, or only a board viewer's state, files
+        nothing and opens nothing."""
         words = persons_words(text)
         if not words:
             return
@@ -411,20 +569,16 @@ class QueuedPrompt:
         self._has_steps = True
         self._is_done = False
 
-    def split_off(self) -> list[QueuedPrompt]:
-        """Each interruption filed under it and not done yet, taken off its steps as a card of its own, given its robot."""
-        split = [QueuedPrompt.new(text) for text in self.steps.take_off_interruptions()]
-        for card in split:
-            card.assign(self._robot)
-        return split
-
-    def attach(self, file: Path) -> None:
-        """List file among the files queued with it."""
+    def _attach(self, file: Path) -> None:
         self._attachments = [*(self._attachments or []), str(file)]
+
+    def split_off(self) -> list[Item]:
+        """Each interruption filed under it and not done yet, taken off its steps as an item of its own, given its bot."""
+        return [Item.new(text, robot=self._robot) for text in self.steps.take_off_interruptions()]
 
     def delete_attachments(self, folder: Path) -> None:
         """Delete the files queued with it that folder, the chat's attachments folder, holds, as it leaves the queue:
-        nothing reads them once the card is gone, so they would only grow the chat's folder. It then names them as
+        nothing reads them once the item is gone, so they would only grow the chat's folder. It then names them as
         deleted, no longer as attached. A file listed outside folder is not the queue's to delete, so it stays listed."""
         held = folder.resolve()
         deleted = [file for file in self.attachments if Path(file).resolve().parent == held]
@@ -434,8 +588,8 @@ class QueuedPrompt:
         self._attachments = [file for file in self.attachments if file not in deleted] or None
 
     def handed_over(self, place: int, theme: str) -> str:
-        """How it reads as card number place in a message that sends it to another chat: its text, then its robot with
-        the robot's theme, whether it is done, its steps each in its state, and the files queued with it, which stay
+        """How it reads as card number place in a message that sends it to another chat: its text, then its bot with
+        the bot's theme, whether it is done, its steps each in its state, and the files queued with it, which stay
         where they are for the other chat to read."""
         lines = [_carried_on(f"{place}. {self._text}", _CARD_FIELD)]
         if self._robot:
@@ -467,8 +621,8 @@ class QueuedPrompt:
     @property
     def record(self) -> dict:
         """What the queue's file keeps of it: id and text, and steps, attachments, is_done, robot and waits_on_chat only
-        when it has them, the keys the stable and dev lanes' servers both read; and, once it has left the queue, the files deleted
-        with it, which only its copy in the queue archive keeps."""
+        when it has them, the keys the stable and dev lanes' servers both read; and, once it has left the queue, the
+        files deleted with it, which only its copy in the queue archive keeps."""
         kept: dict = {"id": self._id, "text": self._text}
         if self._has_steps:
             kept["steps"] = self.steps.listed
@@ -485,13 +639,121 @@ class QueuedPrompt:
         return kept
 
 
+@noCatalog
+@agent_toolset
+class ItemStep:
+    """*ItemStep* is one step of an item on a chat's queue, named by its number counted from 1, or, with no number, the
+    step the item's pointer stands on. Each of its tools changes the step on its queue and answers only that it worked."""
+
+    def __init__(self, queue: Queue, item: str, number: int) -> None:
+        self._queue = queue
+        self._item = item
+        self._number = number
+
+    @classmethod
+    @tool_subject
+    def load(cls, chat: str, item: str, step: int, *, call: ToolCall) -> ItemStep:
+        """Step number step of the item whose id is item on the queue of chat; with step 0, the step its pointer stands on."""
+        return Queue.load(chat, call=call).item(item).step(step)
+
+    @mcp
+    @agent_tool
+    def done(self) -> dict:
+        """Mark this step done. Its item stays on the queue until it is marked done with item.done, even once every step is done. Answers only that it worked."""
+        return self._changing(lambda steps: steps.done(self._number))
+
+    @mcp
+    @agent_tool
+    def edit(self, text: str) -> dict:
+        """Change this step's text to the person's words of text, keeping its place and its state; text that is only spaces changes nothing. Answers only that it worked."""
+        return self._changing(lambda steps: steps.edit(self._number, text))
+
+    @mcp
+    @agent_tool
+    def move(self, place: int) -> dict:
+        """Move this step to place place among its item's steps, counted from 1, as the step's up and down buttons do; a place past either end moves nothing. Answers only that it worked."""
+        return self._changing(lambda steps: steps.move(self._number, place))
+
+    @mcp
+    @agent_tool
+    def remove(self) -> dict:
+        """Take this step off its item. Answers only that it worked."""
+        return self._changing(lambda steps: steps.remove(self._number))
+
+    @mcp
+    @agent_tool
+    def back(self) -> dict:
+        """Work this step again, as the step pointer's ▲ does, and every step after it is not started; with step 0, the done step above the pointer. Answers only that it worked."""
+        return self._changing(lambda steps: steps.back(self._number))
+
+    @mcp
+    @agent_tool
+    def on(self) -> dict:
+        """Mark this step done and work the step after it, as the step pointer's ▼ does; with step 0, the step the pointer stands on. Answers only that it worked."""
+        return self._changing(lambda steps: steps.on(self._number))
+
+    def _changing(self, change: Callable[[ItemSteps], None]) -> dict:
+        return self._queue.change(self._item, lambda found: found._change_steps(change))
+
+
+@noCatalog
+@agent_toolset
+class Bot:
+    """*Bot* is a robot of a chat's queue in sub-agent mode: its name, as the queue first spelled it, its theme, and the
+    items given to it, in queue order. The queue's file keeps it as the robot on each of its items and its theme in the
+    queue's themes, so a bot is on the queue while an item names it or it has a theme."""
+
+    def __init__(self, queue: Queue, name: str) -> None:
+        self._queue = queue
+        self._name = name
+
+    @classmethod
+    @tool_subject
+    def load(cls, chat: str, bot: str, *, call: ToolCall) -> Bot:
+        """The bot named bot on the queue of chat, matched with no regard to case or outer spaces."""
+        return Queue.load(chat, call=call).bot(bot)
+
+    @classmethod
+    @mcp
+    @agent_tool
+    def new(cls, chat: str, name: str, theme: str = "", items: list[NewItem] | None = None, *, call: ToolCall) -> dict:
+        """Create the bot named name on the queue of chat, with its theme, its purpose or topic in one sentence, and its items, each {text, steps}, in one call: the items go to the bottom of the queue, in order, given to the bot, each with its steps not started. A bot already on the queue, matched with no regard to case or outer spaces, gets the items after its own and keeps its theme when theme is empty. A bot with no name is refused. Answers only that it worked, with the ids of the new items."""
+        return Queue.load(chat, call=call).new_bot(name, theme, items or [])
+
+    @property
+    def name(self) -> str:
+        return self._name
+
+    @property
+    def theme(self) -> str:
+        """Its theme; empty when nobody gave it one."""
+        return self._queue.themes.get(self._name, "")
+
+    @property
+    def items(self) -> list[Item]:
+        """The items given to it, in queue order."""
+        return [item for item in self._queue.prompts if item.robot.casefold() == self._name.casefold()]
+
+    @mcp
+    @agent_tool
+    def set_theme(self, theme: str) -> dict:
+        """Give this bot its theme: its purpose or topic as one sentence, which the queue band shows beside the bot while its items are closed. A theme given on several lines is kept as one line, a theme of only spaces takes the bot's theme off, and a bot with no name is refused. Answers only that it worked."""
+        return self._queue.set_theme(self._name, theme)
+
+    @mcp
+    @agent_tool
+    def remove(self) -> dict:
+        """Take this bot off the queue: its items go back to no bot, keeping their work, and its theme comes off. Answers only that it worked."""
+        return self._queue.remove_bot(self._name)
+
+
 @identity("id")
 class DonePromptBrief:
-    """A done prompt as the queue's answer brings it: its id, its text, that it is done, and its robot, so the pane draws
-    it dim in its place and its robot keeps its row. Its steps and files stay in the queue's file, where reopen and a
-    handoff read them, so the answer stays short however many prompts are done."""
+    """A done item as the queue's answer brings it: its id, its text, that it is done, and its bot, so the pane draws
+    it dim in its place and its bot keeps its row. Its steps and files stay in the queue's file, where reopen and a
+    handoff read them, so the answer stays short however many items are done."""
 
-    def __init__(self, prompt: QueuedPrompt) -> None:
+    def __init__(self, prompt: Item) -> None:
         self._prompt = prompt
 
     @property
@@ -512,7 +774,7 @@ class DonePromptBrief:
     @property
     @data_field
     def robot(self) -> str:
-        """The robot it was given to; empty for none."""
+        """The bot it was given to; empty for none."""
         return self._prompt.robot
 
 
@@ -526,7 +788,7 @@ class ChatIdNotAnId(ValueError):
 
 class ChatNotKnown(LookupError):
     """A call from one chat named another chat that no folder in the chats folder is kept for: a mistyped chat id, or a
-    chat that never connected. Queued there, the card would wait on a queue nobody reads while the caller is told it
+    chat that never connected. Queued there, the item would wait on a queue nobody reads while the caller is told it
     worked."""
 
     def __init__(self, chat: str, chats_folder: Path) -> None:
@@ -535,33 +797,33 @@ class ChatNotKnown(LookupError):
 
 
 class NoPromptsToSend(ValueError):
-    """A call asked to send a chat's cards to another chat and named none."""
+    """A call asked to send a chat's items to another chat and named none."""
 
     def __init__(self, chat: str) -> None:
-        super().__init__(f"no card was named to send from the queue of chat {chat}: select the cards to send")
+        super().__init__(f"no item was named to send from the queue of chat {chat}: select the items to send")
         self.chat = chat
 
 
 class PromptsSentToOwnChat(ValueError):
-    """A call asked to send a chat's cards to that chat itself, where they already are."""
+    """A call asked to send a chat's items to that chat itself, where they already are."""
 
     def __init__(self, chat: str) -> None:
-        super().__init__(f"the cards are already on the queue of chat {chat}: pick another chat to send them to")
+        super().__init__(f"the items are already on the queue of chat {chat}: pick another chat to send them to")
         self.chat = chat
 
 
 class RobotNotNamed(ValueError):
-    """A call gave a theme to a robot with no name, which no robot row shows and no card can be given to."""
+    """A call gave a theme or items to a bot with no name, which no bot row shows and no item can be given to."""
 
     def __init__(self, robot: str, theme: str) -> None:
-        super().__init__(f"{robot!r} names no robot, so the theme {theme!r} was not kept: name the robot to give its theme")
+        super().__init__(f"{robot!r} names no bot, so the theme {theme!r} was not kept: name the bot")
         self.robot = robot
         self.theme = theme
 
 
 class QueueFileUnreadable(JsonFileUnreadable):
     """A chat's queue file does not hold a prompt queue: it is damaged, cut off, empty, or holds something other than
-    cards that each have an id of their own and a text. Nothing is written over it, so what it holds stays for a person
+    items that each have an id of their own and a text. Nothing is written over it, so what it holds stays for a person
     to repair."""
 
     def message(self, path: Path, cause: Exception) -> str:
@@ -569,26 +831,44 @@ class QueueFileUnreadable(JsonFileUnreadable):
 
 
 class PromptNotQueued(LookupError):
-    """A call named a prompt the queue does not hold, such as one already sent or removed."""
+    """A call named an item the queue does not hold, such as one already sent or removed."""
 
     def __init__(self, prompt: str, chat: str, held: list[str], taken_off: str = "") -> None:
-        """The queue of chat, which holds the prompts held, was read: a call that names another chat reads another
-        queue. taken_off is when the chat's queue archive says the prompt was taken off it; empty when it never was."""
+        """The queue of chat, which holds the items held, was read: a call that names another chat reads another
+        queue. taken_off is when the chat's queue archive says the item was taken off it; empty when it never was."""
         told = f"no prompt {prompt!r} is on the queue of chat {chat}, which holds {', '.join(held) or 'nothing'}"
         super().__init__(f"{told}; {prompt} was taken off the queue at {taken_off}" if taken_off else told)
         self.prompt = prompt
+
+
+def _checked_cards(cards: object, refused: Callable[[str], QueueFileUnreadable]) -> list[dict]:
+    """cards, a queue file's prompts, once each is an item with a text and an id of its own; refused names the fault
+    otherwise, since a change made to such a file changes the wrong item or none."""
+    if not isinstance(cards, list):
+        raise refused(f"its prompts are {type(cards).__name__}, not a list of cards")
+    places: dict[str, int] = {}
+    for place, card in enumerate(cards, start=1):
+        if not isinstance(card, dict) or not isinstance(card.get("text"), str):
+            raise refused(f"card {place} has no text: {card!r}")
+        if not isinstance(card.get("id"), str) or not card["id"]:
+            raise refused(f"card {place} has no id: {card!r}")
+        if card["id"] in places:
+            raise refused(f"cards {places[card['id']]} and {place} share the id {card['id']!r}")
+        places[card["id"]] = place
+    return cards
 
 
 @noCatalog
 @identity("chat")
 @language_adapter(language="typescript")
 @agent_toolset
-class PromptQueue:
-    """The prompts one chat has queued, in the order they will be done. The chat's prompt-queue mod draws it and shows
-    it to the agent while it plays; the agent does the prompts in order and marks each one done; an agent in the chat
-    queues work on it the same way; switching the chat to a session queues that session's handoff steps on it. Several
-    processes change one chat's queue, the stable lane's cdd server and the dev lane's among them, so each change holds
-    the queue's file from its read to its write and no caller's change is lost."""
+class Queue:
+    """The items one chat has queued, in the order they will be done: its own items, given to no bot, and its bots, each
+    with the items given to it. The chat's prompt-queue mod draws it and shows it to the agent while it plays; the agent
+    does the items in order and marks each one done; an agent in the chat queues work on it the same way; switching the
+    chat to a session queues that session's handoff steps on it. Several processes change one chat's queue, the stable
+    lane's cdd server and the dev lane's among them, so each change holds the queue's file from its read to its write and
+    no caller's change is lost. Only show answers the whole queue; every other tool answers only that it worked."""
 
     def __init__(self, chat: str, file: Path, archive: Path | None = None) -> None:
         self._chat = chat
@@ -599,12 +879,12 @@ class PromptQueue:
 
     @classmethod
     @tool_subject
-    def load(cls, chat: str, *, call: ToolCall) -> PromptQueue:
+    def load(cls, chat: str, *, call: ToolCall) -> Queue:
         """The queue of chat; with chat empty, of the chat the call came from, so an agent queues work on its own
         chat's queue without knowing its id. Another chat must be one the chats folder keeps a folder for, else
-        *ChatNotKnown* is raised and nothing is written, so a mistyped chat id never makes a queue nobody reads. Prompts taken off it are archived in the folder of the session the call
-        works in: its work folder, in the ticket's worktree, beside the rest of that session's work; in no session,
-        beside the queue in the chat's folder."""
+        *ChatNotKnown* is raised and nothing is written, so a mistyped chat id never makes a queue nobody reads. Items
+        taken off it are archived in the folder of the session the call works in: its work folder, in the ticket's
+        worktree, beside the rest of that session's work; in no session, beside the queue in the chat's folder."""
         session = call.session
         archive = session.work_folder / ARCHIVE_FOLDER if session is not None and session.work_folder is not None else None
         named = chat.strip() or call.chat_id
@@ -614,7 +894,7 @@ class PromptQueue:
         return queue
 
     @classmethod
-    def of_chat(cls, chat: str, archive: Path | None = None) -> PromptQueue:
+    def of_chat(cls, chat: str, archive: Path | None = None) -> Queue:
         """The queue of the chat whose id is chat, kept in that chat's own folder, its archive in the folder archive
         when one is given. A chat id is never a path: an empty one, or one holding a folder separator, a drive or two
         dots, is refused, so no queue is written outside the chats folder."""
@@ -622,7 +902,7 @@ class PromptQueue:
 
     @property
     def is_kept(self) -> bool:
-        """Whether the chat's own folder is there, which its first check-in or its first queued card makes."""
+        """Whether the chat's own folder is there, which its first check-in or its first queued item makes."""
         return self._folder.is_dir()
 
     @property
@@ -632,148 +912,158 @@ class PromptQueue:
         return self._chat
 
     @property
-    def prompts(self) -> list[QueuedPrompt]:
-        """The prompts queued, first to be sent first. A file whose prompts are not cards that each have a text and an
-        id of their own is refused, since a change made to such a file changes the wrong card or none."""
-        cards = self._file.read().get("prompts", [])
-        if not isinstance(cards, list):
-            raise self._misshapen(f"its prompts are {type(cards).__name__}, not a list of cards")
-        places: dict[str, int] = {}
-        for place, card in enumerate(cards, start=1):
-            if not isinstance(card, dict) or not isinstance(card.get("text"), str):
-                raise self._misshapen(f"card {place} has no text: {card!r}")
-            if not isinstance(card.get("id"), str) or not card["id"]:
-                raise self._misshapen(f"card {place} has no id: {card!r}")
-            if card["id"] in places:
-                raise self._misshapen(f"cards {places[card['id']]} and {place} share the id {card['id']!r}")
-            places[card["id"]] = place
-        return [QueuedPrompt(card) for card in cards]
+    def prompts(self) -> list[Item]:
+        """Every item queued, first to be done first, its own and its bots' alike, as the queue's file lists them. A file
+        whose items are not cards that each have a text and an id of their own is refused."""
+        cards = _checked_cards(self._file.read().get("prompts", []), self._misshapen)
+        return [Item(card, self) for card in cards]
+
+    @property
+    def items(self) -> list[Item]:
+        """Its own items, given to no bot, in queue order: the items the main chat works when sub-agent mode is off."""
+        return [item for item in self.prompts if not item.robot]
+
+    @property
+    def bots(self) -> list[Bot]:
+        """Its bots, in the order their first item stands, then the bots that have only a theme."""
+        named = [*(item.robot for item in self.prompts if item.robot), *self.themes]
+        spelled = {name.casefold(): name for name in reversed(named)}
+        return [Bot(self, spelled[key]) for key in dict.fromkeys(name.casefold() for name in named)]
 
     @property
     @data_field(key="prompts")
-    def answered_prompts(self) -> list[QueuedPrompt | DonePromptBrief]:
-        """The prompts the queue's answer brings, in the queue's order: every prompt still open in full, and only the
-        latest done prompts, each in brief, so the answer stays short whatever history the queue holds."""
+    def answered_prompts(self) -> list[Item | DonePromptBrief]:
+        """The items the queue's answer brings, in the queue's order: every item still open in full, and only the latest
+        done items, each in brief, so the answer stays short whatever history the queue holds."""
         return self._answered(self.prompts)
 
     @property
     @data_field
     def done_left_out(self) -> int:
-        """How many done prompts the answer leaves out: the older ones, past the latest it brings."""
+        """How many done items the answer leaves out: the older ones, past the latest it brings."""
         return max(0, sum(prompt.is_done for prompt in self.prompts) - DONE_PROMPTS_ANSWERED)
 
     @property
     @data_field
     def is_on(self) -> bool:
         """Whether the person switched the queue on for this chat. A chat's queue is off until switched on, so its
-        messages, hand-outs and robots stay out of the way of a chat that does not use it; the queue's file keeps the
+        messages, hand-outs and bots stay out of the way of a chat that does not use it; the queue's file keeps the
         choice, so the chat finds it as it left it."""
         return self._file.read().get(_IS_ON, False) is True
 
     @property
     @data_field
     def themes(self) -> dict[str, str]:
-        """Each robot's theme, its purpose or topic in one sentence, by the robot's name as the queue spells it: the
-        band shows it beside a robot whose cards are closed. A robot nobody gave a theme has none."""
+        """Each bot's theme, its purpose or topic in one sentence, by the bot's name as the queue spells it: the band
+        shows it beside a bot whose items are closed. A bot nobody gave a theme has none."""
         return dict(self._file.read().get(_THEMES, {}))
 
     @property
     @data_field(reference=True)
-    def next(self) -> QueuedPrompt | None:
-        """The prompt to do next, where the queue's pointer stands: the first that waits, neither done nor asking a
-        decision of the person; none when no prompt waits."""
+    def next(self) -> Item | None:
+        """The item to do next, where the queue's pointer stands: the first that waits, neither done nor asking a
+        decision of the person; none when no item waits."""
         return next((prompt for prompt in self.prompts if prompt.is_waiting), None)
 
-    def prompt(self, prompt: str) -> QueuedPrompt:
-        """The queued prompt whose id is prompt, refused with PromptNotQueued when the queue holds none."""
-        return self._found(self.prompts, prompt)
+    def item(self, item: str) -> Item:
+        """The item whose id is item, refused with *PromptNotQueued* when the queue holds none."""
+        return self._found(self.prompts, item)
+
+    def bot(self, bot: str) -> Bot:
+        """The bot named bot, as the queue first spelled it, matched with no regard to case or outer spaces."""
+        return Bot(self, self._robot_as_spelled(bot))
 
     @mcp
     @agent_tool
-    def show(self) -> PromptQueue:
-        """Answer this chat's prompt queue: the prompts queued, first to be sent first, and the one to do next."""
+    def show(self) -> Queue:
+        """Answer this chat's whole prompt queue: every item, first to be done first, each with its bot and steps, the bots' themes, whether the queue is on, and the item to do next. The only call that answers the whole queue."""
         return self
 
     @mcp
     @agent_tool
-    def add(self, text: str, steps: list[str] | None = None) -> PromptQueue:
-        """Queue text at the bottom of this chat's prompt queue, to be sent after every prompt already on it, with steps, when given, as its planned steps, in order, each not started: plan a card's major steps as you queue it, five at most, so the queue shows its work from the start. A slash command queued runs as that command. Text that is only spaces queues nothing."""
+    def new_item(self, text: str, steps: list[str] | None = None) -> dict:
+        """Queue text as a new item at the bottom of this chat's prompt queue, to be done after every item already on it, with steps, when given, as its planned steps, in order, each not started: plan an item's major steps as you queue it, five at most, so the queue shows its work from the start. A slash command queued runs as that command. Text that is only spaces is refused. Answers only that it worked, with the new item's id. To queue items for a bot, create the bot with all its items in one bot.new call."""
+        made = Item.new(text, steps)
+        if not made.text:
+            raise ItemTextEmpty(self._chat)
         with self._file.held():
-            added = self._new_prompts([text])
-            for prompt in added:
-                if steps:
-                    prompt.plan([{"text": step, "state": "pending"} for step in steps])
-            return self._keep([*self.prompts, *added])
+            self._keep([*self.prompts, made])
+        return _ok(id=made.id)
 
-    @mcp
-    @agent_tool
-    def add_all(self, texts: list[str]) -> PromptQueue:
-        """Queue each of texts at the bottom of this chat's prompt queue, in order, one prompt each: a list of work for the chat to do next. Texts that are only spaces queue nothing."""
+    def new_bot(self, name: str, theme: str, items: list[NewItem]) -> dict:
+        """The bot named name, with its theme and its items, each with its steps, queued at the bottom in one change; a
+        bot already on the queue gets the items after its own and keeps its theme when theme is empty. Answers only
+        that it worked, with the ids of the new items."""
+        if not name.strip():
+            raise RobotNotNamed(name, theme)
         with self._file.held():
-            return self._keep([*self.prompts, *self._new_prompts(texts)])
+            named = self._robot_as_spelled(name)
+            made = [Item.new(item.get("text", ""), item.get("steps"), named) for item in items]
+            made = [item for item in made if item.text]
+            self._keep([*self.prompts, *made])
+            if " ".join(theme.split()):
+                self._keep_theme(named, theme)
+        return _ok(ids=[item.id for item in made])
 
     @mcp
     @agent_tool
-    def edit(self, prompt: str, text: str) -> PromptQueue:
-        """Change the text of the queued prompt whose id is prompt, keeping its place. Text that is only spaces changes nothing."""
-        return self._changing(prompt, lambda found: found.edit(text))
+    def save_to_file(self, path: str) -> dict:
+        """Save this chat's whole prompt queue, as its file holds it, to the file at path, whole path from the drive, in one call: every item with its bot, steps and states, the bots' themes and whether it is on. queue.load_from_file builds the queue again from it. Answers only that it worked."""
+        JsonFile(Path(path)).write(self._file.read())
+        return _ok()
 
     @mcp
     @agent_tool
-    def move(self, prompt: str, to: int) -> PromptQueue:
-        """Move the queued prompt whose id is prompt to place to, counted from 0 at the front of the queue as its answer
-        lists it: the older done prompts the answer leaves out keep their places."""
+    def load_from_file(self, path: str) -> dict:
+        """Build this chat's whole prompt queue in one call from the file at path, whole path from the drive: a file queue.save_to_file, queue.flush or a handoff wrote, or a queue archive copy of items taken off a queue. Its items, their bots, steps and states, and its bots' themes replace the queue's; whether the queue is on is kept unless the file says. A copy of the queue it replaces is kept in the chat's queue archive first. A file that is not there, or that holds no queue, is refused and nothing changes. Answers only that it worked."""
+        saved = JsonFile(Path(path), QueueFileUnreadable)
+        if not saved.exists():
+            raise SavedQueueNotFound(Path(path))
+        held = saved.read()
+        cards = _checked_cards(held.get("prompts", []), lambda fault: QueueFileUnreadable(Path(path), ValueError(fault)))
         with self._file.held():
-            held = self.prompts
-            moving = self._found(held, prompt)
-            rest = [item for item in held if item is not moving]
-            answered = [item.id for item in self._answered(rest)]
-            before = answered[to] if 0 <= to < len(answered) else ""
-            place = next((place for place, item in enumerate(rest) if item.id == before), len(rest)) if to > 0 else 0
-            rest.insert(place, moving)
-            return self._keep(rest)
+            self._copy_whole_file()
+            loaded = {"prompts": cards, _THEMES: dict(held.get(_THEMES, {}))}
+            on = {_IS_ON: held[_IS_ON]} if _IS_ON in held else {}
+            self._file.write({**self._file.read(), **loaded, **on})
+        return _ok()
 
     @mcp
     @agent_tool
-    def remove(self, prompt: str) -> PromptQueue:
-        """Take the queued prompt whose id is prompt off the queue, keeping a copy of it in the chat's queue archive; the files attached to it are deleted with it."""
-        with self._file.held():
-            held = self.prompts
-            removed = self._found(held, prompt)
-            self._take_off([removed])
-            return self._keep([item for item in held if item is not removed])
-
-    @mcp
-    @agent_tool
-    def switch_on(self) -> PromptQueue:
-        """Switch this chat's prompt queue on: its mod notes the queue beside each message the person sends, plays the queue and hands work to its robots. Answers the queue."""
+    def switch_on(self) -> dict:
+        """Switch this chat's prompt queue on: its mod notes the queue beside each message the person sends, plays the queue and hands work to its bots. Answers only that it worked."""
         return self._switched(True)
 
     @mcp
     @agent_tool
-    def switch_off(self) -> PromptQueue:
-        """Switch this chat's prompt queue off: its mod leaves the chat's messages alone and plays and hands out nothing, keeping every prompt queued until it is switched on again. Answers the queue."""
+    def switch_off(self) -> dict:
+        """Switch this chat's prompt queue off: its mod leaves the chat's messages alone and plays and hands out nothing, keeping every item queued until it is switched on again. Answers only that it worked."""
         return self._switched(False)
 
     @mcp
     @agent_tool
-    def clear(self) -> PromptQueue:
-        """Take the done prompts off the queue, keeping a copy of them in the chat's queue archive and deleting the files attached to them, and leave the work still to do. With no prompt done, nothing is done to clear: every prompt stays, so a second clear never takes off work a robot may be doing. Answers the queue as it then stands."""
+    def clear(self) -> dict:
+        """Take the done items off the queue, keeping a copy of them in the chat's queue archive and deleting the files attached to them, and leave the work still to do. With no item done, nothing is done to clear: every item stays, so a second clear never takes off work a bot may be doing. Answers only that it worked."""
         with self._file.held():
-            return self._take_off_done()
+            held = self.prompts
+            self._take_off([item for item in held if item.is_done])
+            self._keep([item for item in held if not item.is_done])
+        return _ok()
 
     @mcp
     @agent_tool
-    def flush(self) -> PromptQueue:
-        """Keep a copy of the whole queue file as it stands in the chat's queue archive, named prompt-queue and the time, such as prompt-queue-20261124T044511Z.json, then take the done prompts off as clear does, leaving the work still to do in order. With no prompt done, the copy is still kept and nothing is taken off. Answers the queue as it then stands."""
+    def flush(self) -> dict:
+        """Archive the whole queue and empty it in one call: a copy of the whole queue file as it stands is kept in the chat's queue archive, named prompt-queue and the time, such as prompt-queue-20261124T044511Z.json, which queue.load_from_file builds the queue again from; then every item comes off, with a copy of each in the archive and the files attached to it deleted, and every bot's theme with them. Whether the queue is on is kept. Answers only that it worked."""
         with self._file.held():
             self._copy_whole_file()
-            return self._take_off_done()
+            self._take_off(self.prompts)
+            self._file.write({**self._file.read(), "prompts": [], _THEMES: {}})
+        return _ok()
 
     @mcp
     @agent_tool
     def hand_off(self) -> str:
-        """Hand this chat's queue off with its session's handoff: keep a copy of the whole queue file as it stands in the queue archive of the session the call works in, taking no card off, and answer the handoff's Prompt Queue section. The section says how the next chat rebuilds the queue exactly as it was left with the queue's own tools, names the copy, then gives each robot a part of its own, with its theme and each of its cards: its place in the queue, its whole text, whether it is done, where it stands down to the step being worked, and each step in its state; cards given to no robot are the main chat's part. Paste the section into the handoff whole."""
+        """Hand this chat's queue off with its session's handoff: keep a copy of the whole queue file as it stands in the queue archive of the session the call works in, taking no item off, and answer the handoff's Prompt Queue section. The section names the copy, which the next chat builds the queue again from with queue.load_from_file in one call, then gives each bot a part of its own, with its theme and each of its items: its place in the queue, its whole text, whether it is done, where it stands down to the step being worked, and each step in its state; items given to no bot are the main chat's part. Paste the section into the handoff whole."""
         with self._file.held():
             copy = self._copy_whole_file()
             held = self.prompts
@@ -785,11 +1075,11 @@ class PromptQueue:
 
     @mcp
     @agent_tool
-    def send_to_chat(self, prompts: list[str], to_chat: str) -> PromptQueue:
-        """Send the queued prompts whose ids are prompts, done or not, to the chat whose id is to_chat, one picked from chats.list, as one message it submits: each card's text, robot and the robot's theme, whether it is done, its steps and their states, and its files, with word to file each card on its own prompt queue with prompt-queue.add, set_steps and assign, under the card's robot, or on the main chat's queue when it names none. The sent cards then leave this queue, a copy of them kept in the chat's queue archive; their files stay where they are, for the other chat to read. A card the queue does not hold, no card at all, this chat itself, or a chat not connected is refused, and nothing is sent or taken off. Answers the queue as it then stands."""
+    def send_to_chat(self, items: list[str], to_chat: str) -> dict:
+        """Send the items whose ids are items, done or not, to the chat whose id is to_chat, one picked from chats.list, as one message it submits: each item's text, bot and the bot's theme, whether it is done, its steps and their states, and its files, with word to file them on its own prompt queue, each bot with its items in one bot.new call. The sent items then leave this queue, a copy of them kept in the chat's queue archive; their files stay where they are, for the other chat to read. An item the queue does not hold, no item at all, this chat itself, or a chat not connected is refused, and nothing is sent or taken off. Answers only that it worked."""
         with self._file.held():
             held = self.prompts
-            sent = self._to_send(held, prompts, to_chat)
+            sent = self._to_send(held, items, to_chat)
             message = self._sent_cards_message(sent)
             archived = self._archive(sent)
             self._keep([item for item in held if item not in sent])
@@ -798,121 +1088,7 @@ class PromptQueue:
             except (ChatNotConnectedError, OSError):
                 self._undo_send(held, archived)
                 raise
-            return self
-
-    @mcp
-    @agent_tool
-    def done(self, prompt: str) -> PromptQueue:
-        """Mark the prompt whose id is prompt done once its work is done: it stays in its place, drawn dim, so the person sees it finish, and the next prompt not done is the next to do. An agent working through the queue does each prompt in order, first to last, and calls this as it finishes each one."""
-        return self._changing(prompt, QueuedPrompt.mark_done)
-
-    @mcp
-    @agent_tool
-    def reopen(self, prompt: str) -> PromptQueue:
-        """Open the done prompt whose id is prompt again so it runs again: it is no longer done, and its steps are not started. The person moves the queue's pointer back onto it to rerun its work."""
-        return self._changing(prompt, QueuedPrompt.reopen)
-
-    @mcp
-    @agent_tool
-    def assign(self, prompt: str, robot: str) -> PromptQueue:
-        """Give the queued prompt whose id is prompt to the robot named robot, the sub-agent that works it in sub-agent mode: the queue keeps it, so each robot's queue comes back after a reload. An empty robot takes the prompt off its robot. A robot already on the queue is matched with no regard to case or outer spaces and keeps the spelling the queue first held, so bOLT and Bolt are one robot."""
-        return self._changing(prompt, lambda found: found.assign(self._robot_as_spelled(robot)))
-
-    @mcp
-    @agent_tool
-    def wait_on_person(self, prompt: str) -> PromptQueue:
-        """Mark the queued prompt whose id is prompt waiting on the person's answer, such as their yes: its text starts with [decision required], so the queue's pointer passes over it and a robot whose sub-agent stopped on it is not checked on, until stop_waiting clears the wait. It waits on no other chat."""
-        return self._changing(prompt, QueuedPrompt.wait_on_person)
-
-    @mcp
-    @agent_tool
-    def wait_on_chat(self, prompt: str, on_chat: str) -> PromptQueue:
-        """Mark the queued prompt whose id is prompt waiting on the work of the chat whose id is on_chat, one picked from chats.list, such as fixes that must reach stable first: the queue's pointer passes over it and a robot whose sub-agent stopped on it is not checked on, until stop_waiting clears the wait. It no longer waits on the person. A chat the chats folder keeps no folder for is refused."""
-        if not _chat_folder(on_chat).is_dir():
-            raise ChatNotKnown(on_chat, CHATS_FOLDER.path)
-        return self._changing(prompt, lambda found: found.wait_on_chat(on_chat))
-
-    @mcp
-    @agent_tool
-    def stop_waiting(self, prompt: str) -> PromptQueue:
-        """Clear the wait of the queued prompt whose id is prompt, on the person or on another chat: it waits to be done again, so the queue's pointer stands on it in its turn and a robot that stops with it not done is checked on again."""
-        return self._changing(prompt, QueuedPrompt.stop_waiting)
-
-    @mcp
-    @agent_tool
-    def set_theme(self, robot: str, theme: str) -> PromptQueue:
-        """Give the robot named robot its theme: its purpose or topic as one sentence, which the queue band shows beside the robot while its cards are closed. The lead gives it when it gives the robot its first card. A robot already on the queue is matched with no regard to case or outer spaces and keeps the spelling the queue first held; a theme given on several lines is kept as one line, a theme of only spaces takes the robot's theme off, and a robot with no name is refused."""
-        if not robot.strip():
-            raise RobotNotNamed(robot, theme)
-        sentence = " ".join(theme.split())
-        with self._file.held():
-            named = self._robot_as_spelled(robot)
-            themes = {held: said for held, said in self.themes.items() if held.casefold() != named.casefold()}
-            if sentence:
-                themes[named] = sentence
-            self._file.write({**self._file.read(), _THEMES: themes})
-            return self
-
-    @mcp
-    @agent_tool
-    def set_steps(self, prompt: str, steps: list[PromptStep]) -> PromptQueue:
-        """Give the queued prompt whose id is prompt the steps planned for it, in order, each its text and its state: pending, in_progress, or done. Plan a card as its major steps, five at most: a goal that needs more is several cards, one for each major part, so the queue shows where the work stands at a glance. They replace any steps it had, so the agent's task list for the prompt is copied whole each time it changes. A step whose text is only spaces is left out, and a state that is none of the three is refused."""
-        unknown = next((step["state"] for step in steps if step["state"] not in STEP_STATES), None)
-        if unknown is not None:
-            raise StepStateUnknown(unknown)
-        return self._changing(prompt, lambda found: found.plan(steps))
-
-    @mcp
-    @agent_tool
-    def add_interruption(self, prompt: str, text: str) -> PromptQueue:
-        """File a message the person sent under the goal whose id is prompt: it becomes that goal's last step, not started, its text starting [interruption], and a done goal opens again, since it has work again. The agent moves it to a card of its own with add when it is separate work. A message that is only spaces files nothing and opens nothing."""
-        return self._changing(prompt, lambda found: found.interrupt(text))
-
-    @mcp
-    @agent_tool
-    def split(self, prompt: str) -> PromptQueue:
-        """Split the goal whose id is prompt when it has gathered the person's interruptions: each [interruption] step not done yet becomes a card of its own, in order, right after the goal and given the goal's robot, and comes off the goal's steps. The goal keeps its own steps and the interruptions already done. A goal with no interruption still to do changes nothing."""
-        with self._file.held():
-            held = self.prompts
-            goal = self._found(held, prompt)
-            place = held.index(goal) + 1
-            return self._keep([*held[:place], *goal.split_off(), *held[place:]])
-
-    @mcp
-    @agent_tool
-    def step_done(self, prompt: str, step: int) -> PromptQueue:
-        """Mark step number step, counted from 1, of the queued prompt whose id is prompt done. The prompt stays on the queue until it is marked done with done, even once every step is done."""
-        return self._changing(prompt, lambda found: found.steps.done(step))
-
-    @mcp
-    @agent_tool
-    def move_step(self, prompt: str, step: int, place: int) -> PromptQueue:
-        """Move step number step of the queued prompt whose id is prompt to place place among its steps, both counted from 1, as the step's up and down buttons do; a place past either end moves nothing."""
-        return self._changing(prompt, lambda found: found.steps.move(step, place))
-
-    @mcp
-    @agent_tool
-    def remove_step(self, prompt: str, step: int) -> PromptQueue:
-        """Take step number step, counted from 1, off the queued prompt whose id is prompt."""
-        return self._changing(prompt, lambda found: found.steps.remove(step))
-
-    @mcp
-    @agent_tool
-    def step_back(self, prompt: str) -> PromptQueue:
-        """Move the step pointer of the queued prompt whose id is prompt up, as its ▲ does: the done step above the pointer is worked again, and every step after it is not started."""
-        return self._changing(prompt, lambda found: found.steps.back())
-
-    @mcp
-    @agent_tool
-    def step_on(self, prompt: str) -> PromptQueue:
-        """Move the step pointer of the queued prompt whose id is prompt down, as its ▼ does: the step it points at is done, and the step after it is the one worked."""
-        return self._changing(prompt, lambda found: found.steps.on())
-
-    @mcp
-    @agent_tool
-    def attach(self, prompt: str, filename: str, media_type: str, data: str) -> PromptQueue:
-        """Keep an image or document pasted in a queued draft beside the queued prompt whose id is prompt: data is its bytes in base64, saved as a file in this chat's folder whose path the prompt lists under attachments, for the agent to open when it takes the prompt."""
-        return self._changing(prompt, lambda found: found.attach(self._saved_attachment(prompt, len(found.attachments) + 1, filename, media_type, data)))
+        return _ok()
 
     @mcp
     @agent_tool
@@ -921,27 +1097,97 @@ class PromptQueue:
         return {"is_only_talk": SentMessage(message).is_only_talk}
 
     def queue_once(self, source: str, texts: list[str]) -> int:
-        """Queue texts, in order, one prompt each, once for source, such as the steps of a handoff called source: a
+        """Queue texts, in order, one item each, once for source, such as the steps of a handoff called source: a
         source already queued on this chat queues nothing again. Answers how many it queued."""
         with self._file.held():
             held = self._file.read()
             if source in held.get(_QUEUED_SOURCES, []):
                 return 0
-            queued = [*self.prompts, *self._new_prompts(texts)]
+            made = [Item.new(text) for text in texts if persons_words(text)]
+            queued = [*self.prompts, *made]
             self._file.write({**held, "prompts": [prompt.record for prompt in queued], _QUEUED_SOURCES: [*held.get(_QUEUED_SOURCES, []), source]})
-            return len([text for text in texts if text.strip()])
+            return len(made)
 
-    def _changing(self, prompt: str, change: Callable[[QueuedPrompt], None]) -> PromptQueue:
-        """Make change to the queued prompt whose id is prompt and keep the queue, holding the queue's file from its
-        read to its write; a prompt the queue does not hold is refused, and nothing changes."""
+    def change(self, item: str, change: Callable[[Item], None]) -> dict:
+        """Make change to the item whose id is item and keep the queue, holding the queue's file from its read to its
+        write; an item the queue does not hold is refused, and nothing changes."""
         with self._file.held():
             held = self.prompts
-            change(self._found(held, prompt))
-            return self._keep(held)
+            change(self._found(held, item))
+            self._keep(held)
+        return _ok()
 
-    def _to_send(self, held: list[QueuedPrompt], prompts: list[str], to_chat: str) -> list[QueuedPrompt]:
-        """The prompts of held whose ids are prompts, in queue order, to send to to_chat: refused when none is named,
-        one is not held, or to_chat is this queue's own chat."""
+    def move_item(self, item: str, to: int) -> dict:
+        """Move the item whose id is item to place to, counted from 0 among the items show answers."""
+        with self._file.held():
+            held = self.prompts
+            moving = self._found(held, item)
+            rest = [other for other in held if other is not moving]
+            answered = [other.id for other in self._answered(rest)]
+            before = answered[to] if 0 <= to < len(answered) else ""
+            place = next((place for place, other in enumerate(rest) if other.id == before), len(rest)) if to > 0 else 0
+            rest.insert(place, moving)
+            self._keep(rest)
+        return _ok()
+
+    def remove_item(self, item: str) -> dict:
+        """Take the item whose id is item off the queue into its archive, deleting its files."""
+        with self._file.held():
+            held = self.prompts
+            removed = self._found(held, item)
+            self._take_off([removed])
+            self._keep([other for other in held if other is not removed])
+        return _ok()
+
+    def split_item(self, item: str) -> dict:
+        """Put each interruption the item whose id is item has not done on an item of its own, right after it."""
+        with self._file.held():
+            held = self.prompts
+            goal = self._found(held, item)
+            place = held.index(goal) + 1
+            self._keep([*held[:place], *goal.split_off(), *held[place:]])
+        return _ok()
+
+    def attach_to_item(self, item: str, pasted: PastedFile) -> dict:
+        """Save the pasted file beside the item whose id is item, named for the item and its place among the item's
+        attachments, and list the file on it."""
+        with self._file.held():
+            held = self.prompts
+            found = self._found(held, item)
+            found._attach(pasted.saved_as(self._attachments_folder, f"{item}-{len(found.attachments) + 1}"))
+            self._keep(held)
+        return _ok()
+
+    def set_theme(self, robot: str, theme: str) -> dict:
+        """Give the bot named robot its theme, kept as one line; a theme of only spaces takes it off."""
+        if not robot.strip():
+            raise RobotNotNamed(robot, theme)
+        with self._file.held():
+            self._keep_theme(self._robot_as_spelled(robot), theme)
+        return _ok()
+
+    def remove_bot(self, robot: str) -> dict:
+        """Give every item of the bot named robot back to no bot and take its theme off."""
+        with self._file.held():
+            held = self.prompts
+            for item in held:
+                if item.robot.casefold() == robot.casefold():
+                    item._assign("")
+            self._keep(held)
+            self._keep_theme(robot, "")
+        return _ok()
+
+    def _keep_theme(self, robot: str, theme: str) -> None:
+        """Keep theme as robot's one-line theme beside the other bots' themes. Its caller holds the queue's file."""
+        sentence = " ".join(theme.split())
+        themes = {held: said for held, said in self.themes.items() if held.casefold() != robot.casefold()}
+        if sentence:
+            themes[robot] = sentence
+        self._file.write({**self._file.read(), _THEMES: themes})
+
+    def _to_send(self, held: list[Item], prompts: list[str], to_chat: str) -> list[Item]:
+        """The items of held whose ids are prompts, in queue order, to send to to_chat: refused when none is named, one
+        is not held, or to_chat is this queue's own chat."""
         if not prompts:
             raise NoPromptsToSend(self._chat)
         if to_chat.strip() == self._chat:
@@ -949,34 +1195,30 @@ class PromptQueue:
         named = {self._found(held, prompt).id for prompt in prompts}
         return [item for item in held if item.id in named]
 
-    def _sent_cards_message(self, sent: list[QueuedPrompt]) -> str:
-        """The message that hands sent to another chat: word to file each card, then each card, numbered in order, each
-        with its robot's theme, the robot matched with no regard to case, since a queue kept before robots were matched
-        so may spell one robot two ways."""
+    def _sent_cards_message(self, sent: list[Item]) -> str:
+        """The message that hands sent to another chat: word to file each item, then each item, numbered in order, each
+        with its bot's theme, the bot matched with no regard to case, since a queue kept before bots were matched so may
+        spell one bot two ways."""
         themes = {robot.casefold(): theme for robot, theme in self.themes.items()}
         cards = "\n".join(card.handed_over(place, themes.get(card.robot.casefold(), "")) for place, card in enumerate(sent, start=1))
         return _SENT_CARDS_NOTE.format(chat=self._chat, cards=cards)
 
-    def _undo_send(self, held: list[QueuedPrompt], archived: Path | None) -> None:
+    def _undo_send(self, held: list[Item], archived: Path | None) -> None:
         """Put the queue back as held and take the archive's copy archived off, after a send the other chat never got:
-        cards leave the queue only once they are sent, so a retry sends each once. Its caller holds the file."""
+        items leave the queue only once they are sent, so a retry sends each once. Its caller holds the file."""
         self._keep(held)
         if archived is not None:
             archived.unlink(missing_ok=True)
 
     def _robot_as_spelled(self, robot: str) -> str:
-        """robot as the queue first spelled it: the robot of the first card, else of the first theme, whose name is
-        robot's, with no regard to case or outer spaces; robot without its outer spaces when neither has it, so a robot
-        given its theme before its first card keeps one spelling. Its caller holds the queue's file."""
+        """robot as the queue first spelled it: the bot of the first item, else of the first theme, whose name is
+        robot's, with no regard to case or outer spaces; robot without its outer spaces when neither has it, so a bot
+        given its theme before its first item keeps one spelling."""
         named = robot.strip()
         held = [*(item.robot for item in self.prompts), *self.themes]
-        return next((spelled for spelled in held if spelled.casefold() == named.casefold()), named)
+        return next((spelled for spelled in held if spelled and spelled.casefold() == named.casefold()), named)
 
-    def _new_prompts(self, texts: list[str]) -> list[QueuedPrompt]:
-        """One prompt, with an id of its own, for each of texts that holds more than spaces and a board viewer's state."""
-        return [QueuedPrompt.new(text) for text in texts if persons_words(text)]
-
-    def _answered(self, held: list[QueuedPrompt]) -> list[QueuedPrompt | DonePromptBrief]:
+    def _answered(self, held: list[Item]) -> list[Item | DonePromptBrief]:
         done = [prompt.id for prompt in held if prompt.is_done]
         latest = set(done[-DONE_PROMPTS_ANSWERED:])
         return [DonePromptBrief(prompt) if prompt.is_done else prompt for prompt in held if not prompt.is_done or prompt.id in latest]
@@ -985,23 +1227,14 @@ class PromptQueue:
         """The refusal of the queue's file for fault, what in it is not a prompt queue."""
         return QueueFileUnreadable(self._file.path, ValueError(fault))
 
-    def _saved_attachment(self, prompt: str, number: int, filename: str, media_type: str, data: str) -> Path:
-        """The file an attachment is saved as: named for its prompt and its place among the prompt's attachments, with
-        the extension of its name, else of its media type."""
-        extension = Path(filename).suffix or mimetypes.guess_extension(media_type) or ""
-        saved = self._attachments_folder / f"{prompt}-{number}{extension}"
-        saved.parent.mkdir(parents=True, exist_ok=True)
-        saved.write_bytes(base64.b64decode(data))
-        return saved
-
-    def _take_off(self, prompts: list[QueuedPrompt]) -> None:
+    def _take_off(self, prompts: list[Item]) -> None:
         """Delete the files attached to prompts, which leave the queue, and keep a copy of them in the queue archive."""
         for prompt in prompts:
             prompt.delete_attachments(self._attachments_folder)
         self._archive(prompts)
 
-    def _archive(self, prompts: list[QueuedPrompt]) -> Path | None:
-        """Keeps a JSON copy of prompts taken off the queue in the chat's queue archive, one file for each time, named
+    def _archive(self, prompts: list[Item]) -> Path | None:
+        """Keeps a JSON copy of items taken off the queue in the chat's queue archive, one file for each time, named
         for when they were taken off, and answers the copy; nothing taken off writes nothing."""
         if not prompts:
             return None
@@ -1012,16 +1245,9 @@ class PromptQueue:
         saved.write_text(json.dumps(kept, indent=2), encoding="utf-8")
         return saved
 
-    def _take_off_done(self) -> PromptQueue:
-        """Take the done prompts off the queue into its archive and keep the rest in order. Its caller holds the file."""
-        held = self.prompts
-        self._take_off([item for item in held if item.is_done])
-        return self._keep([item for item in held if not item.is_done])
-
-    def _robot_part(self, robot: str, theme: str, cards: list[tuple[int, QueuedPrompt]]) -> str:
-        """One robot's part of a handoff's Prompt Queue section: its name and theme, where to restart it, then each of
-        its cards by its place in the queue, whole, with where it stands; the main chat's part for cards given to no
-        robot."""
+    def _robot_part(self, robot: str, theme: str, cards: list[tuple[int, Item]]) -> str:
+        """One bot's part of a handoff's Prompt Queue section: its name and theme, where to restart it, then each of its
+        items by its place in the queue, whole, with where it stands; the main chat's part for items given to no bot."""
         heading = f"### Robot {robot}" + (f" - {theme}" if theme else "") if robot else "### Main chat (no robot)"
         restart = (f"Restart {robot} as a sub-agent on its first card not done, at the step it stood on." if robot
             else "Work these on the main chat, from the first card not done.")
@@ -1042,8 +1268,8 @@ class PromptQueue:
         saved.write_text(json.dumps(self._file.read(), indent=2), encoding="utf-8")
         return saved
 
-    def _found(self, held: list[QueuedPrompt], prompt: str) -> QueuedPrompt:
-        """The prompt of held whose id is prompt, refusing an id the queue does not hold."""
+    def _found(self, held: list[Item], prompt: str) -> Item:
+        """The item of held whose id is prompt, refusing an id the queue does not hold."""
         found = next((item for item in held if item.id == prompt), None)
         if found is None:
             raise PromptNotQueued(prompt, self._chat, [item.id for item in held], self._taken_off(prompt))
@@ -1056,17 +1282,16 @@ class PromptQueue:
         archived = (json.loads(saved.read_text(encoding="utf-8")) for saved in sorted(self._archive_folder.glob("*.json"), reverse=True) if not saved.name.startswith(WHOLE_FILE_COPY))
         return next((record.get("taken_off", "") for record in archived if any(item.get("id") == prompt for item in record.get("prompts", []))), "")
 
-    def _switched(self, is_on: bool) -> PromptQueue:
-        """Keep whether the queue is on in its file, beside the prompts, holding the file from its read to its write."""
+    def _switched(self, is_on: bool) -> dict:
+        """Keep whether the queue is on in its file, beside the items, holding the file from its read to its write."""
         with self._file.held():
             self._file.write({**self._file.read(), _IS_ON: is_on})
-            return self
+        return _ok()
 
-    def _keep(self, prompts: list[QueuedPrompt]) -> PromptQueue:
+    def _keep(self, prompts: list[Item]) -> None:
         """Write prompts as the queue, beside whatever else the queue's file holds. Its caller holds the file from the
         read prompts were made from, so no other caller's change comes between that read and this write."""
         self._file.write({**self._file.read(), "prompts": [prompt.record for prompt in prompts]})
-        return self
 
 
 def _chat_folder(chat: str) -> Path:
@@ -1083,7 +1308,7 @@ def _queue_latest_handoff(session: Session, chat: str) -> str:
     handoff = session.handoffs.latest
     if not chat or handoff is None:
         return ""
-    queued = PromptQueue.of_chat(chat).queue_once(handoff.name, handoff.next_steps)
+    queued = Queue.of_chat(chat).queue_once(handoff.name, handoff.next_steps)
     return _HANDOFF_QUEUED_NOTE.format(count=queued, handoff=handoff.name) if queued else ""
 
 

@@ -54,8 +54,9 @@ function answered(prompt: Prompt) {
   return { ...prompt, is_waiting: !prompt.is_done && !prompt.text.startsWith('[decision required]') && !prompt.waits_on_chat, step_pointer: pointer === -1 ? steps.length : pointer }
 }
 
-/** The cdd server's prompt-queue tools for one chat, in memory: the same operations as tools/prompt_queue's
- * PromptQueue, each answering the queue. */
+/** The cdd server's prompt queue tools for one chat, in memory: the same tools as tools/prompt_queue's Queue, Bot, Item
+ * and ItemStep, keyed by their MCP names. queue.show answers the whole queue; every other tool answers only that it
+ * worked, a create with the ids it made. */
 function promptQueueTools(prompts: Prompt[]) {
   let added = 0
   // The queue as each flush found it, the copy the cdd server keeps in the queue archive.
@@ -64,6 +65,8 @@ function promptQueueTools(prompts: Prompt[]) {
   const switched = { isOn: true }
   // The cards each send_to_chat sent, with the chat it sent them to, as the cdd server hands them to that chat's mailbox.
   const sends: { prompts: string[]; to_chat: string }[] = []
+  // Each robot's theme, by its name, as bot.new and bot.set_theme keep it.
+  const themes: Record<string, string> = {}
   // As the cdd server answers: every open prompt in full, and only the latest done prompts, each in brief.
   const shown = () => {
     const done = prompts.filter(prompt => prompt.is_done)
@@ -74,126 +77,148 @@ function promptQueueTools(prompts: Prompt[]) {
     chat: CHAT,
     prompts: shown().prompts.map(prompt => (prompt.is_done ? { id: prompt.id, text: prompt.text, is_done: true, robot: prompt.robot ?? '' } : answered(prompt))),
     is_on: switched.isOn,
+    themes: { ...themes },
     done_left_out: shown().leftOut,
   })
-  const stepsOf = (args: Record<string, unknown>) => prompts[at(args.prompt)]!.steps ?? []
+  const ok = { ok: true }
   const at = (id: unknown) => prompts.findIndex(prompt => prompt.id === id)
-  const operations: Record<string, (args: Record<string, unknown>) => unknown> = {
-    show: () => answer(),
-    switch_on: () => {
+  const itemOf = (args: Record<string, unknown>) => prompts[at(args.item)]!
+  const stepsOf = (args: Record<string, unknown>) => itemOf(args).steps ?? []
+  const made = (text: string, steps: string[] = [], robot = '') => {
+    const item: Prompt = { id: `added-${++added}`, text: text.trim(), ...(robot ? { robot } : {}) }
+    if (steps.length) item.steps = steps.map(step => ({ text: step, state: 'pending' }))
+    prompts.push(item)
+    return item.id
+  }
+  const tools: Record<string, (args: Record<string, unknown>) => unknown> = {
+    'queue.show': () => answer(),
+    'queue.switch_on': () => {
       switched.isOn = true
-      return answer()
+      return ok
     },
-    switch_off: () => {
+    'queue.switch_off': () => {
       switched.isOn = false
-      return answer()
+      return ok
     },
-    is_only_talk: args => ({ is_only_talk: TALK.includes(String(args.message)) }),
-    add: args => operations.add_all!({ texts: [args.text] }),
-    add_all: args => {
-      for (const text of (args.texts as string[]).filter(text => text.trim())) prompts.push({ id: `added-${++added}`, text: text.trim() })
-      return answer()
+    'queue.is_only_talk': args => ({ is_only_talk: TALK.includes(String(args.message)) }),
+    'queue.new_item': args => ({ ok: true, id: made(String(args.text), (args.steps as string[] | undefined) ?? []) }),
+    'queue.clear': () => {
+      const unfinished = prompts.filter(prompt => !prompt.is_done)
+      prompts.splice(0, prompts.length, ...(unfinished.length === prompts.length ? [] : unfinished))
+      return ok
     },
-    edit: args => {
-      prompts[at(args.prompt)]!.text = String(args.text)
-      return answer()
+    'queue.flush': () => {
+      flushes.push(JSON.stringify(prompts))
+      prompts.splice(0, prompts.length)
+      for (const robot of Object.keys(themes)) delete themes[robot]
+      return ok
     },
-    move: args => {
-      const [moving] = prompts.splice(at(args.prompt), 1)
+    'queue.send_to_chat': args => {
+      const sent = args.items as string[]
+      sends.push({ prompts: sent, to_chat: String(args.to_chat) })
+      prompts.splice(0, prompts.length, ...prompts.filter(prompt => !sent.includes(prompt.id)))
+      return ok
+    },
+    'chats.list': () => CHATS,
+    'bot.new': args => {
+      const name = String(args.name).trim()
+      const held = prompts.find(prompt => prompt.robot?.toLowerCase() === name.toLowerCase())?.robot ?? name
+      if (String(args.theme ?? '').trim()) themes[held] = String(args.theme).trim()
+      const items = (args.items as { text: string; steps?: string[] }[]).filter(item => item.text.trim())
+      return { ok: true, ids: items.map(item => made(item.text, item.steps ?? [], held)) }
+    },
+    'bot.set_theme': args => {
+      themes[String(args.bot)] = String(args.theme)
+      return ok
+    },
+    'item.edit': args => {
+      itemOf(args).text = String(args.text)
+      return ok
+    },
+    'item.move': args => {
+      const [moving] = prompts.splice(at(args.item), 1)
       // The place counts among the prompts the queue answers, as the cdd server counts it.
       const before = shown().prompts[Number(args.to)]
       prompts.splice(Number(args.to) <= 0 ? 0 : before ? prompts.indexOf(before) : prompts.length, 0, moving!)
-      return answer()
+      return ok
     },
-    remove: args => {
-      prompts.splice(at(args.prompt), 1)
-      return answer()
+    'item.remove': args => {
+      prompts.splice(at(args.item), 1)
+      return ok
     },
-    clear: () => {
-      const unfinished = prompts.filter(prompt => !prompt.is_done)
-      prompts.splice(0, prompts.length, ...(unfinished.length === prompts.length ? [] : unfinished))
-      return answer()
+    'item.done': args => {
+      itemOf(args).is_done = true
+      return ok
     },
-    flush: () => {
-      flushes.push(JSON.stringify(prompts))
-      prompts.splice(0, prompts.length, ...prompts.filter(prompt => !prompt.is_done))
-      return answer()
-    },
-    done: args => {
-      prompts[at(args.prompt)]!.is_done = true
-      return answer()
-    },
-    send_to_chat: args => {
-      const sent = args.prompts as string[]
-      sends.push({ prompts: sent, to_chat: String(args.to_chat) })
-      prompts.splice(0, prompts.length, ...prompts.filter(prompt => !sent.includes(prompt.id)))
-      return answer()
-    },
-    'chats.list': () => CHATS,
-    add_interruption: args => {
-      const goal = prompts[at(args.prompt)]!
+    'item.add_interruption': args => {
+      const goal = itemOf(args)
       goal.steps = [...(goal.steps ?? []), { text: `[interruption] ${String(args.text).trim()}`, state: 'pending' }]
       goal.is_done = false
-      return answer()
+      return ok
     },
-    split: args => {
-      const goal = prompts[at(args.prompt)]!
+    'item.split': args => {
+      const goal = itemOf(args)
       const isSplit = (step: Step) => step.text.startsWith('[interruption]') && step.state !== 'done'
       const cards = (goal.steps ?? []).filter(isSplit).map(step => ({ id: `added-${++added}`, text: step.text, ...(goal.robot ? { robot: goal.robot } : {}) }))
       goal.steps = (goal.steps ?? []).filter(step => !isSplit(step))
-      prompts.splice(at(args.prompt) + 1, 0, ...cards)
-      return answer()
+      prompts.splice(at(args.item) + 1, 0, ...cards)
+      return ok
     },
-    reopen: args => {
-      const prompt = prompts[at(args.prompt)]!
+    'item.reopen': args => {
+      const prompt = itemOf(args)
       prompt.is_done = false
       if (prompt.steps) prompt.steps = prompt.steps.map(step => ({ ...step, state: 'pending' }))
-      return answer()
+      return ok
     },
-    assign: args => {
-      const prompt = prompts[at(args.prompt)]!
-      if (String(args.robot).trim()) prompt.robot = String(args.robot).trim()
+    'item.assign': args => {
+      const prompt = itemOf(args)
+      if (String(args.bot).trim()) prompt.robot = String(args.bot).trim()
       else delete prompt.robot
-      return answer()
+      return ok
     },
-    set_steps: args => {
-      prompts[at(args.prompt)]!.steps = args.steps as Step[]
-      return answer()
+    'item.attach': args => {
+      const prompt = itemOf(args)
+      prompt.attachments = [...(prompt.attachments ?? []), `C:/chats/${CHAT}/attachments/${String(args.filename)}`]
+      return ok
     },
-    move_step: args => {
+    'item.set_steps': args => {
+      itemOf(args).steps = args.steps as Step[]
+      return ok
+    },
+    'item-step.move': args => {
       const steps = stepsOf(args)
       const place = Number(args.place)
       if (place >= 1 && place <= steps.length) {
         const [moving] = steps.splice(Number(args.step) - 1, 1)
         steps.splice(place - 1, 0, moving!)
       }
-      return answer()
+      return ok
     },
-    remove_step: args => {
+    'item-step.remove': args => {
       stepsOf(args).splice(Number(args.step) - 1, 1)
-      return answer()
+      return ok
     },
-    step_back: args => {
+    'item-step.back': args => {
       const steps = stepsOf(args)
-      const above = answered(prompts[at(args.prompt)]!).step_pointer - 1
+      const above = answered(itemOf(args)).step_pointer - 1
       if (above >= 0) steps.forEach((step, place) => { if (place >= above) step.state = place === above ? 'in_progress' : 'pending' })
-      return answer()
+      return ok
     },
-    step_on: args => {
+    'item-step.on': args => {
       const steps = stepsOf(args)
-      const pointed = answered(prompts[at(args.prompt)]!).step_pointer
+      const pointed = answered(itemOf(args)).step_pointer
       if (pointed < steps.length) {
         steps[pointed]!.state = 'done'
         if (pointed + 1 < steps.length) steps[pointed + 1]!.state = 'in_progress'
       }
-      return answer()
+      return ok
     },
   }
-  return { prompts, flushes, sends, switched, call: (tool: string, args: Record<string, unknown>) => operations[tool.replace('prompt-queue.', '')]!(args) }
+  return { prompts, flushes, sends, switched, themes, call: (tool: string, args: Record<string, unknown>) => tools[tool]!(args) }
 }
 
 /** The mod's stored values, kept in memory as the engine keeps them: each write raises the value's version; the queue
- * itself is the cdd server's, through prompt-queue's tools. */
+ * itself is the cdd server's, through the queue's tools. */
 function seedQueue(on: TestOn, isExpanded: boolean, queuedByKey = '', queued = QUEUED, isPlaying = false, editingId = '', askedAbout = '', servers = ['cdd']) {
   // A deep copy, as the cdd server reads its own file: a shallow one shared each prompt's steps with the test's
   // examples, so a test that took a step off or moved the step pointer changed the examples the next test seeded.
@@ -220,7 +245,7 @@ function seedQueue(on: TestOn, isExpanded: boolean, queuedByKey = '', queued = Q
     return { value: { content: [{ type: 'text', text: JSON.stringify(server.call(tool, args)) }], isError: false } }
   })
   const stored: Record<string, { value: unknown; version: number }> = {
-    queue: { value: server.call('show', {}), version: 1 },
+    queue: { value: server.call('queue.show', {}), version: 1 },
     isExpanded: { value: isExpanded, version: 1 },
     queuedByKey: { value: queuedByKey, version: 1 },
     isPlaying: { value: isPlaying, version: 1 },
@@ -307,10 +332,11 @@ test('a queue stored with no prompts draws as a queue with none', async ($, on) 
   await ui.unmount()
 })
 
-// An answer that is not a queue leaves the queue as the server last answered it, rather than storing what cannot draw.
-test('an answer that is not a queue leaves the queue as it was', async ($, on) => {
+// A change answered with something other than success is a QueueCallFailed: the queue stays as the server last
+// answered it, rather than storing what cannot draw.
+test('a change answered with something other than success is a QueueCallFailed and leaves the queue as it was', async ($, on) => {
   const seeded = seedQueue(on, true)
-  seeded.garble('prompt-queue.clear')
+  seeded.garble('queue.clear')
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'queue-clear' })
@@ -373,23 +399,36 @@ for (const isPlaying of [true, false]) {
   })
 }
 
-test('flush keeps a copy of the queue as it stood, then takes the finished cards off', async ($, on) => {
+test('flush keeps a copy of the queue as it stood, then empties the queue', async ($, on) => {
   const seeded = seedQueue(on, true, '', [{ id: 'a', text: 'Write the scenarios', is_done: true }, { id: 'b', text: 'Run the unit tier' }])
+  on('ui.toast', () => ({ value: undefined }))
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'queue-flush' })
 
-  expect([seeded.flushes.length, seeded.prompts.map(prompt => prompt.id)]).toEqual([1, ['b']])
+  expect([seeded.flushes.length, seeded.prompts.map(prompt => prompt.id)]).toEqual([1, []])
   await ui.unmount()
 })
 
-test('flush with nothing finished keeps the copy and every card', async ($, on) => {
+test('flush with nothing finished keeps the copy and still empties the queue', async ($, on) => {
   const seeded = seedQueue(on, true)
+  on('ui.toast', () => ({ value: undefined }))
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'queue-flush' })
 
-  expect([seeded.flushes.length, seeded.prompts.map(prompt => prompt.id)]).toEqual([1, ['a', 'b']])
+  expect([seeded.flushes.length, seeded.prompts.map(prompt => prompt.id)]).toEqual([1, []])
+  await ui.unmount()
+})
+
+test('flush answers only success, so the mod draws the emptied queue queue.show answers', async ($, on) => {
+  const seeded = seedQueue(on, true)
+  on('ui.toast', () => ({ value: undefined }))
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'queue-flush' })
+
+  expect([seeded.calls.map(call => call.tool).slice(-2), (seeded.stored.queue?.value as { prompts: unknown[] }).prompts]).toEqual([['queue.flush', 'queue.show'], []])
   await ui.unmount()
 })
 
@@ -585,7 +624,7 @@ test('Enter on an edited card puts the changed text on the card, in its place, a
   await $.prompt.submit({ text: 'Write the scenarios again', wait: false, origin: { kind: 'composer' } })
   const drawn = seeded.stored.queue?.value as { prompts: { id: string; text: string }[] }
 
-  expect(seeded.calls.filter(call => call.tool === 'prompt-queue.edit').map(call => call.args.text)).toEqual(['Write the scenarios again'])
+  expect(seeded.calls.filter(call => call.tool === 'item.edit').map(call => call.args.text)).toEqual(['Write the scenarios again'])
   expect(drawn.prompts.map(prompt => prompt.text)).toEqual(['Write the scenarios again', 'Run the unit tier'])
   expect(seeded.stored.editingId?.value).toBe('')
   expect(reached).toEqual([])
@@ -655,6 +694,22 @@ test("+ in sub-agent mode adds the draft as a card of the open robot's queue", a
   expect(seeded.prompts.map(prompt => [prompt.text, prompt.robot]).at(-1)).toEqual(['Run the heavy tier', 'Bolt'])
 })
 
+// The queue's tools create an object whole in one call: a robot with its cards is one bot.new call.
+test("+ in sub-agent mode creates the open robot's card in one bot.new call", async ($, on) => {
+  const seeded = groupedQueue(on)
+  seeded.stored.expandedAgents = { value: [1], version: 1 }
+  on('prompt.read', () => ({ value: { text: 'Run the heavy tier', cursor: 18 } }))
+  on('prompt.fill', () => ({ isFilled: true }))
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'queue-add' })
+  await ui.unmount()
+
+  expect(seeded.calls.filter(call => call.tool.startsWith('bot.') || call.tool.startsWith('item.')).map(call => [call.tool, call.args.name, call.args.items])).toEqual([
+    ['bot.new', 'Bolt', [{ text: 'Run the heavy tier' }]],
+  ])
+})
+
 test('/queue with a draft places it into the plan the way + does', async ($, on) => {
   const seeded = seedQueue(on, false)
   on('model.fork', () => ({ value: { isAnswered: true, text: JSON.stringify([{ goal: 'b', text: 'Run the heavy tier too' }]), usage: NO_USAGE } }))
@@ -678,6 +733,17 @@ test('/queue with a plan of parts places a card for each part, each with its own
   expect(seeded.prompts.slice(-2).map(prompt => [prompt.text, (prompt.steps ?? []).map(step => step.text)])).toEqual([
     ['Phase 1: Read the graph once', ['Cache the build', 'Answer views from the cache']],
     ['Phase 2: Filter without rebuilding', ['Filter by scope']],
+  ])
+})
+
+test('/queue creates each card with its steps in one queue.new_item call', async ($, on) => {
+  const seeded = seedQueue(on, false)
+  on('model.fork', () => ({ value: { isAnswered: true, text: JSON.stringify([{ card: 'Run the heavy tier', steps: ['Run the specs', 'Fix what fails'] }]), usage: NO_USAGE } }))
+
+  await $.command.run({ command: 'queue', args: 'run the heavy tier', origin: { kind: 'composer' }, presentation: TERMINAL })
+
+  expect(seeded.calls.filter(call => call.tool !== 'queue.show').map(call => [call.tool, call.args.text, call.args.steps])).toEqual([
+    ['queue.new_item', 'Run the heavy tier', ['Run the specs', 'Fix what fails']],
   ])
 })
 
@@ -876,7 +942,7 @@ test("a queue call no cdd server answers keeps its failure, numbered, for CDD's 
   expect(seeded.stored.failure?.value).toEqual({
     id: 1,
     failure: NO_SERVER_FAILURE,
-    context: 'Calling prompt-queue.clear on the cdd server, tried as cdd then plugin:cdd:cdd',
+    context: 'Calling queue.clear on the cdd server, tried as cdd then plugin:cdd:cdd',
   })
   await ui.unmount()
 })
@@ -948,8 +1014,8 @@ for (const isPlanSeen of [false, true]) {
 
     await $.prompt.submit({ text: 'Fix the Files app', wait: false, origin: { kind: 'composer' } })
 
-    expect(carried.join().includes('prompt-queue.step_done')).toBe(!isPlanSeen)
-    expect(carried.join()).toContain('call prompt-queue.set_steps with its id')
+    expect(carried.join().includes('item-step.done')).toBe(!isPlanSeen)
+    expect(carried.join()).toContain('call item.set_steps with its id')
   })
 }
 
@@ -1278,7 +1344,7 @@ test('the prompt the agent gives steps to becomes the one being worked, so its t
   const seeded = seedQueue(on, true, '', QUEUED, true, '', 'a')
   planToolAnswers(on)
 
-  await $.tool.call({ tool: 'mcp__cdd__prompt-queue_set_steps', prompt: 'b', steps: [
+  await $.tool.call({ tool: 'mcp__cdd__item_set_steps', item: 'b', steps: [
     { text: 'Read the epic', state: 'in_progress' },
     { text: 'Write the stories', state: 'pending' },
   ] })
@@ -1294,7 +1360,7 @@ test('steps planned for a card, none started, leave the prompt being worked as i
   const seeded = seedQueue(on, true, '', QUEUED, true, '', 'a')
   planToolAnswers(on)
 
-  await $.tool.call({ tool: 'mcp__cdd__prompt-queue_set_steps', prompt: 'b', steps: [
+  await $.tool.call({ tool: 'mcp__cdd__item_set_steps', item: 'b', steps: [
     { text: 'Reproduce it', state: 'pending' },
     { text: 'Fix it', state: 'pending' },
   ] })
@@ -1308,7 +1374,7 @@ test("a wrapped-up turn leaves pending the steps just planned for a card nobody 
   planToolAnswers(on)
 
   await $.tool.call({ tool: PLAN_TOOL, items: PLANNED })
-  await $.tool.call({ tool: 'mcp__cdd__prompt-queue_set_steps', prompt: 'b', steps: planned })
+  await $.tool.call({ tool: 'mcp__cdd__item_set_steps', item: 'b', steps: planned })
   await $.tool.call({ tool: 'mcp__ccd_turn__wrap_up', recap: 'Done.' })
 
   expect(seeded.prompts[1]!.steps!.map(step => step.state)).toEqual(['pending', 'pending'])
@@ -1323,7 +1389,7 @@ test("a wrapped-up turn that set no task list leaves a card's steps as set_steps
   const seeded = seedQueue(on, true, '', [QUEUED[0]!, { ...QUEUED[1]!, steps }] as Prompt[], true, '', 'a')
   planToolAnswers(on)
 
-  await $.tool.call({ tool: 'mcp__cdd__prompt-queue_set_steps', prompt: 'b', steps })
+  await $.tool.call({ tool: 'mcp__cdd__item_set_steps', item: 'b', steps })
   await $.tool.call({ tool: 'mcp__ccd_turn__wrap_up', recap: 'Handed the card to its robot.' })
 
   expect(seeded.prompts[1]!.steps!.map(step => step.state)).toEqual(['done', 'in_progress', 'pending'])
@@ -1575,7 +1641,7 @@ test('the agent is told the message is on no card and to queue it only when it i
 test('the agent is told how to file work under the goal being worked, by its id', async ($, on) => {
   const { carried } = await messageSentMidWork($, on, 'cut the text with an ellipsis')
 
-  expect(carried.join()).toContain('prompt-queue.add_interruption')
+  expect(carried.join()).toContain('item.add_interruption')
 })
 
 test('the agent is told the goal being worked when a message is sent mid-work', async ($, on) => {
@@ -1599,7 +1665,7 @@ test("the agent is told a board viewer's state is not the person's words and nev
 test('the agent is told to check the queue after placing the message', async ($, on) => {
   const { carried } = await messageSentMidWork($, on, 'cut the text with an ellipsis')
 
-  expect(carried.join()).toContain('prompt-queue.show')
+  expect(carried.join()).toContain('queue.show')
 })
 
 // A question, an answer or a comment is talk, not work: the chat answers it, and the queue keeps only work to do.
@@ -1625,13 +1691,13 @@ test('the mod asks the cdd server whether a message is only talk, sending the me
 
 ?`)
 
-  expect(seeded.calls.filter(call => call.tool === 'prompt-queue.is_only_talk').map(call => call.args.message)).toEqual([`${VIEWER_STATE}
+  expect(seeded.calls.filter(call => call.tool === 'queue.is_only_talk').map(call => call.args.message)).toEqual([`${VIEWER_STATE}
 
 ?`])
 })
 
 test('a message the cdd server could not read is given the note, so the agent still decides where it goes', async ($, on) => {
-  const { carried } = await messageSentMidWork($, on, 'yes', seeded => seeded.refuse('prompt-queue.is_only_talk'))
+  const { carried } = await messageSentMidWork($, on, 'yes', seeded => seeded.refuse('queue.is_only_talk'))
 
   expect(carried.join()).toContain('on no card')
 })
@@ -1703,15 +1769,15 @@ test("removing a robot's last card forgets that robot, its sub-agent, its card a
   expect(robotsHeld(seeded)).toEqual([['Bolt'], { Bolt: 'agent-2' }, { Bolt: 'b' }, [0]])
 })
 
-test('flushing the finished cards forgets a robot whose cards were all finished', async ($, on) => {
+test('flushing the queue forgets every robot, since no card is left to name one', async ($, on) => {
   const seeded = runningRobots(on)
-  seeded.prompts[0]!.is_done = true
+  on('ui.toast', () => ({ value: undefined }))
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'queue-flush' })
   await ui.unmount()
 
-  expect(robotsHeld(seeded)).toEqual([['Bolt'], { Bolt: 'agent-2' }, { Bolt: 'b' }, [0]])
+  expect(robotsHeld(seeded)).toEqual([[], {}, {}, []])
 })
 
 test('removing a card keeps a robot another card still names', async ($, on) => {
@@ -1850,13 +1916,13 @@ test("playing in sub-agent mode asks this chat to hand each robot its first card
 test("the hand-out says to send each robot the card's words exactly, and to mark the card done when the robot reports it finished", async ($, on) => {
   const { asked } = await handOut($, on, ROBOT_CARDS)
 
-  expect(['exactly', 'Agent', 'prompt-queue.done'].map(word => asked[0]?.includes(word))).toEqual([true, true, true])
+  expect(['exactly', 'Agent', 'item.done'].map(word => asked[0]?.includes(word))).toEqual([true, true, true])
 })
 
-test("the hand-out tells each robot to put its own task list on its card with prompt-queue.set_steps before it starts", async ($, on) => {
+test("the hand-out tells each robot to put its own task list on its card with item.set_steps before it starts", async ($, on) => {
   const { asked } = await handOut($, on, ROBOT_CARDS)
 
-  expect([asked[0]?.includes('task list of your own plan'), asked[0]?.includes('prompt-queue.set_steps')]).toEqual([true, true])
+  expect([asked[0]?.includes('task list of your own plan'), asked[0]?.includes('item.set_steps')]).toEqual([true, true])
 })
 
 // Asked 2026-12-01: four background Agent calls in one message all failed with an empty error and started no robot;
@@ -1885,10 +1951,10 @@ test("the hand-out has each robot name its card id in every report", async ($, o
   expect(asked[0]).toContain('name card [<card id>] in every report')
 })
 
-test("the hand-out tells each robot to tick its card's steps with prompt-queue.step_done, naming this chat", async ($, on) => {
+test("the hand-out tells each robot to tick its card's steps with item-step.done, naming this chat", async ($, on) => {
   const { asked } = await handOut($, on, ROBOT_CARDS)
 
-  expect([asked[0]?.includes('prompt-queue.step_done'), asked[0]?.includes(CHAT)]).toEqual([true, true])
+  expect([asked[0]?.includes('item-step.done'), asked[0]?.includes(CHAT)]).toEqual([true, true])
 })
 
 /** A robot whose sub-agent is known, with the person's change to one of its cards: what this chat is then asked. */
@@ -2220,12 +2286,12 @@ test("the first message of a chat is answered with the queue as the server holds
   expect(carried.join()).toContain('[b] Run the unit tier')
 })
 
-test("the queue is drawn from the answer of the agent's own prompt-queue call at once, without waiting for the next read", async ($, on) => {
+test("the queue is drawn from the answer of the agent's own queue.show call at once, without waiting for the next read", async ($, on) => {
   const seeded = seedQueue(on, true)
   const answered = { chat: CHAT, prompts: [{ ...QUEUED[0], is_done: true }, QUEUED[1]] }
   on('tool.call', () => ({ result: { content: [{ type: 'text', text: JSON.stringify(answered) }], isError: false } }))
 
-  await $.tool.call({ tool: 'mcp__cdd__prompt-queue_done', prompt: 'a' })
+  await $.tool.call({ tool: 'mcp__cdd__queue_show' })
 
   expect((seeded.stored.queue?.value as { prompts: Prompt[] }).prompts[0]!.is_done).toBe(true)
 })
@@ -2245,7 +2311,7 @@ test('a set_steps call the server refused leaves the prompt being worked as it w
   const seeded = seedQueue(on, true, '', QUEUED, true, '', 'a')
   on('tool.call', () => ({ result: { content: [{ type: 'text', text: "PromptNotQueued: no prompt 'b' is on the queue" }], isError: true } }))
 
-  await $.tool.call({ tool: 'mcp__cdd__prompt-queue_set_steps', prompt: 'b', steps: [{ text: 'Read the epic', state: 'in_progress' }] })
+  await $.tool.call({ tool: 'mcp__cdd__item_set_steps', item: 'b', steps: [{ text: 'Read the epic', state: 'in_progress' }] })
 
   expect(seeded.stored.askedAbout?.value).toBe('a')
 })
@@ -2380,7 +2446,7 @@ test("in sub-agent mode the note on a new message shows the robots' queues and l
   await $.prompt.submit({ text: 'also run the heavy tier', wait: false, origin: { kind: 'composer' } })
 
   expect(carried.join()).toContain('): [b] Run the unit tier')
-  expect(carried.join()).toContain('prompt-queue.assign')
+  expect(carried.join()).toContain('bot.new')
   expect(carried.join()).toContain('do it yourself')
 })
 
@@ -2397,7 +2463,7 @@ test("in sub-agent mode the note gives each code area one robot, keeps ordered w
   await $.prompt.submit({ text: 'also run the heavy tier', wait: false, origin: { kind: 'composer' } })
 
   const note = carried.join()
-  expect(['Give each robot one code area', 'must happen in order on one robot', 'Run at most 4 robots at once', 'one robot at a time use each thing', 'Give every robot its theme', 'NO THEME: give it one now', 'card id and robot name', 'every card you add']
+  expect(['Give each robot one code area', 'must happen in order on one robot', 'Run at most 4 robots at once', 'one robot at a time use each thing', 'with its theme and all its cards in one bot.new call', 'NO THEME: give it one now', 'card id and robot name', 'every card you add']
     .map(words => note.includes(words))).toEqual([true, true, true, true, true, true, true, true])
 })
 
@@ -2693,7 +2759,7 @@ test("checking on a stopped robot offers to mark its card waiting on the person 
   waits[0]!.pass()
   await unawaitedWorkSettled()
 
-  expect(['prompt-queue.wait_on_person', 'prompt-queue.wait_on_chat'].map(tool => asked[0]?.includes(tool))).toEqual([true, true])
+  expect(['item.wait_on_person', 'item.wait_on_chat'].map(tool => asked[0]?.includes(tool))).toEqual([true, true])
 })
 
 // Asked 2026-12-05: in a pml-web chat the notice fired about ten times in a row for two robots, one waiting on another
@@ -2732,7 +2798,7 @@ test("a robot whose card's wait is cleared is checked on again at its next check
   waits[0]!.pass()
   await unawaitedWorkSettled()
 
-  // The wait cleared on the cdd server, as prompt-queue.stop_waiting does.
+  // The wait cleared on the cdd server, as item.stop_waiting does.
   delete seeded.prompts.find(prompt => prompt.id === 'a')!.waits_on_chat
   waits[1]!.pass()
   await unawaitedWorkSettled()
@@ -2977,7 +3043,7 @@ test("in sub-agent mode the note on a new message says to give a card its steps 
 
   await $.prompt.submit({ text: 'run every tier and merge', wait: false, origin: { kind: 'composer' } })
 
-  expect(carried.join()).toContain('give it its steps with prompt-queue.set_steps as you add it')
+  expect(carried.join()).toContain('its steps in the call that adds it')
 })
 
 test("the hand-out tells a robot whose card already has steps to work those steps, adding or changing them as it learns", async ($, on) => {
@@ -2997,7 +3063,7 @@ test('the note on a message that is new work says to give its card steps as it i
 
   await $.prompt.submit({ text: 'add a release checklist', wait: false, origin: { kind: 'composer' } })
 
-  expect(carried.join()).toContain('and, when its work has clear parts, give it its steps with prompt-queue.set_steps')
+  expect(carried.join()).toContain('and, when its work has clear parts, give it its steps in the same queue.new_item call')
 })
 
 test('a card shows no mark until it is selected', async ($, on) => {
@@ -3067,7 +3133,7 @@ test('the sent cards leave this queue, and the selection and the chat list close
 
 test('a send the cdd server refuses keeps the cards and the selection', async ($, on) => {
   const seeded = seedQueue(on, true)
-  seeded.refuse('prompt-queue.send_to_chat')
+  seeded.refuse('queue.send_to_chat')
 
   const ui = await queueAfterPresses($, ['select-a', 'queue-send-to-chat', 'send-to-chat-chat-2'])
 
