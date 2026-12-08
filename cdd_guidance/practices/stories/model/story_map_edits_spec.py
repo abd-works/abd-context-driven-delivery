@@ -78,7 +78,7 @@ with story("Open Story UI Side Panel From Chat Bar"):
 """
 # Where a story's first scenario starts its scenarios file: in the story's own folder, named for the story.
 FIRST_SCENARIOS_FILE = f"story_tests/{CHAT_BAR_FOLDER}/open-story-ui-side-panel-from-chat-bar/open_story_ui_side_panel_from_chat_bar_story.test.md"
-# A story name long enough that its story test path passes 210 characters from the project.
+# A story name long enough that its story test path passes 260 characters with the checkout's folder before it.
 LONG_STORY_NAME = "Refactor Every Action Of Every Practice To Change Its Model Only Through The Node Tools Of Its Fidelity"
 NAMED_EXAMPLES_FILE = f"story_tests/{CHAT_BAR_FOLDER}/press_story_ui_story.test.md"
 # A scenario whose example rows are named by their example column.
@@ -222,7 +222,8 @@ class StoryMapProject:
     def put_back(self, map_text: str = "") -> None:
         """Put the project back as it was made, with the story map map_text: each file a context added goes, with the
         folders left empty, and each file it changed is written as it was."""
-        for path in set(self._files()) - set(self._first_files):
+        written = sorted(set(self._files()) - set(self._first_files))
+        for path in written:
             path.unlink()
         for folder in sorted((path for path in self.root.rglob("*") if path.is_dir()), key=lambda path: len(path.parts), reverse=True):
             if folder.parts[len(self.root.parts)] != ".git" and not any(folder.iterdir()):
@@ -231,7 +232,14 @@ class StoryMapProject:
             if not path.exists() or path.read_bytes() != held:
                 path.parent.mkdir(parents=True, exist_ok=True)
                 path.write_bytes(held)
+                written.append(path)
         self.map.write_text(map_text or _laid_out(HAND_WRITTEN_MAP), encoding="utf-8")
+        self.refreshed([*written, self.map])
+
+    def refreshed(self, paths: list[Path]) -> None:
+        """Have the session's graph read again the files at paths, written here by hand, as an agent's refresh asks: a
+        loaded graph reads a file only when it loads or when a refresh asks it to."""
+        ToolCall({}, self.root).session.session_graph.read_again(paths)
 
     @property
     def map(self) -> Path:
@@ -246,12 +254,14 @@ class StoryMapProject:
         target = self.root / file
         target.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(source, target)
+        self.refreshed([target])
         return target.read_text(encoding="utf-8")
 
     def write(self, file: str, text: str) -> None:
         target = self.root / file
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text(text, encoding="utf-8")
+        self.refreshed([target])
 
     def text(self, file: str) -> str:
         return (self.root / file).read_text(encoding="utf-8")
@@ -696,28 +706,15 @@ with description("a story map edited through its tools") as self:
             with it("should refuse, naming the node it could not find"):
                 expect(lambda: _again(self.renaming)).to(raise_error(StoryNodeNotFound, contain("move-work-forward-from-chat-bar/nosuch")))
 
-        # Card 88a1408cfb86: Windows reads no path past 260 characters, so a story whose story test path passes 210 characters
-        # would stop every graph build of the checkout that holds it.
-        with context("that adds a story whose story test path would pass 210 characters from the project"):
+        # Files are read and written through Windows' long path form, so a story test path of any length is kept.
+        with context("that adds a story whose story test path passes 260 characters with the checkout's folder"):
             with before.all:
-                project = self.read_only.project
-                self.was = project.text(MAP_FILE)
-                sub_epic = project.named("Integrate Practice Content Editor Apps In Chat Bar")
-                self.adding = _failure(lambda: project.call("epic.new_story", **sub_epic, name=LONG_STORY_NAME))
+                self.project = StoryMapProject.fresh()
+                sub_epic = self.project.named("Integrate Practice Content Editor Apps In Chat Bar")
+                self.added = self.project.call("epic.new_story", **sub_epic, name=LONG_STORY_NAME)
 
-            with it("should refuse, naming the story test path's length"):
-                expect(lambda: _again(self.adding)).to(raise_error(StoryMapEditRefused, contain("over 210")))
-
-            with it("should leave the file as it was"):
-                expect(self.read_only.project.text(MAP_FILE)).to(equal(self.was))
-
-        with context("that renames a story to a name whose story test path would pass 210 characters from the project"):
-            with before.all:
-                project = self.read_only.project
-                self.renaming = _failure(lambda: project.call("story.rename", **project.named("Trace Story Through Artifacts"), name=LONG_STORY_NAME))
-
-            with it("should refuse, naming the story test path's length"):
-                expect(lambda: _again(self.renaming)).to(raise_error(StoryMapEditRefused, contain("over 210")))
+            with it("should add the story"):
+                expect(self.project.story_names(self.added)).to(contain(LONG_STORY_NAME))
 
         # A story map keeps its stories; their scenarios are kept in each story's scenario file, which the first
         # scenario starts, in the story's own folder.
@@ -1488,7 +1485,7 @@ with description("a story map edited through its tools") as self:
                 expect(self.shown["epics"][-1]["name"]).to(equal("Retire Old Boards"))
 
         # The person restored a sub-epic into the file by hand while another call held the knowledge graph, so the graph
-        # read the file as it was before: the edit is refused, nothing is read, and the file keeps the hand edit.
+        # read the file as it was before: the edit reads that one file again and is made on it, so both are kept.
         with context("with an epic added while the file holds a sub-epic the knowledge graph has not read"):
             with before.all:
                 self.project = _snapshot_project()
@@ -1498,17 +1495,17 @@ with description("a story map edited through its tools") as self:
                 with patch.object(GraphReads, "current", return_value=None), patch.object(GraphReads, "refresh") as self.refreshed:
                     self.adding = _failure(lambda: self.project.call("story-map.new_epic", file=MAP_FILE, name="Retire Old Boards"))
 
-            with it("should refuse the edit, saying the file changed since the knowledge graph read it"):
-                expect(lambda: _again(self.adding)).to(raise_error(StoryMapChangedSinceShown, contain("changed since the knowledge graph read it")))
+            with it("should save the new epic"):
+                _again(self.adding)
 
-            with it("should read no file again"):
+            with it("should run no refresh of the whole graph"):
                 expect(self.refreshed.called).to(be_false)
 
             with it("should keep the restored sub-epic and its stories in the file"):
                 expect([line for line in self.project.text(MAP_FILE).splitlines() if "Finished Board" in line]).to(have_length(3))
 
-            with it("should leave the new epic out of the file"):
-                expect(self.project.text(MAP_FILE)).not_to(contain("Retire Old Boards"))
+            with it("should write the new epic in the file"):
+                expect(self.project.text(MAP_FILE)).to(contain("Retire Old Boards"))
 
         with context("with an increment added"):
             with before.all:

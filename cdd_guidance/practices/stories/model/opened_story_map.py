@@ -894,6 +894,9 @@ class OpenedStoryMap:
             raise StoryMapChangedSinceShown(self._story_map, "save", f"another edit changed {self.file} since it was shown: show the map again and repeat the edit")
         manifest = self._session.graph.manifest
         if manifest is not None and not manifest.file_key.keeps_as_is(self._path):
+            # Read the one file again, so the edit repeated on the map shown again (``edited_again``) edits its lines as
+            # the file now holds them: shown reads nothing, and an edit made on the lines the graph kept wrote past them.
+            self._session.session_graph.read_again([self._path, *map_files_beside(self._path)])
             raise StoryMapChangedSinceShown(self._story_map, "save", f"{self.file} changed since the knowledge graph read it, as by hand while another call held the graph: show the map again, which reads the file, and repeat the edit")
 
     def _slice_now(self) -> str | None:
