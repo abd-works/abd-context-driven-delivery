@@ -92,6 +92,18 @@ function promptQueueTools(prompts: Prompt[]) {
   }
   const tools: Record<string, (args: Record<string, unknown>) => unknown> = {
     'queue.show': () => answer(),
+    // As Queue.hand_out decides: no card while an open card is on no bot; else each bot's first card that waits, at
+    // most four robots running, a bot still working the card it was handed counted and passed over.
+    'queue.hand_out': args => {
+      const handed = Object.fromEntries(Object.entries(args.handed as Record<string, string>).map(([robot, card]) => [robot.toLowerCase(), card]))
+      const unassigned = prompts.filter(prompt => !prompt.is_done && !prompt.robot).map(({ id, text }) => ({ id, text }))
+      const bots = [...new Set(prompts.flatMap(prompt => (prompt.robot ? [prompt.robot] : [])))]
+      const next = (bot: string) => prompts.find(prompt => prompt.robot === bot && answered(prompt).is_waiting)
+      const working = bots.filter(bot => next(bot) !== undefined && next(bot)!.id === handed[bot.toLowerCase()])
+      const free = bots.filter(bot => !working.includes(bot) && next(bot) !== undefined)
+      const room = unassigned.length ? 0 : Math.max(0, 4 - working.length)
+      return { unassigned, working, cards: free.slice(0, room).map(bot => ({ bot, id: next(bot)!.id, text: next(bot)!.text })) }
+    },
     'queue.switch_on': () => {
       switched.isOn = true
       return ok
@@ -2016,6 +2028,73 @@ test('with every robot still working its card, this chat is asked nothing', asyn
   const { asked } = await handOut($, on, ROBOT_CARDS, { Sparky: 'a', Bolt: 'b' })
 
   expect(asked).toEqual([])
+})
+
+// Seen live 2026-12-08: a queue loaded in bot mode asked the lead to start six robots at once, each on a
+// [decision required] card, while seven cards had no bot. The cdd server's queue.hand_out decides; the mod sends it.
+test('the hand-out asks the cdd server what to hand out, sending the card each robot was last handed', async ($, on) => {
+  const { seeded } = await handOut($, on, ROBOT_CARDS, { Sparky: 'a' })
+
+  expect(seeded.calls.find(call => call.tool === 'queue.hand_out')?.args.handed).toEqual({ Sparky: 'a' })
+})
+
+test('never hands a bot a card asking the person a decision', async ($, on) => {
+  const { asked } = await handOut($, on, [{ ...ROBOT_CARDS[0]!, text: '[decision required] Write the scenarios' }, ROBOT_CARDS[1]!, ROBOT_CARDS[2]!])
+
+  expect([asked[0]?.includes('card [a]'), asked[0]?.includes('card [c]: Validate them')]).toEqual([false, true])
+})
+
+test('never hands a bot a card that waits on another chat', async ($, on) => {
+  const { asked } = await handOut($, on, [{ ...ROBOT_CARDS[0]!, waits_on_chat: 'chat-2' }, ROBOT_CARDS[1]!, ROBOT_CARDS[2]!])
+
+  expect([asked[0]?.includes('card [a]'), asked[0]?.includes('card [c]: Validate them')]).toEqual([false, true])
+})
+
+test('starts no bot whose cards all wait on the person', async ($, on) => {
+  const { asked } = await handOut($, on, ROBOT_CARDS.map(card => (card.robot === 'Sparky' ? { ...card, text: `[decision required] ${card.text}` } : card)))
+
+  expect([asked[0]?.includes('Sparky'), asked[0]?.includes('Bolt')]).toEqual([false, true])
+})
+
+/** Six robots, each with one card that waits. */
+const SIX_ROBOTS = ['Sparky', 'Bolt', 'Gizmo', 'Rivet', 'Pixel', 'Cog'].map(robot => ({ id: robot.toLowerCase(), text: `${robot}'s card`, robot })) as Prompt[]
+
+test('starts at most four bots at once, the first on the queue first', async ($, on) => {
+  const { asked } = await handOut($, on, SIX_ROBOTS)
+
+  expect(SIX_ROBOTS.map(card => asked[0]?.includes(`card [${card.id}]`))).toEqual([true, true, true, true, false, false])
+})
+
+test('counts the bots already working against the four', async ($, on) => {
+  const { asked } = await handOut($, on, SIX_ROBOTS, { Sparky: 'sparky', Bolt: 'bolt' })
+
+  expect(SIX_ROBOTS.map(card => asked[0]?.includes(`card [${card.id}]`))).toEqual([false, false, true, true, false, false])
+})
+
+test('with an open card on no bot the hand-out hands out no card', async ($, on) => {
+  const { asked } = await handOut($, on, [...ROBOT_CARDS, { id: 'h', text: 'Read the handoff' }])
+
+  expect(asked[0]?.includes('Write the scenarios')).toBe(false)
+})
+
+test('with an open card on no bot the lead is told to give each open card on no bot a bot by its code area first', async ($, on) => {
+  const { asked } = await handOut($, on, [...ROBOT_CARDS, { id: 'h', text: 'Read the handoff' }])
+
+  expect(['[h] Read the handoff', 'item.assign', 'bot.new', 'code area'].map(words => asked[0]?.includes(words))).toEqual([true, true, true, true])
+})
+
+test('with an open card on no bot the lead is told once, not again after every turn', async ($, on) => {
+  const { seeded, asked } = await handOut($, on, [...ROBOT_CARDS, { id: 'h', text: 'Read the handoff' }])
+  await $.turn.complete(FINISHED_TURN)
+  await unawaitedWorkSettled()
+
+  expect([asked.length, seeded.calls.filter(call => call.tool === 'queue.hand_out').length]).toEqual([1, 2])
+})
+
+test('hands out again once the card is given a bot', async ($, on) => {
+  const { asked } = await handOut($, on, [...ROBOT_CARDS, { id: 'h', text: 'Read the handoff', robot: 'Bolt' }])
+
+  expect([asked[0]?.includes('card [a]: Write the scenarios'), asked[0]?.includes('item.assign')]).toEqual([true, false])
 })
 
 /** This chat starts a sub-agent with the description and prompt given: what the started task shows as, and the queue's

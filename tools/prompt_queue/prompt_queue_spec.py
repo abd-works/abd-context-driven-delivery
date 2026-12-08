@@ -280,6 +280,67 @@ with describe(Queue):
             with it("takes its theme off"):
                 expect(self.queue.themes).to(equal({}))
 
+    with context("that the queue hands its bots their next cards"):
+        with before.each:
+            self.queue.prompts[0].assign("Bolt")
+            self.queue.prompts[1].assign("Bolt")
+
+        with it("hands each bot its first card that waits to be done"):
+            expect([(card["bot"], card["text"]) for card in self.queue.hand_out({})["cards"]]).to(equal([("Bolt", "Write the scenarios")]))
+
+        with it("never hands a bot a card asking the person a decision"):
+            self.queue.item(self.queue.prompts[0].id).wait_on_person()
+            expect([card["text"] for card in self.queue.hand_out({})["cards"]]).to(equal(["Run the unit tier"]))
+
+        with it("never hands a bot a done card"):
+            self.queue.item(self.queue.prompts[0].id).done()
+            expect([card["text"] for card in self.queue.hand_out({})["cards"]]).to(equal(["Run the unit tier"]))
+
+        with it("starts no bot whose cards all wait on the person"):
+            for item in self.queue.prompts:
+                item.wait_on_person()
+            expect(self.queue.hand_out({})["cards"]).to(equal([]))
+
+        with it("passes over a bot still working the card it was handed, counting it as working"):
+            first = self.queue.prompts[0].id
+            expect(self.queue.hand_out({"bolt": first})).to(equal({"unassigned": [], "working": ["Bolt"], "cards": []}))
+
+        with it("hands a bot whose handed card is done its next card"):
+            first = self.queue.prompts[0].id
+            self.queue.item(first).done()
+            expect([card["text"] for card in self.queue.hand_out({"Bolt": first})["cards"]]).to(equal(["Run the unit tier"]))
+
+        with context("with six bots each holding a card that waits"):
+            with before.each:
+                for name in ["Cog", "Zap", "Gizmo", "Pixel", "Rivet"]:
+                    self.queue.new_bot(name, "", [{"text": f"{name}'s card"}])
+
+            with it("starts at most four bots at once, the first on the queue first"):
+                expect([card["bot"] for card in self.queue.hand_out({})["cards"]]).to(equal(["Bolt", "Cog", "Zap", "Gizmo"]))
+
+            with it("counts the bots already working against the four"):
+                working = {"Bolt": self.queue.prompts[0].id, "Cog": self.queue.bot("Cog").items[0].id}
+                expect([card["bot"] for card in self.queue.hand_out(working)["cards"]]).to(equal(["Zap", "Gizmo"]))
+
+        with context("with an open card on no bot"):
+            with before.each:
+                self.queue.new_item("Read the handoff")
+
+            with it("hands out no card"):
+                expect(self.queue.hand_out({})["cards"]).to(equal([]))
+
+            with it("names each open card on no bot, to be given a bot first"):
+                expect([card["text"] for card in self.queue.hand_out({})["unassigned"]]).to(equal(["Read the handoff"]))
+
+            with it("hands out again once the card is given a bot"):
+                self.queue.item(self.queue.prompts[-1].id).assign("Cog")
+                expect([card["bot"] for card in self.queue.hand_out({})["cards"]]).to(equal(["Bolt", "Cog"]))
+
+        with it("leaves a done card on no bot out of the cards to give a bot"):
+            made = self.queue.new_item("Read the handoff")["id"]
+            self.queue.item(made).done()
+            expect(self.queue.hand_out({})["unassigned"]).to(equal([]))
+
     with it("refuses a bot with no name, queuing nothing"):
         expect(lambda: self.queue.new_bot("  ", "nobody", [{"text": "Run the heavy tier"}])).to(raise_error(RobotNotNamed))
         expect(len(self.queue.prompts)).to(equal(2))
@@ -571,6 +632,12 @@ with describe(Queue):
                 os.environ.pop("CDD_CHATS_FOLDER", None)
             else:
                 os.environ["CDD_CHATS_FOLDER"] = self.prior_chats
+
+        with it("never hands a bot a card that waits on another chat"):
+            for item in self.queue.prompts:
+                item.assign("Bolt")
+            self.queue.item(self.first).wait_on_chat("chat-2")
+            expect([card["text"] for card in self.queue.hand_out({})["cards"]]).to(equal(["Run the unit tier"]))
 
         with it("marks a card waiting on the person as asking a decision, so the pointer passes over it"):
             self.queue.item(self.first).wait_on_person()

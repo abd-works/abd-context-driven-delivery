@@ -8,7 +8,7 @@ import { PromptQueue, listedItems, parseJsonArray, slashCommandOf } from './queu
 import { botNew } from './bot-client'
 import { itemAddInterruption, itemAssign, itemAttach, itemDone, itemEdit, itemMove, itemRemove, itemReopen, itemSetSteps, itemSplit } from './item-client'
 import { itemStepBack, itemStepMove, itemStepOn, itemStepRemove } from './item-step-client'
-import { QueueCallFailed, SERVERS, chatsList, queueClear, queueFlush, queueIsOnlyTalk, queueNewItem, queueSendToChat, queueShow, queueSwitchOff, queueSwitchOn, type Answered } from './queue-client'
+import { QueueCallFailed, SERVERS, chatsList, queueClear, queueFlush, queueIsOnlyTalk, queueNewItem, queueSendToChat, queueShow, queueHandOut, queueSwitchOff, queueSwitchOn, type Answered, type HandOut, type HandOutCard } from './queue-client'
 
 const GROUPING_MODEL = 'sonnet'
 const GROUPING_TOKENS = 4096
@@ -79,6 +79,8 @@ const failure = atom({ plugin: 'prompt-queue', key: 'failure' } as const, null a
 const isPlaying = atom({ plugin: 'prompt-queue', key: 'isPlaying' } as const, false)
 /** The card each robot was last handed, so a robot that stops without marking it done is not handed it again. */
 const sentCards = atom({ plugin: 'prompt-queue', key: 'sentCards' } as const, {} as Record<string, string>)
+/** The open cards on no bot this chat was last told to give a bot, so it is told once for the same cards. */
+const askedToAssign = atom({ plugin: 'prompt-queue', key: 'askedToAssign' } as const, '')
 /** Each robot's sub-agent id, from this chat's Agent call that started it, so its next card is sent to that sub-agent. */
 const robotAgents = atom({ plugin: 'prompt-queue', key: 'robotAgents' } as const, {} as Record<string, string>)
 /** The robots started by an Agent call that has not answered yet, by that call's id, with what the robot held before:
@@ -1310,37 +1312,56 @@ export function agentNameOf(task: SubAgentTask, place: number): string {
 }
 
 /**
- * Sub-agent mode, playing: this chat is the orchestrator. Each robot whose last card is done, or that has had none, is
- * handed its next open card: this chat is asked to send the robot the card's words exactly, and to mark the card done
- * when the robot reports it finished. A robot whose next open card is the one it was last handed is still working it
- * and is passed over; one whose earlier card was opened again is handed that card. With nothing to hand out, this chat
- * is asked nothing. Work given to no robot stays this chat's own: only the sub-agents button groups cards into robots,
- * so cards that come onto the queue later, such as a handoff's steps for this chat, never gain a robot nobody gave them.
+ * Sub-agent mode, playing: this chat is the orchestrator, and the cdd server's queue decides what it hands out
+ * (queue.hand_out), from the card each robot was last handed. While an open card is on no bot, nothing is handed out:
+ * this chat is told once to give each such card a bot by its code area. Otherwise each bot the queue names is handed its
+ * card to work, at most four robots running at once; this chat is asked to send the robot the card's words exactly, and
+ * to mark the card done when the robot reports it finished. With nothing to hand out, this chat is asked nothing.
  */
 export async function sendTasksToSubAgents($: EngineInterface): Promise<void> {
-  const held = (await heldQueue($)).prompts
   const sent = await read($, sentCards)
-  const handed: { robot: string; card: QueuedPrompt }[] = []
-  for (const [place, task] of robotsOf(held.filter(prompt => !prompt.is_done), await read($, tasks)).entries()) {
-    const robot = agentNameOf(task, place)
-    const card = held.find(prompt => isSameRobot(prompt.robot, robot) && !prompt.is_done)
-    if (card && card.id !== sent[robot]) {
-      handed.push({ robot, card })
-    }
-  }
-  if (handed.length === 0) {
+  let decided: HandOut
+  try {
+    decided = await queueHandOut($, sent)
+  } catch (thrown) {
+    await showFailure($, `Nothing handed out: ${reasonOf(thrown)}`, 'Asking the cdd server what to hand out with queue.hand_out')
     return
   }
-  await update($, sentCards, cards => ({ ...cards, ...Object.fromEntries(handed.map(({ robot, card }) => [robot, card.id])) }))
-  $.prompt.submit({ text: handOutOf(handed, await read($, robotAgents), await $.session.id()), asUser: true })
+  if (decided.unassigned.length > 0) {
+    await askToAssign($, decided.unassigned)
+    return
+  }
+  await update($, askedToAssign, () => '')
+  if (decided.cards.length === 0) {
+    return
+  }
+  await update($, sentCards, cards => ({ ...cards, ...Object.fromEntries(decided.cards.map(card => [card.bot, card.id])) }))
+  $.prompt.submit({ text: handOutOf(decided.cards, await read($, robotAgents), await $.session.id()), asUser: true })
     .catch(thrown => showFailure($, `Not sent: ${reasonOf(thrown)}`, 'Playing the queue in sub-agent mode, asking this chat to hand out the robots\' cards'))
+}
+
+/** This chat is told to give every open card on no bot a bot before any hand-out, once for the same cards, so a turn
+ * that ends without giving them one is not asked again. */
+async function askToAssign($: EngineInterface, unassigned: HandOutCard[]): Promise<void> {
+  const cards = unassigned.map(card => card.id).join(' ')
+  if ((await read($, askedToAssign)) === cards) {
+    return
+  }
+  await update($, askedToAssign, () => cards)
+  const asked = [
+    'Nothing is handed out to the robots while a card is on no bot: in sub-agent mode every card belongs to a bot. ' +
+      "Give each card below to the bot that owns its code area with item.assign, or, for a code area no bot has, to a new bot with bot.new and its theme. Then call queue.show and check no open card is on no bot; the hand-out follows.",
+    ...unassigned.map(goalLineOf),
+  ].join('\n')
+  $.prompt.submit({ text: asked, asUser: true })
+    .catch(thrown => showFailure($, `Not sent: ${reasonOf(thrown)}`, 'Asking this chat to give the cards on no bot a bot'))
 }
 
 /** What this chat is asked when robots are due their next card: who gets which words, and how to hand them over. A
  * robot whose sub-agent is known is sent its words by that sub-agent's id; one not started yet is started with the
  * Agent tool, its description starting with the robot's name, so the queue learns which sub-agent is that robot. Each
  * start goes in a message of its own: several Agent calls in one message have all failed together, starting none. */
-function handOutOf(handed: { robot: string; card: QueuedPrompt }[], agents: Record<string, string>, chat: string): string {
+function handOutOf(handed: Required<HandOutCard>[], agents: Record<string, string>, chat: string): string {
   return [
     "Hand out the robots' next cards. Send each robot its card's words exactly as written below, followed by one line: " +
       `"Before you start, break card [<card id>] into a discrete task list of your own plan, and put it on the card with item.set_steps(chat=\\"${chat}\\", item=\\"<card id>\\", steps=[...]); ` +
@@ -1348,6 +1369,7 @@ function handOutOf(handed: { robot: string; card: QueuedPrompt }[], agents: Reco
     'When a card already has steps, work them, adding or changing steps with item.set_steps as the robot learns more.',
     'Start each robot below that is not running yet with one Agent call per message, in the background, and send nothing else in that message: ' +
       'a background robot runs alongside the others, so starting them one message after another costs nothing. SendMessage calls to robots already running may go together in one message.',
+    'At most 4 robots run at once: the queue named only the robots below, and the rest wait for a later hand-out.',
     'An Agent call that returned an error started no robot: start that robot again, alone in its own message. ' +
       'Never tell the person a robot is running until its Agent call returned a launched agent.',
     'Tell each robot too: name card [<card id>] in every report, with your robot name, so each report is matched to its card.',
@@ -1355,11 +1377,11 @@ function handOutOf(handed: { robot: string; card: QueuedPrompt }[], agents: Reco
     `Tell each robot too: ${TEST_ONLY_WHAT_CHANGED}`,
     'When a robot tells you it finished, mark its card done with item.done; its next card follows.',
     CHECK_ROBOT_ALIVE,
-    ...handed.map(({ robot, card }) => {
-      const how = agents[robot]
-        ? `SendMessage to ${agents[robot]}`
-        : `start it with the Agent tool in the background, its description starting "${robot}: " and its prompt starting "Card [${card.id}]: "`
-      return `- ${robot} (${how}), card [${card.id}]: ${card.text}`
+    ...handed.map(card => {
+      const how = agents[card.bot]
+        ? `SendMessage to ${agents[card.bot]}`
+        : `start it with the Agent tool in the background, its description starting "${card.bot}: " and its prompt starting "Card [${card.id}]: "`
+      return `- ${card.bot} (${how}), card [${card.id}]: ${card.text}`
     }),
   ].join('\n')
 }

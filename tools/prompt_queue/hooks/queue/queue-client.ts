@@ -101,6 +101,19 @@ export async function queueSendToChat($: EngineInterface, items: string[], toCha
   return changeTool($, 'queue.send_to_chat', { items, to_chat: toChat })
 }
 
+/** A card as queue.hand_out names it: its id and text, and, for a card to hand out, the bot it goes to. */
+export type HandOutCard = { id: string; text: string; bot?: string }
+
+/** What queue.hand_out answers: the open cards on no bot, which stop every hand-out until each is given a bot; the bots
+ * still working the card they were handed; and the cards to hand out, at most four robots running at once. */
+export type HandOut = { unassigned: HandOutCard[]; working: string[]; cards: Required<HandOutCard>[] }
+
+/** What the lead hands out next in sub-agent mode, as the cdd server's queue decides it from the card each robot was
+ * last handed. */
+export async function queueHandOut($: EngineInterface, handed: Record<string, string>): Promise<HandOut> {
+  return callTool<HandOut>($, 'queue.hand_out', { handed })
+}
+
 export async function queueIsOnlyTalk($: EngineInterface, message: string): Promise<boolean> {
   return (await callTool<{ is_only_talk: boolean }>($, 'queue.is_only_talk', { message })).is_only_talk
 }
