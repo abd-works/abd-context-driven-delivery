@@ -53,7 +53,7 @@ def _realization_findings(project: BookshopWorkingCopy) -> list[str]:
     return [found for found in project.findings(_RULE) if "has a realization" in found]
 
 
-_EMPTY_CART_GIVEN = "  *And* the Customer has ++[Cart](../../../.context/domain-model.md#cart-aggregate-root-entity)++ ++[empty cart](#ex-emptyc)++\n"
+_EMPTY_CART_GIVEN = "  *And* the Customer has ++[Cart](../../../.context/domain-model.md#cart-aggregate-root-entity)++ ++[empty cart](#fill-cart/add-books/add-book-to-cart/background/empty-cart)++\n"
 _SELLS_TINY_TALES = "given the Bookshop sells ++Book++ ++Tiny Tales++"
 # The Background's Givens set up by the statements of the flow: each repository operation the seed reaches, after a
 # comment that says which Given the statements set up.
@@ -148,7 +148,7 @@ with description("a markdown When whose realization names a model operation") as
         with before.all:
             unlinked = "*When* the Customer adds Tiny Tales to the Cart"
             linked = (
-                "*When* the Customer adds ++[Book](../../../.context/domain-model.md#book-aggregate-root-entity)++ ++[Tiny Tales](#ex-tnytls)++ "
+                "*When* the Customer adds ++[Book](../../../.context/domain-model.md#book-aggregate-root-entity)++ ++[Tiny Tales](#fill-cart/add-books/add-book-to-cart/background/tiny-tales)++ "
                 "to the ++[Cart](../../../.context/domain-model.md#cart-aggregate-root-entity)++"
             )
             self.project = BookshopWorkingCopy(("stories", "ddd"), rewritten={_ADD_BOOK: (linked, unlinked)})
