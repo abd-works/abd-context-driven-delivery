@@ -10,7 +10,7 @@
 - The class boxes the story explorer draws move to a class explorer; the UX mockup stays the design canvas, and its views move a person between the canvas and the other panes.
 - Views are written by hand and kept, in the practice's folder beside its other formats. Generated: each node's typed client, the graphs, and the base UI code every app shares (events, fields, a control for each node tool), from the TypeScript generators extended for it.
 - Every explorer joins the guidance panel the same way: it shows only what the session's guidance selection lets through, follows the parent pane's selection through the Session while synced, narrows its nodes to those linked to the parent's selected node, shows its failures under the panel, and takes comments on any node or edge.
-- **No view models (the person, 2026-12-08):** a view holds its domain object's generated client and nothing else; there is no `<<application>>` class between them. Everything a page would keep — what is shown, toggled, opened or selected — is the domain's: when the domain lacks it, it is added to the Python object, such as show rules as a toggle on the Graph.
+- **No view models (the person, 2026-12-08):** a view holds its domain object's generated client and nothing else; no view model stands between them. Each app still has its composition root, its one `<<application>>` class (the person: "there still needs to be the master applications that wire everything together"): it makes the connection, builds the clients, mounts the views in its pane and follows the Session's version, and keeps no state of any object. Everything a page would keep — what is shown, toggled, opened or selected — is the domain's: when the domain lacks it, it is added to the Python object, such as show rules as a toggle on the Graph.
 - **Placement (the person, 2026-12-08):** one overarching panel page and app at the top, in `harness/guidance_panel/` since it spans more than `space/`; every other component sits in the module of the domain it shows, as cdd_architecture says — the session and its sub-domains (branch, repo) in `space/`, the fidelities and filters in `space/session/practices/`, the rules in `harness/guidance/`, the graph in `harness/graph/`. No module gathers the shared part; each explorer's view is handed the clients of the domain objects it uses, and the rule each one follows is decided in that object's Python.
 
 ## clean engineering:
@@ -22,6 +22,13 @@
 // composes the views of every module below, owns none of their work; no view model — each view is handed its object's client
 // dep -> harness/guidance, harness/panes, harness/graph, harness/files_app
 // ? harness imports nothing from space, tools or cdd_guidance (AGENTS.md): the session, repo, practices, comments and failure views, and the practices' panes, register with the panel instead, as space/session registers with SESSION_OPENING.open_with
+```
+
+##### GuidancePanelApp <<application>>
+
+```
+// composition root: its server and entry page; makes the CddConnection, builds the generated clients of the panel's objects and of each pane's, mounts GuidancePageView, follows Session.after
+// keeps no state of any object: a view reads its object through its client
 ```
 
 ##### GuidancePageView
@@ -225,6 +232,13 @@
 // ? — the nodes linked to a given node, followed on the graph's edges, never by name; a child pane shows only these for the parent's selected node
 ```
 
+##### KnowledgeGraphApp <<application>>
+
+```
+// composition root: its server and entry page; makes the CddConnection, builds the generated clients (the Graph, the Session, the GuidanceSelection), mounts KnowledgeGraphExplorerView in its pane
+// existing: harness/graph/app (main.tsx, server.ts)
+```
+
 ##### KnowledgeGraphExplorerView
 
 ```
@@ -269,6 +283,13 @@
 // dep -> harness/graph, space/session, space/session/practices
 ```
 
+##### FileExplorerApp <<application>>
+
+```
+// composition root: its server and entry page; makes the CddConnection, builds the generated clients, mounts FileExplorerView in its pane
+// existing: harness/files_app/app (main.tsx, files-server.ts), without the Content Viewer
+```
+
 ##### FileExplorerView
 
 ```
@@ -281,6 +302,13 @@
 ```
 // ? name — the Content Viewer pane, its own module, not part of the File Explorer's (the person, 2026-12-08)
 // dep -> harness/graph, space/session, space/session/files
+```
+
+##### ContentViewerApp <<application>>
+
+```
+// composition root: its server and entry page; makes the CddConnection, builds the generated clients (the FileManager, the Session), mounts ContentViewerView in its pane
+// ? new app, taken out of harness/files_app/app
 ```
 
 ##### ContentViewerView
@@ -349,10 +377,24 @@
 // Story Explorer: a story in the story hierarchy
 ```
 
+##### StoryUiApp <<application>>
+
+```
+// composition root: its server and entry page; makes the CddConnection, builds the generated clients (the StoryMap and its nodes, the Session), mounts StoryEditorView in its pane
+// existing: cdd_guidance/practices/stories/app (main.tsx, story-map-page.ts, story-map-routes.ts)
+```
+
 ##### StoryEditorView
 
 ```
 // the Story UI as a pane, given the StoryMap's client: the story map and its increments
+```
+
+##### StoryExplorerApp <<application>>
+
+```
+// composition root: its server and entry page; makes the CddConnection, builds the generated clients (the StoryMap, the Session), mounts StoryExplorerView beside the live screen in its pane
+// ? today the explorer is rendered into each design canvas version (ux model/claude_design/explorer.dc.html); as a pane it is an app of its own
 ```
 
 ##### StoryExplorerView
@@ -377,6 +419,13 @@
 
 ```
 // Class Explorer: one class as a box with its operations and properties
+```
+
+##### ClassExplorerApp <<application>>
+
+```
+// composition root: its server and entry page; makes the CddConnection, builds the generated clients (the Clean Engineering model's modules and classes, the Session), mounts ClassExplorerView in its pane
+// new app
 ```
 
 ##### ClassExplorerView
