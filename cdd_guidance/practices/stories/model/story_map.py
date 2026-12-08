@@ -1729,8 +1729,10 @@ class StoryMap(StoryNode, FormatAdapter):
 
         def made() -> tuple[StoryMap, Path]:
             stories = session.graph.practices.of(cls.practice_class)
-            written = stories.fidelities.entries["story_map"].session_output.written.files()
-            there = [entry.path for format in ("markdown", "drawio") for entry in written.get(format, []) if (session.checkout.root / entry.path).is_file()]
+            # The declared paths alone: listing the fidelity's files places every file of the practice, which took the
+            # server seconds on each poll after the graph changed.
+            declared = stories.fidelities.entries["story_map"].session_output.written.output_paths()
+            there = [path for format in ("markdown", "drawio") for path in declared.get(format, []) if (session.checkout.root / path).is_file()]
             if not there:
                 raise StoryNodeNotFound(f"{session.name}: no story map where the session writes its story map", cls)
             file = session.checkout.root / there[0]
