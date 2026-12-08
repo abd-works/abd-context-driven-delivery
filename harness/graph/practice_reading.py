@@ -84,6 +84,8 @@ class PracticeReading:
         # *PracticeNodes*: its root node, its nodes, and its edges); none until a graph holds the practice.
         self.graph: Graph | None = None
         self.in_graph: PracticeNodes | None = None
+        # The fidelity files last worked out, with the revision of the graph's nodes they were worked out at.
+        self._fidelity_files: tuple[int | None, FidelityFiles] | None = None
 
     def held_in(self, graph: Graph, nodes: PracticeNodes) -> None:
         """Be read in graph, where nodes, the practice's part of it, holds the practice's nodes and edges."""
@@ -93,8 +95,16 @@ class PracticeReading:
     @property
     def fidelity_files(self) -> FidelityFiles:
         """The files this practice's nodes were read from, each at the fidelity it is written at, as the graph holds them
-        now: which files belong to a fidelity comes from what the graph read from them."""
-        return FidelityFiles(self)
+        now: which files belong to a fidelity comes from what the graph read from them. Worked out from every node of the
+        practice, which takes seconds on a large working copy, so the answer is kept until the graph's nodes or their
+        paths change (``HeldPaths.revision``) and every list of files a page asks for in between reads it at once."""
+        revision = self.graph.paths.revision if self.graph is not None else None
+        kept = self._fidelity_files
+        if kept is not None and kept[0] == revision:
+            return kept[1]
+        files = FidelityFiles(self)
+        self._fidelity_files = (revision, files)
+        return files
 
     def holds_none_of_its_model(self, file: Path) -> bool:
         """Whether file, one a format of this practice could be written in, holds none of the practice's model, so it is

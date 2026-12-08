@@ -3,7 +3,7 @@ written at the highest fidelity a node read from it shows, the fidelity its read
 that creates the node's type. No folder is searched and no declared pattern is matched: a file belongs to a fidelity
 because of what the graph read from it."""
 
-from expects import contain, equal, expect
+from expects import be, contain, equal, expect
 from mamba import before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -254,3 +254,17 @@ with description("the files a practice's fidelity is written in, as the graph re
         with it("should say a realization heading no scenario the graph read holds none of its model"):
             reading = self.scenario_fixture.practice.reading
             expect(reading.holds_none_of_its_model(self.scenario_fixture.root / ".context/other-scenario-realization.md")).to(equal(True))
+
+    # Which fidelity each file is at is worked out from every node of the practice, which takes seconds on a large
+    # working copy, and every list of files a page asks for reads it; so it is kept until the graph's nodes change.
+    with context("asked again while the graph's nodes are unchanged"):
+        with it("should answer the files it worked out before"):
+            reading = self.fixture.practice.reading
+            expect(reading.fidelity_files).to(be(reading.fidelity_files))
+
+    with context("asked again after the graph's nodes changed"):
+        with it("should work the files out again"):
+            reading = self.fixture.practice.reading
+            before_the_change = reading.fidelity_files
+            reading.graph.paths.held()
+            expect(reading.fidelity_files).not_to(be(before_the_change))
