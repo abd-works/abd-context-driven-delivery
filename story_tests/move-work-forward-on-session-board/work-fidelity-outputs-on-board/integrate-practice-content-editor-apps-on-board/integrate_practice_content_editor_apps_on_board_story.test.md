@@ -60,7 +60,7 @@ Each term links to its class in the model, [editor-apps-model.md](../../../../ha
 | ++FidelityProgress++ | FidelityProgressClientGenerated |
 | ++BacklogItem++ | BacklogItemClientGenerated |
 
-## Story: Refactor Knowledge Graph App To Web Domain Access <!-- id:st-736j5q -->
+## Story: Refactor Knowledge Graph App To Web Domain Access
 
 ### Evidence
 
@@ -69,9 +69,9 @@ Each term links to its class in the model, [editor-apps-model.md](../../../../ha
 | `.context/story-map.md` | Move Work Forward On Session Board > Integrate Practice Content Editor Apps On Board > Agent --> Refactor Knowledge Graph App To Web Domain Access |
 | `cdd_guidance/patterns/cdd_architecture` | the TypeScript language adapter the pattern generates |
 
-#### Scenario: The Graph app reaches the CDD domain only through the generated adapter <!-- id:sc-wgr8ee -->
+#### Scenario: The Graph app reaches the CDD domain only through the generated adapter
 
-*Given* the cdd_architecture pattern has generated the TypeScript language adapter <!-- id:st-xyo3k3 -->  
-*When* the Agent refactors the Graph app <!-- id:st-hity4u -->  
-*Then* every call the Graph app makes to the CDD domain goes through the generated adapter <!-- id:st-6dyr1x -->  
-  *And* the Graph app keeps no calls of its own to the domain's tools <!-- id:st-ogp45a -->
+*Given* the cdd_architecture pattern has generated the TypeScript language adapter  
+*When* the Agent refactors the Graph app  
+*Then* every call the Graph app makes to the CDD domain goes through the generated adapter  
+  *And* the Graph app keeps no calls of its own to the domain's tools

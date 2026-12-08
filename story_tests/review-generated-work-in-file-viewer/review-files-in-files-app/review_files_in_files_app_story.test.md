@@ -5,7 +5,7 @@ format: md
 section: body
 ---
 
-# Epic: Review Files In Files App <!-- id:ep-0dw0vn -->
+# Epic: Review Files In Files App
 
 Map: [story-map.md](../../../.context/story-map.md#e-review-generated-work-in-file-viewer). Acceptance tests: `story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review-files-in-files-app.story.shared.py`, replayed by `.story.domain.spec.py` and `.story.server.spec.py` beside it, for what the session answers; `harness/files_app/app/files/*.spec.ts` for what only the page shows; `review-files-in-files-app.story.ui_e2e_spec.py` beside it runs the examples named ++another project++ in a real browser.
 
@@ -55,120 +55,120 @@ A chat working in a repository other than the CDD checkout opens the Files app o
 
 ## Sub-epic: Open Files In Files App
 
-## Story: List This Session Or All Session Files <!-- id:st-aam89r -->
+## Story: List This Session Or All Session Files
 
 Requested (the person, 2026-11-15): two buttons. All session files lists every file under the session's root; This session lists the files the session's branch changed against main. The stages, practices and formats selected narrow both: a file shows in a format selected, and when it belongs to a fidelity of a stage and practice selected, or to no fidelity at all. So a person can list, for example, every drawio file, or only this session's markdown and code. The session answers each file with its format and the fidelities it belongs to; the page filters.
 
-#### Scenario: List all session files, then this session's <!-- id:sc-8785y0 -->
+#### Scenario: List all session files, then this session's
 
-*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filebar-filesfile-barts) has Discovery selected, and the session's root holds *.context/stories-story-map.md* of the story map, *specs/checkout.md* of Specification's scenarios, and *notes/plain.txt* and *src/order.py* of no fidelity, the branch having changed only *order.py* <!-- id:st-qbwgw0 -->
-*When* the Person lists All session files <!-- id:st-xtnfrq -->
-*Then* the file bar lists *stories-story-map.md*, *plain.txt* and *order.py* <!-- id:st-415rta -->
-*And* leaves out *checkout.md*, whose stage is not selected <!-- id:st-3qxy8g -->
-*When* the Person lists This session <!-- id:st-rwr3d1 -->
-*Then* the file bar lists *order.py* alone <!-- id:st-kp2gkn -->
+*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filebar-filesfile-barts) has Discovery selected, and the session's root holds *.context/stories-story-map.md* of the story map, *specs/checkout.md* of Specification's scenarios, and *notes/plain.txt* and *src/order.py* of no fidelity, the branch having changed only *order.py*
+*When* the Person lists All session files
+*Then* the file bar lists *stories-story-map.md*, *plain.txt* and *order.py*
+*And* leaves out *checkout.md*, whose stage is not selected
+*When* the Person lists This session
+*Then* the file bar lists *order.py* alone
 
-#### Scenario: List the files again on each press <!-- id:sc-4zwr7r -->
+#### Scenario: List the files again on each press
 
 Found on 2026-11-19 (exploratory testing, pixel-01): the files were listed once as the page opened, so a file renamed on disk kept its old name in the list until the page was loaded again. Acceptance tests: `harness/files_app/app/files/files-page.spec.ts`; `open-files-in-files-app.story.ui_e2e_spec.py` for the page.
 
-*Given* the file bar lists *src/order.py*, and *order.py* was renamed *basket.py* on disk since the page opened <!-- id:st-gfizsx -->
-*When* the Person lists All session files again <!-- id:st-o4ml0v -->
-*Then* the file bar lists *src/basket.py* <!-- id:st-a2glv4 -->
-*And* lists *src/order.py* no longer as a file to open <!-- id:st-pyzmtc -->
+*Given* the file bar lists *src/order.py*, and *order.py* was renamed *basket.py* on disk since the page opened
+*When* the Person lists All session files again
+*Then* the file bar lists *src/basket.py*
+*And* lists *src/order.py* no longer as a file to open
 
 ##### Example: another project
 
-*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) is opened on ++another project++, its link naming design-review's stories-story-map <!-- id:st-9iq04s -->
-*When* the Person lists All session files <!-- id:st-3unpjs -->
-*Then* the file bar lists that project's *story-map.drawio* and *story-map.whiteboard* as the story map files on disk, not a file of the CDD checkout, since a diagram is drawn in draw.io and on a whiteboard <!-- id:st-snqh21 -->
-*And* marks the story map files it does not hold, such as *thin-slice.whiteboard*, as not generated yet <!-- id:st-lusg7k -->
+*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) is opened on ++another project++, its link naming design-review's stories-story-map
+*When* the Person lists All session files
+*Then* the file bar lists that project's *story-map.drawio* and *story-map.whiteboard* as the story map files on disk, not a file of the CDD checkout, since a diagram is drawn in draw.io and on a whiteboard
+*And* marks the story map files it does not hold, such as *thin-slice.whiteboard*, as not generated yet
 
-#### Scenario: List this session's own files in a folder with no git <!-- id:sc-53hrrm -->
+#### Scenario: List this session's own files in a folder with no git
 
 Reported (Nov 18 demo, 2026-11-18): in a plain folder This session listed nothing, since with no branch no file is ever changed; and the Files app opened without the sketch just written, since no fidelity declares it. The sketch holds a section for each practice, so it is every fidelity's.
 
-*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filebar-filesfile-barts) is opened on a project in a plain folder, with no git repository, whose session's root holds its story map *.context/story-map.md*, the session's sketch *.context/{session}-sketch.md*, and *notes/plain.txt* of no fidelity <!-- id:st-t6ryne -->
-*When* the Person lists This session <!-- id:st-iy3fq7 -->
-*Then* the file bar lists *story-map.md*, the file the session's story map fidelity declares, and the session's sketch <!-- id:st-a0rt26 -->
-*And* leaves out *plain.txt* <!-- id:st-0jhvhb -->
+*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filebar-filesfile-barts) is opened on a project in a plain folder, with no git repository, whose session's root holds its story map *.context/story-map.md*, the session's sketch *.context/{session}-sketch.md*, and *notes/plain.txt* of no fidelity
+*When* the Person lists This session
+*Then* the file bar lists *story-map.md*, the file the session's story map fidelity declares, and the session's sketch
+*And* leaves out *plain.txt*
 
 ##### Example: a plain folder
 
-*Given* the Files app is opened on ++a plain folder++, its link naming plain-work's stories-story-map <!-- id:st-5baypo -->
-*When* the Person lists This session <!-- id:st-cpaadg -->
-*Then* the file bar lists *.context/plain-work-sketch.md* and *.context/story-map.md* <!-- id:st-qz0txh -->
+*Given* the Files app is opened on ++a plain folder++, its link naming plain-work's stories-story-map
+*When* the Person lists This session
+*Then* the file bar lists *.context/plain-work-sketch.md* and *.context/story-map.md*
 
-#### Scenario: List all session files in the formats selected <!-- id:sc-pa37a5 -->
+#### Scenario: List all session files in the formats selected
 
-*Given* the Files app has Discovery and the markdown format selected <!-- id:st-q4cnqf -->
-*When* the Person lists All session files <!-- id:st-uy6eb0 -->
-*Then* the file bar lists only the Discovery markdown files <!-- id:st-l9sv9e -->
+*Given* the Files app has Discovery and the markdown format selected
+*When* the Person lists All session files
+*Then* the file bar lists only the Discovery markdown files
 
-#### Scenario: Keep a published design canvas <!-- id:sc-9fb9ol -->
+#### Scenario: Keep a published design canvas
 
-*Given* the Files app lists a design canvas published at its link, unchanged, and *cart.py*, unchanged <!-- id:st-qq3hx6 -->
-*When* the Person lists This session <!-- id:st-pp65kw -->
-*Then* the file bar lists the design canvas alone, which opens at its link <!-- id:st-mff88c -->
+*Given* the Files app lists a design canvas published at its link, unchanged, and *cart.py*, unchanged
+*When* the Person lists This session
+*Then* the file bar lists the design canvas alone, which opens at its link
 
-## Story: Toggle Practice In Files App <!-- id:st-zhhv0i -->
+## Story: Toggle Practice In Files App
 
-#### Scenario: Show each practice as a toggle in its colour <!-- id:sc-yhn7cm -->
+#### Scenario: Show each practice as a toggle in its colour
 
-*Given* checkout-flow works on Stories and has DDD turned off <!-- id:st-m0bx8r -->
-*When* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) opens <!-- id:st-asvo1n -->
-*Then* the top of the page shows a Stories toggle filled in Stories' colour, *#6BCB77* <!-- id:st-718oeg -->
-*And* a DDD toggle drawn as an outline in DDD's colour, *#6C5CE7* <!-- id:st-1tkabn -->
+*Given* checkout-flow works on Stories and has DDD turned off
+*When* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) opens
+*Then* the top of the page shows a Stories toggle filled in Stories' colour, *#6BCB77*
+*And* a DDD toggle drawn as an outline in DDD's colour, *#6C5CE7*
 
-#### Scenario: List only the files of the practices turned on <!-- id:sc-835aj5 -->
+#### Scenario: List only the files of the practices turned on
 
-*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets)'s link names stories-story-map and ddd-bounded-context <!-- id:st-p90sdv -->
-*But* checkout-flow has DDD turned off <!-- id:st-sqthfp -->
-*When* the Files app opens <!-- id:st-5ci8az -->
-*Then* it lists *story-map.md* <!-- id:st-hsialr -->
-*But* not *bounded-context-map.md* <!-- id:st-gy9xhj -->
+*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets)'s link names stories-story-map and ddd-bounded-context
+*But* checkout-flow has DDD turned off
+*When* the Files app opens
+*Then* it lists *story-map.md*
+*But* not *bounded-context-map.md*
 
-#### Scenario: Turn a practice on to show its files <!-- id:sc-slzbdm -->
+#### Scenario: Turn a practice on to show its files
 
-*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) shows the DDD toggle as an outline <!-- id:st-4kstfq -->
-*When* the Person turns DDD on <!-- id:st-unl83y -->
-*Then* checkout-flow's session works on DDD, saved in its session.json <!-- id:st-2fncel -->
-*And* the DDD toggle fills in DDD's colour <!-- id:st-glbxcu -->
-*And* the Files app lists *bounded-context-map.md* beside *story-map.md* <!-- id:st-fd78b2 -->
-*And* the Files app can Keep Chat Bar Practices In Sync <!-- id:st-sjtfgh -->
+*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) shows the DDD toggle as an outline
+*When* the Person turns DDD on
+*Then* checkout-flow's session works on DDD, saved in its session.json
+*And* the DDD toggle fills in DDD's colour
+*And* the Files app lists *bounded-context-map.md* beside *story-map.md*
+*And* the Files app can Keep Chat Bar Practices In Sync
 
-#### Scenario: Turn a practice off to hide its files <!-- id:sc-j2d5kv -->
+#### Scenario: Turn a practice off to hide its files
 
-*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) shows the Stories toggle filled <!-- id:st-ptd0vi -->
-*When* the Person turns Stories off <!-- id:st-zuxofx -->
-*Then* checkout-flow's session no longer works on Stories <!-- id:st-gpqygl -->
-*And* the Stories toggle shows as an outline <!-- id:st-hi84iz -->
-*And* the Files app no longer lists *story-map.md* <!-- id:st-jdm0zm -->
+*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) shows the Stories toggle filled
+*When* the Person turns Stories off
+*Then* checkout-flow's session no longer works on Stories
+*And* the Stories toggle shows as an outline
+*And* the Files app no longer lists *story-map.md*
 
-#### Scenario: Turn a practice off before any stage is selected <!-- id:sc-ll3zgv -->
+#### Scenario: Turn a practice off before any stage is selected
 
 Round 3 of exploratory testing (r3-lens-05): with no stage selected yet the page listed every fidelity its link names, whatever practices were on, so a practice turned off kept its files in the list and its tree in the graph view. The page: `harness/files_app/app/files/files-page.spec.ts`.
 
-*Given* the Files app's link names stories-story-map and ddd-bounded-context, and no stage was selected for checkout-flow yet <!-- id:st-lc8o08 -->
-*When* the Person turns DDD off <!-- id:st-okc10q -->
-*Then* the Files app lists *story-map.md* <!-- id:st-ilp7l6 -->
-  *But* no longer *bounded-context-map.md* <!-- id:st-nwapup -->
+*Given* the Files app's link names stories-story-map and ddd-bounded-context, and no stage was selected for checkout-flow yet
+*When* the Person turns DDD off
+*Then* the Files app lists *story-map.md*
+  *But* no longer *bounded-context-map.md*
 
-## Story: Keep Chat Bar Practices In Sync <!-- id:st-tm21rz -->
+## Story: Keep Chat Bar Practices In Sync
 
-#### Scenario: Show a practice turned on in the Files app on the chat bar <!-- id:sc-c1x3dq -->
+#### Scenario: Show a practice turned on in the Files app on the chat bar
 
-*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) was opened from *checkout-chat*, which has checked in <!-- id:st-ib15wz -->
-*When* the Person turns DDD on in the Files app <!-- id:st-0ns026 -->
-*Then* *checkout-chat*'s chat bar, waiting on [session.guidance_selection_after](../../../space/session/session.py), shows ddd-bounded-context's dot <!-- id:st-dxq3sp -->
-*And* no refresh message is sent to *checkout-chat* <!-- id:st-6406sn -->
+*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) was opened from *checkout-chat*, which has checked in
+*When* the Person turns DDD on in the Files app
+*Then* *checkout-chat*'s chat bar, waiting on [session.guidance_selection_after](../../../space/session/session.py), shows ddd-bounded-context's dot
+*And* no refresh message is sent to *checkout-chat*
 
-#### Scenario: Show a practice turned off on the chat bar in the Files app <!-- id:sc-s6x0yo -->
+#### Scenario: Show a practice turned off on the chat bar in the Files app
 
-*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) shows the DDD toggle filled <!-- id:st-393fy7 -->
-*When* the Person turns DDD off on the chat bar <!-- id:st-y1wndr -->
-*Then* within a second, with no press in the Files app, the DDD toggle shows as an outline <!-- id:st-fxmf2c -->
-*And* the Files app no longer lists *bounded-context-map.md* <!-- id:st-zhovm8 -->
+*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) shows the DDD toggle filled
+*When* the Person turns DDD off on the chat bar
+*Then* within a second, with no press in the Files app, the DDD toggle shows as an outline
+*And* the Files app no longer lists *bounded-context-map.md*
 
 ---
 

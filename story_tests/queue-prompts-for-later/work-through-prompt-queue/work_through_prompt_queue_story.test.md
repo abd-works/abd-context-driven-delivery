@@ -5,7 +5,7 @@ format: md
 section: body
 ---
 
-# Sub-epic: Work Through Prompt Queue <!-- id:ep-lawwyj -->
+# Sub-epic: Work Through Prompt Queue
 
 The agent works through the queue in order and marks each prompt done; the person sets the pace with play, pause, send now and the queue's pointer. Evidence: `tools/prompt_queue/prompt_queue_spec.py`, `prompt_queue_heavy_spec.py`, `space/session` specs for handoffs, and the mod's plugin tests (`tools/prompt_queue/hooks/register.test.tsx`), unless a scenario says otherwise.
 
@@ -47,195 +47,195 @@ The agent works through the queue in order and marks each prompt done; the perso
 | ++ask for the next prompt++ | Take the next prompt on the queue. |
 | ++decision timed out++ | No answer came within a minute. Put prompt [a] back on the queue as unfinished: give it with prompt-queue.edit a text that starts with "[decision required]", then the question and your recommendation. Then take the next prompt on the queue. |
 
-## Story: Queue Prompts Through The Cdd Server <!-- id:st-7y0nb0 -->
+## Story: Queue Prompts Through The Cdd Server
 
-#### Scenario: Queue a list of work on the agent's own chat <!-- id:sc-ro28if -->
+#### Scenario: Queue a list of work on the agent's own chat
 
-*Given* the agent's chat has an empty prompt queue <!-- id:st-b6huyu -->
-*When* the agent queues ++Write the scenarios++, then ++Run the unit tier++, naming no chat <!-- id:st-bbsuep -->
-*Then* its chat's prompt queue holds ++Write the scenarios++, then ++Run the unit tier++ <!-- id:st-9zhsxx -->
+*Given* the agent's chat has an empty prompt queue
+*When* the agent queues ++Write the scenarios++, then ++Run the unit tier++, naming no chat
+*Then* its chat's prompt queue holds ++Write the scenarios++, then ++Run the unit tier++
 
-#### Scenario: Mark a prompt done once its work is done <!-- id:sc-vf4v5i -->
+#### Scenario: Mark a prompt done once its work is done
 
-*Given* the agent's chat queue holds ++Write the scenarios++ (a), then ++Run the unit tier++ (b) <!-- id:st-4t6fil -->
-*When* the agent marks a done <!-- id:st-blsol3 -->
-*Then* its chat's prompt queue still holds ++Write the scenarios++, marked done, then ++Run the unit tier++ <!-- id:st-td34on -->
-*And* clearing the queue takes off ++Write the scenarios++ and leaves ++Run the unit tier++ <!-- id:st-g4qmxf -->
+*Given* the agent's chat queue holds ++Write the scenarios++ (a), then ++Run the unit tier++ (b)
+*When* the agent marks a done
+*Then* its chat's prompt queue still holds ++Write the scenarios++, marked done, then ++Run the unit tier++
+*And* clearing the queue takes off ++Write the scenarios++ and leaves ++Run the unit tier++
 
-#### Scenario: Keep each chat's queue apart <!-- id:sc-u9tvq2 -->
+#### Scenario: Keep each chat's queue apart
 
-*Given* the agent's chat queue holds ++Run the unit tier++ <!-- id:st-1qdskv -->
-*When* another chat in the same project reads its prompt queue <!-- id:st-iqb469 -->
-*Then* that queue is empty <!-- id:st-d4fo8t -->
+*Given* the agent's chat queue holds ++Run the unit tier++
+*When* another chat in the same project reads its prompt queue
+*Then* that queue is empty
 
-## Story: Queue Handoff Steps On Session Start <!-- id:st-co1j1b -->
+## Story: Queue Handoff Steps On Session Start
 
-#### Scenario: Queue the handoff's steps when a chat switches to its session <!-- id:sc-bllco1 -->
+#### Scenario: Queue the handoff's steps when a chat switches to its session
 
-*Given* session alpha's latest handoff lists ++Read the handoff++, then ++Run the unit tier++ under Approach for Next Agent <!-- id:st-qh9fyj -->
-*When* a chat switches to alpha <!-- id:st-z7w9vd -->
-*Then* the chat's prompt queue holds ++Read the handoff++, then ++Run the unit tier++ <!-- id:st-fyvyyu -->
-*And* the switch tells the agent to work through them, marking each one done <!-- id:st-m5rj2g -->
+*Given* session alpha's latest handoff lists ++Read the handoff++, then ++Run the unit tier++ under Approach for Next Agent
+*When* a chat switches to alpha
+*Then* the chat's prompt queue holds ++Read the handoff++, then ++Run the unit tier++
+*And* the switch tells the agent to work through them, marking each one done
 
-#### Scenario: Queue a handoff once <!-- id:sc-gxbq44 -->
+#### Scenario: Queue a handoff once
 
-*Given* a chat switched to alpha and its prompt queue holds ++Read the handoff++, then ++Run the unit tier++ <!-- id:st-dukm57 -->
-*When* the chat switches to alpha again <!-- id:st-oudtd3 -->
-*Then* its prompt queue still holds two prompts <!-- id:st-yywgji -->
+*Given* a chat switched to alpha and its prompt queue holds ++Read the handoff++, then ++Run the unit tier++
+*When* the chat switches to alpha again
+*Then* its prompt queue still holds two prompts
 
-## Story: Show Prompt Queue To Agent <!-- id:st-jzwqkb -->
+## Story: Show Prompt Queue To Agent
 
-#### Scenario: Carry the queue beside each prompt while it plays <!-- id:sc-ztqe9a -->
+#### Scenario: Carry the queue beside each prompt while it plays
 
-*Given* the prompt queue plays and holds ++Write the scenarios++ (a), then ++Run the unit tier++ (b) <!-- id:st-0uk7u3 -->
-*When* the person sends ++Fix the Files app++ <!-- id:st-frmvf6 -->
-*Then* the agent reads the queue beside the prompt, in order, with each prompt's id <!-- id:st-wcm22g -->
-*And* it is told to finish its work, then take the first prompt, and mark each one done <!-- id:st-xwooki -->
+*Given* the prompt queue plays and holds ++Write the scenarios++ (a), then ++Run the unit tier++ (b)
+*When* the person sends ++Fix the Files app++
+*Then* the agent reads the queue beside the prompt, in order, with each prompt's id
+*And* it is told to finish its work, then take the first prompt, and mark each one done
 
-#### Scenario: Carry no queue while paused <!-- id:sc-2y3lf1 -->
+#### Scenario: Carry no queue while paused
 
-*Given* the prompt queue is paused and holds ++Write the scenarios++ (a) <!-- id:st-r0ge6p -->
-*When* the person sends ++Fix the Files app++ <!-- id:st-n032j8 -->
-*Then* the agent reads no queue beside the prompt <!-- id:st-tdjl8k -->
+*Given* the prompt queue is paused and holds ++Write the scenarios++ (a)
+*When* the person sends ++Fix the Files app++
+*Then* the agent reads no queue beside the prompt
 
-#### Scenario: Leave out the prompts already done <!-- id:sc-fp4lga -->
+#### Scenario: Leave out the prompts already done
 
-*Given* the prompt queue plays and holds ++Write the scenarios++ (a), done, then ++Run the unit tier++ (b) <!-- id:st-ws1esu -->
-*When* the person sends ++Fix the Files app++ <!-- id:st-47oy2v -->
-*Then* the queue beside the prompt lists ++Run the unit tier++ <!-- id:st-xsjq2d -->
-*And* it does not list ++Write the scenarios++ <!-- id:st-k73xou -->
+*Given* the prompt queue plays and holds ++Write the scenarios++ (a), done, then ++Run the unit tier++ (b)
+*When* the person sends ++Fix the Files app++
+*Then* the queue beside the prompt lists ++Run the unit tier++
+*And* it does not list ++Write the scenarios++
 
-#### Scenario: Tell the agent to keep one card for each goal <!-- id:sc-i77cz7 -->
+#### Scenario: Tell the agent to keep one card for each goal
 
-*Given* the prompt queue plays and holds ++Write the scenarios++ (a), then ++Run the unit tier++ (b) <!-- id:st-d34eki -->
-*When* the person sends ++Fix the Files app++ <!-- id:st-yccj5n -->
-*Then* the queue beside the prompt tells the agent to keep one card for each goal <!-- id:st-oar6h1 -->
-*And* to make a message that belongs to a goal already on the queue a task of that goal <!-- id:st-std6vf -->
+*Given* the prompt queue plays and holds ++Write the scenarios++ (a), then ++Run the unit tier++ (b)
+*When* the person sends ++Fix the Files app++
+*Then* the queue beside the prompt tells the agent to keep one card for each goal
+*And* to make a message that belongs to a goal already on the queue a task of that goal
 
-## Story: Play Prompt Queue <!-- id:st-9b9wya -->
+## Story: Play Prompt Queue
 
-#### Scenario: Ask for the next prompt when play is pressed <!-- id:sc-c19sbr -->
+#### Scenario: Ask for the next prompt when play is pressed
 
-*Given* the prompt queue is paused and holds ++Write the scenarios++ (a), then ++Run the unit tier++ (b) <!-- id:st-yqm7h1 -->
-*But* no turn is running <!-- id:st-o05u3i -->
-*When* the person plays the queue <!-- id:st-w9n411 -->
-*Then* the chat is sent ++ask for the next prompt++ <!-- id:st-5dw0g2 -->
-*And* the queue still holds ++Write the scenarios++, then ++Run the unit tier++ <!-- id:st-l7txiq -->
+*Given* the prompt queue is paused and holds ++Write the scenarios++ (a), then ++Run the unit tier++ (b)
+*But* no turn is running
+*When* the person plays the queue
+*Then* the chat is sent ++ask for the next prompt++
+*And* the queue still holds ++Write the scenarios++, then ++Run the unit tier++
 
-#### Scenario: Ask for the next prompt when a turn ends <!-- id:sc-bg6qa1 -->
+#### Scenario: Ask for the next prompt when a turn ends
 
-*Given* the prompt queue plays and holds ++Write the scenarios++ (a) <!-- id:st-a8uvpx -->
-*When* a turn ends <!-- id:st-jpdmjc -->
-*Then* the chat is sent ++ask for the next prompt++ <!-- id:st-eofdwm -->
-*And* ++Write the scenarios++ stays on the queue until the agent marks it done <!-- id:st-4whipj -->
+*Given* the prompt queue plays and holds ++Write the scenarios++ (a)
+*When* a turn ends
+*Then* the chat is sent ++ask for the next prompt++
+*And* ++Write the scenarios++ stays on the queue until the agent marks it done
 
-#### Scenario: Pass over done prompts <!-- id:sc-sf86gt -->
+#### Scenario: Pass over done prompts
 
-*Given* the prompt queue plays and holds ++Write the scenarios++ (a), done, then ++Run the unit tier++ (b) <!-- id:st-v9qmcb -->
-*And* the agent was last asked to take ++Write the scenarios++ <!-- id:st-5oelyy -->
-*When* a turn ends <!-- id:st-np5mu6 -->
-*Then* the chat is sent ++ask for the next prompt++, for ++Run the unit tier++ <!-- id:st-3hawjk -->
+*Given* the prompt queue plays and holds ++Write the scenarios++ (a), done, then ++Run the unit tier++ (b)
+*And* the agent was last asked to take ++Write the scenarios++
+*When* a turn ends
+*Then* the chat is sent ++ask for the next prompt++, for ++Run the unit tier++
 
-#### Scenario: Run a queued slash command as the command <!-- id:sc-njfbfm -->
+#### Scenario: Run a queued slash command as the command
 
-*Given* the open prompt queue holds only ++Generate the story map drawing++ (c) <!-- id:st-qiw83a -->
-*When* the person plays the queue <!-- id:st-svn7si -->
-*Then* the chat runs the command actions-generate with stories-story-map format=drawio, not a prompt <!-- id:st-wqwxwh -->
-*And* ++Generate the story map drawing++ is marked done <!-- id:st-upiq8q -->
+*Given* the open prompt queue holds only ++Generate the story map drawing++ (c)
+*When* the person plays the queue
+*Then* the chat runs the command actions-generate with stories-story-map format=drawio, not a prompt
+*And* ++Generate the story map drawing++ is marked done
 
-#### Scenario: Pause when the agent left the prompt it was asked to take <!-- id:sc-nwy3fn -->
+#### Scenario: Pause when the agent left the prompt it was asked to take
 
-*Given* the prompt queue plays and holds ++Write the scenarios++ (a), then ++Run the unit tier++ (b) <!-- id:st-ioququ -->
-*And* the agent was asked to take ++Write the scenarios++ <!-- id:st-z2zign -->
-*But* the agent did not mark ++Write the scenarios++ done <!-- id:st-3r2j86 -->
-*When* the turn ends <!-- id:st-kocenk -->
-*Then* the queue pauses and says the agent left ++Write the scenarios++ on the queue <!-- id:st-zea68q -->
+*Given* the prompt queue plays and holds ++Write the scenarios++ (a), then ++Run the unit tier++ (b)
+*And* the agent was asked to take ++Write the scenarios++
+*But* the agent did not mark ++Write the scenarios++ done
+*When* the turn ends
+*Then* the queue pauses and says the agent left ++Write the scenarios++ on the queue
 
-## Story: Pause Prompt Queue <!-- id:st-osm1p1 -->
+## Story: Pause Prompt Queue
 
-#### Scenario: Stop asking for the next prompt once paused <!-- id:sc-wz2z0e -->
+#### Scenario: Stop asking for the next prompt once paused
 
-*Given* the prompt queue plays and holds ++Write the scenarios++ (a), then ++Run the unit tier++ (b) <!-- id:st-ibwfx2 -->
-*When* the person pauses the queue <!-- id:st-xf4qz5 -->
-*Then* the play button offers to play again <!-- id:st-c55741 -->
-*When* a turn ends <!-- id:st-uv62hq -->
-*Then* the chat is sent nothing <!-- id:st-8m771x -->
-*And* the queue still holds ++Write the scenarios++, then ++Run the unit tier++ <!-- id:st-shlgsw -->
+*Given* the prompt queue plays and holds ++Write the scenarios++ (a), then ++Run the unit tier++ (b)
+*When* the person pauses the queue
+*Then* the play button offers to play again
+*When* a turn ends
+*Then* the chat is sent nothing
+*And* the queue still holds ++Write the scenarios++, then ++Run the unit tier++
 
-## Story: Wait For Answer Before Moving On <!-- id:st-0csczo -->
+## Story: Wait For Answer Before Moving On
 
-#### Scenario: Wait a minute when a turn ends with a question <!-- id:sc-tfkg0q -->
+#### Scenario: Wait a minute when a turn ends with a question
 
-*Given* the prompt queue plays and holds ++Write the scenarios++ (a), then ++Run the unit tier++ (b) <!-- id:st-o5nhuu -->
-*And* the agent was asked to take ++Write the scenarios++ <!-- id:st-y1l2wy -->
-*And* the agent's wrap-up asks the person ++Which way?++ <!-- id:st-512ga4 -->
-*When* the turn ends <!-- id:st-4yrioa -->
-*Then* the chat is sent nothing <!-- id:st-unbwwl -->
-*And* play waits one minute for the answer <!-- id:st-q5xco0 -->
+*Given* the prompt queue plays and holds ++Write the scenarios++ (a), then ++Run the unit tier++ (b)
+*And* the agent was asked to take ++Write the scenarios++
+*And* the agent's wrap-up asks the person ++Which way?++
+*When* the turn ends
+*Then* the chat is sent nothing
+*And* play waits one minute for the answer
 
-#### Scenario: Put the prompt back as needing a decision when no answer comes <!-- id:sc-4pj4tw -->
+#### Scenario: Put the prompt back as needing a decision when no answer comes
 
-*Given* play waits for the answer to ++Which way?++ on ++Write the scenarios++ (a) <!-- id:st-5oyk7w -->
-*When* the minute passes with no answer <!-- id:st-sdrpqt -->
-*Then* the chat is sent ++decision timed out++, naming prompt [a] <!-- id:st-a17bzx -->
+*Given* play waits for the answer to ++Which way?++ on ++Write the scenarios++ (a)
+*When* the minute passes with no answer
+*Then* the chat is sent ++decision timed out++, naming prompt [a]
 
-#### Scenario: End the wait when the person answers <!-- id:sc-z1rx80 -->
+#### Scenario: End the wait when the person answers
 
-*Given* play waits for the answer to ++Which way?++ on ++Write the scenarios++ (a) <!-- id:st-cuy7xt -->
-*When* the person answers ++Take the first way++ within the minute <!-- id:st-9c775o -->
-*Then* the chat is sent nothing when the minute passes <!-- id:st-y353h9 -->
+*Given* play waits for the answer to ++Which way?++ on ++Write the scenarios++ (a)
+*When* the person answers ++Take the first way++ within the minute
+*Then* the chat is sent nothing when the minute passes
 
-#### Scenario: Pass over a prompt that waits for a decision <!-- id:sc-h12yhe -->
+#### Scenario: Pass over a prompt that waits for a decision
 
-*Given* the prompt queue plays and holds ++[decision required] Which failure route? A or B++ (a), then ++Run the unit tier++ (b) <!-- id:st-yqv4fh -->
-*When* the person sends ++Fix the Files app++ <!-- id:st-c3tjna -->
-*Then* the queue beside the prompt lists only "1. [b] Run the unit tier" <!-- id:st-myho50 -->
+*Given* the prompt queue plays and holds ++[decision required] Which failure route? A or B++ (a), then ++Run the unit tier++ (b)
+*When* the person sends ++Fix the Files app++
+*Then* the queue beside the prompt lists only "1. [b] Run the unit tier"
 
-## Story: Send Queued Prompt Now <!-- id:st-8hy2ti -->
+## Story: Send Queued Prompt Now
 
-#### Scenario: Send a card to the chat at once <!-- id:sc-lzs9lc -->
+#### Scenario: Send a card to the chat at once
 
-*Given* the open prompt queue holds ++Write the scenarios++ (a), then ++Run the unit tier++ (b) <!-- id:st-0lkam9 -->
-*But* the queue does not play <!-- id:st-oeojf4 -->
-*When* the person sends ++Run the unit tier++ now <!-- id:st-tuqv37 -->
-*Then* the queue holds ++Run the unit tier++, then ++Write the scenarios++ <!-- id:st-gj50bw -->
-*And* the chat is sent "Take prompt [b] on the queue now: Run the unit tier" <!-- id:st-98gv7s -->
-*And* ++Run the unit tier++ is the working prompt, so its steps follow the agent's task list, as in Copy Task List Onto Working Prompt <!-- id:st-z8lfd1 -->
+*Given* the open prompt queue holds ++Write the scenarios++ (a), then ++Run the unit tier++ (b)
+*But* the queue does not play
+*When* the person sends ++Run the unit tier++ now
+*Then* the queue holds ++Run the unit tier++, then ++Write the scenarios++
+*And* the chat is sent "Take prompt [b] on the queue now: Run the unit tier"
+*And* ++Run the unit tier++ is the working prompt, so its steps follow the agent's task list, as in Copy Task List Onto Working Prompt
 
-## Story: Move Queue Pointer <!-- id:st-gfq7yz -->
+## Story: Move Queue Pointer
 
-#### Scenario: Point at the next card to do <!-- id:sc-dwukje -->
+#### Scenario: Point at the next card to do
 
-*Given* the open prompt queue holds ++Write the scenarios++ (a), done, then ++Run the unit tier++ (b) <!-- id:st-tpbi3w -->
-*When* the person opens the prompt queue <!-- id:st-bayy1s -->
-*Then* the pointer stands at the left of ++Run the unit tier++, and of no other card <!-- id:st-2ddbnf -->
-*And* the orange working mark is on ++Run the unit tier++'s card <!-- id:st-636d8x -->
+*Given* the open prompt queue holds ++Write the scenarios++ (a), done, then ++Run the unit tier++ (b)
+*When* the person opens the prompt queue
+*Then* the pointer stands at the left of ++Run the unit tier++, and of no other card
+*And* the orange working mark is on ++Run the unit tier++'s card
 
-#### Scenario: Move the pointer up to run a done card again <!-- id:sc-vh4gqi -->
+#### Scenario: Move the pointer up to run a done card again
 
-*Given* the open prompt queue holds ++Write the scenarios++ (a), done, with its step Write them done, then ++Run the unit tier++ (b) <!-- id:st-95tcyo -->
-*When* the person moves the pointer up <!-- id:st-n8vjvt -->
-*Then* ++Write the scenarios++ is no longer done and its step Write them is not started <!-- id:st-wphvfn -->
-*And* the pointer stands at ++Write the scenarios++, so play runs it again <!-- id:st-frrwly -->
+*Given* the open prompt queue holds ++Write the scenarios++ (a), done, with its step Write them done, then ++Run the unit tier++ (b)
+*When* the person moves the pointer up
+*Then* ++Write the scenarios++ is no longer done and its step Write them is not started
+*And* the pointer stands at ++Write the scenarios++, so play runs it again
 
-#### Scenario: Move the pointer down to pass a card <!-- id:sc-ynt7ef -->
+#### Scenario: Move the pointer down to pass a card
 
-*Given* the open prompt queue holds ++Write the scenarios++ (a), done, then ++Run the unit tier++ (b) <!-- id:st-7bvffp -->
-*When* the person moves the pointer down <!-- id:st-9enaeh -->
-*Then* ++Run the unit tier++ is done, so play moves past it <!-- id:st-nzft75 -->
+*Given* the open prompt queue holds ++Write the scenarios++ (a), done, then ++Run the unit tier++ (b)
+*When* the person moves the pointer down
+*Then* ++Run the unit tier++ is done, so play moves past it
 
-#### Scenario: Move the pointer up from under the last card <!-- id:sc-a54lh9 -->
+#### Scenario: Move the pointer up from under the last card
 
-*Given* the open prompt queue holds ++Write the scenarios++ (a), then ++Run the unit tier++ (b), both done <!-- id:st-p1t8uz -->
-*And* the pointer stands under ++Run the unit tier++ <!-- id:st-qdd965 -->
-*When* the person moves the pointer up <!-- id:st-zhdyus -->
-*Then* ++Run the unit tier++ is no longer done <!-- id:st-u4vq4z -->
-*And* ++Write the scenarios++ is still done <!-- id:st-ju232u -->
+*Given* the open prompt queue holds ++Write the scenarios++ (a), then ++Run the unit tier++ (b), both done
+*And* the pointer stands under ++Run the unit tier++
+*When* the person moves the pointer up
+*Then* ++Run the unit tier++ is no longer done
+*And* ++Write the scenarios++ is still done
 
-#### Scenario: Keep the working mark on the pointer's card <!-- id:sc-r6f75b -->
+#### Scenario: Keep the working mark on the pointer's card
 
-*Given* the open prompt queue holds ++Write the scenarios++ (a), then ++Run the unit tier++ (b), neither done <!-- id:st-ceklqq -->
-*And* the agent last touched ++Run the unit tier++ <!-- id:st-tyqknl -->
-*When* the person opens the prompt queue <!-- id:st-4452dr -->
-*Then* the orange working mark is on ++Write the scenarios++'s card, where the pointer stands <!-- id:st-zc127c -->
-*And* ++Run the unit tier++'s card has no working mark <!-- id:st-dkxbd9 -->
+*Given* the open prompt queue holds ++Write the scenarios++ (a), then ++Run the unit tier++ (b), neither done
+*And* the agent last touched ++Run the unit tier++
+*When* the person opens the prompt queue
+*Then* the orange working mark is on ++Write the scenarios++'s card, where the pointer stands
+*And* ++Run the unit tier++'s card has no working mark

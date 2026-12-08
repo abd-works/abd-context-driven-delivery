@@ -5,14 +5,14 @@ format: md
 section: body
 ---
 
-# Sub-epic: Install Markdown Files <!-- id:ep-r6rcwx -->
+# Sub-epic: Install Markdown Files
 
 > Evidence: written on 2026-11-19 from the defects exploratory testing round 1 confirmed in install
 > (`.sessions/release-1-2-fixes/exploratory-testing/defects/bolt-*.md`). Each scenario states a behaviour a source
 > already promised; the source is named in the story's evidence. The stories of this sub-epic that had no confirmed
 > defect have no scenarios here yet.
 
-## Story: Store Install State <!-- id:st-1o224q -->
+## Story: Store Install State
 
 ### Evidence
 
@@ -24,49 +24,49 @@ section: body
 | `harness/installation/install_record_spec.py`, `install_lock_spec.py`, `install_target_spec.py` | unit tier |
 | `harness/installation/install_record_heavy_spec.py` | heavy tier: the real installer, and two installs in two processes |
 
-#### Scenario: Clean one IDE folder after another was installed into <!-- id:sc-jkv69m -->
+#### Scenario: Clean one IDE folder after another was installed into
 
-*Given* shop has CDD installed into shop/.cursor <!-- id:st-meehee -->  
-  *And* CDD is then installed into shop/.claude <!-- id:st-sfpa5f -->  
-*When* the Person cleans shop/.cursor <!-- id:st-ov07ye -->  
-*Then* the files the install wrote into shop/.cursor are removed <!-- id:st-c94l5z -->  
-  *And* the install in shop/.claude is left as it is <!-- id:st-gg627b -->
+*Given* shop has CDD installed into shop/.cursor  
+  *And* CDD is then installed into shop/.claude  
+*When* the Person cleans shop/.cursor  
+*Then* the files the install wrote into shop/.cursor are removed  
+  *And* the install in shop/.claude is left as it is
 
-#### Scenario: Keep the install folder as its whole path <!-- id:sc-4ni6oy -->
+#### Scenario: Keep the install folder as its whole path
 
-*Given* the Person works in C:/work/shop <!-- id:st-xby8b7 -->  
-*When* the Person installs CDD into the path .claude <!-- id:st-7ex1xz -->  
-*Then* the record in C:/work/shop/.claude names the folder C:/work/shop/.claude <!-- id:st-8rpw76 -->  
-  *And* a clean run from any other directory removes the files that install wrote <!-- id:st-cybi30 -->
+*Given* the Person works in C:/work/shop  
+*When* the Person installs CDD into the path .claude  
+*Then* the record in C:/work/shop/.claude names the folder C:/work/shop/.claude  
+  *And* a clean run from any other directory removes the files that install wrote
 
-#### Scenario: Know the files of an install that stopped halfway <!-- id:sc-i75p3p -->
+#### Scenario: Know the files of an install that stopped halfway
 
-*Given* an install into shop/.cursor has written the generate skill <!-- id:st-lcl3vk -->  
-*When* the install stops at a toolset it cannot publish <!-- id:st-e5e853 -->  
-*Then* the record in shop/.cursor lists the generate skill <!-- id:st-rf8t8r -->  
-  *And* a clean of shop/.cursor removes it <!-- id:st-kkgs47 -->
+*Given* an install into shop/.cursor has written the generate skill  
+*When* the install stops at a toolset it cannot publish  
+*Then* the record in shop/.cursor lists the generate skill  
+  *And* a clean of shop/.cursor removes it
 
-#### Scenario: Run two installs into one folder at the same moment <!-- id:sc-mf6qbq -->
+#### Scenario: Run two installs into one folder at the same moment
 
-*Given* shop/.cursor holds a finished install <!-- id:st-62z5co -->  
-*When* two installs into shop/.cursor start at the same moment <!-- id:st-so2zuu -->  
-*Then* the second waits for the first <!-- id:st-eez3ix -->  
-  *And* both finish <!-- id:st-qfoamq -->  
-  *And* every file the record lists is in shop/.cursor <!-- id:st-l4gal2 -->
+*Given* shop/.cursor holds a finished install  
+*When* two installs into shop/.cursor start at the same moment  
+*Then* the second waits for the first  
+  *And* both finish  
+  *And* every file the record lists is in shop/.cursor
 
-#### Scenario: Refuse an install while another outlasts the wait <!-- id:sc-6p0nhs -->
+#### Scenario: Refuse an install while another outlasts the wait
 
-*Given* an install is running in shop/.claude as process 4812 <!-- id:st-rehdda -->  
-*When* a second install into shop/.claude has waited as long as it waits <!-- id:st-p7ebs2 -->  
-*Then* the second is refused, naming shop/.claude and process 4812 <!-- id:st-k84egx -->
+*Given* an install is running in shop/.claude as process 4812  
+*When* a second install into shop/.claude has waited as long as it waits  
+*Then* the second is refused, naming shop/.claude and process 4812
 
-#### Scenario: Take over the lock a stopped install left <!-- id:sc-gv348h -->
+#### Scenario: Take over the lock a stopped install left
 
-*Given* shop/.claude holds the lock of an install whose process is gone <!-- id:st-l9e9ww -->  
-*When* the Person installs CDD into shop/.claude <!-- id:st-46d0hr -->  
-*Then* the install runs <!-- id:st-mg8vfc -->
+*Given* shop/.claude holds the lock of an install whose process is gone  
+*When* the Person installs CDD into shop/.claude  
+*Then* the install runs
 
-## Story: Choose Where To Install <!-- id:st-r7z67e -->
+## Story: Choose Where To Install
 
 ### Evidence
 
@@ -78,53 +78,53 @@ section: body
 | bolt-10 | the person's answer: a path whose parent folder does not exist is refused |
 | `harness/installation/ide_layout_spec.py`, `install_target_spec.py`, `scripts/install_spec.py` | unit tier |
 
-#### Scenario: Name the IDE in another case <!-- id:sc-yfuf5z -->
+#### Scenario: Name the IDE in another case
 
-*Given* shop has no CDD installed <!-- id:st-9ybnax -->  
-*When* the Person installs CDD for the IDE claude <!-- id:st-kjqy20 -->  
-*Then* CDD is installed for Claude, into shop/.claude <!-- id:st-efcc07 -->
+*Given* shop has no CDD installed  
+*When* the Person installs CDD for the IDE claude  
+*Then* CDD is installed for Claude, into shop/.claude
 
-#### Scenario: Refuse a name that is no IDE <!-- id:sc-nhtlvt -->
+#### Scenario: Refuse a name that is no IDE
 
-*Given* shop has no CDD installed <!-- id:st-f1rl5o -->  
-*When* the Person installs CDD for the IDE Emacs <!-- id:st-tm9q6o -->  
-*Then* the install is refused, naming Emacs and the names it can be: Cursor, VS Code, Kilo, Claude <!-- id:st-p8nowt -->  
-  *And* nothing is written <!-- id:st-ws3rfg -->
+*Given* shop has no CDD installed  
+*When* the Person installs CDD for the IDE Emacs  
+*Then* the install is refused, naming Emacs and the names it can be: Cursor, VS Code, Kilo, Claude  
+  *And* nothing is written
 
-#### Scenario: Refuse a file as the path <!-- id:sc-y6uxvk -->
+#### Scenario: Refuse a file as the path
 
-*Given* shop/README.md is a file <!-- id:st-kp3fgx -->  
-*When* the Person installs CDD into the path shop/README.md <!-- id:st-09mi25 -->  
-*Then* the install is refused, saying shop/README.md is a file <!-- id:st-bc0o9f -->  
-  *And* nothing is written <!-- id:st-xokngy -->
+*Given* shop/README.md is a file  
+*When* the Person installs CDD into the path shop/README.md  
+*Then* the install is refused, saying shop/README.md is a file  
+  *And* nothing is written
 
-#### Scenario: Refuse a path whose parent folder does not exist <!-- id:sc-70lt9e -->
+#### Scenario: Refuse a path whose parent folder does not exist
 
-*Given* shop has no folder named does <!-- id:st-9yoh5l -->  
-*When* the Person installs CDD for VS Code into the path shop/does/not/exist/.github <!-- id:st-hckb8t -->  
-*Then* the install is refused, naming shop/does/not/exist as a folder that does not exist <!-- id:st-6w6iuh -->  
-  *And* no folder is made under shop <!-- id:st-9k02u5 -->
+*Given* shop has no folder named does  
+*When* the Person installs CDD for VS Code into the path shop/does/not/exist/.github  
+*Then* the install is refused, naming shop/does/not/exist as a folder that does not exist  
+  *And* no folder is made under shop
 
-#### Scenario: Make the IDE folder itself <!-- id:sc-j7ldka -->
+#### Scenario: Make the IDE folder itself
 
-*Given* shop exists and has no .claude <!-- id:st-unq2gl -->  
-*When* the Person installs CDD for Claude into the path shop/.claude <!-- id:st-uwwbq9 -->  
-*Then* shop/.claude is made and CDD is installed into it <!-- id:st-pkvbrh -->
+*Given* shop exists and has no .claude  
+*When* the Person installs CDD for Claude into the path shop/.claude  
+*Then* shop/.claude is made and CDD is installed into it
 
-#### Scenario: Refuse an empty path <!-- id:sc-az0t86 -->
+#### Scenario: Refuse an empty path
 
-*Given* a script passes an unset variable as the path <!-- id:st-b5rwcm -->  
-*When* it installs CDD into the path "" <!-- id:st-l7pv12 -->  
-*Then* the install is refused, saying the path is empty <!-- id:st-you6uj -->  
-  *And* nothing is written into the directory the script runs in <!-- id:st-kl0cfs -->
+*Given* a script passes an unset variable as the path  
+*When* it installs CDD into the path ""  
+*Then* the install is refused, saying the path is empty  
+  *And* nothing is written into the directory the script runs in
 
-#### Scenario: Refuse a chat whose folder is not known <!-- id:sc-y13lzs -->
+#### Scenario: Refuse a chat whose folder is not known
 
-*Given* a chat starts with no folder known <!-- id:st-b1st07 -->  
-*When* the board mod installs CDD for the chat's folder "" <!-- id:st-vrs03e -->  
-*Then* the install is refused with exit 3, saying the chat's folder is not known <!-- id:st-8fq44z -->
+*Given* a chat starts with no folder known  
+*When* the board mod installs CDD for the chat's folder ""  
+*Then* the install is refused with exit 3, saying the chat's folder is not known
 
-## Story: Refresh The Installer's Own Commands <!-- id:st-vqle39 -->
+## Story: Refresh The Installer's Own Commands
 
 ### Evidence
 
@@ -136,15 +136,15 @@ section: body
 | `scripts/install_spec.py` | unit tier |
 | `harness/installation/install_record_heavy_spec.py` | heavy tier |
 
-#### Scenario: Refresh the Installer's commands over a finished install <!-- id:sc-bve5o4 -->
+#### Scenario: Refresh the Installer's commands over a finished install
 
-*Given* shop/.cursor holds a finished install with the generate skill <!-- id:st-h2l6hx -->  
-*When* the Person runs the install with --self <!-- id:st-lkk943 -->  
-*Then* the install and clean commands are written again <!-- id:st-jfagq1 -->  
-  *And* the generate skill is still in shop/.cursor <!-- id:st-je215a -->  
-  *And* the record still lists it, so a clean removes it <!-- id:st-9gdj5q -->
+*Given* shop/.cursor holds a finished install with the generate skill  
+*When* the Person runs the install with --self  
+*Then* the install and clean commands are written again  
+  *And* the generate skill is still in shop/.cursor  
+  *And* the record still lists it, so a clean removes it
 
-## Story: Install The Latest Release <!-- id:st-gc36j5 -->
+## Story: Install The Latest Release
 
 ### Evidence
 
@@ -155,22 +155,22 @@ section: body
 | bolt-16 | the defect the second scenario closes |
 | `scripts/install_heavy_spec.py` | heavy tier, with real git |
 
-#### Scenario: Put a locally edited version back to the release's <!-- id:sc-2sjpky -->
+#### Scenario: Put a locally edited version back to the release's
 
-*Given* the checkout is at release v1.2.0 <!-- id:st-tphldv -->  
-  *And* its pyproject.toml version line is edited to 9.9.9 and not committed <!-- id:st-5u5c8c -->  
-*When* the Person installs from the latest release <!-- id:st-7ed9iw -->  
-*Then* the version line reads 1.2.0 again <!-- id:st-ntxqo5 -->
+*Given* the checkout is at release v1.2.0  
+  *And* its pyproject.toml version line is edited to 9.9.9 and not committed  
+*When* the Person installs from the latest release  
+*Then* the version line reads 1.2.0 again
 
-#### Scenario: Keep a committed version that is past the release <!-- id:sc-lnz6s0 -->
+#### Scenario: Keep a committed version that is past the release
 
-*Given* the checkout is past release v1.2.0 <!-- id:st-dodv9h -->  
-  *And* it has committed version 1.3.0 in pyproject.toml <!-- id:st-mulh31 -->  
-*When* the Person installs from the latest release <!-- id:st-k3vdzd -->  
-*Then* the version line still reads 1.3.0 <!-- id:st-um6kw9 -->  
-  *And* pyproject.toml is not modified <!-- id:st-xgaewd -->
+*Given* the checkout is past release v1.2.0  
+  *And* it has committed version 1.3.0 in pyproject.toml  
+*When* the Person installs from the latest release  
+*Then* the version line still reads 1.3.0  
+  *And* pyproject.toml is not modified
 
-## Story: Publish Mods For Every Chat <!-- id:st-n6s9ne -->
+## Story: Publish Mods For Every Chat
 
 ### Evidence
 
@@ -184,47 +184,47 @@ section: body
 | `harness/installation/installer_heavy_spec.py` "installing a cdd plugin" | heavy tier: the fixed folder, a repin to another lane's folder, and the cached copies |
 | `harness/mcp/cdd_home_lanes_heavy_spec.py` "that a dev-lane install installs its mods" | heavy tier: a dev-lane install loads the mods of the code the dev lane serves |
 
-#### Scenario: Install from the main checkout and a ticket's worktree at the same moment <!-- id:sc-lihcjt -->
+#### Scenario: Install from the main checkout and a ticket's worktree at the same moment
 
-*Given* the stable lane serves the main checkout and the dev lane serves checkout-flow's worktree <!-- id:st-wm59gf -->  
-*When* an install from each starts at the same moment <!-- id:st-kj9dcd -->  
-*Then* both finish <!-- id:st-2via3s -->  
-  *And* the cdd home's marketplace holds the board mod whole <!-- id:st-zsai5s -->
+*Given* the stable lane serves the main checkout and the dev lane serves checkout-flow's worktree  
+*When* an install from each starts at the same moment  
+*Then* both finish  
+  *And* the cdd home's marketplace holds the board mod whole
 
-#### Scenario: Load each cdd plugin from the cdd home's fixed folder <!-- id:sc-cn9oiw -->
-
-Built 2026-11-24 (commit fa6062c9b).
-
-*Given* Claude Code's settings name no folder for the prompt queue mod <!-- id:st-6a5q4t -->  
-*When* the Person installs CDD <!-- id:st-9sha83 -->  
-*Then* `CLAUDE_CODE_PLUGIN_DIRS` names ~/.cdd/chat-plugins/prompt-queue once, beside the folders it named already <!-- id:st-gvjm4g -->  
-  *And* that folder leads to the folder the approved lane publishes the prompt queue mod into <!-- id:st-70rztq -->  
-  *And* the install says Claude must restart to load it <!-- id:st-gydwrp -->
-
-#### Scenario: Follow the approved lane on a repin without changing the settings <!-- id:sc-5wduk6 -->
+#### Scenario: Load each cdd plugin from the cdd home's fixed folder
 
 Built 2026-11-24 (commit fa6062c9b).
 
-*Given* Claude Code loads the prompt queue mod from ~/.cdd/chat-plugins/prompt-queue, leading to the stable lane's folder <!-- id:st-azhpxc -->  
-*When* the Person repins, approving the dev lane, which publishes the mod into ~/.cdd/dev/claude-plugins/prompt-queue <!-- id:st-ttc0cb -->  
-*Then* ~/.cdd/chat-plugins/prompt-queue leads to the dev lane's folder <!-- id:st-0yq7p2 -->  
-  *And* the settings are as they were <!-- id:st-bld6ui -->  
-  *And* the install says the folder is watched, so a reload of the plugins loads the dev lane's mod in every chat <!-- id:st-k3ce7d -->
+*Given* Claude Code's settings name no folder for the prompt queue mod  
+*When* the Person installs CDD  
+*Then* `CLAUDE_CODE_PLUGIN_DIRS` names ~/.cdd/chat-plugins/prompt-queue once, beside the folders it named already  
+  *And* that folder leads to the folder the approved lane publishes the prompt queue mod into  
+  *And* the install says Claude must restart to load it
 
-#### Scenario: Take away a cached copy of a cdd plugin <!-- id:sc-q8yyvn -->
+#### Scenario: Follow the approved lane on a repin without changing the settings
+
+Built 2026-11-24 (commit fa6062c9b).
+
+*Given* Claude Code loads the prompt queue mod from ~/.cdd/chat-plugins/prompt-queue, leading to the stable lane's folder  
+*When* the Person repins, approving the dev lane, which publishes the mod into ~/.cdd/dev/claude-plugins/prompt-queue  
+*Then* ~/.cdd/chat-plugins/prompt-queue leads to the dev lane's folder  
+  *And* the settings are as they were  
+  *And* the install says the folder is watched, so a reload of the plugins loads the dev lane's mod in every chat
+
+#### Scenario: Take away a cached copy of a cdd plugin
 
 Built 2026-11-24 (commit b123d6925).
 
-*Given* Claude Code holds a cached copy of the prompt queue mod and of the board mod, installed from the cdd home's marketplace <!-- id:st-8xsfyx -->  
-*When* the Person installs the prompt queue mod <!-- id:st-qji77j -->  
-*Then* its cached copy is uninstalled and the board mod's copy is left alone <!-- id:st-ywjd7p -->  
-  *And* the settings still name its fixed folder <!-- id:st-6olesr -->
+*Given* Claude Code holds a cached copy of the prompt queue mod and of the board mod, installed from the cdd home's marketplace  
+*When* the Person installs the prompt queue mod  
+*Then* its cached copy is uninstalled and the board mod's copy is left alone  
+  *And* the settings still name its fixed folder
 
-#### Scenario: Load the mods of the code the dev lane serves <!-- id:sc-perjxq -->
+#### Scenario: Load the mods of the code the dev lane serves
 
 Built 2026-11-24 (commit b123d6925).
 
-*Given* the dev lane serves checkout-flow's worktree <!-- id:st-muvu5v -->  
-*When* the Person installs from that worktree <!-- id:st-w1snst -->  
-*Then* Claude Code is pointed at the board and prompt queue mods published from checkout-flow's worktree <!-- id:st-lmtb7l -->  
-  *And* the stable lane's mods are left as the stable lane's code has them <!-- id:st-hibtm5 -->
+*Given* the dev lane serves checkout-flow's worktree  
+*When* the Person installs from that worktree  
+*Then* Claude Code is pointed at the board and prompt queue mods published from checkout-flow's worktree  
+  *And* the stable lane's mods are left as the stable lane's code has them

@@ -5,7 +5,7 @@ format: md
 section: body
 ---
 
-# Sub-epic: Invoke Guidance Through Slash Commands <!-- id:ep-usaauu -->
+# Sub-epic: Invoke Guidance Through Slash Commands
 
 Story map: [Invoke Guidance Through Slash Commands](../../../.context/story-map.md#e-invoke-guidance-through-slash-commands). Session release-1-2-fixes.
 
@@ -27,24 +27,24 @@ Story map: [Invoke Guidance Through Slash Commands](../../../.context/story-map.
 | ++slow validate++ | validate.validate | the story map's paths | writes its report after the time limit, answering written |
 | ++failing validate++ | validate.validate | the story map's paths | fails after the time limit with ValueError: graph is corrupt |
 
-## Story: Call CDD Tool Through MCP <!-- id:st-8umkh7 -->
+## Story: Call CDD Tool Through MCP
 
-#### Scenario: Answer a call told it is still running with its result when it is asked again <!-- id:sc-tw7r3i -->
+#### Scenario: Answer a call told it is still running with its result when it is asked again
 
 > Test: unit: harness/mcp/tool_calls_spec.py 'with a call that outlives its time limit' ('should hand the result to the same call made again', 'should not start the work again') and 'with a call that outlived its time limit, asked for again long after it ended'.
 
-*Given* the agent called ++slow validate++ and was told it is ++still running++ <!-- id:st-634e5d -->
-*And* its run has since ended, an hour before the agent asks again <!-- id:st-m6snld -->
-*When* the agent makes the ++identical call++ to ++slow validate++ <!-- id:st-mv277m -->
-*Then* the agent is answered written, the result of the run it was told about <!-- id:st-kgcoxq -->
-*And* the work is not started again <!-- id:st-vzjc3q -->
+*Given* the agent called ++slow validate++ and was told it is ++still running++
+*And* its run has since ended, an hour before the agent asks again
+*When* the agent makes the ++identical call++ to ++slow validate++
+*Then* the agent is answered written, the result of the run it was told about
+*And* the work is not started again
 
-#### Scenario: Answer a failed call's failure, never still running, when it is asked again <!-- id:sc-mfri9f -->
+#### Scenario: Answer a failed call's failure, never still running, when it is asked again
 
 > Test: unit: harness/mcp/tool_calls_spec.py 'with a call that failed after its caller was told it is still running'.
 
-*Given* the agent called ++failing validate++ and was told it is ++still running++ <!-- id:st-rg9l69 -->
-*And* its run has since failed with ValueError: graph is corrupt <!-- id:st-89mtgr -->
-*When* the agent makes the ++identical call++ to ++failing validate++ <!-- id:st-spjfrh -->
-*Then* the agent is told the call failed with ValueError: graph is corrupt <!-- id:st-0xme0l -->
-*But* the agent is not told it is still running <!-- id:st-atezyu -->
+*Given* the agent called ++failing validate++ and was told it is ++still running++
+*And* its run has since failed with ValueError: graph is corrupt
+*When* the agent makes the ++identical call++ to ++failing validate++
+*Then* the agent is told the call failed with ValueError: graph is corrupt
+*But* the agent is not told it is still running

@@ -5,7 +5,7 @@ format: md
 section: body
 ---
 
-# Sub-epic: Show Screen Frames In Story UI <!-- id:ep-2qiv67 -->
+# Sub-epic: Show Screen Frames In Story UI
 
 ### Domain terms
 
@@ -24,7 +24,7 @@ section: body
 | ++Open Ticket Session++ | Ticket Details | ▶ Ticket Details |
 | ++Move Ticket++ | none | no screen |
 
-## Story: Switch Story Map To Screen Frames View <!-- id:st-wl2ndv -->
+## Story: Switch Story Map To Screen Frames View
 
 ### Evidence
 
@@ -33,19 +33,19 @@ section: body
 | `harness/design_canvas/.context/story-map.md` | Show One Screen Thumbnail Under Each Story |
 | https://claude.ai/artifact/HCCiMNSTMhwB9zQT8tVV8p | the story explorer plays the first scenario on the integrated journey screen |
 
-#### Scenario: Screen frames show under every story <!-- id:sc-yg99hd -->
+#### Scenario: Screen frames show under every story
 
-*Given* checkout-flow's story map is open <!-- id:st-qdw1p0 -->  
-*When* the Person switches the story map to Screen frames <!-- id:st-9kt3b6 -->  
-*Then* a design canvas screen frame shows under each story <!-- id:st-y9wk7e -->
+*Given* checkout-flow's story map is open  
+*When* the Person switches the story map to Screen frames  
+*Then* a design canvas screen frame shows under each story
 
-#### Scenario: Switching back hides the frames <!-- id:sc-khyby6 -->
+#### Scenario: Switching back hides the frames
 
-*Given* checkout-flow's story map shows Screen frames <!-- id:st-967zxd -->  
-*When* the Person switches Screen frames off <!-- id:st-squxf6 -->  
-*Then* the stories show without frames <!-- id:st-ktk1ks -->
+*Given* checkout-flow's story map shows Screen frames  
+*When* the Person switches Screen frames off  
+*Then* the stories show without frames
 
-## Story: Show Screen Frame Under Each Story <!-- id:st-rn452n -->
+## Story: Show Screen Frame Under Each Story
 
 ### Evidence
 
@@ -54,12 +54,12 @@ section: body
 | `harness/design_canvas/.context/story-map.md` | Show One Screen Thumbnail Under Each Story; Mark A Thumbnail With No Screenshot |
 | https://claude.ai/artifact/HCCiMNSTMhwB9zQT8tVV8p | the story explorer plays the first scenario on the integrated journey screen |
 
-#### Scenario Outline: Each story's frame names its design canvas screen <!-- id:sc-bsegzq -->
+#### Scenario Outline: Each story's frame names its design canvas screen
 
-*Given* checkout-flow's story map shows Screen frames <!-- id:st-q49hoy -->  
-  *And* ${story} is shown on ${design canvas screen} <!-- id:st-vxsa8a -->  
-*When* the story map draws ${story} <!-- id:st-g9t13y -->  
-*Then* ${story}'s frame shows ${frame shows} <!-- id:st-v33gjm -->
+*Given* checkout-flow's story map shows Screen frames  
+  *And* ${story} is shown on ${design canvas screen}  
+*When* the story map draws ${story}  
+*Then* ${story}'s frame shows ${frame shows}
 
 ##### Examples
 
@@ -69,7 +69,7 @@ section: body
 | Open Ticket Session | the Ticket Details design canvas screen | ▶ Ticket Details |
 | Move Ticket | no design canvas screen | no screen |
 
-## Story: Mark Story Without A Screen <!-- id:st-00jm65 -->
+## Story: Mark Story Without A Screen
 
 ### Evidence
 
@@ -78,10 +78,10 @@ section: body
 | `harness/design_canvas/.context/story-map.md` | Mark A Thumbnail With No Screenshot |
 | https://claude.ai/artifact/HCCiMNSTMhwB9zQT8tVV8p | the story explorer plays the first scenario on the integrated journey screen |
 
-#### Scenario: A story with no design canvas screen says so <!-- id:sc-506tof -->
+#### Scenario: A story with no design canvas screen says so
 
-*Given* checkout-flow's story map shows Screen frames <!-- id:st-nawo0a -->  
-  *But* ++Move Ticket++ has no design canvas screen <!-- id:st-vs5v1x -->  
-*When* the story map draws ++Move Ticket++ <!-- id:st-ykybh0 -->  
-*Then* ++Move Ticket++'s frame says no screen <!-- id:st-qrki2m -->  
-  *And* exploring ++Move Ticket++ is disabled <!-- id:st-4of237 -->
+*Given* checkout-flow's story map shows Screen frames  
+  *But* ++Move Ticket++ has no design canvas screen  
+*When* the story map draws ++Move Ticket++  
+*Then* ++Move Ticket++'s frame says no screen  
+  *And* exploring ++Move Ticket++ is disabled

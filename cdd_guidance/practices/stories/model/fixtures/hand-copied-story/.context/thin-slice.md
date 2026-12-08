@@ -2,7 +2,7 @@
 
 ## Increments
 
-### Increment 1: First <!-- id:in-aaaa01 -->
+### Increment 1: First
 
 **Outcome:** a first order.
 

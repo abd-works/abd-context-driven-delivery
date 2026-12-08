@@ -5,7 +5,7 @@ format: md
 section: body
 ---
 
-# Sub-epic: Integrate Practice Content Editor Apps On Board <!-- id:ep-pwdzfs -->
+# Sub-epic: Integrate Practice Content Editor Apps On Board
 
 ### Domain terms
 
@@ -60,7 +60,7 @@ Each term links to its class in the model, [editor-apps-model.md](../../../harne
 | ++FidelityProgress++ | FidelityProgressClientGenerated |
 | ++BacklogItem++ | BacklogItemClientGenerated |
 
-## Story: Open Story UI On Ticket Scope <!-- id:st-cszqbp -->
+## Story: Open Story UI On Ticket Scope
 
 ### Evidence
 
@@ -70,27 +70,27 @@ Each term links to its class in the model, [editor-apps-model.md](../../../harne
 | `space/kanban/app/src/kanban/ticket/practice-grid-view.tsx` | Observed: the ticket's practice grid, one row per fidelity |
 | `cdd_guidance/practices/stories/model/story_map.py:1110` | Observed: *Descendants.stories_named* (`StoryMap.descendants`), which the ticket's scope reads |
 
-#### Scenario: The story-map row's editor widget opens the Story UI editor on the ticket's stories <!-- id:sc-aovtnc -->
+#### Scenario: The story-map row's editor widget opens the Story UI editor on the ticket's stories
 
-*Given* ++checkout-flow++'s session names Open Story UI Side Panel From Chat Bar and Open Kanban Side Panel From Chat Bar <!-- id:st-sontxl -->  
-  *And* its ++Stories story map++ row shows .context/story-map.md <!-- id:st-am7w9t -->  
-*When* the Person opens the Story UI editor from the ++Stories story map++ row's editor widget <!-- id:st-i2ck4v -->  
-*Then* the Story UI editor opens on .context/story-map.md <!-- id:st-bg96ei -->  
-  *And* it shows Open Story UI Side Panel From Chat Bar and Open Kanban Side Panel From Chat Bar under Integrate Practice Content Editor Apps In Chat Bar <!-- id:st-zw1llp -->  
-  *And* it shows no other story of the map <!-- id:st-rkjli5 -->
+*Given* ++checkout-flow++'s session names Open Story UI Side Panel From Chat Bar and Open Kanban Side Panel From Chat Bar  
+  *And* its ++Stories story map++ row shows .context/story-map.md  
+*When* the Person opens the Story UI editor from the ++Stories story map++ row's editor widget  
+*Then* the Story UI editor opens on .context/story-map.md  
+  *And* it shows Open Story UI Side Panel From Chat Bar and Open Kanban Side Panel From Chat Bar under Integrate Practice Content Editor Apps In Chat Bar  
+  *And* it shows no other story of the map
 
-#### Scenario: The person turns the ticket's scope off to see the whole map <!-- id:sc-3qokqv -->
+#### Scenario: The person turns the ticket's scope off to see the whole map
 
-*Given* the Story UI editor is open on ++checkout-flow++'s story map, showing the ticket's stories <!-- id:st-nzyr36 -->  
-*When* the Person turns Ticket scope off <!-- id:st-pf908c -->  
-*Then* the Story UI editor shows every story of the map <!-- id:st-3joddd -->  
-  *And* a session that names no story shows the whole map with no Ticket scope toggle <!-- id:st-eos0lo -->
+*Given* the Story UI editor is open on ++checkout-flow++'s story map, showing the ticket's stories  
+*When* the Person turns Ticket scope off  
+*Then* the Story UI editor shows every story of the map  
+  *And* a session that names no story shows the whole map with no Ticket scope toggle
 
-#### Scenario Outline: Only the Stories story-map row carries the editor widget <!-- id:sc-ys9qxt -->
+#### Scenario Outline: Only the Stories story-map row carries the editor widget
 
-*Given* ++checkout-flow++'s card is open on the board <!-- id:st-69z8f2 -->  
-*When* the Person looks at the ++${practice row}++ row <!-- id:st-5bnjmz -->  
-*Then* the row shows ${editor widget} <!-- id:st-cz428c -->
+*Given* ++checkout-flow++'s card is open on the board  
+*When* the Person looks at the ++${practice row}++ row  
+*Then* the row shows ${editor widget}
 
 ##### Examples
 
@@ -101,14 +101,14 @@ Each term links to its class in the model, [editor-apps-model.md](../../../harne
 | UX mockup | no editor widget |
 | Clean Engineering model | no editor widget |
 
-#### Scenario: A backlog item without a session has no editor widget <!-- id:sc-v0v7mt -->
+#### Scenario: A backlog item without a session has no editor widget
 
-*Given* ++search-orders++ is in the Backlog <!-- id:st-4lx6vr -->  
-  *But* ++search-orders++ has no session yet <!-- id:st-wompb8 -->  
-*When* the Person looks at ++search-orders++ on the board <!-- id:st-so0tsd -->  
-*Then* ++search-orders++ shows no practice rows and no editor widget <!-- id:st-j6h63p -->
+*Given* ++search-orders++ is in the Backlog  
+  *But* ++search-orders++ has no session yet  
+*When* the Person looks at ++search-orders++ on the board  
+*Then* ++search-orders++ shows no practice rows and no editor widget
 
-## Story: Filter Knowledge Graph To Ticket Scope <!-- id:st-p3g7l7 -->
+## Story: Filter Knowledge Graph To Ticket Scope
 
 ### Evidence
 
@@ -117,21 +117,21 @@ Each term links to its class in the model, [editor-apps-model.md](../../../harne
 | `.context/story-map.md:579-581` | Requested (2026-11-06): the Graph app loads only the ticket's session folders; Requested (2026-11-12): a graph widget on the ticket, beside its folder and file icons, opens the graph on the ticket's scope |
 | `space/session/session.py:222-243` | Observed: a session's graph holds only the practices it enabled |
 
-#### Scenario: The ticket's graph widget opens the graph on the ticket's practice roots <!-- id:sc-59j6an -->
+#### Scenario: The ticket's graph widget opens the graph on the ticket's practice roots
 
-*Given* ++checkout-flow++'s practice roots are harness/.context/stories, harness/.context/ux and harness/.context <!-- id:st-q5kytr -->  
-*When* the Person opens the knowledge graph from ++checkout-flow++'s graph widget <!-- id:st-x2twhp -->  
-*Then* the Graph app opens on ++checkout-flow++'s practice roots: harness/.context/stories, harness/.context/ux and harness/.context <!-- id:st-fa08yj -->  
-  *And* no folder of ++billing-report++ is loaded <!-- id:st-4sh1sk -->
+*Given* ++checkout-flow++'s practice roots are harness/.context/stories, harness/.context/ux and harness/.context  
+*When* the Person opens the knowledge graph from ++checkout-flow++'s graph widget  
+*Then* the Graph app opens on ++checkout-flow++'s practice roots: harness/.context/stories, harness/.context/ux and harness/.context  
+  *And* no folder of ++billing-report++ is loaded
 
-#### Scenario: Another ticket's graph widget rescopes the open graph <!-- id:sc-nd0a9w -->
+#### Scenario: Another ticket's graph widget rescopes the open graph
 
-*Given* the knowledge graph is open on ++checkout-flow++'s practice roots <!-- id:st-fwp1e4 -->  
-*When* the Person opens the knowledge graph from ++billing-report++'s graph widget <!-- id:st-1ydtgy -->  
-*Then* the Graph app shows ++billing-report++'s practice roots: billing/.context/stories and billing/.context <!-- id:st-x78wgb -->  
-  *And* no folder of ++checkout-flow++ is loaded <!-- id:st-orhzx9 -->
+*Given* the knowledge graph is open on ++checkout-flow++'s practice roots  
+*When* the Person opens the knowledge graph from ++billing-report++'s graph widget  
+*Then* the Graph app shows ++billing-report++'s practice roots: billing/.context/stories and billing/.context  
+  *And* no folder of ++checkout-flow++ is loaded
 
-## Story: Filter Knowledge Graph To Ticket Practices <!-- id:st-1s3fbx -->
+## Story: Filter Knowledge Graph To Ticket Practices
 
 ### Evidence
 
@@ -140,13 +140,13 @@ Each term links to its class in the model, [editor-apps-model.md](../../../harne
 | `.context/story-map.md:583-585` | Requested (2026-11-06): the Graph app opens with its practice filter set to the practices the ticket has turned on, or every practice on the board when opened from the board header |
 | `.context/thin-slice.md` | increment 2 |
 
-#### Scenario Outline: The graph shows only the practices of what it was opened from <!-- id:sc-xc7625 -->
+#### Scenario Outline: The graph shows only the practices of what it was opened from
 
-*Given* ++billing-report++ has Stories and DDD enabled <!-- id:st-9lo87l -->  
-  *And* ++checkout-flow++ has Stories, UX and Clean Engineering enabled <!-- id:st-0puv3y -->  
-*When* the Person opens the knowledge graph from ++${opened from}++ <!-- id:st-dx63t4 -->  
-*Then* the graph shows the ${practice trees} trees <!-- id:st-cz1sca -->  
-  *And* it shows no tree of a practice not listed <!-- id:st-2da7o5 -->
+*Given* ++billing-report++ has Stories and DDD enabled  
+  *And* ++checkout-flow++ has Stories, UX and Clean Engineering enabled  
+*When* the Person opens the knowledge graph from ++${opened from}++  
+*Then* the graph shows the ${practice trees} trees  
+  *And* it shows no tree of a practice not listed
 
 ##### Examples
 
@@ -156,7 +156,7 @@ Each term links to its class in the model, [editor-apps-model.md](../../../harne
 | checkout-flow's graph widget | Stories, UX, Clean Engineering |
 | the board header | Stories, DDD, UX, Clean Engineering, BDD |
 
-## Story: Invoke Story Explorer In Session Context <!-- id:st-mprdks -->
+## Story: Invoke Story Explorer In Session Context
 
 ### Evidence
 
@@ -166,22 +166,22 @@ Each term links to its class in the model, [editor-apps-model.md](../../../harne
 | `.context/thin-slice.md` | increment 4 |
 | https://claude.ai/artifact/HCCiMNSTMhwB9zQT8tVV8p | the story explorer plays the first scenario on the integrated journey screen |
 
-#### Scenario: The explorer plays the active ticket's stories on their design canvas screens <!-- id:sc-pu9a2j -->
+#### Scenario: The explorer plays the active ticket's stories on their design canvas screens
 
-*Given* ++checkout-flow++ is the active ticket <!-- id:st-l5fwo7 -->  
-  *And* its story map shows Screen frames, with Activate Ticket on the CDD Kanban design canvas screen <!-- id:st-3cchu4 -->  
-*When* the Person explores ++checkout-flow++'s stories from its story map <!-- id:st-u3mrzi -->  
-*Then* the story explorer opens below the story map on Activate Ticket <!-- id:st-qpi0ti -->  
-  *And* its frame shows the CDD Kanban design canvas screen <!-- id:st-xm9gbz -->
+*Given* ++checkout-flow++ is the active ticket  
+  *And* its story map shows Screen frames, with Activate Ticket on the CDD Kanban design canvas screen  
+*When* the Person explores ++checkout-flow++'s stories from its story map  
+*Then* the story explorer opens below the story map on Activate Ticket  
+  *And* its frame shows the CDD Kanban design canvas screen
 
-#### Scenario: Another ticket's explorer plays that ticket's stories <!-- id:sc-hu830v -->
+#### Scenario: Another ticket's explorer plays that ticket's stories
 
-*Given* the story explorer is open on ++checkout-flow++'s Activate Ticket <!-- id:st-c3qlye -->  
-*When* the Person makes ++billing-report++ the active ticket <!-- id:st-jxf7f7 -->  
-*Then* the story explorer closes <!-- id:st-j31n7s -->  
-  *And* ++billing-report++'s story map shows in its place <!-- id:st-y48lzu -->
+*Given* the story explorer is open on ++checkout-flow++'s Activate Ticket  
+*When* the Person makes ++billing-report++ the active ticket  
+*Then* the story explorer closes  
+  *And* ++billing-report++'s story map shows in its place
 
-## Story: Deploy Knowledge Graph App With Board State <!-- id:st-u5b9rt -->
+## Story: Deploy Knowledge Graph App With Board State
 
 ### Evidence
 
@@ -190,16 +190,16 @@ Each term links to its class in the model, [editor-apps-model.md](../../../harne
 | `.context/story-map.md:587-589` | Requested (2026-11-06, non-functional): the Graph app runs on the same app server and instance as the board's state |
 | `.context/thin-slice.md` | increment 2; non-functional, so it has no screen |
 
-#### Scenario: The Graph app shares the board's state <!-- id:sc-pbet1f -->
+#### Scenario: The Graph app shares the board's state
 
-*Given* ++checkout-flow++ is the board's active ticket <!-- id:st-21gvvm -->  
-*When* the Agent deploys the Graph app with the board's state <!-- id:st-6nfsw0 -->  
-*Then* the Graph app works on the same session and graph as the board's active ticket <!-- id:st-lw9mzf -->  
-*When* the session open in the project becomes ++billing-report++'s, which the board then shows as active <!-- id:st-h27fnf -->  
-*Then* the board's active ticket is ++billing-report++ <!-- id:st-2hmgb4 -->  
-  *And* the graph shows ++billing-report++'s practice roots on its next read, without a reload <!-- id:st-bbfj8w -->
+*Given* ++checkout-flow++ is the board's active ticket  
+*When* the Agent deploys the Graph app with the board's state  
+*Then* the Graph app works on the same session and graph as the board's active ticket  
+*When* the session open in the project becomes ++billing-report++'s, which the board then shows as active  
+*Then* the board's active ticket is ++billing-report++  
+  *And* the graph shows ++billing-report++'s practice roots on its next read, without a reload
 
-## Story: Refactor Kanban Board To Web Domain Access <!-- id:st-5hvvkh -->
+## Story: Refactor Kanban Board To Web Domain Access
 
 ### Evidence
 
@@ -211,24 +211,24 @@ Each term links to its class in the model, [editor-apps-model.md](../../../harne
 | `harness/.context/grill-answers.md` (Board server's own routes) | Decided (2026-11-12): `claude/open` becomes `chat.open` on *Chat* in harness/chat, and Update reuses `app.install` of the Kanban app; the board's server keeps no route of its own |
 | `harness/graph/app/graph/GraphClient.ts:1-6` | Observed: the Graph app's finished shape (`GraphApi implements CddApi`, the server mounting the generated routes) |
 
-#### Scenario: Every board call reaches the domain through its generated adapter <!-- id:sc-7fic7e -->
+#### Scenario: Every board call reaches the domain through its generated adapter
 
-*Given* the cdd_architecture pattern has generated the adapters for ++Board++, ++Ticket++, ++FidelityProgress++ and ++BacklogItem++ <!-- id:st-g1a6dl -->  
-*When* the Agent refactors the CDD Kanban <!-- id:st-px70om -->  
-*Then* every call the CDD Kanban makes to the CDD domain goes through that object's generated client <!-- id:st-hvflrz -->  
-  *And* the board's server mounts only the generated routes for the domain <!-- id:st-lfo7x0 -->  
-  *And* the CDD Kanban keeps no route or call of its own to the domain's tools <!-- id:st-ms2xf3 -->
+*Given* the cdd_architecture pattern has generated the adapters for ++Board++, ++Ticket++, ++FidelityProgress++ and ++BacklogItem++  
+*When* the Agent refactors the CDD Kanban  
+*Then* every call the CDD Kanban makes to the CDD domain goes through that object's generated client  
+  *And* the board's server mounts only the generated routes for the domain  
+  *And* the CDD Kanban keeps no route or call of its own to the domain's tools
 
-#### Scenario: A move the agent makes shows on the board without a copy kept in the page <!-- id:sc-n7ogir -->
+#### Scenario: A move the agent makes shows on the board without a copy kept in the page
 
-*Given* the CDD Kanban shows ++checkout-flow++ in Implementation In progress <!-- id:st-opb11u -->  
-*When* the Agent moves ++checkout-flow++ to Implementation Done through the ticket's tools <!-- id:st-zv2436 -->  
-*Then* the CDD Kanban shows ++checkout-flow++ in Implementation Done on its next read of the board <!-- id:st-xp6qsn -->
+*Given* the CDD Kanban shows ++checkout-flow++ in Implementation In progress  
+*When* the Agent moves ++checkout-flow++ to Implementation Done through the ticket's tools  
+*Then* the CDD Kanban shows ++checkout-flow++ in Implementation Done on its next read of the board
 
-#### Scenario: A board whose cdd server is down says so instead of drawing old state <!-- id:sc-j6sm8t -->
+#### Scenario: A board whose cdd server is down says so instead of drawing old state
 
-*Given* the CDD Kanban is open <!-- id:st-f46uo2 -->  
-  *But* the cdd server is not answering <!-- id:st-atoiwi -->  
-*When* the CDD Kanban reads the board <!-- id:st-ms91n7 -->  
-*Then* the CDD Kanban says the cdd server is not answering and how to start it <!-- id:st-w89yx9 -->  
-  *And* it shows no column as current <!-- id:st-qvfgxg -->
+*Given* the CDD Kanban is open  
+  *But* the cdd server is not answering  
+*When* the CDD Kanban reads the board  
+*Then* the CDD Kanban says the cdd server is not answering and how to start it  
+  *And* it shows no column as current

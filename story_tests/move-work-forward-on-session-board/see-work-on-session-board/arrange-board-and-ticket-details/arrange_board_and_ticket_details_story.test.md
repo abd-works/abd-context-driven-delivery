@@ -5,140 +5,140 @@ format: md
 section: body
 ---
 
-# Sub-epic: Arrange Board And Ticket Details <!-- id:ep-wv936f -->
+# Sub-epic: Arrange Board And Ticket Details
 
-## Story: Arrange Board And Details <!-- id:st-2st2ef -->
+## Story: Arrange Board And Details
 
-#### Scenario: Give the board more height <!-- id:sc-4fpd7p -->
+#### Scenario: Give the board more height
 
-*Given* the page is 900 pixels high <!-- id:st-x0sczr -->
-*When* the Person resizes the board to 300 pixels <!-- id:st-md9kng -->
-*Then* the [board](../../../../space/kanban/.context/kanban-model.md#board) region is 300 pixels high and the details take the rest <!-- id:st-1u6a9c -->
+*Given* the page is 900 pixels high
+*When* the Person resizes the board to 300 pixels
+*Then* the [board](../../../../space/kanban/.context/kanban-model.md#board) region is 300 pixels high and the details take the rest
 
-#### Scenario: Keep both regions open <!-- id:sc-70hhme -->
+#### Scenario: Keep both regions open
 
-*Given* the page is 900 pixels high <!-- id:st-nycxfb -->
-*When* the Person resizes the board to 10 pixels <!-- id:st-c7lsdj -->
-*Then* the [board](../../../../space/kanban/.context/kanban-model.md#board) region stays 160 pixels high <!-- id:st-7khakn -->
-*When* the Person resizes the board to 5000 pixels <!-- id:st-4ars2g -->
-*Then* the board region stops at 650 pixels, so the details stay open <!-- id:st-whpn7x -->
+*Given* the page is 900 pixels high
+*When* the Person resizes the board to 10 pixels
+*Then* the [board](../../../../space/kanban/.context/kanban-model.md#board) region stays 160 pixels high
+*When* the Person resizes the board to 5000 pixels
+*Then* the board region stops at 650 pixels, so the details stay open
 
-#### Scenario: Open with the board over the whole page <!-- id:sc-33a5u3 -->
+#### Scenario: Open with the board over the whole page
 
-*When* the Person opens the session board <!-- id:st-x9d8nd -->
-*Then* the [board](../../../../space/kanban/.context/kanban-model.md#board) takes the whole page <!-- id:st-g9sw18 -->
-*And* the details are collapsed until the Person collapses the board <!-- id:st-ts1pxs -->
+*When* the Person opens the session board
+*Then* the [board](../../../../space/kanban/.context/kanban-model.md#board) takes the whole page
+*And* the details are collapsed until the Person collapses the board
 
-#### Scenario: Expand one region and show both again <!-- id:sc-h00wlj -->
+#### Scenario: Expand one region and show both again
 
-*Given* the board and the details share the page <!-- id:st-n375tp -->
-*When* the Person expands the board <!-- id:st-srvqsr -->
-*Then* the [board](../../../../space/kanban/.context/kanban-model.md#board) takes the whole page <!-- id:st-psop5e -->
-*When* the Person collapses the board <!-- id:st-shcyjf -->
-*Then* the board and the details share the page again <!-- id:st-1ulcyd -->
+*Given* the board and the details share the page
+*When* the Person expands the board
+*Then* the [board](../../../../space/kanban/.context/kanban-model.md#board) takes the whole page
+*When* the Person collapses the board
+*Then* the board and the details share the page again
 
-## Story: Display Ticket Details <!-- id:st-y0wg8c -->
+## Story: Display Ticket Details
 
-#### Scenario: Show the ticket of a card pressed anywhere <!-- id:sc-p3a9h0 -->
+#### Scenario: Show the ticket of a card pressed anywhere
 
-*Given* the [ticket](../../../../space/kanban/.context/kanban-model.md#ticket--card) billing-report is In progress in Discovery with nothing recorded <!-- id:st-uwwd8v -->
-*When* the Person selects billing-report's card <!-- id:st-jo44ad -->
-*Then* the details show Billing report, root whole repository, and Discovery · in progress <!-- id:st-68del0 -->
-*And* the details say No handoff yet and Next: stories-story-map, generate <!-- id:st-vd5m5z -->
-*And* the details show a tile for each enabled [fidelity](../../../../space/kanban/.context/kanban-model.md#fidelityguidance) with its [fidelity progress](../../../../space/kanban/.context/kanban-model.md#fidelityprogress) <!-- id:st-2zuf01 -->
+*Given* the [ticket](../../../../space/kanban/.context/kanban-model.md#ticket--card) billing-report is In progress in Discovery with nothing recorded
+*When* the Person selects billing-report's card
+*Then* the details show Billing report, root whole repository, and Discovery · in progress
+*And* the details say No handoff yet and Next: stories-story-map, generate
+*And* the details show a tile for each enabled [fidelity](../../../../space/kanban/.context/kanban-model.md#fidelityguidance) with its [fidelity progress](../../../../space/kanban/.context/kanban-model.md#fidelityprogress)
 
-#### Scenario: Show the active ticket with no card pressed <!-- id:sc-9563p0 -->
+#### Scenario: Show the active ticket with no card pressed
 
-*Given* checkout-flow is the active [ticket](../../../../space/kanban/.context/kanban-model.md#ticket--card) <!-- id:st-7ut2as -->
-*But* no card is pressed <!-- id:st-7aijv0 -->
-*When* the session board draws the details <!-- id:st-litbse -->
-*Then* the details show Checkout flow <!-- id:st-3lyjqk -->
+*Given* checkout-flow is the active [ticket](../../../../space/kanban/.context/kanban-model.md#ticket--card)
+*But* no card is pressed
+*When* the session board draws the details
+*Then* the details show Checkout flow
 
-#### Scenario: Show main when no other ticket is opened <!-- id:sc-vnfmbe -->
+#### Scenario: Show main when no other ticket is opened
 
-*Given* no [ticket](../../../../space/kanban/.context/kanban-model.md#ticket--card) is opened, so main, the default session, is the active ticket <!-- id:st-0kifje -->
-*But* no card is pressed <!-- id:st-c1wov6 -->
-*When* the session board draws the details <!-- id:st-0x32k5 -->
-*Then* the details show main <!-- id:st-5hno7s -->
+*Given* no [ticket](../../../../space/kanban/.context/kanban-model.md#ticket--card) is opened, so main, the default session, is the active ticket
+*But* no card is pressed
+*When* the session board draws the details
+*Then* the details show main
 
-#### Scenario: Name a split ticket by the ticket it came from <!-- id:sc-d5k6hy -->
+#### Scenario: Name a split ticket by the ticket it came from
 
-*Given* the [ticket](../../../../space/kanban/.context/kanban-model.md#ticket--card) child has scope story and parent epic in its session.json <!-- id:st-9bcq6k -->
-*When* the Person selects child's card <!-- id:st-isdcax -->
-*Then* the details read child · story of epic <!-- id:st-aem15z -->
+*Given* the [ticket](../../../../space/kanban/.context/kanban-model.md#ticket--card) child has scope story and parent epic in its session.json
+*When* the Person selects child's card
+*Then* the details read child · story of epic
 
-#### Scenario: Say another session must be activated to act on a locked ticket <!-- id:sc-v5wfiu -->
+#### Scenario: Say another session must be activated to act on a locked ticket
 
-*Given* Active session only is on <!-- id:st-ghms3r -->
-*And* checkout-flow is the active [ticket](../../../../space/kanban/.context/kanban-model.md#ticket--card) <!-- id:st-ig5or4 -->
-*When* the Person selects billing-report's card <!-- id:st-8dmjsz -->
-*Then* the details say Activate this session to run actions <!-- id:st-nu1tke -->
+*Given* Active session only is on
+*And* checkout-flow is the active [ticket](../../../../space/kanban/.context/kanban-model.md#ticket--card)
+*When* the Person selects billing-report's card
+*Then* the details say Activate this session to run actions
 
-#### Scenario: Name the board's own project <!-- id:sc-3vi5zd -->
+#### Scenario: Name the board's own project
 
-*Given* the session board runs in board-sandbox <!-- id:st-27nery -->
-*When* the details show a ticket <!-- id:st-og5nu4 -->
-*Then* their corner names board-sandbox <!-- id:st-yw6qxw -->
+*Given* the session board runs in board-sandbox
+*When* the details show a ticket
+*Then* their corner names board-sandbox
 
-## Story: Set Stage WIP Limit <!-- id:st-0sbk95 -->
+## Story: Set Stage WIP Limit
 
-#### Scenario: Set a stage's limit <!-- id:sc-gkan9w -->
+#### Scenario: Set a stage's limit
 
-*Given* the Discovery [stage](../../../../space/kanban/.context/kanban-model.md#stage--column) has the limit 3 <!-- id:st-nl8ihg -->
-*When* the Person sets Discovery's limit to 4 <!-- id:st-4dmmgi -->
-*Then* Discovery shows the limit 4 <!-- id:st-givpyi -->
-*And* the limit is still 4 when the board is read again <!-- id:st-byilg0 -->
+*Given* the Discovery [stage](../../../../space/kanban/.context/kanban-model.md#stage--column) has the limit 3
+*When* the Person sets Discovery's limit to 4
+*Then* Discovery shows the limit 4
+*And* the limit is still 4 when the board is read again
 
-#### Scenario: Give every stage a limit of 3 until a person sets one <!-- id:sc-ayotjs -->
+#### Scenario: Give every stage a limit of 3 until a person sets one
 
-*Given* the [repository](../../../../space/kanban/.context/kanban-model.md#repo) has no .sessions/_board.json <!-- id:st-ql6xfb -->
-*When* the session board reads the [board](../../../../space/kanban/.context/kanban-model.md#board) <!-- id:st-2mz623 -->
-*Then* Discovery, Specification, and Implementation each show the limit 3 <!-- id:st-fs5uxk -->
+*Given* the [repository](../../../../space/kanban/.context/kanban-model.md#repo) has no .sessions/_board.json
+*When* the session board reads the [board](../../../../space/kanban/.context/kanban-model.md#board)
+*Then* Discovery, Specification, and Implementation each show the limit 3
 
-#### Scenario: Show a stage over its limit <!-- id:sc-lfatzj -->
+#### Scenario: Show a stage over its limit
 
-*Given* the Discovery [stage](../../../../space/kanban/.context/kanban-model.md#stage--column) holds the [tickets](../../../../space/kanban/.context/kanban-model.md#ticket--card) billing-report, move-me, and back-to-backlog <!-- id:st-5th4v1 -->
-*When* the Person sets Discovery's limit to 2 <!-- id:st-wwjb6k -->
-*Then* Discovery's count shows in red, over its limit <!-- id:st-7n6a17 -->
+*Given* the Discovery [stage](../../../../space/kanban/.context/kanban-model.md#stage--column) holds the [tickets](../../../../space/kanban/.context/kanban-model.md#ticket--card) billing-report, move-me, and back-to-backlog
+*When* the Person sets Discovery's limit to 2
+*Then* Discovery's count shows in red, over its limit
 
-#### Scenario: Change nothing for a limit that is not a whole number <!-- id:sc-qz1phd -->
+#### Scenario: Change nothing for a limit that is not a whole number
 
-*Given* the Discovery [stage](../../../../space/kanban/.context/kanban-model.md#stage--column) has the limit 3 <!-- id:st-e2mvy6 -->
-*When* the Person types many as Discovery's limit <!-- id:st-tpy0us -->
-*Then* Discovery still shows the limit 3 <!-- id:st-cv2t92 -->
-*But* no limit is saved <!-- id:st-zci1o1 -->
+*Given* the Discovery [stage](../../../../space/kanban/.context/kanban-model.md#stage--column) has the limit 3
+*When* the Person types many as Discovery's limit
+*Then* Discovery still shows the limit 3
+*But* no limit is saved
 
-## Story: Arrange Side Panel <!-- id:st-7qq5z5 -->
+## Story: Arrange Side Panel
 
-#### Scenario: Set a panel's width <!-- id:sc-s1reap -->
+#### Scenario: Set a panel's width
 
-*Given* the help panel is open beside the board <!-- id:st-gz5nxr -->
-*When* the Person widens the help panel to 700 pixels <!-- id:st-5tlkrw -->
-*Then* the help panel is 700 pixels wide <!-- id:st-z6qupy -->
-*When* the Person narrows the help panel to 10 pixels <!-- id:st-nemiex -->
-*Then* the help panel stops at 360 pixels <!-- id:st-r3cnf0 -->
+*Given* the help panel is open beside the board
+*When* the Person widens the help panel to 700 pixels
+*Then* the help panel is 700 pixels wide
+*When* the Person narrows the help panel to 10 pixels
+*Then* the help panel stops at 360 pixels
 
-#### Scenario: Expand one panel at a time <!-- id:sc-ps8025 -->
+#### Scenario: Expand one panel at a time
 
-*Given* the report panel and the help panel are open <!-- id:st-taqd9q -->
-*And* the report panel is expanded <!-- id:st-6485j5 -->
-*When* the Person expands the help panel <!-- id:st-g9jmn8 -->
-*Then* the help panel takes the board's width less the other open panels <!-- id:st-2ujj7p -->
-*And* the report panel is no longer expanded <!-- id:st-j6qi59 -->
+*Given* the report panel and the help panel are open
+*And* the report panel is expanded
+*When* the Person expands the help panel
+*Then* the help panel takes the board's width less the other open panels
+*And* the report panel is no longer expanded
 
-#### Scenario: Close a side panel <!-- id:sc-pbkhpi -->
+#### Scenario: Close a side panel
 
-*Given* checkout-flow's validation report panel is open <!-- id:st-036cnq -->
-*When* the Person closes the report panel <!-- id:st-j3yut2 -->
-*Then* no side panel is open <!-- id:st-evncxn -->
+*Given* checkout-flow's validation report panel is open
+*When* the Person closes the report panel
+*Then* no side panel is open
 
-#### Scenario: Keep the columns' width when a panel opens <!-- id:sc-7ldn9n -->
+#### Scenario: Keep the columns' width when a panel opens
 
-*Given* the [board](../../../../space/kanban/.context/kanban-model.md#board) shows its five [columns](../../../../space/kanban/.context/kanban-model.md#column) at their own width <!-- id:st-in5l1t -->
-*When* the Person opens checkout-flow's validation report <!-- id:st-vimbea -->
-*Then* the columns keep their width and scroll sideways beside the report panel <!-- id:st-ouea0z -->
+*Given* the [board](../../../../space/kanban/.context/kanban-model.md#board) shows its five [columns](../../../../space/kanban/.context/kanban-model.md#column) at their own width
+*When* the Person opens checkout-flow's validation report
+*Then* the columns keep their width and scroll sideways beside the report panel
 
-## Story: Expand Ticket From Empty Area <!-- id:st-f19mul -->
+## Story: Expand Ticket From Empty Area
 
 ### Evidence
 
@@ -147,29 +147,29 @@ section: body
 | `.sessions/_backlog/maintain-tickets-on-board.md` | "click any empty area to expand ticket" |
 | `space/kanban/app/src/kanban/ticket/ticket-card-view.tsx:57`, `:198` | Observed: a press on a card chooses it and shows its details; only the expand mark opens its actions |
 
-#### Scenario: Expand a card from an empty area <!-- id:sc-9j9br9 -->
+#### Scenario: Expand a card from an empty area
 
-*Given* the [ticket](../../../../space/kanban/.context/kanban-model.md#ticket--card) checkout-flow's card is collapsed on the [board](../../../../space/kanban/.context/kanban-model.md#board) <!-- id:st-3hvu5f -->
-*When* the Person presses an empty area of checkout-flow's card <!-- id:st-knuaj5 -->
-*Then* checkout-flow's card is expanded to show its actions <!-- id:st-p8l62n -->
-*And* the details show checkout-flow <!-- id:st-hqcd1e -->
+*Given* the [ticket](../../../../space/kanban/.context/kanban-model.md#ticket--card) checkout-flow's card is collapsed on the [board](../../../../space/kanban/.context/kanban-model.md#board)
+*When* the Person presses an empty area of checkout-flow's card
+*Then* checkout-flow's card is expanded to show its actions
+*And* the details show checkout-flow
 
-#### Scenario: Leave a card's controls to do their own work <!-- id:sc-f7nc43 -->
+#### Scenario: Leave a card's controls to do their own work
 
-*Given* the [ticket](../../../../space/kanban/.context/kanban-model.md#ticket--card) checkout-flow's card is collapsed on the [board](../../../../space/kanban/.context/kanban-model.md#board) <!-- id:st-hfr14y -->
-*When* the Person opens checkout-flow's files from its card <!-- id:st-l3trw2 -->
-*Then* checkout-flow's files show <!-- id:st-2qkhqz -->
-*And* checkout-flow's card stays collapsed <!-- id:st-anh4kr -->
+*Given* the [ticket](../../../../space/kanban/.context/kanban-model.md#ticket--card) checkout-flow's card is collapsed on the [board](../../../../space/kanban/.context/kanban-model.md#board)
+*When* the Person opens checkout-flow's files from its card
+*Then* checkout-flow's files show
+*And* checkout-flow's card stays collapsed
 
-#### Scenario: Expand one ticket's card at a time <!-- id:sc-slsaat -->
+#### Scenario: Expand one ticket's card at a time
 
-*Given* the card of the [ticket](../../../../space/kanban/.context/kanban-model.md#ticket--card) checkout-flow is expanded over the board <!-- id:st-b8i1vf -->
-*When* the Person expands billing-report's card <!-- id:st-mgp35o -->
-*Then* billing-report's card is expanded with a tile for each enabled Discovery fidelity <!-- id:st-fwigka -->
-*And* checkout-flow's card is closed <!-- id:st-3lo6k7 -->
+*Given* the card of the [ticket](../../../../space/kanban/.context/kanban-model.md#ticket--card) checkout-flow is expanded over the board
+*When* the Person expands billing-report's card
+*Then* billing-report's card is expanded with a tile for each enabled Discovery fidelity
+*And* checkout-flow's card is closed
 
-#### Scenario: Open a card on the fidelity of a pressed segment <!-- id:sc-jc52kg -->
+#### Scenario: Open a card on the fidelity of a pressed segment
 
-*Given* billing-report's card shows a segment for the story_map [fidelity](../../../../space/kanban/.context/kanban-model.md#fidelityguidance) <!-- id:st-e13iy5 -->
-*When* the Person opens billing-report's story_map segment <!-- id:st-d7k7hw -->
-*Then* billing-report's card is expanded with the story_map tile's action bar open <!-- id:st-42k6tr -->
+*Given* billing-report's card shows a segment for the story_map [fidelity](../../../../space/kanban/.context/kanban-model.md#fidelityguidance)
+*When* the Person opens billing-report's story_map segment
+*Then* billing-report's card is expanded with the story_map tile's action bar open

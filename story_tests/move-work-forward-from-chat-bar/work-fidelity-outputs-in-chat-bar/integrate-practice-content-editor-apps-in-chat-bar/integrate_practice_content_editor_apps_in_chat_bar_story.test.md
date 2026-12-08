@@ -80,7 +80,7 @@ Each term links to its class in the model, [editor-apps-model.md](../../../../ha
 | --- | --- | --- | --- | --- |
 | ++Ticket Archive name++ | verb-noun-format | .context/story-map.md | 86 to 88 | Ticket Archive |
 
-## Story: Open UX Design In Claude Design <!-- id:st-wuslct -->
+## Story: Open UX Design In Claude Design
 
 ### Evidence
 
@@ -89,16 +89,16 @@ Each term links to its class in the model, [editor-apps-model.md](../../../../ha
 | `.context/story-map.md` | Move Work Forward From Chat Bar > Integrate Practice Content Editor Apps In Chat Bar > Person --> Open UX Design In Claude Design |
 | https://claude.ai/artifact/HCCiMNSTMhwB9zQT8tVV8p | the story explorer plays the first scenario on the integrated journey screen |
 
-#### Scenario: The ticket's UX design opens as a design canvas <!-- id:sc-3plep7 -->
+#### Scenario: The ticket's UX design opens as a design canvas
 
-*Given* checkout-flow has UX enabled <!-- id:st-bh9lxs -->  
-  *And* checkout-flow has a UX design canvas <!-- id:st-4jz43l -->  
-*When* the Person opens checkout-flow's UX design from its ticket <!-- id:st-fwded1 -->  
-*Then* the UX design opens as a design canvas in Claude Design <!-- id:st-w25spx -->
+*Given* checkout-flow has UX enabled  
+  *And* checkout-flow has a UX design canvas  
+*When* the Person opens checkout-flow's UX design from its ticket  
+*Then* the UX design opens as a design canvas in Claude Design
 
-#### Scenario: A ticket without UX has no design to open <!-- id:sc-7gbisn -->
+#### Scenario: A ticket without UX has no design to open
 
-*Given* billing-report has Stories and DDD enabled <!-- id:st-6lsr5a -->  
-  *But* UX is not enabled for billing-report <!-- id:st-fy1bdq -->  
-*When* the Person looks at billing-report's ticket <!-- id:st-nhg50v -->  
-*Then* the ticket offers no UX design <!-- id:st-ni13ki -->
+*Given* billing-report has Stories and DDD enabled  
+  *But* UX is not enabled for billing-report  
+*When* the Person looks at billing-report's ticket  
+*Then* the ticket offers no UX design
