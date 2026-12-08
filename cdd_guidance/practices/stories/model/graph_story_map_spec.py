@@ -3,7 +3,7 @@ facts, so the page shows what the graph read and never parses the file again. An
 read from its file, so every node shown is the node a read of that file gives, in the same place."""
 
 
-from expects import equal, expect
+from expects import equal, expect, have_key
 from mamba import before, context, description, it
 
 from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
@@ -16,10 +16,10 @@ _FOLDER = "story_tests/sell-books/take-orders"
 _SCENARIOS_FILE = f"{_FOLDER}/take_orders_story.test.md"
 _STORY_TEST_FILE = f"{_FOLDER}/place_order_story.test.py"
 
-_STORY_MAP = """# (E) Sell Books <!-- id:ep-4a8mgx -->
-## (E) Take Orders <!-- id:ep-wvueax -->
-### (S) Customer --> Place Order <!-- id:st-zplftg -->
-### (S) Customer --> Cancel Order <!-- id:st-amzqhi -->
+_STORY_MAP = """# (E) Sell Books
+## (E) Take Orders
+### (S) Customer --> Place Order
+### (S) Customer --> Cancel Order
 """
 
 _THIN_SLICE = """# Thin slicing
@@ -45,11 +45,11 @@ _THIN_SLICE = """# Thin slicing
 - *Place Order*
 """
 
-_SCENARIOS = """# Sub-epic: Take Orders <!-- id:ep-wvueax -->
+_SCENARIOS = """# Sub-epic: Take Orders
 
-## Story: Gift Order <!-- id:st-86wk4h -->
+## Story: Gift Order
 
-#### Scenario Outline: Gift an order to a friend <!-- id:sc-ietrri -->
+#### Scenario Outline: Gift an order to a friend
 
 *Given* a Customer with an open order
 *When* the Customer marks the order as a gift in ${wrapping}
@@ -62,7 +62,7 @@ _SCENARIOS = """# Sub-epic: Take Orders <!-- id:ep-wvueax -->
 | red paper |
 | a box |
 
-#### Scenario Outline: Gift an order to a named friend <!-- id:sc-h8xykv -->
+#### Scenario Outline: Gift an order to a named friend
 
 *Given* a Customer with an open order
 *When* the Customer gifts the order to ${friend}
@@ -74,9 +74,9 @@ _SCENARIOS = """# Sub-epic: Take Orders <!-- id:ep-wvueax -->
 | --- | --- |
 | to a neighbour | Sam |
 
-## Story: Cancel Order <!-- id:st-amzqhi -->
+## Story: Cancel Order
 
-#### Scenario Outline: Cancel an open order for a reason <!-- id:sc-1qdrof -->
+#### Scenario Outline: Cancel an open order for a reason
 
 *Given* a Customer with an open order
 *When* the Customer cancels the order because ${reason}
@@ -91,7 +91,7 @@ _SCENARIOS = """# Sub-epic: Take Orders <!-- id:ep-wvueax -->
 | found cheaper | the book is cheaper elsewhere |
 | late | the order is late |
 
-#### Scenario Outline: Refund a cancelled order by its payment <!-- id:sc-4a4utx -->
+#### Scenario Outline: Refund a cancelled order by its payment
 
 *Given* a cancelled order paid by ${method}
 *When* the refund runs
@@ -107,8 +107,8 @@ _SCENARIOS = """# Sub-epic: Take Orders <!-- id:ep-wvueax -->
 _STORY_TEST = """from story_test import given, scenario, story, when
 
 # Story: Place Order
-with story("Place Order"):  # id:st-zplftg
-    with scenario("Order one book"):  # id:sc-ox4ufw
+with story("Place Order"):
+    with scenario("Order one book"):
         with given("a Customer with an empty basket"):
             pass
         with when("the Customer places an order for one book"):
@@ -215,18 +215,18 @@ with description("a story map shown from the knowledge graph") as self:
             expect(self.shown.increments).to(equal([]))
 
 
-_NOTED_MAP = """# (E) Sell Books <!-- id:ep-000001 -->
-## (E) Take Orders <!-- id:ep-000002 -->
-### (S) Customer --> Gift Order <!-- id:st-000003 -->
+_NOTED_MAP = """# (E) Sell Books
+## (E) Take Orders
+### (S) Customer --> Gift Order
 """
 
-_NOTED_SCENARIOS = """# Sub-epic: Take Orders <!-- id:ep-wvueax -->
+_NOTED_SCENARIOS = """# Sub-epic: Take Orders
 
-## Story: Gift Order <!-- id:st-000003 -->
+## Story: Gift Order
 
 A gift ships to the friend, never to the buyer.
 
-#### Scenario: Gift an order to a friend <!-- id:sc-000004 -->
+#### Scenario: Gift an order to a friend
 
 *Given* a Customer with an open order
 *When* the Customer gifts the order to a friend
@@ -234,8 +234,8 @@ A gift ships to the friend, never to the buyer.
 """
 
 
-# Round-2 gaps: a story's notes and every node's identity are facts, so a view drawn from the graph shows them.
-with description("a story map with notes and identities shown from the knowledge graph") as self:
+# Round-2 gaps: a story's notes are a fact, so a view drawn from the graph shows them.
+with description("a story map with notes shown from the knowledge graph") as self:
     with before.all:
         self.fixture = RuleFixture(Stories, {_MAP_FILE: _NOTED_MAP, _SCENARIOS_FILE: _NOTED_SCENARIOS})
         scenarios = self.fixture.root / _SCENARIOS_FILE
@@ -244,28 +244,22 @@ with description("a story map with notes and identities shown from the knowledge
     with it("should show a story's notes as its scenarios file writes them"):
         expect(_stories(self.shown)["Gift Order"].notes).to(equal("A gift ships to the friend, never to the buyer."))
 
-    with it("should show each story with the identity its heading carries"):
-        expect(_stories(self.shown)["Gift Order"].identity).to(equal("st-000003"))
-
-    with it("should show each scenario with the identity its heading carries"):
-        expect(_first_scenario(self.shown, "Gift Order").identity).to(equal("sc-000004"))
-
     with context("whose scenarios file writes a story the story map does not hold"):
         with before.all:
-            unplaced = _NOTED_SCENARIOS + "\n## Story: Wrap Order <!-- id:st-000005 -->\n\n#### Scenario: Wrap an order\n\n*Given* a Customer with an open order\n"
+            unplaced = _NOTED_SCENARIOS + "\n## Story: Wrap Order\n\n#### Scenario: Wrap an order\n\n*Given* a Customer with an open order\n"
             fixture = RuleFixture(Stories, {_MAP_FILE: _NOTED_MAP, _SCENARIOS_FILE: unplaced})
             self.unplaced = GraphStoryMap(fixture.practice.reading.story_tree, [fixture.root / _SCENARIOS_FILE], fixture.root).story_map()
 
-        with it("should show that story with the identity its heading carries"):
-            expect(_stories(self.unplaced)["Wrap Order"].identity).to(equal("st-000005"))
+        with it("should show that story"):
+            expect(_stories(self.unplaced)).to(have_key("Wrap Order"))
 
 
-_NESTED_MAP = """# (E) Sell Books <!-- id:ep-4a8mgx -->
-## (E) Take Orders <!-- id:ep-wvueax -->
-### (E) Fill Basket <!-- id:ep-rz505a -->
-#### (S) Customer --> Place Order <!-- id:st-zplftg -->
-### (E) Pay <!-- id:ep-17ouyn -->
-#### (S) Customer --> Pay For Order <!-- id:st-hhbbzs -->
+_NESTED_MAP = """# (E) Sell Books
+## (E) Take Orders
+### (E) Fill Basket
+#### (S) Customer --> Place Order
+### (E) Pay
+#### (S) Customer --> Pay For Order
 """
 
 # A screen spec in the folder of each of a sub-epic's own sub-epics, holding that sub-epic's story, which joins the
@@ -274,9 +268,9 @@ _NESTED_MAP = """# (E) Sell Books <!-- id:ep-4a8mgx -->
 _FILL_BASKET_SCREEN_SPEC_FILE = "story_tests/sell-books/take-orders/fill-basket/fill-basket.story.ui.spec.ts"
 _FILL_BASKET_SCREEN_SPEC = """import { expect, test } from '@playwright/test'
 
-test.describe('Place Order', () => {  // id:st-zplftg
-  test.describe('Order one book', () => {  // id:st-rc39mx
-    test('Then the basket holds one book', async ({ page }) => {  // id:sc-8hu156
+test.describe('Place Order', () => {
+  test.describe('Order one book', () => {
+    test('Then the basket holds one book', async ({ page }) => {
       await expect(page.getByText('1 book')).toBeVisible()
     })
   })
@@ -285,9 +279,9 @@ test.describe('Place Order', () => {  // id:st-zplftg
 _PAY_SCREEN_SPEC_FILE = "story_tests/sell-books/take-orders/pay/pay.story.ui.spec.ts"
 _PAY_SCREEN_SPEC = """import { expect, test } from '@playwright/test'
 
-test.describe('Pay For Order', () => {  // id:st-hhbbzs
-  test.describe('Pay by card', () => {  // id:st-668qgy
-    test('Then the order is paid', async ({ page }) => {  // id:sc-f5g61h
+test.describe('Pay For Order', () => {
+  test.describe('Pay by card', () => {
+    test('Then the order is paid', async ({ page }) => {
       await expect(page.getByText('Paid')).toBeVisible()
     })
   })
@@ -299,8 +293,8 @@ _STORY_ONLY_CODE_HOLDS_FILE = "story_tests/sell-books/take-orders/gift_wrap_stor
 _STORY_ONLY_CODE_HOLDS = """from story_test import given, scenario, story
 
 # Story: Gift Wrap
-with story("Gift Wrap"):  # id:st-kjtucr
-    with scenario("Wrap one book"):  # id:sc-cz55jx
+with story("Gift Wrap"):
+    with scenario("Wrap one book"):
         with given("a Customer with one book in the basket"):
             pass
 """

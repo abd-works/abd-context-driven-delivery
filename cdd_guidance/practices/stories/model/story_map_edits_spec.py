@@ -98,7 +98,7 @@ NAMED_EXAMPLES = """# Sub-epic: Integrate Practice Content Editor Apps In Chat B
 """
 DRAWIO_FILE = ".context/story-map.drawio"
 SESSION_FILE = ".sessions/checkout-flow/session.json"
-# The checkout-flow story map, as the chat bar scenarios name its stories, carrying the identities they carry.
+# The checkout-flow story map, as the chat bar scenarios name its stories.
 HAND_WRITTEN_MAP = """# (E) Move Work Forward From Chat Bar
 ## (E) Integrate Practice Content Editor Apps In Chat Bar
 ### (S) Person --> Open Story UI Side Panel From Chat Bar
@@ -107,7 +107,7 @@ HAND_WRITTEN_MAP = """# (E) Move Work Forward From Chat Bar
 """
 # The idea file of the checkout-flow session, whose Story: headings link the stories its ticket covers.
 IDEA_FILE = ".sessions/checkout-flow/checkout-flow.md"
-# The checkout-flow story map with identities, a blank line between its headings, which no format writes.
+# The checkout-flow story map with a blank line between its headings, which no format writes.
 SPACED_MAP = """# (E) Move Work Forward From Chat Bar
 
 ## (E) Integrate Practice Content Editor Apps In Chat Bar
@@ -118,14 +118,13 @@ SPACED_MAP = """# (E) Move Work Forward From Chat Bar
 
 ### (S) Person --> Trace Story Through Artifacts
 """
-# The spaced checkout-flow story map with two sub-epics of one name after its first, each with its own identity, as the
-# Story UI adds them.
+# The spaced checkout-flow story map with two sub-epics of one name after its first, as the Story UI adds them.
 TWIN_SUB_EPICS_MAP = SPACED_MAP + """
 ## (E) ew
 
 ## (E) ew
 """
-# The spaced checkout-flow story map with its last story written twice, each with its own identity.
+# The spaced checkout-flow story map with its last story written twice.
 TWIN_STORIES_MAP = SPACED_MAP + """
 ### (S) Person --> Trace Story Through Artifacts
 """
@@ -169,7 +168,7 @@ def _laid_out(text: str) -> str:
 
 def _changed(before: str, after: str) -> tuple[list[str], list[str]]:
     """The lines before had that after has not, and the lines after has that before had not, each read without the
-    identity mark it carries: the tools give a part with none its identity when they first show its map."""
+    identity mark a file written before nodes were named by their paths may still carry."""
     diff = list(difflib.unified_diff(_unmarked(before).splitlines(), _unmarked(after).splitlines(), lineterm="", n=0))
     removed = [line[1:] for line in diff if line.startswith("-") and not line.startswith("---")]
     added = [line[1:] for line in diff if line.startswith("+") and not line.startswith("+++")]
@@ -265,8 +264,8 @@ def _sliced_project() -> StoryMapProject:
 
 
 def _snapshot_project() -> StoryMapProject:
-    """A project holding the snapshot of this repository's story map and its thin slice, given identities once, so each
-    of its parts carries one; written and sliced keep the two files as that left them."""
+    """A project holding the snapshot of this repository's story map and its thin slice; written and sliced keep the
+    two files as they were copied."""
     project = StoryMapProject()
     project.copy(STORIES / "story-map.md", MAP_FILE)
     project.copy(STORIES / "thin-slice.md", THIN_SLICE_FILE)
@@ -275,8 +274,8 @@ def _snapshot_project() -> StoryMapProject:
 
 
 def _scenarios_snapshot_project() -> StoryMapProject:
-    """The snapshot project with the chat bar's scenarios file beside it, given identities once; scenarios_given keeps
-    that file as that left it."""
+    """The snapshot project with the chat bar's scenarios file beside it; scenarios_given keeps that file as it was
+    copied."""
     project = _snapshot_project()
     project.copy(CHAT_BAR_SCENARIOS, SNAPSHOT_SCENARIO_FILE)
     project.scenarios_given = project.text(SNAPSHOT_SCENARIO_FILE)
@@ -1389,7 +1388,7 @@ with description("a story map edited through its tools") as self:
                 removed, added = _changed(self.project.sliced, self.project.text(THIN_SLICE_FILE))
                 expect(([line for line in removed if line.startswith("#")], added)).to(equal((["### Increment 17: Maybe Later"], [])))
 
-        with context("with an increment renamed on a map given identities"):
+        with context("with an increment renamed on the map"):
             with before.all:
                 self.project = _snapshot_project()
                 with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
@@ -1579,10 +1578,10 @@ with description("a story map edited through its tools") as self:
                 removed, added = _changed(self.described_slice, self.project.text(THIN_SLICE_FILE))
                 expect(([line for line in removed if line.startswith("#")], added)).to(equal((["### Increment 17: Maybe Later"], [])))
 
-        # Card d18804959547: a scenarios file read by itself sits under a "Stories" epic the file never writes, so it
-        # carries no identity; every edit of the file is still written at its own lines and taken onto the knowledge
-        # graph in place, without reading the files again.
-        with context("with its scenarios file given identities, then a scenario described"):
+        # Card d18804959547: a scenarios file read by itself sits under a "Stories" epic the file never writes; every
+        # edit of the file is still written at its own lines and taken onto the knowledge graph in place, without
+        # reading the files again.
+        with context("with a scenario described"):
             with before.all:
                 self.project = _scenarios_snapshot_project()
                 failing = self.project.named("An install that fails says what failed and how to fix it", SNAPSHOT_SCENARIO_FILE)
@@ -1599,7 +1598,7 @@ with description("a story map edited through its tools") as self:
                 removed, added = _changed(self.project.scenarios_given, self.project.text(SNAPSHOT_SCENARIO_FILE))
                 expect((removed, [line for line in added if line])).to(equal(([], ["The install says what failed."])))
 
-        with context("with its scenarios file given identities, then a step added to a scenario"):
+        with context("with a step added to a scenario"):
             with before.all:
                 self.project = _scenarios_snapshot_project()
                 failing = self.project.named("An install that fails says what failed and how to fix it", SNAPSHOT_SCENARIO_FILE)
@@ -1616,7 +1615,7 @@ with description("a story map edited through its tools") as self:
                 removed, added = _changed(self.project.scenarios_given, self.project.text(SNAPSHOT_SCENARIO_FILE))
                 expect((removed, [line.rstrip() for line in added])).to(equal(([], ["*Then* the app status row says what failed"])))
 
-        with context("with its scenarios file given identities, then a step's text edited"):
+        with context("with a step's text edited"):
             with before.all:
                 self.project = _scenarios_snapshot_project()
                 shown = self.project.call("story-map.show", file=SNAPSHOT_SCENARIO_FILE)
@@ -1638,7 +1637,7 @@ with description("a story map edited through its tools") as self:
                 scenario = _part_named(self.edited, "An install that fails says what failed and how to fix it")
                 expect(scenario["steps"][1]["text"]).to(equal("the Person clicks the app status row"))
 
-        with context("with its scenarios file given identities, then an And chained onto a step"):
+        with context("with an And chained onto a step"):
             with before.all:
                 self.project = _scenarios_snapshot_project()
                 shown = self.project.call("story-map.show", file=SNAPSHOT_SCENARIO_FILE)
@@ -1660,7 +1659,7 @@ with description("a story map edited through its tools") as self:
                 scenario = _part_named(self.chained, "An install that fails says what failed and how to fix it")
                 expect([chained["text"] for chained in scenario["steps"][1]["ands"]]).to(equal(["the chat bar shows the install"]))
 
-        with context("with its scenarios file given identities, then an example's field edited"):
+        with context("with an example's field edited"):
             with before.all:
                 self.project = _scenarios_snapshot_project()
                 shown = self.project.call("story-map.show", file=SNAPSHOT_SCENARIO_FILE)
@@ -1682,7 +1681,7 @@ with description("a story map edited through its tools") as self:
                 example = _part_named(self.edited, "A Stories file's editor tile opens that file in the Story UI editor")["examples"][0]
                 expect(example["row"]["what it shows"]).to(equal("the epics story-map.md holds"))
 
-        with context("with its scenarios file given identities, then a scenario added to a story"):
+        with context("with a scenario added to a story"):
             with before.all:
                 self.project = _scenarios_snapshot_project()
                 story = self.project.named("Open Story UI Side Panel From Chat Bar", SNAPSHOT_SCENARIO_FILE)
@@ -1699,7 +1698,7 @@ with description("a story map edited through its tools") as self:
                 removed, added = _changed(self.project.scenarios_given, self.project.text(SNAPSHOT_SCENARIO_FILE))
                 expect((removed, [line.split(" <!--")[0] for line in added if line])).to(equal(([], ["#### Scenario: Closing the side panel keeps the editor ready"])))
 
-        with context("with its scenarios file given identities, then a scenario removed"):
+        with context("with a scenario removed"):
             with before.all:
                 self.project = _scenarios_snapshot_project()
                 tile = self.project.named("A file of another practice has no story-map editor tile", SNAPSHOT_SCENARIO_FILE)

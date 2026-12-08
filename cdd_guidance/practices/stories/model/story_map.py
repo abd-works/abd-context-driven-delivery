@@ -813,10 +813,13 @@ class Step(CodeHeld):  # id:cl-minexu
         (``ands``), then the steps chained onto it."""
         lines = recording.span_of(self, file, fallback_text=self.text)
         continuations = list(self.ands)
+        # Read before the step is added: once on the graph, its parent is the node the graph's tree places it under,
+        # which a step read again into a graph already placed has not got yet.
+        kind = "ands" if isinstance(self.parent, Step) else "steps"
         node = recording.add(self, self._node_id(lines), lines)
         if self.code_written is not None:
             recording.written_again(node, self.code_written, self.code_file)
-        recording.graph.edges.link("ands" if isinstance(self.parent, Step) else "steps", parent, node)
+        recording.graph.edges.link(kind, parent, node)
         for continuation in continuations:
             continuation.record(recording, file, node)
 
