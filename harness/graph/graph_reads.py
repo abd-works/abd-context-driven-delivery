@@ -13,7 +13,7 @@ from harness.agent_tools.progress import report_progress
 from harness.agent_tools.thread_waits import WaitedLock
 from harness.graph.explorer import GraphLoaded
 from harness.graph.file_lines import long_path
-from harness.graph.graph_build import SERVER_TURN, BuildStep, BuildTask, CheckedFiles, answers_a_chat
+from harness.graph.graph_build import FILES_REFRESHED_IN_PROCESS, SERVER_TURN, BuildStep, BuildTask, CheckedFiles, answers_a_chat
 from harness.graph.graph_manifest import GraphManifest, content_hash
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.graph_sources import GraphSources
@@ -114,6 +114,9 @@ class GraphReads:
         self._reading_whole = False
         self._joining = threading.Lock()
         self._waiting: dict[bool, JoinedRefresh] = {}
+        # Files edits wrote and changed the graph for while another call's worker built, read again once its answer is
+        # held, so the answer, made from the graph as it was before them, does not undo them.
+        self._edited_beside_build: list[Path] = []
         self._refreshed = RefreshedFiles()
         # The files the last load of the practices' session roots read, each as it was then (``practice_roots``).
         self._roots_read = RefreshedFiles()
@@ -380,7 +383,14 @@ class GraphReads:
     def changed_in_place(self, files: list[Path], change: Callable[[], bool]) -> bool:
         """Make change on what the graph holds, waiting while another call changes it, and when change says it made
         it, keep files, just written, as read as they are now, so the next current reads none of them again: change
-        made on the graph what reading them would. Whether change was made; when it was not, files are left to be read."""
+        made on the graph what reading them would. Whether change was made; when it was not, files are left to be read.
+
+        While another call's worker builds, as the warm read after a restart reads the changed code for minutes, the
+        edit is made at once in the server's turn rather than waiting for it: the graph changes only as the worker's
+        answer is taken, and the files are read again after that (``_read_edited_beside_build``)."""
+        if self._beside_a_build():
+            with SERVER_TURN:
+                return self._changed_beside_build(files, change)
         with self.changing:
             self._graph.practices.place_trees()
             if not change():
@@ -390,6 +400,32 @@ class GraphReads:
                 self._graph.manifest = manifest.read_again(files)
             self._changed_unsaved()
             return True
+
+    def _beside_a_build(self) -> bool:
+        """Whether another call holds the graph while its worker builds, and the graph holds the whole working copy, so
+        an edit can change it in place in the server's turn instead of waiting for the build."""
+        return self.changing.is_held_elsewhere and self._graph.build.running_apart and self.holds_whole_read
+
+    def _changed_beside_build(self, files: list[Path], change: Callable[[], bool]) -> bool:
+        """Make change on the graph while another call's worker builds, keeping files as read, and note them to be read
+        again once the worker's answer is held."""
+        self._graph.practices.place_trees()
+        if not change():
+            return False
+        manifest = self._graph.manifest
+        if manifest is not None:
+            self._graph.manifest = manifest.read_again(files)
+        self._edited_beside_build.extend(files)
+        return True
+
+    def _read_edited_beside_build(self) -> None:
+        """Read again, in this process and running no rules, the files edits changed the graph for while the worker
+        built, since its answer was made from the graph before them."""
+        if not self._edited_beside_build:
+            return
+        files = sorted({str(file) for file in self._edited_beside_build})
+        self._edited_beside_build = []
+        self._refresh(files, BuildTask(BuildStep.REFRESH, apart=False, checks=False))
 
     def _changed_unsaved(self) -> None:
         """The graph changed and its file does not hold the change: write it once the changes stop, or before the file
@@ -406,7 +442,13 @@ class GraphReads:
 
     def refresh(self, paths: list[str], apart: bool, checks: bool = True) -> GraphLoaded:
         """Read again exactly the files at paths into the graph held in memory, running the rules on them unless checks
-        is off, as for a view that shows no violations."""
+        is off, as for a view that shows no violations. A few files read with no rules while another call's worker
+        builds are read at once in the server's turn, as an edit's change in place is (``changed_in_place``)."""
+        if not checks and len(paths) <= FILES_REFRESHED_IN_PROCESS and self._beside_a_build():
+            with SERVER_TURN:
+                loaded = self._refresh(paths, BuildTask(BuildStep.REFRESH, apart=False, checks=False))
+                self._edited_beside_build.extend(Path(path) for path in paths)
+                return loaded
         with self.changing:
             return self._refresh(paths, BuildTask(BuildStep.REFRESH, apart=apart, checks=checks))
 
@@ -578,6 +620,7 @@ class GraphReads:
         except Exception as failure:
             self._stale_because = GraphRebuilt.from_failure(failure)
             raise
+        self._read_edited_beside_build()
 
     def _rebuild_stale(self, scope: LoadScope, task: BuildTask) -> GraphLoaded:
         """Read the stale graph whole again instead of refreshing the files in scope, saying why, then write the nodes

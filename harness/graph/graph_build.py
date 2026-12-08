@@ -413,6 +413,9 @@ class GraphBuild:
         self._worker = KeptWorkerProcess(_WORKER_MODULE)
         weakref.finalize(self, self._worker.stop)
         self._answer = HeldAnswer(self._worker)
+        # Whether a worker is building for this graph now, while the call that asked for it waits: the graph does not
+        # change until the worker answers, so an edit may change it in place meanwhile (``GraphReads.changed_in_place``).
+        self.running_apart = False
 
     def stop_worker(self) -> None:
         """End the worker that holds this graph's last build, so a graph let go of frees the copy its worker holds at
@@ -453,7 +456,11 @@ class GraphBuild:
         # The worker's answer is taken into the graph's nodes, which then stand in the trees placed before it.
         self.graph.practices.place_trees()
         answer = self._answer.next_file()
-        WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+        self.running_apart = True
+        try:
+            WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+        finally:
+            self.running_apart = False
         self._answer.keep(answer)
 
     def _run_in_process(self, task: BuildTask, state: SavedGraph | None) -> None:
