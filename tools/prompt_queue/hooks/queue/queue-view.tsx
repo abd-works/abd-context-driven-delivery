@@ -342,9 +342,9 @@ function CardButtonsView($: EngineInterface, e: AbovePromptEvent, prompt: Queued
   ]
 }
 
-/** Sub-agent mode, in the place of the queue's list: the robots one under another on the left, so many robots read as a
- * plain list, and the open robot's queue to their right, taking the room and the height the robots stand in. The cards no
- * robot has, such as the person's interruptions, show under them at the queue's full width, as in the single queue. */
+/** Sub-agent mode, in the place of the queue's list: the robots one under another, each open robot's queue right under
+ * its own line at the band's full width, so a card's steps push the robots below it down rather than squeezing beside
+ * them. The cards no robot has, such as the person's interruptions, show under the robots at the same width. */
 function AgentColumnsView($: EngineInterface, e: AbovePromptEvent, state: QueueState) {
   const { Box } = $.ui.resolve(e)
 
@@ -353,20 +353,15 @@ function AgentColumnsView($: EngineInterface, e: AbovePromptEvent, state: QueueS
 
   return (
     <Box key="agent-mode" flexDirection="column" rowGap="sm" width="100%">
-      <Box key="agent-columns" flexDirection="row" gap={1} width="100%">
-        <Box key="agent-robots" flexDirection="column" flexShrink={0} rowGap="sm">
-          {state.tasks.map((task, place) => AgentRobotView($, e, state, task, place))}
-        </Box>
-        <Box key="agent-queues" flexDirection="column" flexGrow={1} flexShrink={1} width={0} minWidth={0} rowGap="sm">
-          {state.tasks.map((task, place) => AgentQueueView($, e, state, task, place))}
-        </Box>
+      <Box key="agent-robots" flexDirection="column" rowGap="sm" width="100%">
+        {state.tasks.flatMap((task, place) => [AgentRobotView($, e, state, task, place), AgentQueueView($, e, state, task, place)])}
       </Box>
       {loose.length > 0 && <Box key="agent-loose-cards" flexDirection="column" width="100%">{CardsView($, e, state, loose)}</Box>}
     </Box>
   )
 }
 
-/** An open robot's queue: its prompts as the queue's cards, at the full width right of the robots. */
+/** An open robot's queue: its prompts as the queue's cards, under the robot's line at the band's full width. */
 function AgentQueueView($: EngineInterface, e: AbovePromptEvent, state: QueueState, task: SubAgentTask, place: number) {
   if (!state.expandedAgents.includes(place)) {
     return null
@@ -379,7 +374,7 @@ function AgentQueueView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
   )
 }
 
-/** One robot on its own line, read as name - topic - progress: the robot, which opens its queue to the right and
+/** One robot on its own line, read as name - topic - progress: the robot, which opens its queue under its line and
  * closes it again, its name, its topic cut short so the line stays one line, how many of its items are done, such as
  * 3/5, and where it stands, done, working or not started, read from its cards (robotStateOf). The topic shows whether the robot's cards are open or closed, so a person can always tell the robots apart. */
 function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueState, task: SubAgentTask, place: number) {

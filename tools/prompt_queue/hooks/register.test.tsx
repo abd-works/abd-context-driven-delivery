@@ -2521,7 +2521,7 @@ test("in sub-agent mode the cards no robot has show under the robots at the queu
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const loose = await ui.find({ type: 'Box', key: 'agent-loose-cards' })
-  const robots = JSON.stringify(await ui.find({ type: 'Box', key: 'agent-columns' }))
+  const robots = JSON.stringify(await ui.find({ type: 'Box', key: 'agent-robots' }))
   await ui.unmount()
 
   expect([JSON.stringify(loose).includes('"card-row-m"'), robots.includes('"card-row-m"'), loose?.props.width]).toEqual([true, false, '100%'])
@@ -2561,17 +2561,19 @@ test("a robot's card has the same buttons as a card in the single queue, shown o
   expect(['"send-now-a"', '"edit-a"', '"up-a"', '"down-a"', '"remove-a"'].every(key => column.includes(key))).toBe(true)
 })
 
-test("the robots sit one under another on the left, the open queue taking the room to their right", async ($, on) => {
+test("an open robot's queue sits under its own line at the band's full width, pushing the robots below it down", async ($, on) => {
   groupedQueue(on)
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const row = await ui.find({ type: 'Box', key: 'agent-columns' })
-  const queues = await ui.find({ type: 'Box', key: 'agent-queues' })
   const robots = await ui.find({ type: 'Box', key: 'agent-robots' })
+  const queue = await ui.find({ type: 'Box', key: 'agent-column-1' })
   await ui.unmount()
 
-  const drawn = JSON.stringify(row)
-  expect([drawn.indexOf('"agent-robots"') < drawn.indexOf('"agent-queues"'), queues?.props.flexGrow, robots?.props.flexDirection, robots?.props.flexShrink]).toEqual([true, 1, 'column', 0])
+  const drawn = JSON.stringify(robots)
+  const sparky = drawn.indexOf('"agent-robot-1"')
+  const sparkyQueue = drawn.indexOf('"agent-column-1"')
+  const bolt = drawn.indexOf('"agent-robot-2"')
+  expect([sparky < sparkyQueue && sparkyQueue < bolt, robots?.props.flexDirection, robots?.props.width, queue?.props.width]).toEqual([true, 'column', '100%', '100%'])
 })
 
 test("work a robot finishes stays in that robot's queue, dimmed", async ($, on) => {
