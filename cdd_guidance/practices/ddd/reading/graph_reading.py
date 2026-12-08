@@ -468,10 +468,10 @@ class _DomainClasses:
         self._test_code = classes.practice.reading.test_code if classes is not None else None
         # Clean Engineering's module or package node of each folder, read once when first asked for.
         self._folder_nodes: dict[Path, Node] | None = None
-        self._every = [cls for cls in classes.nodes("OoadClass") if not cls.has_fact(DESCRIBED_FACT)] if classes is not None else []
-        # The names of every class, and the folders where a class carries a DDD stereotype, each made when first asked.
-        self._names: set[str] | None = None
-        self._stereotyped_folders: set[str] | None = None
+        every = [cls for cls in classes.nodes("OoadClass") if not cls.has_fact(DESCRIBED_FACT)] if classes is not None else []
+        self._every = every
+        self._names = {cls.name for cls in every}
+        self._stereotyped_folders = {folder_of(cls.source.file) for cls in every if kind_named_by(cls.get_fact("stereotypes") or [])}
 
     def read_now(self) -> list[Node]:
         """The production classes Clean Engineering read in this pass: a class in a spec, a test folder, or test
@@ -482,9 +482,6 @@ class _DomainClasses:
         return [cls for cls in read_now if not self._test_code.is_test_code(cls.source.file) and not cls.has_fact(DESCRIBED_FACT)]
 
     def holds_a_domain(self, folder: str) -> bool:
-        """Whether a class in folder carries a DDD stereotype."""
-        if self._stereotyped_folders is None:
-            self._stereotyped_folders = {folder_of(cls.source.file) for cls in self._every if kind_named_by(cls.get_fact("stereotypes") or [])}
         return folder in self._stereotyped_folders
 
     def folder_node(self, folder: Path) -> Node | None:
@@ -502,8 +499,6 @@ class _DomainClasses:
         """The class with the building-block kind it is: its stereotype's, or in a folder that holds a domain the one
         its name says, reading every class Clean Engineering holds so a root is named by its repository whichever file
         holds the repository; none for a class that is no building block."""
-        if self._names is None:
-            self._names = {cls.name for cls in self._every}
         kind = tactical.inferred_kind(self._names) if in_domain else tactical.kind()
         return (tactical, kind) if kind is not None else None
 
@@ -565,7 +560,7 @@ class _LinkedAggregates:
     def opening(self, document: "_DomainDocument", start: int) -> tuple[Node, AggregateLink] | None:
         """The link that opens the heading at line start of document, with the context that writes it; none when no
         link does."""
-        found = ((context, link) for context, link, opened in self._written if opened == document.relative and document.lines.line_anchored(link.anchor) == start)
+        found = ((context, link) for context, link, opened in self._written if opened == document.relative and document.line_anchored(link.anchor) == start)
         return next(found, None)
 
 
@@ -828,7 +823,7 @@ class _WorkingCopyRead:
         if not link.group("anchor"):
             return next((node for node in aggregates if node.source.file == target), None)
         document = self._reading.domain_documents.of(target)
-        line = document.lines.line_anchored(link.group("anchor")) if document is not None else None
+        line = document.line_anchored(link.group("anchor")) if document is not None else None
         return next((node for node in aggregates if line is not None and any((place.file, place.line) == (target, line) for place in node.places.values())), None)
 
     def _from_root(self, path: Path) -> str:
@@ -907,8 +902,7 @@ class DomainDocuments:
 
 class _DomainDocument:
     """One document that describes the domain, a domain model or the bounded-context map: where it is from the
-    practice's root, the map DDD's markdown format reads from it, the lines its cards sit on, and the lines its
-    headings and entries sit on (*DocumentLines*)."""
+    practice's root, the map DDD's markdown format reads from it, and the lines its headings and entries sit on."""
 
     def __init__(self, relative: str, text: str) -> None:
         self.relative = relative
@@ -918,18 +912,8 @@ class _DomainDocument:
         self.classes = [oclass for aggregate in self.map.every_aggregate for oclass in aggregate.classes]
         for oclass in self.classes:
             self.cards.place(oclass)
-        self.lines = DocumentLines(text)
-
-    def aggregate_lines(self, name: str) -> tuple[int, int]:
-        """The lines of the aggregate called name: its card's section; the document's first line when no card has it."""
-        return self.cards.section_of(name) or (1, 1)
-
-
-class DocumentLines:
-    """The lines of a document that describes the domain, where its headings and entries sit."""
-
-    def __init__(self, text: str) -> None:
         self._lines = text.splitlines()
+        self._text = MarkdownText(text)
 
     def context_lines(self, name: str) -> tuple[int, int]:
         """The first and last line of the bounded context called name: its `## Name | owner` heading through the line
@@ -940,9 +924,12 @@ class DocumentLines:
             return (1, 1)
         return (start, next((number - 1 for number in headings if number > start), len(self._lines)))
 
+    def aggregate_lines(self, name: str) -> tuple[int, int]:
+        return self.cards.section_of(name) or (1, 1)
+
     def line_anchored(self, anchor: str) -> int | None:
         """The line of the heading a link names by anchor, as the Files app opens it; none when no heading has it."""
-        found = MarkdownText("\n".join(self._lines)).anchored_lines(anchor)
+        found = self._text.anchored_lines(anchor)
         return found[0] if found is not None else None
 
     def line_of(self, entry: str, within: tuple[int, int]) -> int:
@@ -1011,7 +998,7 @@ class _DescribedDomain:
     def _read_context(self, document: _DomainDocument, described: BoundedContext) -> Node:
         context = BoundedContext(described.name, described.sequential_order)
         context.owner = described.owner
-        location = Location(document.relative, *document.lines.context_lines(described.name))
+        location = Location(document.relative, *document.context_lines(described.name))
         node = self._in_graph.add(context, f"ddd:BoundedContext:{document.relative}:{described.name}", location)
         self._edges.link("owns", self._in_graph.root, node)
         module = _module_folder(document, described)
@@ -1174,7 +1161,7 @@ class _DescribedDomain:
         mapping = ContextMapping(f"{described.parent.name} · {described.name}", f"{target.parent.name} · {target.name}")
         mapping.pattern = integration.pattern
         entry = f"- {integration.target}"
-        line = document.lines.line_of(entry, document.aggregate_lines(described.name))
+        line = document.line_of(entry, document.aggregate_lines(described.name))
         if any(self._reaches(node, local, remote) for node in self._in_graph.nodes("ContextMapping")):
             return
         node = self._in_graph.add(mapping, f"ddd:ContextMapping:{document.relative}:{line}", Location(document.relative, line, line))
@@ -1198,7 +1185,7 @@ class _DescribedDomain:
                 self._read_event(document, producer, event)
 
     def _read_event(self, document: _DomainDocument, producer: Node, event: DomainEvent) -> None:
-        line = document.lines.line_of(f"- {event.name}:", (1, document.lines.last_line))
+        line = document.line_of(f"- {event.name}:", (1, document.last_line))
         node = self._in_graph.add(DomainEvent(event.name, 1), f"ddd:DomainEvent:{document.relative}:{event.name}", Location(document.relative, line, line))
         self._edges.link("owns", producer, node)
         self._edges.relate("belongsTo", node, producer)
@@ -1290,5 +1277,5 @@ class _DocumentClasses:
         """The block whose card sits at the heading a link to this document names; none for a link elsewhere."""
         if self._document is None or not link.group("anchor") or (link.group("path") and posixpath.basename(link.group("path")) != posixpath.basename(self._relative)):
             return []
-        line = self._document.lines.line_anchored(link.group("anchor"))
+        line = self._document.line_anchored(link.group("anchor"))
         return [block for block in self._blocks if line is not None and any((place.file, place.line) == (self._relative, line) for place in block.places.values())]
