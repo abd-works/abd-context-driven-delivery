@@ -46,16 +46,24 @@ class ExampleObservations:
         its edge the name of each Given that names it (``through_givens``); one the step's own links name keeps none."""
         for step in [step for step in self.tree.every_step() if self.tree.step_phase(step)]:
             own = self._examples.of(step)
-            through: dict[str, list[str]] = {}
-            observed = {example.node_id: example for example in own}
-            for given in self._givens_of(step) if self.tree.step_phase(step) == "then" else []:
-                for example in self._examples.of(given):
-                    if example not in own:
-                        observed.setdefault(example.node_id, example)
-                        through.setdefault(example.node_id, []).append(given.name)
-            for node_id, example in observed.items():
-                facts = {THROUGH_GIVENS_FACT: through[node_id]} if node_id in through else {}
+            observed: dict[str, tuple["Node", list[str]]] = {example.node_id: (example, []) for example in own}
+            for node_id, held in self._through_givens(step, own).items():
+                observed.setdefault(node_id, held)
+            for example, givens in observed.values():
+                facts = {THROUGH_GIVENS_FACT: givens} if givens else {}
                 self.graph.edges.relate("observes", step, example, {**self.lines.named_on(step, example), **facts})
+
+    def _through_givens(self, step: "Node", own: list["Node"]) -> dict[str, tuple["Node", list[str]]]:
+        """The examples a Then observes through its Givens alone, by id, each with the name of each Given that names it;
+        a step that is no Then observes none that way."""
+        if self.tree.step_phase(step) != "then":
+            return {}
+        found: dict[str, tuple["Node", list[str]]] = {}
+        for given in self._givens_of(step):
+            for example in self._examples.of(given):
+                if example not in own:
+                    found.setdefault(example.node_id, (example, []))[1].append(given.name)
+        return found
 
     def _givens_of(self, step: "Node") -> list["Node"]:
         """The Given steps of the scenario step sits in and of its story's Background, with the steps chained onto

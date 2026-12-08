@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Tuple
+from typing import TYPE_CHECKING, Callable, Dict, List, NamedTuple, Optional, Tuple
 
 if TYPE_CHECKING:
     from harness.graph.edge import Edge
@@ -24,6 +24,15 @@ _LINK_TARGET = re.compile(r"\]\(#(?P<path>[^)\s#]+)\)")
 _CELL_ID = re.compile(r'(?P<before>\bid=")(?P<path>[^"]+)(?P<after>")')
 # The edge from a step to the example it observes, which the step's file writes as a link to the example's path.
 _OBSERVES = "observes"
+
+
+class _HeldPath(NamedTuple):
+    """A written part of the map, its path on the graph before the edit, and how many levels of its path on the edited
+    map lie above the map's own levels on the graph."""
+
+    part: "StoryNode"
+    old: str
+    above: int
 
 
 class LinksFollowed:
@@ -41,13 +50,13 @@ class LinksFollowed:
         self._schema = self._stories_nodes.root.schema if session is not None else None
         # The paths of the map's parts as read, each worked out once in this pass and kept by the part's id.
         known: Dict[int, str] = {}
-        self._before: List[Tuple["StoryNode", str, int]] = [self._held_at(part, known) for part in story_map.written_parts if part.read_path]
+        self._before: List[_HeldPath] = [self._held_at(part, known) for part in story_map.written_parts if part.read_path]
 
     @property
     def _stories_nodes(self):
         return self._session.graph.practices.of(self._story_map.practice_class).reading.in_graph
 
-    def _held_at(self, part: "StoryNode", known: Dict[int, str]) -> Tuple["StoryNode", str, int]:
+    def _held_at(self, part: "StoryNode", known: Dict[int, str]) -> _HeldPath:
         """part, its path on the graph, and how many levels of its path on the edited map lie above the map's own
         levels on the graph; none when the graph's path does not end the way the map's does. known holds the paths of
         the parts read before it in this pass."""
@@ -56,7 +65,7 @@ class LinksFollowed:
         shared = 0
         while shared < min(len(on_graph), len(on_map)) and on_graph[-1 - shared] == on_map[-1 - shared]:
             shared += 1
-        return part, part.read_path, len(on_map) - shared
+        return _HeldPath(part, part.read_path, len(on_map) - shared)
 
     def moves(self) -> Dict[str, str]:
         """The new path of each part whose path the edit changed, by its old path; a part the edit removed has none."""
@@ -64,22 +73,22 @@ class LinksFollowed:
         moved: Dict[str, str] = {}
         # The parts' paths on the edited map, each worked out once in this pass: the edit is made, so none moves now.
         known: Dict[int, str] = {}
-        for part, old, above in self._before:
-            if id(part) not in held:
+        for before in self._before:
+            if id(before.part) not in held:
                 continue
-            new = self._now_at(part, old, above, known)
-            if new and new != old:
-                moved[old] = new
+            new = self._now_at(before, known)
+            if new and new != before.old:
+                moved[before.old] = new
         return moved
 
-    def _now_at(self, part: "StoryNode", old: str, above: int, known: Dict[int, str]) -> str:
-        """The path part is at on the edited map, under the levels above the map its old path started with; known holds
-        the paths of the parts worked out before it in this pass."""
-        on_map = part.path_by(self._schema, known).split("/")
-        before_on_map = len(old.split("/")) - (len(on_map) - above)
+    def _now_at(self, before: _HeldPath, known: Dict[int, str]) -> str:
+        """The path the part held before is at on the edited map, under the levels above the map its old path started
+        with; known holds the paths of the parts worked out before it in this pass."""
+        on_map = before.part.path_by(self._schema, known).split("/")
+        before_on_map = len(before.old.split("/")) - (len(on_map) - before.above)
         if before_on_map < 0:
             return ""
-        return "/".join([*old.split("/")[:before_on_map], *on_map[above:]])
+        return "/".join([*before.old.split("/")[:before_on_map], *on_map[before.above:]])
 
     def saved_with(self, save: Callable[[], "StoryMap"]) -> "StoryMap":
         """Save the edit (save), then rewrite each link, in each file of another practice whose nodes the graph linked
