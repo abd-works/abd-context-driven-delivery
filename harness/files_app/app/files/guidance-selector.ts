@@ -10,6 +10,11 @@ export type SelectionPart = 'stage' | 'practice' | 'format'
 // repin is not asked many times a second.
 const RETRY_MILLISECONDS = 1_000
 
+// How many reads in a row must fail before the page tells the chat, the same number the chat bar's follower waits for. A
+// read fails for a moment whenever the cdd server restarts or an app is rebuilt, and the next read answers, so a single
+// failure is no failure worth a Fix button; a server that stays down still fails ten reads in about ten seconds.
+const FAILED_READS_SHOWN = 10
+
 const wait = (milliseconds: number) => new Promise(resolve => setTimeout(resolve, milliseconds))
 
 // The session's guidance selection as the page shows and changes it: the stages, practices, and formats selected, the
@@ -59,12 +64,15 @@ export class GuidanceSelector {
   }
 
   private async keepFollowing(): Promise<void> {
+    let failedReads = 0
     while (this.isFollowing) {
       try {
         const answer = this.drawnVersion < 0 ? await this.page.session.guidanceSelection() : await this.page.session.guidanceSelectionAfter(this.drawnVersion)
+        failedReads = 0
         if (answer) await this.accept(answer)
       } catch (failure) {
-        this.page.notices.fail(`The Files app did not read the session's guidance selection: ${reasonOf(failure)}`, 'Following the stages, practices and formats selected')
+        failedReads += 1
+        if (failedReads === FAILED_READS_SHOWN) this.page.notices.fail(`The Files app has not read the session's guidance selection for ten tries: ${reasonOf(failure)}`, 'Following the stages, practices and formats selected')
         await wait(RETRY_MILLISECONDS)
       }
     }
