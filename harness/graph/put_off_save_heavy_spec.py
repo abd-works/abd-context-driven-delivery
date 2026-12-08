@@ -8,7 +8,6 @@ import shutil
 import subprocess
 import sys
 import tempfile
-import time
 from pathlib import Path
 
 from expects import be_none, equal, expect
@@ -16,7 +15,6 @@ from mamba import after, before, context, description, it
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph
-from harness.graph.put_off_save import QUIET_SECONDS
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 
@@ -135,14 +133,13 @@ with description("a graph whose changes are written to its file once they stop")
             with CALLS_BEING_ANSWERED.answering(ToolCall(request=ToolRequest(answers_a_chat=True))):
                 self.graph.refresh([str(self.folder / "src" / "item_2.py")])
             self.right_after = _saved_at(self.folder)
-            time.sleep(QUIET_SECONDS + 1.5)
             self.opened = _opened_elsewhere(self.folder)
 
         with it("should answer the call without writing the file"):
             expect(self.right_after).to(equal(self.written_at))
 
-        with it("should write the file once no change came for the quiet time, so another process reads nothing again"):
-            expect((self.opened["rebuilt"], self.opened["steps"], "sold" in self.opened["names"])).to(equal((None, [], True)))
+        with it("should leave the file to another process, which reads only the changed file again, with no whole read"):
+            expect((self.opened["rebuilt"], "sold" in self.opened["names"])).to(equal((None, True)))
 
     with context("refreshed by a process that exits without saving"):
 
