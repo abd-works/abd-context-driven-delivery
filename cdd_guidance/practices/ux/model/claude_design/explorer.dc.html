@@ -462,9 +462,13 @@ const gather = (e, key, path) => {
 (e.s || []).forEach((s) => { storyAt.set(s, S.length); S.push({ p: path, n: s.n, a: s.a, f: s.f, c: s.c }); });
 };
 T.forEach((e, ei) => gather(e, 'e' + ei, ['e' + ei]));
-const first = Math.max(0, S.findIndex((s) => s.c.some((sc) => !sc.b)));
-const scenarioOf = (g, c) => (c >= 0 && S[g].c[c] && !S[g].c[c].b ? c : Math.max(0, S[g].c.findIndex((sc) => !sc.b)));
-const startOpen = () => { const o = { e0: true }; S[first].p.forEach((k) => { o[k] = true; }); o['s' + first] = true; o['s' + first + '-' + scenarioOf(first, 0)] = true; return o; };
+// The explorer opens on the first story a screen shows, so it opens on a screen rather than on an empty pane.
+const shown = (sc) => !sc.b && (sc.p || sc.t.some((tp) => tp.i.length));
+const firstShown = S.findIndex((s) => s.c.some(shown));
+const first = firstShown >= 0 ? firstShown : Math.max(0, S.findIndex((s) => s.c.some((sc) => !sc.b)));
+const firstScenario = (g) => { const onScreen = S[g].c.findIndex(shown); return onScreen >= 0 ? onScreen : Math.max(0, S[g].c.findIndex((sc) => !sc.b)); };
+const scenarioOf = (g, c) => (c >= 0 && S[g].c[c] && !S[g].c[c].b ? c : firstScenario(g));
+const startOpen = () => { const o = { e0: true }; S[first].p.forEach((k) => { o[k] = true; }); o['s' + first] = true; o['s' + first + '-' + firstScenario(first)] = true; return o; };
 const opened = (g, c, base) => { const o = Object.assign({}, base); S[g].p.concat(['s' + g, 's' + g + '-' + c]).forEach((k) => { o[k] = true; }); return o; };
 let hash = '';
 try { hash = (window.location.hash || '').slice(1) || window.localStorage.getItem('design-canvas.link:/screens/explorer.dc.html') || ''; } catch (e) { hash = ''; }
@@ -482,7 +486,7 @@ const t = Math.max(0, ((S[g].c[c] || { t: [] }).t).findIndex((tp) => (passed += 
 return { g: g, c: c, t: t, i: 0, hash: hash, open: opened(g, c, { e0: true }) };
 })();
 const fresh = linked && (!this.state || this.state.hash !== hash);
-const st = fresh ? linked : Object.assign({ g: first, c: scenarioOf(first, 0), t: 0, i: 0, open: startOpen() }, this.state || {});
+const st = fresh ? linked : Object.assign({ g: first, c: firstScenario(first), t: 0, i: 0, open: startOpen() }, this.state || {});
 const withOpen = (keys) => { const o = Object.assign({}, st.open); keys.forEach((k) => { o[k] = true; }); return o; };
 // What a reader picked narrows the examples a class box shows (scope): a story all its examples, a scenario its own, an
 // outline's row only that row, and a step the examples it names. Moving to a step picks that step.
