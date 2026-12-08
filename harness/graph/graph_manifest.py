@@ -168,21 +168,37 @@ class FileKey:
                 found.append(name)
         return sorted(set(found))
 
+    def gone_outside(self, listed: Iterable[Path]) -> list[str]:
+        """Each file the key keeps, by its path from the project, that is no longer there, of those not among listed,
+        the candidate files as they are listed now, which are there: what a graph reading only some practices' files
+        reads again so the nodes it read from them go. Only files outside listed are looked for, one stat each."""
+        there = {self._name_of(Path(path)) for path in listed}
+        return sorted(name for name in self._states if name not in there and not (self._project / name).exists())
+
     def read_again(self, files: Iterable[Path]) -> FileKey:
         """This key after the graph read files again outside a check, as a refresh of the files an action wrote reads
         them: each file it keeps that is still there hashed now, before the read, and each that is gone left out. A file
         it never kept stays out, so the next check finds it added and reads it again: reading a file twice is safe,
         while keeping an old hash for a file the graph read since would let a change back to that content go unseen."""
+        return self._hashed_now([path for path in files if self._name_of(Path(path)) in self._states])
+
+    def read_with_added(self, files: Iterable[Path]) -> FileKey:
+        """This key after a graph reading one practice's files read files again outside a check, each hashed now, before
+        the read, those it never kept too: a file added since the last check, once read, is then kept as read, so the
+        next read of that practice does not find it added and read it again. Only files the graph read are given, so
+        the key never keeps a file no practice read."""
+        return self._hashed_now(files)
+
+    def _hashed_now(self, files: Iterable[Path]) -> FileKey:
+        """This key with each of files hashed now, and each that is gone left out."""
         states = dict(self._states)
         for path in files:
             name = self._name_of(Path(path))
-            if name not in states:
-                continue
             state = self._state_now(Path(path), None, every=True)
-            if state is None:
-                del states[name]
-            else:
+            if state is not None:
                 states[name] = state
+            else:
+                states.pop(name, None)
         return FileKey(self._project, states, self._checked_ns)
 
     def _state_now(self, path: Path, kept: FileState | None, every: bool) -> FileState | None:
@@ -355,6 +371,11 @@ class GraphManifest:
     def read_again(self, files: Iterable[Path]) -> GraphManifest:
         """This manifest after the graph read files again outside a check (``FileKey.read_again``)."""
         return GraphManifest(self.project, self.graph_key, self.file_key.read_again(files), self.git_key, self._hashed_since_open)
+
+    def read_with_added(self, files: Iterable[Path]) -> GraphManifest:
+        """This manifest after a graph reading one practice's files read files again, those added since too
+        (``FileKey.read_with_added``)."""
+        return GraphManifest(self.project, self.graph_key, self.file_key.read_with_added(files), self.git_key, self._hashed_since_open)
 
     def check(self, graph_key: GraphKey, files: Iterable[Path]) -> ManifestCheck:
         """Compare this manifest with a graph made now under graph_key from files, the candidate files listed now: the

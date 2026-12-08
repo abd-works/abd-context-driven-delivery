@@ -20,6 +20,7 @@ from harness.guidance.schema import Schema
 from harness.guidance.stages import STAGES, ApproachStage
 from harness.guidance.worked_session import NO_SESSION_OUTPUT, FidelityOutput, NamedPaths, PracticeOutput, WorkedSession
 from harness.guidance.working_set import COMPANION_PRACTICE, WorkingSet
+from harness.process.answer_reads import HeldForAnswer
 from harness.agent_tools.agent_tools import (
     AgentInstructions,
     AgentTool,
@@ -576,11 +577,15 @@ class PracticeGuidance(Guidance):  # id:cl-ic7lph
         reports itself."""
         self.session = session_output.session
         self._session_output = session_output
+        self._session_roots_held = HeldForAnswer()
         for fidelity in self.fidelities:
             fidelity.work_in(session_output.of_fidelity(fidelity))
 
     # The PracticeSessionOutput it works in, which work_in gives it; none until a session works on it.
     _session_output: PracticeOutput | None = None
+    # The folders the session names for it, worked out once for each answer the session gives, since every refresh and
+    # view of the graph asks for them many times in one, and each folder is resolved on disk.
+    _session_roots_held: HeldForAnswer[list[Path]] | None = None
 
     @property
     def session_roots(self) -> list[Path]:
@@ -589,6 +594,9 @@ class PracticeGuidance(Guidance):  # id:cl-ic7lph
         second bounded context's folder added to DDD's tactics. None outside a session."""
         if self._session_output is None:
             return []
+        return list(self._session_roots_held.get(getattr(self.session, "answer", None), self._session_roots_now))
+
+    def _session_roots_now(self) -> list[Path]:
         roots = [self._session_output.folder, *(root for fidelity in self.fidelities for root in fidelity.session_output.roots)]
         return list(dict.fromkeys(Path(root).resolve() for root in roots))
 

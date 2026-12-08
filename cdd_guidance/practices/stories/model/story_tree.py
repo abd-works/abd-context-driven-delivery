@@ -83,6 +83,9 @@ class StoryTree:  # id:cl-m57mya
         # The story files of the root last asked about, made once per root: making them resolves the project folder on
         # disk, which asked once for every file of every story made one story map edit take a minute.
         self._story_files: tuple[object, ProjectStoryFiles] | None = None
+        # Whether each file the root last asked about holds a story test in code, by its name: told by its name and
+        # place alone, so it stays true while the root does, and a map shown again asks none of them again.
+        self._story_tests_by_file: dict[str, bool] = {}
 
     @staticmethod
     def of_graph(graph: Graph) -> Optional["StoryTree"]:
@@ -208,12 +211,17 @@ class StoryTree:  # id:cl-m57mya
         return list(dict.fromkeys(file for file in files if file and self._is_story_test(file)))
 
     def _is_story_test(self, file: str) -> bool:
-        return self._files_of_root().reader_of(Path(file)) is not None
+        files = self._files_of_root()
+        held = self._story_tests_by_file.get(file)
+        if held is None:
+            held = self._story_tests_by_file[file] = files.reader_of(Path(file)) is not None
+        return held
 
     def _files_of_root(self) -> ProjectStoryFiles:
         root = self.stories.root
         if self._story_files is None or self._story_files[0] != root:
             self._story_files = (root, self.stories.practice.story_files(root))
+            self._story_tests_by_file = {}
         return self._story_files[1]
 
     def area_of(self, node: Node) -> Node:

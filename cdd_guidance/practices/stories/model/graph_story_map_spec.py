@@ -2,12 +2,14 @@
 facts, so the page shows what the graph read and never parses the file again. An edit still goes through the story map
 read from its file, so every node shown is the node a read of that file gives, in the same place."""
 
+from unittest.mock import patch
 
 from expects import equal, expect
 from mamba import before, context, description, it
 
 from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
 from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
+from cdd_guidance.practices.stories.model.project_story_files import ProjectStoryFiles
 from cdd_guidance.practices.stories.stories import Stories
 from harness.graph.rule_fixture import RuleFixture
 
@@ -177,6 +179,18 @@ with description("a story map shown from the knowledge graph") as self:
 
         with it("should name the stories each increment delivers"):
             expect([[story.name for story in increment.stories] for increment in self.shown.increments]).to(equal([["Place Order"], ["Cancel Order"]]))
+
+    with context("shown again from the story map file"):
+        with before.all:
+            GraphStoryMap(self.tree, [self.fixture.root / _MAP_FILE], self.fixture.root).story_map()
+            with patch.object(ProjectStoryFiles, "reader_of", autospec=True, side_effect=ProjectStoryFiles.reader_of) as self.reader_of:
+                self.again = GraphStoryMap(self.tree, [self.fixture.root / _MAP_FILE], self.fixture.root).story_map()
+
+        with it("should link a story to the story test that writes its scenarios, as it did"):
+            expect(_stories(self.again)["Place Order"].acceptance_tests).to(equal([_STORY_TEST_FILE]))
+
+        with it("should not ask again which of the files its stories name is a story test"):
+            expect(self.reader_of.call_count).to(equal(0))
 
     with context("opened on a scenarios file"):
         with before.all:
