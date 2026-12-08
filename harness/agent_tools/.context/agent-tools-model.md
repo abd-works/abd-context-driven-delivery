@@ -22,7 +22,7 @@ Each *AgentTool* exposes `kind`, `description`, `parameters`, `response`, and `i
 
 ---
 
-## AgentToolSet                                                   <!-- Md --> <!-- id:cl-0idpay -->
+## AgentToolSet                                                   <!-- Md -->
 
 Merged onto the decorated class by `@agent_toolset`.
 
@@ -83,7 +83,7 @@ validate(): None
 	// also runs at @agent_toolset decorate time, on the class
 	// raises AgentToolValidationError
 
-## AgentTool                                                      <!-- Md --> <!-- id:cl-4kygnu -->
+## AgentTool                                                      <!-- Md -->
 
 One member of a toolset an agent can see and call.
 
@@ -138,14 +138,14 @@ log_session_invocation(call: ToolCall): None
 	// skipped for ping calls and @noSessionLog members, and for a call that works in no session
 	-> toolset.session_for(call).log.tool
 
-## AgentOperation : AgentTool                                     <!-- Md --> <!-- id:cl-fo030e -->
+## AgentOperation : AgentTool                                     <!-- Md -->
 
 AgentOperation(name: str, callable: Callable, toolset: AgentToolSet)
 ------
 	Invariant: kind == "tool"
 ----
 
-## ToolCall                                                      <!-- Md --> <!-- id:cl-gugxqb -->
+## ToolCall                                                      <!-- Md -->
 
 One call of a tool: the arguments its caller sent, the folder of the project the calling chat works on, and that chat. A tool reads its project, its chat, and the session open there from its own call, because one cdd server answers every chat.
 
@@ -174,7 +174,7 @@ as_sent(): dict
 from_sent(sent: dict, mcp_host: AnsweringMcpHost): ToolCall
 	// the call another lane handed this one, which mcp_host answers for the chat that sent it
 
-## SessionOpening                                                <!-- Md --> <!-- id:cl-c31brg -->
+## SessionOpening                                                <!-- Md -->
 
 How the process's calls open their sessions: the one *SessionOpener* space/session registers when it is imported, so this module never imports space. The process keeps one, `SESSION_OPENING`.
 
@@ -193,7 +193,7 @@ named_in(session_file: str, call: ToolCall): Session
 	-> SessionOpener.named_in(session_file, call)
 	// raises SessionsNotLoaded when no opener is registered
 
-## SessionOpener                                                 <!-- Md --> <!-- id:cl-3upkxd -->
+## SessionOpener                                                 <!-- Md -->
 
 How a call finds the sessions it works in. A protocol: the module that keeps sessions (`space/session`) implements it.
 
@@ -204,7 +204,7 @@ saved_in(project: Path): Session
 open_in(call: ToolCall): Session
 named_in(session_file: str, call: ToolCall): Session
 
-## ChatPointer                                                   <!-- Md --> <!-- id:cl-8xm39r -->
+## ChatPointer                                                   <!-- Md -->
 
 The chat a tool call came from: its id, its transcript file, and the transcript lines the call covers. Every session.log line a call writes ends with it, so `read_loop` can put the chat's words back under the line.
 
@@ -225,7 +225,7 @@ from_claude_chat(chat_id: str): ChatPointer | None
 in_log_line(line: str): ChatPointer | None
 transcript_text(): list[str]
 
-## AgentInstructions : AgentTool                                  <!-- Md --> <!-- id:cl-lw6ri7 -->
+## AgentInstructions : AgentTool                                  <!-- Md -->
 
 AgentInstructions(name: str, callable: Callable, toolset: AgentToolSet, defining_class: type | None = None)
 ------
@@ -254,7 +254,7 @@ parent_recipe(): AgentInstructions | None
 	// the same-named recipe on the nearest class above defining_class, holding the class that defines it, for a recipe
 	// that defers to its parent
 
-## InstalledName                                                  <!-- Md --> <!-- id:cl-zpvmim -->
+## InstalledName                                                  <!-- Md -->
 
 Where install puts the files of one tool of a toolset, and what it names them; the toolset answers it (`installed_as`), so an installation names no practice or fidelity.
 
@@ -267,7 +267,7 @@ stem: str | None
 is_own: bool
 	// the toolset's own tool, named after the toolset alone
 
-## RecipeExpansion                                                <!-- Md --> <!-- id:cl-nqttw9 -->
+## RecipeExpansion                                                <!-- Md -->
 
 One expansion of one recipe for one call's arguments; made per expansion, so two calls never share what it collects.
 
@@ -281,7 +281,7 @@ result: str
 run(): RecipeExpansion
 	// raises RecipeLineFailed for a line that raises, RecipeCallsItself for a recipe that expands back into itself
 
-## RecipeSource                                                   <!-- Md --> <!-- id:cl-3qt3xb -->
+## RecipeSource                                                   <!-- Md -->
 
 RecipeSource(recipe: Callable)
 ------
@@ -296,7 +296,7 @@ member_on_self(node): str | None
 provider_member(node, roots): tuple[str, str] | None
 loop_providers(): set[str]
 
-## RecipePlaceholders                                             <!-- Md --> <!-- id:cl-1dggu4 -->
+## RecipePlaceholders                                             <!-- Md -->
 
 RecipePlaceholders(arguments: dict, parameter_names: set[str], toolset: RecipeTarget | None = None)
 ------
@@ -312,7 +312,7 @@ What a *RecipeExpansion* asks of the operation it expands: its toolset, callable
 parent recipe, and the members and providers its lines name. *AgentInstructions* answers it, so recipe.py imports no
 toolset class.
 
-## ToolsetMembers                                                 <!-- Md --> <!-- id:cl-wpitg8 -->
+## ToolsetMembers                                                 <!-- Md -->
 
 The members of one toolset class and which of them its annotations make tools. The class holds them (`ToolsetMembers.of(owner)` keeps them on the class itself), so each class is walked once and no process-wide table is kept.
 
@@ -329,7 +329,7 @@ instruction_names: frozenset[str]
 of(owner: type): ToolsetMembers
 	// the members owner holds, made and kept on owner the first time they are asked for
 
-## DeclaredMembers                                                <!-- Md --> <!-- id:cl-5yh625 -->
+## DeclaredMembers                                                <!-- Md -->
 
 Every function, class or static method, and property getter one class declares, walked once.
 
@@ -341,7 +341,7 @@ as_declared(name: str): object
 	// the attribute as the nearest class in the class order defines it
 callable_on(instance, name, member): Callable
 
-## ToolsetReference                                               <!-- Md --> <!-- id:cl-hmhu2u -->
+## ToolsetReference                                               <!-- Md -->
 
 The one name of a toolset: its class, by its module and its own name. It is text, `{module}:{Class}`, only where it crosses a process (configuration, a `hook-handlers.json`, a skill's shell command), and is parsed back there.
 
@@ -358,7 +358,7 @@ made(**context): AgentToolSet
 	// the toolset, made with the constructor's arguments a configuration gives
 	-> ToolsetMembers.of(toolset_class).subject_loader.made(context)
 
-## ToolsetValidator                                               <!-- Md --> <!-- id:cl-z74zvj -->
+## ToolsetValidator                                               <!-- Md -->
 
 ToolsetValidator(toolset_class: type)
 ------
@@ -366,7 +366,7 @@ ToolsetValidator(toolset_class: type)
 validate(): None
 	// raises AgentToolValidationError
 
-## ToolSubjectLoader                                              <!-- Md --> <!-- id:cl-rokybg -->
+## ToolSubjectLoader                                              <!-- Md -->
 
 ToolSubjectLoader(toolset_class: type)
 ------
@@ -380,7 +380,7 @@ made(context: dict): AgentToolSet
 given_the_call(operation: Callable): Callable
 	// project and call left out of the signature; the tool hands them over from the ToolCall it serves (TakesFromCall)
 
-## ExpansionMode                                                  <!-- Md --> <!-- id:cl-d8eqjb -->
+## ExpansionMode                                                  <!-- Md -->
 
 ExpansionMode(value: str)
 ------
@@ -388,7 +388,7 @@ value: str
 	Invariant: value in ("instructions", "tool")
 ----
 
-## ExpansionResult                                                <!-- Md --> <!-- id:cl-zm4pcq -->
+## ExpansionResult                                                <!-- Md -->
 
 ExpansionResult(instructions: str, tools: list[str], result: str)
 ------
@@ -397,7 +397,7 @@ tools: list[str]
 result: str
 ----
 
-## ToolSetCollection                                              <!-- Md --> <!-- id:cl-uox0ee -->
+## ToolSetCollection                                              <!-- Md -->
 
 Named child toolsets, iterated in entry order. The collection itself may have tools.
 
@@ -413,7 +413,7 @@ tools: dict[str, AgentTool]
 ----
 attach(instance: Any, name: str | None = None): None
 
-## Collect                                                        <!-- Md --> <!-- id:cl-wx4fkj -->
+## Collect                                                        <!-- Md -->
 
 `@collect` on a collection property: the same-named property gathered across the collection's children, joined as text or wrapped in the return type.
 
@@ -422,7 +422,7 @@ Collect(operation: Callable): property
 ----
 of(collection: Any, name: str, return_type: Any): Any
 
-## ParameterSchema                                                <!-- Md --> <!-- id:cl-mz5tnn -->
+## ParameterSchema                                                <!-- Md -->
 
 The parameters a caller passes to one callable, read from its type hints, so the schema MCP publishes and the arguments it hands on agree.
 
@@ -433,7 +433,7 @@ json_schema: dict
 coerced(arguments: Mapping): dict
 	// text sent for a Path parameter becomes a Path
 
-## AgentToolValidationError : Exception                           <!-- Md --> <!-- id:cl-noed3v -->
+## AgentToolValidationError : Exception                           <!-- Md -->
 
 AgentToolValidationError(message: str, recipe: Callable, lineno: int | None = None)
 ------
@@ -442,7 +442,7 @@ action_name: str
 lineno: int | None
 ----
 
-## CallNamesNoProject : Exception                               <!-- Md --> <!-- id:cl-tl35jj -->
+## CallNamesNoProject : Exception                               <!-- Md -->
 
 A tool that acts on a project's objects was called without naming the project.
 
@@ -451,7 +451,7 @@ CallNamesNoProject(tool: str)
 tool: str
 ----
 
-## RecipeLineFailed : Exception                                   <!-- Md --> <!-- id:cl-3rwjgi -->
+## RecipeLineFailed : Exception                                   <!-- Md -->
 
 A line of an `@agent_instructions` recipe raised while the recipe was expanded.
 

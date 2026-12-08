@@ -10,8 +10,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 
 # Story: Start Backlog Item
 # Actor: Person
-with story("Start Backlog Item"):  # id:st-0wl58d
-    with scenario("Start a backlog item in a chosen folder"):  # id:sc-epon4m
+with story("Start Backlog Item"):
+    with scenario("Start a backlog item in a chosen folder"):
         # Evidence: observed: root-choice-client.spec 'with a backlog item a person has asked to start' — 'should browse the top of the repository for its workpath before it starts', 'should not start it yet', 'should open its ticket with that folder as its workpath', 'should stay open on the new ticket's roots'; backlog-item-client.spec 'should say so in a toast'.
         with given("the [backlog item](../../../.context/kanban-model.md#backlogitem--card) Gift cards is in the Backlog"):
             pass
@@ -39,7 +39,7 @@ with story("Start Backlog Item"):  # id:st-0wl58d
             pass
         with and_("a toast says Gift cards started in Discovery"):
             pass
-    with scenario("Keep the idea file with the new ticket"):  # id:sc-odj4p6
+    with scenario("Keep the idea file with the new ticket"):
         # Evidence: observed: kanban_spec 'that has been started' — 'should keep the item's file, text and all, in the new ticket's session folder', 'should open a ticket in Discovery', 'should name the item's file in the new ticket's session log'; kanban_tools_spec 'should take the item off the Backlog'.
         with given("the [backlog item](../../../.context/kanban-model.md#backlogitem--card) Returns and refunds is the file .sessions/_backlog/returns-and-refunds.md"):
             pass
@@ -57,7 +57,7 @@ with story("Start Backlog Item"):  # id:st-0wl58d
             pass
         with but_("the Backlog no longer shows Returns and refunds"):
             pass
-    with scenario("Bring a ticket back from the Backlog with its work"):  # id:sc-tr34n3
+    with scenario("Bring a ticket back from the Backlog with its work"):
         # Evidence: observed: kanban_tools_spec 'that starts the item again' — 'should bring the ticket back with its work'; kanban_spec 'should bring its ticket back with the history in its session log'.
         with given("the [ticket](../../../.context/kanban-model.md#ticket--card) sign-up was moved back out of Discovery and waits in the Backlog as the [backlog item](../../../.context/kanban-model.md#backlogitem--card) Sign up"):
             pass
@@ -72,7 +72,7 @@ with story("Start Backlog Item"):  # id:st-0wl58d
             pass
         with but_("no new ticket is opened"):
             pass
-    with scenario("Refuse to start an idea whose name a ticket already has"):  # id:sc-b13f7b
+    with scenario("Refuse to start an idea whose name a ticket already has"):
         # Evidence: tested by maintain-tickets.story.shared.py, replayed by the domain spec.
         with given("the [ticket](../../../.context/kanban-model.md#ticket--card) pet-visits is on the board"):
             pass

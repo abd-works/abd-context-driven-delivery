@@ -28,21 +28,6 @@ from cdd_guidance.practices.source_code import CallGraph, CallGraphEntry, parse_
 
 
 
-def _model_of(*classes: OoadClass) -> CleanEngineeringModel:
-    """A model of one module, checkout, holding classes."""
-    model = CleanEngineeringModel(name="checkout", sequential_order=1)
-    module = Module(name="checkout", sequential_order=1)
-    module.classes.extend(classes)
-    model.modules.append(module)
-    return model
-
-
-def _model_holding(*classes: OoadClass, identity: str = "") -> tuple:
-    """A model of one module holding classes, the first carrying identity, and that first class."""
-    classes[0].identity = identity
-    return _model_of(*classes), classes[0]
-
-
 with description("Property"):
     with context("constructed with name and type"):
         with before.each:
@@ -348,16 +333,6 @@ with description("CleanEngineeringModel"):
 
         with it("should update the existing class in place"):
             expect(self.model.every_class()[0].intent).to(equal("new intent"))
-
-    with context("translate_from a source that renamed a class carrying its identity to the name another class has"):
-        with before.each:
-            self.model, self.kept = _model_holding(OoadClass(name="Cart", sequential_order=1), OoadClass(name="Basket", sequential_order=2), identity="cl-c4rt01")
-            renamed = OoadClass(name="Basket", sequential_order=1)
-            renamed.identity = "cl-c4rt01"
-            self.model.translate_from(_model_of(renamed))
-
-        with it("should keep the class that carries the identity, under its new name, not the class of that name"):
-            expect((self.model.every_class()[0] is self.kept, self.kept.name)).to(equal((True, "Basket")))
 
 
 with description("interface naming"):

@@ -1,0 +1,29 @@
+{
+  "chat": "c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8",
+  "taken_off": "2026-12-08T01:28:46.838771+00:00",
+  "prompts": [
+    {
+      "id": "e289951296c0",
+      "text": "The cdd server's background test runs (heavy every hour, e2e every day) never slow the chats: they run at low process priority, so the board, the queue and the robots stay fast while they run.",
+      "steps": [
+        {
+          "text": "Spec: a background test run starts at below-normal priority",
+          "state": "done"
+        },
+        {
+          "text": "BackgroundStart starts its process at low priority on Windows and nice elsewhere",
+          "state": "done"
+        },
+        {
+          "text": "Commit, push, ship to the dev lane",
+          "state": "done"
+        },
+        {
+          "text": "Turn off the hourly heavy and the daily e2e runs; stop the running ones",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    }
+  ]
+}

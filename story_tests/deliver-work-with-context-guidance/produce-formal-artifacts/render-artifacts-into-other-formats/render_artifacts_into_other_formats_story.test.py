@@ -12,8 +12,8 @@ from __future__ import annotations
 from story_test import and_, given, scenario, story, then, when
 
 
-with story("Render Artifact Into Another Format"):  # id:st-6a28ca
-    with scenario("Refuse to render an empty file"):  # id:sc-c1eaj7
+with story("Render Artifact Into Another Format"):
+    with scenario("Refuse to render an empty file"):
         with given(".context/story-map.drawio holds the story map's drawing"):
             pass
         with and_('.context/empty.md holds nothing'):
@@ -24,7 +24,7 @@ with story("Render Artifact Into Another Format"):  # id:st-6a28ca
             pass
         with and_('.context/story-map.drawio is as it was'):
             pass
-    with scenario("Refuse a path outside the session's root"):  # id:sc-157l6c
+    with scenario("Refuse a path outside the session's root"):
         with given('../outside/story-map.md holds a story map in a folder beside the project'):
             pass
         with when('Claude Code renders ../outside/story-map.md to drawio at stories-story-map'):
@@ -33,7 +33,7 @@ with story("Render Artifact Into Another Format"):  # id:st-6a28ca
             pass
         with and_('no drawing is saved beside ../outside/story-map.md'):
             pass
-    with scenario("Read a file's format from its name when no source is named"):  # id:sc-8nlpyd
+    with scenario("Read a file's format from its name when no source is named"):
         with given(".context/story-map.whiteboard holds the story map's whiteboard"):
             pass
         with when('Claude Code renders .context/story-map.whiteboard to drawio at stories-story-map, naming no source'):
@@ -41,8 +41,8 @@ with story("Render Artifact Into Another Format"):  # id:st-6a28ca
         with then('the saved file is .context/story-map.drawio, which draws Place Order'):
             pass
 
-with story("Save Rendered Artifact Where Its Fidelity Declares It"):  # id:st-raa2ru
-    with scenario("Save another file's drawing under that file's own name"):  # id:sc-wnfwld
+with story("Save Rendered Artifact Where Its Fidelity Declares It"):
+    with scenario("Save another file's drawing under that file's own name"):
         with given(".context/story-map.drawio holds the story map's drawing, with Place Order moved by a person"):
             pass
         with and_('.context/returns.md holds another story map'):

@@ -10,7 +10,7 @@ from harness.annotations.name import Name
 Annotatable: TypeAlias = Callable[..., Any] | type
 
 
-class AnnotationKinds:  # id:cl-emy40g
+class AnnotationKinds:
     """Every kind of annotation defined in this process, and the destinations among them: a destination kind is its
     channel. A kind registers here as its class is defined, so the toolset asks one object which annotations a member
     carries and where it is published, without importing the publishers that define the kinds."""
@@ -118,7 +118,7 @@ class AnnotationKind(type):
         return kind.makes_installable
 
 
-class Annotation(metaclass=AnnotationKind):  # id:cl-5mfrz1
+class Annotation(metaclass=AnnotationKind):
     """Install and discovery find what an author annotated: the operations and classes an annotation decorates. An
     annotation records itself, with what it holds, under its ``flag`` on what it decorates, and each kind of annotation
     is a subclass that names its flag; its kind (*AnnotationKind*) reads it back with ``annotates`` and
@@ -155,7 +155,7 @@ class NamesKind(AnnotationKind):
         return tuple(recorded.names) if recorded is not None else ()
 
 
-class NamesAnnotation(Annotation, metaclass=NamesKind):  # id:cl-gz0m4n
+class NamesAnnotation(Annotation, metaclass=NamesKind):
     """An annotation that records a tuple of names on what it annotates, such as the fields that name one object of a
     class or the arguments a tool takes from its call. Each kind names its flag; its kind reads the names back
     (``names_on``), and nothing is recorded on what no such annotation decorates."""
@@ -178,7 +178,7 @@ class OmissionKind(AnnotationKind):
         return super().annotates(target) or super().annotates(getattr(target, "__func__", None))
 
 
-class OmissionAnnotation(Annotation, metaclass=OmissionKind):  # id:cl-se2jqv
+class OmissionAnnotation(Annotation, metaclass=OmissionKind):
     """An annotation that leaves what it annotates out of something. A kind that sets ``omits_install`` keeps what it
     annotates out of every destination, so a member annotated for MCP or a skill is still not published."""
 
@@ -195,7 +195,7 @@ class HostedOnlyKind(OmissionKind):
         return bool(vars(owner).get(kind.flag, False))
 
 
-class HostedOnly(OmissionAnnotation, metaclass=HostedOnlyKind):  # id:cl-jvzozn
+class HostedOnly(OmissionAnnotation, metaclass=HostedOnlyKind):
     """A class whose tools run only through the practice or toolset that holds it, such as a practice's rules or its
     fidelities: install and the hook server load no toolset of it on its own. Each subclass, such as a practice, is a
     toolset of its own, so the annotation is read on the class it was written on and is not inherited."""
@@ -206,7 +206,7 @@ class HostedOnly(OmissionAnnotation, metaclass=HostedOnlyKind):  # id:cl-jvzozn
 hosted_only = HostedOnly
 
 
-class NoCatalog(OmissionAnnotation):  # id:cl-ef79pt
+class NoCatalog(OmissionAnnotation):
     """Omit this class or operation from the catalog.
 
     Install and deploy ignore this annotation. Use it when the behavior is real
@@ -216,7 +216,7 @@ class NoCatalog(OmissionAnnotation):  # id:cl-ef79pt
     flag = "_no_catalog"
 
 
-class NoDeploy(OmissionAnnotation):  # id:cl-khnzdf
+class NoDeploy(OmissionAnnotation):
     """Omit this operation from install.
 
     Skill, command, MCP, and hook annotations on the same operation do not write
@@ -262,7 +262,7 @@ class DestinationKind(AnnotationKind):
         return recorded is not None and recorded.disabled
 
 
-class Destination(Annotation, metaclass=DestinationKind):  # id:cl-rxmydc
+class Destination(Annotation, metaclass=DestinationKind):
     """An annotation that names where a member is published: a skill, a command, a rules file, an MCP tool, or a
     hook. Each publisher defines its own kind with the ``channel`` it writes, and the kind registers in
     ``annotation_kinds`` as it is defined, so the toolset that lists a member's destinations asks every channel

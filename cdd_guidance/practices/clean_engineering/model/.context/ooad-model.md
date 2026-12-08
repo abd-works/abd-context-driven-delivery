@@ -25,11 +25,11 @@ python = PythonCleanEngineeringModel().render(model, previous)
 
 *ModelNode*, *ModelChildren*, *Graph*, *SketchOutline*, and *SketchLens* are owned by the modules above; this model only uses them. The draw.io format — *DrawIOCleanEngineeringModel*, *DrawIOModule*, *DrawIOClass*, and its *DrawIOImportedClass* — is modelled in [drawio-model.md](../drawio/.context/drawio-model.md).
 
-## UnreadableSource : ValueError <!-- id:cl-unr3ad -->
+## UnreadableSource : ValueError
 
 A source file its language cannot read, such as Python that does not parse. Reading it as an empty or partial model would drop its classes from every check without saying so.
 
-## OoadNode : ModelNode <!-- id:cl-jyn5hs -->
+## OoadNode : ModelNode
 
 `model/ooad_node.py`, beside the members and the classes that build on it, so `base_class_model` imports `property` and `operation` and neither imports it back. The practice's module registers itself on it (`OoadNode.practice_class = CleanEngineering`), so a node finds its practice without importing it.
 
@@ -52,11 +52,11 @@ A source file its language cannot read, such as Python that does not parse. Read
 + declares(member: OoadNode): bool
 	// only a class declares members: an operation's or property's owner is the class that declares it
 
-## TranslationError : Exception <!-- id:cl-j9b0xk -->
+## TranslationError : Exception
 
 Raised when `translate_from` is given a node of another semantic type.
 
-## CleanEngineeringModel : OoadNode <!-- id:cl-0qsp70 -->
+## CleanEngineeringModel : OoadNode
 
 + CleanEngineeringModel(name: str | Graph = "", sequential_order: int = 1, graph: Graph | None = None)
 	// opened on a graph: a model named `model` whose nodes live on that graph
@@ -77,7 +77,7 @@ Raised when `translate_from` is given a node of another semantic type.
 + load_module(source: Module): Module
 	// a new module in this format, for translate_from
 
-## Module : OoadNode <!-- id:cl-rizha8 -->
+## Module : OoadNode
 
 + Module(name: str, sequential_order: int, graph: Graph | None = None)
 ------
@@ -119,7 +119,7 @@ Raised when `translate_from` is given a node of another semantic type.
 + clone(): Module
 + as_record(): dict
 
-## ModuleSourceFacts <!-- id:cl-29pkq4 -->
+## ModuleSourceFacts
 
 What the file and the folder a module was read from say (`base_class_model.py`), which the module makes once and keeps (`module.source_facts`).
 
@@ -141,7 +141,7 @@ What the file and the folder a module was read from say (`base_class_model.py`),
 	-> Module.documentation
 	-> PublicSources.internal_notes
 
-## OoadClass : OoadNode <!-- id:cl-nwyp7l -->
+## OoadClass : OoadNode
 
 + OoadClass(name: str, sequential_order: int, intent: str = "")
 ------
@@ -187,7 +187,7 @@ What the file and the folder a module was read from say (`base_class_model.py`),
 + clone(): OoadClass
 + as_record(): dict
 
-## ClassArrows <!-- id:cl-skcytk -->
+## ClassArrows
 
 Where each relationship drawn from a class lands (`base_class_model.py`), which the class makes once and keeps (`oclass.arrows`).
 
@@ -199,7 +199,7 @@ Where each relationship drawn from a class lands (`base_class_model.py`), which 
 + depend_on(target: str, label: str): None
 	// what the class does to target at run time, labelled by the interaction; the same pair and label once
 
-## Concept : OoadNode <!-- id:cl-14fdbu -->
+## Concept : OoadNode
 
 The part of a class's responsibility some of its members serve, named as the class's responsibility bullet names it, in title case with its short words small (`Placing the Order`): a `// Lines` line on a class card, a `concept: Lines` comment in a drawing, a board, JSON and code. It groups those members; they stay the class's own, with their nodes and the edges that reach them, so a step that invokes an operation reaches it whether or not it serves a concept. DDD's building blocks are classes, so an Entity or an Aggregate Root holds concepts the same way.
 
@@ -218,7 +218,7 @@ The part of a class's responsibility some of its members serve, named as the cla
 	// the member serves this concept from now on, and no other
 + clone(): Concept
 
-## Property : InvariantHolder, OoadNode <!-- id:cl-gthnnz -->
+## Property : InvariantHolder, OoadNode
 
 + Property(name: str, sequential_order: int = 0, type_hint: str = "")
 ------
@@ -255,7 +255,7 @@ The part of a class's responsibility some of its members serve, named as the cla
 + clone(): Property
 + as_record(): dict
 
-## FieldArrow <!-- id:cl-g0lgge -->
+## FieldArrow
 
 The relationship arrow a property stands for (`property.py`), which the property makes once and keeps (`prop.arrow`).
 
@@ -270,7 +270,7 @@ The relationship arrow a property stands for (`property.py`), which the property
 + derive(): None
 	// a relationship exists only when the type names a domain class; an unmarked lower-case collection adds none
 
-## Operation : InvariantHolder, OoadNode <!-- id:cl-kx70ep -->
+## Operation : InvariantHolder, OoadNode
 
 + Operation(name: str, sequential_order: int = 0, return_type: str = "")
 ------
@@ -316,7 +316,7 @@ The relationship arrow a property stands for (`property.py`), which the property
 + clone(): Operation
 + as_record(): dict
 
-## InvariantHolder <!-- id:cl-8q2u88 -->
+## InvariantHolder
 
 What a property and an operation share: the // invariant lines under them.
 
@@ -328,7 +328,7 @@ What a property and an operation share: the // invariant lines under them.
 + add_invariant(text: str): None
 + invariant_lines(): list[str]
 
-## Invariant : OoadNode <!-- id:cl-zznu99 -->
+## Invariant : OoadNode
 
 A rule that must stay true for one property or one operation. The text is the // line. Order is the line order in the file.
 
@@ -413,7 +413,7 @@ The objects a brace-language span builds and reads (`operation_metrics.py`), whi
 + top_level_index(mark: str): int
 + braced(open_at: int): str | None
 
-## PythonFunctionBody : MeasuredBody <!-- id:cl-tebkhr -->
+## PythonFunctionBody : MeasuredBody
 
 A Python function read from its syntax tree, and what the rules measure in it.
 
@@ -438,7 +438,7 @@ A Python function read from its syntax tree, and what the rules measure in it.
 + unnamed_numbers(): list[str]
 + packed_parameters(): dict[str, int]
 
-## FunctionCollaborators <!-- id:cl-ies79w -->
+## FunctionCollaborators
 
 The objects a Python function builds and reads, read from its syntax tree (`operation_metrics.py`), which its *PythonFunctionBody* makes once and keeps (`function.collaborators`).
 
@@ -453,7 +453,7 @@ The objects a Python function builds and reads, read from its syntax tree (`oper
 	// the classes a constructor builds that a caller cannot hand it, each with its line
 	-> Constructions.collaborators
 
-## Parameter : OoadNode <!-- id:cl-o75ei6 -->
+## Parameter : OoadNode
 
 + Parameter(name: str, sequential_order: int = 0, type_hint: str = "")
 ------
@@ -467,7 +467,7 @@ The objects a Python function builds and reads, read from its syntax tree (`oper
 ----
 + save(): str
 
-## Relationship <!-- id:cl-m470tc -->
+## Relationship
 
 Optional on a property. Cardinality lives here. A class reads these from its properties.
 
@@ -484,7 +484,7 @@ Optional on a property. Cardinality lives here. A class reads these from its pro
 + clone(): Relationship
 + as_record(): dict
 
-## ModuleContext <!-- id:cl-5oh7pw -->
+## ModuleContext
 
 The module card, `.context/module-context.md`, of one code folder.
 
@@ -522,7 +522,7 @@ The module card, `.context/module-context.md`, of one code folder.
 ----
 + terms(raw: str): list[str]
 
-## PublicSources <!-- id:cl-glsghu -->
+## PublicSources
 
 <<Value Object>> The documentation of a folder's public source files (`module_context_files.py`).
 
@@ -581,7 +581,7 @@ The routes besides naming that make a class public: registered with a framework 
 ----
 + of(node: Node, operations: list[Node]): dict[str, str]
 
-## ClassSourceFacts <!-- id:cl-3j3vxy -->
+## ClassSourceFacts
 
 What a class's source says (`source_facts.py`), which the class makes once and keeps (`oclass.source_facts`): the lines it spans, and the facts they give the rules, which it assigns to the class's declared fields, saved with the graph.
 
@@ -603,7 +603,7 @@ What a class's source says (`source_facts.py`), which the class makes once and k
 + assigned_fields(): list[Property]
 	// the same fields read from the constructor's body, for a class carried into another language, which has no lines of a file of its own
 
-## CodeClassSourceFacts : ClassSourceFacts <!-- id:cl-pacfo2 -->
+## CodeClassSourceFacts : ClassSourceFacts
 
 What the source of a class read from code says (`source_facts.py`): only a *CodeClass* makes one, so only a class read from code is measured. A class read from a markdown model document has none of these measures, not even empty ones.
 
@@ -615,7 +615,7 @@ What the source of a class read from code says (`source_facts.py`): only a *Code
 	-> SourceText.has_prose_comment
 	-> SourceText.prototype_swap
 
-## OperationShape <!-- id:cl-x0zcca -->
+## OperationShape
 
 <<Value Object>> What a class read from code saves of each of its operations (`source_facts.py`, a TypedDict): a getter is a property node in the graph, so the class's own shapes are where a rule finds its getters among its operations.
 
@@ -625,7 +625,7 @@ What the source of a class read from code says (`source_facts.py`): only a *Code
 + is_private: bool
 + callees: list[str]
 
-## OperationSourceFacts <!-- id:cl-gp5ri0 -->
+## OperationSourceFacts
 
 What an operation's source says (`source_facts.py`), which the operation makes once and keeps (`operation.source_facts`): its body and fingerprint, the lines it spans, and the facts they give the rules, which the operation keeps as its graph facts.
 
@@ -646,7 +646,7 @@ What an operation's source says (`source_facts.py`), which the operation makes o
 	-> BodyFingerprint.of_span
 	-> CardBullets
 
-## BodyFingerprint <!-- id:cl-r1fb6n -->
+## BodyFingerprint
 
 <<Value Object>> The hash two operations share when their whitespace-collapsed text is the same (`source_facts.py`).
 
@@ -656,7 +656,7 @@ What an operation's source says (`source_facts.py`), which the operation makes o
 	// none for a body too short for two copies of it to be a duplication
 + of_span(): str
 
-## CardBullets <!-- id:cl-7tchdx -->
+## CardBullets
 
 <<Value Object>> The bold Interaction and Invariant bullets of a span that is a markdown card (`operation_metrics.py`).
 
@@ -666,7 +666,7 @@ What an operation's source says (`source_facts.py`), which the operation makes o
 + invariant_lines: list[int]
 	// by line, counted from 1; none of either for a span that is not markdown, and an Invariant bullet in a language section is left out
 
-## DocComment <!-- id:cl-4s0472 -->
+## DocComment
 
 <<Value Object>> A class's doc comment as written: its `Module:` line, the stereotypes its first line marks, the intent the rest of it says, and the dependencies it lists last. It holds the text, reads what it says into a class, and is written from one.
 
@@ -678,7 +678,7 @@ What an operation's source says (`source_facts.py`), which the operation makes o
 + describe(oclass: OoadClass): None
 + text(): str
 
-## ClassHead <!-- id:cl-7j9a49 -->
+## ClassHead
 
 What sits above a class declaration in brace-language source: its doc comment and the stereotypes its decorators and comment lines carry. A decorator with no arguments is a stereotype; one with arguments configures the class.
 
@@ -688,7 +688,7 @@ What sits above a class declaration in brace-language source: its doc comment an
 ----
 + above(text_before_class: str): ClassHead
 
-## MarkdownCleanEngineeringModel : CleanEngineeringModel <!-- id:cl-7iavxf -->
+## MarkdownCleanEngineeringModel : CleanEngineeringModel
 
 The `markdown` format: a `#` heading per module and a `##` card per class, or a document of class cards under deeper headings.
 
@@ -703,7 +703,7 @@ The `markdown` format: a `#` heading per module and a `##` card per class, or a 
 	-> translate_from
 	-> MarkdownModule.render
 
-## MarkdownModule : Module <!-- id:cl-2kb1ai -->
+## MarkdownModule : Module
 
 ------
 ----
@@ -711,7 +711,7 @@ The `markdown` format: a `#` heading per module and a `##` card per class, or a 
 	// heading, description, Purpose / Seam (terms) / Dependencies when the module shows no members, then each class card
 + render_cards(module_level: int, card_level: int): str
 
-## MarkdownOoadClass : OoadClass <!-- id:cl-xz9o6r -->
+## MarkdownOoadClass : OoadClass
 
 ------
 ----
@@ -749,7 +749,7 @@ A sketch's fence under a class heading, read onto the class: member lines in the
 ----
 + read_into(oclass: OoadClass): FenceRead
 
-## CardDocument <!-- id:cl-z4afwv -->
+## CardDocument
 
 A model document of bold class cards under modules and resource groups, each one level deeper, as it was read: its lines in place, with each module where it stood.
 
@@ -758,7 +758,7 @@ A model document of bold class cards under modules and resource groups, each one
 + read(text: str, headings: list[tuple]): None
 + render(): str
 
-## ClassHeading <!-- id:cl-pf2gto -->
+## ClassHeading
 
 A class heading as written: `Cart <<Aggregate Root>> : Basket, Auditable`, or a card's `**Cart** <<Entity>> — note`.
 
@@ -774,7 +774,7 @@ A class heading as written: `Cart <<Aggregate Root>> : Basket, Auditable`, or a 
 + text(): str
 + card_text(): str
 
-## JsonCleanEngineeringModel : CleanEngineeringModel <!-- id:cl-t3y3uq -->
+## JsonCleanEngineeringModel : CleanEngineeringModel
 
 The `json` format: one array of module records.
 
@@ -785,7 +785,7 @@ The `json` format: one array of module records.
 	-> JsonModule.from_record
 + render(canonical: CleanEngineeringModel | None = None): str
 
-## JsonModule : Module <!-- id:cl-i3747e -->
+## JsonModule : Module
 
 ------
 ----
@@ -793,7 +793,7 @@ The `json` format: one array of module records.
 	-> JsonOoadClass.from_record
 + render(): str
 
-## JsonOoadClass : OoadClass <!-- id:cl-1r7ix1 -->
+## JsonOoadClass : OoadClass
 
 ------
 ----
@@ -805,25 +805,25 @@ The `json` format: one array of module records.
 + load_property(source: Property): JsonProperty
 + load_operation(source: Operation): JsonOperation
 
-## JsonProperty : Property <!-- id:cl-nihzr6 -->
+## JsonProperty : Property
 
 ------
 ----
 + from_record(record: dict): JsonProperty
 
-## JsonOperation : Operation <!-- id:cl-jt0dyi -->
+## JsonOperation : Operation
 
 ------
 ----
 + from_record(record: dict): JsonOperation
 
-## JsonRelationship : Relationship <!-- id:cl-z31t2c -->
+## JsonRelationship : Relationship
 
 ------
 ----
 + from_record(record: dict): JsonRelationship
 
-## SketchCleanEngineeringModel : CleanEngineeringModel <!-- id:cl-r9brqx -->
+## SketchCleanEngineeringModel : CleanEngineeringModel
 
 The `sketch` format: the `clean engineering:` section of an integrated sketch, modules as `name/` headings and classes with their members beneath them.
 
@@ -972,7 +972,7 @@ An indented call graph: the operations a step or an observation reaches.
 + block(): str
 + callees(): list[str]
 
-## CodeCleanEngineeringModel : CleanEngineeringModel <!-- id:cl-0v245i -->
+## CodeCleanEngineeringModel : CleanEngineeringModel
 
 A class model written as code. The walk and the body rule live here; each language's module, class, property, and operation spell their own lines.
 
@@ -1004,12 +1004,12 @@ A class model written as code. The walk and the body rule live here; each langua
 	-> CodeBody.lines_in
 + file_header(preamble: CodeBody): list[str]
 
-## CodeModule : Module <!-- id:cl-mmed5i -->
+## CodeModule : Module
 
 ------
 + class_type: type[CodeClass]
 
-## CodeClass : OoadClass <!-- id:cl-wmop90 -->
+## CodeClass : OoadClass
 
 A class as one language writes it. Only a class read from code is one, so only it declares the measures of its code; its source facts fill them when they load.
 
@@ -1045,12 +1045,12 @@ A class as one language writes it. Only a class read from code is one, so only i
 + constructor_parameters(constructor: Operation | None): list[tuple]
 	// the constructor's own parameters, else the class properties
 
-## CodeProperty : Property <!-- id:cl-co5kjs -->
+## CodeProperty : Property
 
 + note_lines(): list[str]
 + lines(contract: bool): list[str]
 
-## CodeOperation : Operation <!-- id:cl-gr6zh9 -->
+## CodeOperation : Operation
 
 ------
 + paths_through: int
@@ -1071,11 +1071,11 @@ A class as one language writes it. Only a class read from code is one, so only i
 + is_constructor_of(oclass: OoadClass): bool
 + answers_to(oclass: OoadClass, operation_name: str): bool
 
-## BraceCleanEngineeringModel : CFamilyParse, CodeCleanEngineeringModel <!-- id:cl-iyic76 -->
+## BraceCleanEngineeringModel : CFamilyParse, CodeCleanEngineeringModel
 
 A class model written in a brace language: TypeScript, JavaScript, or Java. Each reads its own text through the brace-language reading it shares.
 
-## CFamilyParse <!-- id:cl-xq11vn -->
+## CFamilyParse
 
 The brace-language reading mixed into BraceCleanEngineeringModel: reads TypeScript, JavaScript, or Java source into the model's own one module of classes, with each operation's body kept in the model's language.
 
@@ -1092,7 +1092,7 @@ The brace-language reading mixed into BraceCleanEngineeringModel: reads TypeScri
 	-> ClassHead.above
 	-> ModuleSourceFacts.take_lines
 
-## PythonCleanEngineeringModel : CodeCleanEngineeringModel <!-- id:cl-2x20nv -->
+## PythonCleanEngineeringModel : CodeCleanEngineeringModel
 
 The `python` format.
 
@@ -1104,7 +1104,7 @@ The `python` format.
 	// read from the syntax tree; text that does not parse raises UnreadableSource
 + file_header(preamble: CodeBody): list[str]
 
-## PythonModule : CodeModule <!-- id:cl-r98qin -->
+## PythonModule : CodeModule
 
 Keeps the syntax tree its file was read into.
 
@@ -1115,7 +1115,7 @@ Keeps the syntax tree its file was read into.
 	// also records the module's private functions only one class calls
 	// every import and from-import, absolute or relative, read from the kept tree
 
-## PythonClass : CodeClass, PythonProperty : CodeProperty, PythonOperation : CodeOperation <!-- id:cl-jx4ucp -->
+## PythonClass : CodeClass, PythonProperty : CodeProperty, PythonOperation : CodeOperation
 
 Python spelling. The stereotypes are decorators with no arguments: @aggregate_root.
 
@@ -1124,7 +1124,7 @@ Python spelling. The stereotypes are decorators with no arguments: @aggregate_ro
 	-> PythonFunctionBody
 + PythonProperty.from_annotation(node: AnnAssign, order: int): PythonProperty
 
-## TypeScriptCleanEngineeringModel : BraceCleanEngineeringModel <!-- id:cl-gl3mkf -->
+## TypeScriptCleanEngineeringModel : BraceCleanEngineeringModel
 
 The `typescript` format.
 
@@ -1135,7 +1135,7 @@ The `typescript` format.
 	// its parts, TypeScriptClass, TypeScriptProperty, TypeScriptOperation, spell TypeScript (the installer's adapter writer calls its method writer *AdapterMethod*, so the name is this model's alone).
 	// The stereotypes are decorators with no arguments: @AggregateRoot()
 
-## JavaScriptCleanEngineeringModel : BraceCleanEngineeringModel <!-- id:cl-5ipqwj -->
+## JavaScriptCleanEngineeringModel : BraceCleanEngineeringModel
 
 The `javascript` format.
 
@@ -1157,7 +1157,7 @@ The `java` format.
 ----
 	// its parts, JavaClass, JavaProperty, JavaOperation, spell Java
 
-## DiagramNode <!-- id:cl-1puktu -->
+## DiagramNode
 
 One placed cell. Draw.io writes it as HTML; the box, its placement, and its arrows are shared.
 
@@ -1170,7 +1170,7 @@ One placed cell. Draw.io writes it as HTML; the box, its placement, and its arro
 ----
 + height(): int
 
-## DiagramClass : OoadClass, DiagramNode <!-- id:cl-uvhw9z -->
+## DiagramClass : OoadClass, DiagramNode
 
 A class on a page. The format fills the label.
 
@@ -1179,7 +1179,7 @@ A class on a page. The format fills the label.
 + height(): int
 	// grows with the number of properties and operations
 
-## ImportedClass : DiagramClass <!-- id:cl-bptcdo -->
+## ImportedClass : DiagramClass
 
 A compact card for a class owned by another module, drawn beside the local class it links.
 
@@ -1190,7 +1190,7 @@ A compact card for a class owned by another module, drawn beside the local class
 	// the first four properties
 + height(): int
 
-## DiagramModule : Module, DiagramNode <!-- id:cl-vnlxei -->
+## DiagramModule : Module, DiagramNode
 
 A module on a page: purpose, seam, nesting, and height. The format fills the label.
 
@@ -1204,7 +1204,7 @@ A module on a page: purpose, seam, nesting, and height. The format fills the lab
 + purpose_line(): str
 + shown_seam_terms(): list[str]
 
-## ContainmentForest <!-- id:cl-cfs940 -->
+## ContainmentForest
 
 Path nesting and dependency depth for ordering modules on a page.
 
@@ -1216,7 +1216,7 @@ Path nesting and dependency depth for ordering modules on a page.
 + build(modules: list[Module], synthesize_parents: bool = False): ContainmentForest
 + module_dep_depth(name: str): int
 
-## DiagramCleanEngineeringModel : CleanEngineeringModel <!-- id:cl-cojw9p -->
+## DiagramCleanEngineeringModel : CleanEngineeringModel
 
 The diagram format draw.io extends. A modules view (`is_modules_view`: modules with no class members to show) stops at modules; a class view continues through properties and operations.
 
@@ -1235,7 +1235,7 @@ framework's own.
 + moved_to(left: float, top: float): Box
 + clear_gap_to(other: Box): float
 
-## DiagramArrow <!-- id:cl-6z9ytk -->
+## DiagramArrow
 
 The line drawn between two cards for every relationship one class has to another. Several properties can stand behind one arrow, so it carries their names as its label.
 
@@ -1254,7 +1254,7 @@ The line drawn between two cards for every relationship one class has to another
 + path: list[tuple]
 	// exit point, corners, entry point
 
-## CardPlacement <!-- id:cl-kvxujw -->
+## CardPlacement
 
 Finds the grid position for every card that leaves the fewest crossings and the shortest arrows.
 
@@ -1267,7 +1267,7 @@ Finds the grid position for every card that leaves the fewest crossings and the 
 	// swaps cards on a compact grid, keeping each swap that scores better
 	-> DiagramNode.geometry
 
-## ArrowRouter <!-- id:cl-g03vgb -->
+## ArrowRouter
 
 Routes every arrow between the placed cards.
 

@@ -29,7 +29,7 @@ _TOOLSETS = tuple(f"cdd_guidance.practices.stories.model.story_map:{name}" for n
     "space.session.sessions:Sessions",
 )
 _SNAPSHOT = Path(__file__).resolve().parent / "fixtures" / "repository-story-map"
-_SUB_EPIC = "move-work-forward-from-chat-bar/integrate-practice-content-editor-apps-in-chat-bar"
+_SUB_EPIC = "move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/integrate-practice-content-editor-apps-in-chat-bar"
 _SCENARIOS = f"story_tests/{_SUB_EPIC}/integrate_practice_content_editor_apps_in_chat_bar_story.test.md"
 _MAP = ".context/story-map.md"
 _SESSION = ".sessions/checkout-flow/session.json"
@@ -48,12 +48,12 @@ def _snapshot_project() -> ThrowawayProject:
 
 
 def _part(shown: dict, name: str) -> dict:
-    """The file and identity of the part called name on the map shown."""
+    """The file and path of the part called name on the map shown, which its tools name it by."""
     waiting = [*shown["epics"], *shown.get("increments", [])]
     while waiting:
         part = waiting.pop(0)
-        if part.get("name") == name and part.get("identity"):
-            return {"file": shown["file"], "identity": part["identity"]}
+        if part.get("name") == name and part.get("read_path"):
+            return {"file": shown["file"], "read_path": part["read_path"]}
         waiting.extend(child for key in ("epics", "stories", "scenarios") for child in part.get(key, []))
     raise LookupError(name)
 
@@ -77,14 +77,13 @@ with description("A story map edit called through a cdd server, saved through th
             chat = SpecChat(self.server, self.project.root)
             chat.answer("sessions.switch", name="checkout-flow", create=True)
             chat.answer("fidelity-session-output.choose_format", session=_SESSION, practice="stories", fidelity="story_map", format="drawio", is_chosen=True)
-            chat.answer("story-map.give_identities", file=_SCENARIOS)
             self.renamed, self.error = chat.call("story.rename", **_part(chat.answer("story-map.show", file=_MAP), "Trace Story Through Artifacts"), name="Follow Story Through Artifacts")
 
         with it("should answer the rename"):
             expect(self.error).to(equal(""))
 
         with it("should rename the story on the story map"):
-            expect([line.split(" <!-- id:")[0] for line in _lines_naming(self.project, _MAP, "Story Through Artifacts")]).to(equal(["#### (S) Person --> Follow Story Through Artifacts"]))
+            expect(_lines_naming(self.project, _MAP, "Story Through Artifacts")).to(equal(["#### (S) Person --> Follow Story Through Artifacts"]))
 
         with it("should rename the story's heading in its scenarios file"):
             expect(len([line for line in _lines_naming(self.project, _SCENARIOS, "Follow Story Through Artifacts") if line.startswith("## Story: ")])).to(equal(1))
@@ -111,9 +110,8 @@ with description("A story map edit called through a cdd server, saved through th
         with it("should take the story out of the thin slice"):
             expect(_lines_naming(self.project, ".context/thin-slice.md", "Deploy Story UI App With Board State")).to(equal([]))
 
-    # Exploratory testing, quill-02: show gave a copied identity mark an identity of its own in the file, but the graph
-    # the server held kept the copied one, so every later call saw two parts carrying it until the server restarted.
-    with context("showing a story map one of whose stories was copied by hand, identity mark and all"):
+    # Exploratory testing, quill-02: a story copied by hand and named again is a part of its own, found by its own path.
+    with context("showing a story map one of whose stories was copied by hand under a new name"):
         with before.all:
             self.project = ThrowawayProject()
             shutil.copytree(_HAND_COPIED, self.project.root, dirs_exist_ok=True)
@@ -123,15 +121,15 @@ with description("A story map edit called through a cdd server, saved through th
             chat = SpecChat(self.server, self.project.root)
             chat.answer("fidelity-session-output.choose_format", session=".sessions/main/session.json", practice="stories", fidelity="story_map", format="drawio", is_chosen=True)
             chat.answer("story-map.show", file=_MAP)
-            heading = "### (S) Customer --> Cancel Order By Hand <!-- id:st-aaaa04 -->"
+            heading = "### (S) Customer --> Cancel Order By Hand"
             written = (self.project.root / _MAP).read_text(encoding="utf-8")
             (self.project.root / _MAP).write_text(written.replace(heading, heading + "\n" + heading.replace("By Hand", "Copy")), encoding="utf-8")
             chat.answer("story-map.show", file=_MAP)
             self.copy = _part(chat.answer("story-map.show", file=_MAP), "Cancel Order Copy")
             self.renamed, self.error = chat.call("story.rename", **self.copy, name="Cancel Part Two")
 
-        with it("should answer the copy with the identity show wrote for it in the file"):
-            expect(_lines_naming(self.project, _MAP, f"id:{self.copy['identity']}")).to(equal([f"### (S) Customer --> Cancel Part Two <!-- id:{self.copy['identity']} -->"]))
+        with it("should rename the copy in the file"):
+            expect(_lines_naming(self.project, _MAP, "Cancel Part Two")).to(equal(["### (S) Customer --> Cancel Part Two"]))
 
-        with it("should rename the copy by that identity"):
+        with it("should rename the copy by its path"):
             expect(self.error).to(equal(""))

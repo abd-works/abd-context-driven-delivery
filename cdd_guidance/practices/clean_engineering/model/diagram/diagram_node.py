@@ -39,7 +39,7 @@ IMPORTED_HEIGHT_TRIM = 10
 MODULE_FOOTER_PAD = 24
 
 
-class DiagramNode(ABC):  # id:cl-1puktu
+class DiagramNode(ABC):
     """One placed cell. HTML vs Mermaid is the channel; the box is shared.
 
     Card placement and arrow routing read and set `geometry`; `group` keeps cards of one module together."""
@@ -60,7 +60,7 @@ class DiagramNode(ABC):  # id:cl-1puktu
 _INTERACTION_WORDS = re.compile('«[^»]*»')
 
 
-class DiagramClass(OoadClass, DiagramNode):  # id:cl-uvhw9z
+class DiagramClass(OoadClass, DiagramNode):
     """OoadClass on a page: name, members, height. Channel fills the label."""
 
     drawn_from: Optional[ClassPlace] = None
@@ -109,7 +109,7 @@ class DiagramClass(OoadClass, DiagramNode):  # id:cl-uvhw9z
         return [name.strip() for name in listed.split(',') if name.strip()]
 
 
-class ImportedClass(DiagramClass):  # id:cl-bptcdo
+class ImportedClass(DiagramClass):
     """Compact card for a class owned by another aggregate."""
 
     def __init__(self, name: str = '', sequential_order: int = 1, from_module: str = '') -> None:
@@ -129,7 +129,7 @@ class ImportedClass(DiagramClass):  # id:cl-bptcdo
         return self.properties[:IMPORTED_KEY_PROPERTIES]
 
 
-class DiagramModule(Module, DiagramNode):  # id:cl-vnlxei
+class DiagramModule(Module, DiagramNode):
     """Module on a page: purpose, seam, nesting, height. Channel fills the label."""
 
     drawn_from: Optional[ClassPlace] = None
@@ -184,7 +184,7 @@ def module_tab_label(module_name: str) -> str:
     return name
 
 
-class ContainmentForest:  # id:cl-cfs940
+class ContainmentForest:
     """Path nesting and dependency depth for module ordering. Shared by both channels."""
 
     def __init__(self, by_name: Dict[str, Module]) -> None:
@@ -281,7 +281,7 @@ class ContainmentForest:  # id:cl-cfs940
         return None
 
 
-class DiagramCleanEngineeringModel(CleanEngineeringModel):  # id:cl-cojw9p
+class DiagramCleanEngineeringModel(CleanEngineeringModel):
     """Shared diagram channel. Draw.io extends this model."""
 
     writes_prose = False

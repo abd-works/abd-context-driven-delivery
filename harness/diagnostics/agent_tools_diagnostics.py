@@ -10,7 +10,7 @@ from harness.mcp.mcp_annotations import long_call, mcp
 
 
 @agent_toolset
-class AgentToolsDiagnostics(CallDiagnostics):  # id:cl-tdpp2e
+class AgentToolsDiagnostics(CallDiagnostics):
     """Probe workspace MCP tools on the install host (space, harness, tools — ping + invoke). Made for one call, so
     it probes through the MCP host answering that call, the install of the project that call names."""
 

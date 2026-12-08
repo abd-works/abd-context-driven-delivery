@@ -6,7 +6,7 @@ Each action is a *GuidanceAction*: *Generate*, *Validate*, *Document*, *Render*,
 - **Seam (terms):** Generate, Validate, Document, Render, Satisfy, Sketch, Partition, Iterate, GrillContext, Improvement, Diagnose
 - **Dependencies (one-way):** harness/annotations, harness/agent_tools, harness/markdown, harness/guidance, harness/guidance_actions, harness/installation, harness/mcp, harness/graph, cdd_guidance/practices (the package, which registers the practices)
 
-## Generate : GuidanceAction <!-- id:cl-gr9mkt -->
+## Generate : GuidanceAction
 
 Write the artifacts each listed guidance asks for at its current fidelity.
 
@@ -20,7 +20,7 @@ Write the artifacts each listed guidance asks for at its current fidelity.
 ---<<renders the earlier fidelity with>>--> Render
 ---<<lists as a tool>>--> Validate
 
-## Validate : GuidanceAction <!-- id:cl-dpxia0 -->
+## Validate : GuidanceAction
 
 Check artifacts against each listed guidance's rules, add the graph rules' hits, and save the report.
 
@@ -35,7 +35,7 @@ Check artifacts against each listed guidance's rules, add the graph rules' hits,
 ---<<annotated with>>--> NoDeploy
 ---<<annotated with>>--> Skill
 
-## UnknownRule : ValueError <!-- id:cl-94tsys -->
+## UnknownRule : ValueError
 
 A validate call named a rule none of its listed guidance checks. The message lists the rules there are.
 
@@ -45,7 +45,7 @@ A validate call named a rule none of its listed guidance checks. The message lis
 + rules: tuple
 ----
 
-## Document : GuidanceAction <!-- id:cl-na56yh -->
+## Document : GuidanceAction
 
 Record what already exists for each listed guidance without correcting it.
 
@@ -54,7 +54,7 @@ Record what already exists for each listed guidance without correcting it.
 + document(guidance: GuidanceArg, paths: list[str]): str
 ---<<annotated with>>--> Skill
 
-## Render : GuidanceAction <!-- id:cl-p6fe3u -->
+## Render : GuidanceAction
 
 Convert already-generated content into another format.
 
@@ -66,7 +66,7 @@ Convert already-generated content into another format.
 + answer_board_comment(board: str, anchor: str): str
 	// the board's comment is answered in the file it was drawn from, never on the board alone
 
-## Satisfy : GuidanceAction <!-- id:cl-trsml1 -->
+## Satisfy : GuidanceAction
 
 Validate, fix from the report, and validate again.
 
@@ -76,7 +76,7 @@ Validate, fix from the report, and validate again.
 ---<<lists as a tool>>--> Validate
 ---<<reads generate fixes from validate of>>--> Generate
 
-## Sketch : GuidanceAction <!-- id:cl-cj77qs -->
+## Sketch : GuidanceAction
 
 Sketch a solution interactively before generating the formal artifact.
 
@@ -93,7 +93,7 @@ Sketch a solution interactively before generating the formal artifact.
 ---<<grills with>>--> GrillContext
 ---<<ends with the recipe of>>--> Generate
 
-## Partition : GuidanceAction <!-- id:cl-cgtno3 -->
+## Partition : GuidanceAction
 
 Convert a corpus to markdown, split it into an index and verbatim segments, and embed the segments into a searchable index.
 
@@ -111,7 +111,7 @@ Convert a corpus to markdown, split it into an index and verbatim segments, and 
 + segment_files(out_root: str | None = None): list[str]
 + partition(guidance: GuidanceArg, context: str = '', mode: str = 'one_go', out_root: str | None = None, paths: list[str] | str | None = None): str
 
-## Iterate : GuidanceAction <!-- id:cl-jbvdty -->
+## Iterate : GuidanceAction
 
 Run the sketch's process on the formal artifacts: a Scaffold shell, then one theme at a time, written in each fidelity's own format.
 
@@ -120,7 +120,7 @@ Run the sketch's process on the formal artifacts: a Scaffold shell, then one the
 + iterate(guidance: GuidanceArg): str
 ---<<follows>>--> Sketch
 
-## GrillContext : GuidanceAction <!-- id:cl-csw1fp -->
+## GrillContext : GuidanceAction
 
 Interview a plan relentlessly against the codebase context until reaching shared understanding.
 
@@ -133,7 +133,7 @@ Interview a plan relentlessly against the codebase context until reaching shared
 + grill_with_context(plan: str = '', paths: list[str] | str | None = None): str
 ---<<generates each answer with>>--> Generate
 
-## Improvement : GuidanceAction <!-- id:cl-yec2ku -->
+## Improvement : GuidanceAction
 
 Repair a guidance's artifact for one violation, and re-check a repair theme.
 
@@ -145,7 +145,7 @@ Repair a guidance's artifact for one violation, and re-check a repair theme.
 ---<<diagnoses with>>--> Diagnose
 ---<<annotated with>>--> Mcp
 
-## Diagnose : GuidanceAction <!-- id:cl-7oevm1 -->
+## Diagnose : GuidanceAction
 
 Disciplined diagnosis loop for hard bugs and performance regressions.
 

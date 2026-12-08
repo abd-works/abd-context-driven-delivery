@@ -12,50 +12,50 @@ format: md
 
 The map reads in the order a sale happens: browse, fill the cart, check out, fulfil.
 
-# (E) Browse Books <!-- id:ep-nnc678 -->
+# (E) Browse Books
 
 A Customer finds a Book to buy.
 
-## (S) Customer --> Search Books <!-- id:st-oi4ij5 -->
-## (S) Customer --> View Book <!-- id:st-4n6sjm -->
-## (S) Customer --> Filter Books <!-- id:st-xuj7cb -->
-## (S) Shop Clerk --> Add Book <!-- id:st-1hs6dh -->
+## (S) Customer --> Search Books
+## (S) Customer --> View Book
+## (S) Customer --> Filter Books
+## (S) Shop Clerk --> Add Book
 
-# (E) Fill Cart <!-- id:ep-rfw03d -->
+# (E) Fill Cart
 
-## (E) Add Books <!-- id:ep-r7i8px -->
+## (E) Add Books
 
 The Cart gains a Cart Line for each Book the Customer wants.
 
-### (S) Customer --> [Add Book To Cart](../story_tests/fill-cart/add-books/add_book_to_cart_story.test.md) <!-- id:st-jq0q14 -->
-### (S) Customer --> [Change Cart Line Quantity](../story_tests/fill-cart/add-books/change_cart_line_quantity_story.test.md) <!-- id:st-agm7zo -->
+### (S) Customer --> [Add Book To Cart](../story_tests/fill-cart/add-books/add_book_to_cart_story.test.md)
+### (S) Customer --> [Change Cart Line Quantity](../story_tests/fill-cart/add-books/change_cart_line_quantity_story.test.md)
 
-## (E) Review Cart <!-- id:ep-7qet1y -->
+## (E) Review Cart
 
-### (S) Customer --> View Cart <!-- id:st-3d1xc5 -->
-### (S) Customer --> Remove Cart Line <!-- id:st-gpewyq -->
+### (S) Customer --> View Cart
+### (S) Customer --> Remove Cart Line
 
-# (E) Check Out <!-- id:ep-3khsch -->
+# (E) Check Out
 
-## (E) Place Order <!-- id:ep-8tdrkl -->
+## (E) Place Order
 
-### (S) Customer --> Submit Order <!-- id:st-he5vcx -->
+### (S) Customer --> Submit Order
 
 The Cart becomes an Order the moment the Customer submits it.
 
-### (S:system) Payment Provider --> Authorize Payment <!-- id:st-f0yqqa -->
+### (S:system) Payment Provider --> Authorize Payment
 
-## (E) Confirm Order <!-- id:ep-jofoz1 -->
+## (E) Confirm Order
 
-### (S) Customer --> View Order Confirmation <!-- id:st-rx1ob4 -->
-### (S) Customer --> Cancel Order <!-- id:st-amzqhi -->
+### (S) Customer --> View Order Confirmation
+### (S) Customer --> Cancel Order
 
-# (E) Fulfil Order <!-- id:ep-52daws -->
+# (E) Fulfil Order
 
-## (S) Shop Clerk --> Pack Order <!-- id:st-yn586k -->
-## (S) Shop Clerk --> Create Shipment <!-- id:st-i22qjt -->
-## (S) Shop Clerk --> Mark Order Shipped <!-- id:st-857x5n -->
-## (S) Customer --> Track Shipment <!-- id:st-bipnp0 -->
+## (S) Shop Clerk --> Pack Order
+## (S) Shop Clerk --> Create Shipment
+## (S) Shop Clerk --> Mark Order Shipped
+## (S) Customer --> Track Shipment
 
 ---
 

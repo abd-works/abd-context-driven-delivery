@@ -13,7 +13,6 @@ from cdd_guidance.practices.bdd.model.spec_source import has_signature_marker, i
 from cdd_guidance.practices.source_code import CodeBody
 from harness.guidance.practice_formats import FormatAdapter, Written
 from harness.markdown.format import ContentNotHeld
-from harness.markdown.identity_mark import IdentityMark
 
 
 class SpecBodiesNotKept(ContentNotHeld):
@@ -29,7 +28,7 @@ class SpecBodiesNotKept(ContentNotHeld):
         self.tests = tests
 
 
-class BddModel(ModelNode, FormatAdapter):  # id:cl-p7kh8u
+class BddModel(ModelNode, FormatAdapter):
     _semantic_type_name = "Spec"
     graph_facts = (
         "patches_infrastructure",
@@ -100,7 +99,7 @@ class BddModel(ModelNode, FormatAdapter):  # id:cl-p7kh8u
         return "\n\n".join(self._sketch_lines(item) for item in canonical.descriptions)
 
     def _sketch_lines(self, description: Description) -> str:
-        return "\n".join([self.marked(description, description.name), *self._children_lines(description, "")]) + "\n"
+        return "\n".join([description.name, *self._children_lines(description, "")]) + "\n"
 
     def _children_lines(self, block: Description | Context, pad: str) -> list[str]:
         """The block's observations and contexts one level under it, in the order its file has them. Each observation
@@ -109,16 +108,12 @@ class BddModel(ModelNode, FormatAdapter):  # id:cl-p7kh8u
         lines: list[str] = []
         for child in block.children_in_order():
             if isinstance(child, Context):
-                lines.extend([self.marked(child, f"{inner}{child.name}"), *self._children_lines(child, inner)])
+                lines.extend([f"{inner}{child.name}", *self._children_lines(child, inner)])
             elif child.surface_lines or child.call_graph:
                 lines.extend(self._realized_lines(child, inner))
             else:
-                lines.append(self.marked(child, f"{inner}it {child.name}"))
+                lines.append(f"{inner}it {child.name}")
         return lines
-
-    def marked(self, block: Description | Context | Observation, line: str) -> str:
-        """The line that writes block, carrying the block's identity (``IdentityMark``) when it has one."""
-        return IdentityMark(line).on(block.identity)
 
     def _realized_lines(self, observation: Observation, pad: str) -> list[str]:
         """The fenced block of an observation that carries a realization: its surface lines, its call graph, its name."""
@@ -127,7 +122,7 @@ class BddModel(ModelNode, FormatAdapter):  # id:cl-p7kh8u
             f"{pad}```",
             *(f"{pad}-> {surface}" for surface in observation.surface_lines),
             *(f"{pad}{graph_line}" for graph_line in graph_lines),
-            self.marked(observation, f"{pad}it {observation.name}"),
+            f"{pad}it {observation.name}",
             f"{pad}```",
         ]
 
@@ -140,18 +135,6 @@ class BddModel(ModelNode, FormatAdapter):  # id:cl-p7kh8u
         tests = self.tests_with_bodies()
         if tests:
             raise SpecBodiesNotKept(tests)
-
-    def block_written_again(self, block: Description | Context | Observation, path: tuple) -> Description | Context | Observation | None:
-        """The block of this spec that block, the same block in another reading of the spec, writes again: the one
-        carrying block's identity, wherever it sits, so a block renamed or moved elsewhere keeps what this spec holds
-        for it; else the one at path, its path of names, unless that one carries another identity, which makes it
-        another block; none when this spec holds neither."""
-        if block.identity:
-            found = next((held for held in self.behavior_nodes() if held.identity == block.identity), None)
-            if found is not None:
-                return found
-        at = self.node_at(path)
-        return at if at is not None and not (at.identity and block.identity) else None
 
     def node_at(self, path: tuple) -> BddModel | Description | Context | Observation | None:
         """The block at this path of names, the spec itself at the empty path; None when this spec has no such block."""
@@ -196,15 +179,11 @@ class _SketchReader:
         if stripped.startswith("->"):
             self._read_surface(stripped)
             return
-        mark = IdentityMark(stripped)
-        words = mark.words.strip()
-        if words.startswith("it "):
-            observation = self._read_observation(words[3:].strip(), self._level(raw))
+        if stripped.startswith("it "):
+            self._read_observation(stripped[3:].strip(), self._level(raw))
         else:
             self._pending_surface = []
-            observation = self._read_block(words, self._level(raw))
-        if observation is not None:
-            observation.identity = mark.identity
+            self._read_block(stripped, self._level(raw))
 
     def _toggle_fence(self, raw: str) -> None:
         if self._fence is not None:
@@ -228,10 +207,8 @@ class _SketchReader:
         call_graph, observation, observed_at = CallGraph(), None, 0
         for raw in written:
             stripped, level = raw.strip(), self._level(raw) - margin
-            mark = IdentityMark(stripped)
-            if mark.words.startswith("it "):
-                observation, observed_at = owner.add_child("it", mark.words[3:].strip()), level
-                observation.identity = mark.identity
+            if stripped.startswith("it "):
+                observation, observed_at = owner.add_child("it", stripped[3:].strip()), level
                 observation.call_graph, call_graph = call_graph, CallGraph()
             elif observation is not None and level > observed_at:
                 arrow = parse_arrow_line(stripped)

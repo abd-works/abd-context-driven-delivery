@@ -62,7 +62,7 @@ class ExistingFileUnreadable(ValueError):
 class KeptDocument:
     """One format's way to keep, in a rendered document or drawing, what only the file already there held."""
 
-    def __init__(self, format: Format, layout_kept: bool = False, path: Optional[Path] = None, changed: frozenset[str] = frozenset()) -> None:
+    def __init__(self, format: Format, layout_kept: bool = False, path: Optional[Path] = None, changed: frozenset[str] = frozenset(), rewritten: tuple[str, ...] = ()) -> None:
         self._format = format
         # Whether the render placed the file's cells itself (``Rendered.layout_kept``), so each stays where it put it.
         self._layout_kept = layout_kept
@@ -71,6 +71,9 @@ class KeptDocument:
         # The identities of the nodes the source changed on purpose, such as a story an edit renamed, described anew or
         # took off its map: what the file wrote of them is written anew or no longer in the model, so it is not put back.
         self._changed = changed
+        # The lines of the file the render wrote again in other words (``Rendered.rewritten``), such as the heading of a
+        # story renamed in a drawing: a rename is a move, so the old line is not put back.
+        self._rewritten = frozenset(line.strip() for line in rewritten)
 
     def onto(self, existing: str, rendered: str) -> Reshaped:
         """rendered with what only existing held put back, and what was put back named; rendered itself, untouched,
@@ -92,7 +95,10 @@ class KeptDocument:
         marked = next((index for index, line in enumerate(lines) if line.strip() == _HEADING), len(lines))
         carried = [line for line in lines[marked + 1:] if line.strip() and line.strip() != _HEADING_NOTE]
         drawn = self._identities_in(rendered.splitlines())
-        apart = [line for line in ExistingText("\n".join([*carried, *lines[:marked]])).lines_not_in(rendered) if IdentityMark(line).identity not in drawn]
+        apart = [
+            line for line in ExistingText("\n".join([*carried, *lines[:marked]])).lines_not_in(rendered)
+            if IdentityMark(line).identity not in drawn and line.strip() not in self._rewritten
+        ]
         if not apart:
             return Reshaped(rendered, [], [])
         below = "\n\n".join(apart)

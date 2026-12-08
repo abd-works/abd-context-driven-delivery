@@ -28,7 +28,7 @@ _VALIDATE_MARKDOWN = Path(__file__).with_name("validate.md").read_text(encoding=
 _LOGGED_VIOLATIONS = 40
 
 
-class UnknownRule(ValueError):  # id:cl-94tsys
+class UnknownRule(ValueError):
     """A validate call named a rule none of its listed guidance checks. The message lists the rules there are."""
 
     def __init__(self, rule: str, rules: list[str]) -> None:
@@ -38,7 +38,7 @@ class UnknownRule(ValueError):  # id:cl-94tsys
 
 
 @agent_toolset
-class Validate(GuidanceAction):  # id:cl-dpxia0
+class Validate(GuidanceAction):
     """Validate artifacts for the listed guidance."""
 
     def __init__(self, session: Session | None = None, call: ToolCall | None = None) -> None:

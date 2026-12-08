@@ -251,7 +251,7 @@ class ThenObservesAnExample(StepRule):
         if self.phase(node) != "then" or not node.get_fact(MODEL_WRITTEN_FACT) or context.targets(node, "observes"):
             return []
         return [Finding(node, f"Then {self.text(node)!r} observes no Example, though a model is written for its area of the story map; "
-            "link an example by its identity or read it in its code, in it or in a Given of its scenario or of its story's Background.")]
+            "link an example by its path or read it in its code, in it or in a Given of its scenario or of its story's Background.")]
 
 
 class FlaggedWritesIntendedGwt(PracticeGraphRule):
@@ -577,8 +577,7 @@ class PersonStoriesShowThePersonActing(StepRule):
         return [Finding(node, f"Scenario {node.name!r} of the {actors[0]}'s story {story.name!r} has no When in which the "
             f"{actors[0]} acts ({said}); merge it into a scenario the {actors[0]} acts in, or move it to a system story.")]
 
-    @staticmethod
-    def _people(context: RuleCheckContext) -> list[str]:
+    def _people(self, context: RuleCheckContext) -> list[str]:
         """The actors of every user story on the story map: the people the product serves."""
         stories = [story for story in context.nodes("Story") if story.get_fact(STORY_KIND_FACT) == StoryType.USER.value]
         actors = (str(actor).strip() for story in stories for actor in story.get_fact(ACTORS_FACT) or [])

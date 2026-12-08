@@ -10,7 +10,7 @@ from harness.graph.pattern_overlays import GraphOverlay
 from harness.guidance.guidance import PracticeGuidance
 
 
-class Pattern(PracticeGuidance):  # id:cl-s29rxq
+class Pattern(PracticeGuidance):
     """A pattern's guidance, written in TypeScript unless the pattern names another language (``default_format``),
     named by the folder it is defined in (``pattern``), the name a graph applies it by, and the overlay it gives the
     graph (``graph_overlay``): the rules it adds to each practice, with no nodes of its own unless the pattern reads

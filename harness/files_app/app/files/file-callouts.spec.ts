@@ -1,5 +1,5 @@
 // What the page sends with each read of a file so the session decides which callouts it holds, as
-// story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md
+// story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md
 // writes it (View File In Source View, Show the callouts the file view's filters select). Which callouts the filters
 // keep is the session's answer, proved in Python: story_tests/review-generated-work-in-file-viewer/
 // switch-files-app-between-files-and-graph/ (Filter Callouts Like The Graph).

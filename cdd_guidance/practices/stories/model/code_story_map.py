@@ -31,7 +31,6 @@ from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Tuple, Union
 from harness.annotations.name import Name
 from cdd_guidance.practices.source_code import BracketStructure
 from cdd_guidance.practices.source_code import CodeBody, CodeLanguage, WrittenBlock
-from cdd_guidance.practices.source_code.identity_comment import IdentityComment
 from cdd_guidance.practices.stories.model.story_map import (
     Background,
     Epic,
@@ -52,7 +51,7 @@ from cdd_guidance.practices.stories.model.step_lines import code_words
 from cdd_guidance.practices.stories.model.story_writing import FRONT_MATTER_MARK, NOTES_MARK, OUTLINE_EXAMPLES, SCENARIO_EXAMPLES, StoryFilePlace, StoryWriting, as_read
 
 
-class CodeStoryMapError(Exception):  # id:cl-vc0js2
+class CodeStoryMapError(Exception):
     """Raised when a folder tree is not a valid code story map."""
 
 
@@ -82,7 +81,7 @@ class CodeStoryNode:
         return Name(self.name).title_snake or "unnamed"
 
 
-class StorySyntax:  # id:cl-iaqpoj
+class StorySyntax:
     """How one language's story files write stories, scenarios and steps: the patterns its story tests are read by.
     A language gives its own patterns, and its own reading where a pattern cannot say it; the story and scenario
     classes of the language read their text through the one syntax they hold (``syntax``)."""
@@ -201,7 +200,7 @@ class StorySyntax:  # id:cl-iaqpoj
         return "".join(pieces)
 
 
-class CodeScenario(Scenario, CodeStoryNode):  # id:cl-buygll
+class CodeScenario(Scenario, CodeStoryNode):
     """One scenario. Steps, ands, and examples are the story-map shape on every language."""
 
     syntax = StorySyntax()
@@ -265,10 +264,9 @@ class CodeScenario(Scenario, CodeStoryNode):  # id:cl-buygll
         written.inside = block.inside_lines
         written.key = self.code_key
         self.written = written
-        self.identity = IdentityComment(written.heading).identity or self.identity
 
 
-class CodeStory(Story, CodeStoryNode):  # id:cl-kmahgx
+class CodeStory(Story, CodeStoryNode):
     scenario_class = CodeScenario
     syntax = CodeScenario.syntax
     """How this language writes its story files: the syntax its scenarios read their text through."""
@@ -324,8 +322,7 @@ class CodeStory(Story, CodeStoryNode):  # id:cl-kmahgx
 
     def read_code(self, block: StoryBlock, lead: List[str], scenarios: List[StoryBlock]) -> None:
         """This story's code from the block it was written as: each background's step bodies, the code that is no
-        background or scenario (`setup`), the block's own lines (`written`), each scenario's code from its block, and
-        the identity the story call's comment names."""
+        background or scenario (`setup`), the block's own lines (`written`), each scenario's code from its block."""
         backgrounds = block.backgrounds(scenarios)
         for background, item in zip(self.backgrounds, backgrounds):
             read_step_code(background, item.steps(scenarios))
@@ -336,7 +333,6 @@ class CodeStory(Story, CodeStoryNode):  # id:cl-kmahgx
             scenario.read_code(item, scenario_lead)
         written.key = self.code_key
         self.written = written
-        self.identity = IdentityComment(written.heading).identity or self.identity
 
     def _add_scenario(self, name: str, body: str, example_names: List[str]) -> None:
         scenario = self.scenario_class(name=name, sequential_order=len(self.scenarios) + 1)
@@ -409,7 +405,7 @@ class CodeEpic(Epic, CodeStoryNode):
         return ".".join(reversed(orders))
 
 
-class CodeStoryMap(StoryMap):  # id:cl-a8tv82
+class CodeStoryMap(StoryMap):
     """Source-tree story map. The epics and stories are the story map: this model keeps the layout of the story files
     under the tests root (load, save), and the code a render adopts from the tree already on disk. How its language
     writes each story file is the writing it holds (`writing`), beside the reader of its story files (`story_file`)."""

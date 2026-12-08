@@ -43,7 +43,7 @@ from space.kanban.story_test import (
 shared_stories = SharedStories("Open Ticket Sessions")
 
 
-@shared_stories.scenario("Open Ticket Session", "Open a new ticket")  # id:st-kq6tsc id:sc-kbl85q
+@shared_stories.scenario("Open Ticket Session", "Open a new ticket")
 def _(s):
     @s.given("checkout-flow is the active ticket")
     def _(world):
@@ -68,7 +68,7 @@ def _(s):
         expect_active(world.data_of(world.Board.load().show()), CHECKOUT_FLOW.name)
 
 
-@shared_stories.scenario("Open Ticket Session", "Open a ticket on a folder of the repository")  # id:st-kq6tsc id:sc-8qppy6
+@shared_stories.scenario("Open Ticket Session", "Open a ticket on a folder of the repository")
 def _(s):
     @s.given("the repository has the folder src/billing")
     def _(world):
@@ -88,7 +88,7 @@ def _(s):
         expect(world.opened["session"]["workpath"]).to(equal(BILLING_ROOT))
 
 
-@shared_stories.scenario("Choose Ticket Workpath And Roots", "Choose a ticket's root")  # id:st-hbu9l7 id:sc-wep1nw
+@shared_stories.scenario("Choose Ticket Workpath And Roots", "Choose a ticket's root")
 def _(s):
     @s.given("checkout-flow works on the whole repository")
     def _(world):
@@ -119,7 +119,7 @@ def _(s):
         expect(all(entry["root"].startswith(VISITS_ROOT) for entry in world.chosen["practices"].values())).to(be_true)
 
 
-@shared_stories.scenario("Choose Ticket Workpath And Roots", "Choose one practice's root and go back to its default")  # id:st-hbu9l7 id:sc-bhabmo
+@shared_stories.scenario("Choose Ticket Workpath And Roots", "Choose one practice's root and go back to its default")
 def _(s):
     @s.given("checkout-flow's Stories practice writes under its default root")
     def _(world):
@@ -147,7 +147,7 @@ def _(s):
         expect(world.chosen["is_root_chosen"]).to(be_false)
 
 
-@shared_stories.scenario("Refuse Unusable Ticket Title", "Refuse a title that gives a ticket no name")  # id:st-arv507 id:sc-c7q71l
+@shared_stories.scenario("Refuse Unusable Ticket Title", "Refuse a title that gives a ticket no name")
 def _(s):
     @s.given("the board shows checkout-flow")
     def _(world):
@@ -167,7 +167,7 @@ def _(s):
         expect((world.project.sessions / "session.json").exists()).to(be_false)
 
 
-@shared_stories.scenario("Refuse Unusable Ticket Title", "Refuse a title whose name a ticket already has")  # id:st-arv507 id:sc-1ds9ms
+@shared_stories.scenario("Refuse Unusable Ticket Title", "Refuse a title whose name a ticket already has")
 def _(s):
     @s.given("the ticket pet-visits is titled Pet visits")
     def _(world):
@@ -195,7 +195,7 @@ def _(s):
         expect_refused(world.refusal, TicketNameTakenError, "a ticket named main already exists; give 'main' another title")
 
 
-@shared_stories.scenario("Refuse Unusable Ticket Title", "Refuse a title too long for a name")  # id:st-arv507 id:sc-6b1r9n
+@shared_stories.scenario("Refuse Unusable Ticket Title", "Refuse a title too long for a name")
 def _(s):
     @s.given("the board shows checkout-flow")
     def _(world):

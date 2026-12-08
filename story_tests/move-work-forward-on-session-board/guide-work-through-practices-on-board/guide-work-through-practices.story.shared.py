@@ -44,7 +44,7 @@ shared_stories = SharedStories("Guide Work Through Practices")
 FORGE = "https://forge.abdworks.net/abd-context-driven-delivery"
 
 
-@shared_stories.scenario("Display Fidelity Progress", "Show Generate done")  # id:st-vk5yhd id:sc-u0f2cj
+@shared_stories.scenario("Display Fidelity Progress", "Show Generate done")
 def _(s):
     @s.given("pet-visits' session log has generate /work, /work/docs stories story_map markdown stories")
     def _(world):
@@ -59,7 +59,7 @@ def _(s):
         expect_actions(world.read, STORY_MAP, generate="done", validate="to_do")
 
 
-@shared_stories.scenario("Display Fidelity Progress", "Show violations held on Validate")  # id:st-vk5yhd id:sc-rvibc9
+@shared_stories.scenario("Display Fidelity Progress", "Show violations held on Validate")
 def _(s):
     @s.given("pet-visits' story_map is generated")
     def _(world):
@@ -79,7 +79,7 @@ def _(s):
 
 
 
-@shared_stories.scenario("Display Fidelity Progress", "Show Validate done after a clean validate")  # id:st-vk5yhd id:sc-ek81rv
+@shared_stories.scenario("Display Fidelity Progress", "Show Validate done after a clean validate")
 def _(s):
     @s.given("pet-visits' story_map is generated")
     def _(world):
@@ -98,7 +98,7 @@ def _(s):
         expect_actions(world.read, STORY_MAP, generate="done", validate="done")
 
 
-@shared_stories.scenario("Display Fidelity Progress", "Complete a stage's work")  # id:st-vk5yhd id:sc-9ni3q7
+@shared_stories.scenario("Display Fidelity Progress", "Complete a stage's work")
 def _(s):
     @s.given("pet-visits has every Discovery fidelity generated and validated with no violations")
     def _(world):
@@ -117,7 +117,7 @@ def _(s):
         expect_no_next(world.read)
 
 
-@shared_stories.scenario("Display Fidelity Progress", "Show each fidelity of the stage on the ticket")  # id:st-vk5yhd id:sc-h54vob
+@shared_stories.scenario("Display Fidelity Progress", "Show each fidelity of the stage on the ticket")
 def _(s):
     @s.given("billing-report has nothing recorded in its session log")
     def _(world):
@@ -133,7 +133,7 @@ def _(s):
         expect(tiles).to(equal(dict.fromkeys(DISCOVERY_FIDELITY_SLUGS, ({"generate": "to_do", "validate": "to_do"}, "not_started"))))
 
 
-@shared_stories.scenario("Choose Ticket Practices", "Turn a practice off for a ticket")  # id:st-d2ge8h id:sc-e1bcc4
+@shared_stories.scenario("Choose Ticket Practices", "Turn a practice off for a ticket")
 def _(s):
     @s.given("checkout-flow is the active ticket working on every practice")
     def _(world):
@@ -154,7 +154,7 @@ def _(s):
         expect(world.data_of(world.Ticket.load(CHECKOUT_FLOW.name))["session"]["practices"]["ddd"]["enabled"]).to(be_false)
 
 
-@shared_stories.scenario("Choose Ticket Practices", "Finish a stage on the practices left on")  # id:st-d2ge8h id:sc-s7qy6m
+@shared_stories.scenario("Choose Ticket Practices", "Finish a stage on the practices left on")
 def _(s):
     @s.given("pet-visits has generated and validated the story_map fidelity")
     def _(world):
@@ -174,7 +174,7 @@ def _(s):
         expect_placed(world.read, "Discovery", is_done=True)
 
 
-@shared_stories.scenario("Mark Ticket Done In Stage", "Mark a ticket done in its stage")  # id:st-5jv4jb id:sc-xlqx0p
+@shared_stories.scenario("Mark Ticket Done In Stage", "Mark a ticket done in its stage")
 def _(s):
     @s.given("the ticket pet-visits is In progress in Discovery with only its story map generated")
     def _(world):
@@ -193,7 +193,7 @@ def _(s):
         expect_no_next(world.moved)
 
 
-@shared_stories.scenario("Mark Ticket Done In Stage", "Mark a ticket back in progress")  # id:st-5jv4jb id:sc-apzz7m
+@shared_stories.scenario("Mark Ticket Done In Stage", "Mark a ticket back in progress")
 def _(s):
     @s.given("the ticket ready-to-move is in Discovery's Done")
     def _(world):
@@ -208,7 +208,7 @@ def _(s):
         expect_placed(world.moved, "Discovery", is_done=False)
 
 
-@shared_stories.scenario("Open Help", "Open a fidelity's help")  # id:st-i4sjlg id:sc-ihuwd4
+@shared_stories.scenario("Open Help", "Open a fidelity's help")
 def _(s):
     @s.given("billing-report's story_map tile is shown")
     def _(world):
@@ -233,7 +233,7 @@ def _(s):
         expect(world.help["href"]).to(equal(f"{FORGE}/fidelities/stories-story_map.html"))
 
 
-@shared_stories.scenario("Open Help", "Open a practice's help")  # id:st-i4sjlg id:sc-4jkbm1
+@shared_stories.scenario("Open Help", "Open a practice's help")
 def _(s):
     @s.given("billing-report's practices are shown in the details")
     def _(world):
@@ -258,7 +258,7 @@ def _(s):
         expect(world.help["href"]).to(equal(f"{FORGE}/context-tools/stories.html"))
 
 
-@shared_stories.scenario("Open Help", "Link the ddd model fidelity to its own page")  # id:st-i4sjlg id:sc-9bp2vo
+@shared_stories.scenario("Open Help", "Link the ddd model fidelity to its own page")
 def _(s):
     @s.given("the catalog has a page for the ddd model fidelity")
     def _(world):
@@ -273,7 +273,7 @@ def _(s):
         expect(world.help["href"]).to(equal(f"{FORGE}/fidelities/ddd-model.html"))
 
 
-@shared_stories.scenario("Send Next Fidelity Action", "Generate the next fidelity in its default format")  # id:st-13qy4e id:sc-1zidiw
+@shared_stories.scenario("Send Next Fidelity Action", "Generate the next fidelity in its default format")
 def _(s):
     @s.given("billing-report is the active ticket with nothing recorded and a chat is connected")
     def _(world):
@@ -295,7 +295,7 @@ def _(s):
         expect((world.before["next"]["fidelity"]["slug"], world.before["session"]["session_file"])).to(equal((STORY_MAP, f".sessions/{BILLING_REPORT.name}/session.json")))
 
 
-@shared_stories.scenario("Send Next Fidelity Action", "Open the report while violations hold the ticket")  # id:st-13qy4e id:sc-wtqluv
+@shared_stories.scenario("Send Next Fidelity Action", "Open the report while violations hold the ticket")
 def _(s):
     @s.given("checkout-flow's story map has a verb-noun-format violation on .context/story-map.md line 6")
     def _(world):
@@ -321,7 +321,7 @@ def _(s):
         expect(world.report["path"]).to(equal(f".sessions/{CHECKOUT_FLOW.name}/validation-reports/{STORY_MAP_REPORT}.md"))
 
 
-@shared_stories.scenario("Send Next Fidelity Action", "Go back to an earlier stage's fidelity still to validate")  # id:st-13qy4e id:sc-k914tb
+@shared_stories.scenario("Send Next Fidelity Action", "Go back to an earlier stage's fidelity still to validate")
 def _(s):
     @s.given("pet-visits' story map is generated")
     def _(world):
@@ -340,7 +340,7 @@ def _(s):
         expect((next_in(world.read)["next_action"], world.read["next"]["fidelity"]["slug"])).to(equal(("validate", STORY_MAP)))
 
 
-@shared_stories.scenario("Send Next Fidelity Action", "Name nothing to run on a ticket done in its stage")  # id:st-13qy4e id:sc-3xsta3
+@shared_stories.scenario("Send Next Fidelity Action", "Name nothing to run on a ticket done in its stage")
 def _(s):
     @s.given("every Discovery fidelity of pet-visits is validated with no violations")
     def _(world):

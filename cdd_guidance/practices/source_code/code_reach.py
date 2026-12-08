@@ -160,7 +160,7 @@ class CodeReach:
         and only when the project names instruction files."""
         if self._instructed is None:
             files = {path for pattern in self._ways.instruction_files for path in self._root.glob(pattern) if path.is_file()}
-            texts = [path.read_text(encoding="utf-8", errors="replace") for path in files]
+            texts = [text for path in files if (text := _text_still_there(path)) is not None]
             self._instructed = {
                 ((match.group(1) or match.group(3)).lower(), match.group(2) or match.group(4))
                 for text in texts for match in _INSTRUCTED_CALL.finditer(text)
@@ -269,7 +269,7 @@ class CodeReach:
         if self._registered is None:
             calls = [re.compile(rf"(?<![\w.]){re.escape(registry)}\(([^()]*)\)") for registry in self._ways.registries]
             files = scanned_files(self._root, _CODE_SUFFIXES) if calls else []
-            texts = [path.read_text(encoding="utf-8", errors="replace") for path in files]
+            texts = [text for path in files if (text := _text_still_there(path)) is not None]
             self._registered = {name for text in texts for call in calls for listed in call.findall(text) for name in _NAME.findall(listed)}
         return self._registered
 
@@ -279,5 +279,14 @@ class CodeReach:
     def _lines_of(self, file: str) -> list[str]:
         if file not in self._texts:
             path = self._root / file
-            self._texts[file] = path.read_text(encoding="utf-8", errors="replace").splitlines() if file and path.is_file() else []
+            self._texts[file] = (_text_still_there(path) or "").splitlines() if file and path.is_file() else []
         return self._texts[file]
+
+
+def _text_still_there(path: Path) -> str | None:
+    """The text of a listed file, or None when another hand deleted it after it was listed, so the read goes on with
+    the files that are still there."""
+    try:
+        return path.read_text(encoding="utf-8", errors="replace")
+    except FileNotFoundError:
+        return None

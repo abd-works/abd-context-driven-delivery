@@ -584,10 +584,10 @@ with description("a DrawIO Story Map") as self:
                 )
 
 
-_LINKED_MAP = """# (E) Onboard A Customer <!-- id:ep-aorhxf -->
-## (E) Get Sim <!-- id:ep-ttgmmj -->
-### (S) Customer --> Select Sim <!-- id:st-t5egxg -->
-### (S) Customer --> Activate Sim <!-- id:st-a6qxqt -->
+_LINKED_MAP = """# (E) Onboard A Customer
+## (E) Get Sim
+### (S) Customer --> Select Sim
+### (S) Customer --> Activate Sim
 """
 
 # The same map as a person writes it before any identity is given, read from its text alone.
@@ -656,7 +656,7 @@ def _code_links_by_label(text: str) -> dict:
 with description("a DrawIO Story Map drawn from the knowledge graph in a workspace") as self:
     with context("beside a story-map.md and one story's own markdown file"):
         with before.all:
-            self.text = _GraphDrawn({"story_tests/onboard-a-customer/get-sim/select_sim_story.test.md": "## Story: Select Sim <!-- id:st-t5egxg -->\n"}).text
+            self.text = _GraphDrawn({"story_tests/onboard-a-customer/get-sim/select_sim_story.test.md": "## Story: Select Sim\n"}).text
             self.links = _links_by_label(self.text)
 
         with it("should link an epic cell to its story-map.md entry"):
@@ -693,7 +693,7 @@ with description("a DrawIO Story Map drawn from the knowledge graph in a workspa
         with before.all:
             self.links = _links_by_label(_GraphDrawn({
                 "story_tests/onboard-a-customer/get-sim/select_sim_story.test.py": _story_test("Select Sim", "st-t5egxg"),
-                "story_tests/onboard-a-customer/get-sim/activate_sim_story.test.md": "## Story: Activate Sim <!-- id:st-a6qxqt -->\n",
+                "story_tests/onboard-a-customer/get-sim/activate_sim_story.test.md": "## Story: Activate Sim\n",
                 "story_tests/onboard-a-customer/get-sim/activate_sim_story.test.py": _story_test("Activate Sim", "st-a6qxqt"),
             }).text)
 

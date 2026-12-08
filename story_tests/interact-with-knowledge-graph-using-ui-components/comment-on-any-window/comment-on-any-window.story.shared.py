@@ -1,6 +1,6 @@
 """Comment On Any Window: the shared scenarios the Python tiers replay.
 
-Scenarios: story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md.
+Scenarios: story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md.
 Realizations: .context/review-work-in-board-files-scenario-realization.md, written for the board's files
 panel when these scenarios lived there; the session operations they name are the ones the Files app calls.
 Map: .context/story-map.md, (E) Review Generated Work In File Viewer. Moved here from
@@ -73,7 +73,7 @@ def chat_turn_writes(world, text: str) -> None:
     world.project.seed_file(ORDER_FILE, text)
 
 
-@shared_stories.scenario("Add Comment To Node Or Edge In Any Window", "Mark a comment beside the selection's first line")  # id:st-fpcp4a id:sc-aypwm2
+@shared_stories.scenario("Add Comment To Node Or Edge In Any Window", "Mark a comment beside the selection's first line")
 def _(s):
     @s.given("the viewer shows order.py of checkout-flow")
     def _(world):
@@ -98,7 +98,7 @@ def _(s):
         expect((held["range"]["start_line"], held["range"]["end_line"], held["range"]["content"], held["text"])).to(equal((12, 14, EMPTY_CART_COMMENT.selected_text, EMPTY_CART_COMMENT.text)))
 
 
-@shared_stories.scenario("Edit And Delete Comment On Node Or Edge", "Open a file comment from its marker")  # id:st-filwwe id:sc-a670is
+@shared_stories.scenario("Edit And Delete Comment On Node Or Edge", "Open a file comment from its marker")
 def _(s):
     @s.given("checkout-flow's file comments hold order.py:L12-L14, an empty cart should say which cart and why")
     def _(world):
@@ -114,7 +114,7 @@ def _(s):
         expect([(held["range"]["start_line"], held["range"]["end_line"], held["text"]) for held in world.opened]).to(equal([(12, 14, EMPTY_CART_COMMENT.text)]))
 
 
-@shared_stories.scenario("Edit And Delete Comment On Node Or Edge", "Edit a file comment")  # id:st-filwwe id:sc-70lm3t
+@shared_stories.scenario("Edit And Delete Comment On Node Or Edge", "Edit a file comment")
 def _(s):
     @s.given("checkout-flow's file comments hold order.py:L12-L14, an empty cart should say which cart and why, not sent")
     def _(world):
@@ -131,7 +131,7 @@ def _(s):
         expect([(comment["anchor"], comment["text"], comment["state"]) for comment in held]).to(equal([(EMPTY_CART_COMMENT.anchor, EDITED_COMMENT, "not_sent")]))
 
 
-@shared_stories.scenario("Edit And Delete Comment On Node Or Edge", "Delete a file comment")  # id:st-filwwe id:sc-snaaj7
+@shared_stories.scenario("Edit And Delete Comment On Node Or Edge", "Delete a file comment")
 def _(s):
     @s.given("checkout-flow's file comments hold order.py:L12-L14, not sent")
     def _(world):
@@ -147,7 +147,7 @@ def _(s):
         expect(states_on_order(world)).to(equal({}))
 
 
-@shared_stories.scenario("Add Comment To Node Or Edge In Any Window", "Keep file comments when the page reloads")  # id:st-fpcp4a id:sc-edbzm9
+@shared_stories.scenario("Add Comment To Node Or Edge In Any Window", "Keep file comments when the page reloads")
 def _(s):
     @s.given("checkout-flow's file comments hold order.py:L12-L14")
     def _(world):
@@ -167,7 +167,7 @@ def _(s):
 # --- Send File Comments To Chat -----------------------------------------------------------------------------------
 
 
-@shared_stories.scenario("Send Comments To Chat As Draft", "Add a comment to the chat's queue")  # id:st-f36j3p id:sc-90azje
+@shared_stories.scenario("Send Comments To Chat As Draft", "Add a comment to the chat's queue")
 def _(s):
     @s.given("ticket checkout-flow is assigned the chat checkout-chat, which has checked in")
     def _(world):
@@ -191,7 +191,7 @@ def _(s):
         expect(states_on_order(world)).to(equal({EMPTY_CART_COMMENT.anchor: "sent"}))
 
 
-@shared_stories.scenario("Send Comments To Chat As Draft", "Send every open comment at once")  # id:st-f36j3p id:sc-ztkakv
+@shared_stories.scenario("Send Comments To Chat As Draft", "Send every open comment at once")
 def _(s):
     @s.given("ticket checkout-flow is assigned the chat checkout-chat, which has checked in")
     def _(world):
@@ -226,7 +226,7 @@ def _(s):
         expect([fill for fill in queued_fills(world) if LINE_40_COMMENT.text in fill]).to(equal([queued_fills(world)[0]]))
 
 
-@shared_stories.scenario("Send Comments To Chat As Draft", "Keep the comment unsent when the chat is not connected")  # id:st-f36j3p id:sc-jcqvch
+@shared_stories.scenario("Send Comments To Chat As Draft", "Keep the comment unsent when the chat is not connected")
 def _(s):
     @s.given("ticket checkout-flow is assigned the chat checkout-chat")
     def _(world):
@@ -258,7 +258,7 @@ def _(s):
 # --- Mark File Comment Processed ----------------------------------------------------------------------------------
 
 
-@shared_stories.scenario("Mark Comment Processed", "Mark a comment processed once the chat has worked on it")  # id:st-wrldrn id:sc-cusfz2
+@shared_stories.scenario("Mark Comment Processed", "Mark a comment processed once the chat has worked on it")
 def _(s):
     @s.given("checkout-flow's file comment order.py:L12-L14 is sent, as a message to checkout-chat")
     def _(world):
@@ -278,7 +278,7 @@ def _(s):
         expect(states_on_order(world)).to(equal({EMPTY_CART_COMMENT.anchor: "processed"}))
 
 
-@shared_stories.scenario("Mark Comment Processed", "Keep a comment sent while the chat still works on it")  # id:st-wrldrn id:sc-b6866b
+@shared_stories.scenario("Mark Comment Processed", "Keep a comment sent while the chat still works on it")
 def _(s):
     @s.given("checkout-flow's file comment order.py:L12-L14 is sent, as a message to checkout-chat")
     def _(world):
@@ -300,7 +300,7 @@ def _(s):
 # --- Show Changed File In Viewer ----------------------------------------------------------------------------------
 
 
-@shared_stories.scenario("Show Changed File After Comment", "Show the agent's change to the open file")  # id:st-atlvbw id:sc-axfaq3
+@shared_stories.scenario("Show Changed File After Comment", "Show the agent's change to the open file")
 def _(s):
     @s.given("the viewer shows order.py of checkout-flow, read-only")
     def _(world):
@@ -326,7 +326,7 @@ def _(s):
 
 # --- Show AI Changes As Diff --------------------------------------------------------------------------------------
 
-@shared_stories.scenario("Show AI Changes As Diff", "Mark the line the chat changed, with the line it replaced")  # id:st-rcbyo1 id:sc-xh0618
+@shared_stories.scenario("Show AI Changes As Diff", "Mark the line the chat changed, with the line it replaced")
 def _(s):
     @s.given("checkout-flow's file comment order.py:L12-L14 was sent while line 14 read raise EmptyCartError(cart.id)")
     def _(world):
@@ -349,7 +349,7 @@ def _(s):
         expect(changes_on_order(world)[0][3]).to(equal([PLACE_LINES[2]]))
 
 
-@shared_stories.scenario("Show AI Changes As Diff", "Mark the lines the chat added")  # id:st-rcbyo1 id:sc-vhe43i
+@shared_stories.scenario("Show AI Changes As Diff", "Mark the lines the chat added")
 def _(s):
     @s.given("checkout-flow's file comment order.py:L12-L14 was sent")
     def _(world):
@@ -372,7 +372,7 @@ def _(s):
         expect([change for change in changes_on_order(world) if change[1] < 15]).to(equal([]))
 
 
-@shared_stories.scenario("Show AI Changes As Diff", "Mark nothing when the chat left the file as it was")  # id:st-rcbyo1 id:sc-qlsqxj
+@shared_stories.scenario("Show AI Changes As Diff", "Mark nothing when the chat left the file as it was")
 def _(s):
     @s.given("checkout-flow's file comment order.py:L12-L14 was sent")
     def _(world):
@@ -392,7 +392,7 @@ def _(s):
         expect(changes_on_order(world)).to(equal([]))
 
 
-@shared_stories.scenario("Show AI Changes As Diff", "Stop marking the changes once the processed comment is cleared")  # id:st-rcbyo1 id:sc-kvbeda
+@shared_stories.scenario("Show AI Changes As Diff", "Stop marking the changes once the processed comment is cleared")
 def _(s):
     @s.given("the viewer marks line 14 of order.py as changed by the chat for the processed comment order.py:L12-L14")
     def _(world):
@@ -416,7 +416,7 @@ def _(s):
 # --- Clear Processed File Comments --------------------------------------------------------------------------------
 
 
-@shared_stories.scenario("Clear Processed Comments", "Clear the processed comments, keeping the rest")  # id:st-y2fzxj id:sc-ah1pga
+@shared_stories.scenario("Clear Processed Comments", "Clear the processed comments, keeping the rest")
 def _(s):
     @s.given("checkout-flow's file comments hold order.py:L12-L14 processed, order.py:L30-L31 sent, and order.py:L40-L41 not sent")
     def _(world):

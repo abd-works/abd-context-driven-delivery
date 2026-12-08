@@ -18,7 +18,7 @@
 
 Callers type `Drawio.create_diagram`, `Drawio.scan`, `Drawio.render`, and the format's `DrawIOCleanEngineeringModel.load` / `parse` / `render` and the `sync` every class model inherits. They do not set cell HTML, anchors, or private layout fields. `keep_positioning` on the `DrawIOCleanEngineeringModel` that `Drawio` holds as its `channel` is the only layout policy they pass.
 
-## DrawioVertex <!-- id:cl-w5gp2x -->
+## DrawioVertex
 
 A placed node written as one Draw.io vertex cell: its HTML label, its style, and its box.
 
@@ -30,7 +30,7 @@ A placed node written as one Draw.io vertex cell: its HTML label, its style, and
 	-> style
 	-> DiagramNode.geometry
 
-## DrawIOModule : DiagramModule, DrawioVertex <!-- id:cl-i3db4b -->
+## DrawIOModule : DiagramModule, DrawioVertex
 
 The rounded modules-view cell.
 
@@ -49,7 +49,7 @@ The rounded modules-view cell.
 + class_type: type[DrawIOClass]
 	-> DrawIOClass.translate_from
 
-## DrawIOClass : DiagramClass, DrawioVertex <!-- id:cl-lp6zw6 -->
+## DrawIOClass : DiagramClass, DrawioVertex
 
 The Draw.io UML class cell.
 
@@ -66,7 +66,7 @@ The Draw.io UML class cell.
 	// parse reads the marks back into stereotypes, and each inheritance arrow into a base
 + style(): str
 
-## DrawIOImportedClass : ImportedClass, DrawIOClass <!-- id:cl-dlejax -->
+## DrawIOImportedClass : ImportedClass, DrawIOClass
 
 The dashed card for a class owned by another module. It extends the class model's shared *ImportedClass* and *DrawIOClass*.
 
@@ -78,7 +78,7 @@ The dashed card for a class owned by another module. It extends the class model'
 + style(): str
 	// always the dashed imported style, never the solid local class style
 
-## DrawIOCleanEngineeringModel : DiagramCleanEngineeringModel <!-- id:cl-hnizl0 -->
+## DrawIOCleanEngineeringModel : DiagramCleanEngineeringModel
 
 The `drawio` format. A modules view when the model has modules and no class members to show; otherwise a class view, on one page, or one page per module when the model has more than forty classes in two or more modules.
 
@@ -106,7 +106,7 @@ The `drawio` format. A modules view when the model has modules and no class memb
 	// a Draw.io cell for a container module the containment forest made
 + imported_class(source: OoadClass, from_module: str = ""): DrawIOImportedClass
 
-## Drawio <!-- id:cl-kwxxat -->
+## Drawio
 
 The toolset a caller types. Create writes a path. Scan judges layout. Repair fixes the layout generator, not one diagram by hand.
 
@@ -139,7 +139,7 @@ The toolset a caller types. Create writes a path. Scan judges layout. Repair fix
 	-> scan
 + verify_regression(examples_root: str = ""): str
 
-## ClassDiagramWriter : ClassView <!-- id:cl-kdlsat -->
+## ClassDiagramWriter : ClassView
 
 Writes one class-view diagram as Draw.io pages: one page, or one page per module, each drawn by its `page_type`.
 
@@ -148,7 +148,7 @@ Writes one class-view diagram as Draw.io pages: one page, or one page per module
 + page_type: type[ClassDiagramPageWriter]
 	// what draws one page; a writer that lays its pages out its own way names its own
 
-## ClassDiagramPageWriter : ClassViewPage <!-- id:cl-if21wb -->
+## ClassDiagramPageWriter : ClassViewPage
 
 One Draw.io page of a class diagram: its cards placed (keeping those a person placed), then the cells drawn round groups
 of them, then the cards, then the arrows routed around the cards.
@@ -158,7 +158,7 @@ of them, then the cards, then the arrows routed around the cards.
 + enclose(root_el: Element, cards: dict[str, DrawIOClass]): None
 	// a cell round each group of the placed cards, behind them; none by default
 
-## DrawioScanner <!-- id:cl-va6fv0 -->
+## DrawioScanner
 
 Layout audit for an existing mxfile. It reads cells; it does not render them. Each subclass names one `RULE` and checks it in `scan_page`: `base-above-derived`, `class-title-no-markdown-bold`, `distinct-anchor-points`, `edges-approach-perpendicular`, `edges-do-not-cross-classes`, `edges-do-not-cross-other-edges`, `edges-do-not-overlap-edges`, `leaf-nodes-not-in-horizontal-row`, `prefer-short-routes`, and `stereotype-above-class-name`. `prefer-short-routes` holds only the two classes of one module (the `module=` their styles name) to its gap: an arrow between two modules is as long as the modules' places make it.
 
@@ -185,7 +185,7 @@ Layout audit for an existing mxfile. It reads cells; it does not render them. Ea
 + collect_drawio_files(root: Path): list[Path]
 + is_skipped_path(path: Path): bool
 
-## ClassDiagramPage <!-- id:cl-kuunwx -->
+## ClassDiagramPage
 
 One page of a class diagram (`drawio/page/drawio_page.py`, a package the class model and the scanners both read, so the scanners depend on it one way), over the framework's draw.io page (*DrawioPage*, harness/drawio, which reads every practice's drawings): the class boxes on it, and the edges between them with their kinds, anchors, and routes, which are the class diagram's own. *DrawIOCleanEngineeringModel* parses a diagram and keeps the positions (`page.positions()`) and routes of the one it replaces through it, and every scanner checks one.
 

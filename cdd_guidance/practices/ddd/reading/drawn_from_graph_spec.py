@@ -1,8 +1,8 @@
 """A domain model drawing read back from the knowledge graph: a drawio or whiteboard drawn beside a domain model or the
 bounded-context map is a map the graph's DDD reading keeps, read once and again only once written since, so a render of
 it back to markdown or code takes that map and never parses the drawing, not even as markdown in a render's worker
-process. Each class card it draws carries the place of the building block that carries the identity it was drawn with,
-whatever the drawing names it."""
+process. Each class card it draws carries the place of the building block at the card's path in the document beside it;
+a card renamed on the drawing alone stands at a path the document does not hold, and carries none."""
 
 from pathlib import Path
 
@@ -21,23 +21,28 @@ _DRAWING = "src/.context/domain-model.drawio"
 _MODEL = (
     "# Domain Model — Shop\n"
     "\n"
-    "## Sales | custom <!-- id:bo-sa1e50 -->\n"
+    "## Sales | custom\n"
     "\n"
-    "### Cart <!-- id:ag-ca7t00 -->\n"
+    "### Cart\n"
     "\n"
-    "#### Cart <<Aggregate Root>> <<Entity>> <!-- id:cl-c4rt01 -->\n"
+    "#### Cart <<Aggregate Root>> <<Entity>>\n"
     "\n"
     "------\n"
     "+ total: int\n"
     "----\n"
     "+ add(item: str): Cart\n"
 )
-_INVOICE = "\n### Invoice <!-- id:ag-1nv0ce -->\n\n#### Invoice <<Aggregate Root>> <<Entity>> <!-- id:cl-1nv0ce -->\n\n------\n+ amount: int\n"
+_INVOICE = "\n### Invoice\n\n#### Invoice <<Aggregate Root>> <<Entity>>\n\n------\n+ amount: int\n"
 
 
 def _drawing_of(document: str) -> str:
+    """The aggregate view drawn from document."""
+    return DrawIOBoundedContextMap().render(MarkdownBoundedContextMap().parse(document))
+
+
+def _renamed_drawing_of(document: str) -> str:
     """The aggregate view drawn from document, with the class Cart renamed Basket on the drawing alone."""
-    return DrawIOBoundedContextMap().render(MarkdownBoundedContextMap().parse(document.replace("#### Cart <<", "#### Basket <<")))
+    return _drawing_of(document.replace("#### Cart <<", "#### Basket <<"))
 
 
 def _cards(drawn) -> list:
@@ -63,9 +68,9 @@ with description("a domain model drawing the knowledge graph read") as self:
             expect(self.formats.draws_from_graph(Format("markdown"), [self.drawing])).to(equal(True))
 
         with it("should draw the class cards the drawing draws"):
-            expect([oclass.name for oclass in _cards(self.drawn)]).to(equal(["Basket"]))
+            expect([oclass.name for oclass in _cards(self.drawn)]).to(equal(["Cart"]))
 
-        with it("should place each card at the heading of the building block carrying its identity, whatever the drawing names it"):
+        with it("should place each card at the heading of the building block at its path in the document"):
             expect(_cards(self.drawn)[0].node_place.anchor).to(equal("cart-aggregate-root-entity"))
 
         with context("handed to a render's worker process"):
@@ -75,6 +80,12 @@ with description("a domain model drawing the knowledge graph read") as self:
 
             with it("should give each card the place the graph gave it, read from the drawing the order carries"):
                 expect(_places(self.handed)).to(equal(_places(self.drawn)))
+
+    with context("whose card a person renamed on the drawing alone"):
+        with it("should place the card nowhere, since the document holds no class at its path"):
+            fixture = RuleFixture(Ddd, {_DOCUMENT: _MODEL, _DRAWING: _renamed_drawing_of(_MODEL)})
+            drawn = self.formats.drawn_in(fixture.practice.reading.graph, [fixture.root / _DRAWING])
+            expect(_places(drawn)).to(equal({"Basket": None}))
 
     with context("changed since the graph's reading read it in this process"):
         with before.all:

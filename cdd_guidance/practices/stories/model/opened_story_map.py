@@ -11,7 +11,6 @@ from typing import TYPE_CHECKING, Callable
 from harness.annotations.name import Name
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.node_lines import NodeLines
-from harness.graph.node_filter import Filter
 from harness.guidance.practice_formats import Rendered, RenderRequest
 from harness.markdown.format import Format
 
@@ -19,7 +18,8 @@ from cdd_guidance.practices.stories.model.node_changes import FilesWritten, Node
 from cdd_guidance.practices.stories.model.links_followed import LinksFollowed
 from cdd_guidance.practices.stories.model.merged_line_edits import MergedLineEdits
 from cdd_guidance.practices.stories.model.moved_in_graph import MovedInGraph
-from cdd_guidance.practices.stories.model.story_map_files import CONTEXT_FOLDER, STORY_TESTS_FOLDER, THIN_SLICING_FILES, StoryMapFiles, is_story_map_file
+from cdd_guidance.practices.stories.model.node_line_edits import NodeLineEdits
+from cdd_guidance.practices.stories.model.story_map_files import CONTEXT_FOLDER, STORY_FILE_SUFFIXES, STORY_TESTS_FOLDER, THIN_SLICING_FILES, StoryMapFiles, is_story_map_file
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -37,10 +37,6 @@ if TYPE_CHECKING:
 _EPIC_OR_STORY_HEADING = re.compile(r"^#{1,6}\s+(?:\((?:E|S)\)|(?:sub-)?epic:|story:)", re.IGNORECASE | re.MULTILINE)
 # The kinds of node (``semantic_type``) such a heading writes.
 _HEADED_KINDS = ("Epic", "Story")
-
-# The kind of node (``semantic_type``) each type the graph records an epic or a story as is: a sub-epic is an epic nested
-# in another, whichever file reads it nested.
-_KINDS_BY_RECORDED_TYPE = {"Epic": "Epic", "SubEpic": "Epic", "Story": "Story"}
 
 
 class StoryMapEditRefused(Exception):
@@ -97,6 +93,9 @@ class OpenedStoryMap:
         from cdd_guidance.practices.stories.model.story_map import StoryMap
 
         self._path = Path(path).resolve()
+        # Where the knowledge graph last read the file: a save that moves the file, as a rename of its sub-epic does,
+        # finds the lines of its nodes where the graph read them.
+        self._read_from = self._path
         self._session = session
         # The session's own Stories practice, the one its graph holds, reads and writes the file.
         self._stories = session.graph.practices.of(StoryMap.practice_class)
@@ -151,6 +150,13 @@ class OpenedStoryMap:
         return Format(self._stories.formats.reading(self._path))
 
     @property
+    def drawings_beside(self) -> list[Path]:
+        """The draw.io drawing beside the file, when one is on disk: the format that keeps where a person placed each
+        cell, by the cell's id, the path of the part it draws."""
+        drawing = self._path.with_suffix(".drawio")
+        return [drawing] if drawing != self._path and drawing.is_file() else []
+
+    @property
     def keeps_increments(self) -> bool:
         """Whether the file keeps increments, in the thin slice beside it, as a markdown story map does."""
         return is_story_map_file(self._path) and self.own_format == Format("markdown")
@@ -162,17 +168,6 @@ class OpenedStoryMap:
         if self._story_files.reader_of(self._path) is None:
             return ""
         return f"{self.file} is a story test, which is read and not edited: edit the scenarios file it writes"
-
-    @property
-    def _identities_held(self) -> dict[tuple, str]:
-        """The identity each epic and story carries, by its kind and name, as the session's graph holds them now, made
-        current or not."""
-        found: dict[tuple, set[str]] = {}
-        for recorded, kind in _KINDS_BY_RECORDED_TYPE.items():
-            for node in self._stories.reading.in_graph.nodes(recorded):
-                if node.identity:
-                    found.setdefault((kind, node.name), set()).add(node.identity)
-        return {key: identities.pop() for key, identities in found.items() if len(identities) == 1}
 
     def save(self) -> StoryMap:
         """Save the edit made on the map last shown through the knowledge graph, then answer the map as the graph now
@@ -200,7 +195,7 @@ class OpenedStoryMap:
             try:
                 self._move_folders(changes, written)
                 for opened, story_map in edited:
-                    opened._path = written.moved_to(opened._path)
+                    opened._read_from, opened._path = opened._path, written.moved_to(opened._path)
                     opened._written(story_map, changes, written)
                 self._read_saved(written, changes, holding)
             except StoryMapEditRefused:
@@ -249,6 +244,24 @@ class OpenedStoryMap:
         old = nodes[0].name
         delivered = any(part in increment.stories for increment in self._story_map.increments)
         return self._save_on_own_lines(part, nodes, lambda lines, node: lines.renamed(node.name, part.name), lambda in_graph: in_graph.renamed({part.read_path: part.name}), self._slice_renamed(old, part.name) if delivered else None)
+
+    def save_actor_changed(self, story: StoryNode) -> StoryMap:
+        """Save the actor change of story, made on the map last shown, by writing its heading on the story map pointing
+        from its first actor (*OutlineNodeLines* ``actor_changed``), every other line left as it was, and having the
+        knowledge graph read the map again; answer the map as it then holds it. Saved as any other edit (``save``) when
+        the story is not written on its own lines of an outline story map."""
+        # The markdown story map's module imports this one.
+        from cdd_guidance.practices.stories.model.markdown.outline_node_lines import OutlineNodeLines
+
+        root = Path(self._stories.reading.in_graph.source_root)
+        nodes = [node for node in self._nodes_written_on_own_lines(story) if is_story_map_file(root / node.source.file)]
+        if not nodes:
+            return self.save()
+        with self._edits:
+            self._refuse_when_changed_since_shown()
+            wrote = [OutlineNodeLines(node, self._session.graph.file_texts).actor_changed(" ".join(story.actors[:1])) for node in nodes]
+            self._session.session_graph.read_again(sorted({(root / node.source.file).resolve() for node in nodes}))
+        return self.shown() if all(wrote) else self.save()
 
     def _slice_renamed(self, old: str, new: str) -> tuple[Path, Callable[[], bool]] | None:
         """The thin slice beside the file, and the write of it with each bullet naming the story called old naming new
@@ -507,6 +520,8 @@ class OpenedStoryMap:
         # The story map's module imports this one.
         from cdd_guidance.practices.stories.model.story_map import Epic, Story
 
+        if isinstance(parent, Story) and parent.scenarios == [added] and is_story_map_file(self._path):
+            return self._save_first_scenarios_file(parent)
         if not isinstance(added, (Epic, Story)):
             return self.save()
         added.read_path = self._path_under(parent.read_path, added)
@@ -603,6 +618,41 @@ class OpenedStoryMap:
             return self.save()
         return self._save_on_own_lines(added, nodes, put, change)
 
+    def _save_first_scenarios_file(self, story: StoryNode) -> StoryMap:
+        """Save the first scenario of story, a story of this map with no scenarios file, by writing its scenarios file in
+        the story's own folder under story_tests (``{epic}/{sub-epic}/{story}/{story_snake}_story.test.md``), the story
+        map left as it was, and having the knowledge graph read that one file. Saved as any other edit (``save``) when a
+        file is already there, since it holds what the graph did not read as this story's."""
+        # The markdown story map's module imports this one.
+        from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStory
+
+        file = self._session.paths.path_named(self.story_file_of(story.name, story.parent))
+        if file.exists():
+            return self.save()
+        with self._edits:
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text(MarkdownStory.copy_of(story).scenarios_text(), encoding="utf-8")
+            try:
+                self._session.session_graph.read_again([file])
+            except Exception:
+                file.unlink()
+                raise
+        return self.shown()
+
+    def story_file_of(self, name: str, parent: StoryNode) -> str:
+        """The scenarios file a story called name under parent has, as a path from the project: its own folder under
+        story_tests (``{epic}/{sub-epic}/{story}/{story_snake}_story.test.md``). Opened on a scenarios file, the
+        story_tests folder is the one that file sits in."""
+        story_tests = next((folder for folder in self._path.parents if folder.name == STORY_TESTS_FOLDER), self._story_tests_place)
+        return self._session.paths.from_project(story_tests / parent.read_path / Name(name).kebab / f"{Name(name).snake}{STORY_FILE_SUFFIXES[0]}")
+
+    @property
+    def _story_tests_place(self) -> Path:
+        """The folder this map's story files sit in (``_story_tests_folder``), or where it goes when there is none yet:
+        beside the .context that keeps the map, else beside the map."""
+        folder = self._path.parent
+        return self._story_tests_folder or (folder.parent if folder.name == CONTEXT_FOLDER else folder) / STORY_TESTS_FOLDER
+
     def _is_scenario_here(self, part: StoryNode) -> bool:
         """Whether part is a scenario and this file a scenarios document, not a story map, which writes no scenario."""
         # The story map's module imports this one.
@@ -626,19 +676,24 @@ class OpenedStoryMap:
             taken = self._as_read(self._story_map)
             if taken.slicing is None:
                 return self.save()
-            changes = NodeChanges(self._parts_shown, self._story_map)
-            changes.made_on_increments(self._story_map)
-            path = taken.slicing.path
-            written = FilesWritten()
-            try:
-                written.save(path, Format("markdown"), Rendered(Format("markdown"), self._slice_merged(path, taken.slicing.text(taken.increments))), as_read=True)
-                self._drawn(taken, changes, written)
-                self._session.session_graph.read_again(written.paths)
-                self._refuse_unless_read_back()
-            except StoryMapEditRefused:
-                written.put_back()
-                raise
+            self._write_slice(taken)
             return self._story_map
+
+    def _write_slice(self, taken: StoryMap) -> None:
+        """Write the thin slice of taken, merged into it as it is now, draw the drawings beside the file again, and have
+        the knowledge graph read them; put back what was written when the map read then does not hold the map edited."""
+        changes = NodeChanges(self._parts_shown, self._story_map)
+        changes.made_on_increments(self._story_map)
+        path = taken.slicing.path
+        written = FilesWritten()
+        try:
+            written.save(path, Format("markdown"), Rendered(Format("markdown"), self._slice_merged(path, taken.slicing.text(taken.increments))), as_read=True)
+            self._drawn(taken, changes, written)
+            self._session.session_graph.read_again(written.paths)
+            self._refuse_unless_read_back()
+        except StoryMapEditRefused:
+            written.put_back()
+            raise
 
     def save_delivered(self, story: StoryNode, increment: Increment) -> StoryMap:
         """Save story delivered by increment and by no other increment, made on the map last shown, by writing only the
@@ -826,6 +881,7 @@ class OpenedStoryMap:
                 shown = GraphStoryMap(self._stories.reading.story_tree, [self._path], self._session.checkout.root).story_map()
             shown.opened = self
             self._story_map = shown
+            self._read_from = self._path
             self._shown_text = self._text_now()
             self._shown_slice = self._slice_now()
             self._headed_shown = _headed_parts(shown)
@@ -844,15 +900,13 @@ class OpenedStoryMap:
 
     @property
     def in_scope(self) -> set[str]:
-        """The paths of the part of the map the session's ticket covers: each story it links and each epic above
-        one, as the graph *Filter* keeps them on the session's knowledge graph as the map was shown, which is not made
-        current again for it. Empty when the ticket links no story."""
-        linked = self._session_story_identities
-        if not linked:
-            return set()
-        wanted = Filter(self._session.graph, {"practice": self._stories.key, "types": list(_KINDS_BY_RECORDED_TYPE), "identities": linked})
-        kept = [found.node for found in wanted.collect([self._stories.reading.in_graph.root]) if found.node is not None]
-        return {node.path for story in kept if story.type == "Story" for node in self._with_epics_above(story) if node.path}
+        """The paths of the part of the map the session's ticket covers: each story it links by path and each epic
+        above one, as the session's knowledge graph holds them as the map was shown, which is not made current again
+        for it. Empty when the ticket links no story; a link to a path no story stands at covers nothing."""
+        linked = self._session.story_paths
+        held = self._stories.reading.in_graph
+        stories = [node for path in linked for node in held.nodes_at_path(path) if node.type == "Story"]
+        return {node.path for story in stories for node in self._with_epics_above(story) if node.path}
 
     def _with_epics_above(self, story: Node) -> list[Node]:
         """story and each node above it, up to its practice's root."""
@@ -860,15 +914,6 @@ class OpenedStoryMap:
         while found[-1].parent is not None:
             found.append(found[-1].parent)
         return found
-
-    @property
-    def _session_story_identities(self) -> list[str]:
-        """The identities of the stories the session's ticket links. A `Story:` heading of its idea file that carries no
-        identity yet is linked first to the story of that name the session's knowledge graph holds, so from then on the
-        ticket covers that story whatever it is renamed to."""
-        idea = self._session.idea_file
-        idea.link_stories({name: identity for (kind, name), identity in self._identities_held.items() if kind == "Story"})
-        return idea.story_identities
 
     @property
     def _story_files(self) -> ProjectStoryFiles:
@@ -891,7 +936,7 @@ class OpenedStoryMap:
         read = self._stories.reading.maps_as_read.of(self._path, self._session.checkout.root)
         before = self._rendered(self.own_format, read).content
         taken = StoryMapAsRead(read).take(edited)
-        written.save(self._path, self.own_format, Rendered(self.own_format, self._own_text(before, self._rendered(self.own_format, taken).content)), as_read=bool(changes))
+        written.save(self._path, self.own_format, Rendered(self.own_format, self._own_text(before, self._rendered(self.own_format, taken).content, changes)), as_read=bool(changes))
         if taken.slicing is not None:
             sliced = taken.slicing.text(taken.increments)
             if sliced != taken.slicing.text_as_read and (taken.increments or taken.slicing.path.is_file()):
@@ -919,13 +964,17 @@ class OpenedStoryMap:
             if isinstance(rendered.content, str) and rendered.content:
                 written.save(path, format, rendered)
 
-    def _own_text(self, before: str, own: str) -> str:
+    def _own_text(self, before: str, own: str, changes: NodeChanges) -> str:
         """The file's text once the edit is written: own, the map as its format writes it once edited, when the file
-        reads back exactly as its format wrote it before (before); else the lines the edit changed merged in where the
-        file holds them (*MergedLineEdits*). Refused, the file left as it was, when that would rewrite the file beyond
-        the edit or drop headings the knowledge graph did not read."""
+        reads back exactly as its format wrote it before (before); else the file with the changed nodes' own lines
+        written over, at the lines the knowledge graph gives the nodes at the paths the edit changed (*NodeLineEdits*),
+        or, for an edit that adds, moves or removes a node, its paragraphs merged in where the file holds them
+        (*MergedLineEdits*). Refused, the file left as it was, when that would rewrite the file beyond the edit or drop
+        headings the knowledge graph did not read."""
         text = self._text_now()
-        edited = MergedLineEdits(before, own).applied_to(text) if before.strip() != text.strip() else None
+        edited = NodeLineEdits(before, own, self._lines_of_nodes(changes.changed)).applied_to(text) if before.strip() != text.strip() else None
+        if edited is None and before.strip() != text.strip():
+            edited = MergedLineEdits(before, own).applied_to(text)
         if edited is None and before.strip() != text.strip():
             raise StoryMapEditRefused(self._story_map, "save", f"saving would rewrite {self.file} beyond the edit: the edit changes more than its nodes' own lines")
         written = edited if edited is not None else own
@@ -962,6 +1011,15 @@ class OpenedStoryMap:
         read, kept = self._nodes_held(self.shown()), self._nodes_held(edited)
         if read != kept:
             raise StoryMapEditRefused(edited, "save", f"{self.file} would not keep the edit: {self.own_format} does not read it back: {_first_difference(read, kept)}")
+
+    def _lines_of_nodes(self, paths: frozenset[str]) -> list[int]:
+        """The line of the file each node at one of paths starts at, as the session's knowledge graph read it there: the
+        place it was read from, each other place it is written, and each heading a scenarios file writes it under."""
+        reading = self._stories.reading
+        file = self._named_in_graph(self._read_from)
+        held = (node for path in paths for node in reading.in_graph.nodes_at_path(path))
+        places = (place for node in held for place in [*(node.places.values() if node.source is not None else ()), *reading.headings_of(node)])
+        return [place.line for place in places if place.file and place.file.replace("\\", "/") == file and place.line]
 
     def _rendered(self, format: Format, story_map: StoryMap, path: Path | None = None) -> Rendered:
         """story_map as format renders it, over the file at path as it is now, as the Render action renders a Stories
@@ -1052,6 +1110,9 @@ class UnopenedStoryMap:
         raise StoryMapEditRefused(self._story_map, "save", self.refusal)
 
     def save_moved(self, moved: StoryNode, before: StoryNode) -> StoryMap:
+        raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+
+    def save_actor_changed(self, story: StoryNode) -> StoryMap:
         raise StoryMapEditRefused(self._story_map, "save", self.refusal)
 
     def save_moved_under(self, moved: StoryNode, parent: StoryNode) -> StoryMap:

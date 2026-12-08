@@ -6,7 +6,7 @@ Each pattern is a *Pattern*, a *PracticeGuidance* named by its folder, that adds
 - **Seam (terms):** Pattern, FactFile, DomainDrivenStack, LernDomainDriven, MernDomainDriven, CddArchitecture, CddClaudeMod, LernOverlay, CddArchitectureOverlay
 - **Dependencies (one-way):** harness/agent_tools, harness/guidance, harness/graph, cdd_guidance/practices (the package, which registers the practices), cdd_guidance/practices/stories, cdd_guidance/practices/ddd, cdd_guidance/practices/bdd, cdd_guidance/practices/clean_engineering (*SourceText*, to read facts)
 
-## Pattern : PracticeGuidance <!-- id:cl-s29rxq -->
+## Pattern : PracticeGuidance
 
 A pattern's guidance, written in TypeScript unless the pattern names another language (default_format), named by the folder it is defined in, the name a graph applies it by.
 
@@ -19,7 +19,7 @@ A pattern's guidance, written in TypeScript unless the pattern names another lan
 	// the base overlay, which gives the pattern's rules; a pattern that reads nodes makes its own
 ----
 
-## FactFile <!-- id:cl-qj89w2 -->
+## FactFile
 
 A file a pattern's overlay reads once: the node type it becomes and the facts it carries on it, so a rule never opens a file.
 
@@ -31,14 +31,14 @@ A file a pattern's overlay reads once: the node type it becomes and the facts it
 + facts: dict
 ----
 
-## DomainDrivenStack : Pattern <!-- id:cl-8ixqvd -->
+## DomainDrivenStack : Pattern
 
 Implementation fidelity for a domain-module-organized TypeScript stack on an already-designed vertical slice: acceptance tests first, with Stories at acceptance_tests in TypeScript, then the production code they drive. Shared by the stack patterns; itself no pattern.
 
 ------
 ----
 
-## LernDomainDriven : DomainDrivenStack <!-- id:cl-nxuneh -->
+## LernDomainDriven : DomainDrivenStack
 
 The LERN stack: lowdb JSON files, Express, React, and Node, in TypeScript, organized by domain module.
 
@@ -48,7 +48,7 @@ The LERN stack: lowdb JSON files, Express, React, and Node, in TypeScript, organ
 + test_setup_text(root: Path): str
 ---<<creates>>--> LernOverlay
 
-## LernOverlay : GraphOverlay <!-- id:cl-7gd6ef -->
+## LernOverlay : GraphOverlay
 
 Reads the LERN tiers of a working copy onto the practices the graph holds: behavior files on BDD, tier files on DDD's aggregates, and story files on Stories.
 
@@ -61,14 +61,14 @@ Reads the LERN tiers of a working copy onto the practices the graph holds: behav
 ---<<finds a practice with>>--> Bdd
 ---<<reads facts with>>--> SourceText
 
-## MernDomainDriven : DomainDrivenStack <!-- id:cl-bx8gxr -->
+## MernDomainDriven : DomainDrivenStack
 
 The MERN stack: MongoDB, Express, React, and Node, in TypeScript, organized by domain module.
 
 ------
 ----
 
-## CddArchitecture : Pattern <!-- id:cl-zk29xn -->
+## CddArchitecture : Pattern
 
 The CDD architecture: a practice's class, document, node schema, formats, and graph reading; one way to load, save, and render a model; and the MCP tools and language adapters through which views and other languages reach it. Works in Python (default_format).
 
@@ -77,7 +77,7 @@ The CDD architecture: a practice's class, document, node schema, formats, and gr
 ----
 ---<<creates>>--> CddArchitectureOverlay
 
-## CddArchitectureOverlay : GraphOverlay <!-- id:cl-v2s1iw -->
+## CddArchitectureOverlay : GraphOverlay
 
 Adds to Clean Engineering's part of the graph each practice of a working copy, linked to its document, formats, graph reading, and node schema; each file that reads a model's text outside the readings; and each access tier file, with the facts its rules read.
 
@@ -87,7 +87,7 @@ Adds to Clean Engineering's part of the graph each practice of a working copy, l
 ---<<finds a practice with>>--> CleanEngineering
 ---<<reads facts with>>--> SourceText
 
-## CddClaudeMod : Pattern <!-- id:cl-chxd3k -->
+## CddClaudeMod : Pattern
 
 A Claude Code mod that is a view of the CDD domain: each component runs view, client, MCP tool, domain.
 

@@ -7,7 +7,7 @@ section: body
 
 # Sub-epic: Send Work To Chat
 
-Map: [story-map.md](../../../.context/story-map.md#e-review-generated-work-in-file-viewer). Acceptance tests: `story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review-files-in-files-app.story.shared.py`, replayed by `.story.domain.spec.py` and `.story.server.spec.py` beside it, for what the session answers; `harness/files_app/app/files/*.spec.ts` for what only the page shows; `review-files-in-files-app.story.ui_e2e_spec.py` beside it runs the examples named ++another project++ in a real browser.
+Map: [story-map.md](../../../.context/story-map.md#e-review-generated-work-in-file-viewer). Acceptance tests: `story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show-only-chosen-stages-and-fidelities.story.shared.py`, replayed by `.story.domain.spec.py` and `.story.server.spec.py` beside it, for what the session answers; `harness/files_app/app/files/*.spec.ts` for what only the page shows; `review-files-in-files-app.story.ui_e2e_spec.py` beside it runs the examples named ++another project++ in a real browser.
 
 Consolidated on 2026-11-14 from the board's Review Files In Viewer scenarios (this file, moved from `story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/review-files-in-viewer/`), the chat bar's View Fidelity Files scenarios (`story_tests/move-work-forward-from-chat-bar/guide-work-through-practices/guide_work_through_practices_story.test.md`), the Story UI's acceptance-test link (`.../integrate_practice_content_editor_apps_in_chat_bar_story.test.md`), and the graph's source view stories (`harness/graph/.context/story-map.md`, Open Node Source, Unfold Calls And Classes In Source, Open Violation In Source). Scenario names kept from those sources are unchanged, so the shared steps still find them.
 
@@ -55,24 +55,24 @@ A chat working in a repository other than the CDD checkout opens the Files app o
 
 ## Sub-epic: Open Files In Files App
 
-## Story: Add File Or Selection To Chat Context <!-- id:st-a2t9nc -->
+## Story: Add File Or Selection To Chat Context
 
 Requested (2026-11-15, "on right click of file we also need an add to context option; same with selected text in file viewer; adds to chat context like Claude functionality does in file viewer"). The file or the selection goes to the chat as a fill, as a file comment does, so it waits in the chat's prompt box and goes with the person's next prompt rather than being sent on its own, as an `@` mention from Claude's own file viewer does.
 
-#### Scenario: Add a file to the chat's context <!-- id:sc-75aytp -->
+#### Scenario: Add a file to the chat's context
 
-*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) was opened from the [chat](../../../space/kanban/.context/kanban-model.md#chat) *checkout-chat*, which has checked in <!-- id:st-tfc40c -->
-*And* it lists *order.py* <!-- id:st-isqfah -->
-*When* the Person adds *order.py* to the chat's context <!-- id:st-o3z59y -->
-*Then* the *checkout-chat* queue holds a fill that reads `@src/checkout/order.py ` <!-- id:st-b2shdv -->
-*And* the fill waits in *checkout-chat*'s prompt box, to go with the person's next prompt <!-- id:st-96yg1k -->
+*Given* the [Files app](../../../harness/files_app/.context/files-app-model.md#filespage-filesfiles-pagets) was opened from the [chat](../../../space/kanban/.context/kanban-model.md#chat) *checkout-chat*, which has checked in
+*And* it lists *order.py*
+*When* the Person adds *order.py* to the chat's context
+*Then* the *checkout-chat* queue holds a fill that reads `@src/checkout/order.py `
+*And* the fill waits in *checkout-chat*'s prompt box, to go with the person's next prompt
 
-#### Scenario: Add selected lines to the chat's context <!-- id:sc-9gm6r9 -->
+#### Scenario: Add selected lines to the chat's context
 
-*Given* the Files app was opened from *checkout-chat*, which has checked in <!-- id:st-046ta3 -->
-*And* it shows *order.py* with lines 12 to 14 selected <!-- id:st-bvtjvl -->
-*When* the Person adds the selection to the chat's context <!-- id:st-hau4vb -->
-*Then* the *checkout-chat* queue holds a fill that reads: <!-- id:st-zyg1b6 -->
+*Given* the Files app was opened from *checkout-chat*, which has checked in
+*And* it shows *order.py* with lines 12 to 14 selected
+*When* the Person adds the selection to the chat's context
+*Then* the *checkout-chat* queue holds a fill that reads:
 
 ```
 src/checkout/order.py:12-14
@@ -81,13 +81,13 @@ src/checkout/order.py:12-14
 > 14 |             raise EmptyCartError(cart.id)
 ```
 
-*And* the fill waits in *checkout-chat*'s prompt box, to go with the person's next prompt <!-- id:st-cll0ng -->
+*And* the fill waits in *checkout-chat*'s prompt box, to go with the person's next prompt
 
-#### Scenario: Say so when the chat is not connected <!-- id:sc-m68l7u -->
+#### Scenario: Say so when the chat is not connected
 
 Required by the cdd_architecture rule `fail-loud-on-mcp` this session overlays.
 
-*Given* the Files app was opened from *checkout-chat* <!-- id:st-z5iy81 -->
-*But* *checkout-chat* has not checked in <!-- id:st-vlw3gm -->
-*When* the Person adds *order.py* to the chat's context <!-- id:st-zfqav8 -->
-*Then* a toast says *chat 'checkout-chat' is not connected: is the cdd-board mod loaded in it?* <!-- id:st-0jx569 -->
+*Given* the Files app was opened from *checkout-chat*
+*But* *checkout-chat* has not checked in
+*When* the Person adds *order.py* to the chat's context
+*Then* a toast says *chat 'checkout-chat' is not connected: is the cdd-board mod loaded in it?*

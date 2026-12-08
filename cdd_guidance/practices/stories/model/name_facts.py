@@ -88,7 +88,7 @@ def _camel_case(name: str) -> bool:
     return bool(_CAMEL_FILE.search(name) or re.search(r"[A-Z]", name.split(".")[0]))
 
 
-class NameFacts:  # id:cl-wqpjbh
+class NameFacts:
     """The facts the story map's rules read about one story node, which the node keeps as its own facts
     (``StoryNode.load_map_facts``), so the graph saves them with it: how its name opens (``opening_token``,
     ``opening_class``), the file it was read from and whether that file is named in camel case (``artifact_name``,

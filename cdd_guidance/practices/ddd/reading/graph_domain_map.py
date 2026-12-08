@@ -5,7 +5,7 @@ card links to. A card is tied to its node by the line it starts on, never by its
 from __future__ import annotations
 
 import os
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
 from harness.guidance.link_target import HeadingTargets, LinkTarget
@@ -14,7 +14,8 @@ from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngi
 from cdd_guidance.practices.clean_engineering.model.base_class_model import CleanEngineeringModel
 from cdd_guidance.practices.clean_engineering.reading.graph_class_model import GraphClassModel
 from cdd_guidance.practices.ddd.model.nodes import BoundedContextMap
-from cdd_guidance.practices.ddd.reading.graph_reading import BLOCK_KINDS
+from cdd_guidance.practices.ddd.reading.graph_reading import BLOCK_KINDS, heading_path
+from harness.annotations.name import Name
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -27,7 +28,7 @@ class GraphDomainMap:
     the graph, each class card at the place of the building block whose node is written at the card's line: its
     heading in the document. A card no building block is written at, a class the document draws that is no block,
     carries no place. A drawing beside such a document draws the map the reading keeps of it (``DddReading.drawings``),
-    each card tied to its building block by the identity it was drawn with."""
+    each card tied to the building block at its path in the document beside it."""
 
     def __init__(self, reading: DddReading) -> None:
         self._reading = reading
@@ -41,7 +42,7 @@ class GraphDomainMap:
         relative = os.path.relpath(Path(paths[0]).resolve(), self._root).replace("\\", "/") if len(paths) == 1 else ""
         drawing = self._reading.drawings.of(relative) if relative else None
         if drawing is not None:
-            return self._drawing_drawn(drawing)
+            return self._drawing_drawn(drawing, relative)
         document = self._reading.domain_documents.of(relative) if relative else None
         if document is None:
             return self._code_drawn(paths)
@@ -51,13 +52,17 @@ class GraphDomainMap:
             oclass.node_place = self._headings.at(self._root / relative, oclass.line) if node is not None else None
         return document.map
 
-    def _drawing_drawn(self, drawing: BoundedContextMap | CleanEngineeringModel) -> BoundedContextMap | CleanEngineeringModel:
-        """The map a drawing holds, as the reading keeps it (*DrawingsRead*), each class card at the place of the
-        building block carrying the identity it was drawn with, whatever the drawing names it; a card no building block
-        carries the identity of carries no place."""
-        for oclass in cards_of(drawing):
-            block = self._reading.in_graph.node_with_identity(oclass.identity) if oclass.identity else None
-            oclass.node_place = self._place_of(block) if block is not None and block.type in BLOCK_KINDS else None
+    def _drawing_drawn(self, drawing: BoundedContextMap | CleanEngineeringModel, relative: str) -> BoundedContextMap | CleanEngineeringModel:
+        """The map a drawing at relative holds, as the reading keeps it (*DrawingsRead*), each class card at the place
+        of the building block written at the card of the same path in the document beside the drawing; a card at a path
+        the document does not hold, such as one renamed on the drawing alone, carries no place."""
+        document_at = str(PurePosixPath(relative).with_suffix(".md"))
+        document = self._reading.domain_documents.of(document_at)
+        lines = _card_lines_by_path(document.map) if document is not None else {}
+        written = self._blocks_written_in(document_at)
+        for oclass, path in cards_by_path(drawing):
+            block = written.get(lines.get(path, 0))
+            oclass.node_place = self._place_of(block) if block is not None else None
         return drawing
 
     def _code_drawn(self, paths: list[Path]) -> CleanEngineeringModel | None:
@@ -98,6 +103,19 @@ def cards_of(model: BoundedContextMap | CleanEngineeringModel) -> list:
     if isinstance(model, BoundedContextMap):
         return [oclass for aggregate in model.every_aggregate for oclass in aggregate.classes]
     return model.every_class()
+
+
+def cards_by_path(model: BoundedContextMap | CleanEngineeringModel) -> list[tuple]:
+    """Each class card of a map's aggregates with its path: the path of its aggregate's heading, then the kebab case of
+    its name; a class model's classes, which no aggregate holds, at no path."""
+    if not isinstance(model, BoundedContextMap):
+        return [(oclass, ()) for oclass in model.every_class()]
+    return [(oclass, (*heading_path(aggregate), Name(oclass.name).kebab)) for aggregate in model.every_aggregate for oclass in aggregate.classes]
+
+
+def _card_lines_by_path(model: BoundedContextMap) -> dict[tuple[str, ...], int]:
+    """The line each class card of a document's map starts on, by the card's path."""
+    return {path: oclass.line for oclass, path in cards_by_path(model) if path and oclass.line}
 
 
 def _posix(file: str | None) -> str:

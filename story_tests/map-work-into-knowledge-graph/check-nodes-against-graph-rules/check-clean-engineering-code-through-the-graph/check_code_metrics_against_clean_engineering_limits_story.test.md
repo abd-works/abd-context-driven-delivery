@@ -5,7 +5,7 @@ format: md
 section: body
 ---
 
-# Sub-epic: Check Clean Engineering Code Through The Graph <!-- id:ep-5epdhi -->
+# Sub-epic: Check Clean Engineering Code Through The Graph
 
 Story map: [Check Clean Engineering Code Through The Graph](../../../../.context/story-map.md#e-check-clean-engineering-code-through-the-graph). Session release-1-2-fixes.
 
@@ -19,17 +19,17 @@ Story map: [Check Clean Engineering Code Through The Graph](../../../../.context
 
 > In steps: the shop project holds `shop/cart.py`, whose class Cart has the function total.
 
-## Story: Check Code Metrics Against Clean Engineering Limits <!-- id:st-1p6tki -->
+## Story: Check Code Metrics Against Clean Engineering Limits
 
 ### Evidence
 
 Observed (`cdd_guidance/practices/clean_engineering/measures/code_measures_spec.py`, `cdd_guidance/practices/clean_engineering/measures/code_measures_heavy_spec.py`). Each rule's failing and repaired example is in `cdd_guidance/practices/clean_engineering/model/python/_examples/<rule>/`.
 
-#### Scenario Outline: Report a node whose measure is past its limit <!-- id:sc-spa4r2 -->
+#### Scenario Outline: Report a node whose measure is past its limit
 
-*Given* the node of <node> holds <measure> <value> <!-- id:st-99hf2y -->
-*When* the graph rules run <!-- id:st-dzko35 -->
-*Then* <rule> reports it, saying "<words>" <!-- id:st-ztssx9 -->
+*Given* the node of <node> holds <measure> <value>
+*When* the graph rules run
+*Then* <rule> reports it, saying "<words>"
 
 | node | measure | value | rule | words |
 | --- | --- | --- | --- | --- |
@@ -41,42 +41,42 @@ Observed (`cdd_guidance/practices/clean_engineering/measures/code_measures_spec.
 | the class Cart | classes_depended_on | 15 | limit-class-coupling | has 15 classes it depends on (coupling between objects), over the limit of 14. |
 | the class Cart | methods_set_off | 51 | limit-class-response | has 51 methods one call into it can set off (response for a class), over the limit of 50. |
 
-#### Scenario: Pass a node whose measure is at its limit <!-- id:sc-vu1xi5 -->
+#### Scenario: Pass a node whose measure is at its limit
 
-*Given* the node of the function total holds paths_through 10 <!-- id:st-2tdscb -->
-*When* the graph rules run <!-- id:st-f69ioj -->
-*Then* limit-paths-through-a-function reports nothing <!-- id:st-whk43x -->
+*Given* the node of the function total holds paths_through 10
+*When* the graph rules run
+*Then* limit-paths-through-a-function reports nothing
 
-#### Scenario: Pass a node no read measured <!-- id:sc-tr65gy -->
+#### Scenario: Pass a node no read measured
 
-*Given* the node of the function total holds no paths_through <!-- id:st-jfc1ig -->
-*When* the graph rules run <!-- id:st-0zusfe -->
-*Then* limit-paths-through-a-function reports nothing <!-- id:st-bg3ljn -->
+*Given* the node of the function total holds no paths_through
+*When* the graph rules run
+*Then* limit-paths-through-a-function reports nothing
 
-#### Scenario: Hold a measure to the limit the project sets <!-- id:sc-34gzcl -->
+#### Scenario: Hold a measure to the limit the project sets
 
-*Given* the shop project's config sets the limit of paths_through to 20 <!-- id:st-vqq4ji -->
-  *And* the node of the function total holds paths_through 14 <!-- id:st-yt14gn -->
-*When* the graph rules run <!-- id:st-aphux2 -->
-*Then* limit-paths-through-a-function reports nothing <!-- id:st-4w6ij9 -->
+*Given* the shop project's config sets the limit of paths_through to 20
+  *And* the node of the function total holds paths_through 14
+*When* the graph rules run
+*Then* limit-paths-through-a-function reports nothing
 
-#### Scenario: Hold an operation's parameters to one limit of 3, in a project that measures its code or not <!-- id:sc-htf0u6 -->
+#### Scenario: Hold an operation's parameters to one limit of 3, in a project that measures its code or not
 
 Decided 2026-11-22: one rule holds parameters, `limit-operation-parameters`, at 3; the rule that held them at 5 is gone. The limit is the shipped limit of `parameters_taken`, which a project's config may change.
 
-*Given* `src/parcels/parcel.py` holds the function send, which takes six parameters, in a project whose config has a `code_measures` section and in one whose config has none <!-- id:st-dnpftv -->
-*When* the graph rules run <!-- id:st-2wuh27 -->
-*Then* limit-operation-parameters reports send in both, saying "takes 6 parameters (maximum 3, excluding self)" <!-- id:st-r9b0h6 -->
-  *And* the metrics group under send shows its parameters with the limit 3, past the limit <!-- id:st-w73915 -->
+*Given* `src/parcels/parcel.py` holds the function send, which takes six parameters, in a project whose config has a `code_measures` section and in one whose config has none
+*When* the graph rules run
+*Then* limit-operation-parameters reports send in both, saying "takes 6 parameters (maximum 3, excluding self)"
+  *And* the metrics group under send shows its parameters with the limit 3, past the limit
 
-#### Scenario Outline: Report a rule's failing example and pass its repaired example <!-- id:sc-sf0eqe -->
+#### Scenario Outline: Report a rule's failing example and pass its repaired example
 
 Observed (`cdd_guidance/practices/clean_engineering/measures/code_measures_heavy_spec.py`, with the real tools). The story test runs the five rules on a function or a class whose measure the practice's own reader takes; the three whose measure lizard supplies need the real lizard and run in that heavy spec. The four rules on a module have examples that are small projects of several modules, each module with its card, and run in `code_measures_spec.py` (`limit-modules-importing`, counted by the reader) and in the heavy spec (the three that need lizard or radon).
 
-*Given* the failing example and the repaired example of <rule> <!-- id:st-77ijgr -->
-*When* the code measures of each are taken and the graph rules run <!-- id:st-rtb1ba -->
-*Then* <rule> reports the failing example <!-- id:st-ry5qus -->
-  *And* it reports nothing in the repaired example <!-- id:st-r6d65m -->
+*Given* the failing example and the repaired example of <rule>
+*When* the code measures of each are taken and the graph rules run
+*Then* <rule> reports the failing example
+  *And* it reports nothing in the repaired example
 
 | rule |
 | --- |
@@ -89,12 +89,12 @@ Observed (`cdd_guidance/practices/clean_engineering/measures/code_measures_heavy
 | limit-class-coupling |
 | limit-class-response |
 
-#### Scenario: Report a function past its limit in the validation report <!-- id:sc-1ldz5g -->
+#### Scenario: Report a function past its limit in the validation report
 
 Observed (`cdd_guidance/practices/clean_engineering/measures/code_measures_heavy_spec.py`).
 
-*Given* the parcels project's config has a `code_measures` section <!-- id:st-pe2nqb -->
-  *And* `src/parcels/parcel.py` holds the function send, which takes six parameters <!-- id:st-s8a1lb -->
-*When* Claude Code validates clean-engineering-code on `src/parcels/parcel.py` <!-- id:st-3jy6pm -->
-*Then* the report holds the limit-operation-parameters violation "takes 6 parameters (maximum 3, excluding self)" in `src/parcels/parcel.py`, beside the other rules <!-- id:st-nm9ze1 -->
-  *And* the node of send is the one reported <!-- id:st-2a7wy7 -->
+*Given* the parcels project's config has a `code_measures` section
+  *And* `src/parcels/parcel.py` holds the function send, which takes six parameters
+*When* Claude Code validates clean-engineering-code on `src/parcels/parcel.py`
+*Then* the report holds the limit-operation-parameters violation "takes 6 parameters (maximum 3, excluding self)" in `src/parcels/parcel.py`, beside the other rules
+  *And* the node of send is the one reported

@@ -13,8 +13,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 #
 # Acceptance criteria:
 # - Show Violations Band: the band shows the active ticket's violations, and only when it has some. Observed: `ViolationsBandView` in `board-page-view.tsx`.
-with story("Display Violations Band"):  # id:st-udj91m
-    with scenario("Show the active ticket's violations in a band"):  # id:sc-tcdlzd
+with story("Display Violations Band"):
+    with scenario("Show the active ticket's violations in a band"):
         # Evidence: observed: board-page-view.tsx ViolationsBandView; story-actions.spec 'should name the active ticket's violations across the page top'.
         with given("checkout-flow is the active [ticket](../../../.context/kanban-model.md#ticket--card) with violations on stories-story-map"):
             pass
@@ -24,7 +24,7 @@ with story("Display Violations Band"):  # id:st-udj91m
             pass
         with then("a band across the page top names checkout-flow's violations"):
             pass
-    with scenario("Show no band when the active ticket is clean"):  # id:sc-ozzw09
+    with scenario("Show no band when the active ticket is clean"):
         # Evidence: observed: board-page-view.tsx draws the band only when the active ticket has violated fidelities.
         with given("billing-report is the active [ticket](../../../.context/kanban-model.md#ticket--card) with no violations"):
             pass

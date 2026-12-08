@@ -1,7 +1,7 @@
 """Specs for the edges of the session's graph operations the Files app's graph view calls (session.graph_trees,
 graph_branch, graph_node_ranges): what they answer for no file, an unknown node, and every listed file. What the graph view
 needs from them, scenario by scenario, is proved by the story tests in
-story_tests/review-generated-work-in-file-viewer/switch-files-app-between-files-and-graph/ and
+story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/ and
 explore-graph-in-files-app/."""
 import os
 import shutil
@@ -194,6 +194,23 @@ with description("a session's graph"):
 
             with it("should write no other graph line"):
                 expect(self.logged_again.count("graph rebuilt the whole graph")).to(equal(1))
+
+    # A chat's session warms its graph as it opens (card 8a1011e7fb93): the whole read runs on a thread of its own, and
+    # a view asking while it runs waits for that read instead of starting a second one.
+    with context("warmed, then made current while the warm read runs"):
+        with before.all:
+            def warmed_then_current(session):
+                session.session_graph.warm()
+                rebuilt = session.session_graph.current()
+                return rebuilt, session.log.path.read_text(encoding="utf-8")
+
+            self.rebuilt, self.logged = _read_once(warmed_then_current)
+
+        with it("should answer that it rebuilt nothing, since the warm read made it current"):
+            expect(self.rebuilt).to(be_none)
+
+        with it("should read the whole graph once"):
+            expect(self.logged.count("graph rebuilt the whole graph")).to(equal(1))
 
     # A view never builds the graph (CDR 0005 §1): once the whole graph is current, a practice switched on, another
     # file list, or a node filter only narrows it.
@@ -406,6 +423,22 @@ with description("a session's graph"):
 
         with it("should make the graph again when next asked for"):
             expect(self.session.session_graph.graph).not_to(be(self.held))
+
+        # A change answered for a chat is written to graph.json only once the changes stop (*PutOffSave*), so a graph
+        # let go before then would lose it: the next ask opens the graph from its file.
+        with context("that holds a change its file does not"):
+            with before.all:
+                def let_go_unsaved(session):
+                    session.session_graph.current()
+                    session.session_graph.saved_file.unlink()
+                    session.session_graph.graph.reads.saving.add()
+                    session.session_graph.let_go_when_idle(time.monotonic() + IDLE_GRAPH_SECONDS + 1)
+                    return session.session_graph.saved_file.is_file()
+
+                self.saved = _read_once(let_go_unsaved)
+
+            with it("should write the graph to its file before letting it go"):
+                expect(self.saved).to(be(True))
 
     with context("asked for within the time a graph is kept idle"):
         with before.each:

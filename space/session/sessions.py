@@ -31,7 +31,7 @@ _SHARED_FOLDER_MARK = "_"
 # How often the held sessions are checked for a graph nobody asks for any more.
 SECONDS_BETWEEN_IDLE_SWEEPS = 60
 @agent_toolset
-class Sessions:  # id:cl-q5zt0y
+class Sessions:
     """The work sessions of one checkout: open ones in ``.sessions/{name}/``, closed ones in ``.sessions/_complete/``.
     Which one each chat has open is its part *OpenSessions* (``sessions.opened``); ``main`` works on the whole
     repository and is open when no other is. Whether the process is giving an answer from them, which their sessions
@@ -211,7 +211,7 @@ class Sessions:  # id:cl-q5zt0y
         return self.opened.switch(name, workpath, create, call).instructions
 
 
-class SessionsRead:  # id:cl-71b45z
+class SessionsRead:
     """*SessionsRead* is one read of a checkout's sessions that went on past a session.json it could not read: the
     sessions that read, in the board's order, and the failure of each that did not, which names its file."""
 
@@ -220,7 +220,7 @@ class SessionsRead:  # id:cl-71b45z
         self.failures: list[JsonFileUnreadable] = []
 
 
-class SessionListing:  # id:cl-iq04kj
+class SessionListing:
     """Which folders in a checkout's ``.sessions`` hold a session: main, the open work sessions, and the closed ones,
     never the folders the sessions share or what a closed session left behind among the open ones. The open sessions'
     folders are listed once for each answer, however many tickets ask for them: a board reads every ticket's branch, and
@@ -270,7 +270,7 @@ class SessionListing:  # id:cl-iq04kj
         return [folder for folder in sorted(self._sessions.folder.iterdir()) if self.is_open(folder)]
 
 
-class HeldSessions:  # id:cl-5x82in
+class HeldSessions:
     """The one *Session* a checkout's sessions hold for each record folder, made the first time it is read, so every
     call in a session, from any chat, works on the same object, and held under the record folder it moves to."""
 
@@ -330,7 +330,7 @@ class HeldSessions:  # id:cl-5x82in
         self._sessions.listing.forget()
 
 
-class CallSessions:  # id:cl-5v5ojm
+class CallSessions:
     """The sessions of every project this process serves, each made once and held while it runs, so every call in a
     session works on the session's one graph and one instance of each practice, which those sessions keep. Through them
     a tool call finds the sessions it works in: the session open in the call's project, or the one a board command names
@@ -374,6 +374,11 @@ class CallSessions:  # id:cl-5v5ojm
         """The session the call's chat has open, read from the checkout the chat works in: a chat whose ticket is open
         in its own worktree keeps that session's details in the worktree's ``.sessions``."""
         return self.of_project(call.project).current(call)
+
+    def warm_in(self, call: ToolCall) -> None:
+        """Start making the graph of the session the call's chat has open current on a thread of its own
+        (``SessionGraph.warm``)."""
+        self.open_in(call).session_graph.warm(call)
 
     def named_in(self, session_file: str, call: ToolCall) -> Session:
         project = call.project if call.project is not None else Path(session_file).resolve().parent

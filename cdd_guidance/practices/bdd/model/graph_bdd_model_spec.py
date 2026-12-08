@@ -18,9 +18,9 @@ from harness.graph.saved_graph import SavedGraph  # noqa: E402
 
 from cdd_guidance.practices.bdd.bdd import Bdd  # noqa: E402
 
-# The code's class and the model's card for it carry one identity, the only way the card describes the class.
+# The code's class and the model's card for it are at one path, src/cart, the only way the card describes the class.
 _CART = """\
-export class Cart {  // id:cl-c4rt01
+export class Cart {
   add(item: string): void {}
 }
 """
@@ -45,7 +45,7 @@ describe('a cart', () => {
 _CART_MODEL = """\
 # shop
 
-## Cart <!-- id:cl-c4rt01 -->
+## Cart
 
 ------
 ----
@@ -123,13 +123,13 @@ with description("a saved graph of a spec, the code it tests, and a model whose 
         expect(self.rendered).to(contain("    -> Cart.add(item: str)\n    <- Cart\n    it should keep the item"))
 
 
-with description("a saved graph of a spec, the code it tests, and a model whose card carries no identity"):
+with description("a saved graph of a spec, the code it tests, and a model whose card is at another path than the code's class"):
     with before.all:
-        _saved_graph(self, _CART_MODEL.replace("## Cart <!-- id:cl-c4rt01 -->", "## Cart"))
+        _saved_graph(self, _CART_MODEL.replace("## Cart\n", "## Basket\n"))
         self.rendered = Bdd(fidelity="realization").render("markdown", self.saved, source="graph").content
 
     with after.all:
         shutil.rmtree(self.folder, ignore_errors=True)
 
-    with it("should draw the setup's call as the code declares it, with no interaction from the card of the same name"):
+    with it("should draw the setup's call as the code declares it, with no interaction from a card at another path"):
         expect(self.rendered).to(contain("    -> Cart.add(item: string)\n    it should keep the item"))

@@ -64,11 +64,11 @@ DOMAIN_MODEL = f"""# Domain Model - Plans
 
 STORY_MAP = f"""# Story Map - Plans
 
-# (E) Onboard A Customer <!-- id:ep-onbcst -->
+# (E) Onboard A Customer
 
-## (E) Select Plan <!-- id:ep-slpln1 -->
+## (E) Select Plan
 
-### (S) Customer --> [Choose Plan](../{SCENARIOS_FILE}) <!-- id:st-chspln -->
+### (S) Customer --> [Choose Plan](../{SCENARIOS_FILE})
 """
 
 _CART = "++[cart](../../../.context/domain-model.md#cart-aggregate-root-entity)++"
@@ -76,7 +76,7 @@ _LINE = "++[line](../../../.context/domain-model.md#line-entity)++"
 # The term cart linked to Line once, so cart links to Cart more often than to Line.
 _LINE_AS_CART = "++[cart](../../../.context/domain-model.md#line-entity)++"
 
-SCENARIOS = f"""## Story: Choose Plan <!-- id:st-chspln -->
+SCENARIOS = f"""## Story: Choose Plan
 
 ### Examples
 
@@ -84,8 +84,8 @@ SCENARIOS = f"""## Story: Choose Plan <!-- id:st-chspln -->
 
 | cart | example | lines |
 | --- | --- | --- |
-| cart | empty cart | none | <!-- id:ex-emptyc -->
-| cart | one Atlas line | Line 1 - Atlas | <!-- id:ex-oneatl -->
+| cart | empty cart | none |
+| cart | one Atlas line | Line 1 - Atlas |
 
 ### Behaviors
 

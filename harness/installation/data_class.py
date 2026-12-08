@@ -23,7 +23,7 @@ Described = TypeVar("Described")
 SentValue: TypeAlias = Union[str, int, float, bool, None, Enum, Path, Mapping[str, "SentValue"], Sequence["SentValue"], Described]
 
 
-class LanguageAdapter(Annotation):  # id:cl-msoyhs
+class LanguageAdapter(Annotation):
     """Deploy typed code in language for this toolset's MCP operations, so an application outside Python reaches them.
 
     The adapter names the object its operations act on by the class's `@identity` fields. `shares_file_views=True`
@@ -52,7 +52,7 @@ class LanguageAdapter(Annotation):  # id:cl-msoyhs
 language_adapter = LanguageAdapter
 
 
-class Identity(NamesAnnotation):  # id:cl-rbmdxo
+class Identity(NamesAnnotation):
     """Name the data fields (`@data_field`) that name one object of this class, such as a ticket's `name`; a fidelity's
     progress is named by its `ticket` and its `slug`. A subclass is named as its base is.
 
@@ -88,7 +88,7 @@ class Edits(NamesAnnotation):
 edits = Edits
 
 
-class DataField(Annotation):  # id:cl-xreaay
+class DataField(Annotation):
     """Annotate a property as part of the object's data: what its tools answer with and what a language adapter types.
 
     Put it under `@property`. key is the name the data uses when it differs from the property's, such as a practice's
@@ -152,7 +152,7 @@ def attribute_data(name: str, hint: Any) -> property:
     return property(DataField(read))
 
 
-class DataClass(Generic[Described]):  # id:cl-q3wl6w
+class DataClass(Generic[Described]):
     """What the annotations on one class declare about its objects' data: the properties that are its data (`@data_field`),
     the fields that name one object (`@identity`), and the languages its operations are typed in
     (`@language_adapter`). A language adapter types the data from it, and `data_of` sends an object's data by it. A class's
@@ -307,7 +307,7 @@ def data_of(subject: SentValue[Described]) -> Any:
     return data_class.data(subject) if not isinstance(subject, type) and data_class.fields else subject
 
 
-class SourceFile(Annotation):  # id:cl-44hdrk
+class SourceFile(Annotation):
     """Annotates a data field that holds a path in the session's workspace: `path: Annotated[str, SourceFile]`.
 
     A generated view draws an annotated field as a link that opens the file in the shared source view, at the `line`, or

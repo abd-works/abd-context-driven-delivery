@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 GraphChecks = dict[str, PracticeGraphRule]
 
 
-class GraphOverlay:  # id:cl-9g1ekg
+class GraphOverlay:
     """What one pattern or practice supplement gives the graph on top of the practices: the nodes it reads and the rules
     it adds to each practice, which live in its ``practices/<practice>/rules``, and the rules it shares across practices,
     which live in its ``rules``. One that adds no nodes keeps this base, which gives its rules."""
@@ -129,7 +129,7 @@ def project_patterns(project: Path | str) -> ClassRegistry[PracticeGuidance]:
     return registry
 
 
-class PatternOverlays:  # id:cl-ae5y0r
+class PatternOverlays:
     """The pattern overlays one graph applies. Each is a registered pattern holding ``practices/``, named by its name or
     by its folder's path; a pattern is its folder's name. One named that is no such pattern of the registry, such as a
     pattern the project does not list, a name that is no pattern, or another project's pattern folder, is not applied

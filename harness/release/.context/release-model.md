@@ -6,7 +6,7 @@ The CDD version and its release, never on red, and the slow test tiers run on a 
 - **Seam (terms):** CddVersion, Version, VersionStanding, VersionNotValid, VersionNotAfterRelease, VersionAlreadySet, ProjectVersion, CddRelease, ReleaseTags, ReleaseNotes, ReleaseOnRed, ReleaseAlreadyTagged, ReleaseBehindLatest, GitHubCli, TestCadence, TestTier, TestRun, TestRunRecord, TestRunRecordUnreadable, TestRunner, RunWorktree; the MCP operations `cdd-version.check`, `cdd-version.read`, `cdd-version.set_next` (`/version`), `cdd-version.release` (`/release`)
 - **Dependencies (one-way):** harness/agent_tools, harness/installation, harness/mcp, harness/process, harness/git, harness/e2e_review
 
-## ProjectVersion <!-- id:cl-2xmotn -->
+## ProjectVersion
 
 The version of a project, the one reader and writer of the `version` line of its `pyproject.toml`.
 
@@ -18,7 +18,7 @@ The version of a project, the one reader and writer of the `version` line of its
 + read(): str
 + write(version: str): None
 
-## TestRun <!-- id:cl-7xlfxc -->
+## TestRun
 
 One run of a tier on one commit of one checkout: when it started, the process that runs it, how it ended, and the last lines it printed.
 
@@ -50,7 +50,7 @@ One run of a tier on one commit of one checkout: when it started, the process th
 	// abandoned when it is recorded as running and its process is gone
 ---<<names the process that runs it as>>--> RunningProcess
 
-## TestRunRecord <!-- id:cl-k34zvp -->
+## TestRunRecord
 
 The latest run of each tier on one checkout, and the finished run before it, kept with every other checkout's in `test-runs.json` in the cdd home, with the run `scripts/test.ps1` makes of a tier when a person or an agent starts it in the checkout's own folder. One process at a time looks at what is due, or changes the record: it holds the record's claim, the *LockFile* `test-runs.claim` beside it, which the operating system gives back when its process ends, however it ends.
 
@@ -76,7 +76,7 @@ The latest run of each tier on one checkout, and the finished run before it, kep
 ---<<claimed through>>--> LockFile
 ---<<raises>>--> TestRunRecordUnreadable
 
-## TestRunRecordUnreadable : Exception <!-- id:cl-ou5x5k -->
+## TestRunRecordUnreadable : Exception
 
 The record's file holds something that is no record of test runs. It is left as it is, for a person to mend or remove.
 
@@ -85,7 +85,7 @@ The record's file holds something that is no record of test runs. It is left as 
 + path: Path
 ----
 
-## RunWorktree <!-- id:cl-3qe067 -->
+## RunWorktree
 
 The folder a run's tier works in: a detached git worktree of the checkout, holding the files of the commit the run records, so a tier never tests a folder that goes on changing under it.
 
@@ -99,7 +99,7 @@ The folder a run's tier works in: a detached git worktree of the checkout, holdi
 ---<<runs git worktree through>>--> Git
 ---<<stops the worktree's daemon through>>--> HookDaemon
 
-## TestRunner <!-- id:cl-cbqwc2 -->
+## TestRunner
 
 The boundary to `scripts/test.ps1` for one record's checkout: start a run in a background process that records its own result, or run one here and answer its exit code and output.
 
@@ -113,7 +113,7 @@ The boundary to `scripts/test.ps1` for one record's checkout: start a run in a b
 	-> StarterBoundJob.take_in
 	// killing the runner ends its test.ps1 and the specs under it
 
-## TestCadence <!-- id:cl-5hm80k -->
+## TestCadence
 
 Runs heavy every hour and e2e every day on the main checkout its record is of. Nothing keeps time: `start_due` is called whenever the health report is read, and starts the overdue tier, one run at a time.
 

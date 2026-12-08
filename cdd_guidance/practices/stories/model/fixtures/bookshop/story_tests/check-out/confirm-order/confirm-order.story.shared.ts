@@ -9,8 +9,8 @@ import { OrderRepository } from "../../../src/bookshop/order";
 import { submittedOrder } from "./examples/order.examples";
 
 export function confirmOrderStories(orders: OrderRepository): void {
-  story("Cancel Order", () => {  // id:st-amzqhi
-    scenario("Cancel a submitted order", ({ given, when, then }) => {  // id:sc-tj0lbx
+  story("Cancel Order", () => {
+    scenario("Cancel a submitted order", ({ given, when, then }) => {
       given("the Bookshop keeps Order submittedOrder", () => {
         orders.create(submittedOrder);
       });
@@ -22,7 +22,7 @@ export function confirmOrderStories(orders: OrderRepository): void {
       });
     });
 
-    scenario("Keep the total of a cancelled order", ({ given, when, then }) => {  // id:sc-amtj6t
+    scenario("Keep the total of a cancelled order", ({ given, when, then }) => {
       given("the Bookshop keeps Order submittedOrder", () => {
         orders.create(submittedOrder);
       });

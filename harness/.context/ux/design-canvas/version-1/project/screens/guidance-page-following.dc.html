@@ -15,7 +15,7 @@ a.button-primary{display:inline-flex;align-items:center;justify-content:center;t
 </style>
 </helmet>
 <div class="guidance-page" data-screen-id="{{screenId}}">
-<div data-canvas-control style="position: absolute; top: 12px; left: 12px; display: flex; gap: 8px; align-items: center; font: 600 12px/1 ui-monospace, Consolas, monospace; z-index: 5">
+<div data-canvas-control style="display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: #0B0B0B; border-bottom: 1px solid #2A2A2A; font: 600 12px/1 ui-monospace, Consolas, monospace">
 <a href="/Main.dc.html" aria-label="Back to the story map" style="padding: 6px 10px; border: 1px solid #2A2A2A; border-radius: 4px; background: #0B0B0B; color: #E8E8ED; text-decoration: none">← Story map</a>
 <select aria-label="Scenario" value="{{scenario}}" onChange="{{pickScenario}}" style="max-width: 520px; padding: 6px 8px; border: 1px solid #E5531A; border-radius: 4px; background: #0B0B0B; color: #E8E8ED">
 <sc-for list="{{scenarioOptions}}" as="o" hint-placeholder-count="3"><option value="{{o.value}}">{{o.label}}</option></sc-for>
@@ -181,7 +181,7 @@ source: (this.state && this.state.source) || 'no fixture loaded'
 };
 }
 positions() {
-return {};
+return {"interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/stop-a-pane-following-the-parent": [{"act": "none"}, {"act": "stop-explorer-following"}, {"act": "select-toggle-formats-in-graph"}], "interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/start-a-pane-following-the-parent": [{"act": "none"}, {"act": "start-explorer-following"}], "interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/make-a-pane-the-parent": [{"act": "none"}, {"act": "make-graph-parent"}], "interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/a-following-pane-shows-what-the-parent-selected": [{"act": "none"}, {"act": "select-in-parent"}], "interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/sync-all-panes-with-parent/make-every-pane-follow-the-parent-at-once": [{"act": "none"}, {"act": "sync-all"}], "interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/sync-all-panes-with-parent/offer-no-sync-all-while-no-pane-is-the-parent": [{"act": "none"}, {"act": "none"}]};
 }
 storyPosition() {
 return {"act": "none"};

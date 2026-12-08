@@ -20,7 +20,7 @@ class TypeScriptStoryWriting(BraceStoryWriting):
         return f'import {{ background, scenario, story }} from "{self.helpers}";'
 
 
-class TypeScriptStoryMap(ScriptStoryMap):  # id:cl-id2xss
+class TypeScriptStoryMap(ScriptStoryMap):
     LEAF_EXTENSION = ".ts"
     story_file_suffixes = script_story_file_suffixes(LEAF_EXTENSION)
     seed_file = Path(__file__).resolve().parent / "seeds" / "story-test.ts"

@@ -87,7 +87,6 @@ class:
     - behavior sits on the object that owns the invariant
     - one reason to change
   rules:
-    - formats-share-identity
     - model-modules-follow-the-partition
     - class-not-property-instance-or-subtype
     - no-prototype-swapping

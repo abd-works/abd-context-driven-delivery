@@ -183,12 +183,12 @@ class CheckedGraph:
         return [violation for violation in found if violation.location not in other_formats]
 
     def _on_session_stories(self, found: list[Violation]) -> list[Violation]:
-        """The violations inside the work's scope, when the session's ticket links its stories by their identities: on
+        """The violations inside the work's scope, when the session's ticket links its stories by their paths: on
         those stories and on everything held under them. A violation on a node of a type a checked practice scopes by stories
         (``PracticeNodeTypes.scope_types``, such as the story map's epics, stories, scenarios, steps, and examples)
         that lies outside them is another increment's work and is left out; files, and every other node, are already
         scoped by the paths the call names."""
-        stories = self._session.story_identities
+        stories = self._session.story_paths
         if not stories or self._checked is None:
             return found
         outside: set[str] = set()

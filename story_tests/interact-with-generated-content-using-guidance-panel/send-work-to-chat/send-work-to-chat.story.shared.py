@@ -1,6 +1,6 @@
 """Send Work To Chat: the shared scenarios the Python tiers replay.
 
-Scenarios: story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md.
+Scenarios: story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md.
 Realizations: .context/review-work-in-board-files-scenario-realization.md, written for the board's files
 panel when these scenarios lived there; the session operations they name are the ones the Files app calls.
 Map: .context/story-map.md, (E) Review Generated Work In File Viewer. Moved here from
@@ -45,7 +45,7 @@ def queued_fills(world) -> list[str]:
 # --- Toggle Practice In Files App ---------------------------------------------------------------------------------
 
 
-@shared_stories.scenario("Add File Or Selection To Chat Context", "Add a file to the chat's context")  # id:st-a2t9nc id:sc-75aytp
+@shared_stories.scenario("Add File Or Selection To Chat Context", "Add a file to the chat's context")
 def _(s):
     @s.given("ticket checkout-flow is assigned the chat checkout-chat, which has checked in")
     def _(world):
@@ -61,7 +61,7 @@ def _(s):
         expect(queued_fills(world)).to(equal([ORDER_CONTEXT_FILL]))
 
 
-@shared_stories.scenario("Add File Or Selection To Chat Context", "Add selected lines to the chat's context")  # id:st-a2t9nc id:sc-9gm6r9
+@shared_stories.scenario("Add File Or Selection To Chat Context", "Add selected lines to the chat's context")
 def _(s):
     @s.given("ticket checkout-flow is assigned the chat checkout-chat, which has checked in")
     def _(world):
@@ -77,7 +77,7 @@ def _(s):
         expect(queued_fills(world)).to(equal([PLACE_CONTEXT_FILL]))
 
 
-@shared_stories.scenario("Add File Or Selection To Chat Context", "Say so when the chat is not connected")  # id:st-a2t9nc id:sc-m68l7u
+@shared_stories.scenario("Add File Or Selection To Chat Context", "Say so when the chat is not connected")
 def _(s):
     @s.given("ticket checkout-flow is assigned the chat checkout-chat")
     def _(world):

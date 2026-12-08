@@ -19,7 +19,7 @@ section: body
 
 ## Increments
 
-### Increment 0: Built <!-- id:in-jvbjym -->
+### Increment 0: Built
 
 **Outcome:** everything the framework, the CDD Kanban, the chat bar, the Files app and the Story UI do today.
 
@@ -501,7 +501,7 @@ section: body
 - *Link markdown steps to code through realizations*: a markdown When's realization links it to the model operations it names (`.sessions/_complete/link-markdown-steps-to-code-through-realizations/`)
 - *Nov 18 demo fixes*: board comments carry the fidelity's rules, the debug button stays in view, file links use the whole path, a plain folder offers only to create the git repository, the Files view opens without Bypass permissions, render saves beside its source, logs roll over at 4 MB, the bar's buttons ask for a skill in plain words, story maps take their shape from the sources, a whiteboard opens as a canvas, a new repository needs no reload, and a chat installs CDD when its folder lacks it
 
-### Increment 1: Decoupled And Synchronized UIs <!-- id:in-fmmbo0 -->
+### Increment 1: Decoupled And Synchronized UIs
 
 **Outcome:** every UI runs on its own as a pane under the guidance panel and follows the pane chosen to drive it: one selection, filter and fidelity across the File Explorer, the Content Viewer, the Knowledge Graph app and the practice explorers, and comments on any node, edge or part of any UI.
 
@@ -572,7 +572,7 @@ section: body
 - *Edit And Delete Comment On Node Or Edge*
 - *Send Comments To Chat As Draft*
 
-### Increment 2: Graph And Model Shaped UI Components <!-- id:in-ib37ss -->
+### Increment 2: Graph And Model Shaped UI Components
 
 **Outcome:** the apps draw each node through UI components shaped by the practice model, generated for the Stories practice first.
 
@@ -594,7 +594,7 @@ section: body
 - *Push Session To Main*
 - *Pull Latest*
 
-### Increment 3: Edit And Search Context Using Graph Tools <!-- id:in-aprj5y -->
+### Increment 3: Edit And Search Context Using Graph Tools
 
 **Outcome:** every action edits, searches and checks its output through the graph tools instead of templates, for every practice.
 
@@ -602,13 +602,9 @@ section: body
 
 **Stories in this increment:**
 
-- *Refactor All Actions To Use Graph Editing Tools Rather Than Templates*
-- *Add Edit Delete And Move Practice Graph Node*
 - *Browse Search And Filter Nodes*
 - *Get Rule Violations*
 - *Correct Violations*
-- *Generate Structure Using Node Tools*
-- *Edit And Validate Stories Nodes*
 - *Edit DDD Graph*
 - *Edit UX Graph*
 - *Edit Clean Engineering Graph*
@@ -619,7 +615,7 @@ section: body
 - *Generate Typescript Components From Nodes*
 - *Generate Code From Nodes*
 
-### Increment 4: Simplify And Consolidate Guideline Logic And Structure <!-- id:in-i89e6a -->
+### Increment 4: Simplify And Consolidate Guideline Logic And Structure
 
 **Outcome:** every practice guideline is moved onto the new structure and installed from it, with base UI components for each practice.
 
@@ -637,8 +633,14 @@ section: body
 - *Generate Base UI Components For UX Practice*
 - *Generate Base UI Components For Clean Engineering Practice*
 - *Generate Base UI Components For BDD Practice*
+- *Refactor Actions Onto Node Tools*
+- *Add Edit Delete And Move Practice Graph Node*
+- *Generate Structure Using Node Tools*
+- *Edit And Validate Stories Nodes*
+- *Refuse Hand Edit Of Practice Model File*
+- *Hand Actions The Node Tools Of Each Fidelity*
 
-### Increment 5: Robust Guideline Builder <!-- id:in-z9z2jd -->
+### Increment 5: Robust Guideline Builder
 
 **Outcome:** a person builds a guideline from context, schema, rules, formats and code, and improves it from examples and the errors they show.
 
@@ -660,7 +662,7 @@ section: body
 - *Add Examples From Existing Work*
 - *Correct Guideline From Identified Errors*
 
-### Increment 6: Repair Guidance From Mistakes <!-- id:in-r5jocy -->
+### Increment 6: Repair Guidance From Mistakes
 
 **Outcome:** a violation is traced back to the guidance that let it happen and that guidance is fixed, a mistake and its correction are captured as a regression example, and a failed example becomes a new named rule, so each error makes every later run better.
 
@@ -672,7 +674,7 @@ section: body
 - *Improve Guidance From Mistake*
 - *Add Rule From Failed Example*
 
-### Increment 7: Enter Commands Faster <!-- id:in-r37nqj -->
+### Increment 7: Enter Commands Faster
 
 **Outcome:** a person types a CDD command with the actions, practices, fidelities and formats offered as they go, and the chat proposes the next command and captures handoffs, corrections and decisions.
 
@@ -690,7 +692,7 @@ section: body
 - *Offer Correction Log Entry*
 - *Offer Decision Record*
 
-### Increment 8: Author Story Maps <!-- id:in-r4rmz2 -->
+### Increment 8: Author Story Maps
 
 **Outcome:** the Story UI editor gets its own remaining stories: dashboard, nested lanes, the node inspector, save history, real-time sessions and AI story changes.
 
@@ -709,7 +711,7 @@ section: body
 - *Mark Story Without A Screen* (partly built: the design canvas says "No screenshot" for a screen without a picture; a story with no screen gets no frame)
 - *Open Story Explorer From Screen Frame* (built in the design canvas explorer only, not in the Story UI)
 
-### Increment 9: Finish File Manager <!-- id:in-ernygv -->
+### Increment 9: Finish File Manager
 
 **Outcome:** the Files app shows a session's generated work: files and folders or the graph, filtered like the files, opening and comparing several files, with comments sent to the chat.
 
@@ -722,7 +724,7 @@ section: body
 - *Test Knowledge Graph Explorer On Session Files* (partly built: the Graph app opens on the session's folder and shows violations; no spec runs on a session's files)
 - *Display Drawio File As Diagram* (partly built: the Files app shows the draw.io editor; no Source tab, no red shape for a violation, and a pressed shape does not open its lines)
 
-### Increment 10: Defect Fixing <!-- id:in-q132v8 -->
+### Increment 10: Defect Fixing
 
 **Outcome:** the small fixes made on the release-1-2-fixes branch reach the 1.2 release: a whiteboard render ends with its board in Claude, each lane keeps its own mods, every chat loads the plugins of the approved lane, and the prompt queue holds only work, with its robots matching the chat's own background tasks.
 

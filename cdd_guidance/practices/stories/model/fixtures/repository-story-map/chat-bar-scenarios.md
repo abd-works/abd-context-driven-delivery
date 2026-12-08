@@ -5,7 +5,7 @@ format: md
 section: body
 ---
 
-# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar <!-- id:ep-ipcea1 -->
+# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar
 
 ### Domain terms
 
@@ -80,7 +80,7 @@ Each term links to its class in the model, [editor-apps-model.md](../../../edito
 | --- | --- | --- | --- | --- |
 | ++Ticket Archive name++ | verb-noun-format | .context/story-map.md | 86 to 88 | Ticket Archive |
 
-## Story: Open Story UI Side Panel From Chat Bar <!-- id:st-osuis1 -->
+## Story: Open Story UI Side Panel From Chat Bar
 
 ### Evidence
 
@@ -185,7 +185,7 @@ Each term links to its class in the model, [editor-apps-model.md](../../../edito
   *And* it shows the DDD tree read from billing/.context  
   *And* it shows no folder of ++checkout-flow++
 
-## Story: Open Kanban Side Panel From Chat Bar <!-- id:st-oksp01 -->
+## Story: Open Kanban Side Panel From Chat Bar
 
 ### Evidence
 
@@ -414,7 +414,7 @@ Deferred (still Intended on the map, 2026-11-06): the story explorer opening bel
 *When* the Person looks at billing-report's ticket  
 *Then* the ticket offers no UX design
 
-## Story: Trace Story Through Artifacts <!-- id:st-tsta01 -->
+## Story: Trace Story Through Artifacts
 
 ### Evidence
 

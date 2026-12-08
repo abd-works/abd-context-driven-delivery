@@ -50,7 +50,7 @@ def seed_checkout_flow_with_outdated_report(project) -> None:
     project.seed_report(CHECKOUT_FLOW, REPORT_WITH_OUTDATED_GRAPH)
 
 
-@shared_stories.scenario("Open Validation Report", "Open a fidelity's latest report")  # id:st-opv2dr id:sc-4intbk
+@shared_stories.scenario("Open Validation Report", "Open a fidelity's latest report")
 def _(s):
     @s.given("checkout-flow's story map has the validation report stories-story-map-20261101T100000.md with its saved graph")
     def _(world):
@@ -75,7 +75,7 @@ def _(s):
         expect(listed).to(equal([("verb-noun-format", [(STORY_MAP_FILE, 6, True)])]))
 
 
-@shared_stories.scenario("Open Validation Report", "Show every fidelity's violations at once")  # id:st-opv2dr id:sc-px9rnd
+@shared_stories.scenario("Open Validation Report", "Show every fidelity's violations at once")
 def _(s):
     @s.given("checkout-flow has violations")
     def _(world):
@@ -90,7 +90,7 @@ def _(s):
         expect((world.report["path"], [(rule["fidelity"]["slug"], rule["rule"]["slug"]) for rule in world.report["rules"]])).to(equal((REPORTS, [(STORY_MAP, "verb-noun-format")])))
 
 
-@shared_stories.scenario("Open Validation Report", "Say a report has no saved graph")  # id:st-opv2dr id:sc-nipkho
+@shared_stories.scenario("Open Validation Report", "Say a report has no saved graph")
 def _(s):
     @s.given("the ticket's latest story_map report has no graph saved beside it")
     def _(world):
@@ -110,7 +110,7 @@ def _(s):
         expect((world.report["has_saved_graph"], world.report["rules"])).to(equal((False, [])))
 
 
-@shared_stories.scenario("Open Validation Report", "Say a report's saved graph is out of date")  # id:st-opv2dr id:sc-rrg2xn
+@shared_stories.scenario("Open Validation Report", "Say a report's saved graph is out of date")
 def _(s):
     @s.given("checkout-flow's latest story_map report has a graph saved in a shape the graph no longer writes")
     def _(world):
@@ -129,7 +129,7 @@ def _(s):
         expect((world.report["is_out_of_date"], world.report["rules"])).to(equal((True, [])))
 
 
-@shared_stories.scenario("Open Validation Report", "Say a validate did not finish")  # id:st-opv2dr id:sc-y5xhao
+@shared_stories.scenario("Open Validation Report", "Say a validate did not finish")
 def _(s):
     @s.given("checkout-flow's latest story_map report was left by a validate cut off before it saved its result")
     def _(world):
@@ -150,7 +150,7 @@ def _(s):
         expect(world.progress.next_action).to(equal("validate"))
 
 
-@shared_stories.scenario("Open Validation Report", "Read the board with an out-of-date report")  # id:st-opv2dr id:sc-mtfikw
+@shared_stories.scenario("Open Validation Report", "Read the board with an out-of-date report")
 def _(s):
     @s.given("checkout-flow's latest story_map report has a graph saved in a shape the graph no longer writes")
     def _(world):
@@ -165,7 +165,7 @@ def _(s):
         expect(progress_in(world.read, STORY_MAP)["report_file"]).to(equal(f"{REPORTS}/{STORY_MAP_REPORT}.md"))
 
 
-@shared_stories.scenario("Open Validation Report", "Say there is no report")  # id:st-opv2dr id:sc-2spnrg
+@shared_stories.scenario("Open Validation Report", "Say there is no report")
 def _(s):
     @s.given("billing-report has no validation report")
     def _(world):

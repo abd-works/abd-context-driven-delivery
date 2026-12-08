@@ -17,19 +17,19 @@ _MAP_FILE = "board/.context/story-map.md"
 _STORY_MAP = (
     "# Story Map — Board\n"
     "\n"
-    "# (E) Move Work On Board <!-- id:ep-aaaaaa -->\n"
+    "# (E) Move Work On Board\n"
     "\n"
     "* 3 increments\n"
     "\n"
-    "## (E) Display Board <!-- id:ep-bbbbbb -->\n"
+    "## (E) Display Board\n"
     "\n"
-    "### (S) Person --> [Open Board](open-board.md) <!-- id:st-cccccc -->\n"
+    "### (S) Person --> [Open Board](open-board.md)\n"
     "\n"
     "The board opens on the person's columns.\n"
     "\n"
-    "### (S) Board Pane --> Draw Columns <!-- id:st-dddddd -->\n"
+    "### (S) Board Pane --> Draw Columns\n"
     "\n"
-    "### (S) Person --> Close Board <!-- id:st-eeeeee -->\n"
+    "### (S) Person --> Close Board\n"
     "\n"
     "---\n"
     "\n"
@@ -53,10 +53,10 @@ with description("the heading and description an outline story map writes a node
         shutil.rmtree(self.root, ignore_errors=True)
 
     with it("should be its heading and the lines under it, up to the next heading"):
-        expect(self.lines["Open Board"].text).to(equal(["### (S) Person --> [Open Board](open-board.md) <!-- id:st-cccccc -->", "", "The board opens on the person's columns.", ""]))
+        expect(self.lines["Open Board"].text).to(equal(["### (S) Person --> [Open Board](open-board.md)", "", "The board opens on the person's columns.", ""]))
 
     with it("should end the last node's lines before the document's own sections"):
-        expect(self.lines["Close Board"].text).to(equal(["### (S) Person --> Close Board <!-- id:st-eeeeee -->", ""]))
+        expect(self.lines["Close Board"].text).to(equal(["### (S) Person --> Close Board", ""]))
 
     with context("renamed"):
         with before.each:
@@ -93,7 +93,7 @@ with description("the heading and description an outline story map writes a node
             self.lines["Draw Columns"].described("Each column is a stage.")
 
         with it("should put the paragraph between blank lines under its heading"):
-            expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP.replace("Draw Columns <!-- id:st-dddddd -->\n\n", "Draw Columns <!-- id:st-dddddd -->\n\nEach column is a stage.\n\n")))
+            expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP.replace("Draw Columns\n\n", "Draw Columns\n\nEach column is a stage.\n\n")))
 
     with context("whose description is taken away"):
         with before.each:
@@ -121,7 +121,7 @@ with description("the heading and description an outline story map writes a node
             self.lines["Open Board"].taken_out_with_under()
 
         with it("should take out only its heading and the paragraph under it"):
-            expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP.replace("### (S) Person --> [Open Board](open-board.md) <!-- id:st-cccccc -->\n\nThe board opens on the person's columns.\n\n", "")))
+            expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP.replace("### (S) Person --> [Open Board](open-board.md)\n\nThe board opens on the person's columns.\n\n", "")))
 
         with it("should move every node below it up by the lines taken out"):
             expect(self.nodes["Draw Columns"].source.start_line).to(equal(9))

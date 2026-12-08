@@ -6,7 +6,7 @@ An *AgentToolSet* is an ordinary class an agent can list and run: each `@agent_t
 - **Seam (terms):** AgentToolSet, ToolSetCollection, ToolsetMembers, ToolsetReference, AgentTool, InvokeLine, ToolRequest, CallsBeingAnswered (`CALLS_BEING_ANSWERED`, held only for progress), `names_alike`, `is_built_in`, AgentOperation, AgentInstructions, AgentToolAnnotation, AgentInstructionsAnnotation, AgentToolSetAnnotation, ToolSetCollectionAnnotation, Collect, ToolSubject, OnSubject, TakesFromCall, NoSessionLog, PublishedWhereHeld, SubAgentAnnotation, ToolSubjectLoader, RecipePlaceholders, ToolCall, SessionOpening (`SESSION_OPENING`), ChatPointer; `tools(...)`, `instructions(...)`, `report_progress`, `reporting_to`, `NO_CHAT`, `SUB_AGENT_CALLER_PREAMBLE`
 - **Dependencies (one-way):** harness/annotations, harness/markdown
 
-## AgentToolSet : AgentToolSetOrigin <!-- id:cl-0idpay -->
+## AgentToolSet : AgentToolSetOrigin
 
 Injected by @agent_toolset — the operations, instructions, and nested collections of one toolset as the tools it publishes.
 
@@ -41,7 +41,7 @@ Injected by @agent_toolset — the operations, instructions, and nested collecti
 ---<<loads the prose it needs through>>--> Markdown
 ---<<creates>>--> Name
 
-## ToolSetCollection : AgentToolSetOrigin <!-- id:cl-uox0ee -->
+## ToolSetCollection : AgentToolSetOrigin
 
 Named child toolsets, iterated in the order they were added; the collection itself may have tools, and it is named and found the way a toolset is.
 
@@ -53,7 +53,7 @@ Named child toolsets, iterated in the order they were added; the collection itse
 ----
 + attach(instance: Any, name: str | None = None): None
 
-## ToolsetMembers <!-- id:cl-wpitg8 -->
+## ToolsetMembers
 
 The members of one toolset class and which of them its annotations make tools, held by the class and walked once.
 
@@ -77,7 +77,7 @@ The members of one toolset class and which of them its annotations make tools, h
 ---<<reads the annotation>>--> AgentInstructionsAnnotation
 ---<<reads the annotation>>--> ToolSetCollectionAnnotation
 
-## ToolsetReference <!-- id:cl-hmhu2u -->
+## ToolsetReference
 
 The one name of a toolset: its class, by its module and its own name. It is text, `module:Class`, only where it crosses a process (configuration, a `hook-handlers.json`, a skill's shell command), and is parsed back there; a module in a hyphenated folder is found under the folders on the import path.
 
@@ -93,7 +93,7 @@ The one name of a toolset: its class, by its module and its own name. It is text
 ---<<makes>>--> AgentToolSet
 ---<<makes the toolset through>>--> ToolsetMembers
 
-## AgentTool : AgentToolDestination <!-- id:cl-4kygnu -->
+## AgentTool : AgentToolDestination
 
 One published member of a toolset: its name in every channel, its input schema, and how a call is answered.
 
@@ -128,7 +128,7 @@ One published member of a toolset: its name in every channel, its input schema, 
 ---<<keeps out of the session log the calls annotated>>--> NoSessionLog
 ---<<prepends the sub-agent hand-off for>>--> SubAgentAnnotation
 
-## InvokeLine <!-- id:cl-1cgmtv -->
+## InvokeLine
 
 Text that holds the `Use MCP tool:` line a skill or command ends with; a tool writes it and the installer reads the tool names back through it.
 
@@ -139,7 +139,7 @@ Text that holds the `Use MCP tool:` line a skill or command ends with; a tool wr
 + is_invoke_line: bool
 ---<<hands the project or call to callables annotated>>--> TakesFromCall
 
-## AgentOperation : AgentTool <!-- id:cl-fo030e -->
+## AgentOperation : AgentTool
 
 An `@agent_tool` member: an operation an agent calls and gets a result from.
 
@@ -147,7 +147,7 @@ An `@agent_tool` member: an operation an agent calls and gets a result from.
 + kind: str
 ----
 
-## AgentInstructions : AgentTool <!-- id:cl-lw6ri7 -->
+## AgentInstructions : AgentTool
 
 An `@agent_instructions` operation: its recipe body, expanded for a call, is the instructions an agent follows.
 
@@ -168,7 +168,7 @@ An `@agent_instructions` operation: its recipe body, expanded for a call, is the
 ---<<fills placeholders with>>--> RecipePlaceholders
 ---<<reads arguments of>>--> ToolCall
 
-## AgentToolAnnotation : Annotation <!-- id:cl-4w2hyk -->
+## AgentToolAnnotation : Annotation
 
 `@agent_tool` on a method: an operation an agent calls and gets a result from; its description is the docstring.
 
@@ -176,7 +176,7 @@ An `@agent_instructions` operation: its recipe body, expanded for a call, is the
 ----
 + installs_member(): bool
 
-## AgentInstructionsAnnotation : Annotation <!-- id:cl-4foo1x -->
+## AgentInstructionsAnnotation : Annotation
 
 `@agent_instructions` on a method: instructions an agent reads; the body runs when they are expanded.
 
@@ -184,7 +184,7 @@ An `@agent_instructions` operation: its recipe body, expanded for a call, is the
 ----
 + installs_member(): bool
 
-## AgentToolSetAnnotation : _ClassJoiningAnnotation <!-- id:cl-32ury9 -->
+## AgentToolSetAnnotation : _ClassJoiningAnnotation
 
 `@agent_toolset` on a class: makes, in its place, a class of the same name that also derives from AgentToolSet, so the class reads as its own domain first.
 
@@ -193,7 +193,7 @@ An `@agent_instructions` operation: its recipe body, expanded for a call, is the
 + annotate(toolset_class: type): type
 ---<<joins the annotated class with>>--> AgentToolSet
 
-## ToolSetCollectionAnnotation : _ClassJoiningAnnotation <!-- id:cl-y5omli -->
+## ToolSetCollectionAnnotation : _ClassJoiningAnnotation
 
 `@toolset_collection` on a class or property: the class is a ToolSetCollection, or the property is one of the toolset's collections.
 
@@ -202,7 +202,7 @@ An `@agent_instructions` operation: its recipe body, expanded for a call, is the
 + annotate(target: Any): Any
 ---<<joins the annotated class with>>--> ToolSetCollection
 
-## Collect <!-- id:cl-wx4fkj -->
+## Collect
 
 `@collect` on a collection's property: answers the same-named property of the collection's children, joined as text or bundled into the property's declared return type.
 
@@ -211,42 +211,42 @@ An `@agent_instructions` operation: its recipe body, expanded for a call, is the
 + of(collection: Any): Any
 	// builds its property with operation_property (harness/markdown)
 
-## ToolSubject : Annotation <!-- id:cl-xhrp3c -->
+## ToolSubject : Annotation
 
 `@tool_subject` on the classmethod that loads the object a tool call acts on, so `@agent_tool` can sit on a domain class whose constructor takes collaborators.
 
 ------
 ----
 
-## OnSubject : Annotation <!-- id:cl-vts83e -->
+## OnSubject : Annotation
 
 Set by the framework, never typed: the tool made from an instance operation of a `@tool_subject` class loads its object from its leading arguments.
 
 ------
 ----
 
-## TakesFromCall : NamesAnnotation <!-- id:cl-rfr6vs -->
+## TakesFromCall : NamesAnnotation
 
 Set by the framework, never typed: the tool's callable takes the project its ToolCall names, or the call itself, which no caller passes.
 
 ------
 ----
 
-## NoSessionLog : Annotation <!-- id:cl-0wmp8d -->
+## NoSessionLog : Annotation
 
 `@noSessionLog` on an operation: its calls stay out of the session log, for reads an agent or a mod repeats often.
 
 ------
 ----
 
-## PublishedWhereHeld : Annotation <!-- id:cl-pel9ld -->
+## PublishedWhereHeld : Annotation
 
 `@published_where_held` on a collection's tool: only the toolset holding the collection itself publishes it, as a practice publishes its shared rules' injection and not each fidelity's again.
 
 ------
 ----
 
-## SubAgentAnnotation : Annotation <!-- id:cl-rpyyhb -->
+## SubAgentAnnotation : Annotation
 
 `@subAgent` on an `@agent_tool` or `@agent_instructions` member: its description starts with the hand-off to a non-blocking background sub-agent.
 
@@ -254,7 +254,7 @@ Set by the framework, never typed: the tool's callable takes the project its Too
 ----
 + with_hand_off(text: str): str
 
-## ToolSubjectLoader <!-- id:cl-rokybg -->
+## ToolSubjectLoader
 
 How a domain class marked `@agent_toolset` finds the object a tool call acts on: its `@tool_subject` classmethod.
 
@@ -268,7 +268,7 @@ How a domain class marked `@agent_toolset` finds the object a tool call acts on:
 ---<<annotates the tools it makes with>>--> OnSubject
 ---<<annotates the tools it makes with>>--> TakesFromCall
 
-## RecipePlaceholders <!-- id:cl-1dggu4 -->
+## RecipePlaceholders
 
 One call's values for a recipe's placeholders: `{{name}}` takes the argument of a parameter the recipe declares, and `{{self.attribute}}` takes the attribute of the toolset the call runs on.
 
@@ -277,7 +277,7 @@ One call's values for a recipe's placeholders: `{{name}}` takes the argument of 
 ----
 + filled(template: str): str
 
-## ToolCall <!-- id:cl-gugxqb -->
+## ToolCall
 
 One call of a tool as its caller made it: the arguments it sent, the folder of the project the calling chat works on, and the request it answers.
 
@@ -297,7 +297,7 @@ One call of a tool as its caller made it: the arguments it sent, the folder of t
 ---<<takes the chat out of the arguments with>>--> ChatPointer
 ---<<opens sessions through>>--> SessionOpening
 
-## SessionOpening <!-- id:cl-c31brg -->
+## SessionOpening
 
 How the process's calls open their sessions: the one *SessionOpener* space/session registers when it is imported. The process keeps one, `SESSION_OPENING`.
 
@@ -311,7 +311,7 @@ How the process's calls open their sessions: the one *SessionOpener* space/sessi
 ---<<opens sessions through>>--> SessionOpener
 ---<<raises>>--> SessionsNotLoaded
 
-## ToolRequest <!-- id:cl-n8vs6k -->
+## ToolRequest
 
 The request a call answers: the chat that sent it and, for a call the cdd server answers, the tool it names, the MCP host answering it, and whether that host answers it for a chat.
 
@@ -324,7 +324,7 @@ The request a call answers: the chat that sent it and, for a call the cdd server
 ----
 + sent_by(chat: ChatPointer | None): ToolRequest
 
-## ChatPointer <!-- id:cl-8xm39r -->
+## ChatPointer
 
 Which chat a tool call, and the session.log line it writes, came from, so `read_loop` can put that chat's words back under the line. `NO_CHAT` is the pointer of a call that came from no chat.
 

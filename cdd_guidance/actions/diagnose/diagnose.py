@@ -10,7 +10,7 @@ from harness.mcp.mcp_annotations import mcp
 
 @noCatalog
 @agent_toolset
-class Diagnose(GuidanceAction):  # id:cl-7oevm1
+class Diagnose(GuidanceAction):
     """Disciplined diagnosis loop for hard bugs and performance regressions.
 
     Dispatches a non-blocking sub-agent that works through the full phase sequence:

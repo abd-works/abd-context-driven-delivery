@@ -20,7 +20,7 @@ JsonDocument = dict[str, object]
 """A JSON object the page carries in a script: the explorer tree, or one transition."""
 
 
-class UxMapNotEmbedded(ValueError):  # id:cl-m5mady
+class UxMapNotEmbedded(ValueError):
     """The HTML holds no UX map to read. Only a page this format rendered carries one, as JSON in a ux-map-json
     comment; any other HTML is a mockup to look at, not a source to parse."""
 
@@ -28,7 +28,7 @@ class UxMapNotEmbedded(ValueError):  # id:cl-m5mady
 _VISUAL_STATES = frozenset({"selected", "disabled", "primary", "expanded", "collapsed", "hidden", "checked", "error"})
 
 
-class HtmlControl(JsonControl):  # id:cl-e92qcv
+class HtmlControl(JsonControl):
     """A control in the review page: a visible affordance for its control type, with the data attributes the
     mockup's scripts read to follow its interactions."""
 
@@ -171,7 +171,7 @@ _CONTROL_WRITERS = {
 }
 
 
-class HtmlUxMap(JsonUxMap):  # id:cl-8yigdv
+class HtmlUxMap(JsonUxMap):
     """Render a review shell: mockup on the left, story explorer on the right. The shell carries the map's JSON
     document, so this is the JSON format inside a page: parse reads back the document the shell carries; HTML
     written any other way is not a parse source. Its controls are HtmlControls, which write their own markup."""

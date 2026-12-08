@@ -1,6 +1,6 @@
 """Read Files In Source View: the shared scenarios the Python tiers replay.
 
-Scenarios: story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md.
+Scenarios: story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md.
 Realizations: .context/review-work-in-board-files-scenario-realization.md, written for the board's files
 panel when these scenarios lived there; the session operations they name are the ones the Files app calls.
 Map: .context/story-map.md, (E) Review Generated Work In File Viewer. Moved here from
@@ -44,7 +44,7 @@ README_TEXT = "# Checkout\n\n## Place an order\nPick the books.\n\n## Pay\n\n```
 CHANGED_ON_DISK_TEXT = ORDER_TEXT + "# changed on disk by someone else" + chr(10)
 
 
-@shared_stories.scenario("View File In Source View", "Show a code file in the viewer with its lines numbered")  # id:st-8smllw id:sc-rusx64
+@shared_stories.scenario("View File In Source View", "Show a code file in the viewer with its lines numbered")
 def _(s):
     @s.given("checkout-flow's session holds order.py")
     def _(world):
@@ -59,7 +59,7 @@ def _(s):
         expect((world.opened["language"], world.opened["text"].splitlines()[11])).to(equal(("python", PLACE_LINES[0])))
 
 
-@shared_stories.scenario("Render File As A Page", "Render a markdown file as the page it describes")  # id:st-zygydm id:sc-xz3j7k
+@shared_stories.scenario("Render File As A Page", "Render a markdown file as the page it describes")
 def _(s):
     @s.given("checkout-flow's session holds README.md, which starts # Checkout")
     def _(world):
@@ -75,7 +75,7 @@ def _(s):
         expect((world.opened["language"], world.opened["text"])).to(equal(("markdown", README_TEXT)))
 
 
-@shared_stories.scenario("Save Edited File", "Save the edited text to the file on disk")  # id:st-t4zgvp id:sc-c19iy7
+@shared_stories.scenario("Save Edited File", "Save the edited text to the file on disk")
 def _(s):
     @s.given("the viewer shows order.py of checkout-flow, read with its version")
     def _(world):
@@ -100,7 +100,7 @@ def _(s):
 
 
 # Interaction: what someone else writes into order.py on disk while the viewer shows it.
-@shared_stories.scenario("Save Edited File", "Refuse to save over a file changed on disk since it was read")  # id:st-t4zgvp id:sc-7jah5e
+@shared_stories.scenario("Save Edited File", "Refuse to save over a file changed on disk since it was read")
 def _(s):
     @s.given("the viewer shows order.py of checkout-flow, read with its version")
     def _(world):
@@ -131,7 +131,7 @@ def _(s):
         expect((world.project.root / "src" / "checkout" / "receipt.py").read_text(encoding="utf-8")).to(equal(ORDER_TEXT))
 
 
-@shared_stories.scenario("Save Edited File", "Refuse to read or save a file inside the repository's .git folder")  # id:st-t4zgvp id:sc-8tk233
+@shared_stories.scenario("Save Edited File", "Refuse to read or save a file inside the repository's .git folder")
 def _(s):
     @s.given("checkout-flow's repository holds .git/config")
     def _(world):

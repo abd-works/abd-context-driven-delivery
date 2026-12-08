@@ -9,7 +9,7 @@ import re
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-from harness.drawio import IDENTITY_FIELD, CellStyle, DrawioCell, DrawioPage
+from harness.drawio import CellStyle, DrawioCell, DrawioPage
 from harness.whiteboard import Box
 from cdd_guidance.practices.clean_engineering.model.diagram.geometry import Point, Segment, segments_cross
 
@@ -20,7 +20,7 @@ QUOTED_TITLE_CHARS = 80
 
 
 
-class ClassDiagramPage:  # id:cl-kuunwx
+class ClassDiagramPage:
     """One page of a class diagram, read over the framework's draw.io page (``page``): the class boxes on it, and the
     edges between them with their kinds, anchors, and routes, which are the class diagram's own. The Clean Engineering
     class model reads a diagram, and keeps the positions of the one it replaces, through it, and so does each layout
@@ -112,8 +112,7 @@ def _as_one_cell(cell: DrawioCell) -> ET.Element:
     element = cell.element
     if element.get('id') is not None:
         return element
-    carried = {IDENTITY_FIELD: cell.identity} if cell.identity else {}
-    whole = ET.Element('mxCell', attrib={**element.attrib, 'id': cell.id, 'value': cell.label, **carried})
+    whole = ET.Element('mxCell', attrib={**element.attrib, 'id': cell.id, 'value': cell.label})
     whole.extend(list(element))
     return whole
 

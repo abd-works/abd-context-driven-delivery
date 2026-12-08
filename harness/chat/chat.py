@@ -102,7 +102,7 @@ class ChatCheckIn(TypedDict, total=False):
     transcript: str
 
 
-class ChatCommand:  # id:cl-p352u0
+class ChatCommand:
     """A command a chat takes at its check-in: the message it came in, and what to do with its text."""
 
     def __init__(self, message: str, kind: str, text: str) -> None:
@@ -126,7 +126,7 @@ class ChatCommand:  # id:cl-p352u0
         return self._text
 
 
-class ChatMessage(ChatCommand):  # id:cl-kzv165
+class ChatMessage(ChatCommand):
     """A message sent to a chat, as the board lists it: when it was sent, where it stands, and why it failed."""
 
     def __init__(self, message: str, sent: SentCommand, state: MessageState) -> None:
@@ -151,14 +151,14 @@ class ChatMessage(ChatCommand):  # id:cl-kzv165
         return self._reason
 
 
-class ChatNotConnectedError(LookupError):  # id:cl-jl9as5
+class ChatNotConnectedError(LookupError):
     """Raised when a command is sent to a chat whose mod has not checked in lately."""
 
     def __init__(self, chat: str) -> None:
         super().__init__(f"chat {chat!r} is not connected: is the cdd-board mod loaded in it?")
 
 
-class ChatMessageMayBeShowing(RuntimeError):  # id:cl-nvguoz
+class ChatMessageMayBeShowing(RuntimeError):
     """Raised when a message the chat took moments ago is resent: the chat may still be showing it, and would show it
     twice."""
 
@@ -263,7 +263,7 @@ class NewChat:
 
 @language_adapter(language="typescript")
 @agent_toolset
-class Chats:  # id:cl-entz5g
+class Chats:
     """The Claude Code chats on this machine: list the ones connected now, and open a new one in the Claude app.
 
     Every chat runs its own cdd server and the board runs another, so the chats are folders every process can read,
@@ -323,7 +323,7 @@ class Chats:  # id:cl-entz5g
 @identity("id")
 @language_adapter(language="typescript")
 @agent_toolset
-class Chat:  # id:cl-v9dlja
+class Chat:
     """Reach a Claude Code chat from outside it and send it a command; it checks in, takes the commands, and says
     which it showed and finished.
 

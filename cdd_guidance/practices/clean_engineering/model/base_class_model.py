@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Iterable, List, Optional
 
-from harness.graph.minted_identities import MintedIdentities
 from harness.graph.model_node import ModelChildren
 from harness.graph.same_nodes import SameNodes, tree_places
 from harness.graph.graph import Graph
@@ -33,7 +32,7 @@ _PEER_COMPOSING_STEREOTYPES = frozenset({"entity", "aggregate root"})
 MODULE_FUNCTION_HOLDER = "_module"
 
 
-class UnreadableSource(ValueError):  # id:cl-unr3ad
+class UnreadableSource(ValueError):
     """A source file its language cannot read, such as Python that does not parse. Reading it as an empty or partial
     model would drop its classes from every check without saying so."""
 
@@ -96,7 +95,7 @@ def companion_interface_name(class_name: str, known_names: Iterable[str]) -> str
     return None
 
 
-class OoadClass(OoadNode):  # id:cl-nwyp7l
+class OoadClass(OoadNode):
     _semantic_type_name = "OoadClass"
     # The kinds of member this class holds; a format's class names its own, which spell their lines in that format.
     property_type: type = Property
@@ -242,8 +241,6 @@ class OoadClass(OoadNode):  # id:cl-nwyp7l
         """Copy what the class itself says; its properties and operations are reconciled as children."""
         assert isinstance(source, OoadClass)
         self.name = source.name
-        # A copy in another format is the same class, so it carries the identity every format writes it with.
-        self.identity = source.identity
         self.intent = source.intent
         self.stereotypes = list(source.stereotypes)
         self.module_path = list(source.module_path)
@@ -255,8 +252,8 @@ class OoadClass(OoadNode):  # id:cl-nwyp7l
 
     def take_words_from(self, earlier: "OoadClass") -> None:
         """Keep the intent, the invariants no single member governs, and the member words it has, and take earlier's
-        where it has none, member by member. Each member is found in earlier by the identity it carries, else by its
-        place in the class (``SameNodes``), never by its name, so a member renamed in one format keeps its words; a
+        where it has none, member by member. Each member is found in earlier by its place in the class (``SameNodes``),
+        never by its name, so a member renamed in one format keeps its words; a
         constructor stands at one place whatever its format calls it."""
         self.intent = self.intent or earlier.intent
         self.invariants = self.invariants or list(earlier.invariants)
@@ -289,7 +286,6 @@ class OoadClass(OoadNode):  # id:cl-nwyp7l
 
     def as_record(self) -> dict:
         return {
-            "identity": self.identity,
             "name": self.name,
             "sequential_order": self.sequential_order,
             "intent": self.intent,
@@ -371,7 +367,7 @@ class OoadClass(OoadNode):  # id:cl-nwyp7l
         ]
 
 
-class ClassArrows:  # id:cl-skcytk
+class ClassArrows:
     """Where each relationship drawn from a class lands, which the class makes once and keeps (``oclass.arrows``): a
     composition, aggregation, or association becomes the properties whose type names its target; a dependency, what
     the class does to another class at run time, joins the class's dependencies; inheritance is the class's bases."""
@@ -407,7 +403,7 @@ class ClassArrows:  # id:cl-skcytk
 MODEL_DOCUMENT_ENDING = "-model.md"
 
 
-class Module(OoadNode):  # id:cl-rizha8
+class Module(OoadNode):
     """A named module boundary grouping closely related classes."""
 
     _semantic_type_name = "Module"
@@ -476,7 +472,6 @@ class Module(OoadNode):  # id:cl-rizha8
 
     def as_record(self) -> dict:
         return {
-            "identity": self.identity,
             "name": self.name,
             "sequential_order": self.sequential_order,
             "description": self.description,
@@ -568,7 +563,7 @@ class Module(OoadNode):  # id:cl-rizha8
         self._classes.reconcile(source.classes, self.load_class)
 
 
-class ModuleSourceFacts:  # id:cl-29pkq4
+class ModuleSourceFacts:
     """What the file and the folder a module was read from say, which the module makes once and keeps
     (``module.source_facts``): the file's text and the lines each class spans, what the file imports, the facts the
     folder's context files give, and what its public source files document."""
@@ -606,7 +601,7 @@ class ModuleSourceFacts:  # id:cl-29pkq4
         self._module.public_source_internal = public.internal_notes()
 
 
-class CleanEngineeringModel(OoadNode, MintedIdentities, FormatAdapter):  # id:cl-0qsp70
+class CleanEngineeringModel(OoadNode, FormatAdapter):
     _semantic_type_name = "CleanEngineeringModel"
     # The kind of module this model holds; a format's model names its own.
     module_type: type = Module
@@ -652,13 +647,6 @@ class CleanEngineeringModel(OoadNode, MintedIdentities, FormatAdapter):  # id:cl
             return True
         return all(not oclass.properties and not oclass.operations and not oclass.relationships for oclass in classes)
 
-    @property
-    def written_parts(self) -> List[OoadNode]:
-        """Every module, nested modules included, and every class: the parts its formats write with an identity
-        (``MintedIdentities``)."""
-        modules, _places = tree_places(self.modules, lambda module: module.modules)
-        return [*modules, *self.every_class()]
-
     def every_class(self) -> List[OoadClass]:
         """Every class in every module, nested modules included, in module order."""
         found: List[OoadClass] = []
@@ -683,8 +671,7 @@ class CleanEngineeringModel(OoadNode, MintedIdentities, FormatAdapter):  # id:cl
         """Give each module and class this model still holds the words earlier held for it, where this model has none,
         and each module its dependencies on modules this model does not hold: a render from a drawing, which writes no
         prose and draws no arrow to a module it does not show, keeps them from the document it is written onto. Each
-        module and class is found in earlier by the identity it carries, else by its place under the same parent
-        (``SameNodes``), never by its name, so a module or class renamed in one format still keeps its words."""
+        module and class is found in earlier by its place under the same parent (``SameNodes``), never by its name, so a module or class renamed in one format still keeps its words."""
         shown = {module.name for module in self.modules}
         earlier_modules, earlier_places = tree_places(earlier.modules, lambda module: module.modules)
         same_modules = SameNodes(earlier_modules, earlier_places)

@@ -18,7 +18,7 @@ _EMPTY_EPIC_COLUMNS = (2, 8)
 _EXTRA_EPIC_COLUMNS = (1, 5)
 
 
-class DiagramStoryNode:  # id:cl-v9e4bh
+class DiagramStoryNode:
     """Placement shared by a diagram epic, story, and increment."""
 
     first_x = 0
@@ -115,9 +115,6 @@ class DiagramStoryCell:
         self.cell_id = ""
         # The actor a story cell names on itself, for a format that writes it on the card rather than in a cell above.
         self.actor = ""
-        # The identity of the node the cell draws, as the format carries it on the cell; empty for a cell that carries
-        # none.
-        self.identity = ""
         self.x = self.y = self.width = self.height = 0.0
         self.node: Optional[Epic] = None
 
@@ -158,7 +155,7 @@ class DiagramStoryCell:
         return self.beneath(bars)
 
 
-class DiagramStory(Story, DiagramStoryNode):  # id:cl-scfmg2
+class DiagramStory(Story, DiagramStoryNode):
     pitch = 60
     size = 50
     row_y = 345
@@ -171,7 +168,7 @@ class DiagramStory(Story, DiagramStoryNode):  # id:cl-scfmg2
     actor_stroke = "#6c8ebf"
 
 
-class DiagramEpic(Epic, DiagramStoryNode):  # id:cl-6dsby7
+class DiagramEpic(Epic, DiagramStoryNode):
     story_class = DiagramStory
     row_y = 120
     nested_row_y = 195
@@ -238,7 +235,7 @@ class DiagramIncrement(Increment, DiagramStoryNode):
     stroke = "#666666"
 
 
-class DiagramStoryMap(StoryMap):  # id:cl-ri1kuh
+class DiagramStoryMap(StoryMap):
     """Story map whose epics and stories are the diagram types."""
 
     base_width = 200
@@ -252,14 +249,12 @@ class DiagramStoryMap(StoryMap):  # id:cl-ri1kuh
         owners: List[DiagramStoryCell] = []
         for cell in sorted((c for c in cells if c.role == "epic"), key=lambda c: c.x):
             cell.node = self.epic_class(cell.text.strip(), len(self.epics) + 1)
-            cell.node.identity = cell.identity
             self.epics.append(cell.node)
             owners.append(cell)
         for cell in sorted((c for c in cells if c.role == "subepic"), key=lambda c: (c.depth, c.x)):
             owner = cell.beneath([o for o in owners if o.depth < cell.depth])
             if owner is not None:
                 cell.node = self.epic_class(cell.text, len(owner.node.epics) + 1)
-                cell.node.identity = cell.identity
                 owner.node.epics.append(cell.node)
                 owners.append(cell)
         self._place_stories(cells, owners)
@@ -273,7 +268,6 @@ class DiagramStoryMap(StoryMap):  # id:cl-ri1kuh
             if owner is None:
                 continue
             story = self.story_class(cell.text, len(owner.node.stories) + 1, cell.story_type)
-            story.identity = cell.identity
             actor = actors[id(cell)].text.strip() if id(cell) in actors else cell.actor
             if actor:
                 story.actors = [actor]
@@ -416,7 +410,7 @@ class ThinSliceLane(NamedTuple):
     stories: Dict[int, List[Story]]
 
 
-class ThinSliceLayout:  # id:cl-484j7b
+class ThinSliceLayout:
     """A story map's increments laid out as a thin slice, the one layout every drawn format draws: a column for each
     epic that holds stories of its own, or holds no epic, in map order, so a sub-epic's own stories come first and each
     sub-epic nested in it has a column of its own after them; each column wide enough for the most stories any one
@@ -433,8 +427,7 @@ class ThinSliceLayout:  # id:cl-484j7b
         starts = [left + sum(widths[:index]) for index in range(len(held))]
         self.columns = [ThinSliceColumn(epic, sub, node, x, width) for (epic, sub, node), x, width in zip(held, starts, widths)]
 
-    @staticmethod
-    def _columns_of(sub: Epic) -> List[Epic]:
+    def _columns_of(self, sub: Epic) -> List[Epic]:
         """The epics under sub, itself first, that take a column: each holding stories of its own, and each holding no
         epic, so a sub-epic with nothing in it still has room for its header."""
         return [node for node in [sub, *sub.descendants.epics()] if node.stories or not node.epics]

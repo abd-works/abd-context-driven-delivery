@@ -18,7 +18,7 @@ from story_test import and_, given, scenario, story, then, when
 
 # Story: Serve A Feature Branch On The Dev Lane
 # Actor: Person
-with story("Serve A Feature Branch On The Dev Lane"):  # id:st-qt617r
+with story("Serve A Feature Branch On The Dev Lane"):
     with scenario("Serve the feature's worktree as it is on disk"):
         with given("checkout-flow's worktree seed_ticket_worktree has its branch CHECKOUT_FLOW out"):
             self.lanes = seed_lanes(Path(tempfile.mkdtemp()))

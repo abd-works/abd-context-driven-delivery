@@ -5,7 +5,7 @@ format: md
 section: body
 ---
 
-# Sub-epic: Check Clean Engineering Code Through The Graph <!-- id:ep-5epdhi -->
+# Sub-epic: Check Clean Engineering Code Through The Graph
 
 Story map: [Check Clean Engineering Code Through The Graph](../../../../.context/story-map.md#e-check-clean-engineering-code-through-the-graph). Session release-1-2-fixes.
 
@@ -19,30 +19,30 @@ Story map: [Check Clean Engineering Code Through The Graph](../../../../.context
 
 > In steps: the shop project holds `shop/cart.py`, whose class Cart has the function total, and the shop folder owns its module card, `shop/.context/module-context.md`, so it is a module: a folder without a card is a package, a part of the module above it, and is measured with that module, never on its own.
 
-## Story: Record Module Measures As Node Facts <!-- id:st-ngstt9 -->
+## Story: Record Module Measures As Node Facts
 
 ### Evidence
 
 Observed (`cdd_guidance/practices/clean_engineering/measures/code_measures_spec.py`, `cdd_guidance/practices/clean_engineering/measures/code_measures_heavy_spec.py`). The count of defects for each thousand lines of a branch, which the backlog item also lists for a module, is not part of this build.
 
-#### Scenario: Keep a module's measures on its node <!-- id:sc-k83t09 -->
+#### Scenario: Keep a module's measures on its node
 
-*Given* the shop project's config has a `code_measures` section <!-- id:st-ldq4vu -->
-*When* Claude Code validates clean-engineering-code on `shop/cart.py` <!-- id:st-wt0b5j -->
-*Then* the node of the module shop holds modules_importing 0, counted by the practice's own reader <!-- id:st-5s3d71 -->
+*Given* the shop project's config has a `code_measures` section
+*When* Claude Code validates clean-engineering-code on `shop/cart.py`
+*Then* the node of the module shop holds modules_importing 0, counted by the practice's own reader
 
-#### Scenario: Read the measures the graph already holds from the graph <!-- id:sc-mf9pxd -->
+#### Scenario: Read the measures the graph already holds from the graph
 
-*Given* the shop project's config has a `code_measures` section, which names no tool for a module's import loops or the modules it imports <!-- id:st-5iaw9m -->
-*When* the code measures of `shop/cart.py` are taken <!-- id:st-ko69qj -->
-*Then* its import loops and the modules it imports are counted from the imports between modules every read records, and no tool is asked <!-- id:st-7lbw4l -->
-  *And* the node keeps no second fact for either <!-- id:st-rxgquy -->
+*Given* the shop project's config has a `code_measures` section, which names no tool for a module's import loops or the modules it imports
+*When* the code measures of `shop/cart.py` are taken
+*Then* its import loops and the modules it imports are counted from the imports between modules every read records, and no tool is asked
+  *And* the node keeps no second fact for either
 
-#### Scenario: Show a module's measures in its metrics group <!-- id:sc-cdxvse -->
+#### Scenario: Show a module's measures in its metrics group
 
 Decided 2026-11-22: a module's metrics group shows its import loops, held to none, and the modules it imports, which has no limit and raises no violation. Decided 2026-11-24 ("we should add facts at the class and module level ... so that way we have no metrics gate, validate does it"): the modules that import it are held to 40, and the group shows three more measures taken over all its files, each with its limit: the lines of code in its longest file (800), the maintainability index of its least maintainable file (20 or higher), the average total complexity of its classes (15), and the blocks of code it repeats from another file (0, counted as jscpd counts a clone: five or more lines and fifty or more tokens).
 
-*Given* the shop project's config has a `code_measures` section <!-- id:st-mhniov -->
-*When* the code measures of `shop/cart.py` are taken and the explorer tree is built again <!-- id:st-m0yb0e -->
-*Then* the metrics group under the module shop shows its import loops with the limit 0, the modules it imports with its value and no limit, then the modules that import it, its longest file, its least maintainable file, its average class complexity and its copied blocks, each with its limit <!-- id:st-0avgd7 -->
-  *And* the measure with no limit is not marked as past a limit <!-- id:st-qmgya5 -->
+*Given* the shop project's config has a `code_measures` section
+*When* the code measures of `shop/cart.py` are taken and the explorer tree is built again
+*Then* the metrics group under the module shop shows its import loops with the limit 0, the modules it imports with its value and no limit, then the modules that import it, its longest file, its least maintainable file, its average class complexity and its copied blocks, each with its limit
+  *And* the measure with no limit is not marked as past a limit

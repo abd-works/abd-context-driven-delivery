@@ -44,7 +44,7 @@ shared_stories = SharedStories("Arrange Board And Ticket Details")
 STAGES = ("Discovery", "Specification", "Implementation", "Hardening")
 
 
-@shared_stories.scenario("Display Ticket Details", "Show the ticket of a card pressed anywhere")  # id:st-y0wg8c id:sc-p3a9h0
+@shared_stories.scenario("Display Ticket Details", "Show the ticket of a card pressed anywhere")
 def _(s):
     @s.given("the ticket billing-report is In progress in Discovery with nothing recorded")
     def _(world):
@@ -67,7 +67,7 @@ def _(s):
         expect({slug: progress_in(world.selected, slug)["state"] for slug in DISCOVERY_FIDELITY_SLUGS}).to(equal(dict.fromkeys(DISCOVERY_FIDELITY_SLUGS, "not_started")))
 
 
-@shared_stories.scenario("Display Ticket Details", "Name a split ticket by the ticket it came from")  # id:st-y0wg8c id:sc-d5k6hy
+@shared_stories.scenario("Display Ticket Details", "Name a split ticket by the ticket it came from")
 def _(s):
     @s.given("the ticket child has scope story and parent epic in its session.json")
     def _(world):
@@ -82,7 +82,7 @@ def _(s):
         expect((world.selected["title"], world.selected["session"]["scope"], world.selected["session"]["parent"])).to(equal(("child", "story", "epic")))
 
 
-@shared_stories.scenario("Set Stage WIP Limit", "Set a stage's limit")  # id:st-0sbk95 id:sc-gkan9w
+@shared_stories.scenario("Set Stage WIP Limit", "Set a stage's limit")
 def _(s):
     @s.given("the Discovery stage has the limit 3")
     def _(world):
@@ -101,7 +101,7 @@ def _(s):
         expect(column_in(world.data_of(world.Board.load().show()), "Discovery")["wip_limit"]).to(equal(RAISED_DISCOVERY_LIMIT))
 
 
-@shared_stories.scenario("Set Stage WIP Limit", "Give every stage a limit of 3 until a person sets one")  # id:st-0sbk95 id:sc-ayotjs
+@shared_stories.scenario("Set Stage WIP Limit", "Give every stage a limit of 3 until a person sets one")
 def _(s):
     @s.given("the repository has no .sessions/_board.json")
     def _(world):
@@ -117,7 +117,7 @@ def _(s):
         expect([column_in(world.read, stage)["wip_limit"] for stage in STAGES]).to(equal([DISCOVERY_LIMIT] * len(STAGES)))
 
 
-@shared_stories.scenario("Set Stage WIP Limit", "Show a stage over its limit")  # id:st-0sbk95 id:sc-lfatzj
+@shared_stories.scenario("Set Stage WIP Limit", "Show a stage over its limit")
 def _(s):
     @s.given("the Discovery stage holds the tickets billing-report, move-me, and back-to-backlog")
     def _(world):

@@ -15,7 +15,7 @@ Markdown channel for *PromptNotify*. The module's purpose, seam, and dependencie
 
 ---
 
-## PromptNotify <!-- id:cl-4gc9zt -->
+## PromptNotify
 
 *PromptNotify* is the preToolUse hook. It toasts when the invoked member, or an inherited begin, carries *Toast*.
 
@@ -51,7 +51,7 @@ show_toast(toast: str, workspace_roots: list[Path | str]): list[Path]
 install_ide_toast_extension(): Path
 	// copies ide_toast into the Cursor extensions folder once per process
 
-## ToastFile <!-- id:cl-oyl972 -->
+## ToastFile
 The toast notice of one workspace folder, `.cursor/prompt-notify-toast.json`. Nothing about one hook event is kept on the shared *PromptNotify*; each toast is written through its own *ToastFile*.
 
 show(message: str, now: datetime): Path

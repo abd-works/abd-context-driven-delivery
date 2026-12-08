@@ -6,7 +6,7 @@ The *Catalog* renders CDD's practices, actions, and approach as pages; a *Catalo
 - **Seam (terms):** Catalog, CatalogPractice, CatalogFidelity; the MCP operations `catalog.generate_catalog`, `catalog.apply_brand`, `catalog.generate_project_approach`, `catalog.configure_project_approach`; `python -m harness.catalog_generator.generate_cdd_catalog`
 - **Dependencies (one-way):** harness/annotations, harness/agent_tools, harness/markdown, harness/guidance, harness/installation, harness/git, harness/mcp
 
-## Catalog <!-- id:cl-e54tlx -->
+## Catalog
 
 The top-level entry point - the only class `generate_cdd_catalog.py` calls. Holds the project it is generated for, and writes every page with the parts it holds: its project, its brand, its approach copy, and its practices.
 
@@ -36,7 +36,7 @@ The top-level entry point - the only class `generate_cdd_catalog.py` calls. Hold
 ---<<creates>>--> GitCitation
 ---<<creates>>--> HubBoard
 
-## CatalogPractice <!-- id:cl-rkg54r -->
+## CatalogPractice
 
 One practice as the catalog shows it: the live `PracticeGuidance`, the catalog card it gives itself, its place in the catalogue, and the fidelities it shows, each placed in the board's stage columns. Its slash command is the folder the Claude Code skill install writes its skill into.
 
@@ -79,7 +79,7 @@ One practice as the catalog shows it: the live `PracticeGuidance`, the catalog c
 ---<<reads a file's format with>>--> Format
 ---<<leaves out what is annotated>>--> NoCatalog
 
-## CatalogSkills <!-- id:cl-qma181 -->
+## CatalogSkills
 
 The skill install whose folder names are the slash commands the catalog shows, made once for the practices of one catalog.
 
@@ -92,7 +92,7 @@ The skill install whose folder names are the slash commands the catalog shows, m
 ---<<creates>>--> IdeLayout
 ---<<asks whether Skill publishes>>--> AgentTool
 
-## CatalogFidelity <!-- id:cl-trenql -->
+## CatalogFidelity
 
 A fidelity as the catalog shows it: its board column, its board label, the opening of its overview, and its example files.
 

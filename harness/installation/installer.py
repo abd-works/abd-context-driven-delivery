@@ -62,7 +62,7 @@ class ServersNotRegistered(LookupError):
         )
 
 
-class InstallChannels:  # id:cl-v5w8kb
+class InstallChannels:
     """The installations of one install, made once and used for every member of every toolset: one installation of each
     file channel (skills, commands, rules), one of each channel registered with the Installer, and the language
     adapters. Each keeps the files it writes in the install record."""
@@ -105,7 +105,7 @@ class InstallChannels:  # id:cl-v5w8kb
         return {channel.destination.channel: channel.published for channel in self.registered}
 
 
-class ServerChannels:  # id:cl-fzufi2
+class ServerChannels:
     """The kinds of registered channel every install publishes through, beside its file channels: harness/mcp and
     harness/hooks each register theirs when they are imported (``SERVER_CHANNELS.register(kind)``), so this module
     never imports them and a new channel is one more registration. The process keeps one."""
@@ -129,7 +129,7 @@ class ServerChannels:  # id:cl-fzufi2
 SERVER_CHANNELS = ServerChannels()
 
 
-class InstallRun:  # id:cl-fsvzne
+class InstallRun:
     """One install of toolsets into an installer's IDE folder, every toolset the repository defines when none are named:
     it writes every channel's files (`publish`), tidies the folder and saves the install record, stands each channel's
     server up and starts it (`stand_up`), then diagnoses what it deployed and records the diagnosis (`diagnosis`).
@@ -320,7 +320,7 @@ class InstallRun:  # id:cl-fsvzne
 
 @noCatalog
 @agent_toolset
-class Installer:  # id:cl-banoqb
+class Installer:
     """Publish every annotated member of the toolsets a repository defines into one IDE folder, through the installation
     of each channel its annotations name, then start the servers the installed files point at.
 

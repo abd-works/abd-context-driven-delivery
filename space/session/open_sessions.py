@@ -36,7 +36,7 @@ class SessionNameRequiredError(ValueError):
         )
 
 
-class UnknownSessionError(LookupError):  # id:cl-dmz5om
+class UnknownSessionError(LookupError):
     """Raised when a chat switches to a name no session has and did not ask for it to be made, such as a misspelt name:
     it names the name asked for and the sessions there are, and nothing is made or opened."""
 
@@ -54,7 +54,7 @@ class UnknownSessionError(LookupError):  # id:cl-dmz5om
 SessionOpenedListener = Callable[[Session, str], str]
 
 
-class OpenSessions:  # id:cl-68o51s
+class OpenSessions:
     """*OpenSessions* are which session each chat has open in one checkout, kept by the cdd server under ``~/.cdd``
     (*WorkState*), never in the checkout: the chat a call comes from keeps its own, and a call naming no chat keeps one
     for the checkout folder. ``main`` is open when no other is, and a chat in a ticket's own worktree always works on
@@ -140,7 +140,7 @@ class OpenSessions:  # id:cl-68o51s
         chat = call.chat_id if call is not None else ""
         ticket = self._ticket_of_worktree()
         if ticket is not None:
-            opened = self.open(ticket, chat)
+            opened = self._warmed(self.open(ticket, chat), call)
             return SwitchedSession(opened, self._told_on_opening(opened, chat), asked_in_ticket_worktree=name)
         wanted = self._name_to_switch_to(name, chat)
         folder = sessions.folder_of(wanted)
@@ -148,8 +148,16 @@ class OpenSessions:  # id:cl-68o51s
         if not is_kept and not create:
             raise UnknownSessionError(wanted, [MAIN_SESSION_NAME, *sorted(sessions.listing.open_names())])
         session = sessions.held.load(folder) if is_kept else sessions.create(wanted, workpath)
-        opened = self.open(session, chat)
+        opened = self._warmed(self.open(session, chat), call)
         return SwitchedSession(opened, self._told_on_opening(opened, chat), chat_works_in=call.project if call is not None else None)
+
+    def _warmed(self, session: Session, call: ToolCall | None) -> Session:
+        """session, its graph warming (``SessionGraph.warm``) when a chat's call opened it, so the chat's first view
+        finds the whole read under way. A call made in process, as a spec or a script makes one, warms nothing: it reads
+        the graph when it asks, on its own thread."""
+        if call is not None and call.request.answers_a_chat:
+            session.session_graph.warm(call)
+        return session
 
     def _name_to_switch_to(self, name: str, chat: str) -> str:
         cleaned = Name(name or self.state(chat).session).title_slug
@@ -158,7 +166,7 @@ class OpenSessions:  # id:cl-68o51s
         return cleaned
 
 
-class SwitchedSession:  # id:cl-vcui3y
+class SwitchedSession:
     """*SwitchedSession* is one switch of a chat to a session: the session opened, what the modules listening for an
     opening told the chat (``OpenSessions.on_session_opened``), and what the chat must know before it works there: the
     ticket whose own worktree it works in when it asked for another, the session's own worktree when the chat works

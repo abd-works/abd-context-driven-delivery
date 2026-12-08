@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Dict, List, Optional, Tuple
 
 from harness.design_canvas.versions import ported_project
-from harness.guidance.link_target import HeadingTargets, LinkTarget
+from harness.guidance.link_target import LinkTarget
 
 from cdd_guidance.practices.stories.model.node_links import NodeLinks
 from cdd_guidance.practices.stories.model.story_map_files import is_story_map_file
@@ -25,15 +25,16 @@ _PROTOTYPE_FACT = "prototype"
 _MARKDOWN = ".md"
 
 
-class GraphStoryLinks:  # id:cl-wzq093
-    """The links of the Stories nodes of tree, each read from its node. A file's headings are read once, the first time a
-    link names one of them, so a link to a heading carries the anchor GitHub and VS Code give it."""
+class GraphStoryLinks:
+    """The links of the Stories nodes of tree, each read from its node. A file's headings and their anchors come from the
+    sections its File node keeps, so a link to a heading carries the anchor GitHub and VS Code give it without reading
+    the file."""
 
     def __init__(self, tree: StoryTree) -> None:
         self._tree = tree
         self._root = Path(tree.stories.root).resolve()
-        # The headings of each markdown file a link names, read once for each file.
-        self._headings = HeadingTargets()
+        # The anchor of each heading of each markdown file a link names, by its line, from the file's node.
+        self._anchors: Dict[str, Dict[int, str]] = {}
         # How many stories have a heading in each markdown scenarios file, counted once from every story's headings.
         self._stories_headed: Optional[Dict[str, int]] = None
 
@@ -74,8 +75,14 @@ class GraphStoryLinks:  # id:cl-wzq093
         return self._stories_headed.get(file, 0)
 
     def _heading(self, file: str, line: int) -> LinkTarget:
-        """The heading on line of the markdown file, named as the graph names it."""
-        return self._headings.at(self._root / file, line)
+        """The heading on line of the markdown file, with the anchor its File node keeps for it, so no file is read to
+        show a link; a place with no anchor when the graph holds no node of the file or no heading sits on that line."""
+        if file not in self._anchors:
+            stories = self._tree.stories
+            node = stories.in_graph.file_node(file)
+            sections = stories.graph.documents.sections(node) if node is not None else []
+            self._anchors[file] = {section.start_line: section.anchor for section in sections}
+        return LinkTarget(self._root / file, self._anchors[file].get(line, ""), line)
 
     def _screens(self, story: Node) -> Tuple[Tuple[str, Path], ...]:
         """Each screen story's ``shownOn`` edges lead to, or to a control of, once each, with the file its prototype is

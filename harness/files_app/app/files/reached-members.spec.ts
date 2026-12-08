@@ -1,5 +1,5 @@
 // What a line opens in place, as the story Open Calls Across Files In Files App asks
-// (story_tests/review-generated-work-in-file-viewer/explore-graph-in-files-app/): the calls and classes the graph answered
+// (story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/): the calls and classes the graph answered
 // the lines open (NodeSourceData.reaches, from its invokes and dependsOn edges' named_on), each drawn as the member the
 // graph sent, so the page finds no call of its own.
 import { describe, expect, it } from 'vitest'

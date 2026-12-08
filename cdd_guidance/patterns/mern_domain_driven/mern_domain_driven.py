@@ -9,5 +9,5 @@ from cdd_guidance.patterns.domain_driven_stack.domain_driven_stack import Domain
 
 
 @agent_toolset
-class MernDomainDriven(DomainDrivenStack):  # id:cl-bx8gxr
+class MernDomainDriven(DomainDrivenStack):
     """The MERN stack: MongoDB, Express, React, and Node, in TypeScript, organized by domain module."""

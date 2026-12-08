@@ -126,7 +126,7 @@ _STORY_MAP = """# (E) Manage Customer Orders
 
 ## (E) Place New Order
 
-### (S) Customer --> Browse Product Catalog <!-- id:st-brwprd -->
+### (S) Customer --> Browse Product Catalog
 """
 
 
@@ -142,7 +142,7 @@ with description("a story map drawn in a worker process for a chat's call in a s
         folder.mkdir()
         (folder / "story-map.md").write_text(_STORY_MAP, encoding="utf-8")
         (folder / "orders").mkdir()
-        (folder / "orders" / "browse_product_catalog_story.test.md").write_text("## Story: Browse Product Catalog <!-- id:st-brwprd -->\n", encoding="utf-8")
+        (folder / "orders" / "browse_product_catalog_story.test.md").write_text("## Story: Browse Product Catalog\n", encoding="utf-8")
         call = ToolCall({}, self.project.root, ToolRequest(answers_a_chat=True))
         self.results = Render().for_call(call).render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown")
         self.drawing = (folder / "story-map.drawio").read_text(encoding="utf-8")

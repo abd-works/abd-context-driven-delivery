@@ -24,7 +24,7 @@ _STAGED_SUFFIX = ".tmp"
 LEFT_BESIDE = (f"*{_STAGED_SUFFIX}", f"*{_LOCK_SUFFIX}")
 
 
-class JsonFileUnreadable(ValueError):  # id:cl-fi625d
+class JsonFileUnreadable(ValueError):
     """A JSON file holds something other than a JSON object. Nothing is written over it, so what it holds stays for a
     person to repair. An owner whose file says more about what to do raises its own kind of this error."""
 
@@ -37,7 +37,7 @@ class JsonFileUnreadable(ValueError):  # id:cl-fi625d
         return f"{path} is not a readable JSON object ({cause})"
 
 
-class JsonFileBusy(LockFileHeld):  # id:cl-b767y2
+class JsonFileBusy(LockFileHeld):
     """Another holder kept a JSON file for longer than a change waits for it, so the change was not made."""
 
     def __init__(self, file: Path, holder: int, waited_seconds: float) -> None:
@@ -59,7 +59,7 @@ class _ChangeLock(LockFile):
         return JsonFileBusy(self.file, self.holder, self.wait_seconds)
 
 
-class JsonFile:  # id:cl-jv1aba
+class JsonFile:
     """One file holding a JSON object, such as ``.context/config.json`` or an install's ``diagnostics.json``. A missing
     file reads as empty, and the file is written indented with a closing newline, so a person can read and compare it.
     A file holding anything but a JSON object raises the owner's kind of *JsonFileUnreadable*, so an owner never saves a

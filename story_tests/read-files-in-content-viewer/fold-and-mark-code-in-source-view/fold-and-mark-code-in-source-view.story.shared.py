@@ -1,6 +1,6 @@
 """Fold And Mark Code In Source View: the shared scenarios the Python tiers replay.
 
-Scenarios: story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md.
+Scenarios: story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md.
 Realizations: .context/review-work-in-board-files-scenario-realization.md, written for the board's files
 panel when these scenarios lived there; the session operations they name are the ones the Files app calls.
 Map: .context/story-map.md, (E) Review Generated Work In File Viewer. Moved here from
@@ -42,7 +42,7 @@ README = "README.md"
 README_TEXT = "# Checkout\n\n## Place an order\nPick the books.\n\n## Pay\n\n```\n# not a heading\n```\nCard or invoice.\n"
 
 
-@shared_stories.scenario("Fold Classes And Operations", "Fold the file's class, its operations and their blocks")  # id:st-xxle47 id:sc-fli8vc
+@shared_stories.scenario("Fold Classes And Operations", "Fold the file's class, its operations and their blocks")
 def _(s):
     @s.given("checkout-flow's session holds order.py")
     def _(world):
@@ -64,7 +64,7 @@ def _(s):
 
 # Seed: a markdown file whose # Checkout, on line 1, holds ## Place an order on line 3 and ## Pay on line 6, and whose
 # code block on lines 8 to 10 holds a line that reads as a heading.
-@shared_stories.scenario("Fold Classes And Operations", "Fold a markdown file by its headings")  # id:st-xxle47 id:sc-i0ex9q
+@shared_stories.scenario("Fold Classes And Operations", "Fold a markdown file by its headings")
 def _(s):
     @s.given("checkout-flow's session holds README.md, whose # Checkout holds ## Place an order and ## Pay")
     def _(world):
@@ -85,7 +85,7 @@ def _(s):
         expect([name for name, _start, _end in world.sections if name == "not-a-heading"]).to(equal([]))
 
 
-@shared_stories.scenario("Fold Classes And Operations", "Fold the file with Folds on and Rules off")  # id:st-xxle47 id:sc-n1l149
+@shared_stories.scenario("Fold Classes And Operations", "Fold the file with Folds on and Rules off")
 def _(s):
     @s.given("checkout-flow's session holds order.py")
     def _(world):
@@ -110,7 +110,7 @@ def _(s):
         expect(world.opened["violations"]).to(equal([]))
 
 
-@shared_stories.scenario("Mark Lines A Broken Rule Names", "Mark the lines a broken rule names")  # id:st-821nrl id:sc-7dgnzu
+@shared_stories.scenario("Mark Lines A Broken Rule Names", "Mark the lines a broken rule names")
 def _(s):
     @s.given("checkout-flow's session holds order.py")
     def _(world):
@@ -133,7 +133,7 @@ def _(s):
 # --- Save Edited File ---------------------------------------------------------------------------------------------
 
 
-@shared_stories.scenario("Mark Lines A Broken Rule Names", "Browse a file with Rules off")  # id:st-821nrl id:sc-96be6b
+@shared_stories.scenario("Mark Lines A Broken Rule Names", "Browse a file with Rules off")
 def _(s):
     @s.given("checkout-flow's session holds order.py")
     def _(world):

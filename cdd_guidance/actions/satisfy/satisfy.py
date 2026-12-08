@@ -15,7 +15,7 @@ _SATISFY_MARKDOWN = Path(__file__).with_name("satisfy.md").read_text(encoding="u
 
 
 @agent_toolset
-class Satisfy(GuidanceAction):  # id:cl-trsml1
+class Satisfy(GuidanceAction):
     """Satisfy artifacts for the listed guidance."""
 
     @mcp

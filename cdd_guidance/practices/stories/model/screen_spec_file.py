@@ -25,7 +25,6 @@ from typing import TYPE_CHECKING
 
 from cdd_guidance.practices.source_code import BracketStructure
 from cdd_guidance.practices.source_code import CodeBody
-from cdd_guidance.practices.source_code.identity_comment import IdentityComment
 from cdd_guidance.practices.stories.model.story_file import StoryFile
 from cdd_guidance.practices.stories.model.story_map import StepType
 from cdd_guidance.practices.stories.model.story_map_files import source_at
@@ -84,7 +83,6 @@ class ScreenSpecFile(StoryFile):
         stories: dict[str, object] = {}
         for describe, _ in self._outermost(_DESCRIBE, self.text, 0):
             story = stories.setdefault(describe.group("name"), story_class(describe.group("name"), len(stories) + 1))
-            story.identity = story.identity or _identity_of(describe)
             body = self._brackets.braced(describe.end() - 1) or ""
             nested = list(self._outermost(_DESCRIBE, body, describe.end()))
             calls = [(match.start(), self._described_scenario, match) for match, _ in nested]
@@ -114,7 +112,6 @@ class ScreenSpecFile(StoryFile):
         """The scenario a describe nested in story's names, a step for each of its tests: the test name's first word
         is the step's keyword, a chained And taking the one before it, and the rest its text."""
         scenario = story.scenario_class(name=describe.group("name"), sequential_order=len(story.scenarios) + 1)
-        scenario.identity = _identity_of(describe)
         body = BracketStructure(describe.string).braced(describe.end() - 1) or ""
         phase = StepType.GIVEN
         for order, test in enumerate(_TEST.finditer(body), start=1):
@@ -132,7 +129,6 @@ class ScreenSpecFile(StoryFile):
 
     def _scenario(self, story: "Story", test: re.Match) -> "Scenario":
         scenario = story.scenario_class(name=test.group("name"), sequential_order=len(story.scenarios) + 1)
-        scenario.identity = _identity_of(test)
         body = BracketStructure(test.string).braced(test.end() - 1) or ""
         if _NAMED_STEP.search(body):
             self._add_named_steps(scenario, body)
@@ -207,11 +203,3 @@ class ScreenSpecFile(StoryFile):
 def is_screen_spec(text: str) -> bool:
     """True for the text of a screen spec: it describes its stories with ``test.describe(...)``."""
     return bool(_DESCRIBE.search(text))
-
-
-def _identity_of(call: re.Match) -> str:
-    """The identity a describe or test call carries, commented at the end of the line its callback opens on
-    (``test('Gift an order', async ({ page }) => {  // id:sc-4k2p9x``); empty when it carries none."""
-    line_end = call.string.find("\n", call.end())
-    opening = call.string[call.start() : line_end if line_end >= 0 else len(call.string)]
-    return IdentityComment(opening.splitlines()).identity

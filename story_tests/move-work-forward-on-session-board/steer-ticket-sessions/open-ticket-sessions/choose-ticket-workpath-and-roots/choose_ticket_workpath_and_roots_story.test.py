@@ -13,8 +13,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 #
 # Acceptance criteria:
 # - Choose Session Root: a person browses to the folder the ticket's work goes in, for the whole ticket or one practice, and can go back to the default. Observed.
-with story("Choose Ticket Workpath And Roots"):  # id:st-hbu9l7
-    with scenario("Choose a ticket's workpath"):  # id:sc-v7i2yb
+with story("Choose Ticket Workpath And Roots"):
+    with scenario("Choose a ticket's workpath"):
         # Evidence: observed: root-choice-client.spec 'that a person browses into a folder for the session workpath' — 'should list the folders inside it', 'should make it the ticket's workpath'; kanban_tools_spec 'should keep the folder as the session's work folder'.
         with given("checkout-flow works on the whole [repository](../../../../.context/kanban-model.md#repo)"):
             pass
@@ -34,7 +34,7 @@ with story("Choose Ticket Workpath And Roots"):  # id:st-hbu9l7
             pass
         with and_("each practice's default practice root sits under src/visits"):
             pass
-    with scenario("Choose one practice's root and go back to its default"):  # id:sc-bhabmo
+    with scenario("Choose one practice's root and go back to its default"):
         # Evidence: observed: root-choice-client.spec 'that a person chooses a folder for one practice's root' — 'should show it as that practice's chosen root', 'and then goes back to its default'; kanban_tools_spec 'should leave every other practice on its default root'.
         with given("checkout-flow's Stories [practice](../../../../.context/kanban-model.md#practiceguidance) writes under its default root"):
             pass

@@ -12,7 +12,7 @@ The page mounts `GuidancePanelView` once, across the top, and each UI below it d
 
 Every pane reads the same session from CDD, so nothing is sent between panes but a notice that something changed: the page follows the Session's version (`Session.after`), and when it moves, the panel reads its objects again and each pane is told, and reads what it shows again. What one pane selected is kept on the Session (`Session.select`), so the panes that follow the parent read it the same way.
 
-## GuidancePage <!-- id:cl-dvbihc -->
+## GuidancePage
 
 The *GuidancePage* is the one page the CDD UIs open in: the GuidancePanel's pane across the top and the PanesView below it. It follows the Session's version while it is open and, when the version moves, refreshes the panel and tells every pane. It is an application class: no Python object stands behind it.
 
@@ -36,7 +36,7 @@ The *GuidancePage* is the one page the CDD UIs open in: the GuidancePanel's pane
 	-> GuidancePanelView.render
 	-> PanesView.render
 
-## GuidancePanel <!-- id:cl-gp3n8q -->
+## GuidancePanel
 
 The *GuidancePanel* is the view model of the panel's pane. It is made with the generated client of each domain object at the top of the panel, handed in by the page, and keeps them while the page is open. It does no object's work: each operation belongs to the client of the object it changes.
 
@@ -68,7 +68,7 @@ The *GuidancePanel* is the view model of the panel's pane. It is made with the g
 	// the CddApi hands every call that failed here, so it shows under the panel
 	-> FailureClient.describe
 
-## GuidancePanelView <!-- id:cl-gv5d1r -->
+## GuidancePanelView
 
 The *GuidancePanelView* draws the GuidancePanel as its own pane across the top of the page: the repositories, the session, the git buttons, the guidance selection, the panes' switches, the chat, the apps and the version, then the failures under them. It draws one view for each object at the top of the panel and lays them out; every view below those is drawn by the view of the object that holds it.
 
@@ -99,7 +99,7 @@ The *GuidancePanelView* draws the GuidancePanel as its own pane across the top o
 | Story UI (`story-ui`), `cdd_guidance/practices/stories/app/story-map/` | `FormatTogglesView`; the ticket scope toggle, replaced by SessionsView's Active session only; `FailureBandView` and `StoryMapFailures`, replaced by `FailureView` | `StoryMapToolbar`'s brand and open file, the theme, `SaveStatusView`, `StoryMapFailureView` |
 | Story Explorer (`story-explorer`), `cdd_guidance/practices/ux/model/claude_design/explorer.dc.html` | Nothing: the explorer draws no head of its own. It becomes a pane through the StoryExplorerPane below. | The whole explorer, as the canvas renders it |
 
-## StoryExplorerPane <!-- id:cl-sx4w9e -->
+## StoryExplorerPane
 
 The *StoryExplorerPane* makes the story explorer a pane of the GuidancePage as well as a page of the rendered design canvas. It wraps the explorer the canvas renders, unchanged: a step group the reader selects is kept on the Session as its selection, and when the page tells it the Session changed while its pane follows the parent, it moves the explorer to the story, scenario or step the parent selected. The canvas and the pane draw one explorer, and only the StoryExplorerPane knows about the other panes. It is an application class: no Python object stands behind it.
 
@@ -119,7 +119,7 @@ The *StoryExplorerPane* makes the story explorer a pane of the GuidancePage as w
 	// only while its pane follows the parent and is not the parent itself
 	-> StoryExplorerView.go
 
-## StoryExplorerView <!-- id:cl-sx7v2k -->
+## StoryExplorerView
 
 The *StoryExplorerView* is the story explorer the UX practice renders into each canvas version (`explorer.dc.html`), loaded as it is: the live screen on the left and the story hierarchy on the right. The pane drives it through the same `go`, given a StoryPlace, that the canvas's screens call, and hears its selection through one callback, so the explorer itself does not change.
 
@@ -131,7 +131,7 @@ The *StoryExplorerView* is the story explorer the UX practice renders into each 
 + render(): Element
 ---<<composition>>--> StoryPlace
 
-## StoryPlace <!-- id:cl-sp3q8w -->
+## StoryPlace
 
 The *StoryPlace* is where the explorer stands: the story and scenario by identity, the row of an outline's examples and the step group, the place one selection names and one `go` moves to. A value, so a place is passed whole and compared whole.
 
@@ -158,7 +158,7 @@ The views of the sessions and of the open session (`space/session/app/`). *Sessi
 
 *Session* gains `version` and `after(version)`, the one change notice every pane follows, moved on by every change to what the panes show, and `selection` with `select(node_ids)`, what the parent pane selected; the window hub's `selection` topic and `since` go with them.
 
-## SessionsClientGenerated : Sessions <!-- id:cl-bngled -->
+## SessionsClientGenerated : Sessions
 
 The *SessionsClientGenerated* is the browser's Sessions, written by the installer from the Python *Sessions*: the sessions a person can open, the one open, and whether the windows act only on it. Each operation posts to its route and takes on the Sessions Python answers.
 
@@ -173,7 +173,7 @@ The *SessionsClientGenerated* is the browser's Sessions, written by the installe
 	// while on, no action of any pane reaches a session but the active one
 	-> Sessions.restrict_to_active
 
-## SessionsView <!-- id:cl-usrnwm -->
+## SessionsView
 
 The *SessionsView* draws the Sessions: the session picker, Create, the Active session only switch, and + Ticket, which is the BacklogItem's own new-object form. It composes `SessionsViewGenerated`, replacing the sessions field with the picker. Each session in the picker shows its branch, and pressing one opens that session's ticket in its own worktree, on its own branch, in a chat of its own: the picker builds `TicketClientGenerated.named(api, name)` and calls `activate`, as the chat bar's session list does today by tool name. The repository's main session is opened from the ReposView, which opens the repository on main. It replaces the chat bar's `SessionListView`, `TicketChoicesView`, `BacklogToggleView`, `NewSessionFolderView` and the session half of `MainChatListsView`.
 
@@ -186,7 +186,7 @@ The *SessionsView* draws the Sessions: the session picker, Create, the Active se
 	-> TicketClientGenerated.activate
 	-> BacklogItemNewViewGenerated.render
 
-## SessionClientGenerated : Session <!-- id:cl-zujluj -->
+## SessionClientGenerated : Session
 
 The *SessionClientGenerated* is the browser's open Session, written by the installer from the Python *Session*: its name, branch and worktree, and its guidance selection.
 
@@ -209,7 +209,7 @@ The *SessionClientGenerated* is the browser's open Session, written by the insta
 + select(nodeIds: string[]): SessionClientGenerated
 	-> Session.select
 
-## SessionView <!-- id:cl-5g2zt7 -->
+## SessionView
 
 The *SessionView* draws the open Session as `session · branch · worktree` with its Hand off button. It composes `SessionViewGenerated`, which already draws each read-only field and the handoff operation as a button.
 
@@ -234,7 +234,7 @@ The views of the session's guidance selection and of every object it holds (`spa
 
 The selection stays the session's: no pane keeps its own copy. A press is drawn at once and moves the Session's version, and the GuidancePage, told the version moved, has the selection read again, so every pane shows the same selection.
 
-## GuidanceSelectionClientGenerated : GuidanceSelection <!-- id:cl-qxxcth -->
+## GuidanceSelectionClientGenerated : GuidanceSelection
 
 The *GuidanceSelectionClientGenerated* is the browser's GuidanceSelection, written by the installer: the stages, practices and format groups as data, and the version.
 
@@ -248,7 +248,7 @@ The *GuidanceSelectionClientGenerated* is the browser's GuidanceSelection, writt
 	// read again when the page says the Session changed
 	-> GuidanceSelection.load
 
-## GuidanceSelectionView <!-- id:cl-vm2gw5 -->
+## GuidanceSelectionView
 
 The *GuidanceSelectionView* draws the selection as the GuidanceSelection holds it: one StageSelectionView for each stage, one PracticeSessionOutputView for each practice and pattern, and one FormatGroupView for each format group. It builds each object's client from the data the selection sent, so a press goes to that object's own tool.
 
@@ -261,7 +261,7 @@ The *GuidanceSelectionView* draws the selection as the GuidanceSelection holds i
 	-> PracticeSessionOutputView.render
 	-> FormatGroupView.render
 
-## StageSelectionClientGenerated : StageSelection <!-- id:cl-9g6w72 -->
+## StageSelectionClientGenerated : StageSelection
 
 The *StageSelectionClientGenerated* is the browser's StageSelection, written by the installer.
 
@@ -273,7 +273,7 @@ The *StageSelectionClientGenerated* is the browser's StageSelection, written by 
 + toggle(isSelected: boolean): StageSelectionClientGenerated
 	-> StageSelection.toggle
 
-## StageSelectionView <!-- id:cl-o8vosl -->
+## StageSelectionView
 
 The *StageSelectionView* draws one stage as a button, pressed while it is chosen; a press calls `toggle`. It composes `StageSelectionViewGenerated`, which draws `isSelected` as the input `toggle` edits.
 
@@ -284,7 +284,7 @@ The *StageSelectionView* draws one stage as a button, pressed while it is chosen
 + render(): Element
 	-> StageSelectionViewGenerated.render
 
-## PracticeSessionOutputClientGenerated : PracticeSessionOutput <!-- id:cl-qchro7 -->
+## PracticeSessionOutputClientGenerated : PracticeSessionOutput
 
 The *PracticeSessionOutputClientGenerated* is the browser's PracticeSessionOutput, written by the installer: one practice or pattern in the session, whether it is on, its fidelities, and its shared rules.
 
@@ -299,7 +299,7 @@ The *PracticeSessionOutputClientGenerated* is the browser's PracticeSessionOutpu
 + enable(isEnabled: boolean): PracticeSessionOutputClientGenerated
 	-> PracticeSessionOutput.enable
 
-## PracticeSessionOutputView <!-- id:cl-52bzns -->
+## PracticeSessionOutputView
 
 The *PracticeSessionOutputView* draws one practice or pattern as the PracticeSessionOutput holds it: its dot in its colour, which turns the practice on and off, then one FidelitySessionOutputView for each of its fidelities of a chosen stage, and one RulesCollectionView for its shared rules.
 
@@ -312,7 +312,7 @@ The *PracticeSessionOutputView* draws one practice or pattern as the PracticeSes
 	-> FidelitySessionOutputView.render
 	-> RulesCollectionView.render
 
-## FidelitySessionOutputClientGenerated : FidelitySessionOutput <!-- id:cl-sq0ie3 -->
+## FidelitySessionOutputClientGenerated : FidelitySessionOutput
 
 The *FidelitySessionOutputClientGenerated* is the browser's FidelitySessionOutput, written by the installer: one fidelity of one practice in the session, whether it is selected, its formats, and its own rules.
 
@@ -329,7 +329,7 @@ The *FidelitySessionOutputClientGenerated* is the browser's FidelitySessionOutpu
 + chooseFormat(format: string, isChosen: boolean): FidelitySessionOutputClientGenerated
 	-> FidelitySessionOutput.choose_format
 
-## FidelitySessionOutputView <!-- id:cl-c4rvn4 -->
+## FidelitySessionOutputView
 
 The *FidelitySessionOutputView* draws one fidelity as a button under its stage, pressed while it is selected, and under it the RulesCollectionView of the fidelity's own rules.
 
@@ -341,7 +341,7 @@ The *FidelitySessionOutputView* draws one fidelity as a button under its stage, 
 	-> FidelitySessionOutputViewGenerated.render
 	-> RulesCollectionView.render
 
-## FormatGroupClientGenerated : FormatGroup <!-- id:cl-obbsed -->
+## FormatGroupClientGenerated : FormatGroup
 
 The *FormatGroupClientGenerated* is the browser's FormatGroup, written by the installer.
 
@@ -353,7 +353,7 @@ The *FormatGroupClientGenerated* is the browser's FormatGroup, written by the in
 + choose(isChosen: boolean): FormatGroupClientGenerated
 	-> FormatGroup.choose
 
-## FormatGroupView <!-- id:cl-cmfgl0 -->
+## FormatGroupView
 
 The *FormatGroupView* draws one format group as a chip with its glyph, pressed while it is chosen. Choosing a group unchooses the others, except while the File Explorer is the parent pane, which takes several formats at once. It replaces the chat bar's `formatGlyphOf`, the Files app's copy of it, the board's tile chips and the Story UI's `FormatTogglesView`.
 
@@ -379,7 +379,7 @@ The views of a practice's rules (`harness/guidance/app/`). *RulesCollection* and
 
 *RulesCollection* and *Rule* gain `@language_adapter(language="typescript")` and an `@identity` (the session, the practice, the fidelity, and the rule's slug), so each loads by its own identity and its tool acts on that one object. The violations themselves are never listed in the panel: the count opens the Violations window, which shows the report.
 
-## RulesCollectionClientGenerated : RulesCollection <!-- id:cl-bb0q37 -->
+## RulesCollectionClientGenerated : RulesCollection
 
 The *RulesCollectionClientGenerated* is the browser's RulesCollection, written by the installer: its rules as data, whether it is on, and how many violations its rules have.
 
@@ -393,7 +393,7 @@ The *RulesCollectionClientGenerated* is the browser's RulesCollection, written b
 + turnOn(isOn: boolean): RulesCollectionClientGenerated
 	-> RulesCollection.turn_on
 
-## RulesCollectionView <!-- id:cl-gn8yao -->
+## RulesCollectionView
 
 The *RulesCollectionView* draws one collection of rules as the RulesCollection holds it: the Rules switch, which turns the whole collection on or off, its violation count, and one RuleView for each of its rules. It composes `RulesCollectionViewGenerated` and replaces its `rules` field with the list of RuleViews. The count opens the Violations window on the collection's practice and fidelity, so the report stays in its own window.
 
@@ -408,7 +408,7 @@ The *RulesCollectionView* draws one collection of rules as the RulesCollection h
 + openViolations(): void
 	-> AppClientGenerated.open
 
-## RuleClientGenerated : Rule <!-- id:cl-a909jo -->
+## RuleClientGenerated : Rule
 
 The *RuleClientGenerated* is the browser's Rule, written by the installer.
 
@@ -420,7 +420,7 @@ The *RuleClientGenerated* is the browser's Rule, written by the installer.
 + turnOn(isOn: boolean): RuleClientGenerated
 	-> Rule.turn_on
 
-## RuleView <!-- id:cl-n8vzg3 -->
+## RuleView
 
 The *RuleView* draws one rule: its slug with a switch that turns it on or off, and its body when opened. It composes `RuleViewGenerated`, which draws `isOn` as the input `turnOn` edits.
 
@@ -447,7 +447,7 @@ The views of the session's repository and of the repositories beside it (`space/
 
 *Repos* gains `@language_adapter(language="typescript")`; `siblings` and `folder` become `@data_field`s, *SiblingRepo*'s name, path, branch, `is_published` and `has_cdd` become `@data_field`s, and `open` and `set_folder` return the Repos instead of a sentence, the steps `open` took going to the call's progress, so a page can list and open repositories; today only the chat bar can, by tool name.
 
-## RepoClientGenerated : Repo <!-- id:cl-a8ccvo -->
+## RepoClientGenerated : Repo
 
 The *RepoClientGenerated* is the browser's Repo, written by the installer.
 
@@ -462,7 +462,7 @@ The *RepoClientGenerated* is the browser's Repo, written by the installer.
 + pull(): CommitData
 	-> Repo.pull
 
-## RepoView <!-- id:cl-v275pj -->
+## RepoView
 
 The *RepoView* draws Commit, Push, Push to main and Pull, and the commit or the failure each answers. It composes `RepoViewGenerated`, which draws each operation as a button or a small form. It replaces the chat bar's `PushButtonsView` and `PushDialogView`.
 
@@ -473,7 +473,7 @@ The *RepoView* draws Commit, Push, Push to main and Pull, and the commit or the 
 + render(): Element
 	-> RepoViewGenerated.render
 
-## ReposClientGenerated : Repos <!-- id:cl-rp6s2n -->
+## ReposClientGenerated : Repos
 
 The *ReposClientGenerated* is the browser's Repos, written by the installer from the Python *Repos* (`space/repo/repos.py`): the repositories in the repos folder, each a sibling of the others, and the folder they are kept in. Opening one gives it a chat of its own on main, which opens that repository's main session.
 
@@ -488,7 +488,7 @@ The *ReposClientGenerated* is the browser's Repos, written by the installer from
 + setFolder(path: string): ReposClientGenerated
 	-> Repos.set_folder
 
-## ReposView <!-- id:cl-rv3k8p -->
+## ReposView
 
 The *ReposView* draws the repositories as the ⑂ list: the repository the page works in, then each sibling with its branch, a mark when it is not published and one when CDD is not installed, pressing one opening it in its own chat; under them the new-repository form, which is `open` with a name not there yet, and the repos folder, which `setFolder` changes. It composes `ReposViewGenerated`, replacing the siblings field with the list. It replaces the chat bar's `RepoListView` and the repository half of `MainChatListsView`.
 
@@ -513,7 +513,7 @@ Where the panel's messages go (`space/session/fix_sending.py`, its view in `spac
 
 *FixSending* becomes a toolset with `@language_adapter` and `@identity`, and `Board.set_sends_fixes_directly` goes: the board's switch, the Files app's `fix-sending.ts` and the chat bar's chat folder read and turn the one FixSending.
 
-## FixSending <!-- id:cl-fs8a3w -->
+## FixSending
 
 The *FixSending* is where the page's messages go: the chat chosen for them and whether a message is sent straight to that chat or put in its prompt for the person to edit first. It is kept beside the board's file, so a choice made in one window holds in every other at once.
 
@@ -535,7 +535,7 @@ The *FixSending* is where the page's messages go: the chat chosen for them and w
 + send(text: string): ChatMessage
 	-> Chat.send
 
-## FixSendingClientGenerated : FixSending <!-- id:cl-aap61k -->
+## FixSendingClientGenerated : FixSending
 
 The *FixSendingClientGenerated* is the browser's FixSending, written by the installer. A FailureView sends a failure's fix command through it, so the errors module never reaches the session.
 
@@ -550,7 +550,7 @@ The *FixSendingClientGenerated* is the browser's FixSending, written by the inst
 + send(text: string): ChatMessageData
 	-> FixSending.send
 
-## FixSendingView <!-- id:cl-gp7h60 -->
+## FixSendingView
 
 The *FixSendingView* draws the chat chosen, the list to choose another from, and the Send directly switch. It composes `FixSendingViewGenerated`, replacing the chat field with a picker of the open chats.
 
@@ -580,7 +580,7 @@ The refactor, in one change:
 - `FailureClient` and `FailureView` replace the board's `PageFailures` with its bands (`ServerBandView`, `UnsavedBandView`, `UnreadableBandView`, `BandsView`, `ToastsView`, `PageFailureView`), the graph's `GraphFailures` and `FailureToasts`, the Story UI's `StoryMapFailures` and `FailureBandView`, the chat bar's `error-display/failure-client.ts` and `failure-view.tsx` with its `ProblemView`, and the Files app's `FailureFixes`, `FailureBandView`, `FailureFixView` and `FixStageView`.
 - Every failure reaches the panel one way: the generated `CddApi` shows a call that failed by handing it to the GuidancePanel (`failed`), never to a pane's own failure list, so a failure in any pane lands under the panel, naming the pane it happened in.
 
-## FailureClient : FailureClientGenerated <!-- id:cl-el76rx -->
+## FailureClient : FailureClientGenerated
 
 The *FailureClient* is one failure a pane met, described by the Python *Failure* that names its kind, causes and fix command. It adds only what the page alone knows: the call to run again, and whether the person dismissed it.
 
@@ -596,7 +596,7 @@ The *FailureClient* is one failure a pane met, described by the Python *Failure*
 	// runs the call that failed again; on success the failure leaves the panel
 + dismiss(): void
 
-## FailureFixClientGenerated : FailureFix <!-- id:cl-aadsz6 -->
+## FailureFixClientGenerated : FailureFix
 
 The *FailureFixClientGenerated* is the browser's FailureFix, written by the installer: how far the chat got fixing one failure, and what to say of it.
 
@@ -609,7 +609,7 @@ The *FailureFixClientGenerated* is the browser's FailureFix, written by the inst
 + of(failure: string): FailureFixClientGenerated
 	-> FailureFix.of
 
-## FailureView <!-- id:cl-t7bn0c -->
+## FailureView
 
 The *FailureView* draws one failure under the panel with Retry, Fix with AI Chat and Dismiss, and, once sent, one FailureFixView. It starts from `FailureViewGenerated` and is kept; it is the only failure view any window draws.
 
@@ -625,7 +625,7 @@ The *FailureView* draws one failure under the panel with Retry, Fix with AI Chat
 + sendToFix(): void
 	-> FixSendingClientGenerated.send
 
-## FailureFixView <!-- id:cl-ff9v4t -->
+## FailureFixView
 
 The *FailureFixView* draws how far the chat got with one failure: the FailureFix's `said` and its root cause once found. It reads the FailureFix again while the window shows it and `isFinal` is false, and stops reading once it is final, so no page keeps its own list of stages.
 
@@ -650,7 +650,7 @@ The panes of the GuidancePage (`harness/panes`, replacing the window hub of `har
 
 *Windows*, its topics and its join, leave, publish and since go: a pane is not a window and passes no messages. *PaneLayout* is kept for the project in its CDD folder, so the page opens as the person left it; every change to it moves the Session's version, the notice the page follows. Turning a practice on or off (`PracticeSessionOutput.enable`) turns the panes that show it on or off (`PaneLayout.show_practice`), except a pane the person turned on by hand, and the board, the File Explorer and the Content Viewer, which show every practice. One pane is the parent at most; choosing another makes the first a child.
 
-## PaneLayoutClientGenerated : PaneLayout <!-- id:cl-qkgtv5 -->
+## PaneLayoutClientGenerated : PaneLayout
 
 The *PaneLayoutClientGenerated* is the browser's PaneLayout, written by the installer from the Python *PaneLayout*: every pane in its order, and the pane that is the parent.
 
@@ -666,7 +666,7 @@ The *PaneLayoutClientGenerated* is the browser's PaneLayout, written by the inst
 	// every pane that is on follows the parent
 	-> PaneLayout.sync_all
 
-## PaneClientGenerated : Pane <!-- id:cl-9az011 -->
+## PaneClientGenerated : Pane
 
 The *PaneClientGenerated* is one pane, written by the installer from the Python *Pane*: its kind, its title, the app that houses it, whether it is on, its width, the pane it is stacked on, and whether it is the parent or follows it.
 
@@ -701,7 +701,7 @@ The *PaneClientGenerated* is one pane, written by the installer from the Python 
 + sync(isSynced: boolean): PaneClientGenerated
 	-> Pane.sync
 
-## PaneTogglesView <!-- id:cl-p0cc69 -->
+## PaneTogglesView
 
 The *PaneTogglesView* draws, in the panel, one switch for each pane, marked with the colours of the practices it shows, and Sync all. A switch turns its pane on or off; a pane a practice turned on shows that practice's colour on its switch.
 
@@ -713,7 +713,7 @@ The *PaneTogglesView* draws, in the panel, one switch for each pane, marked with
 	-> PaneClientGenerated.turnOn
 	-> PaneLayoutClientGenerated.syncAll
 
-## PanesView <!-- id:cl-oqo5l5 -->
+## PanesView
 
 The *PanesView* lays the panes that are on out under the panel, left to right in their order, each as wide as its share, with a splitter between two side by side that resizes them, and the panes stacked on one place drawn as one PaneView with a title for each. It tells every pane on when the page says the Session changed.
 
@@ -728,7 +728,7 @@ The *PanesView* lays the panes that are on out under the panel, left to right in
 + dragSplitter(left: string, width: number): void
 	-> PaneClientGenerated.resize
 
-## PaneView <!-- id:cl-x0qxo2 -->
+## PaneView
 
 The *PaneView* draws one pane: a title with its name, ◆ Parent, which makes it the parent, the sync switch, which makes it follow the parent, ⧉ Stack, ◀ ▶ to move it and ✕ to turn it off; dragging the title moves it before another pane, and dropping it on another stacks it there. Below the title is the app that houses it, framed at its own address; a notice that the Session changed reaches the app as one message, `changed`, and the app reads again what it shows.
 
@@ -755,7 +755,7 @@ The view of one CDD app (`harness/apps/app/`). *App* is the Python object.
 - **Seam (terms):** AppClientGenerated, AppView.
 - **Dependencies (one-way):** *(none)*
 
-## AppClientGenerated : App <!-- id:cl-bqyviy -->
+## AppClientGenerated : App
 
 The *AppClientGenerated* is the browser's App, written by the installer.
 
@@ -766,7 +766,7 @@ The *AppClientGenerated* is the browser's App, written by the installer.
 + open(): AppClientGenerated
 	-> App.open
 
-## AppView <!-- id:cl-05s1b6 -->
+## AppView
 
 The *AppView* draws one app in the apps menu: its name, its status and Open.
 
@@ -791,7 +791,7 @@ The view of the server's health (`harness/diagnostics/app/`). *ServerHealth* is 
 
 *ServerHealth* gains `restart`, taking over the `cdd.restart` tool, and its `apps` as data, so the apps menu is the ServerHealth's own view.
 
-## ServerHealthClientGenerated : ServerHealth <!-- id:cl-1i74xu -->
+## ServerHealthClientGenerated : ServerHealth
 
 The *ServerHealthClientGenerated* is the browser's ServerHealth, written by the installer.
 
@@ -804,7 +804,7 @@ The *ServerHealthClientGenerated* is the browser's ServerHealth, written by the 
 + restart(): ServerHealthClientGenerated
 	-> ServerHealth.restart
 
-## ServerHealthView <!-- id:cl-rbk3zt -->
+## ServerHealthView
 
 The *ServerHealthView* draws the apps menu as the ServerHealth holds it: one AppView for each app, then Reconnect, which reads the report again, and Restart.
 
@@ -826,7 +826,7 @@ The view of CDD's version (`harness/release/app/`). *CddVersion* is the Python o
 - **Seam (terms):** CddVersionClientGenerated, CddVersionView.
 - **Dependencies (one-way):** *(none)*
 
-## CddVersionClientGenerated : CddVersion <!-- id:cl-cu1ryk -->
+## CddVersionClientGenerated : CddVersion
 
 The *CddVersionClientGenerated* is the browser's CddVersion, written by the installer.
 
@@ -838,7 +838,7 @@ The *CddVersionClientGenerated* is the browser's CddVersion, written by the inst
 + check(): CddVersionClientGenerated
 	-> CddVersion.check
 
-## CddVersionView <!-- id:cl-gq2bua -->
+## CddVersionView
 
 The *CddVersionView* draws the version badge, marked when it stands behind; Update sends the install-latest command through the panel's FixSendingClientGenerated.
 

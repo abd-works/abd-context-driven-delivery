@@ -23,7 +23,7 @@ from harness.mcp.mcp_annotations import mcp
 from cdd_guidance.context_setup.context_setup import ContextSetup
 
 @agent_toolset
-class Partition(GuidanceAction):  # id:cl-cgtno3
+class Partition(GuidanceAction):
     """Corpus partition: index, segment, completeness.
 
     Slash ``/partition`` runs this action once for each listed guidance, in the session the call works in. It runs the

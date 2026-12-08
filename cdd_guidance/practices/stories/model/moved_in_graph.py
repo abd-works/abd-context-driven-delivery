@@ -22,8 +22,8 @@ if TYPE_CHECKING:
 # The edges a story map file's read records for a node: under its epic, and under the file it is read from.
 _MOVED_KINDS = ("decomposedInto", "holds")
 # The edges a read records from a node to the nodes written under it in its file: a story's scenarios, a scenario's
-# background, steps and examples, the examples a background scopes, and the steps a step continues with.
-_UNDER_KINDS = ("decomposedInto", "scenarios", "background", "steps", "ands", "examples", "scopes")
+# background, steps and examples, and the steps a step continues with.
+_UNDER_KINDS = ("decomposedInto", "scenarios", "background", "steps", "ands", "examples")
 # The facts a story map file's File node keeps of each heading's lines.
 _SECTIONS_FACT = "sections"
 _CHILD_COUNT_FACT = "child_count"

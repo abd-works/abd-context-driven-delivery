@@ -18,7 +18,7 @@ _URL = re.compile(r"^\s*url\s*=\s*(.+?)\s*$")
 _REFTABLE = re.compile(r"^\s*refstorage\s*=\s*reftable\s*$", re.IGNORECASE)
 
 
-class GitFacts(ABC):  # id:cl-eeflbd
+class GitFacts(ABC):
     """The facts a checkout's git holds, each answered as git itself answers it."""
 
     @abstractmethod
@@ -60,7 +60,7 @@ class GitFacts(ABC):  # id:cl-eeflbd
         commit concludes it with everything staged."""
 
 
-class GitFolder(GitFacts):  # id:cl-eb59ss
+class GitFolder(GitFacts):
     """*GitFolder* answers a checkout's facts from the files of its ``.git``, because the board and the sessions ask them
     many times in one read and starting git costs about 40 ms on Windows however small the question: ``HEAD``, a ref's
     file or its line in ``packed-refs``, the ``[remote]`` section of ``config``, and each linked worktree's folder under
@@ -196,7 +196,7 @@ class GitFolder(GitFacts):  # id:cl-eb59ss
         return found
 
 
-class AskedOfGit(GitFacts):  # id:cl-xfyfg1
+class AskedOfGit(GitFacts):
     """*AskedOfGit* answers a checkout's facts by running git, for a checkout whose refs git keeps where only git reads
     them, such as a reftable, or a folder that is no clone, where each question fails or answers nothing as git does."""
 
@@ -238,7 +238,7 @@ class AskedOfGit(GitFacts):  # id:cl-xfyfg1
         return self._git.succeeds("rev-parse", "-q", "--verify", "MERGE_HEAD")
 
 
-class NoGitFacts(GitFacts):  # id:cl-ubp5rq
+class NoGitFacts(GitFacts):
     """The facts of a folder that is no clone: no branch, no commit, no ref, no origin, and no worktree. Asking git there
     would only fail."""
 

@@ -10,8 +10,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 
 # Story: Mark Ticket Done In Stage
 # Actor: Person
-with story("Mark Ticket Done In Stage"):  # id:st-5jv4jb
-    with scenario("Mark a ticket done in its stage"):  # id:sc-xlqx0p
+with story("Mark Ticket Done In Stage"):
+    with scenario("Mark a ticket done in its stage"):
         # Evidence: observed: kanban_spec 'with its stage not done' / 'that a person has moved on' — 'should be done in its stage, in the same column', 'should have no next'; move_ticket.behavior.e2e 'should say in a toast that it is done in its stage'.
         with given("the [ticket](../../../.context/kanban-model.md#ticket--card) pet-visits is In progress in Discovery with only its story map generated"):
             pass
@@ -26,7 +26,7 @@ with story("Mark Ticket Done In Stage"):  # id:st-5jv4jb
             pass
         with and_("a toast says Pet visits moved to Discovery · Done"):
             pass
-    with scenario("Mark a ticket back in progress"):  # id:sc-apzz7m
+    with scenario("Mark a ticket back in progress"):
         # Evidence: observed: kanban_tools_spec 'and back from Done' — 'should show the ticket in progress in that stage'; kanban_spec 'that a person has dragged back into its own stage's in progress part'.
         with given("the ticket ready-to-move is in Discovery's Done"):
             pass

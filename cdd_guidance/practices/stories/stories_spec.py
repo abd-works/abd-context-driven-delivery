@@ -22,10 +22,10 @@ from harness.agent_tools.agent_tools import AgentInstructions
 from harness.installation.ide_layout import IdeLayout
 
 _SAMPLE_MARKDOWN = """\
-(E) Manage Customer Orders <!-- id:ep-mexft6 -->
-    (E) Place New Order <!-- id:ep-3pa0m0 -->
-        (S) Customer --> Browse Product Catalog <!-- id:st-77c3pe -->
-        (S) Customer --> Add Item To Cart <!-- id:st-zwvsrs -->
+(E) Manage Customer Orders
+    (E) Place New Order
+        (S) Customer --> Browse Product Catalog
+        (S) Customer --> Add Item To Cart
 """
 
 
@@ -73,14 +73,14 @@ with description("Stories"):
                 import tempfile
 
                 self.root = Path(tempfile.mkdtemp(prefix="cdd-story-layout-"))
-                (self.root / "story-map.md").write_text("# (E) Move Work On Board\n\n## (E) Display Board\n\n### (S) Person --> Open Board <!-- id:st-opnbrd -->\n", encoding="utf-8")
+                (self.root / "story-map.md").write_text("# (E) Move Work On Board\n\n## (E) Display Board\n\n### (S) Person --> Open Board\n", encoding="utf-8")
                 names = {"{epic}": "move-work-on-board", "{sub-epic}": "display-board", "{story}": "open-board", "{story_snake}": "open_board"}
                 self.filled = self.stories.fidelities.current.outputs["python"][0]
                 for name, value in names.items():
                     self.filled = self.filled.replace(name, value)
                 story_test = self.root / self.filled
                 story_test.parent.mkdir(parents=True)
-                story_test.write_text('with story("Open Board"):  # id:st-opnbrd\n    with scenario("Open it"):\n        with given("a board"):\n            pass\n', encoding="utf-8")
+                story_test.write_text('with story("Open Board"):\n    with scenario("Open it"):\n        with given("a board"):\n            pass\n', encoding="utf-8")
                 self.model = Stories().story_files(self.root).story_map_of([story_test])
 
             with after.each:
@@ -103,10 +103,10 @@ with description("Stories"):
                 self.root = Path(tempfile.mkdtemp(prefix="cdd-story-layout-"))
                 story_map = self.root / Stories(fidelity="story_map").fidelities.current.outputs["markdown"]
                 story_map.parent.mkdir(parents=True)
-                story_map.write_text("# (E) Move Work On Board\n\n## (E) Display Board\n\n### (S) Person --> Open Board <!-- id:st-opnbrd -->\n", encoding="utf-8")
+                story_map.write_text("# (E) Move Work On Board\n\n## (E) Display Board\n\n### (S) Person --> Open Board\n", encoding="utf-8")
                 story_test = self.root / "story_tests" / "move-work-on-board" / "display-board" / "open-board" / "open_board_story.test.py"
                 story_test.parent.mkdir(parents=True)
-                story_test.write_text('with story("Open Board"):  # id:st-opnbrd\n    with scenario("Open it"):\n        with given("a board"):\n            pass\n', encoding="utf-8")
+                story_test.write_text('with story("Open Board"):\n    with scenario("Open it"):\n        with given("a board"):\n            pass\n', encoding="utf-8")
                 self.model = Stories().story_files(self.root).story_map_of([story_test])
 
             with after.each:
@@ -127,7 +127,7 @@ with description("Stories"):
                 story_map = self.root / ".context" / "story-map.md"
                 story_map.parent.mkdir(parents=True)
                 story_map.write_text(
-                    "# (E) Move Work On Board\n\n## (E) Display Board\n\n### (S) Person --> Open Board <!-- id:st-opnbrd -->\n### (S) Person --> Close Board <!-- id:st-clsbrd -->\n\n"
+                    "# (E) Move Work On Board\n\n## (E) Display Board\n\n### (S) Person --> Open Board\n### (S) Person --> Close Board\n\n"
                     "# (E) Fulfil Order\n\n### (S) Clerk --> Pack Order\n### (S) Clerk --> Ship Order\n",
                     encoding="utf-8",
                 )
@@ -135,7 +135,7 @@ with description("Stories"):
                 story_test.parent.mkdir(parents=True)
                 story_test.write_text(
                     "# Map: ../../../../.context/story-map.md#s-person----open-board\n"
-                    'with story("Open Board"):  # id:st-opnbrd\n    with scenario("Open it"):\n        with given("a board"):\n            pass\n',
+                    'with story("Open Board"):\n    with scenario("Open it"):\n        with given("a board"):\n            pass\n',
                     encoding="utf-8",
                 )
                 flat_test = self.root / "story_tests" / "fulfil-order" / "pack-order" / "pack_order_story.test.py"
@@ -169,7 +169,7 @@ with description("Stories"):
                 self.root = Path(tempfile.mkdtemp(prefix="cdd-story-project-"))
                 story_map = self.root / "tests" / "story-map.md"
                 story_map.parent.mkdir(parents=True)
-                story_map.write_text("# (E) Move Work On Board\n\n## (E) Display Board\n\n### (S) Person --> Open Board <!-- id:st-opnbrd -->\n", encoding="utf-8")
+                story_map.write_text("# (E) Move Work On Board\n\n## (E) Display Board\n\n### (S) Person --> Open Board\n", encoding="utf-8")
                 stories = Stories(fidelity="scenarios")
                 stories.work_in(Sessions(self.root).named("main").practice("stories"))
                 self.model = RenderRequest.from_files(stories.fidelities.current, "drawio", ["tests/story-map.md"], "markdown").drawn

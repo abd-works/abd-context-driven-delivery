@@ -6,7 +6,7 @@ A *Session* is one named piece of work in `.sessions/{name}/`; *Sessions* are al
 - **Seam (terms):** Sessions, Session, CallSessions, SessionLog, ChatLog, LogLine, HookLog, SessionsRead, SessionFolderHeldError
 - **Dependencies (one-way):** space/session/practices, space/session/files, space/session/validation, harness/process, harness/annotations, harness/agent_tools, harness/installation, harness/hooks, harness/mcp, harness/guidance, harness/graph, harness/chat, harness/git, space/work_state, space/repo
 
-## Sessions <!-- id:cl-q5zt0y -->
+## Sessions
 
 The work sessions of one checkout: open ones in `.sessions/{name}/`, closed ones in `.sessions/_complete/`. Which one each chat has open is its part *OpenSessions*; `main` works on the whole repository and is open when no other is.
 
@@ -53,7 +53,7 @@ The work sessions of one checkout: open ones in `.sessions/{name}/`, closed ones
 ---<<annotated with>>--> Mcp
 ---<<annotated with>>--> Command
 
-## SessionsRead <!-- id:cl-71b45z -->
+## SessionsRead
 
 One read of a checkout's sessions that went on past a session.json it could not read: the sessions that read, in the board's order, and the failure of each that did not, which names its file.
 
@@ -63,7 +63,7 @@ One read of a checkout's sessions that went on past a session.json it could not 
 + failures: list[JsonFileUnreadable]
 ----
 
-## SessionListing <!-- id:cl-iq04kj -->
+## SessionListing
 
 Which folders in a checkout's `.sessions` hold a session (`sessions.listing`): main, the open work sessions, and the closed ones, never the folders the sessions share or what a closed session left behind among the open ones.
 
@@ -76,7 +76,7 @@ Which folders in a checkout's `.sessions` hold a session (`sessions.listing`): m
 + is_left_behind(folder: Path): bool
 + open_names(): list[str]
 
-## HeldSessions <!-- id:cl-5x82in -->
+## HeldSessions
 
 The one *Session* a checkout's sessions hold for each session folder (`sessions.held`), made the first time it is read, so every call in a session, from any chat, works on the same object, and held under the folder it moves to.
 
@@ -92,7 +92,7 @@ The one *Session* a checkout's sessions hold for each session folder (`sessions.
 ---<<creates>>--> Session
 ---<<keeps>>--> Session
 
-## OpenSessions <!-- id:cl-68o51s -->
+## OpenSessions
 
 Which session each chat has open in one checkout, kept by the cdd server under `~/.cdd` (*WorkState*), never in the checkout, and switching a chat to another (`open_sessions.py`).
 
@@ -111,7 +111,7 @@ Which session each chat has open in one checkout, kept by the cdd server under `
 ---<<raises>>--> SessionNameRequiredError
 ---<<raises>>--> UnknownSessionError
 
-## SwitchedSession <!-- id:cl-vcui3y -->
+## SwitchedSession
 
 One switch of a chat to a session: the session opened, what the modules listening for an opening told the chat, and the notes the chat must read first, worded in `space/session/SESSION-SWITCH.md`.
 
@@ -125,7 +125,7 @@ One switch of a chat to a session: the session opened, what the modules listenin
 + instructions: str
 	-> SessionLog.instructions
 
-## CallSessions <!-- id:cl-5v5ojm -->
+## CallSessions
 
 The sessions of every project this process serves, each made once and held while it runs. Registered with *ToolCall* when `sessions.py` is imported, so the framework opens a call's session without importing space.
 
@@ -141,7 +141,7 @@ The sessions of every project this process serves, each made once and held while
 ---<<calls of_project on>>--> Repo
 ---<<registers itself as the session opener with>>--> ToolCall
 
-## Session <!-- id:cl-nr9rud -->
+## Session
 
 One named piece of work in a project, its record (session.json, idea file) kept in the main clone's `.sessions/{name}/` and everything else it writes in its work folder, the same folder in its ticket's worktree when it has one. It holds where it works, the practices it uses, and its title; its log, files, handoffs, decision records, and chat injections are objects of their own, made with it. It holds no chat: a line a call logs points at that call's chat.
 
@@ -247,7 +247,7 @@ One named piece of work in a project, its record (session.json, idea file) kept 
 ---<<annotated with>>--> AgentInstructionsAnnotation
 ---<<annotated with>>--> NoSessionLog
 
-## SessionFileTools <!-- id:cl-8jhyft -->
+## SessionFileTools
 
 Mixed into *Session*: the published tools that list, read, and write a session's files and put a file into a chat's context, each asking its *SessionFiles*. A toolset publishes the tools its class's bases declare under its own name, so they stay `session.*`.
 
@@ -263,7 +263,7 @@ Mixed into *Session*: the published tools that list, read, and write a session's
 + file(path: str, rules: bool = False, cross_file: bool = False): SessionFile
 + add_to_chat_context(chat: str, path: str, start_line: int = 0, end_line: int = 0): Chat
 
-## SessionGuidanceTools <!-- id:cl-aitsjv -->
+## SessionGuidanceTools
 
 Mixed into *Session*: the published tools that read and change its guidance selection, which the session holds (`session.guidance`, a *GuidanceSelection* that changes itself and raises its own version).
 
@@ -271,7 +271,7 @@ Mixed into *Session*: the published tools that read and change its guidance sele
 + guidance_selection(): GuidanceSelection
 	// the selection's parts change themselves: a stage, a practice, a fidelity, a format group, a collection of rules or one rule, each by its own tool, so the session has no toggle that takes a part and a name
 
-## SessionLogTools <!-- id:cl-yhoui7 -->
+## SessionLogTools
 
 Mixed into *Session*: the published tools that mark and read its log's loops, add notes to it, and hand its work on, each asking its *SessionLog* or its *Handoffs*.
 
@@ -288,7 +288,7 @@ Mixed into *Session*: the published tools that mark and read its log's loops, ad
 + handoff_session(next_focus: str = ''): str
 + debug_session(choice: str = '', details: str = ''): str
 
-## SessionDecisionTools <!-- id:cl-ml6f31 -->
+## SessionDecisionTools
 
 Mixed into *Session*: the published tools that list and write its Context Decision Records, which its *DecisionRecords* keep.
 
@@ -299,7 +299,7 @@ Mixed into *Session*: the published tools that list and write its Context Decisi
 	-> DecisionRecords.write
 + record_decisions_session(): str
 
-## SessionLog <!-- id:cl-k7b5o5 -->
+## SessionLog
 
 The log of one session: `session.log`, one timestamped line per action, tool call, note, and loop marker, each ending with a pointer to the chat that caused it, and `session.err`, the full trace of each failure a log line points at. A chat writes its lines through `by(chat)`.
 
@@ -329,7 +329,7 @@ The log of one session: `session.log`, one timestamped line per action, tool cal
 ---<<raises>>--> LoopNotFoundError
 ---<<reads session path of>>--> Session
 
-## ChatLog <!-- id:cl-rwj0a2 -->
+## ChatLog
 
 The lines one chat writes in a session's log, each pointing at that chat; `no-chat` when none is known.
 
@@ -351,7 +351,7 @@ The lines one chat writes in a session's log, each pointing at that chat; `no-ch
 ---<<records lines in>>--> SessionLog
 ---<<names practice and fidelity of>>--> FidelitySessionOutput
 
-## LogLine <!-- id:cl-uc0qdq -->
+## LogLine
 
 One line of a session log, which writes and reads itself: `<time> <verb> <words...>`. A chat's log (*ChatLog*) makes one for each of its operations.
 
@@ -383,7 +383,7 @@ One line of a session log, which writes and reads itself: `<time> <verb> <words.
 ---<<reads practice guidance of>>--> FidelityGuidance
 ---<<reads name of>>--> FidelityGuidance
 
-## HookLog <!-- id:cl-r6vvxi -->
+## HookLog
 
 A log a hook appends to while a session is open, such as `dispatch.debug` or the prompt log, in the `logs` folder of the session's work folder.
 
@@ -395,7 +395,7 @@ A log a hook appends to while a session is open, such as `dispatch.debug` or the
 + stamped(line: str): None
 ---<<stamps lines with>>--> LogTimestamp
 
-## MainStaysOpenError : ValueError <!-- id:cl-1qmxhg -->
+## MainStaysOpenError : ValueError
 
 Raised when a tool would close main, the default session, or a board tool would archive, delete, or shelve it or edit its text or tags (`Session.refuse_if_main`); `session.close` and `ticket.close` give this one refusal. Keeps what was asked of main.
 
@@ -404,7 +404,7 @@ Raised when a tool would close main, the default session, or a board tool would 
 + action: str
 ----
 
-## UnknownSessionError : LookupError <!-- id:cl-dmz5om -->
+## UnknownSessionError : LookupError
 
 `sessions.switch` to a name no session has, without create: nothing is made or opened. Names the name asked for and the sessions there are.
 
@@ -414,7 +414,7 @@ Raised when a tool would close main, the default session, or a board tool would 
 + there: list[str]
 ----
 
-## SessionFolderHeldError : RuntimeError <!-- id:cl-rfgl7j -->
+## SessionFolderHeldError : RuntimeError
 
 A session's record folder cannot be removed because a running program holds it open. Nothing in the folder was deleted; it names the folder.
 

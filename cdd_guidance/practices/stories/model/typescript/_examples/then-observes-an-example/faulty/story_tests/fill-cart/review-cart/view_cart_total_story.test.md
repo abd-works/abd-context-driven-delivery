@@ -18,7 +18,7 @@ format: md
 
 | cart | example | lines | total |
 | --- | --- | --- | --- |
-| cart | empty cart | none | 0 | <!-- id:ex-emptyc -->
+| cart | empty cart | none | 0 |
 
 ### Behaviors
 

@@ -8,7 +8,7 @@ section: body
 # Scenario Realizations: Review Work In Board Files
 
 Source:
-- `story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md`
+- `story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md`
 - `move-work-forward-on-session-board/work-fidelity-outputs-on-board/review-fidelity-outputs-on-board/review_fidelity_outputs_on_board_story.test.md` (Open Session Files From Details, and the changed-files filter of List Ticket Files)
 
 Each page call reaches one MCP tool, which calls one domain operation (cdd_architecture). The new pieces are `FileManager.write`, `FileText.language`, `SessionFile`, `Range`, `Fold`, `FileViolation`, `FileComments`, `FileComment`, and `FileCommentState`. Every change to FileComments answers with FileComments, so the page redraws every marker from one shape. A comment, a fold, and a violation each sit on a `Range` of the file. The rest exist today.
@@ -72,7 +72,7 @@ ticket.session.handoff
 
 ## View Files In Rich Viewer
 
-### Scenario: [Show a code file in the viewer with its lines numbered](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#scenario-show-a-code-file-in-the-viewer-with-its-lines-numbered)
+### Scenario: [Show a code file in the viewer with its lines numbered](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md#scenario-show-a-code-file-in-the-viewer-with-its-lines-numbered)
 
 ```realization
 FileView(file: "src/checkout/order.py")
@@ -81,7 +81,7 @@ FileView(file: "src/checkout/order.py")
     <- FileText{path, text, language: "python"}
 ```
 
-### Scenario: [Render a markdown file as the page it describes](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#scenario-render-a-markdown-file-as-the-page-it-describes)
+### Scenario: [Render a markdown file as the page it describes](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md#scenario-render-a-markdown-file-as-the-page-it-describes)
 
 ```realization
 Session.read_file("src/checkout/README.md")
@@ -104,7 +104,7 @@ SessionFile.folds
 FileView folds them as SourceView does (harness/graph/app/source/reached-members.ts, drawing what the graph answers each line reaches)
 ```
 
-### Scenario: [Mark the lines a broken rule names](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#scenario-mark-the-lines-a-broken-rule-names)
+### Scenario: [Mark the lines a broken rule names](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md#scenario-mark-the-lines-a-broken-rule-names)
 
 ```realization
 SessionFile.violations
@@ -117,7 +117,7 @@ FileView marks the range as SourceView marks a ViolationFocus
 
 ## Save Edited File
 
-### Scenario: [Save the edited text to the file on disk](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#scenario-save-the-edited-text-to-the-file-on-disk)
+### Scenario: [Save the edited text to the file on disk](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md#scenario-save-the-edited-text-to-the-file-on-disk)
 
 ```realization
 FileView.save()
@@ -132,7 +132,7 @@ FileView.save()
 
 ## Add Comment To File Selection
 
-### Scenario: [Mark a comment beside the selection's first line](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#scenario-mark-a-comment-beside-the-selections-first-line)
+### Scenario: [Mark a comment beside the selection's first line](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md#scenario-mark-a-comment-beside-the-selections-first-line)
 
 ```realization
 FileCommentsAdapter.add("src/checkout/order.py", 12, 14, "an empty cart should say which cart and why")
@@ -144,14 +144,14 @@ FileCommentsAdapter.add("src/checkout/order.py", 12, 14, "an empty cart should s
   <- FileComments{comments: [..., FileComment{anchor: "src/checkout/order.py:L12-L14", state: not_sent}]}
 ```
 
-### Scenario: [Open a file comment from its marker](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#scenario-open-a-file-comment-from-its-marker)
+### Scenario: [Open a file comment from its marker](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md#scenario-open-a-file-comment-from-its-marker)
 
 ```realization
 FileComments.on("src/checkout/order.py")
 <- [FileComment{anchor, text, state}]
 ```
 
-### Scenario: [Delete a file comment](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#scenario-delete-a-file-comment)
+### Scenario: [Delete a file comment](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md#scenario-delete-a-file-comment)
 
 ```realization
 FileComments.remove("src/checkout/order.py:L12-L14")
@@ -159,7 +159,7 @@ FileComments.remove("src/checkout/order.py:L12-L14")
 <- FileComments
 ```
 
-### Scenario: [Keep file comments when the page reloads](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#scenario-keep-file-comments-when-the-page-reloads)
+### Scenario: [Keep file comments when the page reloads](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md#scenario-keep-file-comments-when-the-page-reloads)
 
 ```realization
 FileComments.load(call)
@@ -172,7 +172,7 @@ FileComments.on("src/checkout/order.py")
 
 ## Send File Comments To Chat
 
-### Scenario: [Add a comment to the chat's queue](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#scenario-add-a-comment-to-the-chats-queue)
+### Scenario: [Add a comment to the chat's queue](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md#scenario-add-a-comment-to-the-chats-queue)
 
 ```realization
 FileComments.send("src/checkout/order.py:L12-L14", "checkout-chat")
@@ -187,7 +187,7 @@ session=.sessions/checkout-flow/session.json")
 <- FileComments  every comment, this one sent
 ```
 
-### Scenario: [Send every open comment at once](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#scenario-send-every-open-comment-at-once)
+### Scenario: [Send every open comment at once](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md#scenario-send-every-open-comment-at-once)
 
 ```realization
 FileComments.send_open("checkout-chat")
@@ -199,7 +199,7 @@ FileComments.send_open("checkout-chat")
 <- FileComments
 ```
 
-### Scenario: [Keep the comment unsent when the chat is not connected](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#scenario-keep-the-comment-unsent-when-the-chat-is-not-connected)
+### Scenario: [Keep the comment unsent when the chat is not connected](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md#scenario-keep-the-comment-unsent-when-the-chat-is-not-connected)
 
 ```realization
 FileComments.send("src/checkout/order.py:L12-L14", "checkout-chat")
@@ -213,7 +213,7 @@ The comment is marked sent only after `Chat.send` returns, so it stays not_sent.
 
 ## Mark File Comment Processed
 
-### Scenario: [Mark a comment processed once the chat has worked on it](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#scenario-mark-a-comment-processed-once-the-chat-has-worked-on-it)
+### Scenario: [Mark a comment processed once the chat has worked on it](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md#scenario-mark-a-comment-processed-once-the-chat-has-worked-on-it)
 
 ```realization
 Chat.check_in(is_busy=False)
@@ -225,7 +225,7 @@ FileComments.on("src/checkout/order.py")
   <- processed
 ```
 
-### Scenario: [Keep a comment sent while the chat still works on it](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#scenario-keep-a-comment-sent-while-the-chat-still-works-on-it)
+### Scenario: [Keep a comment sent while the chat still works on it](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md#scenario-keep-a-comment-sent-while-the-chat-still-works-on-it)
 
 ```realization
 FileComment.state
@@ -238,7 +238,7 @@ FileComment.state
 
 ## Show Changed File In Viewer
 
-### Scenario: [Show the agent's change to the open file](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#scenario-show-the-agents-change-to-the-open-file)
+### Scenario: [Show the agent's change to the open file](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md#scenario-show-the-agents-change-to-the-open-file)
 
 ```realization
 FileView sees FileComment{anchor: "src/checkout/order.py:L12-L14"} turn processed
@@ -254,7 +254,7 @@ The comment keeps the file's text as it was sent (`FileComment.sent_text`), and 
 text now once the comment is processed, through difflib's opcodes: replace is changed, insert is added, delete is
 removed, sitting on the line now after the removed lines.
 
-### Scenario: [Mark the line the chat changed, with the line it replaced](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#scenario-mark-the-line-the-chat-changed-with-the-line-it-replaced)
+### Scenario: [Mark the line the chat changed, with the line it replaced](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md#scenario-mark-the-line-the-chat-changed-with-the-line-it-replaced)
 
 ```realization
 Session.file("src/checkout/order.py")
@@ -265,21 +265,21 @@ Session.file("src/checkout/order.py")
 FileView marks line 14 changed, with the removed line above it
 ```
 
-### Scenario: [Mark the lines the chat added](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#scenario-mark-the-lines-the-chat-added)
+### Scenario: [Mark the lines the chat added](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md#scenario-mark-the-lines-the-chat-added)
 
 ```realization
 SessionFile.changes
 <- [FileChange{kind: added, range: Range(15, 16), removed: []}]
 ```
 
-### Scenario: [Mark nothing when the chat left the file as it was](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#scenario-mark-nothing-when-the-chat-left-the-file-as-it-was)
+### Scenario: [Mark nothing when the chat left the file as it was](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md#scenario-mark-nothing-when-the-chat-left-the-file-as-it-was)
 
 ```realization
 SessionFile.changes
 <- []
 ```
 
-### Scenario: [Stop marking the changes once the processed comment is cleared](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#scenario-stop-marking-the-changes-once-the-processed-comment-is-cleared)
+### Scenario: [Stop marking the changes once the processed comment is cleared](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md#scenario-stop-marking-the-changes-once-the-processed-comment-is-cleared)
 
 ```realization
 FileComments.clear_processed()
@@ -291,7 +291,7 @@ Session.file("src/checkout/order.py").changes
 
 ## Clear Processed File Comments
 
-### Scenario: [Clear the processed comments, keeping the rest](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#scenario-clear-the-processed-comments-keeping-the-rest)
+### Scenario: [Clear the processed comments, keeping the rest](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md#scenario-clear-the-processed-comments-keeping-the-rest)
 
 ```realization
 FileComments.clear_processed()

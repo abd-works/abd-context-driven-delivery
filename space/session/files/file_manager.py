@@ -61,7 +61,7 @@ def is_link(path: Path | os.DirEntry[str]) -> bool:
     return path.is_symlink() or path.is_junction()
 
 
-class VersionControlPathRefused(PermissionError):  # id:cl-3secr1
+class VersionControlPathRefused(PermissionError):
     """A read or write aimed inside a repository's .git folder, which holds git's own record: a hook written there runs
     on the person's next commit, and its config holds where the repository pushes; or a delete of a folder that holds
     one, such as a nested repository's, which would leave it half deleted, as git keeps its objects read-only. It names
@@ -73,7 +73,7 @@ class VersionControlPathRefused(PermissionError):  # id:cl-3secr1
         self.path = path
 
 
-class FileChangedSinceReadError(RuntimeError):  # id:cl-ga86qm
+class FileChangedSinceReadError(RuntimeError):
     """A write of a file that is no longer as its caller read it: someone changed it, made it, or deleted it on disk
     since, and saving over it would lose that change unseen. It names the path, the version the write gave, and the
     version on disk now."""
@@ -95,7 +95,7 @@ def version_of(data: bytes) -> str:
     return hashlib.sha256(data).hexdigest()
 
 
-class PathOutsideRootsError(ValueError):  # id:cl-horid5
+class PathOutsideRootsError(ValueError):
     """A path outside every root of the session, which a page may name but never reach."""
 
     def __init__(self, path: str) -> None:
@@ -175,7 +175,7 @@ WHITEBOARD_KIND = "whiteboard"
 DESIGN_CANVAS_KIND = "design canvas"
 
 
-class FileEntry:  # id:cl-zwbr6e
+class FileEntry:
     """One file something declares, such as a fidelity's output, as a path from the project, whether it is there yet,
     whether the session's branch changed it, the format its extension names, and the fidelities it belongs to, which a
     page filters on, and where it is published, such as a design canvas's link and kind, which a page opens instead of
@@ -309,7 +309,7 @@ PLAIN_TEXT = "plaintext"
 RENDERED_FORMS = {".md": "markdown", ".markdown": "markdown", ".html": "html", ".htm": "html", ".svg": "svg", ".json": "json"}
 
 
-class FileText:  # id:cl-catv2n
+class FileText:
     """The text of one file, with its path from the workpath and the version of its content, which a write of the file
     gives back; no text and no version for a file that is not there, which ``exists`` tells from a file that is there
     and empty."""
@@ -358,7 +358,7 @@ class FileText:  # id:cl-catv2n
 
 @language_adapter(language="typescript", shares_file_views=True)
 @agent_toolset
-class FileManager:  # id:cl-5emu54
+class FileManager:
     """List, read, and save the files under a session's roots, the folders its practices work in."""
 
     # The session owns its file manager in memory; it keeps the roots it reads and the listing it searches.

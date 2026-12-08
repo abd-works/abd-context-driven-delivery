@@ -2,11 +2,11 @@
 
 The Bookshop lets a Customer browse books, fill a cart, check out, and has the Shop Clerk fulfil the order. Stories are in [story-map.md](story-map.md); the classes are in [domain-model.md](domain-model.md).
 
-## Ordering | custom <!-- id:bo-ordrng -->
+## Ordering | custom
 
 Where a Customer fills a Cart and checks out an Order. Epics: Fill Cart, Check Out.
 
-### Cart <!-- id:ag-cart01 -->
+### Cart
 
 Cart - the books a Customer means to buy
   Cart Line
@@ -21,7 +21,7 @@ Integrations:
 emits events:
   - CartCheckedOut
 
-### Order <!-- id:ag-order1 -->
+### Order
 
 Order - what a Customer bought and paid for
   Payment
@@ -38,20 +38,20 @@ emits events:
 consumes events:
   - CartCheckedOut
 
-## Catalogue | custom <!-- id:bo-catlog -->
+## Catalogue | custom
 
 The books the shop sells and what each costs. Epic: Browse Books.
 
-### Book <!-- id:ag-book01 -->
+### Book
 
 Book - a title on sale with one price
   Price
 
-## Fulfilment | ShipFast <!-- id:bo-fulfil -->
+## Fulfilment | ShipFast
 
 Where the Shop Clerk packs and ships a paid order. Epic: Fulfil Order.
 
-### Shipment <!-- id:ag-shipmt -->
+### Shipment
 
 Shipment - the parcel sent for one Order
   Parcel

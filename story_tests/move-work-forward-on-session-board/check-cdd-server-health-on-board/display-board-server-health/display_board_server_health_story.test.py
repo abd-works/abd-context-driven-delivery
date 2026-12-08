@@ -13,8 +13,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 #
 # Acceptance criteria:
 # - Display Connected Status: with the cdd server not connected, a band across the page says so and how to reconnect, until the server answers again. Observed.
-with story("Display Board Server Health"):  # id:st-jsn7md
-    with scenario("Say the cdd server is not connected"):  # id:sc-037bgz
+with story("Display Board Server Health"):
+    with scenario("Say the cdd server is not connected"):
         # Evidence: observed: board-client.spec 'should show a band when the board read answers that cdd is not connected', 'should show the band when the server itself does not answer' (the band then says not answering); board-header-view.tsx names the button Connect.
         with given("the cdd server behind the session board is not connected"):
             pass
@@ -26,7 +26,7 @@ with story("Display Board Server Health"):  # id:st-jsn7md
             pass
         with and_("the header offers Update"):
             pass
-    with scenario("Show a failing tool in a toast"):  # id:sc-ua9w1s
+    with scenario("Show a failing tool in a toast"):
         # Evidence: observed: board-client.spec 'with a tool failing' — 'should show no band', 'should show a toast'.
         with given("the [ticket](../../../.context/kanban-model.md#ticket--card)s checkout-flow and billing-report are on the [board](../../../.context/kanban-model.md#board)"):
             pass

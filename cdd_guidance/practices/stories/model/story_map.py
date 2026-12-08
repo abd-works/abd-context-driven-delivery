@@ -87,6 +87,11 @@ def _as_own_class(part: "StoryNode", part_class: type) -> "StoryNode":
 _ROW_PLACEHOLDER = re.compile(r":?\s*\$\{[^}]*\}\s*$")
 
 
+# The longest path from the project a story file may have. Windows reads no whole path past 260 characters unless long
+# paths are turned on, and the checkout's own folder comes before this path, so 50 characters are left for it.
+STORY_PATH_LIMIT = 210
+
+
 @dataclass(frozen=True)
 class ChildBand:
     """How many children a node of one layer of a story map holds: what its children are counted as, and the fewest
@@ -373,8 +378,9 @@ class Example(StoryNode):  # id:cl-s6hap2
 
     def record(self, recording: StoryRecording, holder: "Node", lines: "Source", kind: str = "examples") -> None:
         """Add this example to the graph under holder, at holder's lines, by a direct edge of kind: under the scenario
-        or story whose own Examples table holds its row (``examples``), or under the Background that ``scopes`` it, as the
-        Stories schema places an example, so its path is holder's path and its own name. An example two scenarios of
+        or story whose own Examples table holds its row (``examples``), as the Stories schema places an example, so its
+        path is holder's path and its own name: a story's examples belong to the story, whether or not a Background
+        names them. An example two scenarios of
         one file share is one node. A row of an outline's own Examples table is that outline's alone, so two outlines of
         one file that each name a row `example-1` keep a node each, with its own cells."""
         # The node the scope was recorded as, which is the scope itself unless the graph already held a node of its id.
@@ -384,8 +390,8 @@ class Example(StoryNode):  # id:cl-s6hap2
         recording.graph.edges.link(kind, holder, node)
 
     def record_used_by(self, recording: StoryRecording, scenario: "Node", lines: "Source") -> None:
-        """Relate scenario to this example, which a Background scopes and scenario uses (``examples``), without hanging
-        the example under it: the Background it is placed under names its path."""
+        """Relate scenario to this example, which its story holds and scenario uses (``examples``), without hanging the
+        example under it: the story it is placed under names its path."""
         node = self._recorded_node(recording, f"stories:Example:{lines.file}:{self.name}", lines)
         recording.graph.edges.relate("examples", scenario, node)
 
@@ -814,7 +820,8 @@ class Step(CodeHeld):  # id:cl-minexu
         (``ands``), then the steps chained onto it."""
         lines = recording.span_of(self, file, fallback_text=self.text)
         continuations = list(self.ands)
-        # Told before the step is added, which places it on the graph's tree and so may give it another parent.
+        # Read before the step is added: once on the graph, its parent is the node the graph's tree places it under,
+        # which a step read again into a graph already placed has not got yet.
         kind = "ands" if isinstance(self.parent, Step) else "steps"
         node = recording.add(self, self._node_id(lines), lines)
         if self.code_written is not None:
@@ -918,7 +925,8 @@ class Background(CodeHeld):  # id:cl-ezaf3x
         return self.name or "background"
 
     def record(self, recording: StoryRecording, file: str, parent: "Node") -> None:
-        """Add this background under parent, its story's node, then its steps and the examples it scopes."""
+        """Add this background under parent, its story's node, then its steps. The examples its table holds are its
+        story's, recorded under the story (``Story.record``)."""
         lines = recording.background_span(self, file)
         recording.place(self, lines)
         self.load_map_facts()
@@ -926,8 +934,6 @@ class Background(CodeHeld):  # id:cl-ezaf3x
         recording.graph.edges.link("background", parent, node)
         for step in self.steps:
             step.record(recording, file, node)
-        for example in self.examples.values():
-            example.record(recording, node, lines, "scopes")
 
 
 class StepType(str, Enum):  # id:cl-3ksxht
@@ -1295,19 +1301,17 @@ class Story(CodeHeld):  # id:cl-ul6mzu
             recording.graph.edges.link("decomposedInto", parent, node)
         # A Background with no step is the place a reader keeps for one, not a Background anybody wrote.
         own = [background for background in self.backgrounds if background.steps]
-        for background in own:
-            background.record(recording, file, node)
+        held, held_in = own, file
         if not own:
             # The shared Background is read from the scenarios file, which may not be the story map the story is in.
-            for background in self._shared_backgrounds():
-                scenarios_file = file_of(self.scenarios[0]) or file
-                if background.steps:
-                    background.record(recording, scenarios_file, node)
-                else:
-                    # The story's own Examples table, under no Background anybody wrote: its examples hang under the story.
-                    lines = recording.background_span(background, scenarios_file)
-                    for example in background.examples.values():
-                        example.record(recording, node, lines)
+            held, held_in = self._shared_backgrounds(), file_of(self.scenarios[0]) or file if self.scenarios else file
+        for background in held:
+            if background.steps:
+                background.record(recording, held_in, node)
+            # The story's own Examples table, whether or not a Background names them: its examples belong to the story.
+            lines = recording.background_span(background, held_in)
+            for example in background.examples.values():
+                example.record(recording, node, lines)
         for scenario in self.scenarios:
             scenario.record(recording, self, node)
 
@@ -1326,9 +1330,20 @@ class Story(CodeHeld):  # id:cl-ul6mzu
     @agent_tool
     def rename(self, name: str) -> "StoryMap":
         """Rename this story, save its story map and return it. A name another story on the map has is refused with
-        StoryMapEditRefused (``StoryMap.refuse_story_named``)."""
+        StoryMapEditRefused (``StoryMap.refuse_story_named``), and so is a name whose story test path would pass
+        STORY_PATH_LIMIT characters (``StoryMap.refuse_story_path_too_long``)."""
         self.story_map.refuse_story_named(plain_name(name), self, "rename")
+        self.story_map.refuse_story_path_too_long(plain_name(name), self.parent, self, "rename")
         return super().rename(name)
+
+    @mcp
+    @agent_tool
+    def change_actor(self, actor: str) -> "StoryMap":
+        """Make actor the one this story's heading points from, such as Chat Bar in ``(S) Chat Bar --> Open Board``;
+        none when actor is empty. Save its story map and return it: only the story's heading on the map is written
+        (``OpenedStoryMap.save_actor_changed``)."""
+        self.actors = [actor.strip()] if actor.strip() else []
+        return self.story_map.opened.save_actor_changed(self)
 
 
 @language_adapter(language="typescript")
@@ -1395,11 +1410,15 @@ class Epic(CodeHeld):  # id:cl-6pnh6o
 
     @mcp
     @agent_tool
-    def new_story(self, name: str) -> "StoryMap":
-        """Add a story called name after this epic's stories; save its story map and return it. A name another story on
-        the map has is refused with StoryMapEditRefused (``StoryMap.refuse_story_named``)."""
+    def new_story(self, name: str, actor: str = "") -> "StoryMap":
+        """Add a story called name after this epic's stories, for actor, the one its heading points from, when one is
+        given; save its story map and return it. A name another story on the map has is refused with
+        StoryMapEditRefused (``StoryMap.refuse_story_named``), and so is a name whose story test path would pass
+        STORY_PATH_LIMIT characters (``StoryMap.refuse_story_path_too_long``)."""
         self.story_map.refuse_story_named(name, self, "new_story")
+        self.story_map.refuse_story_path_too_long(name, self, self, "new_story")
         added = self.story_map.story_class(name, len(self.stories) + 1)
+        added.actors = [actor.strip()] if actor.strip() else []
         self.stories.append(added)
         return self.story_map.opened.save_added(added, self)
 
@@ -1717,29 +1736,29 @@ class StoryMap(StoryNode, FormatAdapter):  # id:cl-b3746t
         return found
 
     def refuse_same_named_stories(self, operation: str) -> None:
-        """Refuse operation with StoryMapEditRefused when two stories of this map carry one name: the knowledge graph
-        names a story by its file and its name, so it reads the two as one node."""
+        """Refuse operation with StoryMapEditRefused when two stories under one epic of this map carry one name: they
+        are at one path, which the knowledge graph names a story by, so it reads the two as one node."""
         for held, copy in self.same_named_stories[:1]:
             raise StoryMapEditRefused(self, operation, self._called_alike(held, copy))
 
     @property
     def same_named_stories(self) -> List[tuple]:
-        """Each two stories of this map a person gave one name, as (above, below): the knowledge graph names a story by
-        its file and its name, so it reads them as one node, shown in both places, and the second is not reachable
-        until one is renamed in the file."""
-        first: Dict[str, Story] = {}
+        """Each two stories under one epic of this map a person gave one name, as (above, below): they are at one path,
+        which the knowledge graph names a story by, so it reads them as one node, shown in both places, and the second
+        is not reachable until one is renamed in the file. Two stories of one name under two epics are at two paths."""
+        first: Dict[tuple, Story] = {}
         pairs: List[tuple] = []
         for part in self.written_parts:
             if isinstance(part, Story):
-                held = first.setdefault(part.name, part)
+                held = first.setdefault((id(part.parent), part.name), part)
                 if held is not part:
                     pairs.append((held, part))
         return pairs
 
     def _called_alike(self, held: "Story", copy: "Story") -> str:
-        """Why two stories called alike stop an edit, naming their name and the epics they sit under."""
-        return (f"two stories of {self.file} are called {held.name}, under {held.parent.name} and {copy.parent.name}: the knowledge graph "
-                f"names a story by its file and its name, so it reads them as one; rename one of them in the file")
+        """Why two stories called alike under one epic stop an edit, naming their name and the epic they sit under."""
+        return (f"two stories of {self.file} under {held.parent.name} are called {held.name}: they are at one path, which the "
+                f"knowledge graph names a story by, so it reads them as one; rename one of them in the file")
 
     def refuse_story_named(self, name: str, node: StoryNode, operation: str) -> None:
         """Refuse operation on node with StoryMapEditRefused when a story of this map other than node is called name:
@@ -1747,6 +1766,18 @@ class StoryMap(StoryNode, FormatAdapter):  # id:cl-b3746t
         read as one, and the second would no longer be reachable."""
         if any(isinstance(part, Story) and part is not node and part.name == name for part in self.written_parts):
             raise StoryMapEditRefused(node, operation, f"another story on {self.file} is called {name}: the knowledge graph names a story by its file and its name, so two stories of one name would be read as one")
+
+    def refuse_story_path_too_long(self, name: str, parent: StoryNode, node: StoryNode, operation: str) -> None:
+        """Refuse operation on node with StoryMapEditRefused when the scenarios file of a story called name under parent
+        would have a path from the project over STORY_PATH_LIMIT characters: Windows reads no whole path past 260
+        characters unless long paths are turned on, so one story file past it stops every graph build of the checkout
+        that holds it. A path the story already has is never refused, nor is a story of a map opened from no file."""
+        if not self.file:
+            return
+        file = self.opened.story_file_of(name, parent)
+        kept = isinstance(node, Story) and self.opened.story_file_of(node.name, parent) == file
+        if len(file) > STORY_PATH_LIMIT and not kept:
+            raise StoryMapEditRefused(node, operation, f"the story test of {name} would be at {file}, {len(file)} characters from the project, over {STORY_PATH_LIMIT}: with the checkout's folder before it, Windows could not read a path past 260 characters; give the story a shorter name")
 
     def part_with(self, read_path: str) -> StoryNode:
         """The part of this map the knowledge graph held at read_path when the map was shown, the map itself for its
@@ -1899,8 +1930,12 @@ class StoryTestScenarios:  # id:cl-nvhu6l
             for scenario in read.scenarios:
                 read_at = scenario.source or source_at(file)
                 scenario.source = source_at(file, read_at.start_line, read_at.end_line)
-        held = self._story_map.descendants.stories()
-        return [(read, story) for read in stories for story in held if same_story(story, read, file)]
+        by_path: Dict[str, List["Story"]] = {}
+        for story in self._story_map.descendants.stories():
+            by_path.setdefault(story.path_by(None), []).append(story)
+        # Each read story is at one path, so it is looked up there rather than compared with every story of the map
+        # (``same_story``), which a whole read did once for each story of each story test.
+        return [(read, story) for read in stories if (path := story_path_in(file, read.name)) for story in by_path.get(path, [])]
 
 
 def _written_in_markdown(scenario: "Scenario") -> bool:

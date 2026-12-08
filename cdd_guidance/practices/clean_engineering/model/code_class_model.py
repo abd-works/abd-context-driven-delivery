@@ -26,11 +26,10 @@ from cdd_guidance.practices.clean_engineering.model.source_facts import (
     OperationShape,
 )
 from cdd_guidance.practices.source_code import MeasuredBody
-from cdd_guidance.practices.source_code.identity_comment import IdentityComment
 from harness.guidance.practice_formats import Written
 
 
-class CodeProperty(Property):  # id:cl-co5kjs
+class CodeProperty(Property):
     """A property as one language writes it."""
 
     language: CodeLanguage
@@ -50,7 +49,7 @@ class CodeProperty(Property):  # id:cl-co5kjs
 _NOTE_DASH = " — "
 
 
-class CodeOperation(Operation):  # id:cl-gr6zh9
+class CodeOperation(Operation):
     """An operation as one language writes it. A brace-language parser gives it the statements inside its braces, and
     it measures them itself once its class holds it, so it reads its own class, body, and parameters."""
 
@@ -152,7 +151,7 @@ class CodeOperation(Operation):  # id:cl-gr6zh9
         return self.name == operation_name or (operation_name in CONSTRUCTOR_NAMES and self.is_constructor_of(oclass))
 
 
-class CodeClass(OoadClass):  # id:cl-wmop90
+class CodeClass(OoadClass):
     """A class as one language writes it: its doc comment, its declaration, its constructor, and its close. Only a
     class read from code is one, so only it declares the measures of its code, which its source facts fill when they
     load; a class read from a markdown model document has none of them."""
@@ -209,14 +208,9 @@ class CodeClass(OoadClass):  # id:cl-wmop90
         interface, or a class with the bases it declares. An interface takes no decorators, so its stereotypes are
         marked in its doc comment."""
         if self.is_contract:
-            return [""] + self._doc(DocComment.from_class(self, marked=True).text()) + self.identified(self._interface_declaration())
+            return [""] + self._doc(DocComment.from_class(self, marked=True).text()) + self._interface_declaration()
         lines = [""] + self._doc(self._doc_intent()) + self._stereotype_decorators()
-        return lines + self.identified(self._class_declaration(self.declared_bases(known_names)))
-
-    def identified(self, declaration: List[str]) -> List[str]:
-        """declaration with the class's identity commented at the end of its first line (``IdentityComment``), so the
-        class its code writes is known as the one its model document or drawing writes; as it is for none."""
-        return IdentityComment(declaration).on(self.identity, self.language)
+        return lines + self._class_declaration(self.declared_bases(known_names))
 
     def _doc(self, intent: str) -> List[str]:
         """A one-line doc comment for a one-line intent; a block, a line for each line of it, for a longer one."""
@@ -279,13 +273,13 @@ class CodeClass(OoadClass):  # id:cl-wmop90
         return bool(constructor.parameters) and all(parameter.name.strip() == "..." for parameter in constructor.parameters)
 
 
-class CodeModule(Module):  # id:cl-mmed5i
+class CodeModule(Module):
     """A module as one language reads and writes it: its classes and nested modules are that language's."""
 
     class_type: type = CodeClass
 
 
-class CodeCleanEngineeringModel(CleanEngineeringModel):  # id:cl-0v245i
+class CodeCleanEngineeringModel(CleanEngineeringModel):
     """A class model written as code. Python, TypeScript, and JavaScript parts spell their own lines."""
 
     language: CodeLanguage
@@ -515,6 +509,6 @@ class CodeCleanEngineeringModel(CleanEngineeringModel):  # id:cl-0v245i
         return [f"{indent}{line}" for line in notes + calls if line]
 
 
-class BraceCleanEngineeringModel(CFamilyParse, CodeCleanEngineeringModel):  # id:cl-iyic76
+class BraceCleanEngineeringModel(CFamilyParse, CodeCleanEngineeringModel):
     """A class model written in a brace language: TypeScript or JavaScript. Each reads its own text through
     the brace-language reading it shares."""

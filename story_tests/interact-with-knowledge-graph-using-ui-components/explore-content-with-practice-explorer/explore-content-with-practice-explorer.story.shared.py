@@ -1,6 +1,6 @@
 """Explore Content With Practice Explorer: the shared scenarios the Python tiers replay.
 
-Scenarios: story_tests/review-generated-work-in-file-viewer/switch-files-app-between-files-and-graph/
+Scenarios: story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/
 switch_files_app_between_files_and_graph_story.test.md and, for what a selected node opens, story_tests/
 review-generated-work-in-file-viewer/open-graph-nodes-in-files-app/open_graph_nodes_in_files_app_story.test.md.
 Map: .context/story-map.md, (E) Switch Files App Between Files And Graph and (E) Open Graph Nodes In Files App.
@@ -39,7 +39,7 @@ def lines_of(world, name: str) -> list[tuple[str, int, int]]:
 # --- Switch Files App To Graph View -------------------------------------------------------------------------------
 
 
-@shared_stories.scenario("Open Several Files From Graph Nodes", "Selecting a node opens its file")  # id:st-fofrnf id:sc-15dd0v
+@shared_stories.scenario("Open Several Files From Graph Nodes", "Selecting a node opens its file")
 def _(s):
     @s.given("the Files app shows checkout-flow's graph")
     def _(world):
@@ -54,7 +54,7 @@ def _(s):
         expect(world.lines).to(equal([(TICKET_CODE, 2, 3)]))
 
 
-@shared_stories.scenario("Open Several Files From Graph Nodes", "Selecting a folder's node opens every listed file below it")  # id:st-fofrnf id:sc-tompty
+@shared_stories.scenario("Open Several Files From Graph Nodes", "Selecting a folder's node opens every listed file below it")
 def _(s):
     @s.given("the Files app shows checkout-flow's graph")
     def _(world):

@@ -56,7 +56,7 @@ from cdd_guidance.practices.clean_engineering.model.drawio.diagram_node import (
 from cdd_guidance.practices.clean_engineering.model.operation import Operation
 from cdd_guidance.practices.clean_engineering.model.property import Property
 from cdd_guidance.practices.clean_engineering.model.concepts import gather_concepts, with_concepts
-from harness.drawio import IDENTITY_FIELD, CellStyle, DrawioFile, DrawioPage, KeepsDocumentInDrawing, UnreadableDrawio
+from harness.drawio import CellStyle, DrawioFile, DrawioPage, KeepsDocumentInDrawing, UnreadableDrawio
 from harness.guidance.practice_formats import Written
 
 _EDGE_BASE_STYLE = 'edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;fontSize=10;labelBackgroundColor=#ffffff;'
@@ -82,7 +82,7 @@ _MODULE_CHILD_MARKER = 'fillColor=#dae8fc'
 
 
 
-class DrawIOCleanEngineeringModel(DrawsClassLinks, KeepsDocumentInDrawing, DiagramCleanEngineeringModel):  # id:cl-hnizl0
+class DrawIOCleanEngineeringModel(DrawsClassLinks, KeepsDocumentInDrawing, DiagramCleanEngineeringModel):
     module_type = DrawIOModule
 
     module_cell_types: Tuple[type, ...] = (DrawIOModule,)
@@ -288,7 +288,6 @@ class _ClassDiagramReader:
             if not name:
                 continue
             oclass = DrawIOClass(name=_plain_class_name(name), sequential_order=1)
-            oclass.identity = cell.get(IDENTITY_FIELD, '')
             _take_members(oclass, props, ops)
             oclass.stereotypes = stereotypes + [item for item in marks_in(name) if item not in stereotypes]
             for folded in self._folded_classes(cell.get('value', '')):
@@ -421,7 +420,7 @@ class _ModulesDiagramWriter(ModulesView):
         }
 
 
-class ClassDiagramWriter(ClassView):  # id:cl-kdlsat
+class ClassDiagramWriter(ClassView):
     """Writes one class-view diagram as Draw.io pages, each drawn by its page_type."""
 
     # The name and id of the one page a diagram that fits on one page is drawn on; a view of its own names its own.
@@ -485,7 +484,7 @@ class ClassDiagramWriter(ClassView):  # id:cl-kdlsat
         return graph
 
 
-class ClassDiagramPageWriter(ClassViewPage):  # id:cl-if21wb
+class ClassDiagramPageWriter(ClassViewPage):
     """One Draw.io page of a class diagram."""
 
     def write(self, graph: ET.Element, positions: Dict[str, Tuple[float, float]], previous_edges: Dict[Tuple[str, str], ET.Element]) -> None:

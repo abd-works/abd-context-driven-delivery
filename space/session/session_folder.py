@@ -27,7 +27,7 @@ _BEING_REMOVED = "_removing-"
 SessionSaves.leave_out(f"**/{_BEING_REMOVED}*")
 
 
-class SessionFolderHeldError(RuntimeError):  # id:cl-rfgl7j
+class SessionFolderHeldError(RuntimeError):
     """Raised when a session's record folder cannot be removed because a running program holds it open, such as a shell
     or an editor working in it. Nothing in the folder was deleted. It names the folder."""
 

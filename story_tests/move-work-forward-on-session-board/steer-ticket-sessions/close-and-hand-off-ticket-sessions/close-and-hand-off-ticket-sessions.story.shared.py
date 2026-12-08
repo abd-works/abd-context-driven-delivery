@@ -62,7 +62,7 @@ def open_checkout_flow_in_its_worktree(world) -> Path:
     return worktree
 
 
-@shared_stories.scenario("Close Active Session", "Complete the active ticket with its work committed")  # id:st-c4bybx id:sc-w68lyr
+@shared_stories.scenario("Close Active Session", "Complete the active ticket with its work committed")
 def _(s):
     @s.given("checkout-flow is open in its own worktree")
     def _(world):
@@ -94,7 +94,7 @@ def _(s):
         expect_active(world.data_of(world.Board.load().show()), "main")
 
 
-@shared_stories.scenario("Close Active Session", "Commit the closed session's folder and return to main")  # id:st-c4bybx id:sc-2rte5b
+@shared_stories.scenario("Close Active Session", "Commit the closed session's folder and return to main")
 def _(s):
     @s.given("checkout-flow is open in its own worktree")
     def _(world):
@@ -113,7 +113,7 @@ def _(s):
         expect(world.project.current_branch()).to(equal("main"))
 
 
-@shared_stories.scenario("Protect Work When Closing Session", "Offer to commit a branch open in its worktree")  # id:st-bo1g2k id:sc-1ko6k7
+@shared_stories.scenario("Protect Work When Closing Session", "Offer to commit a branch open in its worktree")
 def _(s):
     @s.given("checkout-flow is the active ticket, its branch open in its own worktree")
     def _(world):
@@ -129,7 +129,7 @@ def _(s):
         expect((world.choices["branch"], world.choices["choices"][:3])).to(equal((CHECKOUT_FLOW.name, ["handoff", "commit", "push"])))
 
 
-@shared_stories.scenario("Close Active Session", "Close a session whose work is on main")  # id:st-c4bybx id:sc-720tj2
+@shared_stories.scenario("Close Active Session", "Close a session whose work is on main")
 def _(s):
     @s.given("checkout-flow is the active ticket, its work on main")
     def _(world):
@@ -161,7 +161,7 @@ def _(s):
         expect(world.closed["column"]["name"]).to(equal("Complete"))
 
 
-@shared_stories.scenario("Close Active Session", "Write a handoff for the session being closed")  # id:st-c4bybx id:sc-iiv0gn
+@shared_stories.scenario("Close Active Session", "Write a handoff for the session being closed")
 def _(s):
     @s.given("checkout-flow is the active ticket, its story map held on violations")
     def _(world):
@@ -181,7 +181,7 @@ def _(s):
         expect(world.handoffs[0].read_text(encoding="utf-8")).to(contain("stories-story-map"))
 
 
-@shared_stories.scenario("Close Active Session", "Complete a ticket that has no branch of its own")  # id:st-c4bybx id:sc-wqvnm8
+@shared_stories.scenario("Close Active Session", "Complete a ticket that has no branch of its own")
 def _(s):
     @s.given("checkout-flow is the active ticket")
     def _(world):
@@ -210,7 +210,7 @@ def _(s):
         expect(world.project.uncommitted("work.txt")).to(contain("work.txt"))
 
 
-@shared_stories.scenario("Delete Ticket Branch", "Delete the branch on closing without merging it")  # id:st-0g6a5e id:sc-hwzo2z
+@shared_stories.scenario("Delete Ticket Branch", "Delete the branch on closing without merging it")
 def _(s):
     @s.given("checkout-flow is open in its own worktree, with work in it")
     def _(world):
@@ -233,7 +233,7 @@ def _(s):
         expect_session_folder(world.project.sessions, "_complete", CHECKOUT_FLOW.name)
 
 
-@shared_stories.scenario("Delete Ticket Branch", "Delete the branch and the worktree that has it")  # id:st-0g6a5e id:sc-db64el
+@shared_stories.scenario("Delete Ticket Branch", "Delete the branch and the worktree that has it")
 def _(s):
     @s.given("checkout-flow is open in its own worktree")
     def _(world):
@@ -256,7 +256,7 @@ def _(s):
         expect_session_folder(world.project.sessions, "_complete", CHECKOUT_FLOW.name)
 
 
-@shared_stories.scenario("Delete Ticket Branch", "Delete a branch checked out nowhere")  # id:st-0g6a5e id:sc-i32ftn
+@shared_stories.scenario("Delete Ticket Branch", "Delete a branch checked out nowhere")
 def _(s):
     @s.given("checkout-flow has a branch")
     def _(world):
@@ -295,7 +295,7 @@ def _(s):
         expect_session_folder(world.project.sessions, "_complete", CHECKOUT_FLOW.name)
 
 
-@shared_stories.scenario("Close Active Session", "Return to main whatever is chosen")  # id:st-c4bybx id:sc-zq7p9r
+@shared_stories.scenario("Close Active Session", "Return to main whatever is chosen")
 def _(s):
     @s.given("checkout-flow is open in its own worktree")
     def _(world):
@@ -314,7 +314,7 @@ def _(s):
         expect_active(world.data_of(world.Board.load().overview()), "main")
 
 
-@shared_stories.scenario("Display Latest Handoff", "Show the latest handoff")  # id:st-oxjw2f id:sc-13a42i
+@shared_stories.scenario("Display Latest Handoff", "Show the latest handoff")
 def _(s):
     @s.given("checkout-flow's session folder holds handoff-20261101T120000.md and an earlier handoff")
     def _(world):
@@ -340,7 +340,7 @@ def _(s):
         expect(world.opened["text"]).to(equal(HANDOFF_TEXT))
 
 
-@shared_stories.scenario("Display Latest Handoff", "Say a ticket has no handoff")  # id:st-oxjw2f id:sc-za88vx
+@shared_stories.scenario("Display Latest Handoff", "Say a ticket has no handoff")
 def _(s):
     @s.given("billing-report's session folder holds no handoff")
     def _(world):

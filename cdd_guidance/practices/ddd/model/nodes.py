@@ -13,7 +13,6 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import NamedTuple
 
-from harness.graph.minted_identities import MintedIdentities
 from harness.graph.model_node import ModelChildren
 from harness.graph.same_nodes import SameNodes
 from harness.graph.graph import Graph
@@ -74,7 +73,7 @@ def _drawn_name(line: str) -> str:
     return line.split(" - ", 1)[0].strip().lower()
 
 
-class Integration:  # id:cl-2amp5o
+class Integration:
     """An arrow from an aggregate to another class: the context, aggregate, and entity it reaches, the identity it holds
     that class by, and its fields. A target that names one class names only its entity. Every text format writes an
     arc the same way, a `- target` line, then a `key: value` line for each field, so the arc reads and writes those
@@ -184,7 +183,7 @@ class Integration:  # id:cl-2amp5o
         return Relationship(target=self.target_name, kind="dependency", label=self.pattern, details=details)
 
 
-class Aggregate(DomainNode, Module):  # id:cl-3xv62j
+class Aggregate(DomainNode, Module):
     """Knows its root entity and its integrations. The entity loads invariant objects."""
 
     _semantic_type_name = "Aggregate"
@@ -452,7 +451,7 @@ class Aggregate(DomainNode, Module):  # id:cl-3xv62j
         return prop.stereotype
 
 
-class ContextMapping(DomainNode):  # id:cl-eir9ku
+class ContextMapping(DomainNode):
     """How one bounded context maps to another: a `Local → Remote` line its `.context/bounded-context.md` lists, on
     the line it sits on (its sequential order). Each side names an aggregate, alone or after the context that holds it
     (`Sales · cart`); the two sides are saved with the graph, so a reader of a graph opened from its save has them."""
@@ -546,7 +545,7 @@ class ContextFile:
         return next((index for index, line in enumerate(self._lines) if _CONTEXT_ARROW.match(line.strip())), len(self._lines))
 
 
-class BoundedContext(DomainNode, Module):  # id:cl-qp726r
+class BoundedContext(DomainNode, Module):
     """A module of aggregates. A nested context is a context whose parent is a context."""
 
     _semantic_type_name = "BoundedContext"
@@ -657,7 +656,7 @@ class BoundedContext(DomainNode, Module):  # id:cl-qp726r
         return outer + [self]
 
 
-class BoundedContextMap(MintedIdentities, FormatAdapter):  # id:cl-tus6rl
+class BoundedContextMap(FormatAdapter):
     """The bounded contexts of a domain, each holding its aggregates and the contexts nested in it. Each format
     subclasses the map and names the context type it reads and writes, which names its own aggregate type; each
     context loads its own children."""
@@ -689,11 +688,6 @@ class BoundedContextMap(MintedIdentities, FormatAdapter):  # id:cl-tus6rl
     def every_context(self) -> list[BoundedContext]:
         """Every context on the map, each before the contexts nested in it."""
         return [found for context in self.contexts for found in context.every_context]
-
-    @property
-    def written_parts(self) -> list[BoundedContext | Aggregate]:
-        """Every context and aggregate, the parts its formats write with an identity (``MintedIdentities``)."""
-        return [*self.every_context, *self.every_aggregate]
 
     @property
     def holds_document_words(self) -> bool:

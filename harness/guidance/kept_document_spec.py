@@ -108,6 +108,11 @@ with description("a document rendered onto one that is already there") as self:
             kept = KeptDocument(Format("markdown")).onto("# Domain Model\n\n## Basket\n\nA basket holds lines.\n", MODEL)
             expect((kept.kept, kept.added)).to(equal((["## Basket", "A basket holds lines."], ["## Cart", "A cart holds lines."])))
 
+    with context("in markdown, whose heading the render wrote again under the name a person gave the node in another format"):
+        with it("should keep none of the heading's old words, since a rename is a move"):
+            kept = KeptDocument(Format("markdown"), rewritten=("## Basket",)).onto("# Domain Model\n\n## Basket\n\nA basket holds lines.\n", MODEL)
+            expect(kept.kept).to(equal(["A basket holds lines."]))
+
     with context("in markdown, whose file holds nothing the render does not write"):
         with it("should write the rendered document as rendered, with nothing kept"):
             kept = KeptDocument(Format("markdown")).onto(MODEL, MODEL_WITH_NOTES)

@@ -85,7 +85,7 @@ class RunOutcome(str, Enum):
     ABANDONED = "abandoned"
 
 
-class TestRun:  # id:cl-7xlfxc
+class TestRun:
     """One run of a tier on one commit of one checkout: when it started, the process that runs it, how it ended, and
     the last lines it printed."""
 
@@ -218,7 +218,7 @@ class TestRun:  # id:cl-7xlfxc
         return self._is_new_failure
 
 
-class TestRunRecordUnreadable(Exception):  # id:cl-ou5x5k
+class TestRunRecordUnreadable(Exception):
     """The record's file holds something that is no record of test runs. It is left as it is, for a person to mend or
     remove: written over, it would lose the earlier results, and the next failure would be called new."""
 
@@ -231,7 +231,7 @@ class TestRunRecordUnreadable(Exception):  # id:cl-ou5x5k
         self.held = held
 
 
-class TestRunRecord:  # id:cl-k34zvp
+class TestRunRecord:
     """The latest run of each tier on one checkout, and the finished run before it, kept with every other checkout's
     in one JSON file in the cdd home, with the run scripts/test.ps1 makes of a tier when a person or an agent starts it
     in the checkout's own folder. A record with no checkout holds the runs kept before runs named theirs. One process at
@@ -368,7 +368,7 @@ class TestRunRecord:  # id:cl-k34zvp
                 time.sleep(RECORD_BUSY_POLL_SECONDS)
 
 
-class TestRunner:  # id:cl-cbqwc2
+class TestRunner:
     """The boundary to scripts/test.ps1 for one record's checkout: start a run in a background process that records
     its own result, or run one here and answer its exit code and output."""
 
@@ -441,7 +441,7 @@ def _review_screens(checkout: Path, run_name: str) -> list[str]:
     return ScheduledReview(checkout, run_name).start()
 
 
-class TestCadence:  # id:cl-5hm80k
+class TestCadence:
     """Runs e2e every day on the main checkout its record is of. Nothing keeps time: ``start_due``
     is called whenever the health report is read, and starts the overdue tier, one run at a time, e2e first since it is
     the one that runs least."""

@@ -10,8 +10,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 
 # Story: Refuse Unusable Ticket Title
 # Actor: Board App
-with story("Refuse Unusable Ticket Title"):  # id:st-arv507
-    with scenario("Refuse a title that gives a ticket no name"):  # id:sc-c7q71l
+with story("Refuse Unusable Ticket Title"):
+    with scenario("Refuse a title that gives a ticket no name"):
         # Evidence: tested by steer-ticket-sessions.story.shared.py, replayed by the domain spec.
         with given("the [board](../../../../.context/kanban-model.md#board) shows checkout-flow"):
             pass
@@ -23,7 +23,7 @@ with story("Refuse Unusable Ticket Title"):  # id:st-arv507
             pass
         with and_("no session file is written in .sessions itself"):
             pass
-    with scenario("Refuse a title whose name a ticket already has"):  # id:sc-1ds9ms
+    with scenario("Refuse a title whose name a ticket already has"):
         # Evidence: tested by steer-ticket-sessions.story.shared.py, replayed by the domain spec.
         with given("the [ticket](../../../../.context/kanban-model.md#ticket--card) pet-visits is titled Pet visits"):
             pass
@@ -41,7 +41,7 @@ with story("Refuse Unusable Ticket Title"):  # id:st-arv507
             pass
         with then("the board says a ticket named main already exists"):
             pass
-    with scenario("Refuse a title too long for a name"):  # id:sc-6b1r9n
+    with scenario("Refuse a title too long for a name"):
         # Evidence: tested by steer-ticket-sessions.story.shared.py, replayed by the domain spec.
         with given("the [board](../../../../.context/kanban-model.md#board) shows checkout-flow"):
             pass

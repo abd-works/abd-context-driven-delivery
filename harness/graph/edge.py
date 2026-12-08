@@ -51,7 +51,7 @@ _RELATIONSHIP_KIND_ORDER = 7
 _NOT_OFFERED = frozenset({"belongsTo", "scopes", "holds"})
 
 
-class EdgeType:  # id:cl-ddxzfg
+class EdgeType:
     """One kind of edge: its name, where its group sits under a node in the explorer tree, and whether its nodes are
     shown as children (``direct``) or under a child named for the kind (``grouped``, ``relationship``)."""
 
@@ -76,7 +76,7 @@ class EdgeType:  # id:cl-ddxzfg
         return cls(kind, order, display)
 
 
-class Edge(Generic[End]):  # id:cl-s1sxyi
+class Edge(Generic[End]):
     """One edge: the EdgeType of its kind, which says where its group sits and how its nodes show, the two ends it
     joins, and the facts it keeps about the relationship, which a rule reads as it reads a node's. On a graph the ends
     are nodes; a saved graph keeps the same edge with the ids of its nodes (``saved``), which a restore turns back into

@@ -10,8 +10,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 
 # Story: Display Latest Handoff
 # Actor: Board App
-with story("Display Latest Handoff"):  # id:st-oxjw2f
-    with scenario("Show the latest handoff"):  # id:sc-13a42i
+with story("Display Latest Handoff"):
+    with scenario("Show the latest handoff"):
         # Evidence: observed: kanban_tools_spec 'with handoffs written for the ticket' — 'should show the latest handoff'; side-panel-client.spec 'with its latest handoff opened' — 'should show the handoff in a tab', 'should read the handoff's text'.
         with given("checkout-flow's [session](../../../../.context/kanban-model.md#session) folder holds handoff-20261101T120000.md and an earlier handoff"):
             pass
@@ -26,7 +26,7 @@ with story("Display Latest Handoff"):  # id:st-oxjw2f
             pass
         with then("the Files app opens on the handoff, its text # Handoff"):
             pass
-    with scenario("Say a ticket has no handoff"):  # id:sc-za88vx
+    with scenario("Say a ticket has no handoff"):
         # Evidence: observed: kanban_tools_spec 'should show no handoff for a ticket that has none'; details-view.tsx.
         with given("billing-report's [session](../../../../.context/kanban-model.md#session) folder holds no handoff"):
             pass

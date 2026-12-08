@@ -17,7 +17,7 @@ if TYPE_CHECKING:
 GROUPS = "groups"
 
 
-class Concept(OoadNode):  # id:cl-14fdbu
+class Concept(OoadNode):
     """The part of a class's responsibility some of its members serve, named as the class's responsibility bullet names
     it: a `// Lines` line on a class card, a `concept: Lines` comment in a drawing, a board, JSON and code. It groups
     those members; they stay the class's own, with their nodes and the edges that reach them, so a step that invokes an

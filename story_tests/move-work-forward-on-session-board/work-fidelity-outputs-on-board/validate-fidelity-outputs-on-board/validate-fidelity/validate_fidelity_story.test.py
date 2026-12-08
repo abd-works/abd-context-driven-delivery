@@ -10,8 +10,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 
 # Story: Validate Fidelity
 # Actor: Person
-with story("Validate Fidelity"):  # id:st-uspxr3
-    with scenario("Send the fidelity to validate"):  # id:sc-mbzhg6
+with story("Validate Fidelity"):
+    with scenario("Send the fidelity to validate"):
         # Evidence: observed: tile-client.spec 'Validate Fidelity' — 'should send the fidelity to validate', 'should allow Validate on files already there, with nothing recorded yet'.
         with given("billing-report is the active [ticket](../../../.context/kanban-model.md#ticket--card) and a chat is connected"):
             pass
@@ -24,7 +24,7 @@ with story("Validate Fidelity"):  # id:st-uspxr3
             pass
         with and_("Claude Code goes on to Save Validation Report for stories-story-map"):
             pass
-    with scenario("Count Validate done only with no graph-rule violations"):  # id:sc-ujdy7t
+    with scenario("Count Validate done only with no graph-rule violations"):
         # Evidence: observed: kanban_spec 'that has a validate with no violations' — 'should show Validate done for that fidelity'; 'that has a validate naming graph-rule violations' — 'should still need Validate for that fidelity'.
         with given("pet-visits' story map is generated"):
             pass
@@ -43,7 +43,7 @@ with story("Validate Fidelity"):  # id:st-uspxr3
             pass
         with and_("the story_map tile marks Validate as violations again"):
             pass
-    with scenario("Keep Validate off with nothing to check"):  # id:sc-obl8pb
+    with scenario("Keep Validate off with nothing to check"):
         # Evidence: observed: tile-client.spec 'should keep Validate off with no files and nothing recorded', 'should stay off until the ticket allows it'; kanban_tools_spec 'should allow only Generate before anything is generated'.
         with given("billing-report's story map has no file"):
             pass
@@ -54,7 +54,7 @@ with story("Validate Fidelity"):  # id:st-uspxr3
             pass
         with then("validate is off"):
             pass
-    with scenario("Allow Validate again on the same output"):  # id:sc-sivgi8
+    with scenario("Allow Validate again on the same output"):
         # Evidence: observed: kanban_tools_spec 'should allow Validate again on the same output'.
         with given("checkout-flow's story map has violations"):
             pass

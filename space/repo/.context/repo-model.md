@@ -6,7 +6,7 @@ A *Repo* is one checkout of the local clone: the main clone or a linked worktree
 - **Seam (terms):** Repo, ServedCheckouts, Branch, Worktrees, Commit, NewRepository, MadeRepository, WorktreeNotRemovedError, WorktreeFolderTakenError, MergeRefusedError, WorktreeClearing, ClearedWorktrees, ClearedFolder, FolderDeletion
 - **Dependencies (one-way):** harness/agent_tools, harness/installation, harness/git, harness/hooks, harness/mcp, space/work_state
 
-## Repo <!-- id:cl-uh6hnu -->
+## Repo
 
 One checkout of a git repository: its branches and its commits, what its git holds asked of its *Checkout*. The checkouts beside it are its `worktrees`.
 
@@ -72,7 +72,7 @@ One checkout of a git repository: its branches and its commits, what its git hol
 ---<<annotated with>>--> LongCall
 ---<<annotated with>>--> Command
 
-## ServedCheckouts <!-- id:cl-bfu4za -->
+## ServedCheckouts
 
 The repository of every checkout this process works in, each made once and held while it runs, so every tool call and every session of one checkout work on the same Repo.
 
@@ -83,7 +83,7 @@ The repository of every checkout this process works in, each made once and held 
 + serve(repo: Repo): Repo
 ---<<creates>>--> Repo
 
-## Commit <!-- id:cl-s76y0i -->
+## Commit
 
 One git commit: its sha, subject, full message, and the trailers the message carries, which is what an MCP tool that makes a commit answers with.
 
@@ -95,7 +95,7 @@ One git commit: its sha, subject, full message, and the trailers the message car
 + trailers: dict[str, str]
 ----
 
-## Branch <!-- id:cl-0gwd8y -->
+## Branch
 
 Named branch on a *Repo*: where it is checked out, and checking it out, saving it, merging it, and deleting it.
 
@@ -130,7 +130,7 @@ Named branch on a *Repo*: where it is checked out, and checking it out, saving i
 ---<<asks whether a ref exists through>>--> Repo
 ---<<finds its checkout through>>--> Worktrees
 
-## Worktrees <!-- id:cl-52xcmh -->
+## Worktrees
 
 The checkouts of one repository, as `git worktree` lists them: the main clone and each linked worktree, each the *Repo* this process holds for its folder. Which branch each has out is read from the listing, so no git starts for each checkout.
 
@@ -159,7 +159,7 @@ The checkouts of one repository, as `git worktree` lists them: the main clone an
 ---<<raises>>--> WorktreeNotRemovedError
 ---<<raises>>--> WorktreeFolderTakenError
 
-## WorktreeClearing <!-- id:cl-tmjcit -->
+## WorktreeClearing
 
 The clearing of one repository's checkouts once their work is done: a worktree whose work is all on main and holds nothing uncommitted is removed, its branch kept; a folder beside the main clone named as its worktrees are that git no longer lists is deleted; git's record of a worktree whose folder is gone is deleted.
 
@@ -175,7 +175,7 @@ The clearing of one repository's checkouts once their work is done: a worktree w
 ---<<creates>>--> ClearedWorktrees
 ---<<deletes folders through>>--> FolderDeletion
 
-## ClearedWorktrees <!-- id:cl-vlsyz7 -->
+## ClearedWorktrees
 
 What clearing a repository's worktrees did: the folders and records it removed and the folders it kept, each with why.
 
@@ -189,7 +189,7 @@ What clearing a repository's worktrees did: the folders and records it removed a
 + keep(folder: Path, reason: str): None
 ---<<holds>>--> ClearedFolder
 
-## ClearedFolder <!-- id:cl-8xfc1t -->
+## ClearedFolder
 
 One folder a clearing looked at, and why it was removed or kept.
 
@@ -199,7 +199,7 @@ One folder a clearing looked at, and why it was removed or kept.
 + line: str
 ----
 
-## FolderDeletion <!-- id:cl-krq7n8 -->
+## FolderDeletion
 
 Kept in harness/git, so the cdd home removes a refused build through it too.
 
@@ -211,7 +211,7 @@ The deletion of one folder a checkout or git left behind; when Windows refuses, 
 + delete(): bool
 	// whether the folder is gone; a folder a running program holds open stays
 
-## NewRepository <!-- id:cl-n9xmw9 -->
+## NewRepository
 
 A folder made a git repository of its own on main, its .gitignore given what CDD writes into a project.
 
@@ -224,7 +224,7 @@ A folder made a git repository of its own on main, its .gitignore given what CDD
 + ignore_as_cdd_does(): int
 + write_ignores(): int
 
-## MadeRepository <!-- id:cl-f7gg6p -->
+## MadeRepository
 
 What making a folder a repository did; the tool that made it words it.
 
@@ -236,7 +236,7 @@ What making a folder a repository did; the tool that made it words it.
 + sentence: str
 ----
 
-## WorktreeNotRemovedError : RuntimeError <!-- id:cl-dnh754 -->
+## WorktreeNotRemovedError : RuntimeError
 
 A worktree's folder still there after git, a forced delete, and the Windows fallbacks each tried to remove it; it names the folder left behind.
 
@@ -245,7 +245,7 @@ A worktree's folder still there after git, a forced delete, and the Windows fall
 + folder: Path
 ----
 
-## WorktreeFolderTakenError : RuntimeError <!-- id:cl-67gbnk -->
+## WorktreeFolderTakenError : RuntimeError
 
 A branch is to be opened in a worktree whose folder is already there and is not that branch's checkout; it names the branch and the folder.
 
@@ -255,7 +255,7 @@ A branch is to be opened in a worktree whose folder is already there and is not 
 + folder: Path
 ----
 
-## MergeRefusedError : RepoConnectError <!-- id:cl-79uu1u -->
+## MergeRefusedError : RepoConnectError
 
 Git refused to merge one branch into the branch a checkout has checked out, such as when both changed the same lines. The merge is undone before this is raised, so the checkout is as it was.
 

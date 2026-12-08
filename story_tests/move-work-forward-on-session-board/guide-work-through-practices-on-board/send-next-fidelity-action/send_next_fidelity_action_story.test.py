@@ -15,8 +15,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 # - Name Next Fidelity: the button names the step that runs next. Observed: `Ticket.next_fidelity`, `Ticket.next_action`.
 # - Run next steps through generate and validate for each practice in order. Observed: `Ticket.next_action`.
 # - Run next holds on validate while violations hold the fidelity, and opens the report. Observed.
-with story("Send Next Fidelity Action"):  # id:st-13qy4e
-    with scenario("Generate the next fidelity in its default format"):  # id:sc-1zidiw
+with story("Send Next Fidelity Action"):
+    with scenario("Generate the next fidelity in its default format"):
         # Evidence: observed: ticket-client.spec 'with generate next' — 'should send the generate command in the default format'; 'should name the step that runs next'; kanban_tools_spec 'should name generate as the next action'.
         with given("billing-report is the active [ticket](../../../.context/kanban-model.md#ticket--card) with nothing recorded and a chat is connected"):
             pass
@@ -30,7 +30,7 @@ with story("Send Next Fidelity Action"):  # id:st-13qy4e
             pass
         with and_("the chat receives the command /actions-generate stories-story-map"):
             pass
-    with scenario("Fill the prompt to validate"):  # id:sc-34udfy
+    with scenario("Fill the prompt to validate"):
         # Evidence: observed: ticket-client.spec 'should fill the prompt on validate'.
         with given("back-to-backlog is the active [ticket](../../../.context/kanban-model.md#ticket--card) with its story map generated and a chat is connected"):
             pass
@@ -40,7 +40,7 @@ with story("Send Next Fidelity Action"):  # id:st-13qy4e
             pass
         with then("the chat's prompt holds /actions-validate stories-story-map"):
             pass
-    with scenario("Open the report while violations hold the ticket"):  # id:sc-wtqluv
+    with scenario("Open the report while violations hold the ticket"):
         # Evidence: observed: ticket-client.spec 'with violations held and no chat connected' — 'should still offer Run next', 'should open the report'; kanban_tools_spec 'should name review as the next action'; tests/board-surface.spec.ts 'should keep local actions working'.
         with given("checkout-flow's story map has a verb-noun-format violation on .context/story-map.md line 6"):
             pass
@@ -54,7 +54,7 @@ with story("Send Next Fidelity Action"):  # id:st-13qy4e
             pass
         with and_("the report panel opens on stories-story-map"):
             pass
-    with scenario("Go back to an earlier stage's fidelity still to validate"):  # id:sc-k914tb
+    with scenario("Go back to an earlier stage's fidelity still to validate"):
         # Evidence: observed: kanban_spec 'that a person has moved on with an earlier stage's fidelity still to validate' — 'should name Validate on that fidelity as next'.
         with given("pet-visits' story map is generated"):
             pass
@@ -66,7 +66,7 @@ with story("Send Next Fidelity Action"):  # id:st-13qy4e
             pass
         with then("Run next reads Run next: validate on stories-story-map"):
             pass
-    with scenario("Keep Run next off where it cannot run"):  # id:sc-wc5jwb
+    with scenario("Keep Run next off where it cannot run"):
         # Evidence: observed: ticket-client.spec 'should stay off with no chat to send to'; ticket-client.tsx runNextHint for a locked ticket.
         with given("billing-report is the active [ticket](../../../.context/kanban-model.md#ticket--card) with generate next"):
             pass
@@ -77,7 +77,7 @@ with story("Send Next Fidelity Action"):  # id:st-13qy4e
             pass
         with then("Run next is off"):
             pass
-    with scenario("Name nothing to run on a ticket done in its stage"):  # id:sc-3xsta3
+    with scenario("Name nothing to run on a ticket done in its stage"):
         # Evidence: observed: kanban_spec 'with every required fidelity in its stage done' — 'should have no next'; ticket-client.tsx runNextHint.
         with given("every Discovery fidelity of pet-visits is validated with no violations"):
             pass

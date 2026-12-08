@@ -88,14 +88,14 @@ def _tree_of(explorer: str) -> list:
 # The path of each example row of the outline Order a number of copies, which the explorer's rows write.
 _EXAMPLE_PATHS = {"one copy": "sell-books/browse-book-list/order-a-number-of-copies/one-copy",
                   "three copies": "sell-books/browse-book-list/order-a-number-of-copies/three-copies"}
-# A story map and its scenarios file, each part marked with its identity, as give_identities writes them.
-_MARKED_FILES = {
-    "story-map.md": "# (E) Sell Books <!-- id:ep-mrk001 -->\n## (S) Customer --> [Browse Book List](story_tests/sell-books/browse_book_list_story.test.md) <!-- id:st-mrk001 -->\n",
+# A story map and its scenarios file, which name every part by its place.
+_STORY_FILES = {
+    "story-map.md": "# (E) Sell Books\n## (S) Customer --> [Browse Book List](story_tests/sell-books/browse_book_list_story.test.md)\n",
     "story_tests/sell-books/browse_book_list_story.test.md": (
-        "# Story: Browse Book List <!-- id:st-mrk001 -->\n\n#### Scenario: List every book <!-- id:sc-mrk001 -->\n\n"
-        "*Given* the shelf holds two books <!-- id:gi-mrk001 -->\n*When* the Customer opens the book list <!-- id:wh-mrk001 -->\n\n"
-        "#### Scenario Outline: Order a number of copies <!-- id:sc-mrk002 -->\n\n*When* the Customer orders <copies> copies <!-- id:wh-mrk002 -->\n\n"
-        "#### Examples\n\n| example | copies |\n| --- | --- |\n| one copy | 1 | <!-- id:ex-mrk001 -->\n| three copies | 3 | <!-- id:ex-mrk002 -->\n"),
+        "# Story: Browse Book List\n\n#### Scenario: List every book\n\n"
+        "*Given* the shelf holds two books\n*When* the Customer opens the book list\n\n"
+        "#### Scenario Outline: Order a number of copies\n\n*When* the Customer orders <copies> copies\n\n"
+        "#### Examples\n\n| example | copies |\n| --- | --- |\n| one copy | 1 |\n| three copies | 3 |\n"),
     "ux/ux.json": '{"name": "Bookshop", "screens": []}',
 }
 
@@ -162,8 +162,9 @@ with description("a Claude Design story map") as self:
                 shutil.rmtree(workspace, ignore_errors=True)
             expect(story_map).to(contain('src="shots/plan-catalog.png"'))
 
-        with it("links only the thumbnails, not the story cards"):
-            expect(self.files["project/Main.dc.html"].count("<a href")).to(equal(1))
+        with it("links each story card to the explorer opened at its story"):
+            story = quote(path_of(_PLAN_EPICS, "Choose Plan"), safe="")
+            expect(self.files["project/Main.dc.html"]).to(contain(f'<a href="/screens/explorer.dc.html#story={story}" '))
 
         with it("draws each epic once, across all its sub-epics"):
             expect(self.files["project/Main.dc.html"].count("Onboard A Customer")).to(equal(1))
@@ -277,8 +278,8 @@ with description("a Claude Design story map") as self:
 
     with context("rendered from a story map and its scenarios file"):
         with before.all:
-            self.root = Path(tempfile.mkdtemp(prefix="cdd-marked-canvas-"))
-            for file, text in _MARKED_FILES.items():
+            self.root = Path(tempfile.mkdtemp(prefix="cdd-story-canvas-"))
+            for file, text in _STORY_FILES.items():
                 (self.root / file).parent.mkdir(parents=True, exist_ok=True)
                 (self.root / file).write_text(text, encoding="utf-8")
             graph = Graph()
@@ -317,6 +318,16 @@ with description("a Claude Design story map") as self:
             expect(self.explorer).to(contain("Then the cart holds Line 1 · Atlas"))
             expect(self.explorer).not_to(contain("++Atlas++"))
             expect(self.explorer).not_to(contain("**Line 1**"))
+
+    with context("rendered from a step that links an example by its name"):
+        with before.each:
+            story_map = _story_map()
+            scenario = story_map.epics[0].epics[0].stories[0].scenarios[0]
+            scenario.steps.append(Step("the [cart](../cart.md) [two books](#sell-books/fill-cart/two-books) holds two lines", StepType.THEN, 3))
+            self.explorer = GraphCanvas.of(story_map, _ux_map(_catalog_screen())).files()["project/screens/explorer.dc.html"]
+
+        with it("quotes the example's name, so the step still reads as a sentence"):
+            expect(self.explorer).to(contain("Then the cart ‘two books’ holds two lines"))
 
     with context("drawn from a knowledge graph whose steps link their domain terms to the domain model"):
         with before.all:

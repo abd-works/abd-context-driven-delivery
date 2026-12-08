@@ -14,26 +14,26 @@ from harness.graph.graph import Graph
 _MAP = """\
 # Story Map — Checkout
 
-(E) Check Out <!-- id:ep-3khsch -->
-    (E) Pay <!-- id:ep-17ouyn -->
-        (S) Shopper --> Pay For Order <!-- id:st-hhbbzs -->
-        (S) Shopper --> Cancel Order <!-- id:st-amzqhi -->
+(E) Check Out
+    (E) Pay
+        (S) Shopper --> Pay For Order
+        (S) Shopper --> Cancel Order
 """
 
 _MARKDOWN_TEST = """\
-# Sub-epic: Pay <!-- id:ep-17ouyn -->
+# Sub-epic: Pay
 
-## Story: Pay For Order <!-- id:st-hhbbzs -->
+## Story: Pay For Order
 
-#### Scenario: Pay in words <!-- id:sc-iopk1h -->
+#### Scenario: Pay in words
 
 *Given* a cart
 *When* the Shopper pays
 *Then* the order is paid
 
-## Story: Cancel Order <!-- id:st-amzqhi -->
+## Story: Cancel Order
 
-#### Scenario: Cancel in words <!-- id:sc-4x3y8g -->
+#### Scenario: Cancel in words
 
 *Given* an order
 *When* the Shopper cancels it
@@ -44,7 +44,7 @@ _SHARED = """\
 shared_stories = SharedStories("Pay")
 
 
-@shared_stories.scenario("Pay For Order", "Pay by card")  # id:st-hhbbzs id:sc-h6gmny
+@shared_stories.scenario("Pay For Order", "Pay by card")
 def _(s):
     @s.when("the Shopper pays by card")
     def _(world):
@@ -54,8 +54,8 @@ def _(s):
 _SCREEN_SPEC = """\
 import { expect, test } from './story-ui'
 
-test.describe('Pay For Order', () => {  // id:st-hhbbzs
-  test('Pay on the page', async ({ page }) => {  // id:sc-ktgj94
+test.describe('Pay For Order', () => {
+  test('Pay on the page', async ({ page }) => {
     await page.getByRole('button', { name: 'Pay' }).click()
     await expect(page.getByText('Paid')).toBeVisible()
   })

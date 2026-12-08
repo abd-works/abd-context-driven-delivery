@@ -10,21 +10,21 @@ if TYPE_CHECKING:
     from space.kanban.ticket import Ticket
 
 
-class ParentMovesWithChildrenError(ValueError):  # id:cl-hi6rz0
+class ParentMovesWithChildrenError(ValueError):
     """Raised when a person moves a ticket that has children: a parent takes the stage of its child furthest back."""
 
     def __init__(self, ticket: str) -> None:
         super().__init__(f"{ticket} has child tickets; a parent moves only with its children")
 
 
-class NotAChildError(ValueError):  # id:cl-a5vk09
+class NotAChildError(ValueError):
     """Raised when a ticket with no parent is pulled out of one."""
 
     def __init__(self, ticket: str) -> None:
         super().__init__(f"{ticket} has no parent to be pulled out of")
 
 
-class ParentLoopError(ValueError):  # id:cl-0v9kto
+class ParentLoopError(ValueError):
     """Raised when a ticket would become its own parent, or a child of one of its own children."""
 
     def __init__(self, ticket: str, parent: str) -> None:
@@ -39,7 +39,7 @@ class ClosedTicketTakesNoChildError(ValueError):
         super().__init__(f"{ticket} is closed, so it takes no child ticket; reopen it first")
 
 
-class TicketTree:  # id:cl-79hkzd
+class TicketTree:
     """*TicketTree* is where one ticket sits among the tickets its session names as parent and child: its ancestors,
     the tickets it may become a child of, whether it shows stacked inside its parent's card, and the stage of its child
     furthest back. The changes a person makes to the tree are the ticket's own tools (*TicketTreeTools*)."""

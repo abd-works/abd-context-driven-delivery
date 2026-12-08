@@ -61,7 +61,7 @@ shared_stories = SharedStories("Show Tickets On Board")
 STAGES = ("Discovery", "Specification", "Implementation", "Hardening")
 
 
-@shared_stories.scenario("Open Board", "Open the board on a project")  # id:st-tq270i id:sc-a1q97p
+@shared_stories.scenario("Open Board", "Open the board on a project")
 def _(s):
     @s.given("the board of project cdd-board-surface-fixture shows 10 tickets")
     def _(world):
@@ -82,7 +82,7 @@ def _(s):
         expect(header).to(equal((SURFACE_FIXTURE_PROJECT, 10, "Checkout flow")))
 
 
-@shared_stories.scenario("Display Board", "Draw the columns of the board")  # id:st-r14sv5 id:sc-67bvgv
+@shared_stories.scenario("Display Board", "Draw the columns of the board")
 def _(s):
     @s.given("a board with the Stories, DDD, and UX practices chosen")
     def _(world):
@@ -106,7 +106,7 @@ def _(s):
         expect(required).to(equal((["stories-story-map", "ddd-bounded-context", "ux-ia"], ["generate", "validate"])))
 
 
-@shared_stories.scenario("Display Board", "Show the other tickets when one ticket's session file does not read")  # id:st-r14sv5 id:sc-yjgi1t
+@shared_stories.scenario("Display Board", "Show the other tickets when one ticket's session file does not read")
 def _(s):
     @s.given("the session folder .sessions/broken holds a session.json that is not JSON")
     def _(world):
@@ -151,7 +151,7 @@ def _(s):
         expect((world.project.sessions / BROKEN.name / "session.json").read_text(encoding="utf-8")).to(equal(BROKEN_SESSION_JSON))
 
 
-@shared_stories.scenario("Display Backlog Items As Tickets", "Show each idea file in the Backlog")  # id:st-5m7ox2 id:sc-dbcac7
+@shared_stories.scenario("Display Backlog Items As Tickets", "Show each idea file in the Backlog")
 def _(s):
     @s.given("the repository's .sessions/_backlog/ holds search-the-catalog.md headed Search the catalog with the text An idea.")
     def _(world):
@@ -175,7 +175,7 @@ def _(s):
         expect(column_in(world.read, "Backlog")["items"][0]["last_activity"]).to(equal(changed))
 
 
-@shared_stories.scenario("Display Backlog Items As Tickets", "Show a ticket kept in the Backlog under its own file")  # id:st-5m7ox2 id:sc-peyi0y
+@shared_stories.scenario("Display Backlog Items As Tickets", "Show a ticket kept in the Backlog under its own file")
 def _(s):
     @s.given("the Backlog folder holds the folder gift-cards with its session log and gift-cards.md headed Gift cards")
     def _(world):
@@ -198,7 +198,7 @@ def _(s):
         expect(ticket_in(world.read, "gift-cards")).to(be_none)
 
 
-@shared_stories.scenario("Display Backlog Items As Tickets", "Name an item that has no heading by its file name")  # id:st-5m7ox2 id:sc-2g805t
+@shared_stories.scenario("Display Backlog Items As Tickets", "Name an item that has no heading by its file name")
 def _(s):
     @s.given("the Backlog folder holds returns-and-refunds.md with no # heading")
     def _(world):
@@ -213,7 +213,7 @@ def _(s):
         expect_backlog(world.read, ["Returns and refunds"])
 
 
-@shared_stories.scenario("Display Ticket Card", "Show every work session as a ticket")  # id:st-is406m id:sc-xot83u
+@shared_stories.scenario("Display Ticket Card", "Show every work session as a ticket")
 def _(s):
     @s.given("the repository's .sessions/ holds the work sessions pet-visits and sign-up, the closed session browse-pets, main, and the archived session old-spike")
     def _(world):
@@ -237,7 +237,7 @@ def _(s):
         expect(ticket_in(world.read, OLD_SPIKE.name)).to(be_none)
 
 
-@shared_stories.scenario("Place Ticket In Column", "Place a ticket in the stage of its latest move")  # id:st-b7m1j0 id:sc-q1vlsa
+@shared_stories.scenario("Place Ticket In Column", "Place a ticket in the stage of its latest move")
 def _(s):
     @s.given("the session log of the ticket second-spec ends with move Specification")
     def _(world):
@@ -252,7 +252,7 @@ def _(s):
         expect_placed(ticket_in(world.read, SECOND_SPEC.name), "Specification", is_done=False)
 
 
-@shared_stories.scenario("Place Ticket In Column", "Place a ticket with no move in the stage of its latest work")  # id:st-b7m1j0 id:sc-akvfm1
+@shared_stories.scenario("Place Ticket In Column", "Place a ticket with no move in the stage of its latest work")
 def _(s):
     @s.given("the session log of the ticket pet-visits has one line, generate /work/ux ux mockup html ux")
     def _(world):
@@ -272,7 +272,7 @@ def _(s):
         expect(ticket_in(world.read, PET_VISITS.name)["column"]["name"]).to(equal("Specification"))
 
 
-@shared_stories.scenario("Place Ticket In Column", "Follow work into a later stage")  # id:st-b7m1j0 id:sc-ccbizt
+@shared_stories.scenario("Place Ticket In Column", "Follow work into a later stage")
 def _(s):
     @s.given("a person moved pet-visits into Discovery")
     def _(world):
@@ -291,7 +291,7 @@ def _(s):
         expect(ticket_in(world.read, PET_VISITS.name)["column"]["name"]).to(equal("Specification"))
 
 
-@shared_stories.scenario("Place Ticket In Column", "Keep a person's move until the next work")  # id:st-b7m1j0 id:sc-rlzd3c
+@shared_stories.scenario("Place Ticket In Column", "Keep a person's move until the next work")
 def _(s):
     @s.given("pet-visits' ux mockup was generated")
     def _(world):
@@ -310,7 +310,7 @@ def _(s):
         expect(ticket_in(world.read, PET_VISITS.name)["column"]["name"]).to(equal("Discovery"))
 
 
-@shared_stories.scenario("Place Ticket In Column", "Follow work back into an earlier stage")  # id:st-b7m1j0 id:sc-bn6fit
+@shared_stories.scenario("Place Ticket In Column", "Follow work back into an earlier stage")
 def _(s):
     @s.given("a person moved pet-visits into Implementation")
     def _(world):
@@ -329,7 +329,7 @@ def _(s):
         expect(ticket_in(world.read, PET_VISITS.name)["column"]["name"]).to(equal("Specification"))
 
 
-@shared_stories.scenario("Display Ticket Card", "Outline the active ticket")  # id:st-is406m id:sc-jjurc8
+@shared_stories.scenario("Display Ticket Card", "Outline the active ticket")
 def _(s):
     @s.given("the repository's .sessions/session.json names checkout-flow as the open session")
     def _(world):

@@ -24,12 +24,12 @@ _REPO = Path(__file__).resolve().parents[5]
 _NODE_MODULES = node_modules_with_esbuild(_REPO)
 
 STORY_MAP = """# (E) Place Order
-## (S) Customer --> [Order Plan](../story_tests/place-order/order-plan/order_plan_story.test.md#story-order-plan) <!-- id:st-ordpln -->
+## (S) Customer --> [Order Plan](../story_tests/place-order/order-plan/order_plan_story.test.md#story-order-plan)
 """
 
-SCENARIOS = """# Story: Order Plan <!-- id:st-ordpln -->
+SCENARIOS = """# Story: Order Plan
 
-#### Scenario: Customer orders the Ace plan <!-- id:sc-acepln -->
+#### Scenario: Customer orders the Ace plan
 
 *Given* the "Ace" plan is in the catalog
 *When* the **Customer** orders the "Ace" plan
@@ -49,8 +49,8 @@ export function domainRepositories() { return { planRepository }; }
 SHARED_STORY = """
 import { ctx, scenario, shareStory, setStoryBinding } from '../../../test-utils/story-test/story-test';
 
-shareStory('Order Plan', () => { // id:st-ordpln
-  scenario('Customer orders the Ace plan', ({ given, when, then }) => { // id:sc-acepln
+shareStory('Order Plan', () => {
+  scenario('Customer orders the Ace plan', ({ given, when, then }) => {
     given('the "Ace" plan is in the catalog', () => { (ctx.planRepository as any).save({ name: 'Ace' }); setStoryBinding('catalog', { plan: 'Ace' }); });
     when('the Customer orders the "Ace" plan', () => { setStoryBinding('order', { plan: 'Ace' }); });
     then('the order holds the "Ace" plan', () => {});
@@ -58,7 +58,7 @@ shareStory('Order Plan', () => { // id:st-ordpln
 });
 """
 
-UX_MAP = {"name": "Shop screens", "screens": [
+UX_MAP = {"name": "Shop screens", "scope": "[Place Order](#place-order)", "screens": [
     {"name": "order-plan", "slug": "order-plan", "story_keys": ["[Order Plan](#place-order/order-plan)"], "image": "", "prototype": ""}]}
 
 

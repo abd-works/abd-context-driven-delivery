@@ -816,9 +816,9 @@ Observed (chat-ui story map, View Fidelity Files): pressing a fidelity's red vio
 
 Requested (2026-11-06, as the CDD Kanban does): the chat bar sends Fix and Fix all for the report it opens.
 
-### (E) Integrate Practice Content Editor Apps In Chat Bar <!-- id:ep-ipcea1 -->
+### (E) Integrate Practice Content Editor Apps In Chat Bar
 
-#### (S) Person --> Open Story UI Side Panel From Chat Bar <!-- id:st-osuis1 -->
+#### (S) Person --> Open Story UI Side Panel From Chat Bar
 
 Requested (2026-11-06, "chat band -> story UI side panel"): the chat bar opens the Story UI editor in a side panel on the active session's story map. Also Intended (the chat bar, as the CDD Kanban).
 
@@ -838,7 +838,7 @@ Requested (2026-11-06, non-functional): the Story UI app reaches the CDD domain 
 
 Intended (`.sessions/_backlog/fully-integrated-app-flow.md` "claude design integration with ux tool"): the UX practice's design opens in Claude Design from the chat.
 
-#### (S) Person --> Trace Story Through Artifacts <!-- id:st-tsta01 -->
+#### (S) Person --> Trace Story Through Artifacts
 
 Intended (`.sessions/_backlog/integrate-practice-content-editor-apps.md` "Trace pane"): picking a story shows its scenarios, tests and code from `harness/graph`, with the domain, class and bounded-context diagrams. Built today (checked 2026-11-10): the Graph app folds story, scenario and step and shows a step's invokes, observes and demonstrates with its source (`harness/graph/app/app.test.tsx:429,746`). Missing: one trace view of a picked story's scenarios, tests and code, and the diagrams.
 

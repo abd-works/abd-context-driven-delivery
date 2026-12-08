@@ -423,6 +423,7 @@ class Screen {
     this.instances = [];
     this.classes = new Map();
     this.created = [];
+    this.updated = [];
     this.file = file;
   }
 
@@ -438,7 +439,14 @@ class Screen {
   // new one, which mounts after the pass.
   instance(file, props, place) {
     const kept = this.instances[place];
-    if (kept && kept.file === file) { kept.logic.props = props; return kept.logic; }
+    if (kept && kept.file === file) {
+      // New props for a mounted component: it hears of them through componentDidUpdate, after the pass, as a mounted
+      // component in the canvas does, so a screen that draws its Givens from props, such as a dc-imported page, shows them.
+      if (sameProps(kept.logic.props, props)) { kept.logic.props = props; return kept.logic; }
+      this.updated.push({ logic: kept.logic, previous: kept.logic.props });
+      kept.logic.props = props;
+      return kept.logic;
+    }
     const Component = this.componentClass(file);
     const logic = new Component(props);
     logic.props = props;
@@ -467,10 +475,12 @@ class Screen {
   async render(props) {
     for (let round = 0; ; round += 1) {
       this.created = [];
+      this.updated = [];
       const out = new TextOut();
       draw(this.element(this.file, props), out, this.hooks);
-      if ((!this.created.length && !this.hooks.effects.length) || round === DRAWING_ROUNDS) return out.text();
+      if ((!this.created.length && !this.updated.length && !this.hooks.effects.length) || round === DRAWING_ROUNDS) return out.text();
       for (const logic of this.created) if (typeof logic.componentDidMount === 'function') logic.componentDidMount();
+      for (const { logic, previous } of this.updated) if (typeof logic.componentDidUpdate === 'function') logic.componentDidUpdate(previous);
       this.hooks.runEffects();
       await this.settled();
     }
@@ -552,6 +562,12 @@ class Screen {
     }
     return props;
   }
+}
+
+// Whether two sets of props hold the same values, functions aside, which a screen makes again at each drawing.
+function sameProps(before, after) {
+  const written = (props) => JSON.stringify(props, (key, value) => (typeof value === 'function' ? undefined : value));
+  return written(before) === written(after);
 }
 
 function lookup(scope, expression) {

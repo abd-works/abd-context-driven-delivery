@@ -56,14 +56,10 @@ class _MiroShape:
     role: str
     font_size: int
     actor: str = ""
-    # The identity of the node the card draws, so the board read back knows the node through a rename.
-    identity: str = ""
 
     def svg_line(self) -> str:
-        """The card as the SVG rect line a canvas-composer SVG holds it on, its words and actor escaped, and the identity
-        of the node it draws as data-cdd-id."""
+        """The card as the SVG rect line a canvas-composer SVG holds it on, its words and actor escaped."""
         actor_attr = f' data-actor="{html.escape(self.actor, quote=True)}"' if self.actor else ""
-        actor_attr += f' data-cdd-id="{self.identity}"' if self.identity else ""
         return (
             f'  <rect id="{self.id}" x="{self.box.x}" y="{self.box.y}" '
             f'width="{self.box.w}" height="{self.box.h}" rx="{self.rx}" '
@@ -108,7 +104,6 @@ class MiroStory(LaidOutStory):
             id=story_id, box=Box(self.x, self.y, self.size, self.size), rx=0,
             fill=self.fill, stroke=self.stroke, stroke_width=1,
             content=self.name, role=f"story:{self.story_type.value}", font_size=_STORY_FONT_SIZE, actor=actor,
-            identity=self.identity,
         ))
         return shapes
 
@@ -158,7 +153,7 @@ class MiroEpic(LaidOutEpic):
         shapes: List[_MiroShape] = [_MiroShape(
             id=sub_epic_id, box=Box(self.x + self.tighten, self.y, self.width - self.tighten, self.height),
             rx=_SUB_EPIC_CORNER, fill=self.fill, stroke=self.stroke, stroke_width=1,
-            content=self.name, role=f"subepic:{self.depth}", font_size=_SUB_EPIC_FONT_SIZE, identity=self.identity,
+            content=self.name, role=f"subepic:{self.depth}", font_size=_SUB_EPIC_FONT_SIZE,
         )]
         return shapes + self._children_shapes(sub_epic_id)
 
@@ -168,7 +163,7 @@ class MiroEpic(LaidOutEpic):
         shapes: List[_MiroShape] = [_MiroShape(
             id=epic_id, box=Box(self.x, self.y, self.width, self.height), rx=_EPIC_CORNER,
             fill=self.fill, stroke=self.stroke, stroke_width=_EPIC_STROKE_WIDTH,
-            content=self.name, role="epic", font_size=_EPIC_FONT_SIZE, identity=self.identity,
+            content=self.name, role="epic", font_size=_EPIC_FONT_SIZE,
         )]
         return shapes + self._children_shapes(epic_id)
 
@@ -201,12 +196,11 @@ class _MiroCell(DiagramStoryCell):
         self.text = element.get("data-content", "").strip()
         self.actor = element.get("data-actor", "").strip()
         self.cell_id = element.get("id", "")
-        self.identity = element.get("data-cdd-id", "")
         self.x, self.y = float(element.get("x", 0)), float(element.get("y", 0))
         self.width, self.height = float(element.get("width", 0)), float(element.get("height", 0))
 
 
-class MiroStoryMap(DiagramStoryMap):  # id:cl-cblma8
+class MiroStoryMap(DiagramStoryMap):
     epic_class = MiroEpic
     increment_class = MiroIncrement
     """Miro story-map I/O. IS the format-typed tree root.

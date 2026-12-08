@@ -92,6 +92,11 @@ with description("what a render answers") as self:
     with it("should leave the layout of the file it is saved onto to the save"):
         expect(self.rendered.layout_kept).to(be_false)
 
+    with context("that wrote a line of the file it was written over again in other words"):
+        with it("should hand that line back from a render's worker process"):
+            answered = Rendered(Format("markdown"), "## Basket\n", rewritten=("## Cart",)).answer
+            expect(Rendered.from_data(answered).rewritten).to(equal(("## Cart",)))
+
     with context("that placed the cells of the drawing it is saved onto itself"):
         with it("should say it kept that drawing's layout"):
             expect(Rendered(Format("drawio"), "<mxfile/>", layout_kept=True).layout_kept).to(be_true)

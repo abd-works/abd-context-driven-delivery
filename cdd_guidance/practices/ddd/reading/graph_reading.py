@@ -16,6 +16,7 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING
 
 from harness.agent_tools.progress import report_progress
+from harness.annotations.name import Name
 from harness.graph.documents_read import DocumentsRead
 from harness.graph.graph_build import answers_a_chat
 from harness.graph.graph import READ_AT_FIDELITY, Node, PracticeNodes
@@ -103,7 +104,7 @@ class BuildingBlock(Node):
 
     def __init__(self, practice: PracticeGuidance, tactical: TacticalClass, kind: str) -> None:
         oclass = tactical.oclass
-        super().__init__(practice, NodeIdentity(type=kind, node_id="", name=oclass.name, identity=oclass.identity), oclass.source)
+        super().__init__(practice, NodeIdentity(type=kind, node_id="", name=oclass.name), oclass.source)
         self.tactical = tactical
 
     @property
@@ -232,7 +233,7 @@ class DddNodeTypes(PracticeNodeTypes):
     }
 
 
-class DddReading(HoldsProjectTestCode, PracticeReading):  # id:cl-wsawf5
+class DddReading(HoldsProjectTestCode, PracticeReading):
     """How DDD takes part in the graph: it reads, after the Clean Engineering practice it extends, the bounded contexts
     its folders mark, the aggregates its folders hold, a building block for each class Clean Engineering read from
     code, and the aggregates its domain model documents describe; and it checks its own graph rules with Clean
@@ -949,15 +950,14 @@ class _DescribedDomain:
     def read_contexts(self) -> bool:
         """Hold each bounded context the documents head, once, at the first heading of it, and known by the folder its
         module line names, so code in that folder sits under it; whether the documents head any. Two headings are one
-        context when they carry one identity; a heading that carries none is a context of its own, since a name alike
-        is no link. A later document that heads a context again, such as the bounded-context map after a domain model,
+        context when they stand at one path (``_HeadingKeys``). A later document that heads a context again, such as the bounded-context map after a domain model,
         is a file the context is written in too, kept as a fact of the context (``CONTEXT_MAP_FACT``), so the graph
         places that map at the context's fidelity."""
         seen: dict[tuple[str, ...], Node] = {}
         keys = _HeadingKeys()
         for document in self._documents:
             for described in document.map.every_context:
-                key = keys.hold(document, described, described.name)
+                key = keys.hold(document, described, heading_path(described))
                 if key in seen:
                     self._map_heads_again(seen[key], document)
                 else:
@@ -974,12 +974,11 @@ class _DescribedDomain:
     def _read_context(self, document: _DomainDocument, described: BoundedContext) -> Node:
         context = BoundedContext(described.name, described.sequential_order)
         context.owner = described.owner
-        context.identity = described.identity
         location = Location(document.relative, *document.context_lines(described.name))
         node = self._in_graph.add(context, f"ddd:BoundedContext:{document.relative}:{described.name}", location)
         self._edges.link("owns", self._in_graph.root, node)
-        if described.module_name:
-            module = posixpath.normpath(posixpath.join(folder_of(folder_of(document.relative)), described.module_name.strip("/")))
+        module = _module_folder(document, described)
+        if module is not None:
             self._contexts.add(module, node)
         return node
 
@@ -988,7 +987,7 @@ class _DescribedDomain:
         between what they describe."""
         for document in self._documents:
             for described in document.map.every_aggregate:
-                key = self._keys.hold(document, described, described.parent.name, described.name)
+                key = self._keys.hold(document, described, heading_path(described))
                 if key not in self._aggregates:
                     self._aggregates[key] = self._read_aggregate(document, described)
         self._relate_blocks()
@@ -1011,13 +1010,12 @@ class _DescribedDomain:
         for each class the document draws in it."""
         start, end = document.aggregate_lines(described.name)
         linked = self._links.opening(document, start)
-        node = self._held_aggregate(described)
+        node = self._held_aggregate(document, described)
         if node is not None:
             node.written_at(Location(document.relative, start, end))
         else:
             context = linked[0] if linked is not None else self._context_of(document, described)
             aggregate = Aggregate(described.name, 1)
-            aggregate.identity = described.identity
             node = self._in_graph.add(aggregate, f"ddd:Aggregate:{document.relative}:{described.name}", Location(document.relative, start, end))
             self._edges.link("owns", context, node)
             self._edges.relate("belongsTo", node, context)
@@ -1029,15 +1027,16 @@ class _DescribedDomain:
                 self._read_block(document, node, tactical, kind, self._keys.of(described))
         return node
 
-    def _held_aggregate(self, described: Aggregate) -> Node | None:
-        """The aggregate a folder holds that the document's section describes: the folder's aggregate that holds a
-        building block the code declares carrying the identity a card of the section carries; none when no card
-        carries an identity the code carries."""
-        for card in described.classes:
-            for block in self._in_graph.nodes_with_identity(card.identity) if card.identity else []:
-                aggregate = self._edges.direct_parent(block) if block.type in BLOCK_KINDS and not block.has_fact(DESCRIBED_FACT) else None
-                if aggregate is not None and aggregate.type == "Aggregate" and (self._reading.root / aggregate.source.file).is_dir():
-                    return aggregate
+    def _held_aggregate(self, document: _DomainDocument, described: Aggregate) -> Node | None:
+        """The aggregate a folder of the code holds at the path the document's section stands at: the folder named for
+        the aggregate, in the kebab case of its name, inside the module its context names, else inside the folder the
+        document describes; none when no such folder holds an aggregate."""
+        under = PurePosixPath(_module_folder(document, described.parent) or folder_of(folder_of(document.relative)))
+        name = Name(described.name).kebab
+        for node in self._in_graph.nodes("Aggregate"):
+            folder = PurePosixPath(node.source.file)
+            if folder.parent == under and Name(folder.name).kebab == name and (self._reading.root / node.source.file).is_dir():
+                return node
         return None
 
     def _read_block(self, document: _DomainDocument, aggregate: Node, tactical: TacticalClass, kind: str, key: tuple[str, ...]) -> None:
@@ -1057,13 +1056,12 @@ class _DescribedDomain:
             self._roots[key] = block
 
     def _declared_block(self, aggregate: Node, card: OoadClass) -> Node | None:
-        """The building block the code declares in aggregate that card, the document's card, describes: the one
-        carrying the card's identity, whatever each names the class; none when the card carries none or the code
-        declares no block carrying it."""
-        if not card.identity:
-            return None
+        """The building block the code declares in aggregate that card, the document's card, describes: the one at the
+        card's path under the aggregate, its class named as the card names it; none when the code declares no class of
+        that name in the aggregate, so a class renamed in one format alone is a removal and an addition."""
+        name = Name(card.name).kebab
         found = (edge.child for kind in ("root", "owns") for edge in self._edges.from_parent(kind, aggregate))
-        return next((block for block in found if block.type in BLOCK_KINDS and block.identity == card.identity and not block.has_fact(DESCRIBED_FACT)), None)
+        return next((block for block in found if block.type in BLOCK_KINDS and Name(block.name).kebab == name and not block.has_fact(DESCRIBED_FACT)), None)
 
     def _read_members(self, document: _DomainDocument, block: Node, oclass: OoadClass) -> None:
         """Each property the card declares, then each domain operation, under its block at the line that declares it, so
@@ -1168,28 +1166,43 @@ class _DescribedDomain:
 
 
 class _HeadingKeys:
-    """What makes headings of the documents one node of the domain: the identity they carry, when they sit in different
-    documents. A heading that carries none is a node of its own, known by its document and its words, so headings of one
-    name in two documents stay two nodes; so is a heading carrying an identity another heading of its own document
-    carries, the copy the rule formats-share-identity flags."""
+    """What makes headings of the documents one node of the domain: the path they stand at (``heading_path``). Headings at
+    one path in different documents, such as a context the bounded-context map and the domain model both head, are one
+    node; a heading at a path another heading of its own document already stands at, which a copied heading makes, is a
+    node of its own, so the graph names the two siblings of one name rather than joining them."""
 
     def __init__(self) -> None:
         self._by_heading: dict[int, tuple[str, ...]] = {}
-        # Each document with the identities its headings carry so far.
-        self._carried: set[tuple[str, str]] = set()
+        # Each document with the paths its headings stand at so far.
+        self._held: set[tuple[str, tuple[str, ...]]] = set()
 
-    def hold(self, document: "_DomainDocument", described, *words: str) -> tuple[str, ...]:
-        """The key of described, a heading of document whose words are words, held for ``of``."""
-        key = (document.relative, *words)
-        if described.identity and (document.relative, described.identity) not in self._carried:
-            self._carried.add((document.relative, described.identity))
-            key = ("identity", described.identity)
+    def hold(self, document: "_DomainDocument", described: BoundedContext | Aggregate, path: tuple[str, ...]) -> tuple[str, ...]:
+        """The key of described, a heading of document standing at path, held for ``of``."""
+        key = ("path", *path)
+        if (document.relative, path) in self._held:
+            key = (document.relative, *path, str(len(self._by_heading)))
+        self._held.add((document.relative, path))
         self._by_heading[id(described)] = key
         return key
 
-    def of(self, described) -> tuple[str, ...] | None:
+    def of(self, described: BoundedContext | Aggregate) -> tuple[str, ...] | None:
         """The key held for described; none for a heading no document heads."""
         return self._by_heading.get(id(described))
+
+
+def heading_path(described: BoundedContext | Aggregate) -> tuple[str, ...]:
+    """The path a context or aggregate heading stands at: the kebab case of the name of each context it sits in, then
+    its own."""
+    contexts = described.enclosing_contexts if isinstance(described, BoundedContext) else [*described.parent.enclosing_contexts, described]
+    return tuple(Name(item.name).kebab for item in contexts)
+
+
+def _module_folder(document: "_DomainDocument", context: BoundedContext) -> str | None:
+    """The folder of the code the module line of a context heading names, from the practice's root, read from the
+    folder the document describes; none for a context that names no module."""
+    if not context.module_name:
+        return None
+    return posixpath.normpath(posixpath.join(folder_of(folder_of(document.relative)), context.module_name.strip("/")))
 
 
 def _card_relations(card: OoadClass) -> str:

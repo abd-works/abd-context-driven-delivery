@@ -13,7 +13,7 @@ from cdd_guidance.patterns.cdd_architecture.cdd_architecture import CddArchitect
 STORY_PATH = "arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane"
 SCENARIOS = """# Choose Panes To Show
 
-## Story: Turn On Practice With Its Pane <!-- id:st-28bel5 -->
+## Story: Turn On Practice With Its Pane
 
 ### Examples
 
@@ -21,29 +21,29 @@ SCENARIOS = """# Choose Panes To Show
 
 | session | example | stage | practices enabled |
 | --- | --- | --- | --- |
-| session | Stories disabled | Specification | Clean Engineering | <!-- id:ex-sd7k2w -->
+| session | Stories disabled | Specification | Clean Engineering |
 
 #### [pane layout](model.md#panelayout)
 
 | pane layout | example | panes on, left to right, with their share of the row |
 | --- | --- | --- |
-| pane layout | every pane off | none | <!-- id:ex-fdnx2p -->
+| pane layout | every pane off | none |
 
 ### Behaviors
 
-#### Scenario Outline: Turn on Stories with a pane that shows it <!-- id:sc-vun5ms -->
+#### Scenario Outline: Turn on Stories with a pane that shows it
 
-*Given* the [session](model.md#session) [Stories disabled](#ex-sd7k2w) saved Stories disabled <!-- id:st-77sbb8 -->
-*And* the [pane layout](model.md#panelayout) [every pane off](#ex-fdnx2p) has every pane off <!-- id:st-77sbb9 -->
-*When* the Person turns ${pane} on <!-- id:st-go1i1m -->
-*Then* ${pane} shows <!-- id:st-lpsq44 -->
+*Given* the [session](model.md#session) [Stories disabled](#arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane/stories-disabled) saved Stories disabled
+*And* the [pane layout](model.md#panelayout) [every pane off](#arrange-panes/choose-panes-to-show/turn-on-practice-with-its-pane/every-pane-off) has every pane off
+*When* the Person turns ${pane} on
+*Then* ${pane} shows
 
 ##### Examples
 
 | pane | practice |
 | --- | --- |
-| the `Story UI` | Stories | <!-- id:ex-4bqy8k -->
-| the Story Explorer | Stories | <!-- id:ex-v2qti4 -->
+| the `Story UI` | Stories |
+| the Story Explorer | Stories |
 """
 
 
@@ -72,13 +72,13 @@ with description("a CDD project's canvas fixtures") as self:
             expect(self.scenario["id"]).to(equal(STORY_PATH + "/turn-on-stories-with-a-pane-that-shows-it"))
 
         with it("should list the example rows each step links, an And in its place after the step it continues"):
-            expect([step["examples"] for step in self.scenario["steps"]]).to(equal([["ex-sd7k2w"], ["ex-fdnx2p"], [], []]))
+            expect([step["examples"] for step in self.scenario["steps"]]).to(equal([[STORY_PATH + "/stories-disabled"], [STORY_PATH + "/every-pane-off"], [], []]))
 
         with it("should keep each example row under its table's name, as a JavaScript name"):
-            expect(self.data["examples"]["ex-fdnx2p"]["name"]).to(equal("paneLayout"))
+            expect(self.data["examples"][STORY_PATH + "/every-pane-off"]["name"]).to(equal("paneLayout"))
 
         with it("should leave the table's own name out of the row's values"):
-            expect(self.data["examples"]["ex-sd7k2w"]["values"]).to(equal(
+            expect(self.data["examples"][STORY_PATH + "/stories-disabled"]["values"]).to(equal(
                 {"example": "Stories disabled", "stage": "Specification", "practices enabled": "Clean Engineering"}))
 
         with it("should keep an outline's rows in order, their words without code marks"):

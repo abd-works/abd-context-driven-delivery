@@ -24,7 +24,7 @@ CHECKS: str = "checks"
 CONVERTS: str = "converts"
 
 
-class OnStage(Annotation):  # id:cl-tr9dt9
+class OnStage(Annotation):
     """Annotate an action's operation, such as generate, with where it sits among the actions a person runs on a
     fidelity in its stage: its place in the order a board lists them (``rank``) and what it does there (``STEP``,
     ``TAKES_FORMATS``, ``CHECKS``, ``CONVERTS``), as ``@on_stage(1, STEP, TAKES_FORMATS)``. The action catalogue reads
@@ -85,7 +85,7 @@ class ActionRunner(Protocol):
         started inside, which says where a graph build it starts runs; none in process."""
 
 
-class Action:  # id:cl-opxyfz
+class Action:
     """One action CDD ships: an operation an action toolset installs as a skill, such as generate, repair, or
     validate. One toolset can install several, as Improvement installs repair and verify_fix. The catalogue that made
     it runs it, through the runner registered with it."""
@@ -172,7 +172,7 @@ class FidelityActions:
         return tuple(self._held)
 
 
-class ActionCatalogue:  # id:cl-xi7kaj
+class ActionCatalogue:
     """Every action CDD ships. The framework names no action: the package that defines the action toolsets registers
     them with the process's one catalogue (``ACTION_CATALOGUE.register``) when it is imported, as every process that
     loads the repository's toolsets imports it. Each operation a toolset installs as a skill is one action; an

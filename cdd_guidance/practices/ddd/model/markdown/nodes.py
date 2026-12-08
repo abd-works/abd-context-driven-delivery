@@ -14,7 +14,6 @@ from cdd_guidance.practices.ddd.model.markdown.class_cards import CARD, CardSect
 from cdd_guidance.practices.ddd.model.nodes import Aggregate, BoundedContext, BoundedContextMap
 from cdd_guidance.practices.ddd.model.markdown.replaced_document import ReplacedDocument
 from harness.guidance.practice_formats import Written
-from harness.markdown.identity_mark import IdentityMark
 
 _EVENT_MAP = "event map"
 # The `##` sections a map holds that are no context: the event map, and the template's explanation of the map's format.
@@ -33,7 +32,7 @@ _GROUP = re.compile(r"^\*([^*].*?)\*$")
 _LEAVES_CARD = ("integrations:", "emits events:", "consumes events:", "### ")
 
 
-class AggregateSection:  # id:cl-cqnk6f
+class AggregateSection:
     """An aggregate's `###` section: what it keeps true, then its `####` cards at model fidelity or its root line and
     members at bounded-context fidelity, then its arcs and events."""
 
@@ -67,7 +66,7 @@ class AggregateSection:  # id:cl-cqnk6f
 
     def lines(self) -> list[str]:
         aggregate = self._aggregate
-        written = [IdentityMark(f"{_AGGREGATE}{aggregate.name}").on(aggregate.identity), ""]
+        written = [f"{_AGGREGATE}{aggregate.name}", ""]
         if aggregate.description:
             written.extend([*aggregate.description.split("\n"), ""])
         if aggregate.classes:
@@ -83,7 +82,7 @@ class AggregateSection:  # id:cl-cqnk6f
         return written
 
 
-class ContextSection:  # id:cl-41mro8
+class ContextSection:
     """A context's `## Context | owner` section: what it is, its `> ` notes, its module, the `*Group*` headings that
     group its aggregates with their notes, and each aggregate's section."""
 
@@ -121,9 +120,7 @@ class ContextSection:  # id:cl-41mro8
     def _read_aggregate(self, lines: list[str], start: int, group: str | None) -> int:
         """The aggregate whose heading is at start, reading its own section; returns the line after the section."""
         context = self._context
-        heading = IdentityMark(lines[start])
-        aggregate = context.aggregate_type(plain_name(heading.words.strip()[len(_AGGREGATE):]), len(context.aggregates) + 1)
-        aggregate.identity = heading.identity
+        aggregate = context.aggregate_type(plain_name(lines[start].strip()[len(_AGGREGATE):]), len(context.aggregates) + 1)
         aggregate.group = group
         after = self._aggregate_end(lines, start)
         context.append_aggregate(aggregate)
@@ -139,7 +136,7 @@ class ContextSection:  # id:cl-41mro8
 
     def lines(self) -> list[str]:
         context = self._context
-        written = [IdentityMark(f"{_CONTEXT}{context.name} | {context.owner or ''}").on(context.identity), ""]
+        written = [f"{_CONTEXT}{context.name} | {context.owner or ''}", ""]
         if context.description:
             written.extend([*context.description.split("\n"), ""])
         written.extend(_quoted(context.notes))
@@ -169,7 +166,7 @@ def _quoted(notes: list[str]) -> list[str]:
     return written + [""] if written else []
 
 
-class MarkdownBoundedContextMap(BoundedContextMap):  # id:cl-k3q8mn
+class MarkdownBoundedContextMap(BoundedContextMap):
     """The `markdown` format: `## Context | owner` headings, `### Aggregate` sections under them, then the event map."""
 
     def __init__(self) -> None:
@@ -180,10 +177,8 @@ class MarkdownBoundedContextMap(BoundedContextMap):  # id:cl-k3q8mn
 
     def _read_context_at(self, start: int) -> BoundedContext:
         """The context whose `## Context | owner` heading is at start, holding the lines up to the next heading."""
-        mark = IdentityMark(self._lines[start])
-        heading = mark.words.strip()[len(_CONTEXT):]
+        heading = self._lines[start].strip()[len(_CONTEXT):]
         context = self.bounded_context_type(plain_name(heading), len(self.contexts) + 1)
-        context.identity = mark.identity
         context.owner = owner_from(heading)
         end = self._next_heading_after(start)
         ContextSection(context).read(self._lines[start + 1:end])
@@ -197,7 +192,7 @@ class MarkdownBoundedContextMap(BoundedContextMap):  # id:cl-k3q8mn
         self._index = 0
         self._read_title()
         self._read_contexts()
-        return self.keeping_read_parts()
+        return self
 
     def _read_title(self) -> None:
         """The map's own name from its `# ` heading, the lines above it, and the lines between it and the first `## `
@@ -237,7 +232,6 @@ class MarkdownBoundedContextMap(BoundedContextMap):  # id:cl-k3q8mn
 
     def _text(self, source: BoundedContextMap) -> str:
         """source as markdown: what it writes round its title, each context's own lines, then the event map."""
-        source.mint_added_identities()
         heading = source.title or ("Domain Model" if source.has_class_cards else "Bounded Context Map")
         lines = [*source.opening, ""] if source.opening else []
         lines.extend([f"{_TITLE}{heading}", ""])
@@ -247,13 +241,15 @@ class MarkdownBoundedContextMap(BoundedContextMap):  # id:cl-k3q8mn
             if index and source.rules_between_contexts:
                 lines.extend([_RULE, ""])
             lines.extend(ContextSection(context).lines())
-        events = [event for aggregate in source.every_aggregate for event in aggregate.events]
-        if events:
-            lines.append(f"{_CONTEXT}{_EVENT_MAP}")
-            lines.append("")
-            lines.extend(f"- {event.map_entry()}" for event in events)
-            lines.append("")
+        lines.extend(self._event_map_lines(source))
         return "\n".join(lines)
+
+    def _event_map_lines(self, source: BoundedContextMap) -> list[str]:
+        """The event map's section of source, each domain event its aggregates emit; none when they emit none."""
+        events = [event for aggregate in source.every_aggregate for event in aggregate.events]
+        if not events:
+            return []
+        return [f"{_CONTEXT}{_EVENT_MAP}", "", *(f"- {event.map_entry()}" for event in events), ""]
 
     def _wrap_bounded_context_document(self, body: str, sketch: str) -> str:
         document = DiscoveryDocument("bounded-context-map", "Bounded Context Map", sketch)

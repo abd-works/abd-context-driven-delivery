@@ -27,6 +27,7 @@ TOOLSETS = (
 MAP_FILE = ".context/story-map.md"
 SCENARIOS_FILE = "story_tests/sell-books/browse-books/browse_books_story.test.md"
 UX_FILE = "ux/ux.json"
+DRAWING_FILE = ".context/story-map.drawio"
 STORY = "sell-books/browse-books/browse-book-list"
 SCENARIO = f"{STORY}/list-every-book"
 OTHER_STORY = "sell-books/browse-books/find-book"
@@ -86,6 +87,11 @@ class LinkedProject:
         """The path each link of the UX map names, in the order it writes them."""
         return re.findall(r"\]\(#([^)]*)\)", (self.root / UX_FILE).read_text(encoding="utf-8"))
 
+    def drawn_place(self, cell_id: str) -> tuple:
+        """Where the cell cell_id stands in the drawing beside the story map, as its x and y; none for no such cell."""
+        found = re.search(rf'id="{re.escape(cell_id)}"[^>]*>\s*<mxGeometry x="([^"]+)" y="([^"]+)"', (self.root / DRAWING_FILE).read_text(encoding="utf-8"))
+        return (found.group(1), found.group(2)) if found else ()
+
     def step_text(self, path: str, shown) -> str:
         """The words of the step at path, as the knowledge graph of the map shown from a file holds it."""
         return shown.opened._stories.reading.in_graph.node_at_path(path).get_fact("text")
@@ -122,3 +128,18 @@ with description("a link from a UX map to a story map's node") as self:
 
         with it("should name the step it named before the move, at its new place"):
             expect(self.project.step_text(self.project.links[3], self.shown)).to(equal("the **Customer** opens the book list"))
+
+    with description("that a Stories tool renames a story whose card a person placed in the drawing beside the story map"):
+        with before.all:
+            from cdd_guidance.practices.stories.model.drawio.nodes import DrawIOStoryMap
+            from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
+
+            self.project = LinkedProject()
+            drawing = DrawIOStoryMap().render(MarkdownStoryMap().parse(STORY_MAP))
+            placed = re.sub(rf'(id="{STORY}"[^>]*>\s*<mxGeometry) x="[^"]+" y="[^"]+"', r'\g<1> x="745" y="845"', drawing)
+            self.project.write(DRAWING_FILE, placed)
+            self.project.call("story-map.show", file=MAP_FILE)
+            self.project.call("story.rename", file=MAP_FILE, read_path=STORY, name="List Books")
+
+        with it("should keep the card where the person placed it, under the story's new path"):
+            expect(self.project.drawn_place("sell-books/browse-books/list-books")).to(equal(("745", "845")))

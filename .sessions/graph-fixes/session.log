@@ -27317,3 +27317,1310 @@ n_session
 2026-12-07T23:45:22Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-11388
 2026-12-07T23:45:24Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-11397
 2026-12-07T23:46:46Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-11424
+2026-12-07T23:53:58Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-33500
+2026-12-07T23:54:41Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-11569
+2026-12-07T23:55:57Z tool prompt-queue.set_steps a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-11677
+2026-12-07T23:56:04Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-11691
+2026-12-07T23:56:58Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-33542
+2026-12-07T23:57:11Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-33581
+2026-12-07T23:57:26Z error session.check_changed_artifact C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 8670 c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-33583
+2026-12-07T23:57:39Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-11691
+2026-12-07T23:57:41Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-11700
+2026-12-07T23:57:51Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-11726
+2026-12-07T23:58:33Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-11726
+2026-12-07T23:58:36Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-11729
+2026-12-07T23:58:53Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-11763
+2026-12-07T23:59:58Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-11763
+2026-12-08T00:00:00Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-11766
+2026-12-08T00:00:10Z tool prompt-queue.add_interruption a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-11784
+2026-12-08T00:00:49Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-11852
+2026-12-08T00:01:00Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-11853
+2026-12-08T00:01:03Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-11853
+2026-12-08T00:01:08Z tool prompt-queue.add_interruption a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-11867
+2026-12-08T00:02:12Z tool prompt-queue.set_steps a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-11952
+2026-12-08T00:02:57Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-33621
+2026-12-08T00:03:18Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-33653
+2026-12-08T00:03:34Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-33654
+2026-12-08T00:03:47Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-33679
+2026-12-08T00:03:48Z tool prompt-queue.set_steps a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12115
+2026-12-08T00:04:14Z tool prompt-queue.set_steps a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12185
+2026-12-08T00:04:32Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12208
+2026-12-08T00:04:46Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-33690
+2026-12-08T00:05:27Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-33748
+2026-12-08T00:05:40Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-33751
+2026-12-08T00:05:55Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-33773
+2026-12-08T00:08:04Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-33793
+2026-12-08T00:08:13Z tool prompt-queue.set_steps c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-33812
+2026-12-08T00:08:26Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-33821
+2026-12-08T00:08:51Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-33833
+2026-12-08T00:08:57Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-33840
+2026-12-08T00:10:57Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-33869
+2026-12-08T00:11:13Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-33888
+2026-12-08T00:11:46Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12224
+2026-12-08T00:17:17Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-33938
+2026-12-08T00:17:36Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-33955
+2026-12-08T00:18:14Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12248
+2026-12-08T00:20:53Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-33988
+2026-12-08T00:20:58Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12259
+2026-12-08T00:21:10Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-33999
+2026-12-08T00:21:18Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12262
+2026-12-08T00:21:20Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12262
+2026-12-08T00:21:23Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-34013
+2026-12-08T00:21:31Z tool prompt-queue.add_interruption a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12284
+2026-12-08T00:21:34Z tool prompt-queue.add c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-34024
+2026-12-08T00:21:42Z tool prompt-queue.assign c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-34041
+2026-12-08T00:21:45Z tool prompt-queue.move c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-34041
+2026-12-08T00:21:59Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-34064
+2026-12-08T00:22:48Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-34100
+2026-12-08T00:22:58Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-34102
+2026-12-08T00:23:05Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-34111
+2026-12-08T00:49:21Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-34143
+2026-12-08T00:49:24Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-34148
+2026-12-08T00:49:29Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12570
+2026-12-08T00:49:32Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12570
+2026-12-08T00:49:44Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-34181
+2026-12-08T00:50:16Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12665
+2026-12-08T00:51:05Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12668
+2026-12-08T00:51:07Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12668
+2026-12-08T00:51:26Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12695
+2026-12-08T00:52:33Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-34181
+2026-12-08T00:53:10Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-34219
+2026-12-08T00:54:16Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-34222
+2026-12-08T00:54:48Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-34272
+2026-12-08T00:55:06Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-34280
+2026-12-08T00:55:06Z tool prompt-queue.switch_on c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-34280
+2026-12-08T00:56:45Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12712
+2026-12-08T01:00:21Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12743
+2026-12-08T01:01:27Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-34935
+2026-12-08T01:01:50Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-34935
+2026-12-08T01:01:53Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-34936
+2026-12-08T01:02:14Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-34964
+2026-12-08T01:02:16Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-34964
+2026-12-08T01:02:34Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-34990
+2026-12-08T01:04:07Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-35018
+2026-12-08T01:04:09Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-35020
+2026-12-08T01:05:02Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12751
+2026-12-08T01:05:04Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12753
+2026-12-08T01:05:13Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12777
+2026-12-08T01:07:44Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-35277
+2026-12-08T01:07:46Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-35277
+2026-12-08T01:08:57Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-35423
+2026-12-08T01:09:00Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-35425
+2026-12-08T01:09:16Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-35444
+2026-12-08T01:09:18Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-35452
+2026-12-08T01:09:21Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-35457
+2026-12-08T01:09:34Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-35458
+2026-12-08T01:09:36Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-35458
+2026-12-08T01:12:36Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12786
+2026-12-08T01:12:38Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12786
+2026-12-08T01:12:50Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12800
+2026-12-08T01:12:55Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12803
+2026-12-08T01:12:57Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12803
+2026-12-08T01:13:05Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12817
+2026-12-08T01:18:53Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-36150
+2026-12-08T01:18:53Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12830
+2026-12-08T01:18:56Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12830
+2026-12-08T01:19:10Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12866
+2026-12-08T01:19:31Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12875
+2026-12-08T01:19:33Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12875
+2026-12-08T01:19:40Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12885
+2026-12-08T01:19:59Z tool prompt-queue.step_done c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-36298
+2026-12-08T01:20:08Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-36316
+2026-12-08T01:20:10Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-36317
+2026-12-08T01:22:35Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12894
+2026-12-08T01:22:37Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12894
+2026-12-08T01:23:02Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-12927
+2026-12-08T01:24:02Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13016
+2026-12-08T01:24:37Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13017
+2026-12-08T01:24:40Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13017
+2026-12-08T01:24:47Z tool prompt-queue.add_interruption a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13036
+2026-12-08T01:25:02Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13046
+2026-12-08T01:25:04Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13046
+2026-12-08T01:25:33Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-36610
+2026-12-08T01:25:54Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13136
+2026-12-08T01:25:57Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-36626
+2026-12-08T01:26:55Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-36629
+2026-12-08T01:26:57Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-36629
+2026-12-08T01:27:40Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-36698
+2026-12-08T01:27:54Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-36707
+2026-12-08T01:27:57Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-36707
+2026-12-08T01:28:04Z tool prompt-queue.step_done c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-36713
+2026-12-08T01:28:46Z tool prompt-queue.flush c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-36768
+2026-12-08T01:29:40Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-36836
+2026-12-08T01:29:41Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-36841
+2026-12-08T01:29:48Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-36842
+2026-12-08T01:29:50Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-36842
+2026-12-08T01:30:21Z tool epic.new_story c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-36888
+2026-12-08T01:34:00Z tool epic.new_story c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37026
+2026-12-08T01:34:39Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13144
+2026-12-08T01:34:40Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13144
+2026-12-08T01:36:16Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13324
+2026-12-08T01:36:52Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37149
+2026-12-08T01:37:00Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37150
+2026-12-08T01:37:01Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37150
+2026-12-08T01:37:10Z tool prompt-queue.add_interruption c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37169
+2026-12-08T01:37:12Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37183
+2026-12-08T01:37:26Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37186
+2026-12-08T01:37:30Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37186
+2026-12-08T01:37:37Z tool prompt-queue.remove_step c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37212
+2026-12-08T01:38:02Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37247
+2026-12-08T01:38:04Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37249
+2026-12-08T01:38:11Z tool prompt-queue.move c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37271
+2026-12-08T01:38:22Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37291
+2026-12-08T01:38:41Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37294
+2026-12-08T01:38:42Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37294
+2026-12-08T01:39:46Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13327
+2026-12-08T01:39:46Z error epic.new_story C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 8716 c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-36888
+2026-12-08T01:39:48Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13327
+2026-12-08T01:39:56Z tool prompt-queue.add_interruption a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13346
+2026-12-08T01:40:27Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13400
+2026-12-08T01:40:51Z tool story-map.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37407
+2026-12-08T01:41:03Z tool epic.new_story c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37417
+2026-12-08T01:41:04Z error epic.new_story C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 8741 c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37417
+2026-12-08T01:41:18Z tool epic.new_story c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37455
+2026-12-08T01:42:55Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13403
+2026-12-08T01:42:58Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13403
+2026-12-08T01:43:04Z tool render.answer_board_comment a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13421
+2026-12-08T01:43:48Z error render.answer_board_comment C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 8760 a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13421
+2026-12-08T01:44:24Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13521
+2026-12-08T01:44:41Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13539
+2026-12-08T01:44:54Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37651
+2026-12-08T01:44:58Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13542
+2026-12-08T01:44:59Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13542
+2026-12-08T01:45:05Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37672
+2026-12-08T01:45:08Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13559
+2026-12-08T01:45:10Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13559
+2026-12-08T01:45:27Z tool prompt-queue.add_interruption a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13574
+2026-12-08T01:45:28Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13583
+2026-12-08T01:45:29Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13583
+2026-12-08T01:45:58Z tool app.open c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37693
+2026-12-08T01:46:00Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13640
+2026-12-08T01:46:02Z tool story-map.open_in_session
+2026-12-08T01:46:04Z tool story-map.open_in_session
+2026-12-08T01:46:06Z tool story-map.open_in_session
+2026-12-08T01:46:08Z tool story-map.open_in_session
+2026-12-08T01:46:10Z tool story-map.open_in_session
+2026-12-08T01:46:12Z tool story-map.open_in_session
+2026-12-08T01:46:14Z tool story-map.open_in_session
+2026-12-08T01:46:16Z tool story-map.open_in_session
+2026-12-08T01:46:18Z tool story-map.open_in_session
+2026-12-08T01:46:20Z tool story-map.open_in_session
+2026-12-08T01:46:22Z tool story-map.open_in_session
+2026-12-08T01:46:24Z tool story-map.open_in_session
+2026-12-08T01:46:25Z tool prompt-queue.step_done c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37725
+2026-12-08T01:46:26Z tool story-map.open_in_session
+2026-12-08T01:46:28Z tool story-map.open_in_session
+2026-12-08T01:46:30Z tool story-map.open_in_session
+2026-12-08T01:46:32Z tool story-map.open_in_session
+2026-12-08T01:46:34Z tool story-map.open_in_session
+2026-12-08T01:46:36Z tool story-map.open_in_session
+2026-12-08T01:46:38Z tool story-map.open_in_session
+2026-12-08T01:46:40Z tool story-map.open_in_session
+2026-12-08T01:46:42Z tool story-map.open_in_session
+2026-12-08T01:46:42Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13728
+2026-12-08T01:46:46Z tool story-map.open_in_session
+2026-12-08T01:46:48Z tool story-map.open_in_session
+2026-12-08T01:46:50Z tool story-map.open_in_session
+2026-12-08T01:46:52Z tool story-map.open_in_session
+2026-12-08T01:46:54Z tool story-map.open_in_session
+2026-12-08T01:46:56Z tool story-map.open_in_session
+2026-12-08T01:46:58Z tool story-map.open_in_session
+2026-12-08T01:47:00Z tool story-map.open_in_session
+2026-12-08T01:47:02Z tool story-map.open_in_session
+2026-12-08T01:47:04Z tool story-map.open_in_session
+2026-12-08T01:47:06Z tool story-map.open_in_session
+2026-12-08T01:47:08Z tool story-map.open_in_session
+2026-12-08T01:47:10Z tool story-map.open_in_session
+2026-12-08T01:47:12Z tool story-map.open_in_session
+2026-12-08T01:47:14Z tool story-map.open_in_session
+2026-12-08T01:47:14Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13785
+2026-12-08T01:47:16Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13785
+2026-12-08T01:47:16Z tool story-map.open_in_session
+2026-12-08T01:47:18Z tool story-map.open_in_session
+2026-12-08T01:47:20Z tool story-map.open_in_session
+2026-12-08T01:47:22Z tool story-map.open_in_session
+2026-12-08T01:47:24Z tool story-map.open_in_session
+2026-12-08T01:47:26Z tool story-map.open_in_session
+2026-12-08T01:47:28Z tool story-map.open_in_session
+2026-12-08T01:47:29Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13830
+2026-12-08T01:47:30Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37802
+2026-12-08T01:47:33Z tool story-map.open_in_session
+2026-12-08T01:47:37Z tool story-map.open_in_session
+2026-12-08T01:47:38Z tool story-map.open_in_session
+2026-12-08T01:47:40Z tool story-map.open_in_session
+2026-12-08T01:47:42Z tool story-map.open_in_session
+2026-12-08T01:47:44Z tool story-map.open_in_session
+2026-12-08T01:47:46Z tool story-map.open_in_session
+2026-12-08T01:47:48Z tool story-map.open_in_session
+2026-12-08T01:47:50Z tool story-map.open_in_session
+2026-12-08T01:47:52Z tool story-map.open_in_session
+2026-12-08T01:47:54Z tool story-map.open_in_session
+2026-12-08T01:47:56Z tool story-map.open_in_session
+2026-12-08T01:47:58Z tool story-map.open_in_session
+2026-12-08T01:48:00Z tool story-map.open_in_session
+2026-12-08T01:48:02Z tool story-map.open_in_session
+2026-12-08T01:48:04Z tool story-map.open_in_session
+2026-12-08T01:48:06Z tool story-map.open_in_session
+2026-12-08T01:48:08Z tool story-map.open_in_session
+2026-12-08T01:48:10Z tool story-map.open_in_session
+2026-12-08T01:48:12Z tool story-map.open_in_session
+2026-12-08T01:48:14Z tool story-map.open_in_session
+2026-12-08T01:48:16Z tool story-map.open_in_session
+2026-12-08T01:48:17Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13906
+2026-12-08T01:48:18Z tool story-map.open_in_session
+2026-12-08T01:48:19Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13907
+2026-12-08T01:48:20Z tool story-map.open_in_session
+2026-12-08T01:48:23Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13907
+2026-12-08T01:48:25Z tool story-map.open_in_session
+2026-12-08T01:48:26Z tool story-map.open_in_session
+2026-12-08T01:48:28Z tool story-map.open_in_session
+2026-12-08T01:48:30Z tool story-map.open_in_session
+2026-12-08T01:48:32Z tool story-map.open_in_session
+2026-12-08T01:48:34Z tool story-map.open_in_session
+2026-12-08T01:48:40Z tool story-map.open_in_session
+2026-12-08T01:48:49Z tool story-map.open_in_session
+2026-12-08T01:48:52Z tool story-map.open_in_session
+2026-12-08T01:48:54Z tool story-map.open_in_session
+2026-12-08T01:49:00Z tool story-map.open_in_session
+2026-12-08T01:49:02Z tool story-map.open_in_session
+2026-12-08T01:49:04Z tool story-map.open_in_session
+2026-12-08T01:49:06Z tool story-map.open_in_session
+2026-12-08T01:49:08Z tool story-map.open_in_session
+2026-12-08T01:49:10Z tool story-map.open_in_session
+2026-12-08T01:49:12Z tool story-map.open_in_session
+2026-12-08T01:49:14Z tool story-map.open_in_session
+2026-12-08T01:49:16Z tool story-map.open_in_session
+2026-12-08T01:49:18Z tool story-map.open_in_session
+2026-12-08T01:49:20Z tool story-map.open_in_session
+2026-12-08T01:49:22Z tool story-map.open_in_session
+2026-12-08T01:49:24Z tool story-map.open_in_session
+2026-12-08T01:49:26Z tool story-map.open_in_session
+2026-12-08T01:49:28Z tool story-map.open_in_session
+2026-12-08T01:49:30Z tool story-map.open_in_session
+2026-12-08T01:49:32Z tool story-map.open_in_session
+2026-12-08T01:49:34Z tool story-map.open_in_session
+2026-12-08T01:49:36Z tool story-map.open_in_session
+2026-12-08T01:49:38Z tool story-map.open_in_session
+2026-12-08T01:49:38Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-14009
+2026-12-08T01:49:40Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-14009
+2026-12-08T01:49:42Z tool story-map.open_in_session
+2026-12-08T01:49:46Z tool story-map.open_in_session
+2026-12-08T01:49:48Z tool story-map.open_in_session
+2026-12-08T01:49:50Z tool story-map.open_in_session
+2026-12-08T01:49:52Z tool story-map.open_in_session
+2026-12-08T01:49:54Z tool story-map.open_in_session
+2026-12-08T01:49:56Z tool story-map.open_in_session
+2026-12-08T01:49:58Z tool story-map.open_in_session
+2026-12-08T01:50:00Z tool story-map.open_in_session
+2026-12-08T01:50:04Z tool story-map.open_in_session
+2026-12-08T01:50:06Z tool story-map.open_in_session
+2026-12-08T01:50:10Z tool story-map.open_in_session
+2026-12-08T01:50:12Z tool story-map.open_in_session
+2026-12-08T01:50:14Z tool story-map.open_in_session
+2026-12-08T01:50:16Z tool story-map.open_in_session
+2026-12-08T01:50:22Z tool story-map.open_in_session
+2026-12-08T01:50:24Z tool story-map.open_in_session
+2026-12-08T01:50:26Z tool story-map.open_in_session
+2026-12-08T01:50:28Z tool story-map.open_in_session
+2026-12-08T01:50:29Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37805
+2026-12-08T01:50:30Z tool story-map.open_in_session
+2026-12-08T01:50:32Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37805
+2026-12-08T01:50:34Z tool story-map.open_in_session
+2026-12-08T01:50:36Z tool story-map.open_in_session
+2026-12-08T01:50:38Z tool story-map.open_in_session
+2026-12-08T01:50:40Z tool story-map.open_in_session
+2026-12-08T01:50:42Z tool story-map.open_in_session
+2026-12-08T01:50:44Z tool story-map.open_in_session
+2026-12-08T01:50:46Z tool story-map.open_in_session
+2026-12-08T01:50:48Z tool story-map.open_in_session
+2026-12-08T01:50:50Z tool story-map.open_in_session
+2026-12-08T01:50:52Z tool story-map.open_in_session
+2026-12-08T01:50:54Z tool story-map.open_in_session
+2026-12-08T01:50:56Z tool story-map.open_in_session
+2026-12-08T01:50:58Z tool story-map.open_in_session
+2026-12-08T01:51:00Z tool story-map.open_in_session
+2026-12-08T01:51:02Z tool story-map.open_in_session
+2026-12-08T01:51:04Z tool story-map.open_in_session
+2026-12-08T01:51:04Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37866
+2026-12-08T01:51:08Z tool story-map.open_in_session
+2026-12-08T01:51:10Z tool story-map.open_in_session
+2026-12-08T01:51:12Z tool story-map.open_in_session
+2026-12-08T01:51:14Z tool story-map.open_in_session
+2026-12-08T01:51:16Z tool story-map.open_in_session
+2026-12-08T01:51:18Z tool story-map.open_in_session
+2026-12-08T01:51:20Z tool story-map.open_in_session
+2026-12-08T01:51:22Z tool story-map.open_in_session
+2026-12-08T01:51:24Z tool story-map.open_in_session
+2026-12-08T01:51:26Z tool story-map.open_in_session
+2026-12-08T01:51:28Z tool story-map.open_in_session
+2026-12-08T01:51:30Z tool story-map.open_in_session
+2026-12-08T01:51:32Z tool story-map.open_in_session
+2026-12-08T01:51:33Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37866
+2026-12-08T01:51:34Z tool story-map.open_in_session
+2026-12-08T01:51:34Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37875
+2026-12-08T01:51:36Z tool story-map.open_in_session
+2026-12-08T01:51:38Z tool story-map.open_in_session
+2026-12-08T01:51:40Z tool story-map.open_in_session
+2026-12-08T01:51:42Z tool story-map.open_in_session
+2026-12-08T01:51:44Z tool story-map.open_in_session
+2026-12-08T01:51:46Z tool story-map.open_in_session
+2026-12-08T01:51:48Z tool story-map.open_in_session
+2026-12-08T01:51:50Z tool story-map.open_in_session
+2026-12-08T01:51:52Z tool story-map.open_in_session
+2026-12-08T01:51:54Z tool story-map.open_in_session
+2026-12-08T01:51:56Z tool story-map.open_in_session
+2026-12-08T01:51:58Z tool story-map.open_in_session
+2026-12-08T01:52:00Z tool story-map.open_in_session
+2026-12-08T01:52:02Z tool story-map.open_in_session
+2026-12-08T01:52:04Z tool story-map.open_in_session
+2026-12-08T01:52:06Z tool story-map.open_in_session
+2026-12-08T01:52:08Z tool story-map.open_in_session
+2026-12-08T01:52:10Z tool story-map.open_in_session
+2026-12-08T01:52:12Z tool story-map.open_in_session
+2026-12-08T01:52:14Z tool story-map.open_in_session
+2026-12-08T01:52:16Z tool story-map.open_in_session
+2026-12-08T01:52:18Z tool story-map.open_in_session
+2026-12-08T01:52:20Z tool story-map.open_in_session
+2026-12-08T01:52:22Z tool story-map.open_in_session
+2026-12-08T01:52:23Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37920
+2026-12-08T01:52:32Z tool story-map.open_in_session
+2026-12-08T01:52:34Z tool story-map.open_in_session
+2026-12-08T01:52:36Z tool story-map.open_in_session
+2026-12-08T01:52:36Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37923
+2026-12-08T01:52:38Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37923
+2026-12-08T01:52:38Z tool story-map.open_in_session
+2026-12-08T01:52:40Z tool story-map.open_in_session
+2026-12-08T01:52:42Z tool story-map.open_in_session
+2026-12-08T01:52:44Z tool story-map.open_in_session
+2026-12-08T01:52:45Z tool prompt-queue.step_done c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37941
+2026-12-08T01:52:46Z tool story-map.open_in_session
+2026-12-08T01:52:48Z tool story-map.open_in_session
+2026-12-08T01:52:50Z tool story-map.open_in_session
+2026-12-08T01:52:52Z tool story-map.open_in_session
+2026-12-08T01:52:57Z tool story-map.open_in_session
+2026-12-08T01:52:58Z tool story-map.open_in_session
+2026-12-08T01:53:00Z tool story-map.open_in_session
+2026-12-08T01:53:02Z tool story-map.open_in_session
+2026-12-08T01:53:04Z tool story-map.open_in_session
+2026-12-08T01:53:06Z tool story-map.open_in_session
+2026-12-08T01:53:08Z tool story-map.open_in_session
+2026-12-08T01:53:10Z tool story-map.open_in_session
+2026-12-08T01:53:12Z tool story-map.open_in_session
+2026-12-08T01:53:14Z tool story-map.open_in_session
+2026-12-08T01:53:16Z tool story-map.open_in_session
+2026-12-08T01:53:18Z tool story-map.open_in_session
+2026-12-08T01:53:20Z tool story-map.open_in_session
+2026-12-08T01:53:22Z tool story-map.open_in_session
+2026-12-08T01:53:24Z tool story-map.open_in_session
+2026-12-08T01:53:26Z tool story-map.open_in_session
+2026-12-08T01:53:28Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-38063
+2026-12-08T01:53:28Z tool story-map.open_in_session
+2026-12-08T01:53:30Z tool story-map.open_in_session
+2026-12-08T01:53:32Z tool story-map.open_in_session
+2026-12-08T01:53:34Z tool story-map.open_in_session
+2026-12-08T01:53:36Z tool story-map.open_in_session
+2026-12-08T01:53:38Z tool story-map.open_in_session
+2026-12-08T01:53:40Z tool story-map.open_in_session
+2026-12-08T01:53:42Z tool story-map.open_in_session
+2026-12-08T01:53:44Z tool story-map.open_in_session
+2026-12-08T01:53:46Z tool story-map.open_in_session
+2026-12-08T01:53:48Z tool story-map.open_in_session
+2026-12-08T01:53:50Z tool story-map.open_in_session
+2026-12-08T01:53:52Z tool story-map.open_in_session
+2026-12-08T01:53:54Z tool story-map.open_in_session
+2026-12-08T01:53:56Z tool story-map.open_in_session
+2026-12-08T01:53:58Z tool story-map.open_in_session
+2026-12-08T01:54:00Z tool story-map.open_in_session
+2026-12-08T01:54:00Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-14311
+2026-12-08T01:54:02Z tool story-map.open_in_session
+2026-12-08T01:54:04Z tool story-map.open_in_session
+2026-12-08T01:54:06Z tool story-map.open_in_session
+2026-12-08T01:54:08Z tool story-map.open_in_session
+2026-12-08T01:54:10Z tool story-map.open_in_session
+2026-12-08T01:54:12Z tool story-map.open_in_session
+2026-12-08T01:54:14Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-38063
+2026-12-08T01:54:21Z tool story-map.open_in_session
+2026-12-08T01:54:21Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-14312
+2026-12-08T01:54:23Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-38072
+2026-12-08T01:54:24Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-14312
+2026-12-08T01:54:29Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-14331
+2026-12-08T01:54:30Z tool story-map.open_in_session
+2026-12-08T01:54:32Z tool story-map.open_in_session
+2026-12-08T01:54:34Z tool story-map.open_in_session
+2026-12-08T01:54:36Z tool story-map.open_in_session
+2026-12-08T01:54:38Z tool story-map.open_in_session
+2026-12-08T01:54:40Z tool story-map.open_in_session
+2026-12-08T01:54:42Z tool story-map.open_in_session
+2026-12-08T01:54:44Z tool story-map.open_in_session
+2026-12-08T01:54:46Z tool story-map.open_in_session
+2026-12-08T01:54:48Z tool story-map.open_in_session
+2026-12-08T01:54:50Z tool story-map.open_in_session
+2026-12-08T01:54:52Z tool story-map.open_in_session
+2026-12-08T01:54:54Z tool story-map.open_in_session
+2026-12-08T01:54:56Z tool story-map.open_in_session
+2026-12-08T01:54:58Z tool story-map.open_in_session
+2026-12-08T01:55:00Z tool story-map.open_in_session
+2026-12-08T01:55:02Z tool story-map.open_in_session
+2026-12-08T01:55:06Z tool story-map.open_in_session
+2026-12-08T01:55:08Z tool story-map.open_in_session
+2026-12-08T01:55:10Z tool story-map.open_in_session
+2026-12-08T01:55:12Z tool story-map.open_in_session
+2026-12-08T01:55:14Z tool story-map.open_in_session
+2026-12-08T01:55:16Z tool story-map.open_in_session
+2026-12-08T01:55:18Z tool story-map.open_in_session
+2026-12-08T01:55:20Z tool story-map.open_in_session
+2026-12-08T01:55:22Z tool story-map.open_in_session
+2026-12-08T01:55:24Z tool story-map.open_in_session
+2026-12-08T01:55:26Z tool story-map.open_in_session
+2026-12-08T01:55:28Z tool story-map.open_in_session
+2026-12-08T01:55:30Z tool story-map.open_in_session
+2026-12-08T01:55:32Z tool story-map.open_in_session
+2026-12-08T01:55:34Z tool story-map.open_in_session
+2026-12-08T01:55:36Z tool story-map.open_in_session
+2026-12-08T01:55:38Z tool story-map.open_in_session
+2026-12-08T01:55:40Z tool story-map.open_in_session
+2026-12-08T01:55:42Z tool story-map.open_in_session
+2026-12-08T01:55:44Z tool story-map.open_in_session
+2026-12-08T01:55:46Z tool story-map.open_in_session
+2026-12-08T01:55:48Z tool story-map.open_in_session
+2026-12-08T01:55:50Z tool story-map.open_in_session
+2026-12-08T01:55:52Z tool story-map.open_in_session
+2026-12-08T01:55:54Z tool story-map.open_in_session
+2026-12-08T01:55:56Z tool story-map.open_in_session
+2026-12-08T01:55:58Z tool story-map.open_in_session
+2026-12-08T01:56:00Z tool story-map.open_in_session
+2026-12-08T01:56:02Z tool story-map.open_in_session
+2026-12-08T01:56:04Z tool story-map.open_in_session
+2026-12-08T01:56:06Z tool story-map.open_in_session
+2026-12-08T01:56:08Z tool story-map.open_in_session
+2026-12-08T01:56:10Z tool story-map.open_in_session
+2026-12-08T01:56:12Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-38259
+2026-12-08T01:56:12Z tool story-map.open_in_session
+2026-12-08T01:56:14Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-38261
+2026-12-08T01:56:14Z tool story-map.open_in_session
+2026-12-08T01:56:16Z tool story-map.open_in_session
+2026-12-08T01:56:18Z tool story-map.open_in_session
+2026-12-08T01:56:20Z tool story-map.open_in_session
+2026-12-08T01:56:29Z tool story-map.open_in_session
+2026-12-08T01:56:29Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-38280
+2026-12-08T01:56:34Z tool story-map.open_in_session
+2026-12-08T01:56:36Z tool story-map.open_in_session
+2026-12-08T01:56:38Z tool story-map.open_in_session
+2026-12-08T01:56:40Z tool story-map.open_in_session
+2026-12-08T01:56:42Z tool story-map.open_in_session
+2026-12-08T01:56:44Z tool story-map.open_in_session
+2026-12-08T01:56:46Z tool story-map.open_in_session
+2026-12-08T01:56:54Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-14367
+2026-12-08T01:56:56Z tool story-map.open_in_session
+2026-12-08T01:57:08Z tool story-map.open_in_session
+2026-12-08T01:57:10Z tool story-map.open_in_session
+2026-12-08T01:57:12Z tool story-map.open_in_session
+2026-12-08T01:57:14Z tool story-map.open_in_session
+2026-12-08T01:57:16Z tool story-map.open_in_session
+2026-12-08T01:57:18Z tool story-map.open_in_session
+2026-12-08T01:57:20Z tool story-map.open_in_session
+2026-12-08T01:57:22Z tool story-map.open_in_session
+2026-12-08T01:57:24Z tool story-map.open_in_session
+2026-12-08T01:57:26Z tool story-map.open_in_session
+2026-12-08T01:57:28Z tool story-map.open_in_session
+2026-12-08T01:57:30Z tool story-map.open_in_session
+2026-12-08T01:57:32Z tool story-map.open_in_session
+2026-12-08T01:57:34Z tool story-map.open_in_session
+2026-12-08T01:57:36Z tool story-map.open_in_session
+2026-12-08T01:57:38Z tool story-map.open_in_session
+2026-12-08T01:57:40Z tool story-map.open_in_session
+2026-12-08T01:57:42Z tool story-map.open_in_session
+2026-12-08T01:57:44Z tool story-map.open_in_session
+2026-12-08T01:57:46Z tool story-map.open_in_session
+2026-12-08T01:57:48Z tool story-map.open_in_session
+2026-12-08T01:57:50Z tool story-map.open_in_session
+2026-12-08T01:57:52Z tool story-map.open_in_session
+2026-12-08T01:57:54Z tool story-map.open_in_session
+2026-12-08T01:57:56Z tool story-map.open_in_session
+2026-12-08T01:57:58Z tool story-map.open_in_session
+2026-12-08T01:58:00Z tool story-map.open_in_session
+2026-12-08T01:58:02Z tool story-map.open_in_session
+2026-12-08T01:58:04Z tool story-map.open_in_session
+2026-12-08T01:58:06Z tool story-map.open_in_session
+2026-12-08T01:58:08Z tool story-map.open_in_session
+2026-12-08T01:58:10Z tool story-map.open_in_session
+2026-12-08T01:58:12Z tool story-map.open_in_session
+2026-12-08T01:58:14Z tool story-map.open_in_session
+2026-12-08T01:58:16Z tool story-map.open_in_session
+2026-12-08T01:58:18Z tool story-map.open_in_session
+2026-12-08T01:58:20Z tool story-map.open_in_session
+2026-12-08T01:58:22Z tool story-map.open_in_session
+2026-12-08T01:58:24Z tool story-map.open_in_session
+2026-12-08T01:58:31Z tool story-map.open_in_session
+2026-12-08T01:58:44Z tool story-map.open_in_session
+2026-12-08T01:58:46Z tool story-map.open_in_session
+2026-12-08T01:58:48Z tool story-map.open_in_session
+2026-12-08T01:58:50Z tool story-map.open_in_session
+2026-12-08T01:58:52Z tool story-map.open_in_session
+2026-12-08T01:58:53Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-38393
+2026-12-08T01:58:54Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-38394
+2026-12-08T01:58:56Z tool story-map.open_in_session
+2026-12-08T01:59:02Z tool story-map.open_in_session
+2026-12-08T01:59:04Z tool story-map.open_in_session
+2026-12-08T01:59:06Z tool story-map.open_in_session
+2026-12-08T01:59:08Z tool story-map.open_in_session
+2026-12-08T01:59:10Z tool story-map.open_in_session
+2026-12-08T01:59:12Z tool story-map.open_in_session
+2026-12-08T01:59:18Z tool prompt-queue.add c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-38440
+2026-12-08T01:59:18Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-14413
+2026-12-08T01:59:22Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-38448
+2026-12-08T01:59:32Z tool story-map.open_in_session
+2026-12-08T01:59:34Z tool story-map.open_in_session
+2026-12-08T01:59:36Z tool story-map.open_in_session
+2026-12-08T01:59:38Z tool story-map.open_in_session
+2026-12-08T01:59:40Z tool story-map.open_in_session
+2026-12-08T01:59:42Z tool story-map.open_in_session
+2026-12-08T01:59:50Z tool story-map.open_in_session
+2026-12-08T01:59:52Z tool story-map.open_in_session
+2026-12-08T01:59:54Z tool story-map.open_in_session
+2026-12-08T01:59:56Z tool story-map.open_in_session
+2026-12-08T01:59:58Z tool story-map.open_in_session
+2026-12-08T02:00:00Z tool story-map.open_in_session
+2026-12-08T02:00:00Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-14464
+2026-12-08T02:00:03Z tool story-map.open_in_session
+2026-12-08T02:00:06Z tool story-map.open_in_session
+2026-12-08T02:00:08Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-14465
+2026-12-08T02:00:08Z tool story-map.open_in_session
+2026-12-08T02:00:09Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-14465
+2026-12-08T02:00:10Z tool story-map.open_in_session
+2026-12-08T02:00:12Z tool story-map.open_in_session
+2026-12-08T02:00:16Z tool story-map.open_in_session
+2026-12-08T02:00:18Z tool story-map.open_in_session
+2026-12-08T02:00:20Z tool story-map.open_in_session
+2026-12-08T02:00:22Z tool story-map.open_in_session
+2026-12-08T02:00:24Z tool story-map.open_in_session
+2026-12-08T02:00:24Z tool validate.validate story_tests\interact-with-generated-content-using-guidance-panel\drive-child-windows-from-a-parent\drive_child_windows_from_a_parent_story.test.md, story_tests\interact-with-generated-content-using-guidance-panel\arrange-panes\choose-panes-to-show\choose_panes_to_show_story.test.md, story_tests\interact-with-generated-content-using-guidance-panel\arrange-panes\lay-out-panes-under-guidance-panel\lay_out_panes_under_guidance_panel_story.test.md a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-14515
+2026-12-08T02:00:26Z tool story-map.open_in_session
+2026-12-08T02:00:28Z tool story-map.open_in_session
+2026-12-08T02:00:31Z tool story-map.open_in_session
+2026-12-08T02:00:32Z tool story-map.open_in_session
+2026-12-08T02:00:34Z tool story-map.open_in_session
+2026-12-08T02:00:36Z tool story-map.open_in_session
+2026-12-08T02:00:38Z tool story-map.open_in_session
+2026-12-08T02:00:40Z tool story-map.open_in_session
+2026-12-08T02:00:42Z tool story-map.open_in_session
+2026-12-08T02:00:44Z tool story-map.open_in_session
+2026-12-08T02:00:46Z tool story-map.open_in_session
+2026-12-08T02:00:48Z tool story-map.open_in_session
+2026-12-08T02:00:50Z tool story-map.open_in_session
+2026-12-08T02:00:52Z tool story-map.open_in_session
+2026-12-08T02:00:54Z tool story-map.open_in_session
+2026-12-08T02:00:56Z tool story-map.open_in_session
+2026-12-08T02:00:58Z tool story-map.open_in_session
+2026-12-08T02:01:00Z tool story-map.open_in_session
+2026-12-08T02:01:02Z tool story-map.open_in_session
+2026-12-08T02:01:04Z tool story-map.open_in_session
+2026-12-08T02:01:07Z tool story-map.open_in_session
+2026-12-08T02:01:10Z tool story-map.open_in_session
+2026-12-08T02:01:12Z tool story-map.open_in_session
+2026-12-08T02:01:14Z tool story-map.open_in_session
+2026-12-08T02:01:16Z tool story-map.open_in_session
+2026-12-08T02:01:18Z tool story-map.open_in_session
+2026-12-08T02:01:20Z tool story-map.open_in_session
+2026-12-08T02:01:22Z tool story-map.open_in_session
+2026-12-08T02:01:24Z tool story-map.open_in_session
+2026-12-08T02:01:26Z tool story-map.open_in_session
+2026-12-08T02:01:28Z tool story-map.open_in_session
+2026-12-08T02:01:30Z tool story-map.open_in_session
+2026-12-08T02:01:32Z tool story-map.open_in_session
+2026-12-08T02:01:34Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-38649
+2026-12-08T02:01:34Z tool story-map.open_in_session
+2026-12-08T02:01:36Z tool story-map.open_in_session
+2026-12-08T02:01:37Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-38650
+2026-12-08T02:01:51Z tool story-map.open_in_session
+2026-12-08T02:01:54Z tool story-map.open_in_session
+2026-12-08T02:01:56Z tool story-map.open_in_session
+2026-12-08T02:01:58Z tool story-map.open_in_session
+2026-12-08T02:02:00Z tool story-map.open_in_session
+2026-12-08T02:02:02Z tool story-map.open_in_session
+2026-12-08T02:02:04Z tool story-map.open_in_session
+2026-12-08T02:02:06Z tool story-map.open_in_session
+2026-12-08T02:02:08Z tool story-map.open_in_session
+2026-12-08T02:02:10Z tool story-map.open_in_session
+2026-12-08T02:02:12Z tool story-map.open_in_session
+2026-12-08T02:02:14Z tool story-map.open_in_session
+2026-12-08T02:02:15Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-38703
+2026-12-08T02:02:16Z tool story-map.open_in_session
+2026-12-08T02:02:18Z tool story-map.open_in_session
+2026-12-08T02:02:20Z tool story-map.open_in_session
+2026-12-08T02:02:22Z tool story-map.open_in_session
+2026-12-08T02:02:24Z tool story-map.open_in_session
+2026-12-08T02:02:26Z tool story-map.open_in_session
+2026-12-08T02:02:30Z tool story-map.open_in_session
+2026-12-08T02:02:32Z tool story-map.open_in_session
+2026-12-08T02:02:34Z tool story-map.open_in_session
+2026-12-08T02:02:36Z tool story-map.open_in_session
+2026-12-08T02:02:38Z tool story-map.open_in_session
+2026-12-08T02:02:40Z tool story-map.open_in_session
+2026-12-08T02:02:42Z tool story-map.open_in_session
+2026-12-08T02:02:45Z tool story-map.open_in_session
+2026-12-08T02:02:46Z tool story-map.open_in_session
+2026-12-08T02:02:48Z tool story-map.open_in_session
+2026-12-08T02:02:50Z tool story-map.open_in_session
+2026-12-08T02:02:52Z tool story-map.open_in_session
+2026-12-08T02:02:54Z tool story-map.open_in_session
+2026-12-08T02:02:56Z tool story-map.open_in_session
+2026-12-08T02:02:58Z tool story-map.open_in_session
+2026-12-08T02:03:00Z tool story-map.open_in_session
+2026-12-08T02:03:04Z tool story-map.open_in_session
+2026-12-08T02:03:06Z tool story-map.open_in_session
+2026-12-08T02:03:08Z tool story-map.open_in_session
+2026-12-08T02:03:10Z tool story-map.open_in_session
+2026-12-08T02:03:11Z validate Stories scenarios graph-rule outline-requires-many-permutations story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/choose_panes_to_show_story.test.md:75 graph-rule then-observes-an-example story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:62 graph-rule then-observes-an-example story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:63 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/choose_panes_to_show_story.test.md:40 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/choose_panes_to_show_story.test.md:40 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/choose_panes_to_show_story.test.md:41 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/choose_panes_to_show_story.test.md:41 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/choose_panes_to_show_story.test.md:47 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/choose_panes_to_show_story.test.md:48 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/choose_panes_to_show_story.test.md:49 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/choose_panes_to_show_story.test.md:50 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/choose_panes_to_show_story.test.md:51 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/choose_panes_to_show_story.test.md:75 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/choose_panes_to_show_story.test.md:75 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/choose_panes_to_show_story.test.md:75 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/choose_panes_to_show_story.test.md:75 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/lay_out_panes_under_guidance_panel_story.test.md:40 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/lay_out_panes_under_guidance_panel_story.test.md:40 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/lay_out_panes_under_guidance_panel_story.test.md:46 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/lay_out_panes_under_guidance_panel_story.test.md:47 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/lay_out_panes_under_guidance_panel_story.test.md:48 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/lay_out_panes_under_guidance_panel_story.test.md:49 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/lay_out_panes_under_guidance_panel_story.test.md:50 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/lay_out_panes_under_guidance_panel_story.test.md:51 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:40 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:41 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:42 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:43 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:44 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:58 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:58 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:58 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:58 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:58 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:58 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:58 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:58 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:58 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:58 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:58 graph-rule … and 5 more a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-14515
+2026-12-08T02:03:12Z tool story-map.open_in_session
+2026-12-08T02:03:14Z tool story-map.open_in_session
+2026-12-08T02:03:16Z tool story-map.open_in_session
+2026-12-08T02:03:18Z tool story-map.open_in_session
+2026-12-08T02:03:20Z tool story-map.open_in_session
+2026-12-08T02:03:22Z tool story-map.open_in_session
+2026-12-08T02:03:24Z tool story-map.open_in_session
+2026-12-08T02:03:26Z tool story-map.open_in_session
+2026-12-08T02:03:28Z tool story-map.open_in_session
+2026-12-08T02:03:30Z tool story-map.open_in_session
+2026-12-08T02:03:32Z tool story-map.open_in_session
+2026-12-08T02:03:34Z tool story-map.open_in_session
+2026-12-08T02:03:35Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-38741
+2026-12-08T02:03:36Z tool story-map.open_in_session
+2026-12-08T02:03:36Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-38743
+2026-12-08T02:03:39Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-38746
+2026-12-08T02:03:40Z tool story-map.open_in_session
+2026-12-08T02:03:42Z tool story-map.open_in_session
+2026-12-08T02:03:44Z tool story-map.open_in_session
+2026-12-08T02:03:46Z tool story-map.open_in_session
+2026-12-08T02:03:48Z tool story-map.open_in_session
+2026-12-08T02:03:50Z tool story-map.open_in_session
+2026-12-08T02:03:52Z tool story-map.open_in_session
+2026-12-08T02:03:54Z tool story-map.open_in_session
+2026-12-08T02:03:56Z tool story-map.open_in_session
+2026-12-08T02:03:58Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-38747
+2026-12-08T02:03:58Z tool story-map.open_in_session
+2026-12-08T02:04:00Z tool story-map.open_in_session
+2026-12-08T02:04:00Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-38747
+2026-12-08T02:04:03Z tool story-map.open_in_session
+2026-12-08T02:04:06Z tool story-map.open_in_session
+2026-12-08T02:04:08Z tool story-map.open_in_session
+2026-12-08T02:04:10Z tool story-map.open_in_session
+2026-12-08T02:04:12Z tool story-map.open_in_session
+2026-12-08T02:04:14Z tool story-map.open_in_session
+2026-12-08T02:04:16Z tool story-map.open_in_session
+2026-12-08T02:04:18Z tool story-map.open_in_session
+2026-12-08T02:04:20Z tool story-map.open_in_session
+2026-12-08T02:04:22Z tool story-map.open_in_session
+2026-12-08T02:04:28Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-14731
+2026-12-08T02:04:29Z tool prompt-queue.add_interruption c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-38785
+2026-12-08T02:04:43Z tool prompt-queue.step_done c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-38794
+2026-12-08T02:04:50Z tool graph.refresh story_tests\interact-with-generated-content-using-guidance-panel\drive-child-windows-from-a-parent\drive_child_windows_from_a_parent_story.test.md, story_tests\interact-with-generated-content-using-guidance-panel\arrange-panes\choose-panes-to-show\choose_panes_to_show_story.test.md, story_tests\interact-with-generated-content-using-guidance-panel\arrange-panes\lay-out-panes-under-guidance-panel\lay_out_panes_under_guidance_panel_story.test.md, harness\.context\ux\ux.json a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-14747
+2026-12-08T02:04:51Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-38811
+2026-12-08T02:05:53Z error graph.refresh C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 8807 a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-14747
+2026-12-08T02:05:54Z tool story-map.open_in_session
+2026-12-08T02:05:54Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-38814
+2026-12-08T02:05:59Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-38814
+2026-12-08T02:06:00Z tool graph.refresh story_tests\interact-with-generated-content-using-guidance-panel\drive-child-windows-from-a-parent\drive_child_windows_from_a_parent_story.test.md, story_tests\interact-with-generated-content-using-guidance-panel\arrange-panes\choose-panes-to-show\choose_panes_to_show_story.test.md, story_tests\interact-with-generated-content-using-guidance-panel\arrange-panes\lay-out-panes-under-guidance-panel\lay_out_panes_under_guidance_panel_story.test.md a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-14782
+2026-12-08T02:06:00Z tool story-map.open_in_session
+2026-12-08T02:06:02Z tool story-map.open_in_session
+2026-12-08T02:06:04Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-14785
+2026-12-08T02:06:07Z tool prompt-queue.add_interruption c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-38826
+2026-12-08T02:06:07Z tool story-map.open_in_session
+2026-12-08T02:06:08Z tool story-map.open_in_session
+2026-12-08T02:06:10Z tool story-map.open_in_session
+2026-12-08T02:06:12Z tool story-map.open_in_session
+2026-12-08T02:06:14Z tool story-map.open_in_session
+2026-12-08T02:06:16Z tool story-map.open_in_session
+2026-12-08T02:06:18Z tool story-map.open_in_session
+2026-12-08T02:06:20Z tool story-map.open_in_session
+2026-12-08T02:06:22Z tool story-map.open_in_session
+2026-12-08T02:06:26Z tool story-map.open_in_session
+2026-12-08T02:06:28Z tool story-map.open_in_session
+2026-12-08T02:06:30Z tool story-map.open_in_session
+2026-12-08T02:06:32Z tool story-map.open_in_session
+2026-12-08T02:06:34Z tool story-map.open_in_session
+2026-12-08T02:06:36Z tool story-map.open_in_session
+2026-12-08T02:06:38Z tool story-map.open_in_session
+2026-12-08T02:06:38Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-38911
+2026-12-08T02:06:40Z tool story-map.open_in_session
+2026-12-08T02:06:42Z tool story-map.open_in_session
+2026-12-08T02:06:44Z tool story-map.open_in_session
+2026-12-08T02:06:46Z tool story-map.open_in_session
+2026-12-08T02:06:48Z tool story-map.open_in_session
+2026-12-08T02:06:50Z tool story-map.open_in_session
+2026-12-08T02:06:52Z tool story-map.open_in_session
+2026-12-08T02:06:53Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-38914
+2026-12-08T02:06:54Z tool story-map.open_in_session
+2026-12-08T02:06:55Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-38914
+2026-12-08T02:06:56Z tool story-map.open_in_session
+2026-12-08T02:07:00Z tool story-map.open_in_session
+2026-12-08T02:07:02Z tool story-map.open_in_session
+2026-12-08T02:07:04Z tool story-map.open_in_session
+2026-12-08T02:07:06Z tool story-map.open_in_session
+2026-12-08T02:07:08Z tool story-map.open_in_session
+2026-12-08T02:07:08Z tool story-map.show
+2026-12-08T02:07:08Z tool story-map.show
+2026-12-08T02:07:09Z tool story-map.show
+2026-12-08T02:07:10Z tool story-map.open_in_session
+2026-12-08T02:07:12Z tool story-map.open_in_session
+2026-12-08T02:07:14Z tool story-map.open_in_session
+2026-12-08T02:07:16Z tool story-map.open_in_session
+2026-12-08T02:07:18Z tool story-map.open_in_session
+2026-12-08T02:07:20Z tool story-map.open_in_session
+2026-12-08T02:07:22Z tool story-map.open_in_session
+2026-12-08T02:07:22Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-38946
+2026-12-08T02:07:24Z tool story-map.open_in_session
+2026-12-08T02:07:26Z tool story-map.open_in_session
+2026-12-08T02:07:28Z tool story-map.open_in_session
+2026-12-08T02:07:30Z tool story-map.open_in_session
+2026-12-08T02:07:32Z tool story-map.open_in_session
+2026-12-08T02:07:34Z tool story-map.open_in_session
+2026-12-08T02:07:36Z tool story-map.open_in_session
+2026-12-08T02:07:38Z tool story-map.open_in_session
+2026-12-08T02:07:40Z tool story-map.open_in_session
+2026-12-08T02:07:42Z tool story-map.open_in_session
+2026-12-08T02:07:46Z tool story-map.open_in_session
+2026-12-08T02:07:48Z tool story-map.open_in_session
+2026-12-08T02:07:50Z tool story-map.open_in_session
+2026-12-08T02:07:52Z tool story-map.open_in_session
+2026-12-08T02:07:57Z tool story-map.open_in_session
+2026-12-08T02:08:02Z tool story-map.open_in_session
+2026-12-08T02:08:02Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-38946
+2026-12-08T02:08:04Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-38949
+2026-12-08T02:08:07Z tool story-map.open_in_session
+2026-12-08T02:08:10Z tool story-map.open_in_session
+2026-12-08T02:08:12Z tool story-map.open_in_session
+2026-12-08T02:08:14Z tool story-map.open_in_session
+2026-12-08T02:08:16Z tool story-map.open_in_session
+2026-12-08T02:08:16Z tool prompt-queue.set_steps c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-38961
+2026-12-08T02:08:17Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-38961
+2026-12-08T02:08:20Z tool story-map.open_in_session
+2026-12-08T02:08:20Z tool prompt-queue.set_steps c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-38974
+2026-12-08T02:08:24Z tool story-map.open_in_session
+2026-12-08T02:08:28Z tool story-map.open_in_session
+2026-12-08T02:08:30Z tool story-map.open_in_session
+2026-12-08T02:08:32Z tool story-map.open_in_session
+2026-12-08T02:08:34Z tool story-map.open_in_session
+2026-12-08T02:08:36Z tool story-map.open_in_session
+2026-12-08T02:08:38Z tool story-map.open_in_session
+2026-12-08T02:08:40Z tool story-map.open_in_session
+2026-12-08T02:08:42Z tool story-map.open_in_session
+2026-12-08T02:08:44Z tool story-map.open_in_session
+2026-12-08T02:08:46Z tool story-map.open_in_session
+2026-12-08T02:08:48Z tool story-map.open_in_session
+2026-12-08T02:08:50Z tool story-map.open_in_session
+2026-12-08T02:08:52Z tool story-map.open_in_session
+2026-12-08T02:08:54Z tool story-map.open_in_session
+2026-12-08T02:08:56Z tool story-map.open_in_session
+2026-12-08T02:08:58Z tool story-map.open_in_session
+2026-12-08T02:09:00Z tool story-map.open_in_session
+2026-12-08T02:09:02Z tool story-map.open_in_session
+2026-12-08T02:09:04Z tool story-map.open_in_session
+2026-12-08T02:09:05Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-14894
+2026-12-08T02:09:06Z tool story-map.open_in_session
+2026-12-08T02:09:08Z tool story-map.open_in_session
+2026-12-08T02:09:10Z tool story-map.open_in_session
+2026-12-08T02:09:12Z tool story-map.open_in_session
+2026-12-08T02:09:14Z tool story-map.open_in_session
+2026-12-08T02:09:16Z tool story-map.open_in_session
+2026-12-08T02:09:18Z tool story-map.open_in_session
+2026-12-08T02:09:20Z tool story-map.open_in_session
+2026-12-08T02:09:22Z tool story-map.open_in_session
+2026-12-08T02:09:24Z tool story-map.open_in_session
+2026-12-08T02:09:26Z tool prompt-queue.set_steps c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-39114
+2026-12-08T02:09:26Z tool story-map.open_in_session
+2026-12-08T02:09:30Z tool story-map.open_in_session
+2026-12-08T02:09:31Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-39116
+2026-12-08T02:09:32Z tool story-map.open_in_session
+2026-12-08T02:09:32Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-39116
+2026-12-08T02:09:34Z tool story-map.open_in_session
+2026-12-08T02:09:36Z tool story-map.open_in_session
+2026-12-08T02:09:38Z tool story-map.open_in_session
+2026-12-08T02:09:40Z tool story-map.open_in_session
+2026-12-08T02:09:41Z tool prompt-queue.step_done c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-39123
+2026-12-08T02:09:44Z tool story-map.open_in_session
+2026-12-08T02:09:46Z tool story-map.open_in_session
+2026-12-08T02:09:47Z tool story-map.show
+2026-12-08T02:09:48Z tool story-map.open_in_session
+2026-12-08T02:09:50Z tool story-map.open_in_session
+2026-12-08T02:09:52Z tool story-map.open_in_session
+2026-12-08T02:09:53Z tool prompt-queue.set_steps c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-39144
+2026-12-08T02:09:53Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-39144
+2026-12-08T02:09:54Z tool story-map.open_in_session
+2026-12-08T02:09:56Z tool story-map.open_in_session
+2026-12-08T02:09:58Z tool story-map.open_in_session
+2026-12-08T02:09:59Z tool increment.add_story c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-39168
+2026-12-08T02:10:00Z tool story-map.open_in_session
+2026-12-08T02:10:24Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-39176
+2026-12-08T02:10:25Z tool story-map.open_in_session
+2026-12-08T02:10:25Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-39176
+2026-12-08T02:10:30Z tool story-map.open_in_session
+2026-12-08T02:10:32Z tool story-map.open_in_session
+2026-12-08T02:10:34Z tool story-map.open_in_session
+2026-12-08T02:10:36Z tool story-map.open_in_session
+2026-12-08T02:10:38Z tool story-map.open_in_session
+2026-12-08T02:10:40Z tool story-map.open_in_session
+2026-12-08T02:10:42Z tool story-map.open_in_session
+2026-12-08T02:10:44Z tool story-map.open_in_session
+2026-12-08T02:10:44Z tool increment.add_story
+2026-12-08T02:10:46Z tool story-map.open_in_session
+2026-12-08T02:10:55Z tool story-map.open_in_session
+2026-12-08T02:10:55Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-14934
+2026-12-08T02:10:55Z tool increment.add_story
+2026-12-08T02:10:57Z tool story-map.open_in_session
+2026-12-08T02:11:05Z tool story-map.open_in_session
+2026-12-08T02:11:05Z tool increment.add_story
+2026-12-08T02:11:06Z tool story-map.open_in_session
+2026-12-08T02:11:13Z tool story-map.open_in_session
+2026-12-08T02:11:14Z tool story-map.open_in_session
+2026-12-08T02:11:16Z tool story-map.open_in_session
+2026-12-08T02:11:18Z tool story-map.open_in_session
+2026-12-08T02:11:20Z tool story-map.open_in_session
+2026-12-08T02:11:22Z tool story-map.open_in_session
+2026-12-08T02:11:24Z tool story-map.open_in_session
+2026-12-08T02:11:26Z tool story-map.open_in_session
+2026-12-08T02:11:28Z tool story-map.open_in_session
+2026-12-08T02:11:30Z tool story-map.open_in_session
+2026-12-08T02:11:32Z tool story-map.open_in_session
+2026-12-08T02:11:34Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-14976
+2026-12-08T02:11:34Z tool story-map.open_in_session
+2026-12-08T02:11:38Z tool story-map.open_in_session
+2026-12-08T02:11:40Z tool story-map.open_in_session
+2026-12-08T02:11:42Z tool story-map.open_in_session
+2026-12-08T02:11:48Z tool story-map.open_in_session
+2026-12-08T02:11:50Z tool story-map.open_in_session
+2026-12-08T02:11:52Z tool story-map.open_in_session
+2026-12-08T02:11:54Z tool story-map.open_in_session
+2026-12-08T02:11:56Z tool story-map.open_in_session
+2026-12-08T02:11:58Z tool story-map.open_in_session
+2026-12-08T02:12:00Z tool story-map.open_in_session
+2026-12-08T02:12:02Z tool story-map.open_in_session
+2026-12-08T02:12:04Z tool story-map.open_in_session
+2026-12-08T02:12:06Z tool story-map.open_in_session
+2026-12-08T02:12:08Z tool story-map.open_in_session
+2026-12-08T02:12:10Z tool story-map.open_in_session
+2026-12-08T02:12:12Z tool story-map.open_in_session
+2026-12-08T02:12:14Z tool story-map.open_in_session
+2026-12-08T02:12:16Z tool story-map.open_in_session
+2026-12-08T02:12:18Z tool story-map.open_in_session
+2026-12-08T02:12:20Z tool story-map.open_in_session
+2026-12-08T02:12:20Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-14979
+2026-12-08T02:12:21Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-14979
+2026-12-08T02:12:22Z tool story-map.open_in_session
+2026-12-08T02:12:26Z tool story-map.open_in_session
+2026-12-08T02:12:28Z tool story-map.open_in_session
+2026-12-08T02:12:30Z tool story-map.open_in_session
+2026-12-08T02:12:32Z tool story-map.open_in_session
+2026-12-08T02:12:34Z tool story-map.open_in_session
+2026-12-08T02:12:36Z tool story-map.open_in_session
+2026-12-08T02:12:38Z tool story-map.open_in_session
+2026-12-08T02:12:40Z tool story-map.open_in_session
+2026-12-08T02:12:42Z tool story-map.open_in_session
+2026-12-08T02:12:44Z tool story-map.open_in_session
+2026-12-08T02:12:46Z tool story-map.open_in_session
+2026-12-08T02:12:48Z tool story-map.open_in_session
+2026-12-08T02:12:50Z tool story-map.open_in_session
+2026-12-08T02:12:52Z tool story-map.open_in_session
+2026-12-08T02:12:54Z tool story-map.open_in_session
+2026-12-08T02:12:56Z tool story-map.open_in_session
+2026-12-08T02:12:58Z tool story-map.open_in_session
+2026-12-08T02:13:00Z tool story-map.open_in_session
+2026-12-08T02:13:02Z tool story-map.open_in_session
+2026-12-08T02:13:04Z tool story-map.open_in_session
+2026-12-08T02:13:06Z tool story-map.open_in_session
+2026-12-08T02:13:08Z tool story-map.open_in_session
+2026-12-08T02:13:10Z tool story-map.open_in_session
+2026-12-08T02:13:12Z tool story-map.open_in_session
+2026-12-08T02:13:14Z tool story-map.open_in_session
+2026-12-08T02:13:16Z tool story-map.open_in_session
+2026-12-08T02:13:18Z tool story-map.open_in_session
+2026-12-08T02:13:20Z tool story-map.open_in_session
+2026-12-08T02:13:22Z tool story-map.open_in_session
+2026-12-08T02:13:24Z tool story-map.open_in_session
+2026-12-08T02:13:26Z tool story-map.open_in_session
+2026-12-08T02:13:28Z tool story-map.open_in_session
+2026-12-08T02:13:30Z tool story-map.open_in_session
+2026-12-08T02:13:32Z tool story-map.open_in_session
+2026-12-08T02:13:34Z tool story-map.open_in_session
+2026-12-08T02:13:36Z tool story-map.open_in_session
+2026-12-08T02:13:38Z tool story-map.open_in_session
+2026-12-08T02:13:40Z tool story-map.open_in_session
+2026-12-08T02:13:42Z tool story-map.open_in_session
+2026-12-08T02:13:44Z tool story-map.open_in_session
+2026-12-08T02:13:46Z tool story-map.open_in_session
+2026-12-08T02:14:04Z tool story-map.open_in_session
+2026-12-08T02:14:06Z tool story-map.open_in_session
+2026-12-08T02:14:08Z tool story-map.open_in_session
+2026-12-08T02:14:10Z tool story-map.open_in_session
+2026-12-08T02:14:12Z tool story-map.open_in_session
+2026-12-08T02:14:15Z tool story-map.open_in_session
+2026-12-08T02:14:16Z tool story-map.open_in_session
+2026-12-08T02:14:20Z tool story-map.open_in_session
+2026-12-08T02:14:22Z tool story-map.open_in_session
+2026-12-08T02:14:24Z tool story-map.open_in_session
+2026-12-08T02:14:26Z tool story-map.open_in_session
+2026-12-08T02:14:28Z tool story-map.open_in_session
+2026-12-08T02:14:30Z tool story-map.open_in_session
+2026-12-08T02:14:32Z tool story-map.open_in_session
+2026-12-08T02:14:34Z tool story-map.open_in_session
+2026-12-08T02:14:36Z tool story-map.open_in_session
+2026-12-08T02:14:38Z tool story-map.open_in_session
+2026-12-08T02:14:40Z tool story-map.open_in_session
+2026-12-08T02:14:42Z tool story-map.open_in_session
+2026-12-08T02:14:44Z tool story-map.open_in_session
+2026-12-08T02:14:46Z tool story-map.open_in_session
+2026-12-08T02:14:48Z tool story-map.open_in_session
+2026-12-08T02:14:50Z tool story-map.open_in_session
+2026-12-08T02:14:52Z tool story-map.open_in_session
+2026-12-08T02:14:54Z tool story-map.open_in_session
+2026-12-08T02:14:56Z tool story-map.open_in_session
+2026-12-08T02:14:58Z tool story-map.open_in_session
+2026-12-08T02:15:00Z tool story-map.open_in_session
+2026-12-08T02:15:02Z tool story-map.open_in_session
+2026-12-08T02:15:04Z tool story-map.open_in_session
+2026-12-08T02:15:07Z tool story-map.open_in_session
+2026-12-08T02:15:16Z tool story-map.open_in_session
+2026-12-08T02:15:18Z tool story-map.open_in_session
+2026-12-08T02:15:20Z tool story-map.open_in_session
+2026-12-08T02:15:22Z tool story-map.open_in_session
+2026-12-08T02:15:22Z tool epic.new_story
+2026-12-08T02:15:36Z tool epic.new_story
+2026-12-08T02:15:36Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-15229
+2026-12-08T02:15:37Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-15229
+2026-12-08T02:15:46Z tool increment.add_story
+2026-12-08T02:15:56Z tool increment.add_story
+2026-12-08T02:17:54Z tool story-map.open_in_session
+2026-12-08T02:17:55Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-15461
+2026-12-08T02:18:12Z tool epic.new_story
+2026-12-08T02:19:17Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-15607
+2026-12-08T02:19:28Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-15608
+2026-12-08T02:19:34Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-15608
+2026-12-08T02:19:42Z tool prompt-queue.add_interruption a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-15631
+2026-12-08T02:20:28Z tool story-map.open_in_session
+2026-12-08T02:20:34Z tool story-map.open_in_session
+2026-12-08T02:20:41Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-15720
+2026-12-08T02:20:42Z tool story-map.open_in_session
+2026-12-08T02:20:50Z tool story-map.open_in_session
+2026-12-08T02:20:50Z tool epic.new_story
+2026-12-08T02:20:57Z tool story-map.open_in_session
+2026-12-08T02:24:28Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-15764
+2026-12-08T02:24:51Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-15767
+2026-12-08T02:24:52Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-15767
+2026-12-08T02:25:22Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-15838
+2026-12-08T02:25:41Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-15841
+2026-12-08T02:25:50Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-15841
+2026-12-08T02:25:52Z tool story-map.open_in_session
+2026-12-08T02:25:56Z tool story-map.open_in_session
+2026-12-08T02:25:57Z tool increment.add_story
+2026-12-08T02:25:58Z tool story-map.open_in_session
+2026-12-08T02:26:17Z tool story-map.open_in_session
+2026-12-08T02:26:17Z tool increment.add_story
+2026-12-08T02:26:18Z tool story-map.open_in_session
+2026-12-08T02:26:25Z tool story-map.open_in_session
+2026-12-08T02:26:29Z tool story-map.open_in_session
+2026-12-08T02:26:34Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-15884
+2026-12-08T02:26:44Z tool story-map.open_in_session
+2026-12-08T02:26:46Z tool story-map.open_in_session
+2026-12-08T02:26:50Z tool story-map.open_in_session
+2026-12-08T02:26:52Z tool story-map.open_in_session
+2026-12-08T02:26:54Z tool story-map.open_in_session
+2026-12-08T02:26:56Z tool story-map.open_in_session
+2026-12-08T02:26:58Z tool story-map.open_in_session
+2026-12-08T02:27:00Z tool story-map.open_in_session
+2026-12-08T02:27:02Z tool story-map.open_in_session
+2026-12-08T02:27:02Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-15923
+2026-12-08T02:27:06Z tool story-map.open_in_session
+2026-12-08T02:27:07Z tool story.new_scenario
+2026-12-08T02:27:08Z tool story-map.open_in_session
+2026-12-08T02:29:03Z error story.new_scenario C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 8845 no-chat
+2026-12-08T02:29:03Z tool scenario.new_step
+2026-12-08T02:29:27Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-15926
+2026-12-08T02:29:28Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-15926
+2026-12-08T02:29:36Z tool prompt-queue.add_interruption a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-15938
+2026-12-08T02:29:43Z tool render.answer_board_comment a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-15964
+2026-12-08T02:29:51Z error render.answer_board_comment C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 8872 a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-15964
+2026-12-08T02:30:40Z error scenario.new_step C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 8919 no-chat
+2026-12-08T02:30:40Z tool scenario.new_step
+2026-12-08T02:30:41Z error scenario.new_step C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 8942 no-chat
+2026-12-08T02:30:41Z tool scenario.new_step
+2026-12-08T02:30:41Z error scenario.new_step C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 8965 no-chat
+2026-12-08T02:30:53Z tool story-map.open_in_session
+2026-12-08T02:31:53Z tool story-map.open_in_session
+2026-12-08T02:32:05Z tool prompt-queue.set_steps c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-39622
+2026-12-08T02:32:08Z tool validate.validate story_tests\interact-with-generated-content-using-guidance-panel\arrange-panes\lay-out-panes-under-guidance-panel\lay_out_panes_under_guidance_panel_story.test.md, story_tests\interact-with-generated-content-using-guidance-panel\arrange-panes\choose-panes-to-show\choose_panes_to_show_story.test.md, story_tests\interact-with-generated-content-using-guidance-panel\drive-child-windows-from-a-parent\drive_child_windows_from_a_parent_story.test.md a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-16150
+2026-12-08T02:32:56Z validate Stories scenarios a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-16150
+2026-12-08T02:32:57Z tool story-map.open_in_session
+2026-12-08T02:33:05Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-16202
+2026-12-08T02:33:53Z tool story-map.open_in_session
+2026-12-08T02:34:53Z tool story-map.open_in_session
+2026-12-08T02:35:23Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-16264
+2026-12-08T02:35:53Z tool story-map.open_in_session
+2026-12-08T02:36:13Z tool story.new_scenario
+2026-12-08T02:36:25Z tool story-map.open_in_session
+2026-12-08T02:36:34Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-16279
+2026-12-08T02:37:05Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-39992
+2026-12-08T02:37:07Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-39994
+2026-12-08T02:37:07Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-16331
+2026-12-08T02:38:11Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40027
+2026-12-08T02:38:18Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-16433
+2026-12-08T02:38:25Z tool story-map.open_in_session
+2026-12-08T02:38:25Z tool story.new_scenario
+2026-12-08T02:38:28Z tool story-map.open_in_session
+2026-12-08T02:38:44Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40033
+2026-12-08T02:38:45Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40033
+2026-12-08T02:38:51Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40049
+2026-12-08T02:39:09Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40051
+2026-12-08T02:39:11Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40051
+2026-12-08T02:39:18Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40066
+2026-12-08T02:39:33Z tool graph.refresh story_tests\interact-with-generated-content-using-guidance-panel\arrange-panes\lay-out-panes-under-guidance-panel\lay_out_panes_under_guidance_panel_story.test.md, story_tests\interact-with-generated-content-using-guidance-panel\arrange-panes\choose-panes-to-show\choose_panes_to_show_story.test.md, story_tests\interact-with-generated-content-using-guidance-panel\drive-child-windows-from-a-parent\drive_child_windows_from_a_parent_story.test.md, harness\.context\ux\ux.json a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-16542
+2026-12-08T02:39:54Z tool story.new_scenario
+2026-12-08T02:39:54Z error graph.refresh C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 8988 a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-16542
+2026-12-08T02:39:58Z tool story-map.open_in_session
+2026-12-08T02:40:00Z tool graph.refresh story_tests\interact-with-generated-content-using-guidance-panel\arrange-panes\lay-out-panes-under-guidance-panel\lay_out_panes_under_guidance_panel_story.test.md, story_tests\interact-with-generated-content-using-guidance-panel\arrange-panes\choose-panes-to-show\choose_panes_to_show_story.test.md, story_tests\interact-with-generated-content-using-guidance-panel\drive-child-windows-from-a-parent\drive_child_windows_from_a_parent_story.test.md a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-16552
+2026-12-08T02:40:17Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40084
+2026-12-08T02:40:25Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40102
+2026-12-08T02:40:27Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40104
+2026-12-08T02:40:33Z tool prompt-queue.set_steps c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40119
+2026-12-08T02:41:05Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40191
+2026-12-08T02:41:06Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40195
+2026-12-08T02:41:15Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40196
+2026-12-08T02:41:20Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40196
+2026-12-08T02:41:23Z tool prompt-queue.assign c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40211
+2026-12-08T02:41:25Z tool prompt-queue.assign c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40222
+2026-12-08T02:41:26Z tool prompt-queue.assign c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40222
+2026-12-08T02:41:27Z tool story.new_scenario
+2026-12-08T02:41:30Z tool story-map.open_in_session
+2026-12-08T02:41:31Z tool prompt-queue.add_interruption c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40235
+2026-12-08T02:41:48Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40278
+2026-12-08T02:42:06Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40279
+2026-12-08T02:42:08Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40279
+2026-12-08T02:42:17Z tool prompt-queue.set_theme c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40299
+2026-12-08T02:42:18Z tool prompt-queue.set_theme c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40299
+2026-12-08T02:42:20Z tool prompt-queue.set_theme c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40299
+2026-12-08T02:42:21Z tool prompt-queue.set_theme c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40299
+2026-12-08T02:42:24Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40317
+2026-12-08T02:42:46Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40386
+2026-12-08T02:42:47Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40388
+2026-12-08T02:42:58Z tool prompt-queue.step_done c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40403
+2026-12-08T02:43:06Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-16658
+2026-12-08T02:43:34Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-16686
+2026-12-08T02:44:06Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-16710
+2026-12-08T02:44:08Z tool story-map.open_in_session
+2026-12-08T02:44:16Z tool story-map.open_in_session
+2026-12-08T02:44:23Z tool story-map.open_in_session
+2026-12-08T02:44:24Z tool story-map.open_in_session
+2026-12-08T02:44:26Z tool story-map.open_in_session
+2026-12-08T02:44:28Z tool story-map.open_in_session
+2026-12-08T02:44:30Z tool story-map.open_in_session
+2026-12-08T02:44:32Z tool story-map.open_in_session
+2026-12-08T02:44:34Z tool story-map.open_in_session
+2026-12-08T02:44:36Z tool story-map.open_in_session
+2026-12-08T02:44:38Z tool story-map.open_in_session
+2026-12-08T02:44:40Z tool story-map.open_in_session
+2026-12-08T02:44:42Z tool story-map.open_in_session
+2026-12-08T02:44:44Z tool story-map.open_in_session
+2026-12-08T02:44:46Z tool story-map.open_in_session
+2026-12-08T02:44:48Z tool story-map.open_in_session
+2026-12-08T02:44:50Z tool story-map.open_in_session
+2026-12-08T02:44:52Z tool story-map.open_in_session
+2026-12-08T02:44:54Z tool story-map.open_in_session
+2026-12-08T02:44:54Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40520
+2026-12-08T02:44:56Z tool story-map.open_in_session
+2026-12-08T02:44:57Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40520
+2026-12-08T02:44:58Z tool story-map.open_in_session
+2026-12-08T02:45:00Z tool story-map.open_in_session
+2026-12-08T02:45:02Z tool story-map.open_in_session
+2026-12-08T02:45:04Z tool story-map.open_in_session
+2026-12-08T02:45:06Z tool story-map.open_in_session
+2026-12-08T02:45:08Z tool story-map.open_in_session
+2026-12-08T02:45:10Z tool story-map.open_in_session
+2026-12-08T02:45:12Z tool story-map.open_in_session
+2026-12-08T02:45:14Z tool story-map.open_in_session
+2026-12-08T02:45:14Z tool prompt-queue.add c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40551
+2026-12-08T02:45:16Z tool story-map.open_in_session
+2026-12-08T02:45:18Z tool story-map.open_in_session
+2026-12-08T02:45:20Z tool story-map.open_in_session
+2026-12-08T02:45:22Z tool story-map.open_in_session
+2026-12-08T02:45:22Z tool prompt-queue.remove c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40571
+2026-12-08T02:45:24Z tool story-map.open_in_session
+2026-12-08T02:45:24Z tool prompt-queue.set_steps c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40571
+2026-12-08T02:45:24Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40571
+2026-12-08T02:45:26Z tool story-map.open_in_session
+2026-12-08T02:45:27Z tool prompt-queue.move c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40583
+2026-12-08T02:45:29Z tool story-map.open_in_session
+2026-12-08T02:45:30Z tool story-map.open_in_session
+2026-12-08T02:45:31Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40594
+2026-12-08T02:45:32Z tool story-map.open_in_session
+2026-12-08T02:45:33Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40596
+2026-12-08T02:45:34Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40599
+2026-12-08T02:45:34Z tool story-map.open_in_session
+2026-12-08T02:45:36Z tool story-map.open_in_session
+2026-12-08T02:45:38Z tool story-map.open_in_session
+2026-12-08T02:45:40Z tool story-map.open_in_session
+2026-12-08T02:45:42Z tool story-map.open_in_session
+2026-12-08T02:45:44Z tool story-map.open_in_session
+2026-12-08T02:45:46Z tool story-map.open_in_session
+2026-12-08T02:45:48Z tool story-map.open_in_session
+2026-12-08T02:45:50Z tool story-map.open_in_session
+2026-12-08T02:45:52Z tool story-map.open_in_session
+2026-12-08T02:45:54Z tool story-map.open_in_session
+2026-12-08T02:45:56Z tool story-map.open_in_session
+2026-12-08T02:45:57Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40600
+2026-12-08T02:45:58Z tool story-map.open_in_session
+2026-12-08T02:45:58Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40600
+2026-12-08T02:46:00Z tool story-map.open_in_session
+2026-12-08T02:46:02Z tool story-map.open_in_session
+2026-12-08T02:46:04Z tool story-map.open_in_session
+2026-12-08T02:46:06Z tool story-map.open_in_session
+2026-12-08T02:46:08Z tool story-map.open_in_session
+2026-12-08T02:46:10Z tool story-map.open_in_session
+2026-12-08T02:46:12Z tool story-map.open_in_session
+2026-12-08T02:46:14Z tool story-map.open_in_session
+2026-12-08T02:46:16Z tool story-map.open_in_session
+2026-12-08T02:46:18Z tool story-map.open_in_session
+2026-12-08T02:46:20Z tool story-map.open_in_session
+2026-12-08T02:46:22Z tool story-map.open_in_session
+2026-12-08T02:46:24Z tool story-map.open_in_session
+2026-12-08T02:46:26Z tool story-map.open_in_session
+2026-12-08T02:46:28Z tool story-map.open_in_session
+2026-12-08T02:46:30Z tool story-map.open_in_session
+2026-12-08T02:46:32Z tool story-map.open_in_session
+2026-12-08T02:46:34Z tool story-map.open_in_session
+2026-12-08T02:46:36Z tool story-map.open_in_session
+2026-12-08T02:46:38Z tool story-map.open_in_session
+2026-12-08T02:46:40Z tool story-map.open_in_session
+2026-12-08T02:46:42Z tool story-map.open_in_session
+2026-12-08T02:46:44Z tool story-map.open_in_session
+2026-12-08T02:46:46Z tool story-map.open_in_session
+2026-12-08T02:46:48Z tool story-map.open_in_session
+2026-12-08T02:46:50Z tool story-map.open_in_session
+2026-12-08T02:46:52Z tool story-map.open_in_session
+2026-12-08T02:46:54Z tool story-map.open_in_session
+2026-12-08T02:46:56Z tool story-map.open_in_session
+2026-12-08T02:47:04Z tool story-map.open_in_session
+2026-12-08T02:47:16Z tool story-map.open_in_session
+2026-12-08T02:47:18Z tool story-map.open_in_session
+2026-12-08T02:47:20Z tool story-map.open_in_session
+2026-12-08T02:47:22Z tool story-map.open_in_session
+2026-12-08T02:47:24Z tool story-map.open_in_session
+2026-12-08T02:47:26Z tool story-map.open_in_session
+2026-12-08T02:47:28Z tool story-map.open_in_session
+2026-12-08T02:47:30Z tool story-map.open_in_session
+2026-12-08T02:47:32Z tool story-map.open_in_session
+2026-12-08T02:47:34Z tool story-map.open_in_session
+2026-12-08T02:47:36Z tool story-map.open_in_session
+2026-12-08T02:47:38Z tool story-map.open_in_session
+2026-12-08T02:47:40Z tool story-map.open_in_session
+2026-12-08T02:47:42Z tool story-map.open_in_session
+2026-12-08T02:47:44Z tool story-map.open_in_session
+2026-12-08T02:47:45Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-16755
+2026-12-08T02:47:46Z tool story-map.open_in_session
+2026-12-08T02:47:52Z tool story-map.open_in_session
+2026-12-08T02:47:54Z tool story-map.open_in_session
+2026-12-08T02:47:56Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40735
+2026-12-08T02:47:56Z tool story-map.open_in_session
+2026-12-08T02:47:57Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40735
+2026-12-08T02:47:59Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40735
+2026-12-08T02:48:01Z tool story-map.open_in_session
+2026-12-08T02:48:02Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40735
+2026-12-08T02:48:05Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-16756
+2026-12-08T02:48:07Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-16756
+2026-12-08T02:48:10Z tool story-map.open_in_session
+2026-12-08T02:48:14Z tool story-map.open_in_session
+2026-12-08T02:48:14Z tool prompt-queue.add_interruption a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-16773
+2026-12-08T02:48:20Z tool story-map.open_in_session
+2026-12-08T02:48:21Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-16791
+2026-12-08T02:48:22Z tool story-map.open_in_session
+2026-12-08T02:48:26Z tool story-map.open_in_session
+2026-12-08T02:48:28Z tool story-map.open_in_session
+2026-12-08T02:48:30Z tool story-map.open_in_session
+2026-12-08T02:48:31Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-16792
+2026-12-08T02:48:33Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-16792
+2026-12-08T02:48:36Z tool story-map.open_in_session
+2026-12-08T02:48:45Z tool prompt-queue.add_interruption a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-16804
+2026-12-08T02:48:48Z tool prompt-queue.assign c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40774
+2026-12-08T02:48:50Z tool prompt-queue.set_theme c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40776
+2026-12-08T02:48:50Z tool story-map.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40788
+2026-12-08T02:49:20Z tool prompt-queue.step_done c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40840
+2026-12-08T02:49:24Z tool story-map.open_in_session
+2026-12-08T02:49:40Z tool story-map.open_in_session
+2026-12-08T02:49:41Z tool scenario.new_step c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40869
+2026-12-08T02:49:49Z tool story-map.open_in_session
+2026-12-08T02:50:19Z tool story-map.open_in_session
+2026-12-08T02:50:27Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-16899
+2026-12-08T02:50:43Z tool scenario.new_step c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40927
+2026-12-08T02:50:53Z tool validate.validate story_tests\interact-with-generated-content-using-guidance-panel\arrange-panes\lay-out-panes-under-guidance-panel\lay_out_panes_under_guidance_panel_story.test.md, story_tests\interact-with-generated-content-using-guidance-panel\arrange-panes\choose-panes-to-show\choose_panes_to_show_story.test.md, story_tests\interact-with-generated-content-using-guidance-panel\drive-child-windows-from-a-parent\drive_child_windows_from_a_parent_story.test.md a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-16904
+2026-12-08T02:51:00Z tool story-map.open_in_session
+2026-12-08T02:51:06Z tool prompt-queue.done c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40954
+2026-12-08T02:51:09Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40956
+2026-12-08T02:51:16Z tool validate.validate story_tests\interact-with-generated-content-using-guidance-panel\arrange-panes\lay-out-panes-under-guidance-panel\lay_out_panes_under_guidance_panel_story.test.md, story_tests\interact-with-generated-content-using-guidance-panel\arrange-panes\choose-panes-to-show\choose_panes_to_show_story.test.md, story_tests\interact-with-generated-content-using-guidance-panel\drive-child-windows-from-a-parent\drive_child_windows_from_a_parent_story.test.md a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-16923
+2026-12-08T02:51:16Z tool scenario.new_step c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40958
+2026-12-08T02:51:23Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40960
+2026-12-08T02:51:40Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40989
+2026-12-08T02:51:47Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-40991
+2026-12-08T02:51:57Z tool prompt-queue.add_interruption c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41013
+2026-12-08T02:52:00Z tool story-map.show
+2026-12-08T02:54:07Z validate Stories scenarios graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/choose_panes_to_show_story.test.md:40 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/choose_panes_to_show_story.test.md:40 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/choose_panes_to_show_story.test.md:41 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/choose_panes_to_show_story.test.md:41 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/choose_panes_to_show_story.test.md:42 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/choose_panes_to_show_story.test.md:42 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/choose_panes_to_show_story.test.md:48 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/choose_panes_to_show_story.test.md:49 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/choose_panes_to_show_story.test.md:50 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/choose_panes_to_show_story.test.md:51 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/choose_panes_to_show_story.test.md:52 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/lay_out_panes_under_guidance_panel_story.test.md:40 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/lay_out_panes_under_guidance_panel_story.test.md:40 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/lay_out_panes_under_guidance_panel_story.test.md:46 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/lay_out_panes_under_guidance_panel_story.test.md:47 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/lay_out_panes_under_guidance_panel_story.test.md:48 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/lay_out_panes_under_guidance_panel_story.test.md:49 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/lay_out_panes_under_guidance_panel_story.test.md:50 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/lay_out_panes_under_guidance_panel_story.test.md:51 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:40 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:40 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:46 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:47 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:48 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:49 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:50 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:67 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:67 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:67 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:67 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:67 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:67 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:67 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:67 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:67 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:67 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:67 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:67 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:67 graph-rule conforms-to-schema story_tests/interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive_child_windows_from_a_parent_story.test.md:67 graph-rule … and 2 more a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-16923
+2026-12-08T02:54:11Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-17018
+2026-12-08T02:54:16Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-17019
+2026-12-08T02:54:20Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-17019
+2026-12-08T02:55:19Z tool prompt-queue.add_interruption a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-17110
+2026-12-08T02:55:24Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41109
+2026-12-08T02:55:36Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41114
+2026-12-08T02:55:37Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41114
+2026-12-08T02:56:20Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41238
+2026-12-08T02:56:22Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41239
+2026-12-08T02:56:26Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41254
+2026-12-08T02:56:52Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41265
+2026-12-08T02:56:56Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41266
+2026-12-08T02:57:04Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41292
+2026-12-08T02:57:06Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41293
+2026-12-08T02:57:28Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-17262
+2026-12-08T02:57:29Z tool story-map.open_in_session
+2026-12-08T02:57:53Z tool story-map.open_in_session
+2026-12-08T02:58:08Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41429
+2026-12-08T02:58:10Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41429
+2026-12-08T02:58:24Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41463
+2026-12-08T02:58:41Z tool prompt-queue.set_steps c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41504
+2026-12-08T02:58:45Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41507
+2026-12-08T02:58:52Z tool prompt-queue.set_steps c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41509
+2026-12-08T02:58:53Z tool story-map.open_in_session
+2026-12-08T02:59:02Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41518
+2026-12-08T02:59:13Z tool prompt-queue.set_steps c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41533
+2026-12-08T02:59:13Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41536
+2026-12-08T02:59:16Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41539
+2026-12-08T02:59:31Z tool prompt-queue.set_steps c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41563
+2026-12-08T02:59:33Z tool prompt-queue.step_done c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41565
+2026-12-08T02:59:33Z tool prompt-queue.set_steps c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41565
+2026-12-08T02:59:33Z tool session.debug_session c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41565
+2026-12-08T02:59:43Z error ux.render_story_canvas C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 9026 a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-17262
+2026-12-08T02:59:46Z tool prompt-queue.step_done c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41578
+2026-12-08T02:59:48Z error session.check_changed_artifact C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 9166 c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41590
+2026-12-08T02:59:48Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-17275
+2026-12-08T02:59:49Z tool validate.validate story_tests\map-work-into-knowledge-graph\edit-and-validate-graph-using-agentic-operations\refuse-hand-edit-of-practice-model-file\refuse_hand_edit_of_practice_model_file_story.test.md, story_tests\map-work-into-knowledge-graph\edit-and-validate-graph-using-agentic-operations\hand-actions-the-node-tools-of-each-fidelity\hand_actions_the_node_tools_of_each_fidelity_story.test.md, story_tests\map-work-into-knowledge-graph\edit-and-validate-graph-using-agentic-operations\add-edit-delete-and-move-practice-graph-node\add_edit_delete_and_move_practice_graph_node_story.test.md, story_tests\map-work-into-knowledge-graph\edit-and-validate-graph-using-agentic-operations\generate-structure-using-node-tools\generate_structure_using_node_tools_story.test.md, story_tests\map-work-into-knowledge-graph\edit-and-validate-graph-using-agentic-operations\refactor-all-actions-to-use-graph-editing-tools-rather-than-templates\refactor_all_actions_to_use_graph_editing_tools_rather_than_templates_story.test.md, story_tests\map-work-into-knowledge-graph\edit-each-practice-graph-using-agentic-operations\edit-and-validate-stories-nodes\edit_and_validate_stories_nodes_story.test.md c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41591
+2026-12-08T02:59:49Z error validate.validate C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 9307 c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41591
+2026-12-08T02:59:53Z tool validate.validate cdd_guidance\practices\clean_engineering\reading\card_lines.py, cdd_guidance\practices\ddd\ddd_formats.py, cdd_guidance\practices\ddd\model\building_blocks.py, cdd_guidance\practices\ddd\model\drawio\drawio_bounded_context_map.py, cdd_guidance\practices\ddd\model\drawn\drawn_map.py, cdd_guidance\practices\ddd\model\markdown\class_cards.py, cdd_guidance\practices\ddd\model\markdown\nodes.py, cdd_guidance\practices\ddd\model\nodes.py, cdd_guidance\practices\ddd\reading\graph_domain_map.py, cdd_guidance\practices\ddd\reading\graph_reading.py, cdd_guidance\practices\ddd\rules\__init__.py, cdd_guidance\practices\stories\model\brace_story.py, cdd_guidance\practices\stories\model\code_story_map.py, cdd_guidance\practices\stories\model\diagram_story_map.py, cdd_guidance\practices\stories\model\drawio\nodes.py, cdd_guidance\practices\stories\model\graph_story_links.py, cdd_guidance\practices\stories\model\graph_story_parts.py, cdd_guidance\practices\stories\model\json\nodes.py, cdd_guidance\practices\stories\model\links_followed.py, cdd_guidance\practices\stories\model\markdown\outline_node_lines.py, cdd_guidance\practices\stories\model\miro\nodes.py, cdd_guidance\practices\stories\model\modelled_areas.py, cdd_guidance\practices\stories\model\moved_in_graph.py, cdd_guidance\practices\stories\model\node_line_edits.py, cdd_guidance\practices\stories\model\opened_story_map.py, cdd_guidance\practices\stories\model\python\python_story_map.py, cdd_guidance\practices\stories\model\python\shared_story_file.py, cdd_guidance\practices\stories\model\screen_spec_file.py, cdd_guidance\practices\stories\model\step_lines.py, cdd_guidance\practices\stories\model\story_map.py, cdd_guidance\practices\stories\model\story_map_files.py, cdd_guidance\practices\stories\model\story_node_types.py, cdd_guidance\practices\stories\model\story_writing.py, cdd_guidance\practices\stories\model\term_links.py, cdd_guidance\practices\stories\model\whiteboard\nodes.py, cdd_guidance\practices\stories\rules\__init__.py, cdd_guidance\practices\stories\rules\scenarios.py, cdd_guidance\practices\ux\model\claude_design\project_story_canvas.py, cdd_guidance\practices\ux\model\claude_design\story_canvas.py, cdd_guidance\practices\ux\model\claude_design\story_canvas_graph.py, harness\design_canvas\canvas.py, harness\markdown\identity_mark.py, space\session\idea_file.py c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41599
+2026-12-08T02:59:53Z tool story-map.open_in_session
+2026-12-08T02:59:59Z tool validate.validate story_tests\map-work-into-knowledge-graph\edit-and-validate-graph-using-agentic-operations\refuse-hand-edit-of-practice-model-file\refuse_hand_edit_of_practice_model_file_story.test.md, story_tests\map-work-into-knowledge-graph\edit-and-validate-graph-using-agentic-operations\hand-actions-the-node-tools-of-each-fidelity\hand_actions_the_node_tools_of_each_fidelity_story.test.md, story_tests\map-work-into-knowledge-graph\edit-and-validate-graph-using-agentic-operations\add-edit-delete-and-move-practice-graph-node\add_edit_delete_and_move_practice_graph_node_story.test.md, story_tests\map-work-into-knowledge-graph\edit-and-validate-graph-using-agentic-operations\generate-structure-using-node-tools\generate_structure_using_node_tools_story.test.md, story_tests\map-work-into-knowledge-graph\edit-each-practice-graph-using-agentic-operations\edit-and-validate-stories-nodes\edit_and_validate_stories_nodes_story.test.md c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41605
+2026-12-08T03:00:25Z tool prompt-queue.set_steps c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41630
+2026-12-08T03:00:33Z tool prompt-queue.add_interruption c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41650
+2026-12-08T03:00:52Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41695
+2026-12-08T03:00:57Z tool validate.validate story_tests\interact-with-generated-content-using-guidance-panel\filter-all-uis-by-format\toggle-formats\toggle_formats_story.test.md, story_tests\interact-with-generated-content-using-guidance-panel\filter-all-uis-by-practice-and-pattern\show-only-chosen-practices-and-patterns-in-every-open-ui\show_only_chosen_practices_and_patterns_in_every_open_ui_story.test.md, story_tests\interact-with-generated-content-using-guidance-panel\filter-all-uis-by-practice-and-pattern\toggle-practices-and-patterns\toggle_practices_and_patterns_story.test.md, story_tests\interact-with-generated-content-using-guidance-panel\filter-all-uis-by-rules-and-violations\count-violations\count_violations_story.test.md, story_tests\interact-with-generated-content-using-guidance-panel\filter-all-uis-by-rules-and-violations\open-violations-window\open_violations_window_story.test.md, story_tests\interact-with-generated-content-using-guidance-panel\filter-all-uis-by-rules-and-violations\toggle-rules-and-violations\toggle_rules_and_violations_story.test.md, story_tests\interact-with-generated-content-using-guidance-panel\filter-all-uis-by-stage-and-fidelity\show-only-chosen-stages-and-fidelities-in-every-open-ui\show_only_chosen_stages_and_fidelities_in_every_open_ui_story.test.md, story_tests\interact-with-generated-content-using-guidance-panel\open-uis-and-keep-cdd-running\open-any-ui\open_any_ui_story.test.md, story_tests\interact-with-generated-content-using-guidance-panel\show-and-fix-errors\display-error-in-every-ui\display_error_in_every_ui_story.test.md, story_tests\interact-with-generated-content-using-guidance-panel\show-and-fix-errors\send-error-to-chat-to-fix\send_error_to_chat_to_fix_story.test.md, story_tests\interact-with-generated-content-using-guidance-panel\work-in-a-session\list-session-files\list_session_files_story.test.md, story_tests\interact-with-knowledge-graph-using-ui-components\decouple-uis\deploy-knowledge-graph-app-with-board-state\deploy_knowledge_graph_app_with_board_state_story.test.md, story_tests\interact-with-knowledge-graph-using-ui-components\decouple-uis\refactor-kanban-board-to-web-domain-access\refactor_kanban_board_to_web_domain_access_story.test.md, story_tests\interact-with-knowledge-graph-using-ui-components\explore-content-with-practice-explorer\link-to-other-nodes-in-open-practice-explorer\link_to_other_nodes_in_open_practice_explorer_story.test.md, story_tests\interact-with-knowledge-graph-using-ui-components\explore-content-with-practice-explorer\render-practice-graph-in-practice-explorer\render_practice_graph_in_practice_explorer_story.test.md, story_tests\interact-with-knowledge-graph-using-ui-components\mark-failing-nodes-in-every-window\see-rules-under-node\see_rules_under_node_story.test.md, story_tests\interact-with-knowledge-graph-using-ui-components\review-violations-in-a-violations-window\read-violations-in-the-violations-window\open-violation-in-source\open_violation_in_source_story.test.md, story_tests\map-work-into-knowledge-graph\edit-and-validate-graph-using-agentic-operations\correct-violations\correct_violations_story.test.md, story_tests\map-work-into-knowledge-graph\set-up-graph-app\show-load-steps-while-loading\show_load_steps_while_loading_story.test.md c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41697
+2026-12-08T03:01:15Z tool prompt-queue.set_steps c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41707
+2026-12-08T03:02:54Z tool prompt-queue.step_done c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41762
+2026-12-08T03:02:55Z tool prompt-queue.step_done c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41762
+2026-12-08T03:03:09Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41771
+2026-12-08T03:03:11Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41771
+2026-12-08T03:03:44Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41810
+2026-12-08T03:04:11Z error ux.render_story_canvas C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 9369 a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-17275
+2026-12-08T03:04:27Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-17295
+2026-12-08T03:04:35Z error validate.validate C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 9509 c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41599
+2026-12-08T03:05:46Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-17312
+2026-12-08T03:05:54Z tool story-map.open_in_session
+2026-12-08T03:06:02Z tool validate.validate cdd_guidance\practices\clean_engineering\reading\card_lines.py, cdd_guidance\practices\ddd\ddd_formats.py, cdd_guidance\practices\ddd\model\building_blocks.py, cdd_guidance\practices\ddd\model\drawio\drawio_bounded_context_map.py, cdd_guidance\practices\ddd\model\drawn\drawn_map.py, cdd_guidance\practices\ddd\model\markdown\class_cards.py, cdd_guidance\practices\ddd\model\markdown\nodes.py, cdd_guidance\practices\ddd\model\nodes.py, cdd_guidance\practices\ddd\reading\graph_domain_map.py, cdd_guidance\practices\ddd\reading\graph_reading.py, cdd_guidance\practices\ddd\rules\__init__.py, cdd_guidance\practices\stories\model\brace_story.py, cdd_guidance\practices\stories\model\code_story_map.py, cdd_guidance\practices\stories\model\diagram_story_map.py, cdd_guidance\practices\stories\model\drawio\nodes.py, cdd_guidance\practices\stories\model\graph_story_links.py, cdd_guidance\practices\stories\model\graph_story_parts.py, cdd_guidance\practices\stories\model\json\nodes.py, cdd_guidance\practices\stories\model\links_followed.py, cdd_guidance\practices\stories\model\markdown\outline_node_lines.py, cdd_guidance\practices\stories\model\miro\nodes.py, cdd_guidance\practices\stories\model\modelled_areas.py, cdd_guidance\practices\stories\model\moved_in_graph.py, cdd_guidance\practices\stories\model\node_line_edits.py, cdd_guidance\practices\stories\model\opened_story_map.py, cdd_guidance\practices\stories\model\python\python_story_map.py, cdd_guidance\practices\stories\model\python\shared_story_file.py, cdd_guidance\practices\stories\model\screen_spec_file.py, cdd_guidance\practices\stories\model\step_lines.py, cdd_guidance\practices\stories\model\story_map.py, cdd_guidance\practices\stories\model\story_map_files.py, cdd_guidance\practices\stories\model\story_node_types.py, cdd_guidance\practices\stories\model\story_writing.py, cdd_guidance\practices\stories\model\term_links.py, cdd_guidance\practices\stories\model\whiteboard\nodes.py, cdd_guidance\practices\stories\rules\__init__.py, cdd_guidance\practices\stories\rules\scenarios.py, cdd_guidance\practices\ux\model\claude_design\project_story_canvas.py, cdd_guidance\practices\ux\model\claude_design\story_canvas.py, cdd_guidance\practices\ux\model\claude_design\story_canvas_graph.py, harness\design_canvas\canvas.py, harness\markdown\identity_mark.py, space\session\idea_file.py c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41850
+2026-12-08T03:06:04Z tool prompt-queue.set_steps c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-41853
+2026-12-08T03:06:13Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-17315
+2026-12-08T03:06:16Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-17315
+2026-12-08T03:06:26Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-17342
+2026-12-08T03:06:37Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-17343
+2026-12-08T03:06:38Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-17343

@@ -2,8 +2,8 @@
 
 import { expect, test } from "@playwright/test";
 
-test.describe("View Order Confirmation", () => {  // id:st-rx1ob4
-  test("Show the confirmation of a submitted order", async ({ page }) => {  // id:sc-e2k93j
+test.describe("View Order Confirmation", () => {
+  test("Show the confirmation of a submitted order", async ({ page }) => {
     await seedOrder(page, "1001", 5);
     await page.goto("/orders/1001/confirmation");
     await expect(page.getByRole("heading", { name: "Order 1001" })).toBeVisible();
@@ -11,8 +11,8 @@ test.describe("View Order Confirmation", () => {  // id:st-rx1ob4
   });
 });
 
-test.describe("Cancel Order", () => {  // id:st-amzqhi
-  test("Cancel a submitted order", async ({ page }) => {  // id:sc-tj0lbx
+test.describe("Cancel Order", () => {
+  test("Cancel a submitted order", async ({ page }) => {
     await seedOrder(page, "1001", 5);
     await page.goto("/orders/1001/confirmation");
     await page.getByRole("button", { name: "Cancel order" }).click();

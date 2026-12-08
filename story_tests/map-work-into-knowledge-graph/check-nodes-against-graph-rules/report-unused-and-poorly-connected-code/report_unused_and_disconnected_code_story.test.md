@@ -5,7 +5,7 @@ format: md
 section: body
 ---
 
-# Sub-epic: Report Unused And Poorly Connected Code <!-- id:ep-l43w8d -->
+# Sub-epic: Report Unused And Poorly Connected Code
 
 Story map: [Report Unused And Poorly Connected Code](../../../../.context/story-map.md#e-report-unused-and-poorly-connected-code). Session release-1-2-fixes.
 
@@ -19,156 +19,156 @@ Story map: [Report Unused And Poorly Connected Code](../../../../.context/story-
 
 > In steps: the shop project's shop module (`shop/`) holds `cart.py`, whose class Cart adds lines and totals them, and `till.py`, whose class Till holds a cart and rings a line up on it; its orders module starts the shop from `main`, the entry point its config names.
 
-## Story: Report Unused Class For Deletion <!-- id:st-u634wt -->
+## Story: Report Unused Class For Deletion
 
 ### Evidence
 
 Observed (`code_use_rules.py` `DeleteUnusedClasses`, `DeleteUnusedOperations`, `CheckUseTheGraphCannotSee`).
 
-#### Scenario: Report a class nothing uses for deletion <!-- id:sc-2pktt6 -->
+#### Scenario: Report a class nothing uses for deletion
 
-*Given* `cart.py` also holds the class Coupon, which no class uses and which uses no class <!-- id:st-3ypj6i -->
-*When* the graph rules run <!-- id:st-1usjpn -->
-*Then* delete-unused-classes reports Coupon as no use, to delete with its specs <!-- id:st-dqlpxu -->
-  *And* delete-unused-operations reports none of Coupon's operations, which go with it <!-- id:st-88o0fm -->
+*Given* `cart.py` also holds the class Coupon, which no class uses and which uses no class
+*When* the graph rules run
+*Then* delete-unused-classes reports Coupon as no use, to delete with its specs
+  *And* delete-unused-operations reports none of Coupon's operations, which go with it
 
-#### Scenario: Report a class of the model nothing uses, before its code is written <!-- id:sc-m3wjk6 -->
+#### Scenario: Report a class of the model nothing uses, before its code is written
 
 Observed (`code_fidelity_rules_spec.py`). The person's decisions of 2026-11-22 (`.sessions/_backlog/one-thing-one-node-in-the-graph.md`): a class written in a model document and in code is one node, so the rules about use judge each fidelity.
 
-*Given* the shop module's class model describes the class Voucher, whose operations have no bodies, and no class uses it <!-- id:st-o5otry -->
-*When* the graph rules run <!-- id:st-yfz25i -->
-*Then* delete-unused-classes reports Voucher as no use, as it reports a class of code nobody uses <!-- id:st-7cc03v -->
+*Given* the shop module's class model describes the class Voucher, whose operations have no bodies, and no class uses it
+*When* the graph rules run
+*Then* delete-unused-classes reports Voucher as no use, as it reports a class of code nobody uses
 
-#### Scenario: Pass a class another class uses <!-- id:sc-6dt2fr -->
+#### Scenario: Pass a class another class uses
 
-*Given* the till takes a Coupon off each line it rings up <!-- id:st-bddlpl -->
-*When* the graph rules run <!-- id:st-g96ljm -->
-*Then* delete-unused-classes reports nothing <!-- id:st-wr34eu -->
+*Given* the till takes a Coupon off each line it rings up
+*When* the graph rules run
+*Then* delete-unused-classes reports nothing
 
-#### Scenario: Report an operation, a private operation, a property and a module function nothing uses for deletion <!-- id:sc-o9hw3n -->
+#### Scenario: Report an operation, a private operation, a property and a module function nothing uses for deletion
 
-*Given* Cart also has the operation clear, the private operation recount and the property empty, which nothing calls or reads <!-- id:st-b13sko -->
-  *And* `cart.py` holds the function count_lines, which Cart's total calls, and the function count_twice, which nothing calls <!-- id:st-kvx16z -->
-*When* the graph rules run <!-- id:st-v41uk6 -->
-*Then* delete-unused-operations reports clear, recount, empty and count_twice as no use, to delete with their specs <!-- id:st-x5jb1v -->
-  *And* it does not report count_lines, which its own file uses <!-- id:st-gjbsca -->
+*Given* Cart also has the operation clear, the private operation recount and the property empty, which nothing calls or reads
+  *And* `cart.py` holds the function count_lines, which Cart's total calls, and the function count_twice, which nothing calls
+*When* the graph rules run
+*Then* delete-unused-operations reports clear, recount, empty and count_twice as no use, to delete with their specs
+  *And* it does not report count_lines, which its own file uses
 
-#### Scenario: Pass operations, private operations and properties that are used <!-- id:sc-nzpj43 -->
+#### Scenario: Pass operations, private operations and properties that are used
 
-*Given* count_twice is deleted, the cart's clear calls its own recount, and the till clears the cart once it has rung a line up, when the cart is not empty <!-- id:st-c5pnou -->
-*When* the graph rules run <!-- id:st-8q6p08 -->
-*Then* delete-unused-operations reports nothing <!-- id:st-gugmyg -->
+*Given* count_twice is deleted, the cart's clear calls its own recount, and the till clears the cart once it has rung a line up, when the cart is not empty
+*When* the graph rules run
+*Then* delete-unused-operations reports nothing
 
-## Story: Count Indirect Uses Before Reporting Deletion <!-- id:st-fo5oax -->
+## Story: Count Indirect Uses Before Reporting Deletion
 
-#### Scenario: Count a use from example code only when production imports it <!-- id:sc-jzk6kj -->
+#### Scenario: Count a use from example code only when production imports it
 
-*Given* the class Printer, which only the receipt examples use, a file named as example code that nothing in production imports <!-- id:st-01r03a -->
-*When* the graph rules run <!-- id:st-524fcc -->
-*Then* delete-unused-classes reports Printer as no use <!-- id:st-ad2n0a -->
-  *But* once the till rings up the receipt example, so production imports the example code and runs it, delete-unused-classes reports nothing <!-- id:st-3bmiq6 -->
+*Given* the class Printer, which only the receipt examples use, a file named as example code that nothing in production imports
+*When* the graph rules run
+*Then* delete-unused-classes reports Printer as no use
+  *But* once the till rings up the receipt example, so production imports the example code and runs it, delete-unused-classes reports nothing
 
-#### Scenario: Count no use from spec support the project's config names as test code <!-- id:sc-uwlz9f -->
+#### Scenario: Count no use from spec support the project's config names as test code
 
-*Given* the class Printer, which only the print checks use, spec support kept under a production name <!-- id:st-tctjp8 -->
-*When* the graph rules run <!-- id:st-l1xo2y -->
-*Then* delete-unused-classes reports nothing, since the print checks read as production code <!-- id:st-705p3e -->
-  *But* once the shop's config names the print checks as test code under `test_code`, delete-unused-classes reports Printer as no use <!-- id:st-6jidvj -->
+*Given* the class Printer, which only the print checks use, spec support kept under a production name
+*When* the graph rules run
+*Then* delete-unused-classes reports nothing, since the print checks read as production code
+  *But* once the shop's config names the print checks as test code under `test_code`, delete-unused-classes reports Printer as no use
 
-#### Scenario: List a member a library outside the code read may call as a candidate, not a violation <!-- id:sc-58r97j -->
+#### Scenario: List a member a library outside the code read may call as a candidate, not a violation
 
-*Given* the shop's start builds a ShopFormatter, which extends a formatter from a library outside the code read <!-- id:st-4fxyyk -->
-  *And* nothing the read sees calls ShopFormatter's example_passed <!-- id:st-zd1ddi -->
-*When* the graph rules run <!-- id:st-heboss -->
-*Then* check-use-the-graph-cannot-see lists example_passed as a candidate for a reading <!-- id:st-h5kavw -->
-  *And* delete-unused-operations does not report it, since the library may call it as an override <!-- id:st-7w6qo6 -->
+*Given* the shop's start builds a ShopFormatter, which extends a formatter from a library outside the code read
+  *And* nothing the read sees calls ShopFormatter's example_passed
+*When* the graph rules run
+*Then* check-use-the-graph-cannot-see lists example_passed as a candidate for a reading
+  *And* delete-unused-operations does not report it, since the library may call it as an override
 
-#### Scenario: Count a call through a protocol as a use of each class that satisfies it <!-- id:sc-3hpsjo -->
+#### Scenario: Count a call through a protocol as a use of each class that satisfies it
 
-*Given* Book has price and label, and nothing calls them <!-- id:st-xsyrn6 -->
-*When* the graph rules run <!-- id:st-jbfjil -->
-*Then* delete-unused-operations reports price and label as no use <!-- id:st-ulmguz -->
-  *But* once the till prices whatever satisfies the protocol Priced, which Book satisfies by shape, delete-unused-operations reports nothing <!-- id:st-o61ltm -->
+*Given* Book has price and label, and nothing calls them
+*When* the graph rules run
+*Then* delete-unused-operations reports price and label as no use
+  *But* once the till prices whatever satisfies the protocol Priced, which Book satisfies by shape, delete-unused-operations reports nothing
 
-#### Scenario: List a class an unseen call may use as a candidate, not a violation <!-- id:sc-6j5esy -->
+#### Scenario: List a class an unseen call may use as a candidate, not a violation
 
-*Given* `cart.py` also holds the classes Coupon and Voucher, which no class uses, and which each have value <!-- id:st-q513k1 -->
-  *And* the till takes value off an offer whose class no hint says <!-- id:st-reeg5i -->
-*When* the graph rules run <!-- id:st-65sao5 -->
-*Then* check-use-the-graph-cannot-see lists Coupon and Voucher as candidates for a reading <!-- id:st-rn4tna -->
-  *And* delete-unused-classes reports nothing <!-- id:st-uwsl8k -->
+*Given* `cart.py` also holds the classes Coupon and Voucher, which no class uses, and which each have value
+  *And* the till takes value off an offer whose class no hint says
+*When* the graph rules run
+*Then* check-use-the-graph-cannot-see lists Coupon and Voucher as candidates for a reading
+  *And* delete-unused-classes reports nothing
 
-## Story: Report Operation Used Only Inside Its Module <!-- id:st-q03aa4 -->
+## Story: Report Operation Used Only Inside Its Module
 
 ### Evidence
 
 Observed (`code_use_rules.py` `MakeModuleOnlyOperationsPrivate`).
 
-#### Scenario: List a public operation only its own module calls <!-- id:sc-owimib -->
+#### Scenario: List a public operation only its own module calls
 
-*Given* only the till, in the shop module, calls the cart's add and total <!-- id:st-81afhl -->
-*When* the graph rules run <!-- id:st-p2cmsd -->
-*Then* make-module-only-operations-private lists add and total as candidates for a reading <!-- id:st-3xc8lv -->
+*Given* only the till, in the shop module, calls the cart's add and total
+*When* the graph rules run
+*Then* make-module-only-operations-private lists add and total as candidates for a reading
 
-#### Scenario: Pass a public operation another module calls <!-- id:sc-vvgqyn -->
+#### Scenario: Pass a public operation another module calls
 
-*Given* the till sits in the orders module, and an app folder starts the shop <!-- id:st-8w1qsc -->
-*When* the graph rules run <!-- id:st-ic9bya -->
-*Then* make-module-only-operations-private lists nothing <!-- id:st-6cwakr -->
+*Given* the till sits in the orders module, and an app folder starts the shop
+*When* the graph rules run
+*Then* make-module-only-operations-private lists nothing
 
-## Story: Report Disconnected Class <!-- id:st-kktr25 -->
+## Story: Report Disconnected Class
 
 ### Evidence
 
 Observed (`code_use_rules.py` `ConnectDisconnectedClasses`).
 
-#### Scenario: List a class joined to others only by inheritance <!-- id:sc-ftn4te -->
+#### Scenario: List a class joined to others only by inheritance
 
-*Given* `receipt.py` holds Receipt, which extends Printable, and no class holds, creates or calls either <!-- id:st-gj20ex -->
-*When* the graph rules run <!-- id:st-5xyvvx -->
-*Then* connect-disconnected-classes lists Printable and Receipt as candidates, each naming the relationship that may be missing <!-- id:st-9l31xu -->
+*Given* `receipt.py` holds Receipt, which extends Printable, and no class holds, creates or calls either
+*When* the graph rules run
+*Then* connect-disconnected-classes lists Printable and Receipt as candidates, each naming the relationship that may be missing
 
-#### Scenario: Pass a class a way the project reaches code holds, such as a registry or a publishing decorator <!-- id:sc-nzct6x -->
+#### Scenario: Pass a class a way the project reaches code holds, such as a registry or a publishing decorator
 
-*Given* Receipt is registered with the printers registry, which holds it <!-- id:st-gxe7zy -->
-*When* the graph rules run <!-- id:st-z458zx -->
-*Then* connect-disconnected-classes lists neither Receipt nor Printable, which the registry connects <!-- id:st-g2muof -->
+*Given* Receipt is registered with the printers registry, which holds it
+*When* the graph rules run
+*Then* connect-disconnected-classes lists neither Receipt nor Printable, which the registry connects
 
-#### Scenario: Pass a class another class holds <!-- id:sc-8pq1nz -->
+#### Scenario: Pass a class another class holds
 
-*Given* the till holds the receipt it prints <!-- id:st-7qvvqk -->
-*When* the graph rules run <!-- id:st-3hwd4o -->
-*Then* connect-disconnected-classes lists nothing <!-- id:st-u21zaq -->
+*Given* the till holds the receipt it prints
+*When* the graph rules run
+*Then* connect-disconnected-classes lists nothing
 
-## Story: Report One-Class Package <!-- id:st-wjg9nq -->
+## Story: Report One-Class Package
 
 ### Evidence
 
 Observed (`code_use_rules.py` `MergeOneClassPackages`).
 
-#### Scenario: List a package that holds one class <!-- id:sc-evops1 -->
+#### Scenario: List a package that holds one class
 
-*Given* the shop module's coupons package, a folder with no module card, holds only Coupon <!-- id:st-nc28fu -->
-*When* the graph rules run <!-- id:st-gvvlds -->
-*Then* merge-one-class-packages lists coupons as a candidate to merge, delete or model <!-- id:st-ss7k0x -->
+*Given* the shop module's coupons package, a folder with no module card, holds only Coupon
+*When* the graph rules run
+*Then* merge-one-class-packages lists coupons as a candidate to merge, delete or model
 
-#### Scenario: Pass a package that holds several classes <!-- id:sc-6tg336 -->
+#### Scenario: Pass a package that holds several classes
 
-*Given* the coupons package holds Coupon and Voucher <!-- id:st-nq5wqm -->
-*When* the graph rules run <!-- id:st-sbwkbk -->
-*Then* merge-one-class-packages lists nothing <!-- id:st-bycwty -->
+*Given* the coupons package holds Coupon and Voucher
+*When* the graph rules run
+*Then* merge-one-class-packages lists nothing
 
-#### Scenario: List a one-class package whose only other file is its README <!-- id:sc-ovjlc6 -->
+#### Scenario: List a one-class package whose only other file is its README
 
-*Given* the coupons package holds only Coupon <!-- id:st-bdjris -->
-*And* a README saying what the folder holds <!-- id:st-wnxoim -->
-*When* the graph rules run <!-- id:st-kh6l9h -->
-*Then* merge-one-class-packages lists coupons <!-- id:st-b8mbhm -->
+*Given* the coupons package holds only Coupon
+*And* a README saying what the folder holds
+*When* the graph rules run
+*Then* merge-one-class-packages lists coupons
 
-#### Scenario: Pass a one-class package that keeps a document beside its class <!-- id:sc-ujfesv -->
+#### Scenario: Pass a one-class package that keeps a document beside its class
 
-*Given* the coupons package holds only Coupon and its README <!-- id:st-2jm0md -->
-*And* the coupon rules document beside Coupon <!-- id:st-dbif3h -->
-*When* the graph rules run <!-- id:st-3swjc8 -->
-*Then* merge-one-class-packages lists nothing <!-- id:st-0eypma -->
+*Given* the coupons package holds only Coupon and its README
+*And* the coupon rules document beside Coupon
+*When* the graph rules run
+*Then* merge-one-class-packages lists nothing

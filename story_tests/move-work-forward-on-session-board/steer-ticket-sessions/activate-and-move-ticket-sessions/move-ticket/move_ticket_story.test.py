@@ -17,8 +17,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 # - A ticket moved out of Hardening, the last stage, closes into Complete. Observed.
 # - A ticket moved back out of Complete reopens in Hardening, the last stage. Observed.
 # - A ticket moved back out of Discovery goes to the Backlog with its work. Observed: `Ticket.move_previous`, `BacklogItem.holding`.
-with story("Move Ticket"):  # id:st-gouvj8
-    with scenario("Move a ticket on to the next column"):  # id:sc-pi9yao
+with story("Move Ticket"):
+    with scenario("Move a ticket on to the next column"):
         # Evidence: observed: kanban_tools_spec 'that moves a ticket to the next column' — 'should show the ticket in the next stage', 'should show the ticket in progress there'; kanban_spec 'should write the stage it entered to its session log'; ticket-client.spec 'should read the board again and select the ticket where it landed'.
         with given("the [ticket](../../../../.context/kanban-model.md#ticket--card) ready-to-move is in Discovery's Done"):
             pass
@@ -32,7 +32,7 @@ with story("Move Ticket"):  # id:st-gouvj8
             pass
         with and_("its session log ends with move Specification"):
             pass
-    with scenario("Drag a ticket into a stage's Done whatever its work"):  # id:sc-pck16b
+    with scenario("Drag a ticket into a stage's Done whatever its work"):
         # Evidence: observed: kanban_tools_spec 'that drags a ticket into a later stage's Done' — 'should show the ticket in that stage's Done'; kanban_spec 'that a person has dragged into a later stage's done part'; ticket-client.spec 'should select a dragged ticket in the stage it was dropped on'.
         with given("the [ticket](../../../../.context/kanban-model.md#ticket--card) move-me is In progress in Discovery with nothing done"):
             pass
@@ -43,7 +43,7 @@ with story("Move Ticket"):  # id:st-gouvj8
             pass
         with then("move-me shows in Implementation's Done and is selected"):
             pass
-    with scenario("Move a ticket back to the previous column"):  # id:sc-j6c2mh
+    with scenario("Move a ticket back to the previous column"):
         # Evidence: observed: kanban_tools_spec 'and back to the previous column' — 'should show the ticket in Discovery', 'should show the ticket in Discovery's Done'.
         with given("the [ticket](../../../../.context/kanban-model.md#ticket--card) second-spec is In progress in Specification"):
             pass
@@ -55,7 +55,7 @@ with story("Move Ticket"):  # id:st-gouvj8
             pass
         with then("second-spec shows in Discovery's Done"):
             pass
-    with scenario("Move a ticket into the Backlog with its work"):  # id:sc-l5zsij
+    with scenario("Move a ticket into the Backlog with its work"):
         # Evidence: observed: kanban_tools_spec 'that moves the ticket back out of Discovery' — 'should show an item in the Backlog with the ticket's title', 'should take the ticket off the board's stages'; ticket-client.spec 'that a person has moved to the Backlog', 'should let a ticket in any column be dropped on the Backlog'; board-client.spec 'should say a ticket moved to the Backlog'.
         with given("the [ticket](../../../../.context/kanban-model.md#ticket--card) back-to-backlog is In progress in Discovery with its story map generated"):
             pass
@@ -73,7 +73,7 @@ with story("Move Ticket"):  # id:st-gouvj8
             pass
         with but_("no stage shows back-to-backlog"):
             pass
-    with scenario("Close a ticket moved on past Hardening"):  # id:sc-i8xjbe
+    with scenario("Close a ticket moved on past Hardening"):
         # Evidence: observed: kanban_tools_spec 'and past Hardening' — 'should close the ticket', 'should leave a ticket in Complete where it is on another move forward'; ticket-client.spec 'should let only the active ticket, or one done in Hardening, be dropped on Complete'.
         with given("the [ticket](../../../../.context/kanban-model.md#ticket--card) almost-shipped is in Hardening's Done"):
             pass
@@ -90,7 +90,7 @@ with story("Move Ticket"):  # id:st-gouvj8
             pass
         with and_("its folder is in .sessions/_complete/almost-shipped"):
             pass
-    with scenario("Reopen a ticket moved back out of Complete"):  # id:sc-q8rzbd
+    with scenario("Reopen a ticket moved back out of Complete"):
         # Evidence: observed: kanban_tools_spec 'and back again' — 'should reopen the ticket in Hardening'; kanban_spec 'that a person has dragged out of Complete' — 'should be open again, in progress in that stage'.
         with given("the closed [ticket](../../../../.context/kanban-model.md#ticket--card) shipped-work is in Complete"):
             pass
@@ -104,7 +104,7 @@ with story("Move Ticket"):  # id:st-gouvj8
             pass
         with and_("its folder is back in .sessions/shipped-work"):
             pass
-    with scenario("Refuse a move into a column that is not a stage"):  # id:sc-1njmji
+    with scenario("Refuse a move into a column that is not a stage"):
         # Evidence: observed: NotAStageError in Ticket.move_to; ticket-client.tsx canDropOn accepts Complete only for the active ticket or one done in Hardening. No spec moves a ticket into Complete through move_to.
         with given("the [ticket](../../../../.context/kanban-model.md#ticket--card) billing-report is In progress in Discovery"):
             pass

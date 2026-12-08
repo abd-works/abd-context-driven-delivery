@@ -20,21 +20,23 @@ from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import (
     ProjectStoryCanvas,
     ScreenNotOnUxMap,
     UxMapDrawsNoScreen,
+    UxMapScopesNothing,
     UxMapNotFound,
     UxMapUnreadable,
 )
 from cdd_guidance.practices.ux.model.claude_design.screen_files import ScreenFiles
+from cdd_guidance.practices.ux.model.claude_design.story_canvas_graph import ScopeLinkReachesNothing
 from cdd_guidance.practices.ux.model.claude_design.story_screen import PortedCanvasMarkup, StoryScreen, WrittenMarkup
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
 from harness.design_canvas.versions import UnshownStepValues
 from harness.graph.graph import Graph
 from harness.annotations.name import Name
 
-STORY_MAP = """# (E) Place Order <!-- id:ep-plcord -->
-## (S) Customer --> [Order Plan](../story_tests/place-order/order-plan/order_plan_story.test.md#story-order-plan) <!-- id:st-ordpln -->
+STORY_MAP = """# (E) Place Order
+## (S) Customer --> [Order Plan](../story_tests/place-order/order-plan/order_plan_story.test.md#story-order-plan)
 """
 
-SCENARIOS = """# Story: Order Plan <!-- id:st-ordpln -->
+SCENARIOS = """# Story: Order Plan
 
 #### Scenario: Customer orders the Ace plan
 
@@ -43,11 +45,35 @@ SCENARIOS = """# Story: Order Plan <!-- id:st-ordpln -->
 *Then* the order holds the "Ace" plan
 """
 
+RETURN_EPIC = """# (E) Return Order
+## (S) Customer --> [Return Item](../story_tests/return-order/return-item/return_item_story.test.md#story-return-item)
+"""
+
+THIN_SLICE = """# Thin slicing
+
+## Increments
+
+### Increment 1: First Returns
+
+**Stories in this increment:**
+
+- *Return Item*
+"""
+
+RETURN_SCENARIOS = """# Story: Return Item
+
+#### Scenario: Customer returns the Ace plan
+
+*Given* the **Customer** holds the "Ace" plan
+*When* the **Customer** returns the "Ace" plan
+*Then* the order holds no plan
+"""
+
 # The screen's link to Order Plan, a markdown link to the story's path.
 ORDER_PLAN = "[Order Plan](#place-order/order-plan)"
 _SCENARIOS_FILE = "tests/story_tests/place-order/order-plan/order_plan_story.test.md"
 
-UX_MAP = {"name": "Shop screens", "screens": [
+UX_MAP = {"name": "Shop screens", "scope": "[Place Order](#place-order)", "screens": [
     {"name": "order-plan", "slug": "order-plan", "story_keys": [ORDER_PLAN], "image": "", "prototype": "",
      "domain_terms": ["Order.plan"]}]}
 
@@ -305,6 +331,55 @@ with description("a project's story canvas rendered in one call") as self:
                 expected = (self.root / "ux" / "shots" / "order-plan.png").as_posix()
                 expect(self.rendered.summary()).to(contain(f"  - order-plan: shots/order-plan.png, expected at {expected}"))
 
+    with context("with a UX map whose scope links one of the story map's two epics"):
+        with before.all:
+            self.scoped_root = Path(tempfile.mkdtemp(prefix="cdd-scoped-canvas-")).resolve()
+            write(self.scoped_root, "tests/.context/story-map.md", STORY_MAP + RETURN_EPIC)
+            write(self.scoped_root, _SCENARIOS_FILE, SCENARIOS)
+            write(self.scoped_root, "tests/story_tests/return-order/return-item/return_item_story.test.md", RETURN_SCENARIOS)
+            write(self.scoped_root, "ux/ux.json", json.dumps({**UX_MAP, "scope": "[Place Order](#place-order)"}, indent=2))
+            self.scoped_fixtures = RecordedFixtures()
+            self.scoped = project_canvas(self.scoped_root, graph_of(self.scoped_root), self.scoped_fixtures).render({"order-plan": order_screen()})
+
+        with after.all:
+            shutil.rmtree(self.scoped_root, ignore_errors=True)
+
+        with it("should build the fixtures bundle for the stories of that epic only"):
+            expect(self.scoped_fixtures.stories).to(equal(["place-order/order-plan"]))
+
+        with it("should draw only that epic's stories on the story map"):
+            story_map = (self.scoped.version.folder / "project" / "Main.dc.html").read_text(encoding="utf-8")
+            expect(("Order Plan" in story_map, "Return Item" in story_map)).to(equal((True, False)))
+
+    with context("with a UX map whose scope links an increment of the thin slice"):
+        with before.all:
+            self.increment_root = Path(tempfile.mkdtemp(prefix="cdd-increment-canvas-")).resolve()
+            write(self.increment_root, "tests/.context/story-map.md", STORY_MAP + RETURN_EPIC)
+            write(self.increment_root, "tests/.context/thin-slice.md", THIN_SLICE)
+            write(self.increment_root, _SCENARIOS_FILE, SCENARIOS)
+            write(self.increment_root, "tests/story_tests/return-order/return-item/return_item_story.test.md", RETURN_SCENARIOS)
+            write(self.increment_root, "ux/ux.json", json.dumps({**UX_MAP, "scope": "[First Returns](#increments/first-returns)"}, indent=2))
+            self.increment_fixtures = RecordedFixtures()
+            project_canvas(self.increment_root, graph_of(self.increment_root), self.increment_fixtures).render({"order-plan": order_screen()})
+
+        with after.all:
+            shutil.rmtree(self.increment_root, ignore_errors=True)
+
+        with it("should build the fixtures bundle for the increment's stories only"):
+            expect(self.increment_fixtures.stories).to(equal(["return-order/return-item"]))
+
+    with context("with a UX map whose scope links no epic and no increment"):
+        with it("should stop before starting a version, saying to link the increment or epics the canvas draws"):
+            write(self.root, "ux/ux.json", json.dumps({**UX_MAP, "scope": "Place Order"}, indent=2))
+            canvas = project_canvas(self.root, graph_of(self.root), RecordedFixtures())
+            expect(lambda: canvas.render({"order-plan": order_screen()})).to(raise_error(UxMapScopesNothing))
+
+    with context("with a UX map whose scope links a path that names no epic and no increment"):
+        with it("should stop naming the path, saying to link the increment or epics by their paths"):
+            write(self.root, "ux/ux.json", json.dumps({**UX_MAP, "scope": "[Pay Order](#pay-order)"}, indent=2))
+            canvas = project_canvas(self.root, graph_of(self.root), RecordedFixtures())
+            expect(lambda: canvas.render({"order-plan": order_screen()})).to(raise_error(ScopeLinkReachesNothing, contain("#pay-order")))
+
     with context("when the project keeps one canvas and it is already published"):
         with before.each:
             write(self.root, "ux/design-canvas/versions.json", json.dumps({"keep_one": True, "version-1": "https://claude.ai/artifact/one"}))
@@ -390,7 +465,7 @@ with description("a project's story canvas rendered in one call") as self:
 
     with context("when the UX map holds no screens"):
         with it("should stop with UxMapDrawsNoScreen before starting a version, naming the file and the missing screens"):
-            write(self.root, "ux/ux.json", "{}")
+            write(self.root, "ux/ux.json", json.dumps({"scope": "[Place Order](#place-order)"}))
             expect(lambda: project_canvas(self.root, self.graph, RecordedFixtures()).render()).to(
                 raise_error(UxMapDrawsNoScreen, contain(str(self.root / "ux" / "ux.json"), "holds no screen")))
             expect((self.root / "ux" / "design-canvas").exists()).to(be_false)
@@ -407,9 +482,9 @@ with description("a project's story canvas rendered in one call") as self:
                 raise_error(ProjectRootNotAbsolute, contain("work")))
 
 
-PLACED_SCENARIOS = """# Story: Order Plan <!-- id:st-ordpln -->
+PLACED_SCENARIOS = """# Story: Order Plan
 
-#### Scenario: Customer orders two plans <!-- id:sc-twopln -->
+#### Scenario: Customer orders two plans
 
 *Given* the **Customer** has an empty cart
 *When* the **Customer** orders the "Ace" plan
@@ -417,7 +492,7 @@ PLACED_SCENARIOS = """# Story: Order Plan <!-- id:st-ordpln -->
 *When* the **Customer** orders the "Atlas" plan
 *Then* the order holds the "Ace" and "Atlas" plans
 
-#### Scenario: Customer orders a plan <!-- id:sc-aplan1 -->
+#### Scenario: Customer orders a plan
 
 *Given* the **Customer** has an empty cart
 *When* the **Customer** orders {example}
@@ -430,7 +505,7 @@ PLACED_SCENARIOS = """# Story: Order Plan <!-- id:st-ordpln -->
 | the Ace plan | the Ace plan |
 | a plan no longer sold | the refusal |
 
-#### Scenario: Customer browses the plans <!-- id:sc-browse -->
+#### Scenario: Customer browses the plans
 
 *Given* the **Customer** has an empty cart
 *When* the **Customer** opens the plans
@@ -452,7 +527,7 @@ def _step_link(key: str, place: int) -> str:
 _UNSOLD_ROW = "stories:Example:story_tests/place-order/order-plan/order_plan_story.test.md:a plan no longer sold"
 # The screen opens on the plans; the first order is placed on the plans page, its outcome keeps no state of its own, and
 # the second order's outcome opens the order with its cart. The scenario that names no step keeps no positions.
-PLACED_UX_MAP = {"name": "Shop screens", "screens": [
+PLACED_UX_MAP = {"name": "Shop screens", "scope": "[Place Order](#place-order)", "screens": [
     {"name": "order-plan", "slug": "order-plan", "story_keys": [ORDER_PLAN], "state": {"page": "plans"},
      "step_keys": [_step_link(_TWO_PLANS + 'the **Customer** orders the "Ace" plan', 2), _step_link(_TWO_PLANS + 'the order holds the "Ace" plan', 3),
                    _step_link(_TWO_PLANS + 'the order holds the "Ace" and "Atlas" plans', 5),
@@ -596,7 +671,7 @@ with description("a project's story canvas whose ux.json links steps reworded, o
 # path, the scenario's kebab name and the step's place, so the link to it is written by that path.
 _CODE_ONLY_STORY_TEST = '''from story_test import given, scenario, story, when
 
-with story("Order Plan"):  # id:st-ordpln
+with story("Order Plan"):
     with scenario("Customer orders by voice"):
         with given("an empty cart"):
             cart = Cart()
@@ -637,7 +712,7 @@ with description("a project's story canvas whose ux.json links a step only a sto
 PROTOTYPE = '<div class="flow">{{ order.plan }}</div>\n<script src="multiline.js"></script>\n'
 # The map names what every screen is drawn with, so the canvas renders through the UX practice's operation with no
 # project script: the theme, the prototype screen ported from another canvas, and the production views a screen mounts.
-CONFIGURED_UX_MAP = {"name": "Shop screens", "theme": "dark",
+CONFIGURED_UX_MAP = {"name": "Shop screens", "scope": "[Place Order](#place-order)", "theme": "dark",
                      "prototype_screen": {"component": "flow", "file": "proto/Main.dc.html", "needs": {"multiline.js": "proto/multiline.js"},
                                           "head": '<script src="../multiline.js"></script>', "inputs": ["order"],
                                           "root_class": "shop-screen", "size": "100%,844px"},

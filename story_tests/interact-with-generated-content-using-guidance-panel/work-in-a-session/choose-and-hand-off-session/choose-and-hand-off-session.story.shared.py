@@ -42,7 +42,7 @@ def open_billing_report_in_its_worktree(world) -> Path:
     return Path(world.data_of(world.Ticket.load(BILLING_REPORT.name))["worktree"])
 
 
-@shared_stories.scenario("Switch Session", "Work on the ticket from a chat in its worktree")  # id:st-vpdxzc id:sc-cx7a61
+@shared_stories.scenario("Switch Session", "Work on the ticket from a chat in its worktree")
 def _(s):
     @s.given("billing-report is open in its own worktree")
     def _(world):

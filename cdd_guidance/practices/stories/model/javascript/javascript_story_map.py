@@ -23,7 +23,7 @@ class JavaScriptStoryWriting(BraceStoryWriting):
         return f'import {{ background, scenario, story }} from "{relative if relative.startswith(".") else "./" + relative}";'
 
 
-class JavaScriptStoryMap(ScriptStoryMap):  # id:cl-cqgh0g
+class JavaScriptStoryMap(ScriptStoryMap):
     LEAF_EXTENSION = ".js"
     story_file_suffixes = script_story_file_suffixes(LEAF_EXTENSION)
     seed_file = Path(__file__).resolve().parents[2] / "templates" / "js" / "story-test.js"

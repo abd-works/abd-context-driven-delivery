@@ -16,7 +16,7 @@ _GREEN_SURFACE_CHANGE = 0.10
 _YELLOW_SURFACE_CHANGE = 0.50
 
 
-class Deployed:  # id:cl-bgb2z9
+class Deployed:
     """What an IDE folder holds on each channel an install reports: the toolsets it deployed, its skills, commands,
     rules, agents, and language adapters, and what each registered channel published, such as the MCP operations and
     the hook operations."""
@@ -61,7 +61,7 @@ class Deployed:  # id:cl-bgb2z9
         return DeployedChanges(self, last)
 
 
-class DeployedChanges:  # id:cl-zi86g9
+class DeployedChanges:
     """What changed on each channel between the last install's deployment and this one's: the items added and removed,
     each channel's count before and after, and the colour of how much changed. The first install is green."""
 
@@ -102,7 +102,7 @@ class DeployedChanges:  # id:cl-zi86g9
         return "\n".join(lines)
 
 
-class InstallDiagnosis:  # id:cl-ngonlv
+class InstallDiagnosis:
     """One install's diagnosis: what it deployed, what changed since the last install, and the status each registered
     channel reports, such as whether the cdd server runs. Its colour is a field, and its report is written from the
     fields, never read back."""
@@ -133,7 +133,7 @@ class InstallDiagnosis:  # id:cl-ngonlv
         return "\n".join([self.colour, self.changes.report, *self.server_status, *self.warnings])
 
 
-class InstallDiagnostics:  # id:cl-mgg0hh
+class InstallDiagnostics:
     """``diagnostics.json`` in one IDE folder. Each install appends its diagnosis: what it deployed on every channel,
     coloured by how much changed since the last install; the diagnostics probes write their own sections beside that
     history."""

@@ -12,7 +12,7 @@ A *PracticeGuidance* reads its *FidelityGuidance* children from the Fidelities s
 
 ---
 
-## Guidance <!-- id:cl-ok669n -->
+## Guidance
 
 Base of every guidance class; an *AgentToolSet* through `@agent_toolset`.
 
@@ -48,7 +48,7 @@ installed_as(tool: AgentTool): InstalledName
 listed_parts(): list[AgentToolSet]
 	// its child toolsets, such as a practice's fidelities
 
-## GuidanceInstructions : AgentInstructions <!-- id:cl-h3mygp -->
+## GuidanceInstructions : AgentInstructions
 
 A guidance's own instructions tool: a call answers the guidance's whole instructions, described by its overview when its docstring says nothing; the MCP tool list gives its opening paragraph and a note that a call returns the rest; the file installed for it carries the guidance's schema guide.
 
@@ -60,7 +60,7 @@ served_body: str
 answer(call: ToolCall): str
 	-> toolset.for_call(call).instructions
 
-## GuidanceCollection : MarkdownCollection, Guidance <!-- id:cl-s5bs7j -->
+## GuidanceCollection : MarkdownCollection, Guidance
 
 A practice's fidelities, read as one collection; `@collect` gathers each member across the children.
 
@@ -73,7 +73,7 @@ overview, guidance, rules, templates, instructions
 child(name: str, body: str): FidelityGuidance
 	-> FidelityGuidance.from_block
 
-## PracticeGuidance : Guidance <!-- id:cl-ic7lph -->
+## PracticeGuidance : Guidance
 
 One practice: its identity, its words, its fidelities, and its set. It holds three parts, each made once at construction:
 its formats, its part in the knowledge graph, and its schema.
@@ -145,7 +145,7 @@ shares_reading_of(practice: PracticeGuidance): None
 reads_file_at(fidelity: str | None): FileFilter | None
 	// which files of its folders it reads at fidelity; every file, and Stories' story map examples alone at the story map
 
-## WorkingSet <!-- id:cl-rz7gqf -->
+## WorkingSet
 
 The practices one practice works with, held by reference from the set it was made with. The catalogue that makes a set hands each practice's working set the set; a practice made apart from any set holds none of them.
 
@@ -163,7 +163,7 @@ names: tuple[str, ...]
 hold(practices: Mapping[str, PracticeGuidance], supplements: Sequence[PracticeSupplement]): None
 	// holds the practice its practice extends, its Clean Engineering companion, and each supplement whose supplemented_practices hold its practice
 
-## SupplementWorkingSet : WorkingSet <!-- id:cl-ckwlg2 -->
+## SupplementWorkingSet : WorkingSet
 
 A supplement's working set: beside the practices it works with, it reads the fidelities its supplement names into the set's own.
 
@@ -174,7 +174,7 @@ hold(practices: Mapping[str, PracticeGuidance], supplements: Sequence[PracticeSu
 	-> WorkingSet.hold
 	-> PracticeSupplement.hold_supplemented
 
-## PracticeSupplement : PracticeGuidance <!-- id:cl-ttbtg9 -->
+## PracticeSupplement : PracticeGuidance
 
 Guidance that adds to other practices at the fidelities it names, such as TDD on Clean Engineering code, Stories acceptance_tests and hardening, BDD development and hardening, and DDD tactics. It is a practice of its own (its folder sits with the practices), but it has no stage and no fidelities on the board: it never moves work forward, it only adds guidance and rules to the fidelities it supplements. Its markdown's front matter names them:
 
@@ -217,7 +217,7 @@ checked_rule_collections: list[RulesCollection]
 	// the Rules of every section named for a fidelity; it has no Shared rules
 every_rule: list[Rule]
 
-## PracticeFormats <!-- id:cl-2a8ng6 -->
+## PracticeFormats
 
 The formats one practice reads and writes, each through its adapter. A practice whose formats convert in a way of their
 own names its own kind (DDD's *DddFormats*, Stories' *StoriesFormats*).
@@ -260,7 +260,7 @@ render(request: RenderRequest): Rendered
 parse(format: Format, content: Any): ObjectModel
 model_for(target: FormatAdapter, model: ObjectModel): ObjectModel
 
-## FormatAdapter <!-- id:cl-bsv5wh -->
+## FormatAdapter
 
 The one contract every format of every practice meets; each practice's domain root extends it (*StoryMap*,
 *CleanEngineeringModel*, *BoundedContextMap*, *BddModel*, *UxMap*, UX's *ViewFormat*).
@@ -301,7 +301,7 @@ from_files(fidelity, format, paths, source, previous, written_over): RenderReque
 render(): Rendered
 	-> fidelity.practice_guidance.formats.render(self)
 
-## Rendered <!-- id:cl-fz1riv -->
+## Rendered
 
 The content of a render in the format it is written in: format, content; written as those two fields. It says why
 a render that draws links drew none (`unlinked`), and a worker process writes it back with that reason too (`answer`).
@@ -313,7 +313,7 @@ text, kept, added, changed, set_apart: int
 left_to_move: list[str]
 	// each member kept, then how many lines were set apart
 
-## ExistingText <!-- id:cl-uypnhl -->
+## ExistingText
 
 ExistingText(text)
 ----
@@ -322,7 +322,7 @@ lines_not_in(text: str): list[str]
 set_apart_below(rendered: str, comment: str): Reshaped
 	// the lines only this text holds, as comments under one marking line; carried over unchanged when set apart before
 
-## OutlinedMember <!-- id:cl-wx5glu -->
+## OutlinedMember
 
 OutlinedMember(name, lead, start, end, indent = '')
 ----
@@ -333,7 +333,7 @@ lead_of(lines, start, indent, marks, floor = 0): int
 
 How one practice takes part in the knowledge graph. It lives in harness/graph (`harness/graph/practice_reading.py`, described in `harness/graph/.context/graph-populate-model.md`), which sits above this module: *PracticeGuidance* names its kind as `reading_type: type | None`, harness/graph sets the default when it is imported, and the practice makes its reading the first time it is asked (`practice.reading`).
 
-## FidelityGuidance : Guidance <!-- id:cl-cbe3kl -->
+## FidelityGuidance : Guidance
 
 One fidelity of a practice, such as Stories' `story_map`.
 
@@ -407,7 +407,7 @@ render_files(format: str, paths: list[str] | str, source: str | None, previous: 
 work_in(session_output: FidelitySessionOutput): None
 	// its reports and where a new one goes are its session output's: session_output.validation_reports.listed(), validation_reports.new(), each a ValidationReport
 
-## DeclaredOutputs <!-- id:cl-buihdz -->
+## DeclaredOutputs
 
 The files one fidelity declares, made from its outputs: declarations only. The fidelity holds it (`fidelity.declared`). What the fidelity has written in a session (`output_paths`, `files`, `saved_beside`, `files_to_review`, `every_file`) is asked of `fidelity.session_output.written`, a *WrittenOutput*; a fidelity whose practice works in no session holds *NoSessionOutput*, which answers empty.
 
@@ -425,7 +425,7 @@ file_beside(source: str, format: str): str
 placement: RenderPlacement
 	// made once; where a render is saved, from the patterns alone
 
-## DeclaredFile <!-- id:cl-zzvotk -->
+## DeclaredFile
 
 DeclaredFile(declared: str)
 ----
@@ -438,7 +438,7 @@ file_name_with(name: str): str
 filled_with(names: list[str]): str
 	// its named parts filled in order; empty when the count differs
 
-## RenderPlacement <!-- id:cl-iity6x -->
+## RenderPlacement
 
 Where a render is saved, as one fidelity's declared paths answer it from the patterns alone; where the fidelity has
 written a file in the session stays the session's (`WrittenOutput.saved_beside`). Cutting rendered code into sections
@@ -467,7 +467,7 @@ path: str, from_root: bool
 ----
 under(root: Path): Path
 
-## Rule <!-- id:cl-cfliqe -->
+## Rule
 
 One named rule a practice or fidelity holds.
 
@@ -481,7 +481,7 @@ validate(): str
 	// the instructions to check the current context against this rule
 _from_bullet(text: str, fidelity: str | None): Rule
 
-## RulesCollection : MarkdownCollection <!-- id:cl-9170qn -->
+## RulesCollection : MarkdownCollection
 
 A practice's or fidelity's rules with where they apply.
 
@@ -502,7 +502,7 @@ inject_rules(tool_use: HookPayload): dict
 	// notes the rules in the session open in the hook's project, even while the hook is disabled
 	-> ToolCall(tool_use.tool_input, tool_use.project).session.log.injected_rules.note
 
-## AppliesTo <!-- id:cl-ow5xu2 -->
+## AppliesTo
 
 AppliesTo(always_apply, globs)
 ------
@@ -512,7 +512,7 @@ globs: str
 from_value(fence_fields: AppliesTo | dict[str, object] | None): AppliesTo
 from_markdown(text: str): AppliesTo
 
-## PracticeCatalogue <!-- id:cl-sdxaxc -->
+## PracticeCatalogue
 
 Every practice CDD ships, in the order the approach walks them: Stories, DDD, UX, Clean Engineering, BDD. The package that defines the practices registers their classes with the process's one catalogue, `PRACTICE_CATALOGUE`, when it is imported; the framework names none of them. Its classes are kept in a *ClassRegistry* (harness/annotations), the one registry the practices, the actions, and the patterns register with.
 
@@ -539,7 +539,7 @@ create_all(): PracticeSet
 	// each practice holds the one it extends and the Clean Engineering practice whose fidelities accompany its own, from the same set
 practice_class(name: str): type[PracticeGuidance]
 
-## PracticeSet <!-- id:cl-sqmk2x -->
+## PracticeSet
 
 One set of practices a reader made and holds, in catalogue order. It answers which of its practices or fidelities a slug names, so every reader that reads a slug asks its own set once.
 
@@ -557,7 +557,7 @@ named(slug: str): PracticeGuidance | FidelityGuidance | None
 	// answering, else a fidelity by its bare name
 	-> GuidanceCollection.called
 
-## ActionCatalogue <!-- id:cl-xi7kaj -->
+## ActionCatalogue
 
 Every action CDD ships, held once per process as `ACTION_CATALOGUE`: `cdd_guidance/actions` registers each action folder's toolset when it is imported, and each operation that toolset installs as a skill is one *Action*; a `@noDeploy` operation is not installed, so it is no action. A new action folder joins the catalogue by being there. harness/guidance_actions registers how an action runs on a fidelity (`run_actions_with`).
 
@@ -591,7 +591,7 @@ register(*toolset_classes: type)
 	// called by cdd_guidance/actions when it is imported
 run_actions_with(runner: ActionRunner): None
 
-## Action <!-- id:cl-opxyfz -->
+## Action
 
 One action CDD ships, such as generate, repair, or verify_fix. One toolset can install several.
 
@@ -610,7 +610,7 @@ _run_on(fidelity: WorkedFidelity, **arguments): Any
 	// through the runner the catalogue that made it holds
 	-> ActionCatalogue._registered_runner
 
-## ApproachStages <!-- id:cl-w25f63 -->
+## ApproachStages
 
 The stages of the CDD approach in the order it walks them. `STAGES` in `harness/guidance/stages.py` is the one instance; `DISCOVERY`, `SPECIFICATION`, and `IMPLEMENTATION` are the stage names each fidelity's **Stage:** gives.
 
@@ -620,7 +620,7 @@ names: tuple[str, ...]
 ----
 of(name: str): ApproachStage | None
 
-## ApproachStage <!-- id:cl-e7q6sx -->
+## ApproachStage
 
 One stage: its name, its title, and its scope. The session board's and the catalog's stage columns are each built on one. The actions a person runs on a fidelity are the same in every stage, so the action catalogue answers them (`on_fidelities`, `steps`, `producing`, `taking_formats`).
 
@@ -631,7 +631,7 @@ title: str
 scope: StageScope
 ----
 
-## OnStage : Annotation <!-- id:cl-tr9dt9 -->
+## OnStage : Annotation
 
 The annotation on an action's operation that says where it sits among the actions a person runs on a fidelity in its stage, typed `@on_stage(rank, *traits)` with the traits `STEP`, `TAKES_FORMATS`, `CHECKS`, and `CONVERTS`, as `@on_stage(1, STEP, TAKES_FORMATS)` on generate and `@on_stage(5, TAKES_FORMATS, CONVERTS)` on render. It lives in `action_catalogue.py`, beside the *Action* that reads it.
 
@@ -645,7 +645,7 @@ needs_output: bool
 	// it checks or converts a fidelity's output
 ----
 
-## StageScope <!-- id:cl-xdtcd7 -->
+## StageScope
 
 How much of the solution a stage's work covers, from the whole solution (Discovery) to one story (Implementation).
 
@@ -658,7 +658,7 @@ covers: str
 	// what its work decides, such as `outcomes · scope · boundaries`; empty unless the scope was made with it
 
 
-## Schema <!-- id:cl-clv72e -->
+## Schema
 
 One practice's `model/schema.yaml` (or a pattern overlay's `rules.yaml`).
 
@@ -671,7 +671,7 @@ types: dict[str, SchemaType]
 _fidelities(): dict[str, str]
 rules(): dict[str, tuple[str, ...]]
 
-## SchemaType <!-- id:cl-huo2xt -->
+## SchemaType
 
 SchemaType(key: str)
 ------
@@ -689,7 +689,7 @@ supertype: str
 field(name: str): str
 add_field(name: str, value: str, optional: bool): None
 
-## SchemaRelationship <!-- id:cl-tqm1yg -->
+## SchemaRelationship
 
 One field of a schema type that relates a node of the type to others; the graph's edges, its required relationships, and a pattern's added edge kinds all read a type's fields through these.
 

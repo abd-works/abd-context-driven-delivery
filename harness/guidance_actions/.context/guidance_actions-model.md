@@ -6,7 +6,7 @@ A *GuidanceAction* is an action, such as generate, run on the guidance a call na
 - **Seam (terms):** GuidanceAction, GuidanceArg, GuidanceAgentOperation, UnknownGuidance, ActionWorksInNoSession
 - **Dependencies (one-way):** harness/annotations, harness/agent_tools, harness/guidance, harness/hooks
 
-## GuidanceAction <!-- id:cl-w7ybdi -->
+## GuidanceAction
 
 An action, such as generate, on the guidance a call names, such as stories-story-map, made for the session that call works in.
 
@@ -48,7 +48,7 @@ An action, such as generate, on the guidance a call names, such as stories-story
 ---<<injects rules on the event>>--> Hook
 ---<<annotated with>>--> Toast
 
-## ActionFiles <!-- id:cl-zem3di -->
+## ActionFiles
 
 The files one guidance action names and writes in the session it works in.
 
@@ -62,7 +62,7 @@ The files one guidance action names and writes in the session it works in.
 + wrote(paths: list[str | Path]): None
 ---<<refreshes the graph of>>--> GuidanceAction
 
-## GuidanceAgentOperation : AgentOperation <!-- id:cl-wxyu5g -->
+## GuidanceAgentOperation : AgentOperation
 
 An `@agent_tool` on a guidance action: its call is logged as the action, such as `render`, rather than as a `tool …` line.
 
@@ -71,7 +71,7 @@ An `@agent_tool` on a guidance action: its call is logged as the action, such as
 + log_session_invocation(call: ToolCall): None
 ---<<reads arguments of>>--> ToolCall
 
-## UnknownGuidance : ValueError <!-- id:cl-6pflac -->
+## UnknownGuidance : ValueError
 
 A listed word no practice or fidelity has as its slug; its message lists the slugs there are.
 
@@ -81,7 +81,7 @@ A listed word no practice or fidelity has as its slug; its message lists the slu
 + slugs: Sequence[str]
 ----
 
-## GuidanceMappingNamesNoToolset : ValueError <!-- id:cl-ttg6kl -->
+## GuidanceMappingNamesNoToolset : ValueError
 
 A guidance mapping with no `toolset`, which is where a mapping names its practice; its message lists the slugs there are.
 
@@ -91,7 +91,7 @@ A guidance mapping with no `toolset`, which is where a mapping names its practic
 + slugs: tuple
 ----
 
-## ActionWorksInNoSession : Exception <!-- id:cl-9x7i3w -->
+## ActionWorksInNoSession : Exception
 
 An action made for no session, such as one listed for install, was asked for the session it works in.
 

@@ -121,7 +121,7 @@ class PracticeChangesRecord(TypedDict):
     root_facts: NodeFacts | None
 
 
-class SavedGraphOutdated(Exception):  # id:cl-98h2t0
+class SavedGraphOutdated(Exception):
     """A saved graph in another shape than this code writes. Load the working copy again to replace it."""
 
     def __init__(self, source: str, version: int | str | None) -> None:
@@ -164,7 +164,7 @@ class SavedJudgment:
 NO_JUDGMENT = SavedJudgment()
 
 
-class SavedNode:  # id:cl-oyjrth
+class SavedNode:
     """One node as the saved graph keeps it, read from its record: what it is, where it sits in its file, its stage,
     and its facts. A record that leaves out its place sits on the first line of no file."""
 
@@ -231,7 +231,7 @@ class SavedNode:  # id:cl-oyjrth
         }
 
 
-class SavedPractice:  # id:cl-oosn29
+class SavedPractice:
     """One practice as the saved graph keeps it: the folder its source was read from, the facts about the practice as a
     whole (kept on its root, such as the Clean Engineering model's members), and its nodes, edges, and violations."""
 
@@ -296,12 +296,31 @@ class SavedPractice:  # id:cl-oosn29
                 todo.extend(children.get(node_id, []))
         return found
 
-    def outside(self, identities: list[str], types: frozenset[str]) -> set[str]:
-        """The ids of the practice's nodes of types that neither carry one of identities nor are held under one that
-        does, through the practice's edges: what lies outside the work those identities scope."""
-        wanted = set(identities)
-        inside = self.held_under({node.node_id for node in self.nodes if node.identity and node.identity in wanted})
+    def outside(self, paths: list[str], types: frozenset[str]) -> set[str]:
+        """The ids of the practice's nodes of types that neither stand at one of paths nor are held under one that
+        does, through the practice's edges: what lies outside the work those paths scope."""
+        wanted = set(paths)
+        inside = self.held_under({node_id for node_id, path in self._paths_by_id().items() if path in wanted})
         return {node.node_id for node in self.nodes if node.type in types and node.node_id not in inside}
+
+    def _paths_by_id(self) -> dict[str, str]:
+        """Each saved node's path, by its id: the kebab case of the name of each node its direct edges hang it under,
+        from the top of its tree down, then its own (``Node.path``). The practice's root, which no node record keeps,
+        starts every path."""
+        parents = {}
+        for edge in self.edges:
+            if edge.type.display == "direct":
+                parents.setdefault(edge.child, edge.parent)
+        names = {node.node_id: Name(node.name).kebab for node in self.nodes}
+        paths: dict[str, str] = {}
+        for node_id in names:
+            levels, at, seen = [], node_id, set()
+            while at in names and at not in seen:
+                seen.add(at)
+                levels.append(names[at])
+                at = parents.get(at, "")
+            paths[node_id] = "/".join(reversed(levels))
+        return paths
 
     @property
     def violated(self) -> SavedPractice:
@@ -341,7 +360,7 @@ class SavedPractice:  # id:cl-oosn29
         }
 
 
-class SavedGraph:  # id:cl-8tz1o5
+class SavedGraph:
     """Every practice a folder's saved graph keeps, with the pattern overlays it was loaded with. A graph kept for the
     files a validate checks also names the folders of the other files the graph held (``held_beside``): a rule over a
     whole practice compared the checked files with those too, so its hits depend on them. A graph saved with its

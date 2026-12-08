@@ -869,7 +869,7 @@ class TypeScriptViews:
         return _HINT_INPUTS.get(hint, "json")
 
 
-class LanguageAdapters(InstallPlace):  # id:cl-l3td88
+class LanguageAdapters(InstallPlace):
     """The language adapters an install writes: it records annotated toolsets during the install walk, then writes them
     together, because their files import each other. It writes no channel of a tool, so it is not an *Installation*."""
 

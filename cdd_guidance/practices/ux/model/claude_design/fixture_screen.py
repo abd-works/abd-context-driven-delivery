@@ -18,7 +18,7 @@ from dataclasses import dataclass
 # bar's list of scenarios never counts as shown.
 CANVAS_CONTROL = "data-canvas-control"
 
-BAR = '<div ' + CANVAS_CONTROL + ''' style="position: absolute; top: 12px; left: 12px; display: flex; gap: 8px; align-items: center; font: 600 12px/1 ui-monospace, Consolas, monospace; z-index: 5">
+BAR = '<div ' + CANVAS_CONTROL + ''' style="display: flex; gap: 8px; align-items: center; padding: 8px 12px; background: #0B0B0B; border-bottom: 1px solid #2A2A2A; font: 600 12px/1 ui-monospace, Consolas, monospace">
 <a href="/Main.dc.html" aria-label="Back to the story map" style="padding: 6px 10px; border: 1px solid #2A2A2A; border-radius: 4px; background: #0B0B0B; color: #E8E8ED; text-decoration: none">← Story map</a>
 <select aria-label="Scenario" value="{{scenario}}" onChange="{{pickScenario}}" style="max-width: 520px; padding: 6px 8px; border: 1px solid #E5531A; border-radius: 4px; background: #0B0B0B; color: #E8E8ED">
 <sc-for list="{{scenarioOptions}}" as="o" hint-placeholder-count="3"><option value="{{o.value}}">{{o.label}}</option></sc-for>

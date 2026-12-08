@@ -13,7 +13,7 @@ if TYPE_CHECKING:
     from cdd_guidance.practices.clean_engineering.model.concept import Concept
 
 
-class Invariant(OoadNode):  # id:cl-zznu99
+class Invariant(OoadNode):
     """One rule that must stay true, in file order, on a property or an operation."""
 
     _semantic_type_name = "Invariant"
@@ -32,7 +32,7 @@ class Invariant(OoadNode):  # id:cl-zznu99
         self.sequential_order = source.sequential_order
 
 
-class InvariantHolder:  # id:cl-8q2u88
+class InvariantHolder:
     """A member that carries `//` invariant lines: a property or an operation. The description stays the same lines
     joined, for formats that still read it."""
 
@@ -73,7 +73,7 @@ _ARROW_KINDS = frozenset({"composition", "aggregation", "association", "relative
 _STEREOTYPE_NOTE = re.compile(r"^<<\s*(composition|aggregation|association)\s*>>$", re.I)
 
 
-class Property(InvariantHolder, OoadNode):  # id:cl-gthnnz
+class Property(InvariantHolder, OoadNode):
     _semantic_type_name = "Property"
     graph_facts = ("owner", "value_type", "card_line", "card_notes", "description", "is_static", "outside_groups")
 
@@ -228,7 +228,7 @@ class Property(InvariantHolder, OoadNode):  # id:cl-gthnnz
         self.callees = list(getattr(source, "callees", []))
 
 
-class FieldArrow:  # id:cl-g0lgge
+class FieldArrow:
     """The relationship arrow a property stands for, which the property makes once and keeps (``prop.arrow``): an arrow
     exists only when the field's type names a domain class, marked by its stereotype, cardinality, and origin, which an
     arrow drawn to that type, or a note under the field, gives it."""

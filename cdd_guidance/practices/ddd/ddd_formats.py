@@ -11,17 +11,16 @@ from harness.guidance.practice_formats import ObjectModel, PracticeFormats, Rend
 
 from cdd_guidance.practices.clean_engineering.model import CleanEngineeringModel
 from cdd_guidance.practices.clean_engineering.model.json.json_class_model import JsonCleanEngineeringModel
-from cdd_guidance.practices.clean_engineering.reading.card_lines import CardPlaces, IdentityPlaces
+from cdd_guidance.practices.clean_engineering.reading.card_lines import CardPlaces, PathPlaces
 from cdd_guidance.practices.ddd.model.markdown.nodes import MarkdownBoundedContextMap
 from cdd_guidance.practices.ddd.model.nodes import BoundedContextMap
-from cdd_guidance.practices.ddd.reading.graph_domain_map import GraphDomainMap, cards_of
+from cdd_guidance.practices.ddd.reading.graph_domain_map import GraphDomainMap, cards_by_path, cards_of
 
 # A model DDD's formats hold: the bounded-context map of a document format, or the class model of a code format.
 DddFormatModel = BoundedContextMap | CleanEngineeringModel
 # What a render order hands a worker process of a model drawn from the graph: a class model of code itself, the places
-# of a domain model document's cards by their lines, or the places of a drawing's cards by the identities they were
-# drawn with.
-_MODEL, _PLACES, _IDENTITIES = "model", "places", "identities"
+# of a domain model document's cards by their lines, or the places of a drawing's cards by their paths.
+_MODEL, _PLACES, _PATHS = "model", "places", "paths"
 # The levels a class's place names at least: its bounded context, then its aggregate.
 _PLACE_LEVELS = 2
 
@@ -59,9 +58,9 @@ class DddFormats(PracticeFormats):
         """model as a worker process is handed it: for a domain model document, which the order carries as its content,
         the place of each class card by the line its card starts on (*CardPlaces*); for code, the class model in
         Clean Engineering's JSON, which keeps each class's place; for a drawing, which the order carries as its content
-        too, the place of each class card by the identity it was drawn with (*IdentityPlaces*)."""
+        too, the place of each class card by its path (*PathPlaces*)."""
         if self.read_from_drawing(model):
-            return json.dumps({_IDENTITIES: IdentityPlaces.of(cards_of(model)).text})
+            return json.dumps({_PATHS: PathPlaces.of(_cards_at_paths(model)).text})
         if isinstance(model, BoundedContextMap):
             return json.dumps({_PLACES: CardPlaces.of(cards_of(model)).text})
         return json.dumps({_MODEL: JsonCleanEngineeringModel().render(model)})
@@ -69,13 +68,13 @@ class DddFormats(PracticeFormats):
     def drawn_from_order(self, text: str, request: RenderRequest) -> DddFormatModel:
         """The model text hands a worker process: the domain model document request carries, read as the DDD reading
         reads it, each card at the place text holds for its line; a drawing request carries, read in its own format,
-        each card at the place text holds for its identity; else the class model of code."""
+        each card at the place text holds for its path; else the class model of code."""
         order = json.loads(text)
         if _MODEL in order:
             return JsonCleanEngineeringModel().parse(order[_MODEL])
-        if _IDENTITIES in order:
+        if _PATHS in order:
             drawing = self.parse(request.source_format, str(request.content))
-            IdentityPlaces.from_text(order[_IDENTITIES]).give(cards_of(drawing))
+            PathPlaces.from_text(order[_PATHS]).give(_cards_at_paths(drawing))
             return drawing
         document = str(request.content)
         model = MarkdownBoundedContextMap().parse(document)
@@ -106,3 +105,7 @@ class DddFormats(PracticeFormats):
         classes = [oclass for oclass in model.every_class() if not oclass.name.startswith("_")]
         return bool(classes) and all(len(oclass.module_path) >= _PLACE_LEVELS for oclass in classes)
 
+
+def _cards_at_paths(model: DddFormatModel) -> list[tuple]:
+    """Each class card of model with its path written with slashes (``cards_by_path``)."""
+    return [(oclass, "/".join(path)) for oclass, path in cards_by_path(model)]

@@ -123,8 +123,8 @@ class WorkedSession(CallSession, Protocol):
         """The patterns it overlays on its graph, by name."""
 
     @property
-    def story_identities(self) -> Sequence[str]:
-        """The identities of the stories its idea file links."""
+    def story_paths(self) -> Sequence[str]:
+        """The paths of the stories its idea file links."""
 
     @property
     def record(self) -> _SessionRecord:

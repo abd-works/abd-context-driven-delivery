@@ -466,11 +466,11 @@ with description("a render's call that waits past the budget on the worker proce
 
 # Exploratory testing, quill-01: a worker's refresh answers only the edges it changed, and the server added the edge to
 # a renamed story after the edges it kept, so the story moved below its sibling and the next story map save wrote it there.
-_STORY_MAP = """# (E) Manage Orders <!-- id:ep-aaaa01 -->
-## (E) Place Orders <!-- id:ep-aaaa02 -->
-### (S) Customer --> Place Order <!-- id:st-aaaa03 -->
-### (S) Customer --> Cancel Order <!-- id:st-aaaa04 -->
-### (S) Customer --> Follow Order <!-- id:st-aaaa05 -->
+_STORY_MAP = """# (E) Manage Orders
+## (E) Place Orders
+### (S) Customer --> Place Order
+### (S) Customer --> Cancel Order
+### (S) Customer --> Follow Order
 """
 
 

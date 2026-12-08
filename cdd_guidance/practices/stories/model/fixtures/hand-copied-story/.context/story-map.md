@@ -2,20 +2,20 @@
 
 Intro line the person wrote.
 
-# (E) Manage Orders <!-- id:ep-aaaa01 -->
+# (E) Manage Orders
 
 Orders from a customer.
 
-## (E) Place Orders <!-- id:ep-aaaa02 -->
-### (S) Customer --> Place Order <!-- id:st-aaaa03 -->
+## (E) Place Orders
+### (S) Customer --> Place Order
 
 A customer places an order.
 
-### (S) Customer --> Cancel Order By Hand <!-- id:st-aaaa04 -->
-### (S) Customer --> [Watch Order](../docs/track.md) <!-- id:st-aaaa05 -->
-## (E) Pay For Orders <!-- id:ep-aaaa06 -->
-### (S) Customer --> Pay With Card <!-- id:st-aaaa07 -->
-### (S) Clerk --> Refund Card Payment <!-- id:st-aaaa08 -->
+### (S) Customer --> Cancel Order By Hand
+### (S) Customer --> [Watch Order](../docs/track.md)
+## (E) Pay For Orders
+### (S) Customer --> Pay With Card
+### (S) Clerk --> Refund Card Payment
 
 ---
 

@@ -34,7 +34,7 @@ class InstallRecordUnreadable(JsonFileUnreadable):
         )
 
 
-class InstallRecord:  # id:cl-j7hbjv
+class InstallRecord:
     """``.install-state.json`` in the IDE folder an install writes into: the IDE, the folder's whole path, and every
     file the install wrote, relative to the folder. Each folder keeps its own, so an install into another folder leaves
     this one's files known. It is saved as each file is written, so an install stopped halfway still lists what it
@@ -215,7 +215,7 @@ class SetAside:
             self._holding = None
 
 
-class LastInstall:  # id:cl-p57i5h
+class LastInstall:
     """The IDE and folder a checkout last installed into, kept in one file beside the installer: an install or a clean
     that names neither goes there. It lists no files; each folder's *InstallRecord* does. An install into a temporary
     folder is not remembered, so a spec's install never replaces the person's."""

@@ -144,7 +144,7 @@ class PromptLogEntry:
 @noCatalog
 @Hooks(disabled=True)
 @agent_toolset
-class PromptLog:  # id:cl-fc2yrw
+class PromptLog:
     """Audit what Cursor sends the model — one ``@Hook`` per event, each writing that event's entry to the log.
 
     The log is the file the toolset was made with; made with none, ``prompt-log.txt`` in the logs folder of the session

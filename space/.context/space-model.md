@@ -6,7 +6,7 @@ A *WorkState* is what one chat has open — its branch, its worktree, and its se
 - **Seam (terms):** WorkState, SESSIONS_FOLDER, E2E_RESULTS_FOLDER
 - **Dependencies (one-way):** harness/installation, harness/mcp
 
-## WorkState <!-- id:cl-ney9ae -->
+## WorkState
 
 The open branch, worktree, and session of one chat, or of one checkout folder for a call that names no chat. It keeps names only: the repository turns a branch name into its *Branch* and a worktree's folder into its *Repo*.
 

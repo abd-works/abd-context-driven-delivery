@@ -6,7 +6,7 @@
 - **Seam (terms):** AgentBdd
 - **Dependencies (one-way):** harness/agent_tools, harness/guidance, harness/installation, cdd_guidance/practices/bdd
 
-## AgentBdd : Bdd <!-- id:cl-92rfl1 -->
+## AgentBdd : Bdd
 
 The agent BDD practice: mamba specs that drive a real agent, at BDD's fidelities.
 

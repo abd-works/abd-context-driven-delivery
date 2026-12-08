@@ -36,7 +36,8 @@ from harness.agent_tools.agent_tools import (
 from harness.installation.context_config import CONTEXT_FOLDER
 from harness.installation.files import rules, skill
 from harness.installation.data_class import data_field, identity
-from harness.hooks.hooks import Hook
+from harness.hooks.hooks import Hook, hook
+from harness.guidance.node_tools import HandEditRefusal, PracticeNodeTools
 from harness.mcp.mcp_annotations import mcp
 from harness.markdown import (
     FileFilter,
@@ -60,7 +61,7 @@ if TYPE_CHECKING:
     from harness.hooks.hook_server import HookPayload
 
 
-class SketchLens:  # id:cl-qaxhgz
+class SketchLens:
     """The section of a sketch that one practice writes, opened by the headings the practice declares, such as
     ``stories:``. Each practice holds its own (``PracticeGuidance.sketch_lens``), so a reader of a sketch asks the
     practice for it rather than naming the practice."""
@@ -74,7 +75,7 @@ class SketchLens:  # id:cl-qaxhgz
 
 
 @agent_toolset
-class Guidance:  # id:cl-ok669n
+class Guidance:
     default_format: str = ""
     name: str | None = None
     domain_slug: str | None = None
@@ -241,7 +242,7 @@ class Guidance:  # id:cl-ok669n
 
 @hosted_only
 @toolset_collection
-class GuidanceCollection(MarkdownCollection["Guidance", "FidelityGuidance"], Guidance):  # id:cl-s5bs7j
+class GuidanceCollection(MarkdownCollection["Guidance", "FidelityGuidance"], Guidance):
     def __init__(self, entries: dict[str, Guidance] | None = None, parent: Guidance | None = None) -> None:
         MarkdownCollection.__init__(self, entries, parent=parent)
         Guidance.__init__(self)
@@ -290,7 +291,7 @@ def _document_scope_of(practice_class: type | None) -> MarkdownScope | None:
 
 @hosted_only
 @identity("key")
-class PracticeGuidance(Guidance):  # id:cl-ic7lph
+class PracticeGuidance(Guidance):
     """One practice: its identity, its words (its document, guidance, rules, and examples), its fidelities, and the set
     of practices it works with. It holds three parts, each made once: its formats (``formats``), which read and write
     its artifacts and render between them; its part in the knowledge graph (``reading``); and its schema (``schema``)."""
@@ -644,6 +645,27 @@ class PracticeGuidance(Guidance):  # id:cl-ic7lph
     def fidelities(self) -> GuidanceCollection:
         """Fidelity children from the Fidelities section."""
 
+    @cached_property
+    def node_tools(self) -> PracticeNodeTools:
+        """The tools that change this practice's model one node at a time, for each fidelity, read from the annotations
+        of its node toolsets (*PracticeNodeTools*)."""
+        return PracticeNodeTools(self)
+
+    def hand_edit_refusal(self, path: str) -> str:
+        """Why an agent's hand edit of path, from the project's root or absolute, is refused, with the node tools to use
+        instead: path is a model file one of this practice's fidelities declares and its node tools write. Empty for any
+        other file, which the agent may edit by hand (*HandEditRefusal*)."""
+        return HandEditRefusal(self, path).reason
+
+    @hook("preToolUse")
+    def refuse_hand_edit(self, tool_use: HookPayload) -> dict[str, Any]:
+        """Refuse the agent's Edit or Write of this practice's model file before it runs, naming the node tools that
+        change it; let every other tool call run. tool_use is the call the IDE is about to run."""
+        reason = self.hand_edit_refusal(tool_use.edited_path()) if tool_use.is_edit else ""
+        if not reason:
+            return {}
+        return {"permission": "deny", "user_message": reason, "agent_message": reason}
+
     @property
     def domain_markdown_path(self) -> Path:
         """The practice's own document, ``{key}.md`` in the folder beside its class."""
@@ -697,7 +719,7 @@ class PracticeGuidance(Guidance):  # id:cl-ic7lph
 @hosted_only
 @identity("slug")
 @agent_toolset
-class FidelityGuidance(Guidance):  # id:cl-cbe3kl
+class FidelityGuidance(Guidance):
     session_output: FidelityOutput = NO_SESSION_OUTPUT
     """What this fidelity has in the session its practice works in (a FidelitySessionOutput): where it writes each
     format, the files it declares there, and its reports folder; none until a session works on its practice."""
@@ -1140,11 +1162,27 @@ class FidelityGuidance(Guidance):  # id:cl-cbe3kl
                 (self.overview or "").strip(),
                 (self.guidance or "").strip(),
                 (self.rules.markdown or "").strip(),
+                self._node_tools_part(),
                 self._format_guidance_part(format),
                 self._template_part(format),
                 self.companion_instructions,
             )
             if part
+        )
+
+    def _node_tools_part(self) -> str:
+        """The node tools that change what this fidelity writes, which every action working at it uses in place of a
+        hand edit of its model files (``PracticeGuidance.node_tools``); none when its practice has no node toolsets."""
+        practice = self.practice_guidance
+        tools = practice.node_tools.of_fidelity(self.name) if practice is not None else []
+        if not tools:
+            return ""
+        listed = "\n".join(f"- `{tool}`" for tool in tools)
+        return (
+            "#### Node tools\n\n"
+            "Change this fidelity's model only through these MCP tools, one node at a time: each edit changes the node in "
+            "the knowledge graph and only its own lines in its file. An Edit or Write of the model file is refused.\n\n"
+            f"{listed}"
         )
 
     def _format_guidance_part(self, format: Format) -> str:

@@ -10,8 +10,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 
 # Story: Open Board
 # Actor: Person
-with story("Open Board"):  # id:st-tq270i
-    with scenario("Open the board on a project"):  # id:sc-a1q97p
+with story("Open Board"):
+    with scenario("Open the board on a project"):
         # Evidence: observed: board-page.ts start() and board-header-view.tsx; tests/board-surface.spec.ts 'with the board drawn'. The header counts each ticket name once.
         with given("the [board](../../../../.context/kanban-model.md#board) of project cdd-board-surface-fixture shows 9 [tickets](../../../../.context/kanban-model.md#ticket--card)"):
             pass
@@ -27,7 +27,7 @@ with story("Open Board"):  # id:st-tq270i
             pass
         with and_("the session board reads the [board](../../../../.context/kanban-model.md#board) again every two seconds"):
             pass
-    with scenario("Find the board from a chat"):  # id:sc-p9u2x5
+    with scenario("Find the board from a chat"):
         # Evidence: inferred: the 'board' command handler in harness/chat-ui/pane/hooks/register.ts; no spec runs the mod.
         with given("a Claude Code chat has the cdd-board mod loaded"):
             pass

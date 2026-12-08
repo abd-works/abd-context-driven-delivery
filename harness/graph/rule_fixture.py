@@ -10,7 +10,7 @@ from harness.graph.graph import Graph
 from harness.graph.rule_context import RuleCheckContext
 
 
-class RuleFixture:  # id:cl-k4d0ya
+class RuleFixture:
     """Fixture files written to a folder of their own and read by one practice, the way a live load reads a working
     copy: its language model parses each file and every node loads its own facts. A practice that extends another,
     such as DDD reading Clean Engineering's classes, is read with that practice, as a live load reads them, and so is
@@ -45,7 +45,7 @@ class RuleFixture:  # id:cl-k4d0ya
         return SchemaRuleRun(rule, self.context).hits()
 
 
-class SchemaRuleRun:  # id:cl-uc6o9s
+class SchemaRuleRun:
     """One rule's findings over one practice's nodes, as the graph's own check records them when validate runs it
     (``InGraph.check``): the practice's schema says which node types carry the rule, a check runs only on the nodes
     whose rules say it runs there, and a node another practice's class covers skips that practice's checks. The check
@@ -72,7 +72,7 @@ class SchemaRuleRun:  # id:cl-uc6o9s
         return [violation.message for violation in getattr(entry, "violations", [])]
 
 
-class RulePair:  # id:cl-xcnwa3
+class RulePair:
     """A rule's failing fixture and its repaired fixture: the rule must flag the first and pass the second."""
 
     def __init__(self, rule, faulty: RuleFixture, repaired: RuleFixture) -> None:

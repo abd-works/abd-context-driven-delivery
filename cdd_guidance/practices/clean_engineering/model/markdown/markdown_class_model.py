@@ -48,7 +48,6 @@ from cdd_guidance.practices.clean_engineering.model.markdown.class_card import R
 from cdd_guidance.practices.clean_engineering.model.module_context_files import ModuleMeta, listed_terms
 from cdd_guidance.practices.source_code import split_top_level
 from harness.guidance.practice_formats import Written
-from harness.markdown.identity_mark import IdentityMark
 from harness.markdown.markdown import heading_anchor
 
 if TYPE_CHECKING:
@@ -75,7 +74,7 @@ def _heading_words(heading: str) -> str:
 
 
 @dataclass
-class ClassHeading:  # id:cl-pf2gto
+class ClassHeading:
     """A class heading as written: `Cart <<Aggregate Root>> : Basket, Auditable`, or a card's
     `**Cart** <<Entity>> — *Access Selfcare*`.
 
@@ -88,22 +87,19 @@ class ClassHeading:  # id:cl-pf2gto
     bases: List[str] = field(default_factory=list)
     note: str = ""
     bold: bool = True
-    identity: str = ""
-    """The identity the heading's mark names (``IdentityMark``); empty while it carries none."""
 
     @classmethod
     def read(cls, raw: str) -> "ClassHeading":
-        identity = IdentityMark(raw).identity
         text = _heading_words(raw)
         bold = re.match(r"^\*\*([^*]+)\*\*", text)
         if bold is None:
             name, _, bases = without_marks(text.replace("**", "")).partition(" : ")
-            return cls(name.strip(), marks_in(text), bold=False, identity=identity).with_bases(bases)
+            return cls(name.strip(), marks_in(text), bold=False).with_bases(bases)
         rest = without_marks(text[bold.end():])
         bases, note = (rest[1:], "") if rest.startswith(":") else ("", rest)
         if " — " in bases:
             bases, note = bases.split(" — ", 1)[0], "— " + bases.split(" — ", 1)[1]
-        return cls(bold.group(1).strip(), marks_in(text[bold.end():]), note=note.strip(), identity=identity).with_bases(bases)
+        return cls(bold.group(1).strip(), marks_in(text[bold.end():]), note=note.strip()).with_bases(bases)
 
     def with_bases(self, written: str) -> "ClassHeading":
         """Take the base classes written after ` : `, separated by top-level commas."""
@@ -111,12 +107,12 @@ class ClassHeading:  # id:cl-pf2gto
         return self
 
     def text(self) -> str:
-        return IdentityMark(f"{self.name}{self._tail()}").on(self.identity)
+        return f"{self.name}{self._tail()}"
 
     def card_text(self) -> str:
         note = f" {self.note}" if self.note else ""
         name = f"**{self.name}**" if self.bold else self.name
-        return IdentityMark(f"{name}{self._tail()}{note}").on(self.identity)
+        return f"{name}{self._tail()}{note}"
 
     def _tail(self) -> str:
         marks = "".join(f" <<{item}>>" for item in self.stereotypes)
@@ -124,7 +120,7 @@ class ClassHeading:  # id:cl-pf2gto
         return f"{marks}{bases}"
 
 
-class MarkdownOoadClass(OoadClass):  # id:cl-xz9o6r
+class MarkdownOoadClass(OoadClass):
 
     def __init__(self, name: str, sequential_order: int, intent: str = "") -> None:
         super().__init__(name, sequential_order, intent)
@@ -149,7 +145,7 @@ class MarkdownOoadClass(OoadClass):  # id:cl-xz9o6r
     def heading(self, known_names: List[str]) -> ClassHeading:
         """The class's heading: its stereotypes, then the bases its declaration names."""
         written = self._card_heading
-        return ClassHeading(self.name, list(self.stereotypes), self.declared_bases(known_names), written.note, written.bold, self.identity)
+        return ClassHeading(self.name, list(self.stereotypes), self.declared_bases(known_names), written.note, written.bold)
 
     def keep_card(self, card: str, heading: ClassHeading) -> None:
         """Remember the card this class was read from, so an unchanged class writes it back as is, and a changed one
@@ -184,7 +180,6 @@ class MarkdownOoadClass(OoadClass):  # id:cl-xz9o6r
     def read_card(cls, heading: ClassHeading, body: str, sequential_order: int) -> "MarkdownOoadClass":
         """The class a card shows: named and marked by its heading, filled from its body."""
         loaded = cls(name=heading.name, sequential_order=sequential_order)
-        loaded.identity = heading.identity
         loaded.stereotypes = list(heading.stereotypes)
         loaded.bases = list(heading.bases)
         loaded.read_body(body)
@@ -196,7 +191,7 @@ class MarkdownOoadClass(OoadClass):  # id:cl-xz9o6r
         ClassCard(body.splitlines()).read_into(self)
 
 
-class MarkdownModule(Module):  # id:cl-2kb1ai
+class MarkdownModule(Module):
     """A module as a markdown model document writes it: its heading, the prose and bullets that describe it, and its
     class cards. Read from a card document, it keeps its own lines and each card where it stood, so it writes itself
     back as it was read."""
@@ -289,7 +284,7 @@ class MarkdownModule(Module):  # id:cl-2kb1ai
     def _from_model(self) -> str:
         bullets = self._modules_fidelity_lines()
         opening = (self.language if bullets else self.description).strip()
-        lines: List[str] = [IdentityMark(f"# {self.name}").on(self.identity), ""]
+        lines: List[str] = [f"# {self.name}", ""]
         if opening:
             lines.extend([opening, ""])
         lines.extend(bullets)
@@ -339,15 +334,15 @@ class MarkdownModule(Module):  # id:cl-2kb1ai
 
     def _parts_to_write(self, module_level: int) -> list:
         """The heading, lines, and cards as the card document held them, under the module's current name; a heading
-        and the description for a module no card document held. The heading carries the module's identity, so a module
-        renamed or given one since the document was read is written with its own heading."""
-        heading = IdentityMark(f"{'#' * module_level} {self.name}\n").on(self.identity)
+        and the description for a module no card document held; a module renamed since the document was read is written
+        with its own heading."""
+        heading = f"{'#' * module_level} {self.name}\n"
         if self._card_parts is None:
             parts = [heading, "\n"]
             if self.description:
                 parts.extend([self.description.rstrip("\n") + "\n", "\n"])
             return parts
-        if self.name != self._card_name or IdentityMark(self._card_parts[0]).identity != self.identity:
+        if self.name != self._card_name:
             return [heading, *self._card_parts[1:]]
         return self._card_parts
 
@@ -410,7 +405,7 @@ class MarkdownModule(Module):  # id:cl-2kb1ai
             self.dependencies = meta.dependencies
 
 
-class CardDocument:  # id:cl-z4afwv
+class CardDocument:
     """A model document of class cards under modules and resource groups, each one level deeper (`#` title, `##`
     module, `###` group, `####` card), as it was read: its lines in place, with each module where it stood, so the
     model writes it back as it was. A card's heading names its class in bold, or plainly with its stereotypes as the
@@ -484,7 +479,6 @@ class CardDocument:  # id:cl-z4afwv
         """The module whose heading is the line at index, with the preamble under its heading."""
         heading = self._lines[index]
         module = MarkdownModule(name=_heading_words(_HEADING.match(heading).group(2)), sequential_order=len(self._model.modules) + 1)
-        module.identity = IdentityMark(heading).identity
         module.start_card(heading)
         self._model.modules.append(module)
         self._parts.append(module)
@@ -509,7 +503,7 @@ class CardDocument:  # id:cl-z4afwv
         return starts
 
 
-class MarkdownCleanEngineeringModel(CleanEngineeringModel):  # id:cl-7iavxf
+class MarkdownCleanEngineeringModel(CleanEngineeringModel):
     module_type = MarkdownModule
 
     def __init__(self, name: str = "", sequential_order: int = 1, graph: Optional["Graph"] = None) -> None:
@@ -528,7 +522,7 @@ class MarkdownCleanEngineeringModel(CleanEngineeringModel):  # id:cl-7iavxf
             self._cards.read(text, headings)
         else:
             self._read_modules(text)
-        return self.keeping_read_parts()
+        return self
 
     def _read_modules(self, text: str) -> None:
         """A plain model document: a module under each `#` heading. The heading names it on its own line: code holds
@@ -539,7 +533,6 @@ class MarkdownCleanEngineeringModel(CleanEngineeringModel):  # id:cl-7iavxf
             if heading is None:
                 continue
             module = MarkdownModule(name=_heading_words(heading.group(1)), sequential_order=len(self.modules) + 1)
-            module.identity = IdentityMark(heading.group(1)).identity
             module.read_body(block.strip()[heading.end():].lstrip("\n"))
             module.keep_text(block.rstrip("\n") + "\n")
             self.modules.append(module)
@@ -593,7 +586,6 @@ class MarkdownCleanEngineeringModel(CleanEngineeringModel):  # id:cl-7iavxf
 
 
     def _written(self) -> str:
-        self.mint_added_identities()
         if self._cards is not None:
             return self._cards.render()
         return "\n".join(module.render() for module in self.modules)

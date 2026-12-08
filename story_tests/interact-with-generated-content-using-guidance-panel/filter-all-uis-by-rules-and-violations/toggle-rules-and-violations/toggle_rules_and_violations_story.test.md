@@ -1,0 +1,95 @@
+---
+fidelity: [specification]
+artifact: [story-scenarios]
+format: md
+section: body
+---
+
+### Domain terms
+
+- ++Files app++ — the page beside the chat that lists the files a link names and shows the open ones in the source view (`harness/files_app/`).
+- ++file bar++ — the Files app's side bar: the listed files as a list or in their folders, or the session's graph in the graph view.
+- ++graph view++ — the file bar showing the practice trees of the session's graph, holding only the nodes of the files the file list would show.
+- ++guidance selection++ — the stages, practices and format groups the session has selected, which the Files app's buttons and the chat bar's dots and chips show (`Session.guidance_selection`).
+- ++node++ — a class, operation, story or other element the session's graph reads from a file, with the lines it covers.
+
+> In steps: ++example++ names a row of a table below; ${field} is a column of the scenario's Examples.
+
+> The example ++another project++ is the Files app opened on a project other than the CDD checkout, its server started for the CDD checkout, as [review_files_in_files_app_story.test.md](../../work-in-a-session/list-session-files/list_session_files_story.test.md#example-another-project) names it.
+
+> Evidence: every scenario here was requested on 2026-11-15 and is Built on the file-manager branch (the Stories root, folder and scroll scenarios on 2026-11-15, from "why is story graph empty", "module would show multiple files" and "we should scroll to line of member if it's below the fold"), held by `harness/files_app/app/files/files-graph.spec.ts` (the page), `story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/render-practice-graph-in-practice-explorer.story.shared.py` replayed by its `.story.domain.spec.py` and `.story.server.spec.py` (the session's answers), and `space/session/session_graph_spec.py` (the edges of the session's graph operations); none is walked in the browser yet.
+
+## Examples
+
+### checkout-flow files
+
+| file | practice | format | changed on the branch |
+| --- | --- | --- | --- |
+| ++story map++ .context/story-map.md | Stories | markdown | yes |
+| ++ticket code++ space/kanban/ticket.py | Clean Engineering | code | yes |
+| ++board code++ space/kanban/board.py | Clean Engineering | code | no |
+| ++information architecture++ harness/.context/information-architecture.drawio | UX | diagram | no |
+
+### checkout-flow nodes
+
+| node | type | file | lines |
+| --- | --- | --- | --- |
+| ++Ticket++ | class | ticket.py | 106 to 670 |
+| ++Ticket.activate++ | operation | ticket.py | 460 to 465 |
+| ++Ticket.close++ | operation | ticket.py | 538 to 555 |
+| ++Board++ | class | board.py | 104 to 397 |
+| ++Board.reread++ | operation | board.py | 286 to 289 |
+| ++Delete Ticket++ | story | story-map.md | 315 to 319 |
+| ++Clean Engineering++ | practice root | none | none |
+
+## Story: Toggle Rules And Violations
+
+### Evidence
+
+| Source | Note |
+|--------|------|
+| the person, 2026-11-20 | "Which callouts show follows the file view's filters: the practices chosen and the graph's connectors." |
+| the person, 2026-11-20, third wave | Which callouts a file shows is decided in Python by the same filter that narrows the knowledge graph, as `session.graph_trees` applies it with the node filter and the file list. The page sends its filter with the read of the file and draws what comes back. |
+| `harness/graph/graph.py` `Filter`, `space/session/files/file_view_filter.py` `FileViewFilter` | the graph's filter, narrowed by the files listed and the node filter, decides each callout |
+| walk of the Files app on a copy of round 3's combined project, 2026-11-20 (`round-3-fix-shots/pixel-wave3/`) | Observed: with DDD turned off the scenario's callouts into the domain model leave the rendered view and the source view, and come back with DDD on; with observes left out of the graph view's connectors the steps no longer carry the examples they observe, and carry them again once no connector is left out. |
+
+The file view's filters are the files the page lists for the stages, practices and formats chosen, and the graph view's node filter. The page sends both with each read of a file (`session.file` `paths` and `node_filter`), and the session answers only the callouts they show. The page's part, sending them and reading the open files again when one changes: `harness/files_app/app/files/file-callouts.spec.ts`, `files-page.spec.ts`; in a real browser: `switch-files-app-between-files-and-graph.story.ui_e2e_spec.py`.
+
+#### Scenario: A practice turned off leaves out the callouts into its files
+
+*Given* Delete Ticket's Given links the ticket to space/kanban/ticket.py and its Then links the board to the kanban's class model, both files of Clean Engineering
+*When* the Person views the scenarios file with Clean Engineering turned off, so the files listed are the story map and the scenarios
+*Then* the scenarios file carries no callout, in the rendered view and the source view alike
+*When* the Person turns Clean Engineering on again, so ticket.py and the class model are listed too
+*Then* line 7 carries its callout into ticket.py and line 9 its callout into the class model
+
+#### Scenario: A callout into a file no practice declares shows whatever is turned off
+
+A note belongs to no practice, so no practice turned off can hide it.
+
+*Given* a note, notes/reading.md, links to notes/plain.md, and no fidelity declares either
+*When* the Person views notes/reading.md with every practice turned off, so no file is listed
+*Then* line 1 carries its callout into notes/plain.md
+
+#### Scenario: A link to a heading not there, in a file left out, says nothing
+
+*Given* a markdown file of no practice links to a heading the kanban's class model does not have
+*When* the Person views it with Clean Engineering turned off
+*Then* the line carries no callout
+  *But* with the class model listed, the line's callout says the model has no heading no-such-heading
+
+#### Scenario: A link to a file not there says so whatever is turned off
+
+A file that is not there is in no list of files, so no filter hides the callout that says it is missing.
+
+*Given* a markdown file links to nowhere/gone.md, a file not there
+*When* the Person views it with every practice turned off, so no file is listed
+*Then* the line's callout says nowhere/gone.md is not there
+
+#### Scenario: A read that sends no filter holds every callout
+
+An agent, or a page that lists no session's files, reads a file without the file view's filters.
+
+*Given* the Files app shows checkout-flow's graph of Delete Ticket's Python shared story test
+*When* an agent reads the shared story test, sending no files listed and no node filter
+*Then* the When's line carries delete and the Then's line carries CHECKOUT_TICKET

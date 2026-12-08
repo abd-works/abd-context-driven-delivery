@@ -33,7 +33,7 @@ def _takes_operating_system_lock(handle: int) -> bool:
     return True
 
 
-class LockFileHeld(TimeoutError):  # id:cl-yghz48
+class LockFileHeld(TimeoutError):
     """Another holder kept a lock file for longer than a claim waits for it."""
 
     def __init__(self, path: Path, holder: int, waited_seconds: float) -> None:
@@ -47,7 +47,7 @@ class LockFileHeld(TimeoutError):  # id:cl-yghz48
         return f"{self.path} is held by process {self.holder}, and was not let go in {self.waited_seconds:g} seconds"
 
 
-class LockFile:  # id:cl-fuid54
+class LockFile:
     """A file locked by the operating system for the one holder that claimed it, such as the lock that lets one install
     write into an IDE folder at a time, the lock beside a JSON file several processes change, the lock that lets one
     command start a server while the others wait for it, or the claim on the record of test runs that lets one process

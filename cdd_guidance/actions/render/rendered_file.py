@@ -183,7 +183,7 @@ class RenderedFile:
         What only the file already there held is put back first (*KeptDocument*), and named in the answer as
         ``migrate``, each with the file, for whoever decides where it belongs, with each node the render wrote that joined
         no node of the file (``Rendered.unjoined``)."""
-        kept = KeptDocument(self.format, rendered.layout_kept, self.path).onto(self._before, str(rendered.content))
+        kept = KeptDocument(self.format, rendered.layout_kept, self.path, rewritten=rendered.rewritten).onto(self._before, str(rendered.content))
         board = Whiteboard.board_in(self._before, self.path) if self.format.name == WHITEBOARD else ""
         text = Whiteboard.titled_for(kept.text, self.path) if self.format.name == WHITEBOARD else kept.text
         text = Whiteboard.published_to(text, board) if self.format.name == WHITEBOARD else text

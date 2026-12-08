@@ -82,7 +82,7 @@ class ExplorerScreen:
         }
 
 
-class ExplorerTree:  # id:cl-88ufge
+class ExplorerTree:
     """The story explorer's tree of a map: each epic of the story map above the stories the screens show, in the order
     the screens first show it, then its sub-epics at any depth that hold a shown story, then the screens under each by
     the stories they show there, ranked by the first of those in story-map order; a screen whose stories sit on the

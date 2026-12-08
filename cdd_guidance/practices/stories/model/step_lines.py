@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import re
 from pathlib import Path, PurePosixPath
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Callable
 
 from harness.graph.edge import NAMED_ON_FACT, EdgeFacts
 
@@ -50,10 +50,10 @@ class StepLines:
 
     def named_on(self, step: "Node", reached: "Node") -> EdgeFacts:
         """The fact of the line of step's code that first names reached, what the step invokes or observes; for an
-        example a scenarios file links, the line that links its identity; the step's own first line when none does."""
+        example a scenarios file links, the line that links its path; the step's own first line when none does."""
         written = self._file(step)
-        if written.is_markdown and reached.type == EXAMPLE_TYPE and reached.identity:
-            line = written.line_linking(step.source.start_line, reached.identity)
+        if written.is_markdown and reached.type == EXAMPLE_TYPE:
+            line = written.line_linking(step.source.start_line, reached.path)
         else:
             line = written.line_naming(step.source.start_line, reached.name)
         return {NAMED_ON_FACT: [str(line)]}
@@ -84,12 +84,12 @@ class StepFile:
         own line when none does."""
         return self._first_line(step_line, re.compile(rf"\b{re.escape(name)}\b").search)
 
-    def line_linking(self, step_line: int, identity: str) -> int:
-        """The first line of the step starting at step_line that links the identity (``[the atlas](#ex-4k2p9x)``); the
-        step's own line when none does."""
-        return self._first_line(step_line, lambda line: f"(#{identity})" in line)
+    def line_linking(self, step_line: int, path: str) -> int:
+        """The first line of the step starting at step_line that links the example at path
+        (``[the atlas](#sell-books/stock-books/stock-book/grand-atlas)``); the step's own line when none does."""
+        return self._first_line(step_line, lambda line: f"(#{path})" in line)
 
-    def _first_line(self, step_line: int, holds) -> int:
+    def _first_line(self, step_line: int, holds: Callable[[str], object]) -> int:
         """The first line of the step starting at step_line, before the next step starts, that holds answers for; the
         step's own line when none does."""
         last = min(len(self._lines), self._next_step_after(step_line) - 1)

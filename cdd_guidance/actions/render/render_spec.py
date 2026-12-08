@@ -61,11 +61,11 @@ _STORY_MAP = """\
         (S) Customer --> Browse Product Catalog
 """
 _MARKDOWN_STORY_MAP = """\
-# (E) Manage Customer Orders <!-- id:ep-mngcso -->
+# (E) Manage Customer Orders
 
-## (E) Place New Order <!-- id:ep-plcnwo -->
+## (E) Place New Order
 
-### (S) Customer --> Browse Product Catalog <!-- id:st-brwprd -->
+### (S) Customer --> Browse Product Catalog
 """
 _OTHER_STORY_MAP = """# (E) Manage Customer Returns
 
@@ -203,7 +203,7 @@ MarkdownParseError: Not a valid Markdown story map: no recognised structure foun
 _STORY_TEST = '''\
 from story_test import given, scenario, story, then, when
 
-with story("Browse Product Catalog"):  # id:st-brwprd
+with story("Browse Product Catalog"):
     with scenario("Show the products in stock"):
         with given("the catalog holds a kettle in stock"):
             pass
@@ -316,7 +316,7 @@ with description("Render"):
         story_map.write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
         story_file = folder / "orders" / "browse_product_catalog_story.test.md"
         story_file.parent.mkdir(parents=True)
-        story_file.write_text("## Story: Browse Product Catalog <!-- id:st-brwprd -->\n", encoding="utf-8")
+        story_file.write_text("## Story: Browse Product Catalog\n", encoding="utf-8")
         results = Render().render(_STORIES, format="drawio", paths=[str(story_map)], source="markdown")
         expect((results[0].unlinked, 'link="' in (folder / "story-map.drawio").read_text(encoding="utf-8"))).to(equal((UNLINKED, False)))
 
@@ -805,7 +805,7 @@ with description("Render asked for a path, in a session") as self:
             self.own = _SessionProject()
             story_file = self.own.folder / "story_tests" / "manage-customer-orders" / "place-new-order" / "browse_product_catalog_story.test.md"
             story_file.parent.mkdir(parents=True)
-            story_file.write_text("## Story: Browse Product Catalog <!-- id:st-brwprd -->\n", encoding="utf-8")
+            story_file.write_text("## Story: Browse Product Catalog\n", encoding="utf-8")
             self.own.action.render("stories-story-map", format="drawio", paths=[".context/story-map.md"], source="markdown")
 
         with after.all:
@@ -827,7 +827,7 @@ with description("Render asked for a path, in a session") as self:
             story_file = folder / "story_tests" / "manage-customer-orders" / "place-new-order" / "browse_product_catalog_story.test.md"
             story_file.parent.mkdir(parents=True)
             (folder / "story-map.md").write_text(_MARKDOWN_STORY_MAP, encoding="utf-8")
-            story_file.write_text("## Story: Browse Product Catalog <!-- id:st-brwprd -->\n", encoding="utf-8")
+            story_file.write_text("## Story: Browse Product Catalog\n", encoding="utf-8")
             (self.unsaved.root / "shop").mkdir()
             (self.unsaved.root / "shop" / "cart.py").write_text(_PYTHON, encoding="utf-8")
             action = Render().for_call(ToolCall({}, self.unsaved.root))
@@ -1575,23 +1575,23 @@ _CANVAS_STORY_MAP = """\
 
 ## (E) Browse Books
 
-### (S) Customer --> Browse Book List <!-- id:st-bbl001 -->
+### (S) Customer --> Browse Book List
 
-### (S) Customer --> Find Book <!-- id:st-fbk001 -->
+### (S) Customer --> Find Book
 
-### (S) Customer --> Return Book <!-- id:st-rbk001 -->
+### (S) Customer --> Return Book
 """
 _CANVAS_STORY_FILE = "story_tests/sell-books/browse-books/browse-book-list/browse_book_list_story.test.md"
 _CANVAS_SCENARIOS = """\
-# Story: Browse Book List <!-- id:st-bbl001 -->
+# Story: Browse Book List
 
-#### Scenario: List every book <!-- id:sc-leb001 -->
+#### Scenario: List every book
 
 *Given* the ++shelf++ holds ++two books++ <!-- id:gi-shf001 -->
 *When* the **Customer** opens the book list <!-- id:wh-b00k51 -->
 *Then* every book is listed <!-- id:th-ebl001 -->
 
-#### Scenario Outline: Order a number of copies <!-- id:sc-onc001 -->
+#### Scenario Outline: Order a number of copies
 
 *Given* the **Customer** has an empty basket <!-- id:gi-emb001 -->
 *When* the **Customer** orders <copies> copies <!-- id:wh-ord001 -->
@@ -1601,16 +1601,16 @@ _CANVAS_SCENARIOS = """\
 
 | example | copies |
 | --- | --- |
-| one copy | 1 | <!-- id:ex-one001 -->
-| three copies | 3 | <!-- id:ex-thr001 -->
+| one copy | 1 |
+| three copies | 3 |
 """
 # The scenarios of Find Book, held in the scenarios file of its sub-epic, Browse Books, which is named for no story.
 _CANVAS_SUB_EPIC_FILE = "story_tests/sell-books/browse-books/browse_books_story.test.md"
 _CANVAS_SUB_EPIC_SCENARIOS = """# Sub-epic: Browse Books
 
-## Story: Find Book <!-- id:st-fbk001 -->
+## Story: Find Book
 
-#### Scenario: Find a book by its title <!-- id:sc-fbt001 -->
+#### Scenario: Find a book by its title
 
 *Given* the ++shelf++ holds ++two books++
 *When* the **Customer** searches for a title
@@ -1819,7 +1819,7 @@ with description("A comment on a published design canvas quoting a step reworded
         published = self.project.root / "ux/design-canvas/version-1/project" / GRAPH_SCRIPT
         published.write_text(self.action.graph.reads.read_whole(lambda graph: CanvasGraph(graph).script()), encoding="utf-8")
         scenarios.write_text(scenarios.read_text(encoding="utf-8").replace(
-            "# Story: Browse Book List <!-- id:st-bbl001 -->\n", "# Story: Browse Book List <!-- id:st-bbl001 -->\n\nThe books a customer can browse.\n").replace(
+            "# Story: Browse Book List\n", "# Story: Browse Book List\n\nThe books a customer can browse.\n").replace(
             "*When* the **Customer** opens the book list", "*When* the **Customer** browses the shelf"), encoding="utf-8")
         self.text = self.answer("When the Customer opens the book list id:sell-books/browse-books/browse-book-list/list-every-book/step-2")
         self.refusal = _refusal_of(lambda: self.answer("When the Customer burns the books id:sell-books/browse-books/browse-book-list/list-every-book/step-9"))

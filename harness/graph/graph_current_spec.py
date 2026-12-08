@@ -182,10 +182,10 @@ with description("a graph made current before it is read"):
 
         with before.each:
             (self.folder / ".context").mkdir()
-            _write(self.folder, ".context/story-map.md", "# Sell Items <!-- id:ep-sell01 -->\n\n## Sell Item <!-- id:st-sell01 -->\n")
+            _write(self.folder, ".context/story-map.md", "# Sell Items\n\n## Sell Item\n")
             self.graph, self.build = _read_whole(self.folder, _CODE_AND_STORIES)
             _write(self.folder, "src/item_3.py", "class Item3:\n    def sell(self) -> None:\n        return None\n")
-            _write(self.folder, ".context/story-map.md", "# Sell Items <!-- id:ep-sell01 -->\n\n## Sell Items <!-- id:st-sell01 -->\n")
+            _write(self.folder, ".context/story-map.md", "# Sell Items\n\n## Sell Items\n")
 
         with context("that a view of the stories practice makes current"):
 

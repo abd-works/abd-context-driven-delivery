@@ -261,7 +261,7 @@ class PlaceLabels:
         return PurePosixPath(node.source.file.replace("\\", "/"))
 
 
-class PracticeInventory:  # id:cl-nt67i5
+class PracticeInventory:
     """One loaded practice as the explorer's inventory shows it, read from the graph that holds it: how many nodes of
     each type it holds, how many edges, its node types, edge kinds, and rules. Its explorer tree comes from
     ``graph.explorer_trees``, as the explorer's filter leaves it: a whole repository's tree runs to hundreds of

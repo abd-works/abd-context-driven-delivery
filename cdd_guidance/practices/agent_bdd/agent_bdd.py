@@ -7,7 +7,7 @@ from harness.agent_tools.agent_tools import agent_instructions, agent_toolset, i
 
 
 @agent_toolset
-class AgentBdd(Bdd):  # id:cl-92rfl1
+class AgentBdd(Bdd):
     """# Instructions"""
 
     # How the catalog shows this practice, under its own name rather than BDD's.

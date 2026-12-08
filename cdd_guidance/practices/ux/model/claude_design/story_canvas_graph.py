@@ -6,9 +6,10 @@ the graph was read from."""
 
 from __future__ import annotations
 
+import re
 from functools import cached_property
 from pathlib import Path
-from typing import TYPE_CHECKING, List, Optional
+from typing import TYPE_CHECKING, List, Optional, Set
 
 from cdd_guidance.practices.stories.model.graph_story_links import GraphStoryLinks
 from cdd_guidance.practices.stories.model.graph_story_parts import GraphStoryParts
@@ -26,21 +27,32 @@ SHOWN_ON = "shownOn"
 """The edge a story, scenario or step records to each screen or control it is shown on."""
 _SCREEN = "Screen"
 _ACTORS = "actors"
+# An epic or increment the UX map's scope links: a markdown link whose target is ``#`` and its path (``Node.path``).
+_SCOPE_LINK = re.compile(r"\[[^\]]+\]\(#(?P<path>[^)\s#]+)\)")
 
 
 class StoryMapNotOnGraph(LookupError):
     """The knowledge graph holds no Stories practice, or no epic of one, to draw the story canvas from."""
 
 
-class StoryCanvasGraph:  # id:cl-vhirbj
+class ScopeLinkReachesNothing(LookupError):
+    """The UX map's scope links a path that names no epic and no increment on the knowledge graph, so the canvas cannot
+    tell which part of the story map to draw."""
+
+
+class StoryCanvasGraph:
     """The Stories nodes of graph as a design canvas draws them. ``drawn_on(canvas)`` gives the canvas, a story map of
     the canvas's own format, the graph's epics, sub-epics, stories, backgrounds, scenarios, steps and outline rows, each
     from its node's name and saved facts (the scenarios, backgrounds, steps and rows made by *GraphStoryParts*, in the
     canvas's classes), and keeps which node each drawn part came from, so the canvas asks this object, never the part,
-    which screens show it and which classes its steps name."""
+    which screens show it and which classes its steps name. With a *scope*, the UX map's ``scope``, that links epics
+    and increments by their paths (``[Epic](#epic-path)``, ``[Increment](#increments/increment-name)``), the canvas
+    draws only the stories under those epics and the stories those increments deliver, each under its own epics, so the
+    stories the UX map is about, and their thumbnails, are what the canvas opens on."""
 
-    def __init__(self, graph: Graph) -> None:
+    def __init__(self, graph: Graph, scope: str = "") -> None:
         self.graph = graph
+        self.scope = scope
         self.tree = StoryTree.of_graph(graph)
         # The parts drawn, each with its node; made again in the canvas's own classes when a canvas is drawn on.
         self._parts = GraphStoryParts(self.tree)
@@ -49,7 +61,7 @@ class StoryCanvasGraph:  # id:cl-vhirbj
 
     def drawn_on(self, canvas: StoryMap) -> StoryMap:
         """canvas, holding the graph's story map; stops with *StoryMapNotOnGraph* when the graph holds no epic."""
-        epics = self._top_epics()
+        epics = [epic for epic in self._top_epics() if self._draws(epic)]
         if not epics:
             raise StoryMapNotOnGraph("The knowledge graph holds no story map to draw the story canvas from: it reads no Stories "
                                      "practice, or the practice's root holds no story map and no story test.")
@@ -111,15 +123,50 @@ class StoryCanvasGraph:  # id:cl-vhirbj
         epics = self.tree.stories.in_graph.nodes("Epic")
         return [epic for epic in epics if not self._under_an_epic(epic)]
 
+    @property
+    def scope_links(self) -> List[str]:
+        """The paths the scope links, each epic or increment the canvas draws."""
+        return [link.group("path") for link in _SCOPE_LINK.finditer(self.scope)]
+
+    @cached_property
+    def _scoped_stories(self) -> Optional[Set[str]]:
+        """The node ids of the stories the scope reaches; none when the scope links nothing, for the whole map."""
+        if not self.scope_links or self.tree is None:
+            return None
+        return {story for path in self.scope_links for story in self._stories_linked_at(path)}
+
+    def _stories_linked_at(self, path: str) -> List[str]:
+        """The node ids of the stories under the epic at path, or in the increment at path; stops with
+        *ScopeLinkReachesNothing* when path names neither."""
+        node = self.tree.stories.in_graph.node_at_path(path)
+        if node is not None and self.tree.is_epic(node):
+            return [story.node_id for story in self._stories_within(node)]
+        if node is not None and node.type == "Increment":
+            return [edge.child.node_id for edge in self.graph.edges.from_parent("stories", node)]
+        raise ScopeLinkReachesNothing(
+            f"The UX map's scope links #{path}, which names no epic and no increment of the story map; link the "
+            f"increment or each epic the canvas draws by its path: [Epic](#epic-path) or [Increment](#increments/increment-name).")
+
+    def _stories_within(self, epic: Node) -> List[Node]:
+        return self.tree.stories_under(epic) + [story for sub in self.tree.sub_epics(epic) for story in self._stories_within(sub)]
+
+    def _draws(self, epic: Node) -> bool:
+        """Whether the canvas draws epic: every epic when the scope links nothing, else one holding a story it reaches."""
+        kept = self._scoped_stories
+        return kept is None or any(story.node_id in kept for story in self._stories_within(epic))
+
     def _under_an_epic(self, node: Node) -> bool:
         above = self.graph.edges.direct_parent(node)
         return above is not None and self.tree.is_epic(above)
 
     def _epic(self, epic_class: type, node: Node, order: int):
         epic = self._parts.made(epic_class(node.name, order), node)
-        for place, sub in enumerate(self.tree.sub_epics(node), start=1):
+        subs = [sub for sub in self.tree.sub_epics(node) if self._draws(sub)]
+        for place, sub in enumerate(subs, start=1):
             epic.epics.append(self._epic(epic_class, sub, place))
-        for place, story in enumerate(self.tree.stories_under(node), start=1):
+        kept = self._scoped_stories
+        stories = [story for story in self.tree.stories_under(node) if kept is None or story.node_id in kept]
+        for place, story in enumerate(stories, start=1):
             epic.stories.append(self._story(epic_class.story_class, story, place))
         return epic
 

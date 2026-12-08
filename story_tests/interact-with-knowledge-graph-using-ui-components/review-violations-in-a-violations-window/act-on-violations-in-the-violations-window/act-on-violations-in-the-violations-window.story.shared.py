@@ -108,7 +108,7 @@ def fills_to(world, chat: str) -> list[str]:
     return [message["text"] for message in reversed(newest_first) if message["kind"] == "fill"]
 
 
-@shared_stories.scenario("Accept Report Violation", "Accept a violation as it is")  # id:st-y9g849 id:sc-3ap8iu
+@shared_stories.scenario("Accept Report Violation", "Accept a violation as it is")
 def _(s):
     @s.given("checkout-flow's story_map report lists verb-noun-format at .context/story-map.md line 6, on the story node-1, saying Name the story with a verb")
     def _(world):
@@ -136,7 +136,7 @@ def _(s):
         expect((progress["actions"]["validate"], progress["state"], progress["has_violations"], progress["violation_count"])).to(equal(("done", "done", False, 0)))
 
 
-@shared_stories.scenario("Accept Report Violation", "Leave an accepted violation out of the next validation")  # id:st-y9g849 id:sc-rgojor
+@shared_stories.scenario("Accept Report Violation", "Leave an accepted violation out of the next validation")
 def _(s):
     @s.given("the session checkout-flow has an entity root with a private-method-naming violation")
     def _(world):
@@ -176,7 +176,7 @@ def _(s):
         expect("graph-rule private-method-naming" in last).to(equal(False))
 
 
-@shared_stories.scenario("Accept Report Violation", "Show an accepted violation again once its finding changes")  # id:st-y9g849 id:sc-ism4aq
+@shared_stories.scenario("Accept Report Violation", "Show an accepted violation again once its finding changes")
 def _(s):
     @s.given("the Person accepted verb-noun-format on node-1 saying Name the story with a verb")
     def _(world):
@@ -196,7 +196,7 @@ def _(s):
         expect_held_on_violations(world.data_of(world.Ticket.load(CHECKOUT_FLOW.name)), STORY_MAP)
 
 
-@shared_stories.scenario("Accept Report Violation", "Accept a judged finding on a line of a file")  # id:st-y9g849 id:sc-11an95
+@shared_stories.scenario("Accept Report Violation", "Accept a judged finding on a line of a file")
 def _(s):
     @s.given("checkout-flow's story_map report's judgment fails do-not-invent-requirements at story-map.md line 7, which reads - Confirm Order")
     def _(world):
@@ -219,7 +219,7 @@ def _(s):
         expect((report["rules"], report["accepted_count"])).to(equal(([], 1)))
 
 
-@shared_stories.scenario("Accept Report Violation", "Take an acceptance back")  # id:st-y9g849 id:sc-1puaea
+@shared_stories.scenario("Accept Report Violation", "Take an acceptance back")
 def _(s):
     @s.given("the Person accepted verb-noun-format on node-1 saying Name the story with a verb")
     def _(world):
@@ -245,7 +245,7 @@ def _(s):
         expect(accepted_in(world.project)).to(equal([]))
 
 
-@shared_stories.scenario("Accept Report Violation", "Refuse accepted violations that are not readable JSON")  # id:st-y9g849 id:sc-pr7n0j
+@shared_stories.scenario("Accept Report Violation", "Refuse accepted violations that are not readable JSON")
 def _(s):
     @s.given("checkout-flow's story map has violations")
     def _(world):
@@ -271,7 +271,7 @@ def _(s):
 # --- Comment On Report Violation ------------------------------------------------------------------------------------
 
 # Interaction: the words a person comments on the story map's violation, then changes it to.
-@shared_stories.scenario("Comment On Report Violation", "Comment on a violation and send it to the chat")  # id:st-8bx29q id:sc-1rrxuf
+@shared_stories.scenario("Comment On Report Violation", "Comment on a violation and send it to the chat")
 def _(s):
     @s.given("checkout-flow's story_map report lists verb-noun-format at .context/story-map.md line 6, on the story node-1, saying Name the story with a verb")
     def _(world):
@@ -302,7 +302,7 @@ def _(s):
         expect([comment["state"] for comment in comments_on(world, world.subject["anchor"])]).to(equal(["sent"]))
 
 
-@shared_stories.scenario("Comment On Report Violation", "Keep a comment on a violation without sending it")  # id:st-8bx29q id:sc-w32u5n
+@shared_stories.scenario("Comment On Report Violation", "Keep a comment on a violation without sending it")
 def _(s):
     @s.given("checkout-flow's story_map report lists verb-noun-format at .context/story-map.md line 6")
     def _(world):
@@ -322,7 +322,7 @@ def _(s):
         expect(fills_to(world, CHECKOUT_CHAT)).to(equal([]))
 
 
-@shared_stories.scenario("Comment On Report Violation", "Comment again on the same violation")  # id:st-8bx29q id:sc-mzp2ta
+@shared_stories.scenario("Comment On Report Violation", "Comment again on the same violation")
 def _(s):
     @s.given("the Person commented Rename it to Place Order on verb-noun-format at .context/story-map.md line 6, not sent")
     def _(world):

@@ -37,7 +37,7 @@ class ToolInputUnreadable(ValueError):
         self.text = text
 
 
-class HookPayload(Mapping[str, Any]):  # id:cl-0qcov3
+class HookPayload(Mapping[str, Any]):
     """The fields an IDE sends on stdin for one firing of a hook, such as the tool that just ran and its input, and the
     checkout of the hook server that received them. Its handlers read them through the named properties; it reads as a
     mapping of those fields too."""
@@ -205,7 +205,7 @@ class HookSession(CallSession, Protocol):
 
 
 @dataclass(frozen=True)
-class HookMessages:  # id:cl-cficg7
+class HookMessages:
     """What a hook says back, each part none when it says nothing there: a line for the person, a note for the agent,
     a prompt Cursor sends next, context added to the agent's model, and a toast the person sees beside the chat."""
 
@@ -221,7 +221,7 @@ class HookMessages:  # id:cl-cficg7
         return cls(*(str(raw[field.name]) if raw.get(field.name) else None for field in dataclass_fields(cls)))
 
 
-class HookResult:  # id:cl-7i4os3
+class HookResult:
     """Fields Cursor reads back from the hook process: the permission, whether the agent goes on, and the messages the
     hooks say back (``messages``), which hold the toast the person sees beside the chat. The toast is not sent to
     Cursor: the hook server hands it to the notifier that shows toasts."""
@@ -295,7 +295,7 @@ class HookResult:  # id:cl-7i4os3
         return payload
 
 
-class HookHandler:  # id:cl-yx31t9
+class HookHandler:
     """One hook tool that may run for an event. It reads the tool's name, toolset, callable, and description from the
     ``AgentTool`` it holds."""
 
@@ -368,7 +368,7 @@ class HookHandler:  # id:cl-yx31t9
         return result.with_description(self.tool.docstring)
 
 
-class HandlerCatalog:  # id:cl-yifehf
+class HandlerCatalog:
     """The toolsets whose hook operations may run, and the handlers of each event they serve, made once when the
     toolsets load. Each toolset is named by its reference, as ``hook-handlers.json`` lists it, or handed in made, as a
     spec's fake is; one that cannot be loaded is kept in ``failures`` and the rest still serve. A toolset whose hooks
@@ -438,7 +438,7 @@ class HandlerCatalog:  # id:cl-yifehf
 
 
 
-class HookToasts:  # id:cl-cmyezj
+class HookToasts:
     """How the process shows the toast a hook gives in its result: the one notifier, which registers itself when it is
     loaded (``HOOK_TOASTS.show_with(show)``, tools/prompt_notify), so a hook names its toast in its result and never the
     notifier. The process keeps one (``HOOK_TOASTS``); with no notifier registered, no toast is shown."""
@@ -461,7 +461,7 @@ class HookToasts:  # id:cl-cmyezj
 HOOK_TOASTS = HookToasts()
 
 
-class HookServer:  # id:cl-rn9w7y
+class HookServer:
     """The hooks of one checkout, loaded once: it runs the enabled handlers for each event and merges their answers.
     The checkout's hook daemon holds one and hands it every event its hook commands receive."""
 

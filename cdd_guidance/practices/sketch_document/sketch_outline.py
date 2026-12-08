@@ -26,7 +26,7 @@ class _Section:
         self.depth = depth
 
 
-class SketchOutline:  # id:cl-62xs2c
+class SketchOutline:
     """A sketch whose hierarchy is carried by markdown headings above fenced detail.
 
     Each heading becomes one nesting level of `nesting_indent` spaces, so a practice

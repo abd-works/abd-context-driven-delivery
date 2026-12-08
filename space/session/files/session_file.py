@@ -465,8 +465,10 @@ class SessionFile:
     def _key(self, violation: Violation) -> tuple:
         """What tells one broken rule from another: the node it was found on, never its lines, when it names one, so a
         read made before the file's lines moved, such as the session's last validate, finds the same violation on the
-        same node; else its lines."""
-        return (violation.rule, violation.node_id, violation.message) if violation.node_id else (violation.rule, violation.line, violation.end_line, violation.message)
+        same node; else its lines. The node is named without this file's name, since the file's own read names it from
+        the project's root and the last validate from the session's folder, which differ when the session works in a
+        folder of the project."""
+        return (violation.rule, violation.node_id.replace(violation.location, ""), violation.message) if violation.node_id else (violation.rule, violation.line, violation.end_line, violation.message)
 
     def _in_this_file(self, graph: SavedGraph | None, folder: Path | None = None) -> list:
         return [node for practice in graph.practices.values() for node in practice.nodes if self._is_this_file(node.file, folder)] if graph else []

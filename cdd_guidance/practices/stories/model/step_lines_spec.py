@@ -35,9 +35,9 @@ TYPESCRIPT_STORY = "\n".join(["when('the Person deletes it', () => {", "  // del
 # A scenarios file: its When on line 1, whose realization calls Ticket.delete on line 3.
 MARKDOWN_STEPS = "\n".join(["*When* the Person deletes it", "", "    Ticket.delete(board)", "", "*Then* no ticket is left"])
 
-# A scenarios file: its Given on line 1 links the example Grand Atlas by its identity under other words, and its
+# A scenarios file: its Given on line 1 links the example Grand Atlas by its path under other words, and its
 # realization's comment on line 3 writes the example's name.
-MARKDOWN_LINKED_STEP = "\n".join(["*Given* the Shop sells [the atlas](#ex-grndat)", "", "    // Grand Atlas has no stock"])
+MARKDOWN_LINKED_STEP = "\n".join(["*Given* the Shop sells [the atlas](#sell-books/stock-books/stock-book/grand-atlas)", "", "    // Grand Atlas has no stock"])
 
 
 with description("the lines a story test's steps are written on") as self:
@@ -68,5 +68,5 @@ with description("the lines a story test's steps are written on") as self:
         with it("should find what the step's realization calls on the line that calls it"):
             expect(StepFile(MARKDOWN_STEPS, ".md", [1, 5]).line_naming(1, "delete")).to(equal(3))
 
-        with it("should find the example the step links on the line that links its identity, not on a line writing its name"):
-            expect(StepFile(MARKDOWN_LINKED_STEP, ".md", [1]).line_linking(1, "ex-grndat")).to(equal(1))
+        with it("should find the example the step links on the line that links its path, not on a line writing its name"):
+            expect(StepFile(MARKDOWN_LINKED_STEP, ".md", [1]).line_linking(1, "sell-books/stock-books/stock-book/grand-atlas")).to(equal(1))

@@ -14,7 +14,7 @@ from harness.graph.model_node import ModelNode
 from cdd_guidance.practices.clean_engineering.model.translation import TranslationError
 
 
-class OoadNode(ModelNode):  # id:cl-jyn5hs
+class OoadNode(ModelNode):
     _semantic_type_name: str = "OoadNode"
     _belongs = {
         ("OoadClass", "Module"),

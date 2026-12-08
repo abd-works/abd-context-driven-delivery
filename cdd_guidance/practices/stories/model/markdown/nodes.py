@@ -355,7 +355,7 @@ class MarkdownParseError(Exception):
     """Raised when a document is not a valid Markdown story map."""
 
 
-class MarkdownStoryMap(StoryMap):  # id:cl-svu2gx
+class MarkdownStoryMap(StoryMap):
     """Markdown story-map I/O. render writes a story map as story-map.md text; parse reads that text into a new map,
     each node naming the line it was read on when the text came from a file."""
 

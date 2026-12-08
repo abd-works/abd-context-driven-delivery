@@ -9,32 +9,32 @@ PYTHON_STORY_TEST = "story_tests/check-out/pay/pay_story.test.py"
 TYPESCRIPT_STORY_TEST = "story_tests/check-out/pay/pay.story.shared.ts"
 
 MAP = ".context/story-map.md"
-MAP_TEXT = "# Story Map\n\n# (E) Check Out <!-- id:ep-chkout -->\n## (E) Pay <!-- id:ep-17ouyn -->\n### (S) Shopper --> Pay For Order <!-- id:st-hhbbzs -->\n### (S) Shopper --> Cancel Order <!-- id:st-amzqhi -->\n"
+MAP_TEXT = "# Story Map\n\n# (E) Check Out\n## (E) Pay\n### (S) Shopper --> Pay For Order\n### (S) Shopper --> Cancel Order\n"
 # A story map written as headings and bullets lists each story's scenarios under it.
 MAP_LISTING_SCENARIOS = "# Check Out\n\n## Pay\n\n- Pay For Order\n  - Pay by card\n- Cancel Order\n  - Cancel an open order\n"
 
-PAY_SCENARIO = "#### Scenario: Pay by card <!-- id:sc-paycd1 -->\n\n*Given* a cart\n*When* the Shopper pays by card\n*Then* the order is paid\n"
-CANCEL_SCENARIO = "#### Scenario: Cancel an open order <!-- id:sc-cncl01 -->\n\n*Given* an open order\n*When* the Shopper cancels it\n*Then* the order is cancelled\n"
+PAY_SCENARIO = "#### Scenario: Pay by card\n\n*Given* a cart\n*When* the Shopper pays by card\n*Then* the order is paid\n"
+CANCEL_SCENARIO = "#### Scenario: Cancel an open order\n\n*Given* an open order\n*When* the Shopper cancels it\n*Then* the order is cancelled\n"
 
 PAY_FILE = "story_tests/check-out/pay/pay-for-order/pay_for_order_story.test.md"
 CANCEL_FILE = "story_tests/check-out/pay/cancel-order/cancel_order_story.test.md"
 ONE_STORY_PER_FILE = {
     MAP: MAP_TEXT,
-    PAY_FILE: f"# Story: Pay For Order <!-- id:st-hhbbzs -->\n\n{PAY_SCENARIO}",
-    CANCEL_FILE: f"# Story: Cancel Order <!-- id:st-amzqhi -->\n\n{CANCEL_SCENARIO}",
+    PAY_FILE: f"# Story: Pay For Order\n\n{PAY_SCENARIO}",
+    CANCEL_FILE: f"# Story: Cancel Order\n\n{CANCEL_SCENARIO}",
 }
 
 SUB_EPIC_FILE = "story_tests/check-out/pay/pay_story.test.md"
 SUB_EPIC_FILE_HOLDING_BOTH = {
     MAP: MAP_TEXT,
-    SUB_EPIC_FILE: f"# Sub-epic: Pay <!-- id:ep-17ouyn -->\n\n## Story: Pay For Order <!-- id:st-hhbbzs -->\n\n{PAY_SCENARIO}\n## Story: Cancel Order <!-- id:st-amzqhi -->\n\n{CANCEL_SCENARIO}",
+    SUB_EPIC_FILE: f"# Sub-epic: Pay\n\n## Story: Pay For Order\n\n{PAY_SCENARIO}\n## Story: Cancel Order\n\n{CANCEL_SCENARIO}",
 }
 
 PYTHON_PAY = '''\
 from story_test import given, scenario, story, then, when
 
-with story("Pay For Order"):  # id:st-hhbbzs
-    with scenario("Pay by card"):  # id:sc-paycd1
+with story("Pay For Order"):
+    with scenario("Pay by card"):
         with given("a cart"):
             cart = Cart()
         with when("the Shopper pays by card"):
@@ -43,7 +43,7 @@ with story("Pay For Order"):  # id:st-hhbbzs
             assert cart.paid
 '''
 PYTHON_VOUCHER = '''
-    with scenario("Pay with a voucher"):  # id:sc-t5ifjm
+    with scenario("Pay with a voucher"):
         with given("a cart"):
             cart = Cart()
         with when("the Shopper pays with a voucher"):
@@ -52,8 +52,8 @@ PYTHON_VOUCHER = '''
             assert cart.paid
 '''
 PYTHON_CANCEL = '''
-with story("Cancel Order"):  # id:st-amzqhi
-    with scenario("Cancel an open order"):  # id:sc-cncl01
+with story("Cancel Order"):
+    with scenario("Cancel an open order"):
         with given("an open order"):
             order = Order()
         with when("the Shopper cancels it"):
@@ -65,23 +65,23 @@ with story("Cancel Order"):  # id:st-amzqhi
 TYPESCRIPT_PAY = """\
 import { scenario, shareStory } from 'test-utils/story-test/story-test';
 
-shareStory('Pay For Order', () => {  // id:st-hhbbzs
-  scenario('Pay by card', ({ given, when, then }) => {  // id:sc-paycd1
+shareStory('Pay For Order', () => {
+  scenario('Pay by card', ({ given, when, then }) => {
     given('a cart', () => { cart = new Cart(); });
     when('the Shopper pays by card', () => { cart.payByCard(); });
     then('the order is paid', () => { expect(cart.paid).toBe(true); });
   });
 """
 TYPESCRIPT_VOUCHER = """
-  scenario('Pay with a voucher', ({ given, when, then }) => {  // id:sc-t5ifjm
+  scenario('Pay with a voucher', ({ given, when, then }) => {
     given('a cart', () => { cart = new Cart(); });
     when('the Shopper pays with a voucher', () => { cart.payWithVoucher(); });
     then('the order is paid', () => { expect(cart.paid).toBe(true); });
   });
 """
 TYPESCRIPT_CANCEL = """
-shareStory('Cancel Order', () => {  // id:st-amzqhi
-  scenario('Cancel an open order', ({ given, when, then }) => {  // id:sc-cncl01
+shareStory('Cancel Order', () => {
+  scenario('Cancel an open order', ({ given, when, then }) => {
     given('an open order', () => { order = new Order(); });
     when('the Shopper cancels it', () => { order.cancel(); });
     then('the order is cancelled', () => { expect(order.cancelled).toBe(true); });
@@ -108,8 +108,8 @@ SUB_EPIC_FILE_BESIDE_TYPESCRIPT = {**SUB_EPIC_FILE_HOLDING_BOTH, TYPESCRIPT_STOR
 # the steps no longer pair by what they say, nor by order, as the two write a different count of lines.
 PYTHON_PAY_IN_OTHER_WORDS = '''from story_test import and_, given, scenario, story, then, when
 
-with story("Pay For Order"):  # id:st-hhbbzs
-    with scenario("Pay by card"):  # id:sc-paycd1
+with story("Pay For Order"):
+    with scenario("Pay by card"):
         with given("a full cart"):
             cart = Cart()
         with when("the Shopper pays by card"):

@@ -255,6 +255,12 @@ class ServingProcess:
         self.home.state_file.write({"url": self.address.url, "port": self.address.port, "pid": os.getpid(), "source": str(source)})
         self.log.write_line(f"the cdd server, pid {os.getpid()}, answers on port {self.address.port}, serving {source}")
 
+    @property
+    def belongs_to_a_run(self) -> bool:
+        """Whether ``CDD_SERVER_OWNER`` names a process this server belongs to, such as a spec run, which starts it on a
+        throwaway cdd home for throwaway projects; a lane's own server names none."""
+        return RunningProcess(int(os.environ.get(SERVER_OWNER_ENV) or 0)).pid > 0
+
     def end_with_owner(self) -> None:
         """When ``CDD_SERVER_OWNER`` names the process this server belongs to, end this server once that process has
         ended, withdrawing its address first; a server that names no owner runs until it is stopped."""

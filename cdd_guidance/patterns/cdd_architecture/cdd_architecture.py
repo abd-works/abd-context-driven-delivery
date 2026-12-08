@@ -16,7 +16,7 @@ from cdd_guidance.patterns.cdd_architecture.graph_overlay import CddArchitecture
 
 
 @agent_toolset
-class CddArchitecture(Pattern):  # id:cl-zk29xn
+class CddArchitecture(Pattern):
     """The CDD architecture: a practice's class, document, node schema, formats, and graph reading; one way to load,
     save, and render a model; and the MCP tools and language adapters through which views and other languages reach it."""
 

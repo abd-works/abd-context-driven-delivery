@@ -31,7 +31,7 @@ if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.story_map import Scenario, Step, Story
 
 
-class ReshapedStoryFile:  # id:cl-5x3ogq
+class ReshapedStoryFile:
     """One story file's text edited into the shape a render brings: the lines to add, each before the line of the
     file it is written above, and the members kept and added, named as story, scenario and step
     (``Pack Order.Pack a paid order.the Shop Clerk packs the Order``)."""
