@@ -371,9 +371,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):  # id:cl-fmwk92
                 "s": [self._story_entry(story) for story in epic.stories]}
 
     def _story_entry(self, story: ClaudeDesignStory) -> dict:
-        # A Background with no steps holds only the examples its scenarios share, so it has no row to play.
-        played = [background for background in story.backgrounds if background.steps]
-        scenarios = [self._scenario_entry(story, scenario) for scenario in [*played, *story.scenarios]]
+        scenarios = [self._scenario_entry(story, scenario) for scenario in [*story.backgrounds, *story.scenarios]]
         return {"n": story.name, "a": self.story_graph.path_of(story), "f": self.sources.get(story.name, ""), "c": scenarios}
 
     def _scenario_entry(self, story: ClaudeDesignStory, scenario: "Scenario | Background") -> dict:

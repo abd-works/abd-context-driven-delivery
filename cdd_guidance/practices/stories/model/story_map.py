@@ -373,7 +373,7 @@ class Example(StoryNode):  # id:cl-s6hap2
 
     def record(self, recording: StoryRecording, holder: "Node", lines: "Source", kind: str = "examples") -> None:
         """Add this example to the graph under holder, at holder's lines, by a direct edge of kind: under the scenario
-        whose own Examples table holds its row (``examples``), or under the Background that ``scopes`` it, as the
+        or story whose own Examples table holds its row (``examples``), or under the Background that ``scopes`` it, as the
         Stories schema places an example, so its path is holder's path and its own name. An example two scenarios of
         one file share is one node. A row of an outline's own Examples table is that outline's alone, so two outlines of
         one file that each name a row `example-1` keep a node each, with its own cells."""
@@ -1297,7 +1297,14 @@ class Story(CodeHeld):  # id:cl-ul6mzu
         if not own:
             # The shared Background is read from the scenarios file, which may not be the story map the story is in.
             for background in self._shared_backgrounds():
-                background.record(recording, file_of(self.scenarios[0]) or file, node)
+                scenarios_file = file_of(self.scenarios[0]) or file
+                if background.steps:
+                    background.record(recording, scenarios_file, node)
+                else:
+                    # The story's own Examples table, under no Background anybody wrote: its examples hang under the story.
+                    lines = recording.background_span(background, scenarios_file)
+                    for example in background.examples.values():
+                        example.record(recording, node, lines)
         for scenario in self.scenarios:
             scenario.record(recording, self, node)
 

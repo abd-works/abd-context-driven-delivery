@@ -64,6 +64,7 @@ story:
   notes?: string
   front_matter?: string
   background?: [background]
+  examples?: [example]
   scenarios: [scenario]
   invokes?: [operation | property]
   shownOn?: [screen]
@@ -179,7 +180,6 @@ then:
 background:
   fidelity: scenarios
   is: given
-  named_by: name
   given: [given]
   belongsTo: [story | scenario]
   scopes?: [example]
