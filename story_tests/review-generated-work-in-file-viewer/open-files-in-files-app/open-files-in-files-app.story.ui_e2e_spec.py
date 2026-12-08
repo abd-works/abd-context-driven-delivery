@@ -124,7 +124,7 @@ with description("Open Files In Files App, with files that changed on disk since
         with it("And the next file the Person views opens as before"):
             self.page.locator(f'button.file-entry[title="{BOARD_CODE}"]').click()
             self.page.locator(".view-lines .view-line").first.wait_for(timeout=SHOWN_MILLISECONDS)
-            expect(self.page.locator(".files-problem").count()).to(equal(0))
+            expect(self.page.locator(".files-problem").all_inner_texts()).to(equal([]))
 
     with context("Story: List Files The Link Names, Scenario: Say so when the project folder the link names is not there"):
         with before.all:

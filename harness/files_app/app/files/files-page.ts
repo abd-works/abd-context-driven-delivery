@@ -486,11 +486,12 @@ export class FilesPage {
 
   // A file just opened shows its source first, which needs no graph, while its folds and rules are read from the
   // session's graph, which a session with no saved graph reads first (ryder-06). A source that does not read shows
-  // nothing here: the read of the whole file that follows fails the same way and says why.
+  // nothing here: the read of the whole file that follows fails the same way and says why. A source that shows has
+  // opened, so what the page said of the file opened before it, such as one too long to show, is said no longer.
   private async showSource(path: string): Promise<void> {
     try {
       const source = await this.callouts.source(path)
-      if (this.state.openPath === path && source) this.store.change(() => ({ file: source, isReadingFolds: true }))
+      if (this.state.openPath === path && source) this.store.change(() => ({ file: source, problem: '', isReadingFolds: true }))
     } catch {
       return
     }

@@ -1072,6 +1072,36 @@ describe('View File In Source View', () => {
       expect((await viewed('Unknown tool: session.file')).page.state.file).toBeNull()
     })
   })
+
+  // big.py is longer than the viewer shows, so session.file refuses it; order.py's source shows at once, while its folds
+  // are still being read from the session's graph.
+  describe('with a file that did not open, and the next file the Person views showing its source', () => {
+    class RefusingBigFileServer extends FakeFilesServer {
+      override async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
+        if (!path.endsWith('/file')) return super.post<Result>(path, body)
+        if (body.path === 'src/big.py') throw new Error('FileTooLongToShowError: src/big.py has 30,001 lines and the viewer shows at most 30,000')
+        if (body.folds) return new Promise<Result | null>(() => undefined)
+        return ORDER_PY as Result
+      }
+    }
+
+    async function nextViewed() {
+      const page = new FilesPage(new RefusingBigFileServer(), new FilesLink(STAGE_LINK))
+      await started(page)
+      await page.open('src/big.py')
+      void page.open('src/order.py')
+      await new Promise(resolve => setTimeout(resolve, 0))
+      return page
+    }
+
+    it("should show order.py's source", async () => {
+      expect((await nextViewed()).state.file?.path).toBe('src/order.py')
+    })
+
+    it('should no longer say big.py did not open', async () => {
+      expect((await nextViewed()).state.problem).toBe('')
+    })
+  })
 })
 
 // The board opens a violation's file here, at the violation's line (proposal 24: the board's own file panel is gone).

@@ -1,9 +1,9 @@
 """List Every File In Session Folders, for the selection, in a real browser, on the Files app served for real
 (files_app_browser.FilesStack).
 
-Scenarios: filter_files_in_files_app_story.test.md, Story: List Every File In Session Folders, Scenario: Leave out the
-files of a practice turned off. Found live on pml-web's main session (2026-12-02): with Stories and DDD on and UX, Clean
-Engineering and BDD off, All files still listed .claude, agents, src, tests and root files such as package.json."""
+Scenarios: list_files_in_file_explorer_story.test.md, Story: List Every File In Session Folders, Scenario: List the
+files of a practice turned off. The person's definition (2026-12-05): All files is every file under the session's roots,
+with no other filter; practice, fidelity and format filters apply from Session files onwards, never to All files."""
 
 import sys
 from pathlib import Path
@@ -33,13 +33,13 @@ with description("Story: List Every File In Session Folders") as self:
     with after.all:
         self.stack.close()
 
-    with context("Scenario: Leave out the files of a practice turned off"):
+    with context("Scenario: List the files of a practice turned off"):
         with before.all:
             self.page = self.stack.open("checkout-flow", FIDELITIES)
             expect(self.page.get_by_role("button", name="All files", exact=True).get_attribute("aria-pressed")).to(equal("true"))
             folders_opened_to(self.page, STEP_STORY)
             self.page.locator(f'.file-entry[title^="{STEP_STORY}"]').wait_for(timeout=SHOWN_MILLISECONDS)
-            folders_opened_to(self.page, CANVAS, seconds=2)
+            folders_opened_to(self.page, CANVAS)
 
         with after.all:
             self.page.close()
@@ -47,8 +47,8 @@ with description("Story: List Every File In Session Folders") as self:
         with it("Then All files lists the story test, a file of Stories, a practice selected"):
             expect(is_listed(self.page, STEP_STORY)).to(equal(True))
 
-        with it("And it leaves out the design canvas, a file of UX, a practice turned off"):
-            expect(is_listed(self.page, CANVAS)).to(equal(False))
+        with it("And it lists the design canvas, a file of UX, a practice turned off"):
+            expect(is_listed(self.page, CANVAS)).to(equal(True))
 
-        with it("And it leaves out README.md, a file no fidelity declares, while a practice is selected"):
-            expect(is_listed(self.page, UNDECLARED)).to(equal(False))
+        with it("And it lists README.md, a file no fidelity declares, while a practice is selected"):
+            expect(is_listed(self.page, UNDECLARED)).to(equal(True))
