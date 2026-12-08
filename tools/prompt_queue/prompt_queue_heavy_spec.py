@@ -137,6 +137,22 @@ with description("a chat's prompt queue through the cdd server") as self:
         with it("should leave the goal no step from it"):
             expect(self.split["prompts"][0]["steps"]).to(equal([]))
 
+    with context("that the person edits in place on a done card whose steps are all done"):
+        with before.all:
+            self.edit_chat = SpecChat(self.server, self.project)
+            self.goal = self.edit_chat.answer("queue.new_item", chat="", text="Write the scenarios")["id"]
+            self.edit_chat.answer("item.set_steps", chat="", item=self.goal, steps=[{"text": "Read the epic", "state": "done"}, {"text": "Write them", "state": "done"}])
+            self.edit_chat.answer("item.done", chat="", item=self.goal)
+            self.edit_chat.answer("item-step.edit", chat="", item=self.goal, step=2, text="Write them all")
+            self.edit_chat.answer("item.add_step", chat="", item=self.goal, text="Render the map")
+            self.edited = self.edit_chat.answer("queue.show", chat="")["prompts"][0]
+
+        with it("should change the step's text and add the new task last, every done step still done"):
+            expect(self.edited["steps"]).to(equal([{"text": "Read the epic", "state": "done"}, {"text": "Write them all", "state": "done"}, {"text": "Render the map", "state": "pending"}]))
+
+        with it("should open the card again, since it has work again"):
+            expect(self.edited.get("is_done", False)).to(equal(False))
+
     with context("that an agent gives a step a state a step does not have"):
         with before.all:
             self.steps_chat = SpecChat(self.server, self.project)
