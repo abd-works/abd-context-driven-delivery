@@ -577,6 +577,8 @@ class SavedGraphFile:
         self._report_progress = report_progress
         # Written whole and swapped in, so a chat reading it never meets half a graph another chat's worker is saving.
         self._file = JsonFile(self.path, compact=True)
+        # The practices the file held when this object last read or wrote it, with the file's time and size then.
+        self._practices_kept: tuple[tuple[int, int], frozenset[str]] | None = None
 
     def read(self) -> SavedGraph:
         """The saved graph; ``SavedGraphUnusable``, naming the reason, when no graph is saved, the file cannot be read,
@@ -587,22 +589,53 @@ class SavedGraphFile:
             raise SavedGraphUnusable(self.path, GraphRebuilt("no graph is saved yet"))
         self._report_progress("Reading the saved graph")
         try:
-            return SavedGraph.from_document(self._file.read(), str(self.path))
+            saved = SavedGraph.from_document(self._file.read(), str(self.path))
         except JsonFileUnreadable as unreadable:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph {self.path} cannot be read: {unreadable.cause}")) from unreadable
         except SavedGraphOutdated as outdated:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph is in shape {outdated.version}, not {SAVED_SHAPE_VERSION}")) from outdated
         except GraphManifestUnreadable as unreadable:
             raise SavedGraphUnusable(self.path, GraphRebuilt(f"the saved graph's manifest cannot be read: {unreadable}")) from unreadable
+        self._keep_practices(saved)
+        return saved
 
     def save(self, saved: SavedGraph) -> Path:
         """Write saved over what the file holds: the practices it keeps that saved does not hold stay in the file. A file
-        that cannot be used keeps nothing worth keeping, since a load would not read it, so saved replaces it."""
+        that cannot be used keeps nothing worth keeping, since a load would not read it, so saved replaces it. The file
+        is read for them only when saved may not hold every practice it keeps: a graph saved after each edit holds them
+        all, and reading the whole file to keep none of it held every other call on the graph for seconds."""
+        merged = saved if self._holds_every_practice_kept(saved) else saved.merged_over(self._older())
+        written = self._file.write(merged.document)
+        self._keep_practices(merged)
+        return written
+
+    def _older(self) -> SavedGraph | None:
+        """What the file holds; none when it cannot be used."""
         try:
-            older: SavedGraph | None = self.read()
+            return self.read()
         except SavedGraphUnusable:
-            older = None
-        return self._file.write(saved.merged_over(older).document)
+            return None
+
+    def _holds_every_practice_kept(self, saved: SavedGraph) -> bool:
+        """Whether saved holds every practice the file held when this object last read or wrote it, and the file is as
+        it left it then."""
+        if self._practices_kept is None:
+            return False
+        stamp, practices = self._practices_kept
+        return self._stamp() == stamp and practices <= saved.practices.keys()
+
+    def _keep_practices(self, saved: SavedGraph) -> None:
+        """Keep the practices saved holds as the file's, with the file's time and size now."""
+        stamp = self._stamp()
+        self._practices_kept = None if stamp is None else (stamp, frozenset(saved.practices))
+
+    def _stamp(self) -> tuple[int, int] | None:
+        """The file's modification time and size; none when it is not there."""
+        try:
+            status = self.path.stat()
+        except FileNotFoundError:
+            return None
+        return status.st_mtime_ns, status.st_size
 
     def holding(self, practice_roots: dict[str, Path], overlays: list[str]) -> SavedGraph:
         """The saved graph, when it holds these practices, each on the same root, and these overlays;

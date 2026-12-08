@@ -6,6 +6,8 @@ import tempfile
 from pathlib import Path
 
 from expects import be_none, contain, equal, expect, raise_error
+from unittest.mock import patch
+
 from mamba import after, before, context, description, it
 
 from harness.graph.graph import Graph, NodeTree
@@ -150,6 +152,28 @@ with description("a saved graph"):
             newer = GraphManifest.made(self.root, GraphKey(SAVED_SHAPE_VERSION, {"clean_engineering": self.root.as_posix()}, ["lern_domain_driven"]), [])
             self.file.save(SavedGraph.from_graph(self.graph).with_manifest(newer))
             expect(self.file.read().manifest.graph_key.overlays).to(equal(["lern_domain_driven"]))
+
+    with context("saved again by the same file, holding every practice it saved before"):
+        with before.all:
+            self.file = SavedGraphFile(self.root / "again", lambda message: None)
+            self.file.save(SavedGraph.from_graph(self.graph))
+            with patch.object(SavedGraphFile, "read", autospec=True, side_effect=SavedGraphFile.read) as self.read:
+                self.file.save(SavedGraph.from_graph(self.graph))
+
+        with it("should not read the file it writes over"):
+            expect(self.read.call_count).to(equal(0))
+
+    with context("saved again after another save added a practice to its file"):
+        with before.all:
+            self.file = SavedGraphFile(self.root / "shared", lambda message: None)
+            saved = SavedGraph.from_graph(self.graph)
+            self.file.save(saved)
+            other = SavedGraphFile(self.root / "shared", lambda message: None)
+            other.save(SavedGraph(saved.overlays, {**saved.practices, "other_practice": saved.practices["clean_engineering"]}))
+            self.file.save(SavedGraph.from_graph(self.graph))
+
+        with it("should keep the practice the other save added"):
+            expect(sorted(self.file.read().practices)).to(equal(["clean_engineering", "other_practice"]))
 
     with context("saved with no manifest"):
         with it("should read back with none"):
