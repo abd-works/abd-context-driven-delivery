@@ -36,18 +36,18 @@ _UX_CONTEXT = (
 
 def mockup() -> UxMap:
     """Book Details, whose region Add To Cart holds Quantity, which serves a story, and Back to list; and Checkout:
-    each with the identity ux.json writes it with, by which another map of the same screens finds it."""
+    each at its path, by which another map of the same screens finds it."""
     ux_map = UxMap.create("Bookshop")
-    details = made(Screen, "Book Details", 0, identity="sc-bk0001")
+    details = made(Screen, "Book Details", 0)
     details.attach_domain_term("Book")
-    details.append_region(made(Region, "Book Summary", 0, area="panel", identity="re-bk0002"))
-    add = made(Region, "Add To Cart", 1, area="body", identity="re-bk0003")
-    quantity = made(Control, "Quantity", 0, control_type="number", identity="co-bk0004")
+    details.append_region(made(Region, "Book Summary", 0, area="panel"))
+    add = made(Region, "Add To Cart", 1, area="body")
+    quantity = made(Control, "Quantity", 0, control_type="number")
     quantity.show_story(_STORY_LINK)
     add.append_control(quantity)
-    add.append_control(made(Control, "Back to list", 1, control_type="button", identity="co-bk0005"))
+    add.append_control(made(Control, "Back to list", 1, control_type="button"))
     details.append_region(add)
-    checkout = made(Screen, "Checkout", 1, identity="sc-bk0006")
+    checkout = made(Screen, "Checkout", 1)
     ux_map.append_screen(details)
     ux_map.append_screen(checkout)
     ux_map.transitions.append(made(Transition, "Check out", 0, from_screen=details, to_screen=checkout, trigger="Check out", nav_type="action"))
@@ -214,32 +214,16 @@ with description("a UX map that takes what only another map of the same screens 
         self.drawn.keep_what_only(mockup())
         expect((len(self.details.regions[0].controls), len(self.drawn.transitions))).to(equal(before_again))
 
-    with context("whose screen and control the other map names otherwise, carrying the same identities"):
+    with context("whose screen the other map names otherwise, a screen at another path"):
         with before.all:
             self.renamed = mockup()
-            page = self.renamed.find_screen("Book Details")
-            page.name, page.identity = "Book Page", "sc-b00k01"
-            back = page.regions[1].controls[1]
-            back.name, back.identity = "Return", "ct-r3turn"
+            self.renamed.find_screen("Book Details").name = "Book Page"
             held = mockup()
-            details = held.find_screen("Book Details")
-            details.identity = "sc-b00k01"
-            details.show_story(_PERSONS_LINK)
-            details.regions[1].controls[1].identity = "ct-r3turn"
-            details.regions[1].controls[1].show_story(_PERSONS_LINK)
+            held.find_screen("Book Details").show_story(_PERSONS_LINK)
             self.renamed.keep_what_only(held)
-            self.page = self.renamed.find_screen("Book Page")
 
-        with it("should hold the screen once, under the name this map gives it"):
-            expect([screen.name for screen in self.renamed.screens]).to(equal(["Book Page", "Checkout"]))
+        with it("should hold the renamed screen and the screen at the old path only the other map holds"):
+            expect([screen.name for screen in self.renamed.screens]).to(equal(["Book Page", "Checkout", "Book Details"]))
 
-        with it("should serve the story the other map's screen of the same identity serves"):
-            expect(self.page.story_keys).to(equal([_PERSONS_LINK]))
-
-        with it("should hold the control once, serving the story the other map's control of the same identity serves"):
-            expect([(control.name, control.story_keys) for control in self.page.regions[1].controls]).to(
-                equal([("Quantity", [_STORY_LINK]), ("Return", [_PERSONS_LINK])])
-            )
-
-        with it("should hold the transition once"):
-            expect([(t.trigger, t.from_screen is self.page) for t in self.renamed.transitions]).to(equal([("Check out", True)]))
+        with it("should serve nothing the other map's screen at the old path serves"):
+            expect(self.renamed.find_screen("Book Page").story_keys).to(equal([]))

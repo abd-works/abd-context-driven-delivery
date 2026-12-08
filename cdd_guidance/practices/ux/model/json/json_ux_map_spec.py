@@ -1,12 +1,12 @@
 """BDD spec for JsonUxMap - the whole map round-trips through JSON, a straight port of the model: each node's record
 names its type and carries the model's own field names, the map's context is one record, and a link to a screen names
-the screen by its identity alone: a link that names a screen only by its name reaches no screen."""
+the screen by its path alone, so a screen renamed in the file is a screen at another path, which no old link reaches."""
 
 import json
 import sys
 from pathlib import Path
 
-from expects import be, equal, expect, raise_error
+from expects import be, contain, equal, expect, raise_error
 from mamba import before, context, description, it
 
 _REPO = Path(__file__).resolve().parents[5]
@@ -45,25 +45,26 @@ with description("a UX map written as JSON"):
             expect([self.data["context"]["notes"], self.data["context"]["invariants"]]).to(equal([
                 ["Keep chrome shared across tabs --> always"], ["Tab states are separate screens"]]))
 
-        with it("should name a screen a transition joins by the identity the screen is given as the map is first written"):
-            cart = next(screen for screen in self.data["screens"] if screen["name"] == "Cart")
-            expect(self.data["transitions"][0]["to_screen"]).to(equal({"identity": cart["identity"]}))
+        with it("should write no identity on any record"):
+            expect(self.rendered).not_to(contain('"identity"'))
 
-    with context("whose screens carry identities"):
+        with it("should name a screen a transition joins by its path"):
+            expect(self.data["transitions"][0]["to_screen"]).to(equal({"path": "cart"}))
+
+        with it("should name a navigation component's destination by its path"):
+            expect(self.data["nav_components"][0]["destinations"][1]).to(equal({"path": "cart"}))
+
+        with it("should name the screen a tab shares the chrome of by its path"):
+            saved = next(screen for screen in self.data["screens"] if screen["name"] == "Cart - Saved")
+            expect(saved["chrome_of"]).to(equal({"path": "cart"}))
+
+    with context("whose screen is renamed in the file"):
         with before.each:
-            self.source.find_screen("Cart").identity = "sc-cart"
-            self.data = json.loads(JsonUxMap.create().render(self.source))
-
-        with it("should name a screen a transition joins by its identity"):
-            expect(self.data["transitions"][0]["to_screen"]).to(equal({"identity": "sc-cart"}))
-
-        with it("should name a navigation component's destination by its identity"):
-            expect(self.data["nav_components"][0]["destinations"][1]).to(equal({"identity": "sc-cart"}))
-
-        with it("should link the screen a renamed screen's transition names by its identity"):
+            self.data = json.loads(self.rendered)
             self.data["screens"][1]["name"] = "Basket"
-            parsed = JsonUxMap.create().parse(json.dumps(self.data))
-            expect(parsed.transitions[0].to_screen).to(be(parsed.find_screen("Basket")))
+
+        with it("should refuse the link to the path the screen no longer has"):
+            expect(lambda: JsonUxMap.create().parse(json.dumps(self.data))).to(raise_error(ScreenNotOnMap))
 
     with context("that is read back"):
         with before.each:
@@ -113,10 +114,10 @@ with description("a UX map written as JSON"):
             expect(self.written["step_states"]).to(equal([
                 {"step": _OPENS_LIST, "state": {"page": "list", "sheetOpen": True}}]))
 
-    with context("that names a screen the map does not have"):
+    with context("that names a path no screen of the map is at"):
         with before.each:
             data = json.loads(self.rendered)
-            data["transitions"][0]["to_screen"] = {"name": "Checkout"}
+            data["transitions"][0]["to_screen"] = {"path": "checkout"}
             self.broken = json.dumps(data)
 
         with it("should refuse it as a screen not on the map"):

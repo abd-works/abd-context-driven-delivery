@@ -68,13 +68,6 @@ class SpecFixture:
         return ux_map
 
 
-    def marked(self, ux_map: DrawioUxMap) -> DrawioUxMap:
-        """ux_map with each part carrying the identity ux.json writes it with, the same for each part of the same place
-        in maps built alike, so a drawing of one finds the other's parts by identity."""
-        for index, part in enumerate(ux_map.written_parts):
-            part.identity = f"{part.semantic_type()[:2].lower()}-mk{index:04d}"
-        return ux_map
-
     def mockup_serving_stories(self) -> DrawioUxMap:
         """The mockup, whose Book Details serves a linked story, a scenario and a step, and whose Quantity and Add to
         cart controls serve a step and a scenario of their own."""
@@ -109,8 +102,8 @@ class SpecFixture:
 
     def bookshop_shared(self) -> DrawioUxMap:
         """The mockup with the Bookshop's content types, Book and Order, and its Main Nav and Checkout Steps nav
-        components, each reaching screens of the map by the identities they carry."""
-        ux_map = self.marked(self.mockup())
+        components, each reaching screens of the map at their paths."""
+        ux_map = self.mockup()
         details, checkout = ux_map.screens
         ux_map.content_types.append(made(ContentType, "Book", 0, hierarchy="Book List > Book", key_actions=["Add to cart", "Save for later"]))
         ux_map.content_types.append(made(ContentType, "Order", 1, hierarchy="Orders > Order", key_actions=[]))
@@ -290,11 +283,11 @@ with description("a UX map drawn as a draw.io information architecture"):
 
     with context("of a mockup, drawn again over a drawing that shows what the mockup does not"):
         with before.all:
-            held = fixture.marked(fixture.mockup_serving_stories())
+            held = fixture.mockup_serving_stories()
             held.find_screen("Book Details").regions[0].append_control(made(Control, "Cover", 0, control_type="image"))
             held.append_screen(Screen("Wish List", 2))
             previous = DrawioUxMap.create().render(held)
-            self.parsed = DrawioUxMap.create().parse(DrawioUxMap.create().render(fixture.marked(fixture.mockup()), Written(previous)))
+            self.parsed = DrawioUxMap.create().parse(DrawioUxMap.create().render(fixture.mockup(), Written(previous)))
             self.details = self.parsed.find_screen("Book Details")
 
         with it("should keep the screen only the drawing showed"):

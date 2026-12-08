@@ -13,6 +13,7 @@ if str(_REPO) not in sys.path:
 from expects import contain, equal, expect  # noqa: E402
 from mamba import before, context, description, it  # noqa: E402
 
+from harness.annotations.name import Name  # noqa: E402
 from harness.graph.graph import Graph  # noqa: E402
 
 import cdd_guidance.practices  # noqa: E402, F401
@@ -56,7 +57,6 @@ _UX_MAP = {
     "context": {"notes": ["A Customer reaches the Cart from every screen."], "invariants": []},
     "screens": [
         {
-            "identity": "sc-bl0001",
             "name": "Book List",
             "layout": "list",
             "story_keys": [_STORY_LINK],
@@ -73,7 +73,7 @@ _UX_MAP = {
                             "story_keys": [_STORY_LINK],
                             "scenario_keys": [_SCENARIO_LINK, _LINK_TO_NO_FILE, _LINK_TO_NO_HEADING],
                             "step_keys": [_STEP_LINK],
-                            "interactions": [{"name": "open", "trigger": "click", "effect": "shows the book", "destination": {"identity": "sc-bd0003"}}],
+                            "interactions": [{"name": "open", "trigger": "click", "effect": "shows the book", "destination": {"path": "book-details"}}],
                         },
                         {
                             "name": "Titles",
@@ -91,12 +91,12 @@ _UX_MAP = {
                 }
             ],
         },
-        {"identity": "sc-ho0002", "name": "Home", "layout": "stack", "story_keys": [_VIEW_BOOK, _WISH_FOR_BOOK], "domain_terms": ["Book"], "regions": []},
-        {"identity": "sc-bd0003", "name": "Book Details", "layout": "stack", "story_keys": [_LINK_FROM_PROJECT], "scenario_keys": [_SCENARIO_FROM_PROJECT], "regions": []},
+        {"name": "Home", "layout": "stack", "story_keys": [_VIEW_BOOK, _WISH_FOR_BOOK], "domain_terms": ["Book"], "regions": []},
+        {"name": "Book Details", "layout": "stack", "story_keys": [_LINK_FROM_PROJECT], "scenario_keys": [_SCENARIO_FROM_PROJECT], "regions": []},
     ],
-    "transitions": [{"name": "Open book", "from_screen": {"identity": "sc-bl0001"}, "to_screen": {"identity": "sc-bd0003"}, "trigger": "Open book", "nav_type": "action"}],
+    "transitions": [{"name": "Open book", "from_screen": {"path": "book-list"}, "to_screen": {"path": "book-details"}, "trigger": "Open book", "nav_type": "action"}],
     "content_types": [{"name": "Book Card", "hierarchy": "Book List > Book"}],
-    "nav_components": [{"name": "Main Nav", "ux_type": "top nav", "destinations": [{"identity": "sc-bl0001"}]}],
+    "nav_components": [{"name": "Main Nav", "ux_type": "top nav", "destinations": [{"path": "book-list"}]}],
 }
 
 _IA_DRAWING = (
@@ -173,9 +173,9 @@ _NOT_MAPS = {
     "broken/mockup.html": "<html><!-- ux-map-json: {not json --></html>",
     "broken/ux-map.json": "{not json",
     "broken/ux.json": json.dumps({"name": "Lost", "screens": [], "nav_components": [{"name": "Top", "destinations": [{"name": "Nowhere"}]}]}),
-    "keyed/ux.json": json.dumps({"name": "Keyed", "screens": [{"identity": "sc-ke0001", "name": "Shelf", "story_keys": ["Browse Book List"]}]}),
+    "keyed/ux.json": json.dumps({"name": "Keyed", "screens": [{"name": "Shelf", "story_keys": ["Browse Book List"]}]}),
     "headless/ux.json": json.dumps({"name": "Headless", "screens": [
-        {"identity": "sc-he0001", "name": "Shelf", "scenario_keys": [f"[Browse Book List › List every book](../{_STORY_FILE})"]}]}),
+        {"name": "Shelf", "scenario_keys": [f"[Browse Book List › List every book](../{_STORY_FILE})"]}]}),
 }
 
 
@@ -337,7 +337,7 @@ with description("a UX map read into the graph") as self:
         with it("should join no screen to a domain term written without a link, though a class has its name"):
             expect(self.shop.linked("domainTerms", self.shop.node("Screen", "Home"))).to(equal([]))
 
-        with it("should join a Story Demo control to the story step each of its steps names by its place or identity, never a step whose words its label says"):
+        with it("should join a Story Demo control to the story step each of its steps names by its place, never a step whose words its label says"):
             steps = self.shop.graph.edges.from_parent("storySteps", self.shop.node("StoryDemoControl", "Titles"))
             expect([(edge.child.type, edge.child.get_fact("text")) for edge in steps]).to(
                 equal([("When", "the Customer opens the book list")])
@@ -439,11 +439,11 @@ with description("a UX map read into the graph") as self:
             sliced = UxGraphSlice(nested.graph).of_file(_SLICED_FILE)
             shop = Bookshop(("ux", "stories"), {_SLICED_FILE: json.dumps(sliced, indent=2) + "\n"})
             self.followed = json.loads(JsonUxMap.create().render(UxGraphSlice(shop.graph).ux_map_of(_SLICED_FILE)))
-            # A link names a screen by the identity the map's screens are given as it is written.
-            self.named = {screen["identity"]: screen["name"] for screen in self.followed["screens"]}
+            # A link names a screen by its path, the kebab case of its name.
+            self.named = {Name(screen["name"]).kebab: screen["name"] for screen in self.followed["screens"]}
 
         with it("should hold each transition between the screens the map names"):
-            expect([(t["name"], self.named[t["from_screen"]["identity"]], self.named[t["to_screen"]["identity"]])
+            expect([(t["name"], self.named[t["from_screen"]["path"]], self.named[t["to_screen"]["path"]])
                     for t in self.followed["transitions"]]).to(
                 equal([("Open book", "Book List", "Book Details")]))
 
@@ -456,7 +456,7 @@ with description("a UX map read into the graph") as self:
 
         with it("should hold each screen's regions, controls and interactions"):
             control = self.followed["screens"][0]["regions"][0]["controls"][0]
-            expect((control["name"], self.named[control["interactions"][0]["destination"]["identity"]])).to(equal(("Open book", "Book Details")))
+            expect((control["name"], self.named[control["interactions"][0]["destination"]["path"]])).to(equal(("Open book", "Book Details")))
 
     with context("from a project of which only the map's file is read again"):
         with before.all:

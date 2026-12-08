@@ -27,14 +27,11 @@ _PERSONS_LINK = "[View Book](#shop/view-book)"
 
 
 def bookshop() -> UxMap:
-    """Book Details, whose region Add To Cart holds Quantity, each with the identity ux.json writes it with."""
+    """Book Details, whose region Add To Cart holds Quantity, each at its path."""
     ux_map = UxMap.create("Bookshop")
     details = Screen("Book Details", 0)
-    details.identity = "sc-bk0001"
     region = Region("Add To Cart", 0)
-    region.identity = "re-bk0002"
     quantity = Control("Quantity", 0)
-    quantity.identity = "co-bk0003"
     region.append_control(quantity)
     details.append_region(region)
     ux_map.append_screen(details)
@@ -217,11 +214,6 @@ def _renamed_and_back(formats, drawn_in: str, json_text: str, renamed) -> UxMap:
     return JsonUxMap.create().parse(formats.render(RenderRequest(Format("json"), drawn, Format(drawn_in))).content)
 
 
-def _quantity_facts_of(ux_map: UxMap, screen: str, control: str) -> tuple:
-    found = ux_map.find_screen(screen).regions[0].controls[0]
-    return found.name, found.states, found.bound_field
-
-
 def _drawio_renamed(drawn: str) -> str:
     """The drawing with Cart renamed Basket and its Quantity control relabelled Amount, as a person does in draw.io."""
     return drawn.replace('value="Cart"', 'value="Basket"').replace('value="Quantity"', 'value="Amount"')
@@ -232,9 +224,8 @@ def _whiteboard_renamed(drawn: str) -> str:
     return re.sub(r'("text":\s*)"Cart"', r'\1"Basket"', drawn).replace("**Quantity**", "**Amount**")
 
 
-# Exploratory testing, wren-08: a screen renamed in a drawing or on a board lost its view, state, prototype and image,
-# because the map's nodes carried no identity for the drawing to keep. ux.json gives each node one when it is first
-# written, so a rename anywhere is matched by identity, never by name.
+# A rename is a move: a screen renamed in a drawing or on a board is a screen at another path, a new screen, which takes
+# none of the facts ux.json holds for the screen at its old path; nothing matches a UX node by its words.
 with description("UX's formats rendering back over its ux.json a screen and a control renamed in a drawing") as self:
     with before.all:
         formats = Ux(fidelity="mockup").formats
@@ -245,77 +236,36 @@ with description("UX's formats rendering back over its ux.json a screen and a co
         }
 
     with context("drawn in drawio"):
-        with it("should keep the renamed screen's view, state, prototype, image and description, by its identity"):
-            expect(_screen_facts_of(self.back["drawio"], "Basket")).to(equal(_SCREEN_FACTS))
-
-        with it("should keep the renamed control's states and bound field, by its identity"):
-            expect(_quantity_facts_of(self.back["drawio"], "Basket", "Amount")).to(equal(("Amount", ["empty", "full"], "line.quantity")))
+        with it("should make the renamed screen a new screen, holding none of the facts of the screen at its old path"):
+            expect(_screen_facts_of(self.back["drawio"], "Basket")).to(equal(("", {}, "", "", "")))
 
     with context("drawn in whiteboard"):
-        with it("should keep the renamed screen's view, state, prototype, image and description, by its identity"):
-            expect(_screen_facts_of(self.back["whiteboard"], "Basket")).to(equal(_SCREEN_FACTS))
-
-        with it("should keep the renamed control's states and bound field, by its identity"):
-            expect(_quantity_facts_of(self.back["whiteboard"], "Basket", "Amount")).to(equal(("Amount", ["empty", "full"], "line.quantity")))
+        with it("should make the renamed screen a new screen, holding none of the facts of the screen at its old path"):
+            expect(_screen_facts_of(self.back["whiteboard"], "Basket")).to(equal(("", {}, "", "", "")))
 
 
-def _without_identities(json_text: str) -> str:
-    """json_text as a map written before UX nodes carried identities: every part's identity left empty."""
-    ux_map = JsonUxMap.create().parse(json_text)
-    for part in ux_map.written_parts:
-        part.identity = ""
-    return json.dumps(ux_map.document(), indent=2) + "\n"
-
-
-def _identities_of(ux_map: UxMap) -> list[tuple[str, str]]:
-    return [(screen.name, screen.identity) for screen in ux_map.screens]
-
-
-# wren-08 follow-up, decided by the person: nothing matches a UX node by its name. A drawing made before the map carried
-# identities takes them the next time it is rendered from ux.json, which draws it again whole.
-with description("UX's formats rendering ux.json over a drawing made before the map had identities") as self:
+with description("UX's formats rendering back over its ux.json a drawing whose screens keep their names") as self:
     with before.all:
         formats = Ux(fidelity="mockup").formats
         json_text = canvas_map()
         self.json = JsonUxMap.create().parse(json_text)
-        self.drawn = {}
-        for drawn_in, adapter in (("drawio", DrawioUxMap), ("whiteboard", WhiteboardUxMap)):
-            old = formats.render(RenderRequest(Format(drawn_in), _without_identities(json_text), Format("json"))).content
-            again = formats.render(RenderRequest(Format(drawn_in), json_text, Format("json"), previous=old)).content
-            self.drawn[drawn_in] = adapter.create().parse(again)
+        self.back = {}
+        for drawn_in in ("drawio", "whiteboard"):
+            drawn = formats.render(RenderRequest(Format(drawn_in), json_text, Format("json"))).content
+            again = formats.render(RenderRequest(Format(drawn_in), json_text, Format("json"), previous=drawn)).content
+            self.back[drawn_in] = JsonUxMap.create().parse(
+                formats.render(RenderRequest(Format("json"), again, Format(drawn_in), previous=json_text)).content)
 
     with context("drawn in drawio"):
-        with it("should draw each screen once, carrying the identity ux.json holds for it"):
-            expect(_identities_of(self.drawn["drawio"])).to(equal(_identities_of(self.json)))
+        with it("should draw each screen once"):
+            expect([screen.name for screen in self.back["drawio"].screens]).to(equal([screen.name for screen in self.json.screens]))
+
+        with it("should keep each screen's view, state, prototype, image and description, found at its path"):
+            expect(_screen_facts_of(self.back["drawio"], "Cart")).to(equal(_SCREEN_FACTS))
 
     with context("drawn in whiteboard"):
-        with it("should draw each screen once, carrying the identity ux.json holds for it"):
-            expect(_identities_of(self.drawn["whiteboard"])).to(equal(_identities_of(self.json)))
+        with it("should draw each screen once"):
+            expect([screen.name for screen in self.back["whiteboard"].screens]).to(equal([screen.name for screen in self.json.screens]))
 
-
-with description("UX's formats rendering back over its ux.json a drawing whose screen carries no identity") as self:
-    with before.all:
-        formats = Ux(fidelity="mockup").formats
-        json_text = canvas_map()
-        self.json = JsonUxMap.create().parse(json_text)
-        drawn = formats.render(RenderRequest(Format("drawio"), json_text, Format("json"))).content
-        renamed = _drawio_renamed(re.sub(r"uxIds?=[^;]*;", "", drawn))
-        self.back = JsonUxMap.create().parse(formats.render(RenderRequest(Format("json"), renamed, Format("drawio"), previous=json_text)).content)
-
-    with it("should make it a new screen, not the screen of ux.json it was named after"):
-        expect(self.back.find_screen("Basket").identity).not_to(equal(self.json.find_screen("Cart").identity))
-
-    with it("should give it none of the facts ux.json holds for another screen"):
-        expect(_screen_facts_of(self.back, "Basket")).to(equal(("", {}, "", "", "")))
-
-    with context("named as a screen of ux.json"):
-        with before.all:
-            formats = Ux(fidelity="mockup").formats
-            json_text = canvas_map()
-            drawn = formats.render(RenderRequest(Format("drawio"), json_text, Format("json"))).content
-            unmarked = re.sub(r"uxIds?=[^;]*;", "", drawn)
-            self.same_name = JsonUxMap.create().parse(formats.render(RenderRequest(Format("json"), unmarked, Format("drawio"), previous=json_text)).content)
-            self.held = JsonUxMap.create().parse(json_text)
-
-        with it("should make it a new screen, not found by its name"):
-            expect(self.same_name.find_screen("Cart").identity).not_to(equal(self.held.find_screen("Cart").identity))
+        with it("should keep each screen's view, state, prototype, image and description, found at its path"):
+            expect(_screen_facts_of(self.back["whiteboard"], "Cart")).to(equal(_SCREEN_FACTS))

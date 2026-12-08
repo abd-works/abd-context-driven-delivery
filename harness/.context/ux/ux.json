@@ -5,7 +5,6 @@
   "object_references": [],
   "context": {
     "type": "UxContext",
-    "identity": "",
     "name": "context",
     "notes": [],
     "invariants": []
@@ -29,7 +28,6 @@
   "screens": [
     {
       "type": "Screen",
-      "identity": "sc-2s5ccg",
       "name": "Guidance page \u00b7 panes below the panel",
       "slug": "guidance-page-layout",
       "layout": "",
@@ -154,7 +152,6 @@
     },
     {
       "type": "Screen",
-      "identity": "sc-s4sm2v",
       "name": "Guidance page \u00b7 arranging panes",
       "slug": "guidance-page-arrange",
       "layout": "",
@@ -248,7 +245,6 @@
     },
     {
       "type": "Screen",
-      "identity": "sc-34342q",
       "name": "Guidance page \u00b7 panes on and off",
       "slug": "guidance-page-panes",
       "layout": "",
@@ -403,7 +399,6 @@
     },
     {
       "type": "Screen",
-      "identity": "sc-pzvuzc",
       "name": "Guidance page \u00b7 panes following a parent",
       "slug": "guidance-page-following",
       "layout": "",

@@ -17,7 +17,6 @@ from dataclasses import dataclass, field, fields, replace
 from typing import ClassVar, Collection, Dict, Iterable, List, Optional
 
 from harness.markdown.format import Format, SourceDocument
-from harness.markdown.identity_mark import IDENTITY_SHAPE
 from harness.git.checkout import Checkout
 from harness.mcp.cdd_home import CddHome
 
@@ -66,15 +65,6 @@ class ElementId(str):
         return cls(role, *parts, hashlib.sha1("/".join(names).encode("utf-8")).hexdigest()[:length])
 
     @classmethod
-    def of_node(cls, role: str, identity: str, *names: str, length: int, parts: tuple[str, ...] = ()) -> ElementId:
-        """The id of a node drawn as role: ending in identity, the one every format carries for the node, so a rename
-        keeps the element it had and the board read back knows the node; ending in the hash of names (``of``) for a
-        node that carries none yet."""
-        if identity:
-            return cls(role, *parts, identity)
-        return cls.of(role, *names, length=length, parts=parts)
-
-    @classmethod
     def read(cls, written: str) -> ElementId:
         """The id written as written, such as an element's key in a saved board."""
         role, *parts = str(written).split(cls.SEPARATOR)
@@ -89,12 +79,6 @@ class ElementId(str):
     def parts(self) -> tuple[str, ...]:
         """What the id names after its role: ``("user", "a1")`` for ``story.user.a1``."""
         return tuple(self.split(self.SEPARATOR)[1:])
-
-    @property
-    def identity(self) -> str:
-        """The identity of the node the element draws, when its id ends in one (``of_node``); empty for an id keyed by a
-        hash of names."""
-        return self.key if re.fullmatch(IDENTITY_SHAPE, self.key) else ""
 
     @property
     def key(self) -> str:

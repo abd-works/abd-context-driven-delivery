@@ -184,13 +184,11 @@ class FollowedMap:
 
         node = self.map_node
         ux_map = JsonUxMap.create(name=node.name)
-        ux_map.identity = node.identity
         ux_map.scope = node.get_fact("scope") or ""
         ux_map.position_settings = list(node.get_fact("position_settings") or [])
         for name in _CANVAS_FACTS:
             setattr(ux_map, name, node.get_fact(name) or ({} if name != "theme" else ""))
         for context in self._children("context", node):
-            ux_map.context.identity = context.identity
             ux_map.context.notes = list(context.get_fact("notes") or [])
             ux_map.context.invariants = list(context.get_fact("invariants") or [])
         screen_nodes = self._children("screens", node)
@@ -258,7 +256,7 @@ class FollowedMap:
 
     def _made[Made: Node](self, node_type: type[Made], node: Node, order: int) -> Made:
         made = node_type(node.name, order)
-        made.identity, made.node_id = node.identity, node.node_id
+        made.node_id = node.node_id
         return made
 
     def _children(self, kind: str, node: Node) -> list[Node]:

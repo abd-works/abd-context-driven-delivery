@@ -480,25 +480,3 @@ with description("a whiteboard file's title") as self:
 
         with it("should refuse text that is no whiteboard file"):
             expect(lambda: Whiteboard.titled_for("<mxfile/>", Path("orders-model.whiteboard"))).to(raise_error(UnreadableBoard))
-
-
-with description("an element id") as self:
-    with context("of a node that carries an identity"):
-        with before.each:
-            self.element_id = ElementId.of_node("story", "st-4k2p9x", "epic:Pay", "story:Submit", length=10, parts=("user",))
-
-        with it("should end in the node's identity, not a hash of its names"):
-            expect(str(self.element_id)).to(equal("story.user.st-4k2p9x"))
-
-        with it("should give back the identity it ends in"):
-            expect(ElementId.read(str(self.element_id)).identity).to(equal("st-4k2p9x"))
-
-    with context("of a node that carries none"):
-        with before.each:
-            self.element_id = ElementId.of_node("story", "", "epic:Pay", "story:Submit", length=10, parts=("user",))
-
-        with it("should end in the hash of the node's names"):
-            expect(self.element_id).to(equal(ElementId.of("story", "epic:Pay", "story:Submit", length=10, parts=("user",))))
-
-        with it("should give back no identity"):
-            expect(self.element_id.identity).to(equal(""))
