@@ -78,6 +78,8 @@ with story("Open Story UI Side Panel From Chat Bar"):
 """
 # Where a story's first scenario starts its scenarios file: in the story's own folder, named for the story.
 FIRST_SCENARIOS_FILE = f"story_tests/{CHAT_BAR_FOLDER}/open-story-ui-side-panel-from-chat-bar/open_story_ui_side_panel_from_chat_bar_story.test.md"
+# A story name long enough that its story test path passes 210 characters from the project.
+LONG_STORY_NAME = "Refactor Every Action Of Every Practice To Change Its Model Only Through The Node Tools Of Its Fidelity"
 NAMED_EXAMPLES_FILE = f"story_tests/{CHAT_BAR_FOLDER}/press_story_ui_story.test.md"
 # A scenario whose example rows are named by their example column.
 NAMED_EXAMPLES = """# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar
@@ -660,6 +662,29 @@ with description("a story map edited through its tools") as self:
 
             with it("should refuse, naming the node it could not find"):
                 expect(lambda: _again(self.renaming)).to(raise_error(StoryNodeNotFound, contain("move-work-forward-from-chat-bar/nosuch")))
+
+        # Card 88a1408cfb86: Windows reads no path past 260 characters, so a story whose story test path passes 210 characters
+        # would stop every graph build of the checkout that holds it.
+        with context("that adds a story whose story test path would pass 210 characters from the project"):
+            with before.all:
+                project = self.read_only.project
+                self.was = project.text(MAP_FILE)
+                sub_epic = project.named("Integrate Practice Content Editor Apps In Chat Bar")
+                self.adding = _failure(lambda: project.call("epic.new_story", **sub_epic, name=LONG_STORY_NAME))
+
+            with it("should refuse, naming the story test path's length"):
+                expect(lambda: _again(self.adding)).to(raise_error(StoryMapEditRefused, contain("over 210")))
+
+            with it("should leave the file as it was"):
+                expect(self.read_only.project.text(MAP_FILE)).to(equal(self.was))
+
+        with context("that renames a story to a name whose story test path would pass 210 characters from the project"):
+            with before.all:
+                project = self.read_only.project
+                self.renaming = _failure(lambda: project.call("story.rename", **project.named("Trace Story Through Artifacts"), name=LONG_STORY_NAME))
+
+            with it("should refuse, naming the story test path's length"):
+                expect(lambda: _again(self.renaming)).to(raise_error(StoryMapEditRefused, contain("over 210")))
 
         # A story map keeps its stories; their scenarios are kept in each story's scenario file, which the first
         # scenario starts, in the story's own folder.

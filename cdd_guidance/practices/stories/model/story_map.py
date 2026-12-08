@@ -87,6 +87,11 @@ def _as_own_class(part: "StoryNode", part_class: type) -> "StoryNode":
 _ROW_PLACEHOLDER = re.compile(r":?\s*\$\{[^}]*\}\s*$")
 
 
+# The longest path from the project a story file may have. Windows reads no whole path past 260 characters unless long
+# paths are turned on, and the checkout's own folder comes before this path, so 50 characters are left for it.
+STORY_PATH_LIMIT = 210
+
+
 @dataclass(frozen=True)
 class ChildBand:
     """How many children a node of one layer of a story map holds: what its children are counted as, and the fewest
@@ -1325,8 +1330,10 @@ class Story(CodeHeld):  # id:cl-ul6mzu
     @agent_tool
     def rename(self, name: str) -> "StoryMap":
         """Rename this story, save its story map and return it. A name another story on the map has is refused with
-        StoryMapEditRefused (``StoryMap.refuse_story_named``)."""
+        StoryMapEditRefused (``StoryMap.refuse_story_named``), and so is a name whose story test path would pass
+        STORY_PATH_LIMIT characters (``StoryMap.refuse_story_path_too_long``)."""
         self.story_map.refuse_story_named(plain_name(name), self, "rename")
+        self.story_map.refuse_story_path_too_long(plain_name(name), self.parent, self, "rename")
         return super().rename(name)
 
 
@@ -1397,8 +1404,10 @@ class Epic(CodeHeld):  # id:cl-6pnh6o
     def new_story(self, name: str, actor: str = "") -> "StoryMap":
         """Add a story called name after this epic's stories, for actor, the one its heading points from, when one is
         given; save its story map and return it. A name another story on the map has is refused with
-        StoryMapEditRefused (``StoryMap.refuse_story_named``)."""
+        StoryMapEditRefused (``StoryMap.refuse_story_named``), and so is a name whose story test path would pass
+        STORY_PATH_LIMIT characters (``StoryMap.refuse_story_path_too_long``)."""
         self.story_map.refuse_story_named(name, self, "new_story")
+        self.story_map.refuse_story_path_too_long(name, self, self, "new_story")
         added = self.story_map.story_class(name, len(self.stories) + 1)
         added.actors = [actor.strip()] if actor.strip() else []
         self.stories.append(added)
@@ -1748,6 +1757,18 @@ class StoryMap(StoryNode, FormatAdapter):  # id:cl-b3746t
         read as one, and the second would no longer be reachable."""
         if any(isinstance(part, Story) and part is not node and part.name == name for part in self.written_parts):
             raise StoryMapEditRefused(node, operation, f"another story on {self.file} is called {name}: the knowledge graph names a story by its file and its name, so two stories of one name would be read as one")
+
+    def refuse_story_path_too_long(self, name: str, parent: StoryNode, node: StoryNode, operation: str) -> None:
+        """Refuse operation on node with StoryMapEditRefused when the scenarios file of a story called name under parent
+        would have a path from the project over STORY_PATH_LIMIT characters: Windows reads no whole path past 260
+        characters unless long paths are turned on, so one story file past it stops every graph build of the checkout
+        that holds it. A path the story already has is never refused, nor is a story of a map opened from no file."""
+        if not self.file:
+            return
+        file = self.opened.story_file_of(name, parent)
+        kept = isinstance(node, Story) and self.opened.story_file_of(node.name, parent) == file
+        if len(file) > STORY_PATH_LIMIT and not kept:
+            raise StoryMapEditRefused(node, operation, f"the story test of {name} would be at {file}, {len(file)} characters from the project, over {STORY_PATH_LIMIT}: with the checkout's folder before it, Windows could not read a path past 260 characters; give the story a shorter name")
 
     def part_with(self, read_path: str) -> StoryNode:
         """The part of this map the knowledge graph held at read_path when the map was shown, the map itself for its

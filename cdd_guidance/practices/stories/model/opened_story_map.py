@@ -608,7 +608,7 @@ class OpenedStoryMap:
         # The markdown story map's module imports this one.
         from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStory
 
-        file = self._story_tests_place / story.read_path / f"{Name(story.name).snake}{STORY_FILE_SUFFIXES[0]}"
+        file = self._session.paths.path_named(self.story_file_of(story.name, story.parent))
         if file.exists():
             return self.save()
         with self._edits:
@@ -620,6 +620,13 @@ class OpenedStoryMap:
                 file.unlink()
                 raise
         return self.shown()
+
+    def story_file_of(self, name: str, parent: StoryNode) -> str:
+        """The scenarios file a story called name under parent has, as a path from the project: its own folder under
+        story_tests (``{epic}/{sub-epic}/{story}/{story_snake}_story.test.md``). Opened on a scenarios file, the
+        story_tests folder is the one that file sits in."""
+        story_tests = next((folder for folder in self._path.parents if folder.name == STORY_TESTS_FOLDER), self._story_tests_place)
+        return self._session.paths.from_project(story_tests / parent.read_path / Name(name).kebab / f"{Name(name).snake}{STORY_FILE_SUFFIXES[0]}")
 
     @property
     def _story_tests_place(self) -> Path:
