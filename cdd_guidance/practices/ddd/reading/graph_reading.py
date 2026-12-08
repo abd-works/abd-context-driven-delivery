@@ -581,6 +581,7 @@ class _WorkingCopyRead:
         self._domain = domain
         self._contexts = _ContextFolders()
         self._links = _LinkedAggregates()
+        self._blocks = _AggregateBlocks(reading)
 
     def read(self) -> None:
         """Bounded contexts come from the folders that mark one, else from the headings of the documents that describe
@@ -591,12 +592,15 @@ class _WorkingCopyRead:
         self._read_contexts(marked)
         if not marked and not described.read_contexts():
             self._read_contexts([(".", self._unmarked_context(), ".")])
-        _FolderAggregates(self._reading, self._domain, self._contexts).read(bool(marked))
+        members = self._members_by_folder(bool(marked))
+        for folder, held in sorted(members.items()):
+            self._read_aggregate_folder(folder, held)
+        self._renew_bare_classes(set(members))
+        self._place_folder_aggregates()
         described.read()
-        blocks = _BlockLinks(self._reading)
-        blocks.renew_kept_blocks()
-        blocks.link()
-        _ContextMappings(self._reading, self._contexts).map(marked)
+        self._renew_kept_blocks()
+        self._link_blocks()
+        self._map_contexts(marked)
         self._join_folders()
 
     def _join_folders(self) -> None:
@@ -653,47 +657,6 @@ class _WorkingCopyRead:
             self._contexts.add(rel, node)
             self._links.add(node, markdown, context.aggregate_links)
 
-    def _hold_documents(self) -> None:
-        """Each document that describes the domain, in a ``.context`` folder under the practice's root: the domain
-        models first, whose aggregates hold classes, then the bounded-context maps. Only the folders the practice takes
-        files from are walked."""
-        found = []
-        for top in self._reading.scope.roots(self._root):
-            for dirpath, dirnames, filenames in os.walk(top):
-                dirnames[:] = [name for name in dirnames if not skips_folder(name) or name == _CONTEXT_FOLDER]
-                found.extend(Path(dirpath) / name for name in filenames if self._reading.describes_the_domain(Path(dirpath) / name))
-        models_first = sorted(found, key=lambda file: (not self._reading.reads_model_document(file), file))
-        documents = [_DomainDocument(self._from_root(file), file.read_text(encoding="utf-8")) for file in models_first]
-        self._reading.domain_documents.hold(documents)
-
-    def _from_root(self, path: Path) -> str:
-        """path as a path from the practice's root, with forward slashes."""
-        return path.relative_to(self._root).as_posix()
-
-
-class _FolderAggregates:
-    """The aggregates the folders under the practice's root hold, each made from the building blocks the classes Clean
-    Engineering read in its folder are, under the bounded context around its folder, with the production classes in
-    it that are none."""
-
-    def __init__(self, reading: DddReading, domain: _DomainClasses, contexts: _ContextFolders) -> None:
-        self._reading = reading
-        self._graph = reading.graph
-        self._in_graph = reading.in_graph
-        self._root = reading.root
-        self._domain = domain
-        self._contexts = contexts
-        self._blocks = _AggregateBlocks(reading)
-
-    def read(self, marked: bool) -> None:
-        """The aggregate of each folder whose classes were read now, the bare classes of each folder kept from before,
-        then each aggregate under the bounded context around its folder."""
-        members = self._members_by_folder(marked)
-        for folder, held in sorted(members.items()):
-            self._read_aggregate_folder(folder, held)
-        self._renew_bare_classes(set(members))
-        self._place_folder_aggregates()
-
     def _members_by_folder(self, marked: bool) -> dict[str, list[tuple[TacticalClass, str]]]:
         """The production classes the Clean Engineering practice read now, by folder, each building block among them
         with its kind; a folder whose classes read now are none of them holds an empty list. A class's DDD stereotype
@@ -747,6 +710,19 @@ class _FolderAggregates:
             return edge.parent is not context and edge.parent.type in ("BoundedContext", "Practice")
         return edge.kind == "belongsTo" and edge.parent is aggregate and edge.child is not context and edge.child.type in ("BoundedContext", "Practice")
 
+    def _hold_documents(self) -> None:
+        """Each document that describes the domain, in a ``.context`` folder under the practice's root: the domain
+        models first, whose aggregates hold classes, then the bounded-context maps. Only the folders the practice takes
+        files from are walked."""
+        found = []
+        for top in self._reading.scope.roots(self._root):
+            for dirpath, dirnames, filenames in os.walk(top):
+                dirnames[:] = [name for name in dirnames if not skips_folder(name) or name == _CONTEXT_FOLDER]
+                found.extend(Path(dirpath) / name for name in filenames if self._reading.describes_the_domain(Path(dirpath) / name))
+        models_first = sorted(found, key=lambda file: (not self._reading.reads_model_document(file), file))
+        documents = [_DomainDocument(self._from_root(file), file.read_text(encoding="utf-8")) for file in models_first]
+        self._reading.domain_documents.hold(documents)
+
     def _aggregate(self, folder: str, members: list[tuple[TacticalClass, str]]) -> Node:
         context = self._contexts.around(folder) or self._in_graph.root
         aggregate = Aggregate(Path(folder).name, 1)
@@ -760,19 +736,7 @@ class _FolderAggregates:
             self._graph.edges.relate("isA", block, tactical.oclass)
         return node
 
-    def _aggregate_id(self, folder: str) -> str:
-        """The graph's id of the aggregate a folder holds."""
-        return f"ddd:Aggregate:{folder}"
-
-class _BlockLinks:
-    """The links between the building blocks DDD holds, those read now and those it built before, each read from edges
-    and a block's own lines, never from its name."""
-
-    def __init__(self, reading: DddReading) -> None:
-        self._graph = reading.graph
-        self._in_graph = reading.in_graph
-
-    def renew_kept_blocks(self) -> None:
+    def _renew_kept_blocks(self) -> None:
         """Give each building block a refresh kept as a plain node, as a worker or a saved graph holds it, the facts its
         class holds now: a block read now holds its class and answers the class's facts, but a kept block holds a copy
         of them, and the code read again beside it, such as a class it calls moved to another file, changes its class's
@@ -783,7 +747,7 @@ class _BlockLinks:
                 own = {key: block.data[key] for key in _OWN_BLOCK_FACTS if key in block.data}
                 block.data = {**classes[0].facts, **own}
 
-    def link(self) -> None:
+    def _link_blocks(self) -> None:
         """Link the building blocks DDD holds, those read now and those it built before: each repository accesses the
         root its operations return, as the type each return names resolves in its own file or document; and each entity
         root associates with every other root whose file its code links to, after a ``// foreign`` comment or as the
@@ -830,18 +794,7 @@ class _BlockLinks:
                 if root is not block:
                     self._graph.edges.relate("associates", block, root)
 
-
-class _ContextMappings:
-    """The context mappings each marked bounded context's own file lists, under that context, with each side linked to
-    the aggregate its link names."""
-
-    def __init__(self, reading: DddReading, contexts: _ContextFolders) -> None:
-        self._reading = reading
-        self._graph = reading.graph
-        self._in_graph = reading.in_graph
-        self._contexts = contexts
-
-    def map(self, marked: list[tuple[str, BoundedContext, str]]) -> None:
+    def _map_contexts(self, marked: list[tuple[str, BoundedContext, str]]) -> None:
         """Each context mapping a bounded context's file lists, under that context, and linked to the aggregates its two
         sides link to. A refresh reads every context's file again, so the mappings of a graph opened from its save are
         the ones its files list now."""
@@ -878,7 +831,13 @@ class _ContextMappings:
         line = document.lines.line_anchored(link.group("anchor")) if document is not None else None
         return next((node for node in aggregates if line is not None and any((place.file, place.line) == (target, line) for place in node.places.values())), None)
 
+    def _from_root(self, path: Path) -> str:
+        """path as a path from the practice's root, with forward slashes."""
+        return path.relative_to(self._root).as_posix()
 
+    def _aggregate_id(self, folder: str) -> str:
+        """The graph's id of the aggregate a folder holds."""
+        return f"ddd:Aggregate:{folder}"
 
 
 def folder_of(file: str) -> str:
