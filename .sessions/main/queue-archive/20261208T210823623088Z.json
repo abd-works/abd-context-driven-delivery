@@ -1,0 +1,33 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-08T21:08:23.623088+00:00",
+  "prompts": [
+    {
+      "id": "eec67eb9b067",
+      "text": "[decision required] [defect] Story UI, fix now: the Unassigned lane is far too tall, and the first epic on the map cannot be collapsed (the card's move and edit buttons cover its collapse control)",
+      "steps": [
+        {
+          "text": "Fold fix: row buttons' column fixed width, lane controls stick to its right (fcd41801a, checked live, pushed)",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Increment view shows every increment now; the Unassigned-only view is card b19239b4306d",
+          "state": "done"
+        },
+        {
+          "text": "Reproduced in Increment view with Expand All and Show Scenarios: Unassigned is 1506 px tall (collapsed: 46 px); its height is its tallest open card. Every increment does the same (Decoupled And Synchronized UIs 6156 px)",
+          "state": "done"
+        },
+        {
+          "text": "[decision required] Which fix: (a) an open card caps its height and scrolls its scenarios inside; (b) Expand All in Increment view opens only the cards in view; (c) keep it, since the lane fits its tallest open card",
+          "state": "pending"
+        },
+        {
+          "text": "Once decided: client spec first, then the fix, client specs, commit --only, push, app.open",
+          "state": "pending"
+        }
+      ],
+      "robot": "Pixel"
+    }
+  ]
+}

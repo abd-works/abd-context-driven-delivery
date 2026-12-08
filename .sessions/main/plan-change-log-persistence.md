@@ -74,3 +74,23 @@ These go in the same change, with their specs, under the no-legacy rule:
 - nothing: `FileChangedOutside` stays, and *PersistentNode* turns it into a *HandEdit* sent to the chat
 - `shown_unless_edited`, the 2 s poll that reads the map
 - `ChangedArtifact.check` holding the graph lock; the check reads a saved snapshot
+
+## Increments (2026-12-08)
+Built and tested practice by practice, format by format; each step green (its specs and a real run) and committed before the next. A practice and format pair not yet built fails loudly as a *FailedWrite* told to the chat, and the log keeps the change until `graph.synch` can write it.
+
+To go on the story map under Map Work Into Knowledge Graph, as a sub-epic **Keep Every Edit In Change Log**, once the story map tools answer again:
+- Knowledge Graph --> Keep Node Edit In Change Log
+- Knowledge Graph --> Replay Change Log On Load
+- Practice Node --> Write Node Edit To Markdown
+- Practice Node --> Write Node Edit To Drawio
+- Practice Node --> Write Node Edit To Whiteboard
+- Practice Node --> Write Node Edit To Code
+- Knowledge Graph --> Tell Chat About Failed Write Or Hand Edit
+- Person --> Switch Format On And Synch It
+- Knowledge Graph --> Trim Change Log Once Every Format Holds It
+
+**Increment A: Change Log And Markdown.** Keep Node Edit In Change Log, Replay Change Log On Load, Write Node Edit To Markdown, Tell Chat About Failed Write Or Hand Edit, Switch Format On And Synch It (with the Story UI's badges and its saving fixed). Practices in order: Stories, Clean Engineering, DDD, UX, BDD.
+
+**Increment B: Drawings.** Write Node Edit To Drawio, then Write Node Edit To Whiteboard. Practices in the same order.
+
+**Increment C: Code.** Write Node Edit To Code, then Trim Change Log Once Every Format Holds It. Practices in the same order.

@@ -25,3 +25,5 @@ Every chat UI defect the person mentions. The earlier list is closed in `.sessio
 - (2026-12-08) The failure line in the chat bar is too loud: show failures as an icon that expands on a press and pulses briefly when a new failure arrives. Queue card 97b30a75a4c7.
 
 - **A failure that was fixed keeps offering its Fix button (2026-12-08).** The same increment.rename refusal came back four times, once for each call that failed with it ("Deferred", then "Deffered"), even after its fix was reported with failure-fix.report. The chat bar keeps one failure for each call, and a fix reported for the failure's words should clear every failure with those words.
+
+- **Selecting a card squeezes its steps to one word a line (2026-12-08).** In the queue band, a selected card's step text wraps in a column a word or two wide ("Reload / once / no / robot is / running"), under the "✓ 4 done" toggle. The steps should take the band's full width under the card's number. Queue card 5c0b80f87b18, Gears.

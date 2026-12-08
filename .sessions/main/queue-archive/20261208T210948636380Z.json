@@ -1,0 +1,38 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-08T21:09:48.636380+00:00",
+  "prompts": [
+    {
+      "id": "119a3c125a37",
+      "text": "[defect] Queue hand-out in bot mode: every card goes to a bot before any hand-out, at most 4 robots start at once, and a [decision required] or waiting card is never handed to a robot",
+      "steps": [
+        {
+          "text": "Failing specs (Python and mod, same names) for the three rules",
+          "state": "done"
+        },
+        {
+          "text": "Domain: queue.hand_out(handed) answers the no-bot cards, the bots working, and at most 4 bots each with its first waiting card",
+          "state": "pending"
+        },
+        {
+          "text": "Mod: sendTasksToSubAgents sends what queue.hand_out answers: assign the no-bot cards first, else the cards it names",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs, commit --only, push",
+          "state": "pending"
+        },
+        {
+          "text": "Lead: cdd.restart, plugin reload, retest with the loaded queue",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Clear and flush work at both levels: queue.clear and queue.flush for the whole queue, and bot.clear and bot.flush for one bot's items",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Gears"
+    }
+  ]
+}

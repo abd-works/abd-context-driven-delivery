@@ -1,0 +1,38 @@
+{
+  "chat": "f29ceb88-8ef8-4727-935f-0f040bbb6cac",
+  "taken_off": "2026-12-08T21:06:40.089571+00:00",
+  "prompts": [
+    {
+      "id": "a73cd65c3d89",
+      "text": "[decision required] Check graph nodes for freshness only as they are opened: a view opens the graph from its JSON and checks only the top-level nodes it shows against their own files at that fidelity (epics and sub-epics: the story map and thin slice alone); one level deeper is checked only when that level is the practice's default open or the person expands a node (a story's scenarios file when its scenarios are shown); files older than the JSON are not read; another practice's files are read only when its edges are asked for",
+      "steps": [
+        {
+          "text": "See how the after-edit check holds the graph",
+          "state": "in_progress"
+        },
+        {
+          "text": "Failing spec: an edit and a view don't wait on it",
+          "state": "pending"
+        },
+        {
+          "text": "Make the check build beside, not holding the lock",
+          "state": "pending"
+        },
+        {
+          "text": "Find why the in-place delete was refused",
+          "state": "pending"
+        },
+        {
+          "text": "Specs, push, restart",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Add timing tests: each Story UI edit (rename, move, add, remove) and the open each take less than a set number of seconds",
+          "state": "done"
+        }
+      ],
+      "is_done": false,
+      "robot": "Rivet"
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-08T21:09:03.260823+00:00",
+  "prompts": [
+    {
+      "id": "fc39ceadffbe",
+      "text": "[decision required] Story UI examples: controls to add an example line, add a field, and reorder example lines (from Bolt's walk on 3fd6ba259e91)",
+      "steps": [
+        {
+          "text": "Survey: example.edit_field, example.rename, example.remove exist; example.move_before exists but Scenario.holding refuses every example move",
+          "state": "done"
+        },
+        {
+          "text": "[decision required] Missing tools on the Stories model (Rivet's files): scenario.new_example, scenario.new_example_field, and example moves within one table. Who writes them: Pixel or Rivet?",
+          "state": "pending"
+        },
+        {
+          "text": "Page controls once the tools exist: + line under the table, + field in the header, drag to reorder lines; client specs first",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs, commit --only, push, cdd.restart, app.open; check by hand on a throwaway project",
+          "state": "pending"
+        }
+      ],
+      "robot": "Pixel"
+    }
+  ]
+}

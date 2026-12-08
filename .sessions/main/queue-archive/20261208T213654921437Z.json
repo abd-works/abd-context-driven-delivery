@@ -1,0 +1,16 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-08T21:36:54.921437+00:00",
+  "prompts": [
+    {
+      "id": "017e96b17ef5",
+      "text": "[decision required] Test decision card",
+      "robot": "Testbot"
+    },
+    {
+      "id": "6095b2ce04b1",
+      "text": "Test card B",
+      "robot": "Testbot"
+    }
+  ]
+}

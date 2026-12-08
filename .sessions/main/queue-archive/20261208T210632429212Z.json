@@ -1,0 +1,33 @@
+{
+  "chat": "f29ceb88-8ef8-4727-935f-0f040bbb6cac",
+  "taken_off": "2026-12-08T21:06:32.429212+00:00",
+  "prompts": [
+    {
+      "id": "81081705c5d7",
+      "text": "[decision required] [defect] Story UI, fix now: adding an epic under an epic, as its child, stays on Saving forever",
+      "steps": [
+        {
+          "text": "Fixed a server-turn deadlock that left story map adds on Saving forever (da725f321, pushed, restarted)",
+          "state": "done"
+        },
+        {
+          "text": "Reproduced epic.new_epic under an epic and under a sub-epic holding stories on the repository's map snapshot: both save in place, no file read again (9997fc49d)",
+          "state": "done"
+        },
+        {
+          "text": "Head-of-row add (new_epic then move_before): server spec and client spec pass; the page shows it saved (9997fc49d)",
+          "state": "done"
+        },
+        {
+          "text": "Cause: an edit waiting behind a whole read under the edit lock (outside change, take_outside_change fall-back); fixed in 84fb98a79, polls no longer wait either",
+          "state": "done"
+        },
+        {
+          "text": "Check in the live Story UI: not done by Rivet, since adding writes the person's .context/story-map.md; the person or the lead checks it",
+          "state": "pending"
+        }
+      ],
+      "robot": "Rivet"
+    }
+  ]
+}

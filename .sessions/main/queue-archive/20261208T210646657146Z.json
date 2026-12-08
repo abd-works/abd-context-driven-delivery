@@ -1,0 +1,26 @@
+{
+  "chat": "f29ceb88-8ef8-4727-935f-0f040bbb6cac",
+  "taken_off": "2026-12-08T21:06:46.657146+00:00",
+  "prompts": [
+    {
+      "id": "f70c326db4d4",
+      "text": "[decision required] Make the Files app and the Story UI fast to open: opening the file explorer, toggling a practice or fidelity, and loading the Story UI should read the knowledge graph already built, and the file list should stop vanishing every minute or so.",
+      "steps": [
+        {
+          "text": "Files app and Story UI read the graph already built; file list stops vanishing",
+          "state": "done"
+        },
+        {
+          "text": "board.show about 0.9 s (9f761eadc); small refreshes read in process (cd5cd2f01)",
+          "state": "done"
+        },
+        {
+          "text": "draw.io and whiteboard save speed: parked on the person's word",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Rivet"
+    }
+  ]
+}

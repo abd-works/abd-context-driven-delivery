@@ -1,0 +1,10 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-08T21:09:39.462023+00:00",
+  "prompts": [
+    {
+      "id": "f14b94493eea",
+      "text": "Rebuild the queue exactly as the Prompt Queue section says (`prompt-queue.switch_on`, `add`, `set_steps`, `assign`, `wait_on_chat`, `done`, `set_theme`, then `prompt-queue.show`)."
+    }
+  ]
+}

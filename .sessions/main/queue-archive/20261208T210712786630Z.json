@@ -1,0 +1,10 @@
+{
+  "chat": "f29ceb88-8ef8-4727-935f-0f040bbb6cac",
+  "taken_off": "2026-12-08T21:07:12.786630+00:00",
+  "prompts": [
+    {
+      "id": "9434a99a1c0a",
+      "text": "[defect] Prompt queue band: a card's steps sit indented to the right of its number, so they take the whole band and can't be read; place them directly under the card's number, full width"
+    }
+  ]
+}
