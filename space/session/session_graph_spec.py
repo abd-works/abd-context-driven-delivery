@@ -9,6 +9,7 @@ import sys
 import tempfile
 import time
 from pathlib import Path
+from unittest.mock import patch
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
@@ -18,7 +19,10 @@ from expects import be, be_below, be_none, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.graph.explorer import ExplorerEntry
+from harness.graph.graph import Graph
+from harness.graph.graph_build import answers_a_chat
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 from space.session import Sessions
@@ -211,6 +215,24 @@ with description("a session's graph"):
 
         with it("should read the whole graph once"):
             expect(self.logged.count("graph rebuilt the whole graph")).to(equal(1))
+
+    # A warm read a chat's call starts reads as that call (#157): its build runs in the worker, and the changes it makes
+    # are written to the graph's file once they stop, so the next server after a restart loads them instead of reading
+    # the same files again for minutes.
+    with context("warmed for a chat's call"):
+        with before.all:
+            def warmed_for_a_chat(session):
+                answered: list[bool] = []
+                chat_call = ToolCall(request=ToolRequest(answers_a_chat=True))
+                with patch.object(Graph, "load_json", side_effect=lambda *_: answered.append(answers_a_chat())):
+                    session.session_graph.warm(chat_call)
+                    session.session_graph._warming.join()
+                return answered
+
+            self.answered = _read_once(warmed_for_a_chat)
+
+        with it("should read the graph as the chat's call, so its changes are written once they stop"):
+            expect(self.answered).to(equal([True]))
 
     # A view never builds the graph (CDR 0005 §1): once the whole graph is current, a practice switched on, another
     # file list, or a node filter only narrows it.

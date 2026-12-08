@@ -16,6 +16,7 @@ from harness.mcp.lane_front_door import FrontDoorStatus, LaneFrontDoor
 from harness.mcp.mcp_address import RESTART_WAIT_SECONDS, McpAddress, PingReplyUnreadable
 from harness.process.capped_log_file import CappedLogFile
 from harness.process.process import ExclusivePort, RunningProcess
+from harness.process.process_ending import PROCESS_ENDING
 from harness.process.server_daemon import RunningServer, ServerDaemon
 from harness.mcp.servers_behind import ServersBehind
 
@@ -284,5 +285,5 @@ class ServingProcess:
         while owner.alive:
             time.sleep(OWNER_CHECK_SECONDS)
         self.withdraw(f"the process it belongs to, pid {owner.pid}, ended")
-        # The server's threads would keep the process alive past its owner; nothing is left to clean up after withdraw.
-        os._exit(0)
+        # The server's threads would keep the process alive past its owner, so it ends itself once its steps ran.
+        PROCESS_ENDING.end()
