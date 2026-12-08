@@ -13,8 +13,9 @@ graph data, megabytes of JSON in one script, and the design system's bundles cop
 
 from __future__ import annotations
 
-import os
 from pathlib import Path
+
+from harness.graph.file_lines import walk
 
 # The folder beside the code where a folder keeps its documents: model documents, module cards, story maps.
 CONTEXT_FOLDER = ".context"
@@ -65,7 +66,7 @@ def scanned_files(root: Path, suffixes: set[str] | None = None, entering_context
     found: list[Path] = []
     if not root.is_dir():
         return found
-    for dirpath, dirnames, filenames in os.walk(root):
+    for dirpath, dirnames, filenames in walk(root):
         dirnames[:] = [name for name in dirnames if (entering_context and name == CONTEXT_FOLDER) or not skips_folder(name)]
         found.extend(
             Path(dirpath) / name

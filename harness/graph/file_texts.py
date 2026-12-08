@@ -6,6 +6,8 @@ from __future__ import annotations
 import os
 from pathlib import Path
 
+from harness.graph.file_lines import long_path
+
 # The line ending a file that ends no line yet is written with.
 _NEW_LINE = "\n"
 
@@ -53,8 +55,8 @@ class FileTexts:
         resolved = Path(path).resolve()
         if self._stamps.get(resolved, _stamp(resolved)) != _stamp(resolved):
             raise FileChangedOutside(resolved)
-        resolved.parent.mkdir(parents=True, exist_ok=True)
-        with open(resolved, "w", encoding="utf-8", newline="") as file:
+        long_path(resolved.parent).mkdir(parents=True, exist_ok=True)
+        with open(long_path(resolved), "w", encoding="utf-8", newline="") as file:
             file.write("".join(lines))
         self._lines[resolved] = list(lines)
         self._stamps[resolved] = _stamp(resolved)
@@ -63,12 +65,12 @@ class FileTexts:
 def _stamp(path: Path) -> tuple[int, int] | None:
     """The file's modification time and size; none for a file that is not there."""
     try:
-        status = os.stat(path)
+        status = os.stat(long_path(path))
     except FileNotFoundError:
         return None
     return status.st_mtime_ns, status.st_size
 
 
 def _read(path: Path) -> list[str]:
-    with open(path, encoding="utf-8", newline="") as file:
+    with open(long_path(path), encoding="utf-8", newline="") as file:
         return file.read().splitlines(keepends=True)

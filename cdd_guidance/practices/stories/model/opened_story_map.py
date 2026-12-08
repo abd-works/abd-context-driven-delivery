@@ -10,6 +10,7 @@ from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Callable
 
 from harness.annotations.name import Name
+from harness.graph.file_lines import long_path
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.node_lines import NodeLines
 from harness.guidance.practice_formats import Rendered, RenderRequest
@@ -704,7 +705,7 @@ class OpenedStoryMap:
             return self.save()
         with self._edits:
             file.parent.mkdir(parents=True, exist_ok=True)
-            file.write_text(MarkdownStory.copy_of(story).scenarios_text(), encoding="utf-8")
+            long_path(file).write_text(MarkdownStory.copy_of(story).scenarios_text(), encoding="utf-8")
             try:
                 self._session.session_graph.read_again([file])
             except Exception:
@@ -913,13 +914,13 @@ class OpenedStoryMap:
     def _slice_now(self) -> str | None:
         """The text of the thin slice beside the file now; none when it has none."""
         found = StoryMapFiles(self._path.parent).thin_slicing()
-        return found.read_text(encoding="utf-8") if found is not None and found.is_file() else None
+        return long_path(found).read_text(encoding="utf-8") if found is not None and long_path(found).is_file() else None
 
     def _slice_merged(self, path: Path, sliced: str) -> str:
         """The thin slice at path once the edit is written: sliced, when the file still holds the text the map was shown
         with; else the lines the edit changed merged into the file as another call left it (*MergedLineEdits*), so
         neither edit is lost. Refused when both changed the same lines."""
-        now = path.read_text(encoding="utf-8") if path.is_file() else ""
+        now = long_path(path).read_text(encoding="utf-8") if long_path(path).is_file() else ""
         if self._shown_slice is None or now == self._shown_slice:
             return sliced
         merged = MergedLineEdits(self._shown_slice, sliced).applied_to(now)
@@ -929,7 +930,7 @@ class OpenedStoryMap:
 
     def _text_now(self) -> str:
         """The file's text now; empty for a file not there."""
-        return self._path.read_text(encoding="utf-8") if self._path.is_file() else ""
+        return long_path(self._path).read_text(encoding="utf-8") if long_path(self._path).is_file() else ""
 
     def shown(self) -> StoryMap:
         """The map as the session's knowledge graph holds its file (*GraphStoryMap*), made current first, so the files
@@ -1093,7 +1094,7 @@ class OpenedStoryMap:
         """story_map as format renders it, over the file at path as it is now, as the Render action renders a Stories
         file (*StoriesFormats*)."""
         target = path or self._path
-        previous = target.read_text(encoding="utf-8") if target.is_file() else ""
+        previous = long_path(target).read_text(encoding="utf-8") if long_path(target).is_file() else ""
         return self._stories.formats.render(RenderRequest(format, story_map, previous=previous))
 
     def _nodes_held(self, story_map: StoryMap) -> list[tuple]:

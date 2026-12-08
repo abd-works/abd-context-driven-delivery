@@ -9,6 +9,7 @@ from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterator, NamedTuple
 
+from harness.graph.file_lines import long_path
 from harness.graph.edge import EdgeFacts
 from harness.markdown.markdown import MarkdownText
 
@@ -102,7 +103,7 @@ class ModelHeadings:
     def _document(self, document: Path) -> MarkdownText | None:
         """The model document at document, read once; none when it is not there."""
         if document not in self._heading_lines:
-            self._heading_lines[document] = MarkdownText(document.read_text(encoding="utf-8")) if document.is_file() else None
+            self._heading_lines[document] = MarkdownText(long_path(document).read_text(encoding="utf-8")) if long_path(document).is_file() else None
         return self._heading_lines[document]
 
     @cached_property

@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any, Iterable
 
 from harness.git.git_facts import GitFolder
+from harness.graph.file_lines import long_path
 from harness.graph.graph_rebuilt import REBUILD_SHARE_OF_CHANGED_FILES, GraphRebuilt
 
 # A content hash is blake2b with a 16-byte (128-bit) digest, written as hex.
@@ -44,7 +45,7 @@ class GraphManifestUnreadable(ValueError):
 
 def content_hash(path: Path) -> str:
     """The blake2b-128 hash of the bytes of the file at path, as hex."""
-    with path.open("rb") as file:
+    with long_path(path).open("rb") as file:
         return hashlib.file_digest(file, lambda: hashlib.blake2b(digest_size=_HASH_DIGEST_BYTES)).hexdigest()
 
 
@@ -129,7 +130,7 @@ class FileKey:
     def keeps_as_is(self, path: Path) -> bool:
         """Whether the key keeps the file at path with the content it holds now."""
         kept = self._states.get(self._name_of(path))
-        return kept is not None and path.is_file() and content_hash(path) == kept.content_hash
+        return kept is not None and long_path(path).is_file() and content_hash(path) == kept.content_hash
 
     def checked(self, files: Iterable[Path], every: bool) -> FileCheck:
         """files, the candidate files as they are listed now, compared with this key: with every, each one is hashed;
@@ -204,7 +205,7 @@ class FileKey:
     def _state_now(self, path: Path, kept: FileState | None, every: bool) -> FileState | None:
         """The file at path as it is now, hashed unless kept and its stat say it is unchanged; none when it is gone."""
         try:
-            stat = path.stat()
+            stat = long_path(path).stat()
             if kept is not None and not every and kept.is_stated_unchanged(stat, self._checked_ns):
                 return kept
             return FileState.from_file(path, stat)

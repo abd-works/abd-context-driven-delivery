@@ -9,6 +9,7 @@ from pathlib import Path
 from typing import Callable, Optional
 
 
+from harness.graph.file_lines import long_path
 from harness.graph.skipped_folders import scanned_files
 
 from cdd_guidance.practices.stories.model.code_story_map import CodeStoryMap
@@ -52,7 +53,7 @@ class ProjectStoryFiles:
             reader = self.reader_of(path)
             if reader is None:
                 continue
-            text = path.read_text(encoding="utf-8")
+            text = long_path(path).read_text(encoding="utf-8")
             file = os.path.relpath(path, self.project).replace("\\", "/")
             model.sources.take(self.sources_of(StorySource(file, text)))
             model.test_scenarios.take(reader.story_file(file, text, code_project).stories, file)
@@ -169,7 +170,7 @@ class ProjectStoryFiles:
         file = path_from(self.project, path)
         if self._on_file is not None:
             self._on_file(file)
-        return StorySource(file, path.read_text(encoding="utf-8"))
+        return StorySource(file, long_path(path).read_text(encoding="utf-8"))
 
     def _take_story_test(self, merged: StoryMap, test: StorySource) -> None:
         """The story test's scenarios onto merged's Story of the same name, each step with the code the story test
@@ -213,7 +214,7 @@ class ProjectStoryFiles:
         """Each story test's text by its path from project, grouped by the code format that reads it."""
         by_reader: dict[type, dict[str, str]] = {}
         for path in tests:
-            by_reader.setdefault(self.reader_of(path), {})[path_from(self.project, path)] = path.read_text(encoding="utf-8")
+            by_reader.setdefault(self.reader_of(path), {})[path_from(self.project, path)] = long_path(path).read_text(encoding="utf-8")
         return by_reader
 
     def reader_of(self, path: Path):
@@ -236,7 +237,7 @@ class ProjectStoryFiles:
     def _named_map(self, test: Path) -> Path | None:
         """The story map the story test at test names on a ``Map:`` line, from its own folder or from project; none when
         it names none that is there."""
-        named = _MAP_LINE.search(test.read_text(encoding="utf-8"))
+        named = _MAP_LINE.search(long_path(test).read_text(encoding="utf-8"))
         if named is None:
             return None
         relative = named.group(1).split("#", 1)[0]
@@ -248,6 +249,6 @@ class ProjectStoryFiles:
         sources = StorySources()
         sources.add(test.file, test.text)
         for module in test.imported_example_files():
-            if (self.project / module).is_file():
-                sources.add(module, (self.project / module).read_text(encoding="utf-8"))
+            if long_path(self.project / module).is_file():
+                sources.add(module, long_path(self.project / module).read_text(encoding="utf-8"))
         return sources

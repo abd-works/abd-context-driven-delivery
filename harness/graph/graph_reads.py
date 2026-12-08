@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Callable, TypeVar
 from harness.agent_tools.progress import report_progress
 from harness.agent_tools.thread_waits import WaitedLock
 from harness.graph.explorer import GraphLoaded
+from harness.graph.file_lines import long_path
 from harness.graph.graph_build import SERVER_TURN, BuildStep, BuildTask, CheckedFiles, answers_a_chat
 from harness.graph.graph_manifest import GraphManifest, content_hash
 from harness.graph.graph_rebuilt import GraphRebuilt
@@ -67,7 +68,7 @@ class RefreshedFiles:
     def states_of(files: list[Path]) -> dict[Path, str | None]:
         """Each of files as it is now: a file by its content hash, a folder as a folder, a path that is not there as
         none."""
-        return {path: content_hash(path) if path.is_file() else ("folder" if path.is_dir() else None) for path in files}
+        return {path: content_hash(path) if long_path(path).is_file() else ("folder" if long_path(path).is_dir() else None) for path in files}
 
     def keep(self, states: dict[Path, str | None], revision: int) -> None:
         """The graph now holds the files states names, read as states says, and has counted revision changes."""

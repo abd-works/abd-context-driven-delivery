@@ -6,6 +6,7 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING
 
+from harness.graph.file_lines import long_path, walk
 from harness.guidance.kept_document import KeptDocument
 from harness.guidance.practice_formats import Rendered
 from harness.markdown.format import Format
@@ -82,7 +83,7 @@ class FilesWritten:
         self._moves.append((folder, to))
         for file in sorted(to.iterdir()):
             renamed = _story_file_renamed(file.name, own_name, new_name)
-            if file.is_file() and renamed is not None:
+            if long_path(file).is_file() and renamed is not None:
                 file.rename(to / renamed)
                 self._moves.append((file, to / renamed))
 
@@ -97,7 +98,7 @@ class FilesWritten:
     def moved_files(self) -> list[Path]:
         """Where every file the save moved was and where it is now, each a file the knowledge graph reads again."""
         folders = [now for was, now in self._moves if now.is_dir()]
-        now = sorted({file for folder in folders for file in folder.rglob("*") if file.is_file()})
+        now = sorted({Path(found, name) for folder in folders for found, _folders, names in walk(folder) for name in names})
         return [*{self._was(file) for file in now}, *now]
 
     def _was(self, path: Path) -> Path:
@@ -111,12 +112,12 @@ class FilesWritten:
         """Write rendered over the file at path in format, keeping what only the file held; answer the path. A file rendered as_read, from every line it was read
         with but those the edit changed, such as a thin slice, is written as
         rendered: a line it no longer holds is one the edit took out, and putting it back would undo the edit."""
-        before = path.read_text(encoding="utf-8") if path.is_file() else ""
-        self._before.setdefault(path, before if path.is_file() else None)
+        before = long_path(path).read_text(encoding="utf-8") if long_path(path).is_file() else ""
+        self._before.setdefault(path, before if long_path(path).is_file() else None)
         text = str(rendered.content) if as_read else KeptDocument(format, rendered.layout_kept).onto(before, str(rendered.content)).text
-        if text != before or not path.is_file():
+        if text != before or not long_path(path).is_file():
             path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_text(text, encoding="utf-8")
+            long_path(path).write_text(text, encoding="utf-8")
         return path
 
     @property
@@ -130,7 +131,7 @@ class FilesWritten:
             if text is None:
                 path.unlink(missing_ok=True)
             else:
-                path.write_text(text, encoding="utf-8")
+                long_path(path).write_text(text, encoding="utf-8")
         for was, now in reversed(self._moves):
             now.rename(was)
 

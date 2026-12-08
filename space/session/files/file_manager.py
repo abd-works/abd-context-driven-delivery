@@ -15,6 +15,7 @@ from typing import Annotated, NamedTuple, Protocol
 from harness.agent_tools import agent_toolset
 from harness.agent_tools.agent_tools import agent_tool, noSessionLog, tool_subject
 from harness.agent_tools.tool_call import ToolCall
+from harness.graph.file_lines import long_path
 from harness.installation.data_class import SourceFile, data_field, language_adapter
 from harness.markdown.format import Format
 from harness.mcp.mcp_annotations import mcp
@@ -394,15 +395,17 @@ class FileManager:
     def list(self, folder: str = "") -> Folder:
         """List the entries of folder, a path from the session's workpath (the workpath when empty) inside one of its roots: folders first, then files, each with its path and size; no entries when the folder is not there, such as one deleted since a page listed it. What a change to a session.json leaves beside it, its lock file and a killed writer's staged text, is no one's work and is left out."""
         target = self._inside(folder)
-        if not target.is_dir():
+        if not long_path(target).is_dir():
             return Folder(self._relative(target), [])
-        entries = sorted((entry for entry in target.iterdir() if not self._is_left_beside_a_record(entry)), key=lambda entry: (not entry.is_dir(), entry.name.lower()))
+        # Each entry named under the plain path, so its path from the workpath is written as every other is.
+        listed = (target / entry.name for entry in long_path(target).iterdir())
+        entries = sorted((entry for entry in listed if not self._is_left_beside_a_record(entry)), key=lambda entry: (not long_path(entry).is_dir(), entry.name.lower()))
         return Folder(self._relative(target), [self._entry(entry) for entry in entries])
 
     def _is_left_beside_a_record(self, entry: Path) -> bool:
         """Whether entry is a file a change to a session.json left beside it, as the session's record tells; a file
         manager reading for no session leaves nothing out."""
-        return self._record is not None and entry.is_file() and self._record.is_left_beside(entry)
+        return self._record is not None and long_path(entry).is_file() and self._record.is_left_beside(entry)
 
     @mcp
     @agent_tool
@@ -410,9 +413,9 @@ class FileManager:
     def read(self, path: str) -> FileText:
         """Return the text of path, a file inside one of the session's roots, named from its workpath, with the version of its content, which a write of it passes back; no text and no version when the file is not there, such as one deleted since a page listed it. A path inside a .git folder is refused."""
         target = self._inside(path)
-        if not target.is_file():
+        if not long_path(target).is_file():
             return FileText(self._relative(target), "", "", exists=False)
-        data = target.read_bytes()
+        data = long_path(target).read_bytes()
         # Line ends read as a text file reads them, so \r\n and \r are each one \n.
         text = data.decode("utf-8", errors="replace").replace("\r\n", "\n").replace("\r", "\n")
         return FileText(self._relative(target), text, version_of(data))
@@ -425,12 +428,12 @@ class FileManager:
         target = self._inside(path)
         if self._record is not None and self._record.is_its_file(target):
             raise SessionRecordWriteRefused(path)
-        on_disk = version_of(target.read_bytes()) if target.is_file() else ""
+        on_disk = version_of(long_path(target).read_bytes()) if long_path(target).is_file() else ""
         if on_disk != version:
             raise FileChangedSinceReadError(path, version, on_disk)
         data = text.encode("utf-8")
-        target.parent.mkdir(parents=True, exist_ok=True)
-        target.write_bytes(data)
+        long_path(target.parent).mkdir(parents=True, exist_ok=True)
+        long_path(target).write_bytes(data)
         if not on_disk:
             # A new file is one the kept listing of its working copy does not hold yet.
             self._listing.changed()
@@ -481,8 +484,8 @@ class FileManager:
         return "" if target == self._workpath else Path(os.path.relpath(target, self._workpath)).as_posix()
 
     def _entry(self, entry: Path) -> FolderEntry:
-        is_folder = entry.is_dir()
-        return FolderEntry(self._relative(entry), is_folder, 0 if is_folder else entry.stat().st_size)
+        is_folder = long_path(entry).is_dir()
+        return FolderEntry(self._relative(entry), is_folder, 0 if is_folder else long_path(entry).stat().st_size)
 
     def _glob_expression(self, pattern: str) -> re.Pattern[str]:
         """A glob pattern as a regular expression over a path written with `/`: `**/` is any number of folders, `*` and

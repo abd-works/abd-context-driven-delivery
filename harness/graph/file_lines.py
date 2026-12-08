@@ -1,13 +1,71 @@
-"""FileLines. The lines of each source file a graph build reads, read from disk once per build."""
+"""FileLines. The lines of each source file a graph build reads, read from disk once per build; and the form of a path
+every read of a working-copy file opens it by, whatever its length (``long_path``)."""
 
 from __future__ import annotations
 
+import ntpath
+import os
 from contextvars import ContextVar, Token
 from enum import Enum
 from pathlib import Path
 from types import TracebackType
+from typing import Iterator
 
 from harness.markdown.markdown import MarkdownText
+
+# The length from which Windows refuses a plain path when long paths are switched off (LongPathsEnabled 0): a folder
+# can be no longer than 247 characters (MAX_PATH, 260, less the 12 a file name inside it needs), and a file no longer
+# than 259. Python then answers False to ``exists`` and raises FileNotFoundError on a read, though git wrote the file.
+WINDOWS_PATH_LIMIT = 248
+# The prefix of an extended-length path, which Windows opens at any length, and the one of a UNC path in that form.
+EXTENDED_LENGTH_PREFIX = "\\\\?\\"
+_EXTENDED_UNC_PREFIX = EXTENDED_LENGTH_PREFIX + "UNC\\"
+_UNC_PREFIX = "\\\\"
+
+
+def extended_length_form(path: str, limit: int = WINDOWS_PATH_LIMIT) -> str:
+    """path, an absolute Windows path, in its extended-length form (``\\\\?\\C:\\...``, ``\\\\?\\UNC\\server\\...`` for a
+    UNC path) once it is limit characters or longer, so Windows opens it whatever its length; normalised first, since
+    Windows reads an extended-length path as written, with no ``/``, ``.`` or ``..``. A shorter path, a relative one,
+    and one already in that form are answered as they are. A walk gives limit 0, so every folder below its top is
+    reached, however long."""
+    if len(path) < limit or path.startswith(EXTENDED_LENGTH_PREFIX) or not ntpath.isabs(path):
+        return path
+    normal = ntpath.normpath(path)
+    if normal.startswith(_UNC_PREFIX):
+        return _EXTENDED_UNC_PREFIX + normal[len(_UNC_PREFIX):]
+    return EXTENDED_LENGTH_PREFIX + normal if ntpath.splitdrive(normal)[0] else path
+
+
+def plain_form(path: str) -> str:
+    """path with its extended-length prefix taken off, ``\\\\server\\...`` again for a UNC path: the form every node, answer
+    and comparison names a file by. A path in no extended-length form is answered as it is."""
+    if path.startswith(_EXTENDED_UNC_PREFIX):
+        return _UNC_PREFIX + path[len(_EXTENDED_UNC_PREFIX):]
+    return path[len(EXTENDED_LENGTH_PREFIX):] if path.startswith(EXTENDED_LENGTH_PREFIX) else path
+
+
+def long_path(path: Path | str) -> Path:
+    """path as a read, a write, a listing or a look at a working-copy file opens it: on Windows, in its extended-length
+    form once its absolute path is too long for a plain one (``extended_length_form``); elsewhere, and when it is short
+    enough, path itself. Use it only to reach the disk: a node, an answer, or a path compared with another keeps the
+    plain path, which names the file the way every other part of CDD names it."""
+    if os.name != "nt":
+        return Path(path)
+    absolute = os.path.abspath(path)
+    return Path(path) if len(absolute) < WINDOWS_PATH_LIMIT else Path(extended_length_form(absolute))
+
+
+def walk(top: Path | str) -> Iterator[tuple[str, list[str], list[str]]]:
+    """``os.walk`` under top, the working copy's file walk, reaching every folder below it however long its path, each
+    folder given as its absolute path in its plain form; a walker narrows the folders it enters by changing the list of
+    folders it is given, as with ``os.walk``. On Windows the walk goes through top's extended-length form, since a plain
+    walk passes over, without a word, every folder whose path is too long to open."""
+    if os.name != "nt":
+        yield from os.walk(top)
+        return
+    for folder, folders, names in os.walk(extended_length_form(os.path.abspath(top), limit=0)):
+        yield plain_form(folder), folders, names
 
 
 class PathKind(Enum):
@@ -89,15 +147,16 @@ class FileLines:
         return kept[key]
 
     def _read(self) -> tuple[PathKind, list[str]]:
-        path = self.path
+        path = long_path(self.path)
         if path.is_file():
             return PathKind.FILE, path.read_text(encoding="utf-8").splitlines()
         if not path.is_dir():
             return PathKind.MISSING, []
         lines: list[str] = []
-        for inside in sorted(path.rglob("*")):
+        folder = Path(os.path.abspath(self.path))
+        for inside in sorted(Path(found, name) for found, _folders, names in walk(folder) for name in names):
             read = FileLines(inside)
             if inside.suffix.lower() in self.FOLDER_SUFFIXES and read.kind is PathKind.FILE:
-                lines.append(f"// {inside.relative_to(path).as_posix()}")
+                lines.append(f"// {inside.relative_to(folder).as_posix()}")
                 lines.extend(read.lines)
         return PathKind.FOLDER, lines

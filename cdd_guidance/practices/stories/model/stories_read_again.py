@@ -10,6 +10,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterable
 
+from harness.graph.file_lines import long_path
+
 from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownScenario
 from cdd_guidance.practices.stories.model.markdown.scenario_file import ScenarioFileReading
 from cdd_guidance.practices.stories.model.story_map import CODE_FILE_FACT, HEADED_IN_FACT, Epic
@@ -72,7 +74,7 @@ class StoriesReadAgain:
         story file holds has. Every other story keeps the parts the graph holds, which the map's stories take again. None
         when a map is gone or written in a format no Stories format reads, the graph holds no story or epic read from
         it, or a story file read with them gives an epic or story of its own."""
-        if any(not path.is_file() or self._reading.practice.formats.reading(path) is None or not self._held_from(path) for path in maps):
+        if any(not long_path(path).is_file() or self._reading.practice.formats.reading(path) is None or not self._held_from(path) for path in maps):
             return None
         held = [story for path in maps for story in self._held_from(path) if story.type == "Story"]
         written = {self._chain_written(story) for path in maps for story in self._stories_written_in(path)}
@@ -127,7 +129,7 @@ class StoriesReadAgain:
     def _read_with_the_map(self, path: Path) -> bool:
         """Whether a refresh of path reads every story file again: a story map, a thin slice, a saved story graph, a
         file that is gone, or one outside the folder the practice reads."""
-        return not path.is_file() or self._root not in Path(path).resolve().parents or is_story_map_file(path) or path.name in THIN_SLICING_FILES or path.name == STORY_GRAPH_FILE
+        return not long_path(path).is_file() or self._root not in Path(path).resolve().parents or is_story_map_file(path) or path.name in THIN_SLICING_FILES or path.name == STORY_GRAPH_FILE
 
     def _stories_on_a_map(self) -> dict[str, list["Node"]]:
         """The story nodes read from a story map, by name."""
@@ -142,7 +144,7 @@ class StoriesReadAgain:
         type, a scenarios file in markdown by its story sections, which the story map those stories are on takes."""
         names: set[str] = set()
         for path in files:
-            text = path.read_text(encoding="utf-8")
+            text = long_path(path).read_text(encoding="utf-8")
             reader = story_files.reader_of(path)
             if reader is not None:
                 names.update(story.name for story in reader.story_file(self._relative(path), text, story_files.project).stories)
