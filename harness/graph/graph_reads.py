@@ -4,6 +4,7 @@ apart, in a worker process, is said by the graph's toolset from the call it answ
 
 from __future__ import annotations
 
+import logging
 import threading
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, TypeVar
@@ -30,6 +31,9 @@ if TYPE_CHECKING:
 
 Read = TypeVar("Read")
 
+
+# Every whole read says why when it starts, in the server's log, so a restart that reads everything is never silent.
+_LOG = logging.getLogger(__name__)
 
 class JoinedRefresh:
     """The after-edit refreshes waiting for one graph, built where apart says, carried out as one: the first of them to
@@ -203,6 +207,7 @@ class GraphReads:
         before the read; the graph is then no longer stale. A read that fails leaves the graph stale, since it forgot
         every node before it read."""
         graph = self._graph
+        _LOG.warning("reading the whole graph of %s: %s", graph.scope.folder, rebuilt.reason if rebuilt is not None else "a load asked for it")
         self._reading_whole = True
         try:
             graph.practices.open_chosen()
