@@ -4,10 +4,11 @@ file again."""
 
 from __future__ import annotations
 
+from dataclasses import dataclass
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from harness.graph.saved_graph import WRITTEN_IN_FACT
+from harness.graph.saved_graph import WRITTEN_IN_FACT, FactValue
 from harness.markdown.markdown import MarkdownText
 
 from cdd_guidance.practices.stories.model.story_recording import StoryRecording
@@ -29,6 +30,19 @@ _SECTIONS_FACT = "sections"
 _CHILD_COUNT_FACT = "child_count"
 # The fact a story map node keeps the paragraphs under its heading in.
 _DESCRIPTION_FACT = "description_text"
+
+
+@dataclass(frozen=True)
+class _HeldStep:
+    """A step of a scenario, as the file read now writes it (step, in found, the scenario parsed) and as the graph holds
+    it (held, the scenario's step edges, under scenario_node)."""
+
+    read: StoryMap
+    scenario_node: Node
+    found: StoryNode
+    step: StoryNode
+    node: Node
+    held: list
 
 
 class MovedInGraph:
@@ -131,35 +145,55 @@ class MovedInGraph:
             found.steps[place].record(StoryRecording(read, practice, None), self._file, scenario_node)
         return self._took(scenario_node)
 
-    def step_read_again(self, scenario: str, place: int, whole: bool, practice: PracticeGuidance) -> bool:
-        """Take the step at place among the steps of the scenario carrying scenario as its lines now read: when whole,
-        the step and the steps chained onto it, recorded again where it was among the scenario's steps; else only the
-        steps chained onto it. Whether the graph held the scenario read from this file, the file writes a step there,
-        and no other step of the scenario is called as the step was or now is, since a step's id counts the steps of
-        its name before it; and so the graph took the edit."""
+    def step_read_again(self, scenario: str, place: int, practice: PracticeGuidance) -> bool:
+        """Take the step at place among the steps of the scenario carrying scenario as its lines now read, with the
+        steps chained onto it, recorded again where it was among the scenario's steps. Whether the graph held the
+        scenario read from this file, the file writes a step there, and no other step of the scenario is called as the
+        step was or now is, since a step's id counts the steps of its name before it; and so the graph took the edit."""
+        at = self._step_held_at(scenario, place)
+        if at is None:
+            return False
+        others = [each.recorded_name for top in at.found.steps for each in (top, *top.ands) if top is not at.step]
+        if at.node.name in others or at.step.recorded_name in others:
+            return False
+        self._drop({id(each) for each in self._read_here_under(at.node)})
+        recording = StoryRecording(at.read, practice, None)
+        with at.read.batch_schema_sync():
+            at.step.record(recording, self._file, at.scenario_node)
+        if place + 1 < len(at.held):
+            self._nodes.edge_index.move_before("steps", recording.node_of(at.step), at.held[place + 1].child)
+        return self._took(at.scenario_node)
+
+    def continuations_read_again(self, scenario: str, place: int, practice: PracticeGuidance) -> bool:
+        """Take only the steps chained onto the step at place among the steps of the scenario carrying scenario as their
+        lines now read. Whether the graph held the scenario read from this file and the file writes a step there, and
+        so took the edit."""
+        at = self._step_held_at(scenario, place)
+        if at is None:
+            return False
+        self._drop({id(each) for each in self._read_here_under(at.node) if each is not at.node})
+        recording = StoryRecording(at.read, practice, None)
+        with at.read.batch_schema_sync():
+            for continuation in at.step.ands:
+                continuation.record(recording, self._file, at.node)
+        return self._took(at.scenario_node)
+
+    def _step_held_at(self, scenario: str, place: int) -> _HeldStep | None:
+        """The step at place among the steps of the scenario carrying scenario, as the file now reads it and as the
+        graph holds it read from this file; none when the graph holds no such scenario or the file writes no step
+        there."""
         read, scenario_node = self._file_read(), self._read_here(scenario)
         found = self._parsed_at(read, scenario)
         held = self._nodes.edge_index.from_parent("steps", scenario_node) if scenario_node is not None else []
         if found is None or place >= len(found.steps) or place >= len(held):
-            return False
-        step, node = found.steps[place], held[place].child
-        others = [each.recorded_name for top in found.steps for each in (top, *top.ands) if top is not step]
-        if whole and (node.name in others or step.recorded_name in others):
-            return False
-        dropped = {id(each) for each in self._read_here_under(node) if whole or each is not node}
+            return None
+        return _HeldStep(read, scenario_node, found, found.steps[place], held[place].child, held)
+
+    def _drop(self, dropped: set[int]) -> None:
+        """Drop the nodes whose ids are in dropped from the graph, with every edge of any practice to or from one."""
         for practice_opened in self._nodes.graph.practices.opened.values():
             practice_opened.reading.in_graph.edge_index.drop(lambda edge: id(edge.parent) in dropped or id(edge.child) in dropped)
         self._nodes.drop(dropped)
-        recording = StoryRecording(read, practice, None)
-        with read.batch_schema_sync():
-            if whole:
-                step.record(recording, self._file, scenario_node)
-            else:
-                for continuation in step.ands:
-                    continuation.record(recording, self._file, node)
-        if whole and place + 1 < len(held):
-            self._nodes.edge_index.move_before("steps", recording.node_of(step), held[place + 1].child)
-        return self._took(scenario_node)
 
     def example_written(self, path: str) -> bool:
         """Take the example at path as its row now reads: its name, under the graph id that name gives it, and its row's
@@ -317,10 +351,8 @@ class MovedInGraph:
         one read again. A rename writes no line more or fewer, so no other node moves; a name that breaks onto another
         line writes more, which only a read of the files takes. Whether the graph held a node at each path, no name
         breaks a line, and no other node already holds the new id, and so took the rename."""
-        if any(len(name.splitlines()) > 1 for name in names.values()):
-            return False
-        held = {path: self._held(path) for path in names}
-        if not all(held.values()) or any(self._taken(node, names[path]) for path, nodes in held.items() for node in nodes):
+        held = self._held_for_renames(names)
+        if held is None:
             return False
         files = set()
         for path, nodes in held.items():
@@ -331,6 +363,16 @@ class MovedInGraph:
             self._read_sections_of(file)
         self._nodes.root.tree.rebuild()
         return True
+
+    def _held_for_renames(self, names: dict[str, str]) -> dict[str, list[Node]] | None:
+        """The nodes the graph holds at each path in names; none when a name breaks onto another line, the graph holds
+        no node at a path, or another node already holds the id a node takes once renamed."""
+        if any(len(name.splitlines()) > 1 for name in names.values()):
+            return None
+        held = {path: self._held(path) for path in names}
+        if not all(held.values()) or any(self._taken(node, names[path]) for path, nodes in held.items() for node in nodes):
+            return None
+        return held
 
     def given_descriptions(self, descriptions: dict[str, str]) -> bool:
         """Give each node at a path in descriptions, read from this file, its new description, the lines
@@ -348,7 +390,7 @@ class MovedInGraph:
         """Give node description: on the parsed part it is, or among its facts for a node a saved graph made."""
         self._fact_given(node, _DESCRIPTION_FACT, description)
 
-    def _fact_given(self, node: Node, fact: str, value: object) -> None:
+    def _fact_given(self, node: Node, fact: str, value: FactValue) -> None:
         """Give node value as fact: on the parsed part it is, or among its facts for a node a saved graph made."""
         if fact in node.graph_facts:
             setattr(node, fact, value)

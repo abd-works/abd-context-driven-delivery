@@ -617,7 +617,8 @@ class OpenedStoryMap:
     def save_step_said(self, step: StoryNode) -> StoryMap:
         """Save what step now says, made on the map last shown, by writing its line in its scenario's lines in its
         scenarios file (*ScenarioNodeLines* ``step_said``), every other line left as it was, and having the knowledge
-        graph take the step as its lines now read (*MovedInGraph* ``step_read_again``). Saved as any other edit
+        graph take the step as its lines now read (*MovedInGraph* ``step_read_again``, or ``continuations_read_again`` for
+        what is chained onto it). Saved as any other edit
         (``save``) when the step is not a scenario's, or the graph holds no node of its scenario read from this
         file."""
         return self._save_step_lines(step, lambda lines, at: lines.step_said(at, step), True)
@@ -643,7 +644,7 @@ class OpenedStoryMap:
             return self.save()
         at = _place_among(step, [each for first in scenario.steps for each in (first, *first.ands)])
         place = _place_among(top, scenario.steps)
-        return self._save_on_own_lines(LinesEdit(step, nodes, lambda lines, node: write(lines, at), lambda in_graph: in_graph.step_read_again(scenario.read_path, place, whole and step is top, self._stories)))
+        return self._save_on_own_lines(LinesEdit(step, nodes, lambda lines, node: write(lines, at), lambda in_graph: (in_graph.step_read_again if whole and step is top else in_graph.continuations_read_again)(scenario.read_path, place, self._stories)))
 
     def _save_added_to_scenarios(self, added: StoryNode, parent: StoryNode) -> StoryMap:
         """Save a scenario added to a story by putting in its heading after the story's scenario
