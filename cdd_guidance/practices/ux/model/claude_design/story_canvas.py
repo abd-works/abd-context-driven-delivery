@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import re
+from dataclasses import dataclass
 from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Dict, Iterable, List, Optional
@@ -38,6 +39,8 @@ if TYPE_CHECKING:
     from cdd_guidance.practices.ux.model.claude_design.story_canvas_graph import StoryCanvasGraph
 
 _EXPLORER_TEMPLATE = Path(__file__).with_name("explorer.dc.html")
+# How far the context panel sets a sub-epic in for each level it is nested, in pixels.
+_SUB_EPIC_INDENT = 12
 _CONTEXT_PANEL_STYLE = (
     f"body{{margin:0;background:{BACKGROUND}}}"
     ".cx-epic,.cx-sub{font:600 11px/1.6 'JetBrains Mono',ui-monospace,monospace;text-transform:uppercase;letter-spacing:.08em;color:#4A4A52;padding:4px 0}"
@@ -145,6 +148,7 @@ def source_key(story: "Story", scenario: "Scenario | Background") -> str:
     return key if place == 1 else f"{key} #{place}"
 
 
+@dataclass
 class StoryCanvasSetup:
     """What a story canvas is drawn with: *story_graph*, the knowledge graph's story map the canvas is drawn from
     (*StoryCanvasGraph*), which says which screens show each story, scenario and step, and which class cards and example
@@ -154,16 +158,22 @@ class StoryCanvasSetup:
     an "open in the file viewer" request; and the canvas's *title*, the name its version is published under
     (``ux-mockup``), so the canvas names itself as its file does."""
 
-    def __init__(self, story_graph: "StoryCanvasGraph", workspace: Optional[str] = None, ux_map: Optional[UxMap] = None,
-                 sources: Optional[Dict[str, str]] = None, title: str = "", ux_file: Optional[str] = None) -> None:
-        self.story_graph = story_graph
-        # The file the UX map was read from, named from the UX practice's root, whose nodes the canvas's graph carries;
-        # none carries every UX map the graph holds.
-        self.ux_file = ux_file
-        self.title = title
-        self.ux_map = ux_map
-        self.sources = dict(sources or {})
-        self.project = Path(workspace) / "project" if workspace else None
+    story_graph: "StoryCanvasGraph"
+    workspace: Optional[str] = None
+    ux_map: Optional[UxMap] = None
+    sources: Optional[Dict[str, str]] = None
+    title: str = ""
+    # The file the UX map was read from, named from the UX practice's root, whose nodes the canvas's graph carries;
+    # none carries every UX map the graph holds.
+    ux_file: Optional[str] = None
+
+    def __post_init__(self) -> None:
+        self.sources = dict(self.sources or {})
+
+    @property
+    def project(self) -> Optional[Path]:
+        """The workspace's ``project`` folder, which holds what people already made on the canvas; none without one."""
+        return Path(self.workspace) / "project" if self.workspace else None
 
 
 class ClaudeDesignStoryMap(DiagramStoryMap):
@@ -268,7 +278,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         """An epic in the context panel at depth (0 for an epic of the map), then its sub-epics, as deep as the map
         nests them, then its stories."""
         if depth:
-            lines = [f'<div class="cx-sub" style="padding-left: {12 * depth}px">{text_on_canvas(epic.name)}</div>']
+            lines = [f'<div class="cx-sub" style="padding-left: {_SUB_EPIC_INDENT * depth}px">{text_on_canvas(epic.name)}</div>']
         else:
             lines = [f'<div class="cx-epic">{text_on_canvas(epic.name)}</div>']
         for sub in epic.epics:
@@ -425,19 +435,21 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
         ends = _action_ends(scenario) if unnamed else []
         for step, phase in _phased_steps(scenario):
             waiting.take(step, phase)
-            named = self.shown_on(step)
-            derived = [screen for screen in unnamed if screen not in named] if any(step is end for end in ends) else []
-            shown = [screen for screen in [*named, *derived] if not self._blank(screen)]
+            shown = self._shown_at(step, unnamed, ends)
             prototype = prototype or next((artboard_stem(s.prototype) for s in shown if s.prototype), "")
             if shown:
                 waiting.images = [f"../{s.image}" for s in shown if self._screenshot(s)]
                 groups.append(waiting)
                 waiting = _StepGroup()
-        if waiting.lines and groups:
-            groups[-1].take_all(waiting)
-        elif waiting.lines:
-            groups.append(waiting)
+        _close_last_group(groups, waiting)
         return groups, prototype
+
+    def _shown_at(self, step: Step, unnamed: List[Screen], ends: List[Step]) -> List[Screen]:
+        """The screens a group ending on step shows, blank ones left out: each screen that names step, then, when step
+        ends an action, each screen of unnamed, which names none of the scenario's steps."""
+        named = self.shown_on(step)
+        derived = [screen for screen in unnamed if screen not in named] if any(step is end for end in ends) else []
+        return [screen for screen in [*named, *derived] if not self._blank(screen)]
 
     def _group_entry(self, group: "_StepGroup") -> dict:
         """The group as the explorer's tree holds it, with the path of each of its steps (``a``), with the terms each of its lines links to a class, each with the
@@ -545,6 +557,17 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
             return ux_map
         screens = ClaudeDesignUxMap.create()
         return screens.copy_of(ux_map) if ux_map is not None else screens
+
+
+def _close_last_group(groups: List["_StepGroup"], waiting: "_StepGroup") -> None:
+    """Put the steps after the last group that ends on a screen into that group, or, when no group does, keep them as
+    the one group."""
+    if not waiting.lines:
+        return
+    if groups:
+        groups[-1].take_all(waiting)
+    else:
+        groups.append(waiting)
 
 
 # An example's name linked in a step, `[three panes on](#arrange-panes/.../three-panes-on)`, which the step's sentence

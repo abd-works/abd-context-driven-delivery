@@ -25,7 +25,7 @@ from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import (
     UxMapUnreadable,
 )
 from cdd_guidance.practices.ux.model.claude_design.screen_files import ScreenFiles
-from cdd_guidance.practices.ux.model.claude_design.story_canvas_graph import ScopeLinkReachesNothing
+from cdd_guidance.practices.ux.model.claude_design.story_canvas_graph import ScopeLinkReachesNothing, StoryCanvasGraph, StoryMapNotOnGraph
 from cdd_guidance.practices.ux.model.claude_design.story_screen import PortedCanvasMarkup, StoryScreen, WrittenMarkup
 from cdd_guidance.practices.ux.model.json.nodes import JsonUxMap
 from harness.design_canvas.versions import UnshownStepValues
@@ -379,6 +379,10 @@ with description("a project's story canvas rendered in one call") as self:
             write(self.root, "ux/ux.json", json.dumps({**UX_MAP, "scope": "[Pay Order](#pay-order)"}, indent=2))
             canvas = project_canvas(self.root, graph_of(self.root), RecordedFixtures())
             expect(lambda: canvas.render({"order-plan": order_screen()})).to(raise_error(ScopeLinkReachesNothing, contain("#pay-order")))
+
+    with context("with a knowledge graph that reads no Stories practice"):
+        with it("should stop saying the graph holds no story map to draw"):
+            expect(lambda: StoryCanvasGraph(Graph())).to(raise_error(StoryMapNotOnGraph, contain("no Stories practice")))
 
     with context("when the project keeps one canvas and it is already published"):
         with before.each:

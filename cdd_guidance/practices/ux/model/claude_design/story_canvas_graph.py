@@ -53,7 +53,11 @@ class StoryCanvasGraph:
     def __init__(self, graph: Graph, scope: str = "") -> None:
         self.graph = graph
         self.scope = scope
-        self.tree = StoryTree.of_graph(graph)
+        tree = StoryTree.of_graph(graph)
+        if tree is None:
+            raise StoryMapNotOnGraph("The knowledge graph reads no Stories practice to draw the story canvas from: load the "
+                                     "project's story map and story tests into the graph, then draw the canvas again.")
+        self.tree = tree
         # The parts drawn, each with its node; made again in the canvas's own classes when a canvas is drawn on.
         self._parts = GraphStoryParts(self.tree)
         # Where each story's node links: its scenarios file at the heading or story call that names it, read once.
