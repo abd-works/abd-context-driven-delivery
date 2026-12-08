@@ -4,10 +4,10 @@ import type { AgentSpawnInput, AgentSpawnResult, EngineInterface, PromptSubmitAt
 import type { InPlaceEdit, PromptStep, QueueFailure, QueueJson, QueuedPrompt, SubAgentTask } from '../../types'
 import { finishedPlan, nextPlan, type PlanCall } from './plan-steps'
 import { PromptQueue, listedItems, parseJsonArray, slashCommandOf } from './queue-order'
-import { botClear, botFlush, botNew, botSetTheme } from './bot-client'
+import { botFlush, botNew, botSetTheme } from './bot-client'
 import { itemAddInterruption, itemAddStep, itemAssign, itemAttach, itemDone, itemEdit, itemMove, itemRemove, itemReopen, itemSetSteps, itemSplit } from './item-client'
 import { itemStepBack, itemStepEdit, itemStepMove, itemStepOn, itemStepRemove } from './item-step-client'
-import { QueueCallFailed, SERVERS, chatsList, queueClear, queueFlush, queueIsOnlyTalk, queueNewItem, queueSendToChat, queueShow, queueHandOut, queueSwitchOff, queueSwitchOn, type Answered, type HandOut, type HandOutCard } from './queue-client'
+import { QueueCallFailed, SERVERS, chatsList, queueFlush, queueIsOnlyTalk, queueNewItem, queueSendToChat, queueShow, queueHandOut, queueSwitchOff, queueSwitchOn, type Answered, type HandOut, type HandOutCard } from './queue-client'
 
 const GROUPING_MODEL = 'sonnet'
 const GROUPING_TOKENS = 4096
@@ -526,28 +526,18 @@ export async function isEditing($: EngineInterface): Promise<boolean> {
   return (await read($, editing)) !== null
 }
 
-export async function clearQueue($: EngineInterface): Promise<void> {
-  await changeQueue($, () => queueClear($))
-}
-
-/** Flush: the cdd server keeps a timestamped copy of the whole queue file in the chat's queue archive, which
- * queue.load_from_file builds the queue again from, then empties the queue, every card and every robot's theme, as
- * queue.flush does; the button asks for nothing more. A toast says what it did and where the copy is kept. */
+/** Flush: the cdd server takes the finished cards off, keeping a copy of each in the chat's queue archive, as
+ * queue.flush does; every open card and every robot's theme stay, and a robot no card names any more is forgotten. No
+ * button takes open cards off: queue.clear, which does, is the lead's MCP tool alone. A toast says what it did. */
 export async function flushQueue($: EngineInterface): Promise<void> {
-  const before = (await heldQueue($)).prompts.length
   if (await changeQueue($, () => queueFlush($))) {
     await forgetRobotsNoCardNames($)
-    $.ui.toast(`Flushed: kept a copy of the queue in its archive and took off all ${before} card${before === 1 ? '' : 's'}.`)
+    $.ui.toast('Flushed: took the finished cards off, keeping a copy of each in the queue archive; every open card stays.')
   }
 }
 
-/** Clear on a robot's line: the cdd server takes that robot's done cards off, archived, as bot.clear does. */
-export async function clearRobot($: EngineInterface, robot: string): Promise<void> {
-  await changeQueue($, () => botClear($, robot))
-}
-
-/** Flush on a robot's line: the cdd server takes every card of that robot off, done or not, archived, as bot.flush
- * does; a robot no card names any more is forgotten. */
+/** Flush on a robot's line: the cdd server takes that robot's finished cards off, archived, as bot.flush does; its open
+ * cards stay, and a robot no card names any more is forgotten. */
 export async function flushRobot($: EngineInterface, robot: string): Promise<void> {
   if (await changeQueue($, () => botFlush($, robot))) {
     await forgetRobotsNoCardNames($)

@@ -160,12 +160,12 @@ The items one chat has queued, in the order they will be done, kept in a file in
 	// keeps a copy of the queue it replaces in the archive first; a missing file raises SavedQueueNotFound, a file holding no queue QueueFileUnreadable
 + switch_on(): dict
 + switch_off(): dict
-+ clear(): dict
-	// takes off the done items only; with none done, nothing is taken off
-+ take_off_items(taken: Callable[[Item], bool]): dict
-	// the items taken picks go into the archive, their files deleted; clear, bot.clear and bot.flush go through it
 + flush(): dict
-	// keeps a copy of the whole file in the archive, then empties the queue: every item and every bot's theme
+	// takes off the done items only, archived; every open item and every bot's theme stay; with none done, nothing is taken off; the queue band's flush button calls it
++ take_off_items(taken: Callable[[Item], bool]): dict
+	// the items taken picks go into the archive, their files deleted; flush, bot.flush and bot.clear go through it
++ clear(): dict
+	// the lead's MCP tool alone, never a button: keeps a copy of the whole file in the archive, then empties the queue, every item, open or done, and every bot's theme
 + hand_off(): str
 + hand_out(handed: dict[str, str]): dict
 	// what the lead hands out in sub-agent mode: {unassigned, working, cards}; no card while an open item is on no bot; else each bot's next_item, at most MOST_ROBOTS_AT_ONCE (4) robots running, a bot still working the card it was handed counted and passed over
@@ -204,10 +204,10 @@ A robot of a chat's queue in sub-agent mode: its name, as the queue first spelle
 + set_theme(theme: str): dict
 + remove(): dict
 	// its items go back to no bot, keeping their work; its theme comes off
-+ clear(): dict
-	// takes off its done items only, archived, as queue.clear does for the whole queue
 + flush(): dict
-	// takes off every item of it, done or not, archived; it keeps its theme
+	// takes off its done items only, archived, as queue.flush does for the whole queue; its open items and its theme stay; the robot line's flush button calls it
++ clear(): dict
+	// the lead's MCP tool alone, never a button: takes off every item of it, done or not, archived; it keeps its theme
 + is_working(handed: str): bool
 	// whether the card it was last handed is still its next_item
 ---<<changes through>>--> Queue

@@ -1,8 +1,6 @@
 import type { EngineInterface, RenderInput } from 'claude-code'
 
 import {
-  clearQueue,
-  clearRobot,
   flushQueue,
   flushRobot,
   editPrompt,
@@ -45,7 +43,6 @@ import type { InPlaceEdit, PromptStep, QueuedPrompt, SubAgentTask } from '../../
 import { progressOf } from './plan-steps'
 import {
   ADD_SVG,
-  CLEAR_SVG,
   FLUSH_SVG,
   IconButtonView,
   TipView,
@@ -129,7 +126,6 @@ export function QueueView($: EngineInterface, e: AbovePromptEvent, state: QueueS
         {state.isExpanded && IconButtonView(elements, subAgentsIcon(state), () => toggleSubAgentMode($))}
         {state.isExpanded && state.selected.length > 0 && IconButtonView(elements, sendToChatIcon(state), () => toggleChatChoices($))}
         {state.isExpanded && IconButtonView(elements, FLUSH_ICON, () => flushQueue($))}
-        {state.isExpanded && IconButtonView(elements, CLEAR_ICON, () => clearQueue($))}
       </Box>
     </Box>
   )
@@ -180,8 +176,7 @@ function ChatChoicesView($: EngineInterface, e: AbovePromptEvent, state: QueueSt
 }
 
 const ADD_ICON: Icon = { key: 'queue-add', svg: ADD_SVG, glyph: '+', tip: 'Run /queue on the draft: place it into the plan (Alt+Enter queues it as it is)' }
-const FLUSH_ICON: Icon = { key: 'queue-flush', svg: FLUSH_SVG, glyph: '⇣', tip: 'Flush: keep a timestamped copy of the queue file in the queue archive, then take the finished cards off' }
-const CLEAR_ICON: Icon = { key: 'queue-clear', svg: CLEAR_SVG, glyph: '✕', tip: 'Clear the queue' }
+const FLUSH_ICON: Icon = { key: 'queue-flush', svg: FLUSH_SVG, glyph: '⇣', tip: 'Flush: take the finished cards off, keeping a copy of each in the queue archive; every open card stays' }
 
 /**
  * The open queue, one line per task, each drawn as the chat's own rounded buttons are, the session name's among them,
@@ -439,8 +434,7 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
       <Box position="absolute" top={0} left={0}>
         <Button key={`collapse-agent-${number}`} plain label={rowBlanks} onPress={() => toggleAgentQueue($, place)} />
       </Box>
-      {IconButtonView(elements, { key: `flush-agent-${number}`, svg: FLUSH_SVG, glyph: '⇣', tip: `Flush ${name}: keep a copy of its cards in the queue archive, then take them all off` }, () => flushRobot($, name))}
-      {IconButtonView(elements, { key: `clear-agent-${number}`, svg: CLEAR_SVG, glyph: '✕', tip: `Clear ${name}: take its done cards off, keeping a copy in the queue archive` }, () => clearRobot($, name))}
+      {IconButtonView(elements, { key: `flush-agent-${number}`, svg: FLUSH_SVG, glyph: '⇣', tip: `Flush ${name}: take its finished cards off, keeping a copy of each in the queue archive; its open cards stay` }, () => flushRobot($, name))}
       {!isEditingTopic && TipView(elements, `edit-topic-${number}`, 'Edit topic', `opens a box for ${name}'s theme: Enter or Tab saves, Escape cancels`,
         <Button key={`edit-topic-${number}`} label="✎" onPress={() => editTopic($, name, theme)} />)}
     </Box>

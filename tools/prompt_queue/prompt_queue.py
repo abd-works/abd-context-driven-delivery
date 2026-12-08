@@ -31,10 +31,10 @@ QUEUE_FILE = "prompt-queue.json"
 _PROMPT_ID_LENGTH = 12
 # The folder beside a chat's queue file that holds the images and documents queued with its prompts.
 ATTACHMENTS_FOLDER = "attachments"
-# The folder that keeps a JSON copy of every prompt clear, remove or flush took off, and of the whole queue file each flush
+# The folder that keeps a JSON copy of every prompt flush, remove or clear took off, and of the whole queue file each clear
 # found, so the work stays on record: in the session's folder the queue's chat works in, else beside the chat's queue file.
 ARCHIVE_FOLDER = "queue-archive"
-# How a copy of the whole queue file that flush keeps in the queue archive is named, before the time it was copied: it
+# How a copy of the whole queue file that clear keeps in the queue archive is named, before the time it was copied: it
 # holds the queue as it stood, not prompts taken off, so the lookup of when a prompt was taken off reads past it.
 WHOLE_FILE_COPY = "prompt-queue-"
 # What marks a step that came from a message the person sent: a correction or comment filed under the goal it belongs to.
@@ -222,7 +222,7 @@ class SavedQueueNotFound(FileNotFoundError):
     """A call asked to load a queue from a file that is not there."""
 
     def __init__(self, path: Path) -> None:
-        super().__init__(f"no saved queue file is at {path}: name a file queue.save_to_file, queue.flush or a handoff wrote, or a queue archive copy")
+        super().__init__(f"no saved queue file is at {path}: name a file queue.save_to_file, queue.clear or a handoff wrote, or a queue archive copy")
         self.path = path
 
 
@@ -345,7 +345,7 @@ class ItemSteps:
 class Item:
     """*Item* is one piece of work on a chat's queue, drawn as a card: its own id, which stays when it moves or is
     edited, its text, the steps planned for it, the files queued with it, the bot it is given to in sub-agent mode, and
-    whether its work is done; a finished item stays on the queue, drawn dim, until the queue is cleared. Each of its
+    whether its work is done; a finished item stays on the queue, drawn dim, until the queue is flushed. Each of its
     tools changes it on its queue, holding the queue's file from its read to its write, and answers only that it worked;
     ``record`` is what the queue's file keeps of it, in the keys every lane's server reads."""
 
@@ -776,14 +776,14 @@ class Bot:
 
     @mcp
     @agent_tool
-    def clear(self) -> dict:
-        """Take this bot's done items off the queue, keeping a copy of them in the chat's queue archive and deleting the files attached to them, as queue.clear does for the whole queue; its items still to do and every other item stay. Answers only that it worked."""
+    def flush(self) -> dict:
+        """Take this bot's done items off the queue, keeping a copy of them in the chat's queue archive and deleting the files attached to them, as queue.flush does for the whole queue; its items still to do, its theme and every other item stay. Answers only that it worked."""
         return self._queue.take_off_items(lambda item: item.is_done and self._holds(item))
 
     @mcp
     @agent_tool
-    def flush(self) -> dict:
-        """Take every item of this bot off the queue, done or not, keeping a copy of each in the chat's queue archive and deleting the files attached to them, as queue.flush does for the whole queue; every other item stays. The bot keeps its theme, so it stays ready for new items; bot.remove takes the bot off. Answers only that it worked."""
+    def clear(self) -> dict:
+        """For the lead only, never a person's button: take every item of this bot off the queue, done or not, keeping a copy of each in the chat's queue archive and deleting the files attached to them; every other item stays. The bot keeps its theme, so it stays ready for new items; bot.remove takes the bot off. To take off only its finished items, call bot.flush. Answers only that it worked."""
         return self._queue.take_off_items(self._holds)
 
     def _holds(self, item: Item) -> bool:
@@ -1058,7 +1058,7 @@ class Queue:
     @mcp
     @agent_tool
     def load_from_file(self, path: str) -> dict:
-        """Build this chat's whole prompt queue in one call from the file at path, whole path from the drive: a file queue.save_to_file, queue.flush or a handoff wrote, or a queue archive copy of items taken off a queue. Its items, their bots, steps and states, and its bots' themes replace the queue's; whether the queue is on is kept unless the file says. A copy of the queue it replaces is kept in the chat's queue archive first. A file that is not there, or that holds no queue, is refused and nothing changes. Answers only that it worked."""
+        """Build this chat's whole prompt queue in one call from the file at path, whole path from the drive: a file queue.save_to_file, queue.clear or a handoff wrote, or a queue archive copy of items taken off a queue. Its items, their bots, steps and states, and its bots' themes replace the queue's; whether the queue is on is kept unless the file says. A copy of the queue it replaces is kept in the chat's queue archive first. A file that is not there, or that holds no queue, is refused and nothing changes. Answers only that it worked."""
         saved = JsonFile(Path(path), QueueFileUnreadable)
         if not saved.exists():
             raise SavedQueueNotFound(Path(path))
@@ -1085,8 +1085,8 @@ class Queue:
 
     @mcp
     @agent_tool
-    def clear(self) -> dict:
-        """Take the done items off the queue, keeping a copy of them in the chat's queue archive and deleting the files attached to them, and leave the work still to do. With no item done, nothing is done to clear: every item stays, so a second clear never takes off work a bot may be doing. Answers only that it worked."""
+    def flush(self) -> dict:
+        """Take the done items off the queue, keeping a copy of them in the chat's queue archive and deleting the files attached to them, and leave the work still to do and every bot's theme. With no item done, nothing is taken off: every open item stays, so a flush never takes off work a bot may be doing. Answers only that it worked."""
         return self.take_off_items(lambda item: item.is_done)
 
     def take_off_items(self, taken: Callable[[Item], bool]) -> dict:
@@ -1100,8 +1100,8 @@ class Queue:
 
     @mcp
     @agent_tool
-    def flush(self) -> dict:
-        """Archive the whole queue and empty it in one call: a copy of the whole queue file as it stands is kept in the chat's queue archive, named prompt-queue and the time, such as prompt-queue-20261124T044511Z.json, which queue.load_from_file builds the queue again from; then every item comes off, with a copy of each in the archive and the files attached to it deleted, and every bot's theme with them. Whether the queue is on is kept. Answers only that it worked."""
+    def clear(self) -> dict:
+        """For the lead only, never a person's button: archive the whole queue and empty it in one call, open items too. To take off only the finished items, call queue.flush. A copy of the whole queue file as it stands is kept in the chat's queue archive, named prompt-queue and the time, such as prompt-queue-20261124T044511Z.json, which queue.load_from_file builds the queue again from; then every item comes off, with a copy of each in the archive and the files attached to it deleted, and every bot's theme with them. Whether the queue is on is kept. Answers only that it worked."""
         with self._file.held():
             self._copy_whole_file()
             self._take_off(self.prompts)

@@ -17,12 +17,7 @@ export async function botSetTheme($: EngineInterface, bot: string, theme: string
   return changeTool($, 'bot.set_theme', { bot, theme })
 }
 
-/** Take the bot's done items off, archived, as queue.clear does for the whole queue. */
-export async function botClear($: EngineInterface, bot: string): Promise<Answered> {
-  return changeTool($, 'bot.clear', { bot })
-}
-
-/** Take every item of the bot off, done or not, archived, as queue.flush does for the whole queue. */
+/** Take the bot's done items off, archived, as queue.flush does for the whole queue; its open items stay. */
 export async function botFlush($: EngineInterface, bot: string): Promise<Answered> {
   return changeTool($, 'bot.flush', { bot })
 }

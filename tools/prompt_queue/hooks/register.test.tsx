@@ -59,7 +59,7 @@ function answered(prompt: Prompt) {
  * worked, a create with the ids it made. */
 function promptQueueTools(prompts: Prompt[]) {
   let added = 0
-  // The queue as each flush found it, the copy the cdd server keeps in the queue archive.
+  // The cards each flush took off, the copy the cdd server keeps of them in the queue archive.
   const flushes: string[] = []
   // Whether the person switched the queue on for the chat; most tests work a queue that is on.
   const switched = { isOn: true }
@@ -114,15 +114,11 @@ function promptQueueTools(prompts: Prompt[]) {
     },
     'queue.is_only_talk': args => ({ is_only_talk: TALK.includes(String(args.message)) }),
     'queue.new_item': args => ({ ok: true, id: made(String(args.text), (args.steps as string[] | undefined) ?? []) }),
-    'queue.clear': () => {
-      const unfinished = prompts.filter(prompt => !prompt.is_done)
-      prompts.splice(0, prompts.length, ...(unfinished.length === prompts.length ? [] : unfinished))
-      return ok
-    },
+    // As Queue.flush: the done cards come off, archived; every open card and every robot's theme stay.
     'queue.flush': () => {
-      flushes.push(JSON.stringify(prompts))
-      prompts.splice(0, prompts.length)
-      for (const robot of Object.keys(themes)) delete themes[robot]
+      const finished = prompts.filter(prompt => prompt.is_done)
+      if (finished.length) flushes.push(JSON.stringify(finished))
+      prompts.splice(0, prompts.length, ...prompts.filter(prompt => !prompt.is_done))
       return ok
     },
     'queue.send_to_chat': args => {
@@ -143,13 +139,9 @@ function promptQueueTools(prompts: Prompt[]) {
       themes[String(args.bot)] = String(args.theme)
       return ok
     },
-    // As Bot.clear and Bot.flush: this bot's done cards, or every card of it, come off; every other card stays.
-    'bot.clear': args => {
-      prompts.splice(0, prompts.length, ...prompts.filter(prompt => !(prompt.is_done && prompt.robot?.toLowerCase() === String(args.bot).toLowerCase())))
-      return ok
-    },
+    // As Bot.flush: this bot's done cards come off; its open cards and every other card stay.
     'bot.flush': args => {
-      prompts.splice(0, prompts.length, ...prompts.filter(prompt => prompt.robot?.toLowerCase() !== String(args.bot).toLowerCase()))
+      prompts.splice(0, prompts.length, ...prompts.filter(prompt => !(prompt.is_done && prompt.robot?.toLowerCase() === String(args.bot).toLowerCase())))
       return ok
     },
     'item.edit': args => {
@@ -305,7 +297,7 @@ function seedQueue(on: TestOn, isExpanded: boolean, queuedByKey = '', queued = Q
     stored.queue = { value: { chat: CHAT, prompts: server.prompts.map(answered), is_on: false }, version: stored.queue!.version + 1 }
   }
 
-  return { get prompts() { return server.prompts }, get isOn() { return server.switched.isOn }, flushes: server.flushes, sends: server.sends, stored, calls, refuse: (tool: string) => refused.add(tool), garble: (tool: string) => garbled.add(tool), switchOff }
+  return { get prompts() { return server.prompts }, get isOn() { return server.switched.isOn }, flushes: server.flushes, themes: server.themes, sends: server.sends, stored, calls, refuse: (tool: string) => refused.add(tool), garble: (tool: string) => garbled.add(tool), switchOff }
 }
 
 for (const surface of ['desktop', 'terminal'] as const) {
@@ -323,7 +315,7 @@ for (const surface of ['desktop', 'terminal'] as const) {
 
     const ui = await $.ui.mount({ ...BAND, surface })
 
-    expect(await ui.find({ type: 'Button', key: 'queue-clear' })).toBeDefined()
+    expect(await ui.find({ type: 'Button', key: 'queue-flush' })).toBeDefined()
     await ui.unmount()
   })
 
@@ -370,10 +362,10 @@ test('a queue stored with no prompts draws as a queue with none', async ($, on) 
 // answered it, rather than storing what cannot draw.
 test('a change answered with something other than success is a QueueCallFailed and leaves the queue as it was', async ($, on) => {
   const seeded = seedQueue(on, true)
-  seeded.garble('queue.clear')
+  seeded.garble('queue.flush')
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  await ui.press({ key: 'queue-clear' })
+  await ui.press({ key: 'queue-flush' })
 
   expect((seeded.stored.queue?.value as { prompts?: unknown[] }).prompts).toHaveLength(2)
   await ui.unmount()
@@ -433,46 +425,76 @@ for (const isPlaying of [true, false]) {
   })
 }
 
-test('flush keeps a copy of the queue as it stood, then empties the queue', async ($, on) => {
-  const seeded = seedQueue(on, true, '', [{ id: 'a', text: 'Write the scenarios', is_done: true }, { id: 'b', text: 'Run the unit tier' }])
+
+// Asked 2026-12-08 (card c39d0e3391a5): a flush took every card off, open ones too; flush takes off finished cards only.
+test('flush takes off only the finished cards, keeping every open card', async ($, on) => {
+  const seeded = seedQueue(on, true, '', ONE_DONE)
   on('ui.toast', () => ({ value: undefined }))
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'queue-flush' })
 
-  expect([seeded.flushes.length, seeded.prompts.map(prompt => prompt.id)]).toEqual([1, []])
+  expect([seeded.flushes.map(taken => JSON.parse(taken).map((card: { id: string }) => card.id)), seeded.prompts.map(prompt => prompt.id)]).toEqual([[['a']], ['b']])
   await ui.unmount()
 })
 
-test('flush with nothing finished keeps the copy and still empties the queue', async ($, on) => {
+test('flush takes nothing off when no prompt is done, so a flush never throws away the work still to do', async ($, on) => {
   const seeded = seedQueue(on, true)
   on('ui.toast', () => ({ value: undefined }))
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'queue-flush' })
 
-  expect([seeded.flushes.length, seeded.prompts.map(prompt => prompt.id)]).toEqual([1, []])
+  expect([seeded.flushes.length, seeded.prompts.map(prompt => prompt.id)]).toEqual([0, ['a', 'b']])
   await ui.unmount()
 })
 
-test('flush answers only success, so the mod draws the emptied queue queue.show answers', async ($, on) => {
-  const seeded = seedQueue(on, true)
+test("flush keeps every bot's theme", async ($, on) => {
+  const seeded = groupedQueue(on, GROUPED, ONE_DONE)
+  seeded.themes.Bolt = 'Runs the tests'
   on('ui.toast', () => ({ value: undefined }))
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'queue-flush' })
 
-  expect([seeded.calls.map(call => call.tool).slice(-2), (seeded.stored.queue?.value as { prompts: unknown[] }).prompts]).toEqual([['queue.flush', 'queue.show'], []])
+  expect(seeded.themes).toEqual({ Bolt: 'Runs the tests' })
+  await ui.unmount()
+})
+
+test('flush answers only success, so the mod draws the queue queue.show answers', async ($, on) => {
+  const seeded = seedQueue(on, true, '', ONE_DONE)
+  on('ui.toast', () => ({ value: undefined }))
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'queue-flush' })
+
+  expect([seeded.calls.map(call => call.tool).slice(-2), (seeded.stored.queue?.value as { prompts: { id: string }[] }).prompts.map(prompt => prompt.id)]).toEqual([['queue.flush', 'queue.show'], ['b']])
+  await ui.unmount()
+})
+
+// Taking every card off, open ones too, is queue.clear and bot.clear, MCP tools for the lead only.
+test('no band button takes open cards off in one press: the queue and each robot line have flush and no clear', async ($, on) => {
+  groupedQueue(on)
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+
+  expect([
+    await ui.find({ type: 'Button', key: 'queue-clear' }),
+    await ui.find({ type: 'Button', key: 'clear-agent-1' }),
+    (await ui.find({ type: 'Button', key: 'queue-flush' })) !== undefined,
+    (await ui.find({ type: 'Button', key: 'flush-agent-1' })) !== undefined,
+  ]).toEqual([undefined, undefined, true, true])
   await ui.unmount()
 })
 
 test("the queue is read from the cdd plugin's server in a chat whose project names no cdd server of its own", async ($, on) => {
-  const seeded = seedQueue(on, true, '', QUEUED, false, null, '', ['plugin:cdd:cdd'])
+  const seeded = seedQueue(on, true, '', ONE_DONE, false, null, '', ['plugin:cdd:cdd'])
+  on('ui.toast', () => ({ value: undefined }))
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  await ui.press({ key: 'queue-clear' })
+  await ui.press({ key: 'queue-flush' })
 
-  expect(seeded.prompts).toEqual([])
+  expect(seeded.prompts.map(prompt => prompt.id)).toEqual(['b'])
   await ui.unmount()
 })
 
@@ -1031,39 +1053,39 @@ test('/queue whose plan holds no prompt says why', async ($, on) => {
 
 const NO_SERVER_FAILURE = 'The queue did not change: prompt-queue: $.mcp.call: no MCP server plugin:cdd:cdd'
 
-/** A chat no cdd server answers, where pressing clear fails: the box drawn again after the press, as its next render
+/** A chat no cdd server answers, where pressing flush fails: the box drawn again after the press, as its next render
  * draws it, with the failure the press stored. */
-async function boxAfterFailedClear($: Parameters<Parameters<typeof test>[1]>[0], on: TestOn) {
+async function boxAfterFailedFlush($: Parameters<Parameters<typeof test>[1]>[0], on: TestOn) {
   const seeded = seedQueue(on, true, '', QUEUED, false, null, '', [])
   const pressed = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  await pressed.press({ key: 'queue-clear' })
+  await pressed.press({ key: 'queue-flush' })
   await pressed.unmount()
 
   return { seeded, ui: await $.ui.mount({ ...BAND, surface: 'desktop' }) }
 }
 
 test("a queue call no cdd server answers keeps its failure, numbered, for CDD's shared failure line to show", async ($, on) => {
-  const { seeded, ui } = await boxAfterFailedClear($, on)
+  const { seeded, ui } = await boxAfterFailedFlush($, on)
 
   expect(seeded.stored.failure?.value).toEqual({
     id: 1,
     failure: NO_SERVER_FAILURE,
-    context: 'Calling queue.clear on the cdd server, tried as cdd then plugin:cdd:cdd',
+    context: 'Calling queue.flush on the cdd server, tried as cdd then plugin:cdd:cdd',
   })
   await ui.unmount()
 })
 
 test('each new queue failure gets the next number, so the shared line shows it again after an older one was handled', async ($, on) => {
-  const { seeded, ui } = await boxAfterFailedClear($, on)
+  const { seeded, ui } = await boxAfterFailedFlush($, on)
 
-  await ui.press({ key: 'queue-clear' })
+  await ui.press({ key: 'queue-flush' })
 
   expect((seeded.stored.failure?.value as { id: number }).id).toBe(2)
   await ui.unmount()
 })
 
 test('the queue box draws no failure line of its own, leaving Fix and ✕ to the shared line', async ($, on) => {
-  const { ui } = await boxAfterFailedClear($, on)
+  const { ui } = await boxAfterFailedFlush($, on)
 
   expect(await ui.find({ type: 'Button', key: 'queue-fix' })).toBeUndefined()
   expect(await ui.find({ type: 'Box', key: 'queue-failure' })).toBeUndefined()
@@ -1873,15 +1895,16 @@ test("removing a robot's last card forgets that robot, its sub-agent, its card a
   expect(robotsHeld(seeded)).toEqual([['Bolt'], { Bolt: 'agent-2' }, { Bolt: 'b' }, [0]])
 })
 
-test('flushing the queue forgets every robot, since no card is left to name one', async ($, on) => {
+test('flushing the queue forgets a robot whose cards were all finished, and keeps every robot an open card names', async ($, on) => {
   const seeded = runningRobots(on)
+  seeded.prompts[0]!.is_done = true
   on('ui.toast', () => ({ value: undefined }))
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await ui.press({ key: 'queue-flush' })
   await ui.unmount()
 
-  expect(robotsHeld(seeded)).toEqual([[], {}, {}, []])
+  expect(robotsHeld(seeded)).toEqual([['Bolt'], { Bolt: 'agent-2' }, { Bolt: 'b' }, [0]])
 })
 
 /** Sparky's first card done, its second open, and Bolt's card open: what stays on the queue after pressing press on
@@ -1894,28 +1917,22 @@ async function robotLinePressed($: TestEngine, on: TestOn, press: string) {
   return seeded
 }
 
-test("the bot is cleared: takes only that bot's done cards off, leaving its cards still to do and every other card", async ($, on) => {
-  const seeded = await robotLinePressed($, on, 'clear-agent-1')
+test("the bot is flushed: takes only that bot's done cards off, leaving its cards still to do and every other card", async ($, on) => {
+  const seeded = await robotLinePressed($, on, 'flush-agent-1')
 
   expect(seeded.prompts.map(prompt => prompt.id)).toEqual(['c', 'b'])
 })
 
-test('the bot is flushed: takes every card of that bot off, done or not, leaving every other card', async ($, on) => {
-  const seeded = await robotLinePressed($, on, 'flush-agent-1')
-
-  expect(seeded.prompts.map(prompt => prompt.id)).toEqual(['b'])
-})
-
-test("the bot's clear and flush each call its one tool on the cdd server, naming the bot", async ($, on) => {
+test("the bot's flush calls its one tool on the cdd server, naming the bot", async ($, on) => {
   const seeded = await robotLinePressed($, on, 'flush-agent-1')
 
   expect(seeded.calls.filter(call => call.tool.startsWith('bot.')).map(call => [call.tool, call.args.bot])).toEqual([['bot.flush', 'Sparky']])
 })
 
-test('flushing a robot forgets that robot, since no card is left to name it', async ($, on) => {
+test('flushing a robot keeps that robot while an open card still names it', async ($, on) => {
   const seeded = await robotLinePressed($, on, 'flush-agent-1')
 
-  expect((seeded.stored.tasks!.value as { name: string }[]).map(task => task.name)).toEqual(['Bolt'])
+  expect((seeded.stored.tasks!.value as { name: string }[]).map(task => task.name)).toEqual(['Sparky', 'Bolt'])
 })
 
 test('removing a card keeps a robot another card still names', async ($, on) => {
@@ -2312,7 +2329,7 @@ async function boltLineWith($: TestEngine, on: TestOn, card: Record<string, unkn
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const bolt = String((await ui.find({ type: 'Box', key: 'agent-robot-2' }))?.text)
   await ui.unmount()
-  // The line ends in its flush and clear buttons, whose tips are text: the progress is read before them.
+  // The line ends in its flush button, whose tip is text: the progress is read before it.
   return bolt.slice(0, bolt.indexOf('Flush Bolt')).split('-').pop()!.trim()
 }
 

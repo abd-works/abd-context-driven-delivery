@@ -89,10 +89,6 @@ export async function queueSwitchOff($: EngineInterface): Promise<Answered> {
   return changeTool($, 'queue.switch_off')
 }
 
-export async function queueClear($: EngineInterface): Promise<Answered> {
-  return changeTool($, 'queue.clear')
-}
-
 export async function queueFlush($: EngineInterface): Promise<Answered> {
   return changeTool($, 'queue.flush')
 }

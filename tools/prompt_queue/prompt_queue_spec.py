@@ -68,17 +68,12 @@ with describe(Queue):
         self.queue.item(first.id).done()
         expect([(prompt.text, prompt.is_done) for prompt in self.queue.prompts]).to(equal([("Write the scenarios", True), ("Run the unit tier", False)]))
 
-    with it("clears the finished prompts first, leaving the work still to do"):
-        self.queue.item(self.queue.prompts[0].id).done()
-        self.queue.clear()
-        expect([prompt.text for prompt in self.queue.prompts]).to(equal(["Run the unit tier"]))
-
-    with it("takes nothing off when no prompt is done, so a second clear never throws away the work still to do"):
-        self.queue.clear()
+    with it("takes nothing off when no prompt is done, so a flush never throws away the work still to do"):
+        self.queue.flush()
         expect([prompt.text for prompt in self.queue.prompts]).to(equal(["Write the scenarios", "Run the unit tier"]))
 
-    with it("keeps no copy in the queue archive when clear takes nothing off"):
-        self.queue.clear()
+    with it("keeps no copy in the queue archive when flush takes nothing off"):
+        self.queue.flush()
         expect((self.folder / "queue-archive").exists()).to(equal(False))
 
     with it("keeps the robot a prompt is assigned to on the queue, so its robot's queue comes back after a reload"):
@@ -151,44 +146,52 @@ with describe(Queue):
         self.queue.item(removed).remove()
         expect(lambda: self.queue.item(removed).done()).to(raise_error(PromptNotQueued, contain(f"{removed} was taken off the queue at ")))
 
-    with it("keeps a copy of the prompts clear takes off, as JSON in the chat's queue archive"):
-        self.queue.item(self.queue.prompts[0].id).done()
-        self.queue.clear()
-        archived = [json.loads(saved.read_text(encoding="utf-8")) for saved in (self.folder / "queue-archive").glob("*.json")]
-        expect([[prompt["text"] for prompt in copy["prompts"]] for copy in archived]).to(equal([["Write the scenarios"]]))
-
     with context("that the person flushes the queue"):
         with before.each:
+            self.queue.item(self.queue.prompts[0].id).assign("Bolt")
+            self.queue.bot("Bolt").set_theme("Writes the scenarios")
             self.queue.item(self.queue.prompts[0].id).done()
-            self.before_flush = json.loads((self.folder / "prompt-queue.json").read_text(encoding="utf-8"))
+            self.taken = self.queue.prompts[0].id
             self.flushed = self.queue.flush()
-            self.copies = sorted((self.folder / "queue-archive").glob("prompt-queue-*.json"))
 
-        with it("keeps a copy of the whole queue file as it stood, named for when, in the chat's queue archive"):
-            expect([json.loads(saved.read_text(encoding="utf-8")) for saved in self.copies]).to(equal([self.before_flush]))
+        with it("takes off only the finished cards, keeping every open card"):
+            expect([prompt.text for prompt in self.queue.prompts]).to(equal(["Run the unit tier"]))
 
-        with it("names the copy prompt-queue and the time it was flushed"):
-            expect(self.copies[0].name).to(match(r"^prompt-queue-\d{8}T\d{6}Z\.json$"))
+        with it("keeps every bot's theme"):
+            expect(self.queue.themes).to(equal({"Bolt": "Writes the scenarios"}))
 
-        with it("empties the queue, every item and every bot's theme"):
-            expect([self.queue.prompts, self.queue.themes]).to(equal([[], {}]))
+        with it("keeps a copy of the cards it took off, as JSON in the chat's queue archive"):
+            archived = [json.loads(saved.read_text(encoding="utf-8")) for saved in (self.folder / "queue-archive").glob("*.json")]
+            expect([[prompt["text"] for prompt in copy["prompts"]] for copy in archived]).to(equal([["Write the scenarios"]]))
 
         with it("answers only that it worked"):
             expect(self.flushed).to(equal({"ok": True}))
 
         with it("still says when a flushed prompt was taken off, when it refuses it"):
-            flushed = self.before_flush["prompts"][0]["id"]
-            expect(lambda: self.queue.item(flushed).done()).to(raise_error(PromptNotQueued, contain(f"{flushed} was taken off the queue at ")))
+            expect(lambda: self.queue.item(self.taken).done()).to(raise_error(PromptNotQueued, contain(f"{self.taken} was taken off the queue at ")))
 
-    with context("that the person flushes a queue with nothing finished"):
+    with context("that the lead clears the queue"):
         with before.each:
-            self.flushed = self.queue.flush()
+            self.queue.item(self.queue.prompts[0].id).done()
+            self.before_clear = json.loads((self.folder / "prompt-queue.json").read_text(encoding="utf-8"))
+            self.cleared = self.queue.clear()
+            self.copies = sorted((self.folder / "queue-archive").glob("prompt-queue-*.json"))
 
-        with it("still keeps a copy of the whole queue file"):
-            expect(len(list((self.folder / "queue-archive").glob("prompt-queue-*.json")))).to(equal(1))
+        with it("keeps a copy of the whole queue file as it stood, named for when, in the chat's queue archive"):
+            expect([json.loads(saved.read_text(encoding="utf-8")) for saved in self.copies]).to(equal([self.before_clear]))
 
-        with it("still empties the queue"):
-            expect(self.queue.prompts).to(equal([]))
+        with it("names the copy prompt-queue and the time it was cleared"):
+            expect(self.copies[0].name).to(match(r"^prompt-queue-\d{8}T\d{6}Z\.json$"))
+
+        with it("empties the queue, every item, open or done, and every bot's theme"):
+            expect([self.queue.prompts, self.queue.themes]).to(equal([[], {}]))
+
+        with it("answers only that it worked"):
+            expect(self.cleared).to(equal({"ok": True}))
+
+        with it("still says when a cleared prompt was taken off, when it refuses it"):
+            cleared = self.before_clear["prompts"][1]["id"]
+            expect(lambda: self.queue.item(cleared).done()).to(raise_error(PromptNotQueued, contain(f"{cleared} was taken off the queue at ")))
 
     with context("that the queue is saved to a file"):
         with before.each:
@@ -229,7 +232,7 @@ with describe(Queue):
 
     with it("loads the items an archive copy holds, such as prompts taken off the queue"):
         self.queue.prompts[0].done()
-        self.queue.clear()
+        self.queue.flush()
         archived = next((self.folder / "queue-archive").glob("*.json"))
         Queue("chat-3", self.folder / "third" / "prompt-queue.json").load_from_file(str(archived))
         expect([item.text for item in Queue("chat-3", self.folder / "third" / "prompt-queue.json").prompts]).to(equal(["Write the scenarios"]))
@@ -272,12 +275,15 @@ with describe(Queue):
                 self.queue.item(self.queue.prompts[2].id).done()
                 self.queue.item(self.queue.prompts[0].id).done()
 
-            with context("that the bot is cleared"):
+            with context("that the bot is flushed"):
                 with before.each:
-                    self.cleared = self.queue.bot("spark").clear()
+                    self.flushed = self.queue.bot("spark").flush()
 
                 with it("answers only that it worked"):
-                    expect(self.cleared).to(equal({"ok": True}))
+                    expect(self.flushed).to(equal({"ok": True}))
+
+                with it("keeps the bot's theme"):
+                    expect(self.queue.themes).to(equal({"Spark": "Runs the tiers"}))
 
                 with it("takes only that bot's done cards off, leaving its cards still to do and every other card"):
                     expect([item.text for item in self.queue.prompts]).to(equal(["Write the scenarios", "Run the unit tier", "Run the e2e tier"]))
@@ -286,12 +292,12 @@ with describe(Queue):
                     archived = [json.loads(saved.read_text(encoding="utf-8")) for saved in (self.folder / "queue-archive").glob("*.json")]
                     expect([item["text"] for record in archived for item in record["prompts"]]).to(equal(["Run the heavy tier"]))
 
-            with context("that the bot is flushed"):
+            with context("that the lead clears the bot"):
                 with before.each:
-                    self.flushed = self.queue.bot("spark").flush()
+                    self.cleared = self.queue.bot("spark").clear()
 
                 with it("answers only that it worked"):
-                    expect(self.flushed).to(equal({"ok": True}))
+                    expect(self.cleared).to(equal({"ok": True}))
 
                 with it("takes every card of that bot off, done or not, leaving every other card"):
                     expect([item.text for item in self.queue.prompts]).to(equal(["Write the scenarios", "Run the unit tier"]))
@@ -433,7 +439,7 @@ with describe(Queue):
         session_archive = self.folder / ".sessions" / "simple-queue" / "queue-archive"
         queue = Queue("chat-1", self.folder / "prompt-queue.json", session_archive)
         queue.prompts[0].done()
-        queue.clear()
+        queue.flush()
         expect(len(list(session_archive.glob("*.json")))).to(equal(1))
 
     with it("archives into its session's work folder, in the ticket's worktree"):
@@ -443,7 +449,7 @@ with describe(Queue):
         queue = Queue.load("chat-1", call=call)
         queue.new_item("Write the scenarios")
         queue.prompts[0].done()
-        queue.clear()
+        queue.flush()
         expect(len(list((worktree / ".sessions" / "simple-queue" / "queue-archive").glob("*.json")))).to(equal(1))
 
     with it("files a message under a goal as a step not started, marked as the person's interruption"):
@@ -643,14 +649,14 @@ with describe(Queue):
             self.queue.item(self.goal).remove()
             expect(self.attached.exists()).to(equal(False))
 
-        with it("deletes the file with its card when the card is cleared"):
+        with it("deletes the file with its card when the card is flushed"):
             self.queue.item(self.goal).done()
-            self.queue.clear()
+            self.queue.flush()
             expect(self.attached.exists()).to(equal(False))
 
-        with it("keeps the file of a card clear leaves on the queue"):
+        with it("keeps the file of a card flush leaves on the queue"):
             self.queue.item(self.queue.prompts[1].id).done()
-            self.queue.clear()
+            self.queue.flush()
             expect(self.attached.exists()).to(equal(True))
 
         with it("names the file in the archived copy as deleted, no longer as attached"):

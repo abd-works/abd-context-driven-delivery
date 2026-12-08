@@ -15,7 +15,7 @@ The person puts work on the chat's prompt queue and shapes it before it runs. Th
 - ++queued prompt++ — one prompt on the queue, drawn as a card: its id, its text, and whether it is done.
 - ++draft++ — the text in the chat's prompt box, not yet sent.
 - ++goal++ — a queued prompt seen as the goal its tasks, the steps under it, work towards.
-- ++queue archive++ — the folder that keeps a JSON copy of every prompt clear, remove or flush took off, and of the whole queue file each time it was flushed: the session's `queue-archive` folder, or beside the chat's queue file when the chat works in no session.
+- ++queue archive++ — the folder that keeps a JSON copy of every prompt flush, remove or clear took off, and of the whole queue file each time the lead cleared it: the session's `queue-archive` folder, or beside the chat's queue file when the chat works in no session.
 - ++attachment++ — an image or document pasted in a queued draft, kept as a file beside its prompt.
 - ++failure line++ — CDD's one failure line above the chat bar, with its Fix and ✕, which shows the queue's latest failure.
 
@@ -184,7 +184,7 @@ Intended: built (`planFromConversation`) but no test or run shows it; the eviden
 *Then* the file ++screenshot.png++ was saved as is deleted
 *And* the queue archive's copy of ++Write the scenarios++ names that file as deleted, no longer as attached
 
-Also when the person clears the queue with ++Write the scenarios++ done. A file the card names outside the chat's attachments folder is not the queue's, so it stays.
+Also when the person flushes the queue with ++Write the scenarios++ done. A file the card names outside the chat's attachments folder is not the queue's, so it stays.
 
 #### Scenario: List each prompt's files for the agent to open
 
@@ -229,10 +229,10 @@ Also when the person clears the queue with ++Write the scenarios++ done. A file 
 
 *Given* the chat's prompt queue holds ++Write the scenarios++ (a), then ++Run the unit tier++ (b)
 *But* no cdd server answers the chat
-*When* the person clears the queue
-*Then* the failure line shows failure 1, "The queue did not change: prompt-queue: $.mcp.call: no MCP server plugin:cdd:cdd", from calling queue.clear on the cdd server, tried as cdd then plugin:cdd:cdd
+*When* the person flushes the queue
+*Then* the failure line shows failure 1, "The queue did not change: prompt-queue: $.mcp.call: no MCP server plugin:cdd:cdd", from calling queue.flush on the cdd server, tried as cdd then plugin:cdd:cdd
 *And* the queue box shows no failure line or Fix button of its own
-*When* the person clears the queue again
+*When* the person flushes the queue again
 *Then* the failure line shows failure 2, so it shows again after Fix or ✕ handled failure 1
 
 ## Story: Edit Queued Prompt
@@ -289,43 +289,36 @@ Intended: built (`movePrompt`, `item.move`); the evidence missing is a test of t
 *Then* the queue holds only ++Write the scenarios++
 *And* the queue archive holds one copy, holding ++Run the unit tier++
 
-#### Scenario: Clear the done prompts first, leaving the work still to do
-
-*Given* the chat's prompt queue holds ++Write the scenarios++ (a), done, then ++Run the unit tier++ (b)
-*When* the person clears the queue
-*Then* the queue holds only ++Run the unit tier++
-*And* the queue archive holds one copy, holding ++Write the scenarios++
-
-#### Scenario: Clear nothing when no prompt is done
-
-Answered 2026-11-23 (sparky-10): clear only ever takes off done prompts, so pressing it a second time never throws away work a robot may be doing.
-
-*Given* the chat's prompt queue holds ++Write the scenarios++ (a), then ++Run the unit tier++ (b), neither done
-*When* the person clears the queue
-*Then* the queue still holds ++Write the scenarios++, then ++Run the unit tier++
-*And* the queue archive holds no copy
-
 #### Scenario: Keep the archive in the session's work folder
 
 *Given* the chat works in the session simple-queue, whose work folder is .sessions/simple-queue in the ticket's worktree
 *And* its prompt queue holds ++Write the scenarios++
-*When* the person clears the queue once ++Write the scenarios++ is done
+*When* the person flushes the queue once ++Write the scenarios++ is done
 *Then* .sessions/simple-queue/queue-archive in the ticket's worktree holds one copy
 
 ## Story: Flush Prompt Queue
 
-Requested 2026-11-23 (the person): a flush button that keeps a timestamped copy of the queue file. Changed 2026-12-08 (card 12297b0be37e): flush then empties the whole queue, every card and every bot's theme, in one call, and queue.load_from_file builds it again from the copy. Evidence: `tools/prompt_queue/prompt_queue_spec.py`, `prompt_queue_heavy_spec.py`, the plugin tests "flush keeps a copy of the queue as it stood, then empties the queue" and "flush with nothing finished keeps the copy and still empties the queue", and `flush-prompt-queue/flush_prompt_queue_story.test.py`.
+Requested 2026-11-23 (the person): a flush button that takes the finished cards off. Changed 2026-12-08 (card c39d0e3391a5, a defect): flush takes off only the done cards, for the whole queue and for one robot, and never an open card or a robot's theme; a flush on 2026-12-08 that emptied the whole queue took open cards off with it. Taking every card off, open ones too, is `queue.clear` and `bot.clear`, MCP tools for the lead only, which keep a copy of the whole queue file in the queue archive first; no button on the queue band takes open cards off in one press. Evidence: `tools/prompt_queue/prompt_queue_spec.py`, `prompt_queue_heavy_spec.py`, the plugin tests "flush takes off only the finished cards, keeping every open card" and "flush takes nothing off when no card is done", and `flush-prompt-queue/flush_prompt_queue_story.test.py`.
 
-#### Scenario: Flush keeps a copy of the whole queue file, then empties the queue
+#### Scenario: Flush takes off only the finished cards, keeping every open card
 
 *Given* the chat's prompt queue holds ++Write the scenarios++ (a), done, then ++Run the unit tier++ (b), given to ++Spark++, whose theme ++Runs the tiers++ says it runs the test tiers
 *When* the person flushes the queue
-*Then* the queue archive holds a copy of the whole queue file as it stood, named prompt-queue and the time it was flushed
-*And* the queue holds no prompts and no bot's theme
+*Then* the queue holds only ++Run the unit tier++, still given to ++Spark++, whose theme is still ++Runs the tiers++
+*And* the queue archive holds one copy, holding ++Write the scenarios++
 
-#### Scenario: Flush with no prompt done keeps the copy and still empties the queue
+#### Scenario: Flush takes nothing off when no card is done
+
+Answered 2026-11-23 (sparky-10): flush only ever takes off done prompts, so pressing it a second time never throws away work a robot may be doing.
 
 *Given* the chat's prompt queue holds ++Write the scenarios++ (a), then ++Run the unit tier++ (b), neither done
 *When* the person flushes the queue
-*Then* the queue archive holds one copy of the whole queue file
-*And* the queue holds no prompts, though neither was done
+*Then* the queue still holds ++Write the scenarios++, then ++Run the unit tier++
+*And* the queue archive holds no copy
+
+#### Scenario: Flush one robot's finished cards, keeping its open cards and every other card
+
+*Given* the chat's prompt queue holds ++Write the scenarios++ (a), done, then ++Run the unit tier++ (b) and ++Run the heavy tier++, done, both given to ++Spark++
+*When* the person flushes ++Spark++ on its line
+*Then* the queue holds ++Write the scenarios++, then ++Run the unit tier++
+*And* the queue archive holds one copy, holding ++Run the heavy tier++

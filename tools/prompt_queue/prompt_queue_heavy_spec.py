@@ -67,24 +67,24 @@ with description("a chat's prompt queue through the cdd server") as self:
                 with after.all:
                     self.chat.answer("item.done", chat="", item=self.queued[0])
 
-            with context("that the agent clears the queue"):
+            with context("that the person flushes the queue"):
                 with before.all:
-                    self.chat.answer("queue.clear", chat="")
-                    self.cleared = self.chat.answer("queue.show", chat="")
+                    self.chat.answer("queue.flush", chat="")
+                    self.flushed = self.chat.answer("queue.show", chat="")
 
                 # The chat works in its project's main session, whose work folder keeps the queue archive.
-                with it("should keep a copy of the prompts clear takes off, as JSON in the queue archive of the session the chat works in"):
+                with it("should keep a copy of the prompts flush takes off, as JSON in the queue archive of the session the chat works in"):
                     archive = self.project / ".sessions" / "main" / "queue-archive"
                     archived = [json.loads(saved.read_text(encoding="utf-8")) for saved in archive.glob("*.json")]
                     expect([[prompt["text"] for prompt in copy["prompts"]] for copy in archived]).to(equal([["Write the scenarios"]]))
 
                 with it("should leave the work still to do"):
-                    expect(texts(self.cleared)).to(equal(["Run the unit tier"]))
+                    expect(texts(self.flushed)).to(equal(["Run the unit tier"]))
 
-        with context("that the person flushes the queue"):
+        with context("that the lead clears the queue"):
             with before.all:
-                self.answered = self.chat.answer("queue.flush", chat="")
-                self.flushed = self.chat.answer("queue.show", chat="")
+                self.answered = self.chat.answer("queue.clear", chat="")
+                self.cleared = self.chat.answer("queue.show", chat="")
 
             with it("should keep a copy of the whole queue file in the queue archive of the session the chat works in"):
                 archive = self.project / ".sessions" / "main" / "queue-archive"
@@ -92,7 +92,7 @@ with description("a chat's prompt queue through the cdd server") as self:
                 expect([texts(copy) for copy in copies]).to(equal([["Run the unit tier"]]))
 
             with it("should empty the queue"):
-                expect(texts(self.flushed)).to(equal([]))
+                expect(texts(self.cleared)).to(equal([]))
 
             with it("should answer only that it worked"):
                 expect(self.answered).to(equal({"ok": True}))
