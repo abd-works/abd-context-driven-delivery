@@ -527,3 +527,71 @@ fields operations                          // existing overrides by name
 ```
 // ? the view that moves a person from a canvas screen to the node in another pane, and back
 ```
+
+## stories:
+
+// sketched theme by theme (the person, 2026-12-08); realizations call the Python domain operations the clean engineering part names; a person acts in a pane, the Installer generates
+
+### Build Guideline
+
+#### Generate UI Components
+
+##### (S:system) Installer --> Generate Base UI Components For Stories Practice
+
+```
+given the Stories practice's node classes are annotated for TypeScript
+    realization: Story, Epic, Scenario, Step, Example, Increment, StoryMap — each @language_adapter(language="typescript"), its node tools @agent_tool
+    // the story map's actor is Installer, a system: no person acts
+```
+
+###### the installer writes a field part and a control part for each Story member
+
+```
+given the Story class holds the data fields kind, acceptance tests and scenarios files
+    and the node tools rename, change actor and new scenario
+when the Installer installs CDD
+    realization: adapters = LanguageAdapters(target, record)
+                 adapters.record(Story)
+                 adapters.write_all()
+                   -> TypeScriptViews(storyToolset, operations).render()
+then stories/ui/base holds StoryKindFieldGenerated, StoryAcceptanceTestsFieldGenerated and StoryScenariosFilesFieldGenerated
+    and StoryRenameControlGenerated, StoryChangeActorControlGenerated and StoryNewScenarioControlGenerated
+    and StoryViewGenerated draws each of those parts, as the whole view does today
+```
+
+###### a field a node tool changes is editable and saves through that tool
+
+```
+given the Story class's change actor tool changes its actor
+    and no tool changes its kind
+when the Installer installs CDD
+    realization: adapters.write_all()
+                   -> TypeScriptViews.render()          // a field's editing operation is the tool that returns the Story with that field changed
+then StoryActorFieldGenerated is editable and saves through StoryClientGenerated.changeActor
+    and StoryKindFieldGenerated is read-only
+```
+
+###### the base edits are written once, on the base node's client
+
+```
+given ModelNode holds the base edits: rename, change a field, delete, move before and add under
+    realization: ? ModelNode gains @language_adapter and one @agent_tool for each base edit — not on the base node today
+when the Installer installs CDD
+    realization: adapters.record(ModelNode)
+                 adapters.write_all()
+then ModelNodeClientGenerated holds the base edits and a control part for each
+    and StoryClientGenerated extends it, as Story extends CodeHeld extends ModelNode
+    and no Stories node's own parts repeat a base edit
+```
+
+###### an install writes ui/base again
+
+```
+given stories/ui/base was written by the last install
+    and the Story class gained a data field since
+when the Installer installs CDD
+    realization: adapters.write_all()
+then stories/ui/base holds a field part for the new field
+    and the kept views in stories/ui/story_editor and stories/ui/story_explorer are not written
+    // ui/base is generated and never edited; a view kept beside it imports from it
+```
