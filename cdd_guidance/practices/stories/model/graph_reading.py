@@ -30,6 +30,7 @@ from cdd_guidance.practices.stories.model.story_map import CODE_FILE_FACT, HEADE
 from cdd_guidance.practices.stories.model.story_node_types import StoryNodeTypes
 from cdd_guidance.practices.stories.model.holder_invokes import HolderInvokes
 from cdd_guidance.practices.stories.model.realization_links import RealizationLinks
+from cdd_guidance.practices.stories.model.relinked_steps import RelinkedSteps
 from cdd_guidance.practices.stories.model.step_lines import StepLines, is_markdown
 from cdd_guidance.practices.stories.model.term_links import ModelHeadings, TermLinks
 from cdd_guidance.practices.stories.model.test_runs import TEST_RUN_TYPES, TestRuns
@@ -271,16 +272,18 @@ class StoriesReading(PracticeReading):  # id:cl-b84syu
         self._link_background_givens()
         ExampleObservations(self.story_tree).link()
         clean = self.object_model
+        # A refresh links again only the steps and examples its change can reach (*RelinkedSteps*).
+        relinked = RelinkedSteps(self, clean)
         if clean is not None:
-            StoryLinks(self.story_tree, clean).link()
+            StoryLinks(self.story_tree, clean, relinked).link()
         domain = self.domain_model
         models = [model for model in (domain, clean) if model is not None]
         # A domain term links to its heading in whichever model defines it: DDD's domain model or a Clean Engineering
         # class model, so a step names the class either way.
         for model in models:
-            TermLinks(self.story_tree, model).link()
+            TermLinks(self.story_tree, model, relinked).link()
         if models:
-            RealizationLinks(self.story_tree, models).link()
+            RealizationLinks(self.story_tree, models, relinked).link()
         HolderInvokes(self.story_tree).link()
         ModelledAreas(self.story_tree).record()
         self._record_read_fidelities()
@@ -478,10 +481,11 @@ class StoryLinks:
     names its source holds) and from the graph's own edges, never from the parsed object behind a node: a refresh in a
     worker process holds the steps and examples it did not read again as plain nodes, and links them the same way."""
 
-    def __init__(self, tree: StoryTree, clean: PracticeReading) -> None:
+    def __init__(self, tree: StoryTree, clean: PracticeReading, relinked: RelinkedSteps) -> None:
         self.tree = tree
         self.stories = tree.stories
         self.clean = clean
+        self.relinked = relinked
         self.graph = tree.stories.graph
         self.lines = StepLines(tree)
 
@@ -496,13 +500,20 @@ class StoryLinks:
         return self.tree.examples()
 
     def link(self) -> None:
-        steps = self.tree.every_step()
+        """Link every step and example on a whole read, and on a refresh those it links again (*RelinkedSteps*);
+        every other one keeps the links the graph holds."""
+        steps = [step for step in self.tree.every_step() if self._links_step(step)]
         for index, step in enumerate(steps, start=1):
             report_progress(f"stories · steps · {index}/{len(steps)} · {step.name}")
             self._link_step(step)
-        for index, example in enumerate(self.examples, start=1):
-            report_progress(f"stories · examples · {index}/{len(self.examples)} · {example.name}")
+        examples = [example for example in self.examples if self.relinked.links_code_of(example, lambda: example.source.text or "")]
+        for index, example in enumerate(examples, start=1):
+            report_progress(f"stories · examples · {index}/{len(examples)} · {example.name}")
             self._link_example(example)
+
+    def _links_step(self, step: "Node") -> bool:
+        """Whether this read links step: by the code its link reads, its body and the code that runs before it."""
+        return self.relinked.links_code_of(step, lambda: f"{step.get_fact('body_text') or ''}\n{self._code_before(step)}")
 
     @cached_property
     def story_files(self) -> set[str]:

@@ -15,6 +15,7 @@ if TYPE_CHECKING:
     from harness.graph.graph import Node
     from harness.graph.practice_reading import PracticeReading
 
+    from cdd_guidance.practices.stories.model.relinked_steps import RelinkedSteps
     from cdd_guidance.practices.stories.model.story_tree import StoryTree
 
 # A realization's call: what it is called on, written as the realization writes it (`Cart`, `checkout-flow`,
@@ -41,18 +42,24 @@ class RealizationLinks:
     it reached the model (``realization_reach``), which the rule code-steps-invoke-code reads; a step whose links lead
     to no document read records nothing, as scenarios are often written before the model they will join."""
 
-    def __init__(self, tree: StoryTree, models: list[PracticeReading]) -> None:
+    def __init__(self, tree: StoryTree, models: list[PracticeReading], relinked: RelinkedSteps) -> None:
         self.tree = tree
         self.graph = tree.stories.graph
         stories_root = Path(tree.stories.in_graph.source_root)
         self.headings = [ModelHeadings(stories_root, model) for model in models]
         self.lines = StepLines(tree)
+        self.relinked = relinked
 
     def link(self) -> None:
+        """Link each step with a realization on a whole read, and on a refresh each whose links lead to a document it
+        read again (*RelinkedSteps*); every other one keeps the links the graph holds."""
         for step in self.tree.every_step():
             calls = step.get_fact("realization_calls") or []
-            if calls:
+            if calls and self._links(step):
                 self._link_step(step, calls)
+
+    def _links(self, step: "Node") -> bool:
+        return self.relinked.is_whole or self.relinked.links_terms_of(step, (link for heading in self.headings for link in heading.links_of(step)))
 
     def _link_step(self, step: "Node", calls: list[str]) -> None:
         linked = LinkedModel(step, self.headings)

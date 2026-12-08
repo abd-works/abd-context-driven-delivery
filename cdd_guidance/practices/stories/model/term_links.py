@@ -18,6 +18,7 @@ if TYPE_CHECKING:
     from harness.graph.graph import Node
     from harness.graph.practice_reading import PracticeReading
 
+    from cdd_guidance.practices.stories.model.relinked_steps import RelinkedSteps
     from cdd_guidance.practices.stories.model.story_tree import StoryTree
 
 # A term linked to a heading of a model document, `[Cart](../.context/domain-model.md#cart-aggregate-root-entity)`, and
@@ -60,6 +61,8 @@ class ModelHeadings:
         self._stories_root = stories_root.resolve()
         self._model = model
         self._heading_lines: dict[Path, MarkdownText | None] = {}
+        # Each document a link names, by the folder of the file that writes it and the path the link writes.
+        self._targets: dict[tuple[str, str], Path] = {}
 
     def links_of(self, step: "Node") -> Iterator[TermLink]:
         """Each domain term step links to a heading of a model document, in the order it writes them."""
@@ -91,7 +94,10 @@ class ModelHeadings:
     def _target(self, file: str, linked_file: str) -> Path:
         """The file a link in file names, the link's path taken from the folder of that file."""
         folder = posixpath.dirname(file)
-        return (self._stories_root / posixpath.normpath(posixpath.join(folder, linked_file))).resolve()
+        key = (folder, linked_file)
+        if key not in self._targets:
+            self._targets[key] = (self._stories_root / posixpath.normpath(posixpath.join(folder, linked_file))).resolve()
+        return self._targets[key]
 
     def _document(self, document: Path) -> MarkdownText | None:
         """The model document at document, read once; none when it is not there."""
@@ -103,10 +109,14 @@ class ModelHeadings:
     def _nodes_by_file(self) -> dict[Path, list["Node"]]:
         """The model's nodes by the file each was read from."""
         root = Path(self._model.in_graph.source_root).resolve()
-        by_file: dict[Path, list["Node"]] = {}
+        by_name: dict[str, list["Node"]] = {}
         for node in self._model.in_graph.nodes():
             if node.source is not None and node.source.file:
-                by_file.setdefault((root / node.source.file).resolve(), []).append(node)
+                by_name.setdefault(node.source.file, []).append(node)
+        # Each file named once, so it is resolved once however many nodes were read from it.
+        by_file: dict[Path, list["Node"]] = {}
+        for file, nodes in by_name.items():
+            by_file.setdefault((root / file).resolve(), []).extend(nodes)
         return by_file
 
 
@@ -118,17 +128,27 @@ class TermLinks:
     table ``demonstrates`` the class each link of its table's group heading or of a column header names, and the class's ``demonstratedThrough`` edge to the row keeps
     those headings (``headings``): the row follows the heading's own link, never its words."""
 
-    def __init__(self, tree: StoryTree, model: PracticeReading) -> None:
+    def __init__(self, tree: StoryTree, model: PracticeReading, relinked: RelinkedSteps) -> None:
         self.tree = tree
         self.graph = tree.stories.graph
         self.headings = ModelHeadings(Path(tree.stories.in_graph.source_root), model)
         self.examples = ExampleLinks(tree)
+        self.relinked = relinked
 
     def link(self) -> None:
+        """Link every step and example on a whole read, and on a refresh those whose links lead to a document it read
+        again (*RelinkedSteps*); every other one keeps the links the graph holds."""
         for step in self.tree.every_step():
-            self._link_step(step)
+            if self.relinked.links_terms_of(step, self.headings.links_of(step)):
+                self._link_step(step)
         for example in self.tree.examples():
-            self._link_row(example)
+            if self.relinked.links_terms_of(example, self._row_links(example)):
+                self._link_row(example)
+
+    def _row_links(self, example: "Node") -> Iterator[TermLink]:
+        """Each link the headings of example's table write."""
+        for written in (example.get_fact("heading_links") or {}).values():
+            yield from self.headings.links_in(example, "\n".join(written))
 
     def _link_row(self, example: "Node") -> None:
         """The edges from example to each class a heading of its table links: its group heading or a column header."""

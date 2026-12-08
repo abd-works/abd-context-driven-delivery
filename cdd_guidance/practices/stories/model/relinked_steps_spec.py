@@ -1,0 +1,124 @@
+"""The steps and examples a refresh links again: only those it read again, those that lost an edge to a node it dropped,
+those whose code names what Clean Engineering read again or dropped, and those whose domain-term links lead to a model
+document it read again. A refresh of one code file in the Bookshop project links a handful of steps, not all 70, and
+leaves the graph a whole read of the same files leaves: the same nodes, edges, and rule results."""
+
+from expects import be_below, equal, expect
+from mamba import after, before, context, description, it
+
+import cdd_guidance.practices  # noqa: F401 - registers the practices a graph holds
+from cdd_guidance.practices.stories.model.fixtures.bookshop_project import PRACTICES, BookshopWorkingCopy
+from cdd_guidance.practices.stories.model.graph_reading import StoryLinks
+from cdd_guidance.practices.stories.model.term_links import TermLinks
+from harness.graph.graph import Graph
+from harness.graph.spec_support import graph_state, state_differences
+
+_ORDER = "src/bookshop/order.py"
+_ORDER_PAID = "ordering/order/order_paid.py"
+_DOMAIN_MODEL = ".context/domain-model.md"
+
+
+class _CountedSteps:
+    """The steps the links from Stories to the code and to the model documents link, counted while the count runs."""
+
+    def __init__(self) -> None:
+        self.code: list[str] = []
+        self.terms: list[str] = []
+        self._code_link = StoryLinks._link_step
+        self._term_link = TermLinks._link_step
+
+    def start(self) -> None:
+        code, terms, code_link, term_link = self.code, self.terms, self._code_link, self._term_link
+
+        def counting_code(links, step):
+            code.append(step.node_id)
+            return code_link(links, step)
+
+        def counting_terms(links, step):
+            terms.append(step.node_id)
+            return term_link(links, step)
+
+        StoryLinks._link_step = counting_code
+        TermLinks._link_step = counting_terms
+
+    def stop(self) -> None:
+        StoryLinks._link_step = self._code_link
+        TermLinks._link_step = self._term_link
+
+
+def _edited(project: BookshopWorkingCopy, file: str, old: str, new: str) -> _CountedSteps:
+    """Replace old with new in file of project, refresh the graph with that file, and answer the steps the refresh
+    linked."""
+    path = project.root / file
+    text = path.read_text(encoding="utf-8")
+    assert old in text, f"{file} no longer holds {old!r}"
+    path.write_text(text.replace(old, new), encoding="utf-8")
+    counted = _CountedSteps()
+    counted.start()
+    try:
+        project.graph.refresh([file])
+    finally:
+        counted.stop()
+    return counted
+
+
+def _whole_read(project: BookshopWorkingCopy) -> dict:
+    """The state a whole read of project's files as they are now leaves, from nothing."""
+    graph = Graph()
+    graph.load_working_copy(str(project.root), {key: str(project.root) for key in PRACTICES}, force=True)
+    return graph_state(graph)
+
+
+def _steps(project: BookshopWorkingCopy) -> int:
+    """How many steps Stories holds."""
+    return sum(len(project.stories.nodes(kind)) for kind in ("Given", "When", "Then"))
+
+
+# The Bookshop working copy is read whole once; each context edits it further, refreshes, and compares the refreshed
+# graph with a whole read of the files as they are then.
+with description("a Bookshop working copy whose graph is refreshed after an edit") as self:
+    with before.all:
+        self.project = BookshopWorkingCopy()
+
+    with after.all:
+        self.project = None
+
+    with context("that adds a field to a class no step names"):
+        with before.all:
+            self.counted = _edited(self.project, _ORDER_PAID, "    deliveryAddress: Address\n", "    deliveryAddress: Address\n    paidAt: Instant\n")
+            self.differences = state_differences(graph_state(self.project.graph), _whole_read(self.project))
+
+        with it("should link no step to the code again"):
+            expect(self.counted.code).to(equal([]))
+
+        with it("should link no step to the model documents again"):
+            expect(self.counted.terms).to(equal([]))
+
+        with it("should hold what a whole read of the same files holds"):
+            expect(self.differences).to(equal({}))
+
+    with context("that renames an operation steps invoke"):
+        with before.all:
+            self.counted = _edited(self.project, _ORDER, "    def pack(self) -> None:", "    def pack_up(self) -> None:")
+            self.differences = state_differences(graph_state(self.project.graph), _whole_read(self.project))
+
+        with it("should link again fewer steps than Stories holds"):
+            expect(len(set(self.counted.code))).to(be_below(_steps(self.project)))
+
+        with it("should link again a step that called the renamed operation"):
+            calling = [node.node_id for kind in ("Given", "When", "Then") for node in self.project.stories.nodes(kind) if ".pack()" in str(node.get_fact("body_text") or "")]
+            expect(bool(calling) and set(calling) <= set(self.counted.code)).to(equal(True))
+
+        with it("should hold what a whole read of the same files holds"):
+            expect(self.differences).to(equal({}))
+
+    with context("that renames a heading of the domain model steps link to"):
+        with before.all:
+            self.counted = _edited(self.project, _DOMAIN_MODEL, "### Book\n", "### Volume\n")
+            self.differences = state_differences(graph_state(self.project.graph), _whole_read(self.project))
+
+        with it("should link again to the model fewer steps than Stories holds"):
+            expect(len(set(self.counted.terms))).to(be_below(_steps(self.project)))
+
+        with it("should hold what a whole read of the same files holds"):
+            expect(self.differences).to(equal({}))
