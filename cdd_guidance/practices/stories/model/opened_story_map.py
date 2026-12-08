@@ -382,17 +382,17 @@ class OpenedStoryMap:
     def _save_on_own_lines(self, edit: LinesEdit) -> StoryMap:
         """Write each of the edit's nodes' own lines (its write), and the lines its also writes in another file, such as
         a thin slice's bullet naming a story renamed, draw the drawings chosen beside the file again, and have the
-        knowledge graph take its change on its nodes rather than read the files again; answer the map as it then holds
-        it. When a node's lines do not write the edit, the graph cannot take it, or the map it then shows does not read
-        back as edited, every file is put back as it was and the edit saved as any other (``save``)."""
+        knowledge graph take its change on its nodes rather than read the files again; answer the map edited, which the
+        graph now holds, without reading the files back. When a node's lines do not write the edit, or the graph cannot
+        take it, every file is put back as it was and the edit saved as any other (``save``)."""
         edited, texts = self._story_map, self._session.graph.file_texts
         with self._edits:
             self._refuse_when_changed_since_shown()
             paths = self._paths_written(edit)
             before = {path: "".join(texts.of(path)) for path in paths}
             written = FilesWritten()
-            if self._written_on_lines(edit) and self._taken_in_graph(edit, paths, written) and self._reads_back(edited):
-                return self._story_map
+            if self._written_on_lines(edit) and self._taken_in_graph(edit, paths, written):
+                return self._shown_as_held(reads_unread=False)
             written.put_back()
             for path, text in before.items():
                 texts.write(path, text.splitlines(keepends=True))
@@ -436,15 +436,6 @@ class OpenedStoryMap:
         """Draw the map edited in each format chosen beside the file but its own; nothing when none is chosen."""
         if any(Format(chosen) != self.own_format for chosen in self.fidelity.session_output.chosen_formats):
             self._drawn(self._as_read(self._story_map), NodeChanges(self._parts_shown, self._story_map), written)
-
-    def _reads_back(self, edited: StoryMap) -> bool:
-        """Whether the knowledge graph now shows the file as holding the nodes of edited."""
-        try:
-            self._story_map = edited
-            self._refuse_unless_read_back()
-            return True
-        except StoryMapEditRefused:
-            return False
 
     def _read_saved(self, written: FilesWritten, changes: NodeChanges, holding: list[OpenedStoryMap]) -> None:
         """Have the session's knowledge graph hold the files a save wrote, each of holding refused unless it reads them
@@ -942,16 +933,17 @@ class OpenedStoryMap:
             self._session.session_graph.current_of(self._stories.key)
             return self._shown_as_held()
 
-    def _shown_as_held(self) -> StoryMap:
+    def _shown_as_held(self, reads_unread: bool = True) -> StoryMap:
         """The map as the session's knowledge graph holds its file now, without making the graph current first: what an
         edit just made on the graph reads back as. Making it current there read again every story file changed since,
-        by anyone, in a worker, and held the Story UI's move for minutes."""
+        by anyone, in a worker, and held the Story UI's move for minutes. A save that had the graph take its edit in place
+        answers with reads_unread off: the graph holds the edit, and no file is read again."""
         # The story map's module imports this one, so the map made from the graph is imported when it is shown.
         from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
 
         with self._edits:
             shown = GraphStoryMap(self._stories.reading.story_tree, [self._path], self._session.checkout.root).story_map()
-            if self._holds_unread_headings():
+            if reads_unread and self._holds_unread_headings():
                 self._session.session_graph.read_again([self._path])
                 shown = GraphStoryMap(self._stories.reading.story_tree, [self._path], self._session.checkout.root).story_map()
             shown.opened = self
