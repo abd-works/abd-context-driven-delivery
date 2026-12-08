@@ -2260,7 +2260,7 @@ function formatStanding(state: FormatState): 'failed' | 'behind' | 'off' | 'caug
 }
 
 function formatSaid(state: FormatState): string {
-  if (state.failure) return `${state.failure} Click to write it again.`;
+  if (state.failure) return `${state.failure.replace(/\.?$/, '.')} Click to write it again.`;
   if (!state.active) return `${state.format} is off${state.behind ? ` and ${state.behind} changes behind` : ''}. Click to turn it on and write every change.`;
   if (state.behind) return `${state.format} is ${state.behind} changes behind. Click to write them.`;
   return `${state.format} holds every change. Click to turn it off.`;

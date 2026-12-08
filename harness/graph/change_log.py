@@ -178,12 +178,15 @@ class ChangeLog:
             return [change for change in self._changes if change.position > position]
 
     def passed(self, format: str, position: int) -> None:
-        """Record that format has written every change up to position."""
+        """Record that format has written every change up to position; a format already past it, as one a synch
+        replays an earlier change for, keeps its place."""
         with self._lock:
             self._read()
+            self._failed.pop(format, None)
+            if position <= self._positions.get(format, 0):
+                return
             self._written_line(json.dumps({"format": format, "passed": position}))
             self._positions[format] = position
-            self._failed.pop(format, None)
 
     def position_of(self, format: str) -> int:
         """The last position format has written; a format that wrote none since the log began is at the start of what

@@ -49,6 +49,15 @@ with description("the change log a graph keeps its edits in"):
             with it("should count the format caught up"):
                 expect(self.log.behind("markdown")).to(equal(0))
 
+            with context("that a later change is passed and the first passed again, as a synch replaying it does"):
+                with before.each:
+                    self.log.append(_change("Invoices"))
+                    self.log.passed("markdown", 2)
+                    self.log.passed("markdown", 1)
+
+                with it("should keep the format at the later change, read back too"):
+                    expect(ChangeLog(self.file).position_of("markdown")).to(equal(2))
+
         with context("that its edit refused it"):
             with before.each:
                 self.log.withdraw(self.logged)
