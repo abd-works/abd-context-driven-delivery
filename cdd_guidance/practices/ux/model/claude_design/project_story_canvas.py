@@ -30,7 +30,6 @@ import dataclasses
 import shutil
 import sys
 from dataclasses import dataclass, field
-from functools import cached_property
 from pathlib import Path
 from typing import Dict, List, Mapping, Optional, Protocol, Sequence, TextIO
 
@@ -87,6 +86,11 @@ class UxMapNotFound(FileNotFoundError):
 
 class UxMapUnreadable(ValueError):
     """The UX practice's ux.json is there but is not a UX map's JSON."""
+
+
+class UxMapScopesNothing(ValueError):
+    """The UX map's scope links no increment and no epic, so the story canvas would draw the whole story map, where the
+    stories the map is about sit far off-screen; the canvas always draws the increment or epics its scope links."""
 
 
 class UxMapDrawsNoScreen(ValueError):
@@ -230,6 +234,7 @@ class ProjectStoryCanvas:
     scope: str = ""
     theme: str = ""
     walk_type: type = field(default=StoryCanvasWalk)
+    _story_graphs: Dict[str, StoryCanvasGraph] = field(default_factory=dict, init=False, repr=False)
 
     def __post_init__(self) -> None:
         if not self.project_root.is_absolute():
@@ -242,10 +247,16 @@ class ProjectStoryCanvas:
         there; with none handed, the screens the UX map names (``configured_screens``). Stops with *FixturesNotBuilt*
         before anything is read or rendered when the fixtures cannot be built."""
         self.fixtures.check()
-        story_map = self.story_graph.drawn_on(StoryMap())
-        # Taken now: placing the screens draws the map again, and a later drawing knows only its own stories' nodes.
-        story_paths = [self.story_graph.path_of(story) for story in story_map.descendants.stories()]
         ux_map = self.ux_map()
+        if not StoryCanvasGraph.scope_links(ux_map.scope):
+            raise UxMapScopesNothing(
+                f"The UX map ({self._ux_map_file}) links no increment and no epic in its scope, so the canvas would draw the "
+                f"whole story map: link the increment or the epics this canvas is for by their paths in ux.json's scope, "
+                f"\"[Increment](#increments/increment-name)\" or \"[Epic](#epic-path)\", then render again.")
+        story_graph = self.story_graph(ux_map.scope)
+        story_map = story_graph.drawn_on(StoryMap())
+        # Taken now: placing the screens draws the map again, and a later drawing knows only its own stories' nodes.
+        story_paths = [story_graph.path_of(story) for story in story_map.descendants.stories()]
         handed = screens if screens is not None else self._configured(ux_map)
         if not handed:
             raise UxMapDrawsNoScreen(f"The UX map ({self._ux_map_file}) draws no screen, so the canvas is not rendered: "
@@ -365,11 +376,13 @@ class ProjectStoryCanvas:
         return [node for node in ux.nodes("Screen")
                 if node.source is not None and node.source.file and (root / node.source.file).resolve() == target]
 
-    @cached_property
-    def story_graph(self) -> StoryCanvasGraph:
-        """The story map of the knowledge graph this canvas draws, with the screens, class cards and examples its parts
-        open, read once for every drawing of this render."""
-        return StoryCanvasGraph(self.graph)
+    def story_graph(self, scope: str) -> StoryCanvasGraph:
+        """The story map of the knowledge graph this canvas draws, drawing only the increment or epics scope (the UX
+        map's) links, with the screens, class cards and examples its parts open, read once for every drawing of this
+        render."""
+        if scope not in self._story_graphs:
+            self._story_graphs[scope] = StoryCanvasGraph(self.graph, scope)
+        return self._story_graphs[scope]
 
     def _themed(self, screen: StoryScreen, map_theme: str) -> StoryScreen:
         """screen, and the prototype it stands beside, in the canvas's theme: the one it was made with, else the one
@@ -383,7 +396,7 @@ class ProjectStoryCanvas:
     def drawn(self, ux_map: UxMap, version: Optional[CanvasVersion] = None) -> ClaudeDesignStoryMap:
         """The story canvas of the graph's story map with the screens of ux_map, drawn into version when one is given,
         with each story's and scenario's place for the explorer's open request (``sources``)."""
-        setup = StoryCanvasSetup(self.story_graph, workspace=str(version.folder) if version is not None else None, ux_map=ux_map,
+        setup = StoryCanvasSetup(self.story_graph(ux_map.scope), workspace=str(version.folder) if version is not None else None, ux_map=ux_map,
                                  title=version.title if version is not None else "", ux_file=self._ux_file_in_graph)
         canvas = ClaudeDesignStoryMap(setup).drawn_from_graph()
         canvas.sources = self.sources(canvas)

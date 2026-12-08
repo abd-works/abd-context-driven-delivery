@@ -58,7 +58,7 @@ shareStory('Order Plan', () => { // id:st-ordpln
 });
 """
 
-UX_MAP = {"name": "Shop screens", "screens": [
+UX_MAP = {"name": "Shop screens", "scope": "[Place Order](#place-order)", "screens": [
     {"name": "order-plan", "slug": "order-plan", "story_keys": ["[Order Plan](#place-order/order-plan)"], "image": "", "prototype": ""}]}
 
 
