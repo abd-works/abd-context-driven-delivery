@@ -210,8 +210,27 @@ with description("a graph made current before it is read"):
                 with it("should run one refresh naming the code left unread"):
                     expect([(run.step, run.named) for run in self.build.runs]).to(equal([(BuildStep.REFRESH, ["src/item_3.py"])]))
 
-                with it("should run the rules on what that refresh reads"):
-                    expect([run.checks for run in self.build.runs]).to(equal([True]))
+                with it("should run no rules on what that refresh reads, which a validate runs"):
+                    expect([run.checks for run in self.build.runs]).to(equal([False]))
+
+    # The Story UI shows the map's epics and stories, so it checks only the files they are read from at that level; a
+    # story's own files are checked when a view shows that story.
+    with context("read whole with its story map, with a story's own file added since"):
+
+        with before.each:
+            (self.folder / ".context").mkdir()
+            _write(self.folder, ".context/story-map.md", "# Sell Items\n\n## Sell Item\n")
+            self.graph, self.build = _read_whole(self.folder, _CODE_AND_STORIES)
+            (self.folder / "story_tests").mkdir()
+            _write(self.folder, "story_tests/sell_item_story.test.md", "# Sell Item\n")
+
+        with context("that a view showing the map's epics and stories makes current for the files they are read from"):
+
+            with before.each:
+                self.graph.load_json(self.folder, None, ["stories"], [self.folder / ".context" / "story-map.md"])
+
+            with it("should run no build, since the story map is as the graph read it"):
+                expect(self.build.runs).to(equal([]))
 
     with context("read whole, with a story map added since, which a view of the stories practice read"):
 
