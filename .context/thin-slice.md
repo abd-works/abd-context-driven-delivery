@@ -602,13 +602,9 @@ section: body
 
 **Stories in this increment:**
 
-- *Refactor All Actions To Use Graph Editing Tools Rather Than Templates*
-- *Add Edit Delete And Move Practice Graph Node*
 - *Browse Search And Filter Nodes*
 - *Get Rule Violations*
 - *Correct Violations*
-- *Generate Structure Using Node Tools*
-- *Edit And Validate Stories Nodes*
 - *Edit DDD Graph*
 - *Edit UX Graph*
 - *Edit Clean Engineering Graph*
@@ -637,6 +633,10 @@ section: body
 - *Generate Base UI Components For UX Practice*
 - *Generate Base UI Components For Clean Engineering Practice*
 - *Generate Base UI Components For BDD Practice*
+- *Refactor All Actions To Use Graph Editing Tools Rather Than Templates*
+- *Add Edit Delete And Move Practice Graph Node*
+- *Generate Structure Using Node Tools*
+- *Edit And Validate Stories Nodes*
 
 ### Increment 5: Robust Guideline Builder
 

@@ -1336,6 +1336,18 @@ with description("a story map edited through its tools") as self:
             with it("should leave the scenarios file as it was"):
                 expect(self.project.text(SNAPSHOT_SCENARIO_FILE)).to(equal(self.scenarios))
 
+        # Card 88a1408cfb86: the tools cover every fact a story's heading holds, so no story needs a hand edit for its actor.
+        with context("with a story added to a sub-epic for an actor"):
+            with before.all:
+                self.project = _snapshot_project()
+                self.sub_epic = self.project.named("Integrate Practice Content Editor Apps In Chat Bar")
+                self.adding = _failure(lambda: setattr(self, "shown", self.project.call("epic.new_story", **self.sub_epic, name="Close Story UI Side Panel", actor="Chat Bar")))
+
+            with it("should add the story's heading pointing from its actor"):
+                _again(self.adding)
+                removed, added = _changed(self.project.written, self.project.text(MAP_FILE))
+                expect((removed, [line for line in added if line])).to(equal(([], ["#### (S) Chat Bar --> Close Story UI Side Panel"])))
+
         with context("with a sub-epic added to an epic"):
             with before.all:
                 self.project = _snapshot_project()

@@ -74,10 +74,10 @@ class OutlineNodeLines(NodeLines):
     def heading_put_after(self, part: StoryNode, level: int, under: bool) -> None:
         """Put in the heading of part, an epic or story just added, at level, carrying part's identity, just after its
         own heading and the lines under it, or after every epic or story under it too when under; every line below it
-        moves down. A story just added names no actor: its heading points from no one (``--> name``)."""
+        moves down. A story's heading points from its actor, or from no one when it names none (``--> name``)."""
         lines = self._stripped
         end = self._span_with_under[1] if under else self._span[1]
-        mark = "(E)" if isinstance(part, Epic) else f"{part.story_type.outline_mark} -->"
+        mark = "(E)" if isinstance(part, Epic) else " ".join([part.story_type.outline_mark, *part.actors[:1], "-->"])
         heading = IdentityMark(f"{'#' * min(level, _MARKED_LEVELS)} {mark} {part.name}").on(part.identity)
         put = [heading, ""] if end and not lines[end - 1].strip() else ["", heading]
         self._replace(end + 1, end, put)

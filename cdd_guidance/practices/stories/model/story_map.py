@@ -1393,11 +1393,13 @@ class Epic(CodeHeld):  # id:cl-6pnh6o
 
     @mcp
     @agent_tool
-    def new_story(self, name: str) -> "StoryMap":
-        """Add a story called name after this epic's stories; save its story map and return it. A name another story on
-        the map has is refused with StoryMapEditRefused (``StoryMap.refuse_story_named``)."""
+    def new_story(self, name: str, actor: str = "") -> "StoryMap":
+        """Add a story called name after this epic's stories, for actor, the one its heading points from, when one is
+        given; save its story map and return it. A name another story on the map has is refused with
+        StoryMapEditRefused (``StoryMap.refuse_story_named``)."""
         self.story_map.refuse_story_named(name, self, "new_story")
         added = self.story_map.story_class(name, len(self.stories) + 1)
+        added.actors = [actor.strip()] if actor.strip() else []
         self.stories.append(added)
         return self.story_map.opened.save_added(added, self)
 
