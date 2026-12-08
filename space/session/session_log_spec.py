@@ -5,6 +5,7 @@ import sys
 import tempfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+from unittest.mock import patch
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
 if str(_REPO_ROOT) not in sys.path:
@@ -373,3 +374,30 @@ with description("a log line"):
 
         fidelity = type("Fidelity", (), {"name": "story_map", "practice_guidance": Stories()})()
         expect(LogLine.read("2026-10-31T01:00:01Z validate Stories story_map no-chat").names(fidelity)).to(equal(True))
+
+    # A board read asks every line of a ticket's log whether it names each of some 200 fidelities: seen 2026-12-07,
+    # board.show spent 3 of its 5 s writing each line out again for every fidelity it was asked about.
+    with context("asked whether it names one fidelity after another"):
+        with before.each:
+            class Stories:
+                key = "stories"
+
+            self.fidelity = lambda name: type("Fidelity", (), {"name": name, "practice_guidance": Stories()})()
+            self.line = LogLine.read("2026-10-31T01:00:01Z validate stories scenarios no-chat")
+            self.writes = []
+            written = LogLine.written
+            self.patched = patch.object(LogLine, "written", property(lambda line: self.writes.append(line) or written.fget(line)))
+            self.patched.start()
+
+        with after.each:
+            self.patched.stop()
+
+        with it("should read its words once"):
+            for name in ("story_map", "scenarios", "acceptance_tests"):
+                self.line.names(self.fidelity(name))
+            expect(len(self.writes)).to(equal(1))
+
+        with it("should read them again once a part of it is set again"):
+            self.line.names(self.fidelity("story_map"))
+            self.line.subject = "stories story_map no-chat"
+            expect(self.line.names(self.fidelity("story_map"))).to(equal(True))

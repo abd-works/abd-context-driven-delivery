@@ -89,6 +89,12 @@ class LogLine:
         self.chat = chat
         self.time = time
 
+    def __setattr__(self, name: str, value: object) -> None:
+        # A part set again changes the line's words, so the words kept for ``names`` are worked out again.
+        super().__setattr__(name, value)
+        self.__dict__.pop("words", None)
+        self.__dict__.pop("word_set", None)
+
     @classmethod
     def read(cls, text: str) -> LogLine:
         """The line as the log holds it, ``<time> <verb> <words...>``: its time, its verb, and the rest of its words."""
@@ -134,9 +140,11 @@ class LogLine:
 
     def names(self, fidelity: FidelityGuidance) -> bool:
         """Whether this line names fidelity and its practice, by its key or, in an older validate line, its class."""
-        practice = fidelity.practice_guidance
         words = self.word_set
-        return fidelity.name in words and bool({practice.key, type(practice).__name__} & words)
+        if fidelity.name not in words:
+            return False
+        practice = fidelity.practice_guidance
+        return bool({practice.key, type(practice).__name__} & words)
 
 
 class Loop:
