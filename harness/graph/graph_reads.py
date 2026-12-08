@@ -372,13 +372,15 @@ class GraphReads:
 
     def _read_changed(self, check: ManifestCheck, apart: bool) -> None:
         """Read again the files check found changed, added, or removed, in one refresh whose save, with the manifest
-        check made, is put off; with none, keep that manifest, whose times are the files' now, and read nothing."""
+        check made, is put off; with none, keep that manifest, whose times are the files' now, and read nothing. No rule
+        runs on them: making the graph current is for showing it, and a validate runs the rules when a person asks, so
+        a restart onto a few changed files does not hold the graph for the minutes the rules take."""
         files = check.files.files_to_read
         if not files:
             self._graph.manifest = check.manifest
             return
         project = check.manifest.project
-        self._refresh([str(project / name) for name in files], BuildTask(BuildStep.REFRESH, apart=apart), check.manifest)
+        self._refresh([str(project / name) for name in files], BuildTask(BuildStep.REFRESH, apart=apart, checks=False), check.manifest)
 
     def changed_in_place(self, files: list[Path], change: Callable[[], bool]) -> bool:
         """Make change on what the graph holds, waiting while another call changes it, and when change says it made
