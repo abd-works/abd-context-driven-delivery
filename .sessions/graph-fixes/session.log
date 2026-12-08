@@ -27463,3 +27463,9 @@ n_session
 2026-12-08T01:37:26Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37186
 2026-12-08T01:37:30Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37186
 2026-12-08T01:37:37Z tool prompt-queue.remove_step c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37212
+2026-12-08T01:38:02Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37247
+2026-12-08T01:38:04Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37249
+2026-12-08T01:38:11Z tool prompt-queue.move c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37271
+2026-12-08T01:38:22Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37291
+2026-12-08T01:38:41Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37294
+2026-12-08T01:38:42Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37294
