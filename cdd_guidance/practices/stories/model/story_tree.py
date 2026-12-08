@@ -210,6 +210,14 @@ class StoryTree:
         files = (place.file for node in nodes for place in node.places.values())
         return list(dict.fromkeys(file for file in files if file and self._is_story_test(file)))
 
+    def scenarios_files(self, story: Node) -> list[str]:
+        """The markdown scenarios files that hold story's scenarios, as the graph names their files: each file the places
+        of the story, its scenarios and its backgrounds name that is neither a story map nor a story test in code, in
+        the order first found. A story whose scenarios only the map or code writes has none."""
+        nodes = [story, *self.scenarios(story), *self._below(story, "background", ("Background",))]
+        files = (place.file for node in nodes for place in node.places.values())
+        return list(dict.fromkeys(file for file in files if file and not is_story_map_file(file) and not self._is_story_test(file)))
+
     def _is_story_test(self, file: str) -> bool:
         files = self._files_of_root()
         held = self._story_tests_by_file.get(file)

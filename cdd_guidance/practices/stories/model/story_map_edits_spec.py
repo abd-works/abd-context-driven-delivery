@@ -735,6 +735,16 @@ with description("a story map edited through its tools") as self:
                 story = self.project.story_at(self.project.call("story-map.show", file=FIRST_SCENARIOS_FILE), "Open Story UI Side Panel From Chat Bar")
                 expect([each["name"] for each in story["scenarios"]]).to(equal(["Press opens the editor"]))
 
+            # The story map shows only the scenarios written in its own file; it names the scenarios file of each story,
+            # read from the graph by the story's node, so the Story UI opens that file to show and edit its scenarios.
+            with it("should name the new scenarios file as the story's scenarios file on the story map"):
+                story = self.project.story_at(self.project.call("story-map.show", file=MAP_FILE), "Open Story UI Side Panel From Chat Bar")
+                expect(story["scenarios_files"]).to(equal([FIRST_SCENARIOS_FILE]))
+
+            with it("should name no scenarios file for a story with no scenarios"):
+                story = self.project.story_at(self.project.call("story-map.show", file=MAP_FILE), "Trace Story Through Artifacts")
+                expect(story["scenarios_files"]).to(equal([]))
+
     # (S) Refactor Story UI App To Web Domain Access: a story map laid out by hand is edited, not read only.
     with context("opened on a story map laid out by hand"):
         with before.all:

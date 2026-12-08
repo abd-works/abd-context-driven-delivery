@@ -23,7 +23,7 @@ const FILE = '.context/story-map.md'
 // The parts every node of the map is sent with: its graph node's, its file and path, and its description.
 const node = (path: string, name: string, type: string, description_text = '') => ({ node_id: `stories:${type}:${FILE}:${name}`, name, type, type_label: type, read_path: path, source: null, practice: 'stories', file: FILE, description_text })
 const SUB_EPIC = 'ep-subep1'
-const story = (path: string, name: string) => ({ ...node(path, name, 'Story'), story_type: 'user', scenarios: [], acceptance_tests: [] })
+const story = (path: string, name: string) => ({ ...node(path, name, 'Story'), story_type: 'user', scenarios: [], acceptance_tests: [], scenarios_files: [] })
 const OPEN_STORY_UI = 'st-open01'
 const TRACE_STORY = 'st-trace1'
 const INCREMENT = 'in-incr01'

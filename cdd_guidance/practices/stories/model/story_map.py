@@ -1221,6 +1221,9 @@ class Story(CodeHeld):
         # The story tests in code that write its scenarios, as paths from the project: the knowledge graph places them
         # (*GraphStoryMap*); none on a story read from its file.
         self.story_test_files: List[str] = []
+        # The markdown scenarios files that hold its scenarios, as paths from the project: the knowledge graph places
+        # them by the story's node (*GraphStoryMap*); none on a story read from its file.
+        self.scenarios_file_paths: List[str] = []
 
     def _copy_fields(self, original: "Story", copy_part: CopyPart) -> None:
         self.sequential_order, self.story_type = original.sequential_order, original.story_type
@@ -1231,6 +1234,7 @@ class Story(CodeHeld):
         self.term_targets = dict(original.term_targets)
         self.headings = Headings(original.headings)
         self.story_test_files = list(original.story_test_files)
+        self.scenarios_file_paths = list(original.scenarios_file_paths)
         self.backgrounds = [copy_part(background, type(self).background_class) for background in original.backgrounds]
         self.scenarios = [copy_part(scenario, type(self).scenario_class) for scenario in original.scenarios]
         self.take_code_from(original)
@@ -1264,6 +1268,15 @@ class Story(CodeHeld):
         """The story tests in code that write its scenarios, as paths from the project, which the knowledge graph places
         them in: they are read, not edited, through the story map; none for a story read from its file alone."""
         return list(self.story_test_files)
+
+    @property
+    @data_field
+    def scenarios_files(self) -> List[str]:
+        """The markdown scenarios files that hold its scenarios, as paths from the project, read from the knowledge graph
+        by the story's node: the story map shows only the scenarios written in its own file, so a view opens each of
+        these to show and edit the rest. None for a story read from its file alone, or whose scenarios only the map or
+        code writes."""
+        return list(self.scenarios_file_paths)
 
     @property
     def parts(self) -> List["StoryNode"]:
