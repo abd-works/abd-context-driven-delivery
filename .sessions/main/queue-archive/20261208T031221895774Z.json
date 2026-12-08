@@ -1,0 +1,25 @@
+{
+  "chat": "f29ceb88-8ef8-4727-935f-0f040bbb6cac",
+  "taken_off": "2026-12-08T03:12:21.895774+00:00",
+  "prompts": [
+    {
+      "id": "90fc34b00dad",
+      "text": "Release 1.3.0: preview the release, show the notes, publish only on the person's yes",
+      "steps": [
+        {
+          "text": "cdd-version.release with publish false",
+          "state": "pending"
+        },
+        {
+          "text": "Show the person the version and notes",
+          "state": "pending"
+        },
+        {
+          "text": "Publish on the person's yes and hand over release_url",
+          "state": "pending"
+        }
+      ],
+      "robot": "Sparky"
+    }
+  ]
+}

@@ -1,0 +1,42 @@
+{
+  "chat": "f29ceb88-8ef8-4727-935f-0f040bbb6cac",
+  "taken_off": "2026-12-08T03:12:23.153150+00:00",
+  "prompts": [
+    {
+      "id": "a507a5bc81e2",
+      "text": "Release 1.3.0: merge the seven hardening branches into main (decided: merge after the follow-ups), then run the unit tier on merged main",
+      "steps": [
+        {
+          "text": "Merge six hardening branches into main",
+          "state": "done"
+        },
+        {
+          "text": "Resolve conflicts, keeping both sides' fixes",
+          "state": "done"
+        },
+        {
+          "text": "Merge graph-and-formats (Forge 766c071fc), push main",
+          "state": "done"
+        },
+        {
+          "text": "Run the unit tier on merged main",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Side task: Find how the chat bar toggles guidance (4 steps)",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Side task: Run session.debug_session to capture and log (4 steps)",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] The person says: stop and fix #147 right away. It's card 403c483b1d17, now first in your queue: the cdd server answers a stale mcp-session-id with 404 after every restart, which leaves every chat's plugin with 0 tools. Do it before going on with the unit tier.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    }
+  ]
+}

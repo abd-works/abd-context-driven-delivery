@@ -1,0 +1,24 @@
+{
+  "chat": "f29ceb88-8ef8-4727-935f-0f040bbb6cac",
+  "taken_off": "2026-12-08T03:12:17.986208+00:00",
+  "prompts": [
+    {
+      "id": "3d951cce1657",
+      "text": "Run the heavy specs the graph refresh and story map speed-ups touch, and find why the slow ones are slow",
+      "steps": [
+        {
+          "text": "Run the 11 affected heavy specs one at a time, timing every example",
+          "state": "pending"
+        },
+        {
+          "text": "Analyse where the slow ones spend their time",
+          "state": "pending"
+        },
+        {
+          "text": "Report results and proposed fixes, and ask before fixing",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}
