@@ -666,7 +666,8 @@ class GraphBuild:
         or only those of read, as a refresh names them; link them once all are read, and the markdown files they read
         to the files those link to (*DocumentLinks*); put every practice's nodes in source order, so an overlay that
         records a fact from the first of several nodes, such as a spec's subject, records the one a fresh build and a
-        refresh both hold first; add the applied overlays' nodes; then run every practice's rules, when it checks."""
+        refresh both hold first; add the applied overlays' nodes, and when it checks the supplements' overlays, which
+        record only what their rules read; then run every practice's rules, when it checks."""
         graph = self.graph
         if graph.scope.folder is None:
             return
@@ -676,7 +677,10 @@ class GraphBuild:
         DocumentLinks(graph, practices).link()
         for practice in practices:
             practice.reading.in_graph.put_in_source_order()
-        for overlay in [*graph.applied_patterns.graph_overlays, *graph.applied_patterns.supplement_overlays_of(practices)]:
+        # A supplement's overlay records only what its rules read, worked out over the whole graph, so a read that runs no
+        # rule, as an edit's read of its own file, leaves it for the next read that does.
+        supplements = graph.applied_patterns.supplement_overlays_of(practices) if checks else []
+        for overlay in [*graph.applied_patterns.graph_overlays, *supplements]:
             overlay.read(graph)
         self._offer_overlay_types()
         if checks:

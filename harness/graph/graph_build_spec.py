@@ -72,6 +72,36 @@ with describe("a graph build that does not ask for a worker process"):
             expect(self.places).to(equal(["in process"]))
 
 
+
+class _RecordingOverlay:
+    """A supplement's overlay that notes each graph it reads."""
+
+    def __init__(self) -> None:
+        self.reads = 0
+
+    def read(self, graph: Graph) -> None:
+        self.reads += 1
+
+
+# Issue #165: an edit that read its story map again after an outside change ran the TDD supplement's overlay over the
+# whole graph, which records what the rules read, for a refresh that runs no rule, holding the server for seconds.
+with describe("a refresh of a few files that runs no rules"):
+    with before.each:
+        self.graph = Graph()
+        self.graph.scope = LoadScope.of_paths(Path.cwd(), ["a.md"])
+        self.overlay = _RecordingOverlay()
+        self.graph.applied_patterns.supplement_overlays_of = lambda practices: [self.overlay]
+
+    with it("reads no supplement's overlay, since only the rules read what it records"):
+        self.graph.build.run(BuildTask(BuildStep.REFRESH, checks=False))
+        expect(self.overlay.reads).to(equal(0))
+
+    with context("that runs the rules"):
+        with it("reads each supplement's overlay"):
+            self.graph.build.run(BuildTask(BuildStep.REFRESH))
+            expect(self.overlay.reads).to(equal(1))
+
+
 class _EndedWorker:
     """A kept worker that has ended, so an answer stands only while its file is on disk."""
     is_alive = False
