@@ -983,6 +983,12 @@ body {
   cursor: default;
 }
 
+/* Delete's question beside a button near the window's left edge, which leftwards would run off the window. */
+.remove-node-question.opens-rightwards {
+  left: 0;
+  right: auto;
+}
+
 .add-node-popover-input {
   border: 1px solid var(--border);
   border-radius: var(--radius-sm);

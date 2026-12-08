@@ -3,7 +3,7 @@
 // client, story-map-nodes.ts), and each card edits through its own node, which saves it through that node's own tool;
 // nothing here holds a story map of its own.
 
-import React, { Component, useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type ErrorInfo, type ReactNode } from 'react';
+import React, { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ErrorInfo, type ReactNode } from 'react';
 import { ChatClientGenerated } from '@cdd/harness/chat/chat';
 import { useStoryMap } from '@cdd/practices/stories/model/story-map-views';
 
@@ -1875,11 +1875,19 @@ function AddNodePopoverButton({
 // on yes, so one stray press never takes a sub-epic and its stories off the map.
 function RemoveNodeButton({ title, node, edit }: { title: string; node: { removalQuestion: string; remove(): Answer }; edit: Edit }) {
   const [asking, setAsking] = useState(false);
+  const [rightwards, setRightwards] = useState(false);
+  const question = useRef<HTMLSpanElement>(null);
+  // The question opens leftwards from the button; beside a button near the window's left edge, such as an increment's,
+  // that runs off the window and hides Delete and Cancel, so there it opens rightwards instead.
+  useLayoutEffect(() => {
+    if (!asking) { setRightwards(false); return; }
+    if (question.current && question.current.getBoundingClientRect().left < 0) setRightwards(true);
+  }, [asking]);
   return (
     <span className="add-node-popover" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
       <button className="node-btn minus-btn" title={title} onClick={(e) => { e.stopPropagation(); setAsking((shown) => !shown); }}>−</button>
       {asking && (
-        <span className="add-node-popover-card remove-node-question" role="dialog" aria-label={`${title} dialog`}>
+        <span ref={question} className={`add-node-popover-card remove-node-question${rightwards ? ' opens-rightwards' : ''}`} role="dialog" aria-label={`${title} dialog`}>
           <span>{node.removalQuestion}</span>
           <button className="save-inline-btn" type="button" autoFocus onClick={() => { setAsking(false); edit(() => node.remove()); }}>Delete</button>
           <button className="cancel-inline-btn" type="button" onClick={() => setAsking(false)}>Cancel</button>
