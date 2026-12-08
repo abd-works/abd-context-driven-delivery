@@ -1,4 +1,6 @@
 import { expect, test } from 'claude-code/testing'
+import { INSTRUCTIONS_FILE } from './queue/queue-instructions'
+import { QUEUE_INSTRUCTIONS_COPY } from './queue/queue-instructions.test.fixture'
 
 const BAND = {
   plugin: 'prompt-queue',
@@ -251,6 +253,9 @@ function seedQueue(on: TestOn, isExpanded: boolean, queuedByKey = '', queued = Q
   const server = promptQueueTools(structuredClone(queued))
   on('session.id', () => ({ value: CHAT }))
   on('session.root', () => ({ value: 'C:/work' }))
+  // The mod reads the words it sends from queue-instructions.md beside it; a test may change what the file holds.
+  const instructions = { text: QUEUE_INSTRUCTIONS_COPY }
+  on('fs.read', (_, e) => ((e as { path: string }).path.split('\\').join('/').endsWith(INSTRUCTIONS_FILE) ? { value: instructions.text } : { deny: `no file ${(e as { path: string }).path}` }) as never)
   // Each tool the mod called, with its arguments, and the tools the server refuses, as a test sets them.
   const calls: { tool: string; args: Record<string, unknown> }[] = []
   const refused = new Set<string>()
@@ -297,7 +302,7 @@ function seedQueue(on: TestOn, isExpanded: boolean, queuedByKey = '', queued = Q
     stored.queue = { value: { chat: CHAT, prompts: server.prompts.map(answered), is_on: false }, version: stored.queue!.version + 1 }
   }
 
-  return { get prompts() { return server.prompts }, get isOn() { return server.switched.isOn }, flushes: server.flushes, themes: server.themes, sends: server.sends, stored, calls, refuse: (tool: string) => refused.add(tool), garble: (tool: string) => garbled.add(tool), switchOff }
+  return { get prompts() { return server.prompts }, get isOn() { return server.switched.isOn }, flushes: server.flushes, themes: server.themes, sends: server.sends, stored, calls, refuse: (tool: string) => refused.add(tool), garble: (tool: string) => garbled.add(tool), switchOff, instructions }
 }
 
 for (const surface of ['desktop', 'terminal'] as const) {
@@ -1516,6 +1521,38 @@ test('a done prompt keeps its card, drawn dim, so the person sees it finish', as
 
 test('play takes the next prompt not done, passing over done ones', async ($, on) => {
   seedQueue(on, false, '', ONE_DONE, true, null, 'a')
+  const submitted: string[] = []
+  on('prompt.submit', (_, e) => {
+    submitted.push(e.text)
+    return { text: e.text }
+  })
+  on('turn.complete', () => ({ text: 'Done.' }))
+
+  await $.turn.complete(FINISHED_TURN)
+  await unawaitedWorkSettled()
+
+  expect(submitted).toEqual([ASK_FOR_NEXT])
+})
+
+test('the words play sends are read from queue-instructions.md beside the mod, so changing the file changes what is sent', async ($, on) => {
+  const seeded = seedQueue(on, false, '', ONE_DONE, true, null, 'a')
+  seeded.instructions.text = QUEUE_INSTRUCTIONS_COPY.replace(ASK_FOR_NEXT, 'Work the next card.')
+  const submitted: string[] = []
+  on('prompt.submit', (_, e) => {
+    submitted.push(e.text)
+    return { text: e.text }
+  })
+  on('turn.complete', () => ({ text: 'Done.' }))
+
+  await $.turn.complete(FINISHED_TURN)
+  await unawaitedWorkSettled()
+
+  expect(submitted).toEqual(['Work the next card.'])
+})
+
+test('queue-instructions.md checked out with Windows line endings sends the same words', async ($, on) => {
+  const seeded = seedQueue(on, false, '', ONE_DONE, true, null, 'a')
+  seeded.instructions.text = QUEUE_INSTRUCTIONS_COPY.split('\n').join('\r\n')
   const submitted: string[] = []
   on('prompt.submit', (_, e) => {
     submitted.push(e.text)

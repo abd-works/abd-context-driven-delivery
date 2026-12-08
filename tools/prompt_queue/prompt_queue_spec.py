@@ -1116,3 +1116,14 @@ with describe(Queue):
         with it("moves a prompt to a place counted among the prompts it answers"):
             self.queue.item("open00000002").move(0)
             expect([prompt["id"] for prompt in data_of(self.queue)["prompts"]][:2]).to(equal(["open00000002", "done00000090"]))
+
+
+with describe("the words the prompt queue mod sends"):
+
+    with context("that the mod tests answer with their own copy of the words"):
+
+        with it("holds the same words as queue-instructions.md, so a test of a sent message tests the words the mod sends"):
+            hooks = Path(__file__).parent / "hooks" / "queue"
+            fixture = (hooks / "queue-instructions.test.fixture.ts").read_text(encoding="utf-8")
+            copied = json.loads(fixture.split("export const QUEUE_INSTRUCTIONS_COPY = ", 1)[1])
+            expect(copied).to(equal((hooks / "queue-instructions.md").read_text(encoding="utf-8")))
