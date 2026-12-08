@@ -58,12 +58,31 @@ class DddFormats(PracticeFormats):
         return [oclass.name for oclass in cards_of(model) if oclass.node_place is None]
 
     def drawn_order(self, model: ObjectModel) -> str:
-        """model as a worker process is handed it (*DomainModelOrder*)."""
-        return DomainModelOrder(self).text_of(model)
+        """model as a worker process is handed it: for a domain model document, which the order carries as its content,
+        the place of each class card by the line its card starts on (*CardPlaces*); for code, the class model in
+        Clean Engineering's JSON, which keeps each class's place; for a drawing, which the order carries as its content
+        too, the place of each class card by its path (*PathPlaces*)."""
+        if self.read_from_drawing(model):
+            return json.dumps({_PATHS: PathPlaces.of(_cards_at_paths(model)).text})
+        if isinstance(model, BoundedContextMap):
+            return json.dumps({_PLACES: CardPlaces.of(cards_of(model)).text})
+        return json.dumps({_MODEL: JsonCleanEngineeringModel().render(model)})
 
     def drawn_from_order(self, text: str, request: RenderRequest) -> DddFormatModel:
-        """The model text hands a worker process (*DomainModelOrder*)."""
-        return DomainModelOrder(self).model_of(text, request)
+        """The model text hands a worker process: the domain model document request carries, read as the DDD reading
+        reads it, each card at the place text holds for its line; a drawing request carries, read in its own format,
+        each card at the place text holds for its path; else the class model of code."""
+        order = json.loads(text)
+        if _MODEL in order:
+            return JsonCleanEngineeringModel().parse(order[_MODEL])
+        if _PATHS in order:
+            drawing = self.parse(request.source_format, str(request.content))
+            PathPlaces.from_text(order[_PATHS]).give(_cards_at_paths(drawing))
+            return drawing
+        document = str(request.content)
+        model = MarkdownBoundedContextMap().parse(document)
+        CardPlaces.from_text(order[_PLACES]).give(document, cards_of(model))
+        return model
 
     def model_for(self, target: DddFormatModel, model: DddFormatModel) -> DddFormatModel:
         """The code formats are Clean Engineering class models, which the map writes itself into as their own classes,
@@ -77,54 +96,17 @@ class DddFormats(PracticeFormats):
             return model
         if isinstance(target, BoundedContextMap) and isinstance(model, CleanEngineeringModel):
             return MarkdownBoundedContextMap().read_class_model(model)
-        if isinstance(model, CleanEngineeringModel) and _names_every_place(model):
+        if isinstance(model, CleanEngineeringModel) and self._names_every_place(model):
             MarkdownBoundedContextMap().read_class_model(model).write_classes(target)
             return target
         return model
 
-
-class DomainModelOrder:
-    """The order a worker process is handed to render a domain model drawn from the graph, written by the formats
-    that read it back: the model's text in the order, and the model read from that text with the content the render
-    request carries."""
-
-    def __init__(self, formats: DddFormats) -> None:
-        self._formats = formats
-
-    def text_of(self, model: ObjectModel) -> str:
-        """model as a worker process is handed it: for a domain model document, which the order carries as its content,
-        the place of each class card by the line its card starts on (*CardPlaces*); for code, the class model in
-        Clean Engineering's JSON, which keeps each class's place; for a drawing, which the order carries as its content
-        too, the place of each class card by its path (*PathPlaces*)."""
-        if self._formats.read_from_drawing(model):
-            return json.dumps({_PATHS: PathPlaces.of(_cards_at_paths(model)).text})
-        if isinstance(model, BoundedContextMap):
-            return json.dumps({_PLACES: CardPlaces.of(cards_of(model)).text})
-        return json.dumps({_MODEL: JsonCleanEngineeringModel().render(model)})
-
-    def model_of(self, text: str, request: RenderRequest) -> DddFormatModel:
-        """The model text hands a worker process: the domain model document request carries, read as the DDD reading
-        reads it, each card at the place text holds for its line; a drawing request carries, read in its own format,
-        each card at the place text holds for its path; else the class model of code."""
-        order = json.loads(text)
-        if _MODEL in order:
-            return JsonCleanEngineeringModel().parse(order[_MODEL])
-        if _PATHS in order:
-            drawing = self._formats.parse(request.source_format, str(request.content))
-            PathPlaces.from_text(order[_PATHS]).give(_cards_at_paths(drawing))
-            return drawing
-        document = str(request.content)
-        model = MarkdownBoundedContextMap().parse(document)
-        CardPlaces.from_text(order[_PLACES]).give(document, cards_of(model))
-        return model
-
-
-def _names_every_place(model: CleanEngineeringModel) -> bool:
-    """Whether model is code whose every class names the bounded context and aggregate it lives in, as the code
-    DDD writes does: such code is written into another code format as one module for each aggregate, so each
-    aggregate keeps its own file. Code that names no place stays the one module its file is."""
-    classes = [oclass for oclass in model.every_class() if not oclass.name.startswith("_")]
-    return bool(classes) and all(len(oclass.module_path) >= _PLACE_LEVELS for oclass in classes)
+    def _names_every_place(self, model: CleanEngineeringModel) -> bool:
+        """Whether model is code whose every class names the bounded context and aggregate it lives in, as the code
+        DDD writes does: such code is written into another code format as one module for each aggregate, so each
+        aggregate keeps its own file. Code that names no place stays the one module its file is."""
+        classes = [oclass for oclass in model.every_class() if not oclass.name.startswith("_")]
+        return bool(classes) and all(len(oclass.module_path) >= _PLACE_LEVELS for oclass in classes)
 
 
 def _cards_at_paths(model: DddFormatModel) -> list[tuple]:
