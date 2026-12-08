@@ -278,7 +278,7 @@ alwaysApply: false
 globs: "**/exploratory-testing/**,**/e2e-test-results/**,**/.pycache/spec-seconds.json,scripts/test.ps1"
 ```
 
-Whenever you harden a release for production, by exploratory testing or a regression run. Follow these rules.
+Whenever you harden a release for production, by exploratory testing, a regression run, or a unit tier speed check. Follow these rules.
 
 **Exploratory testing**
 - **`themes-confirmed-by-the-person`** — Every theme in `exploratory-testing/coverage-themes.md` carries its evidence and was confirmed or added by the person before any robot started, because robots sent to themes nobody agreed to test the wrong risks.
