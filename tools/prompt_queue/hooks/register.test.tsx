@@ -411,7 +411,8 @@ test('a prompt being edited is left out of the queue the agent sees', async ($, 
     return { text: e.text }
   })
 
-  await $.prompt.submit({ text: 'Fix the Files app', wait: false, origin: { kind: 'composer' } })
+  // A message the person sends now changes the card being edited, so the agent's own asking carries the queue here.
+  await $.prompt.submit({ text: ASK_FOR_NEXT, wait: false, origin: { kind: 'plugin' } })
 
   expect(carried.join()).not.toContain('Write the scenarios')
   expect(carried.join()).toContain('1. [b] Run the unit tier')
@@ -569,6 +570,25 @@ test('the pencil on a card puts its prompt in the prompt box to be edited', asyn
 
   expect(filled).toEqual(['Run the unit tier'])
   await ui.unmount()
+})
+
+// Reported 2026-12-08 (card 167b170c68e4): press edit, change the text, press Enter, and the card kept its old text, as
+// Enter sent the changed text to the chat instead of putting it back on the card.
+test('Enter on an edited card puts the changed text on the card, in its place, and sends nothing to the chat', async ($, on) => {
+  const seeded = seedQueue(on, true, '', QUEUED, false, 'a')
+  const reached: string[] = []
+  on('prompt.submit', (_, e) => {
+    reached.push(e.text)
+    return { text: e.text }
+  })
+
+  await $.prompt.submit({ text: 'Write the scenarios again', wait: false, origin: { kind: 'composer' } })
+  const drawn = seeded.stored.queue?.value as { prompts: { id: string; text: string }[] }
+
+  expect(seeded.calls.filter(call => call.tool === 'prompt-queue.edit').map(call => call.args.text)).toEqual(['Write the scenarios again'])
+  expect(drawn.prompts.map(prompt => prompt.text)).toEqual(['Write the scenarios again', 'Run the unit tier'])
+  expect(seeded.stored.editingId?.value).toBe('')
+  expect(reached).toEqual([])
 })
 
 test('adding while a prompt is being edited puts the draft back in its place', async ($, on) => {

@@ -284,6 +284,20 @@ export async function queuePrompt($: EngineInterface, text: string): Promise<boo
   return isChanged
 }
 
+/** Enter while a card is being edited: the changed text goes back on that card, in its place, with anything pasted in
+ * it, and is not sent to the chat; false while no card on the queue is being edited, so the message is sent as usual. */
+export async function putBackEditedCard($: EngineInterface, text: string, attachments: readonly PromptSubmitAttachment[]): Promise<boolean> {
+  const edited = await read($, editingId)
+  if (edited === '' || !(await heldQueue($)).prompts.some(prompt => prompt.id === edited)) {
+    return false
+  }
+  if (await queuePrompt($, text)) {
+    await attachAll($, edited, attachments)
+  }
+
+  return true
+}
+
 /** Alt+Enter: the draft goes to the bottom of the queue instead of being sent, or back in its place when edited. */
 export async function queueByKey($: EngineInterface, text: string): Promise<void> {
   if (await queuePrompt($, text)) {

@@ -12,6 +12,7 @@ import {
   followTakenPrompt,
   finishPlan,
   noteDecisionAsked,
+  putBackEditedCard,
   refreshQueue,
   reportUnreachableRobots,
   finishTurn,
@@ -68,6 +69,10 @@ export const register: Register = on => {
     if (e.origin?.kind !== 'plugin' && (await isQueuedByKey($, e.text))) {
       await keepQueuedAttachments($, e.text, e.attachments ?? [])
       return { drop: 'Queued for later' }
+    }
+    // Enter on a card being edited puts the changed text back on the card instead of sending it.
+    if (e.origin?.kind !== 'plugin' && !e.command && (await putBackEditedCard($, e.text, e.attachments ?? []))) {
+      return { drop: 'Card changed' }
     }
     // + pressed on an empty prompt box waits for the task: the message sent next becomes it, not a prompt.
     if (e.origin?.kind !== 'plugin' && !e.command && (await takeAwaitedStep($, e.text, e.attachments ?? []))) {
