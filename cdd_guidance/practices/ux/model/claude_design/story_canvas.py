@@ -65,9 +65,10 @@ class ClaudeDesignStory(DiagramStory):
         actor = (self.actors or ["Customer"])[0]
         person = ('<svg width="10" height="14" viewBox="0 0 14 20" aria-hidden="true" style="fill: none; stroke: #9B9BA8; '
                   'stroke-width: 1.5"><circle cx="7" cy="3.5" r="2.5"></circle><path d="M7 6v7M1 9h12M7 13l-5 6M7 13l5 6"></path></svg>')
+        story = Place(left, top + self.actor_px + self.actor_gap_px, self.width_px, self.card_px)
         return [
             Place(left, top, self.width_px, self.actor_px).card(LOOK["actor"], actor, icon=person),
-            Place(left, top + self.actor_px + self.actor_gap_px, self.width_px, self.card_px).card(LOOK["story"], self.name, href=href),
+            story.linked_card(LOOK["story"], self.name, href) if href else story.card(LOOK["story"], self.name),
         ]
 
     def shown_screens(self, screens: List) -> List[tuple]:

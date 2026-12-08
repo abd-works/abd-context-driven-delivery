@@ -354,15 +354,24 @@ class Place(NamedTuple):
     width: int
     height: int
 
-    def card(self, look: CardLook, text: str, icon: str = "", href: str = "") -> str:
+    def card(self, look: CardLook, text: str, icon: str = "") -> str:
         """A labelled card here, drawn in *look* (fill, stroke, color, font, size, weight, extra css), with *icon* before
-        its text; a link to *href* when one is given, so a click on the card opens what it names."""
-        tag, link = ("a", f'href="{html.escape(href)}" ') if href else ("div", "")
-        return (f'<{tag} {link}style="position: absolute; text-decoration: none; left: {self.left}px; top: {self.top}px; width: {self.width}px; height: {self.height}px; '
+        its text."""
+        return self._drawn(look, "div", f"{icon}<span>{text_on_canvas(text)}</span>")
+
+    def linked_card(self, look: CardLook, text: str, href: str) -> str:
+        """A labelled card here, drawn in *look*, that links to *href*, so a click on the card opens what it names."""
+        return self._drawn(look, f'a href="{html.escape(href)}"', f"<span>{text_on_canvas(text)}</span>")
+
+    def _drawn(self, look: CardLook, opening: str, content: str) -> str:
+        """content in an element here, opened as *opening* (its tag and any attributes before its style), drawn in
+        *look*."""
+        tag = opening.split(" ", 1)[0]
+        return (f'<{opening} style="position: absolute; text-decoration: none; left: {self.left}px; top: {self.top}px; width: {self.width}px; height: {self.height}px; '
                 f'box-sizing: border-box; padding: 4px 8px; gap: 6px; display: flex; align-items: center; justify-content: center; '
                 f'text-align: center; background: {look["fill"]}; border: 1px solid {look["stroke"]}; border-radius: {CARD_RADIUS}px; '
                 f'font-family: {look["font"]}; font-size: {look["size"]}px; font-weight: {look["weight"]}; color: {look["color"]}; '
-                f'{look["extra"]}">{icon}<span>{text_on_canvas(text)}</span></{tag}>')
+                f'{look["extra"]}">{content}</{tag}>')
 
     def thumbnail(self, caption: str, image: str, href: str) -> str:
         """A screen here at thumbnail size, captioned, that links to *href*; *image* is its screenshot, empty when there
