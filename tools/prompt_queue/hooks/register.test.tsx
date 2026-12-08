@@ -226,6 +226,8 @@ function seedQueue(on: TestOn, isExpanded: boolean, queuedByKey = '', queued = Q
     isPlaying: { value: isPlaying, version: 1 },
     editingId: { value: editingId, version: 1 },
     askedAbout: { value: askedAbout, version: 1 },
+    // These tests read the single queue; a test of sub-agent mode seeds it on, and one of the default takes this off.
+    isSubAgentMode: { value: false, version: 1 },
   }
   on('state.get', (_, e) => {
     const key = (e as { key: string }).key
@@ -476,6 +478,32 @@ test('pressing the on/off button of a queue switched off switches it on for the 
   await ui.unmount()
 
   expect(seeded.isOn).toBe(true)
+})
+
+// Asked 2026-12-08: /queue sends the robot rules by default, so a chat whose queue is on hands its cards to robots.
+test('a chat that never chose sends the robot rules with each message, as sub-agent mode is on by default', async ($, on) => {
+  const seeded = seedQueue(on, false)
+  delete seeded.stored.isSubAgentMode
+  const carried: string[] = []
+  on('prompt.submit', (_, e) => {
+    carried.push(...(e.context ?? []))
+    return { text: e.text }
+  })
+
+  await $.prompt.submit({ text: 'Fix the Files app', wait: false, origin: { kind: 'composer' } })
+
+  expect(carried.join(' ')).toContain('Sub-agent mode is on')
+})
+
+test('switching the queue on puts sub-agent mode on, so its messages carry the robot rules', async ($, on) => {
+  const seeded = seedQueue(on, false)
+  seeded.switchOff()
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'queue-power' })
+  await ui.unmount()
+
+  expect(seeded.stored.isSubAgentMode?.value).toBe(true)
 })
 
 test('pressing the on/off button of a queue switched on switches it off for the chat', async ($, on) => {
@@ -2810,13 +2838,13 @@ test("in sub-agent mode the note on a new message says to check a robot is alive
   expect(carried.join('\n')).toContain('check that it is alive')
 })
 
-test("the hand-out tells each robot to run heavy and e2e specs once its feature is done, not after every small change", async ($, on) => {
+test("the hand-out tells each robot to run no heavy or e2e spec while robots work, leaving every tier to the lead at the end", async ($, on) => {
   const { asked } = await handOut($, on, ROBOT_CARDS)
 
-  expect(asked[0]).toContain('never after every small change')
+  expect(asked[0]).toContain('Run no heavy or e2e spec while robots are working')
 })
 
-test("in sub-agent mode the note on a new message says to run heavy and e2e specs once a feature is done, not after every small change", async ($, on) => {
+test("in sub-agent mode the note on a new message says the lead runs every tier once all robots are done", async ($, on) => {
   groupedQueue(on)
   const carried: string[] = []
   on('prompt.submit', (_, e) => {
@@ -2826,7 +2854,7 @@ test("in sub-agent mode the note on a new message says to run heavy and e2e spec
 
   await $.prompt.submit({ text: 'Fix the Files app', wait: false, origin: { kind: 'composer' } })
 
-  expect(carried.join(' ')).toContain('never after every small change')
+  expect(carried.join(' ')).toContain('the lead runs the whole unit, heavy and e2e tiers once')
 })
 
 test("the hand-out tells this chat to check a robot is alive before saying it waits on it", async ($, on) => {

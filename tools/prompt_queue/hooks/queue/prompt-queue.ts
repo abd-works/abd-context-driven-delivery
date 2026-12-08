@@ -18,11 +18,12 @@ const ASK_FOR_NEXT = 'Take the next prompt on the queue.'
 const PLAN_ON_THE_QUEUE =
   "A plan with parts, such as phases, is one card for each part, in order, never one card listing every part: a part's own items are that card's steps, five at most, and a part with more goes on as a card of its own. " +
   "The chat's task list mirrors only the card being worked: new work that comes up mid-card, such as a debug fix, is a card of its own or an [interruption] step, never a new task list over that card's steps."
-// How a robot and the lead test a change: heavy and e2e specs take minutes and hold every other chat back, so they
-// run once a feature is done, and only on the person's word.
+// How a robot and the lead test a change: heavy and e2e specs take minutes and hold every other chat and robot back, so
+// none runs while robots work; the lead runs every tier once, for all the changes, when the last robot is done.
 const TEST_ONLY_WHAT_CHANGED =
   'After each change, run only the unit specs of what it changed, never a whole tier. ' +
-  'Run heavy and e2e specs once a feature is done, never after every small change, and only after listing the ones it touches and asking the person.'
+  'Run no heavy or e2e spec while robots are working; writing or changing one is fine, and each report lists the heavy and e2e specs its change touches. ' +
+  'Once every robot is done, the lead runs the whole unit, heavy and e2e tiers once, for all the changes together.'
 const QUEUE_INSTRUCTIONS = [
   "This chat's prompt queue: work the person queued for you, in order.",
   'Finish what you are doing now, then take the first prompt below and do it as if the person had just sent it.',
@@ -68,7 +69,8 @@ const KEEP_STEPS_YOURSELF = 'Mark each step done with prompt-queue.step_done as 
  * the chat and a session starting in it all change the same one, and the mod draws what the server answered. */
 const queue = atom({ plugin: 'prompt-queue', key: 'queue' } as const, { chat: '', prompts: [] } as QueueJson)
 const isExpanded = atom({ plugin: 'prompt-queue', key: 'isExpanded' } as const, false)
-const isSubAgentMode = atom({ plugin: 'prompt-queue', key: 'isSubAgentMode' } as const, false)
+// On by default: a queue hands its cards to robots, so every message's note carries the robot rules.
+const isSubAgentMode = atom({ plugin: 'prompt-queue', key: 'isSubAgentMode' } as const, true)
 const tasks = atom({ plugin: 'prompt-queue', key: 'tasks' } as const, [] as SubAgentTask[])
 const notice = atom({ plugin: 'prompt-queue', key: 'notice' } as const, '')
 /** The queue's latest failure, which CDD's shared failure line above the chat bar shows with its Fix and ✕. */
@@ -185,6 +187,7 @@ export async function isQueueOn($: EngineInterface): Promise<boolean> {
 export async function toggleQueueOn($: EngineInterface): Promise<void> {
   if (!(await isQueueOn($))) {
     await changeQueue($, 'switch_on')
+    await update($, isSubAgentMode, () => true)
     return
   }
   if (await changeQueue($, 'switch_off')) {
@@ -922,9 +925,13 @@ export async function queueSentPrompt($: EngineInterface, text: string): Promise
   const editing = await read($, editingId)
   const goals = (await heldQueue($)).prompts.filter(prompt => !prompt.is_done && prompt.id !== editing)
   const working = await interruptedPrompt($)
-  const robots = (await read($, isSubAgentMode)) ? robotsOf(goals, await read($, tasks)) : []
+  const sentNote = sentNoteOf(await $.session.id(), working?.id, goals)
+  if (!(await read($, isSubAgentMode))) {
+    return { id: '', note: sentNote }
+  }
+  const robots = robotsOf(goals, await read($, tasks))
   const themes = (await heldQueue($)).themes ?? {}
-  return { id: '', note: [sentNoteOf(await $.session.id(), working?.id, goals), ...robotsNoteOf(robots, goals, themes)].join('\n') }
+  return { id: '', note: [sentNote, ...robotsNoteOf(robots, goals, themes)].join('\n') }
 }
 
 /** The goal a message the person sends is most likely about: the one last worked, if it is on the queue, while a turn
@@ -957,12 +964,10 @@ function goalLineOf(goal: QueuedPrompt): string {
   return `- [${goal.id}] ${goal.text.replace(/\s+/g, ' ').slice(0, GOAL_TITLE_COLUMNS)}${goal.is_done ? ' (done)' : ''}`
 }
 
-/** In sub-agent mode, what the agent reads beside a new message: each robot's queue, and that the agent decides whether
- * to do the message itself, make it a task of a robot's item, or give it to a robot as a new item. */
+/** In sub-agent mode, what the agent reads beside a new message: the robot rules, each robot's queue, and that the
+ * agent decides whether to do the message itself, make it a task of a robot's item, or give it to a robot as a new
+ * item. With no robot yet it still carries the rules, and names every open card as on no robot. */
 function robotsNoteOf(robots: SubAgentTask[], goals: QueuedPrompt[], themes: Record<string, string>): string[] {
-  if (robots.length === 0) {
-    return []
-  }
   return [
     "Sub-agent mode is on. You decide where this message goes: do it yourself; make it a task of an item in a robot's queue with prompt-queue.add_interruption;",
     'or give it to a robot as a new item: prompt-queue.add, then prompt-queue.assign with the robot\'s name, so it stands in that robot\'s queue alone. Take it off this goal when it goes elsewhere,',
