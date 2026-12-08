@@ -9,8 +9,6 @@ each cell as the cell type the format names for it, and each cell reads itself i
 
 from __future__ import annotations
 
-from harness.guidance.practice_formats import Written
-
 from cdd_guidance.practices.clean_engineering.model import Module
 from cdd_guidance.practices.ddd.model.nodes import Aggregate, BoundedContext, BoundedContextMap, Integration
 
@@ -36,6 +34,12 @@ class ContextCell(MapCell):
 
     PURPOSE = "bounded context"
 
+    @classmethod
+    def drawing(cls, context: BoundedContext) -> "ContextCell":
+        cell = cls(context.module_path, context.sequential_order)
+        cell.description = cls.PURPOSE
+        return cell
+
     def read_into(self, drawn: BoundedContextMap) -> None:
         drawn.context_at(self.name.split("/"))
 
@@ -46,6 +50,13 @@ class AggregateCell(MapCell):
 
     PURPOSE = "aggregate"
     seam_bullets = 10
+
+    @classmethod
+    def drawing(cls, aggregate: Aggregate) -> "AggregateCell":
+        cell = cls(aggregate.module_path, aggregate.sequential_order)
+        cell.description = cls.PURPOSE
+        cell.seam_terms = aggregate.drawn_members[: cls.seam_bullets]
+        return cell
 
     def depend_on_aggregate(self, target: Aggregate, pattern: str) -> None:
         """An arrow to the aggregate an integration reaches, named by the integration's pattern; one arrow per aggregate,
@@ -87,18 +98,6 @@ class DrawnBoundedContextMap(BoundedContextMap):
         """The drawing's title: the map's own name, as its heading gives it, else the modules view's."""
         return self.title or super().modules_title
 
-    def render(self, canonical: BoundedContextMap, written: Written = Written()) -> str:
-        """The aggregate view when the map's aggregates hold class cards (model fidelity); otherwise the map, rendered
-        in the format's own Clean Engineering drawing, which keeps the cards a person placed on the drawing it
-        replaces where they are."""
-        self.draw(canonical)
-        return super().render(self, written)
-
-    def parse(self, text: str, file: str = "") -> "DrawnBoundedContextMap":
-        """Read a drawing in the format's own Clean Engineering drawing into this map, and return it."""
-        super().parse(text)
-        return self.read_drawing()
-
     def draw(self, source: BoundedContextMap) -> None:
         """Make source this drawing's modules: the aggregate view when its aggregates hold class cards (model
         fidelity); otherwise the map. The drawing takes the map's own name."""
@@ -111,25 +110,11 @@ class DrawnBoundedContextMap(BoundedContextMap):
     def _cells(self, source: BoundedContextMap) -> list[Module]:
         """A cell for each context and aggregate on the map, each context before what it holds, in the map's order;
         each integration a dependency of its aggregate's cell on the cell of the aggregate it reaches."""
-        contexts = {context: self._context_cell(context) for context in source.every_context}
-        aggregates = {aggregate: self._aggregate_cell(aggregate) for aggregate in source.every_aggregate}
+        contexts = {context: self.context_cell_type.drawing(context) for context in source.every_context}
+        aggregates = {aggregate: self.aggregate_cell_type.drawing(aggregate) for aggregate in source.every_aggregate}
         for aggregate, cell in aggregates.items():
             self._draw_integrations(source, aggregate, cell)
         return [cell for context in source.every_context for cell in [contexts[context], *(aggregates[item] for item in context.aggregates)]]
-
-    def _context_cell(self, context: BoundedContext) -> ContextCell:
-        """The format's cell for context: a module named by its path, whose purpose line is a bounded context's."""
-        cell = self.context_cell_type(context.module_path, context.sequential_order)
-        cell.description = ContextCell.PURPOSE
-        return cell
-
-    def _aggregate_cell(self, aggregate: Aggregate) -> AggregateCell:
-        """The format's cell for aggregate: a module named by its path, whose purpose line is an aggregate's, listing
-        as many of the members it draws as the cell shows."""
-        cell = self.aggregate_cell_type(aggregate.module_path, aggregate.sequential_order)
-        cell.description = AggregateCell.PURPOSE
-        cell.seam_terms = aggregate.drawn_members[: cell.seam_bullets]
-        return cell
 
     def _draw_integrations(self, source: BoundedContextMap, aggregate: Aggregate, cell: AggregateCell) -> None:
         for integration in aggregate.integrations:
