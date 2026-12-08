@@ -22,14 +22,21 @@ const handledQueueFailure = atom({ plugin: 'cdd-board', key: 'handledQueueFailur
 // The failure whose message the person opened from its icon, by its words, so a newer failure shows closed, as its icon
 // alone; empty while none is open.
 const openedFailure = atom({ plugin: 'cdd-board', key: 'openedFailure' } as const, '')
+// The failure that just arrived and the beats of its icon's pulse still to come, so a new failure catches the eye for
+// a moment and then sits still on the line, as a failure already held does.
+const pulsingFailure = atom({ plugin: 'cdd-board', key: 'pulsingFailure' } as const, null as { failure: string; beats: number } | null)
 
 // The chat bar shows what failed and its context; the causes of a failure's kind and its fix command are for a page
 // that asks failure.describe, such as the Files app.
-type ShownFailureData = Pick<FailureData, 'failure' | 'context'> & { is_fixing?: boolean; queue_failure_id?: number; fix?: FixStage; is_open?: boolean }
+type ShownFailureData = Pick<FailureData, 'failure' | 'context'> & { is_fixing?: boolean; queue_failure_id?: number; fix?: FixStage; is_open?: boolean; pulse_beats?: number }
 type FixStage = Pick<FailureFixData, 'state' | 'root_cause' | 'note'>
 
 // How often the line reads the stage the chat reports its fix at, through failure-fix.of, as the pages do.
 export const FIX_READ_MILLISECONDS = 2_000
+// A new failure's icon pulses for PULSE_BEATS beats of PULSE_BEAT_MILLISECONDS each, lit on every other beat, then
+// stops: about a second and a half, long enough to be seen and short enough not to nag.
+export const PULSE_BEATS = 4
+export const PULSE_BEAT_MILLISECONDS = 400
 // The stages after which the chat reports nothing more.
 const FINAL_STAGES = new Set(['fixed', 'reload', 'reinstall'])
 
@@ -68,6 +75,16 @@ export class FailureClient {
     return Boolean(this.json.is_open)
   }
 
+  // Whether the failure just arrived, so its icon pulses.
+  get isPulsing(): boolean {
+    return (this.json.pulse_beats ?? 0) > 0
+  }
+
+  // Whether the pulse is on a lit beat; it starts lit, so the icon catches the eye the moment the failure arrives.
+  get isPulseLit(): boolean {
+    return this.isPulsing && (this.json.pulse_beats ?? 0) % 2 === PULSE_BEATS % 2
+  }
+
   // Whether the chat reported the fix done, so the line shows it fixed.
   get isFixed(): boolean {
     return this.json.fix !== undefined && FINAL_STAGES.has(this.json.fix.state)
@@ -88,8 +105,9 @@ export class FailureClient {
 // The board's own failure first; otherwise the prompt queue's latest, unless Fix or ✕ already handled it.
 export async function currentFailure($: EngineInterface): Promise<FailureClient | null> {
   const opened = await read($, openedFailure)
+  const pulsing = await read($, pulsingFailure)
   const json = (await read($, shownFailure)) as ShownFailureData | null
-  if (json) return new FailureClient({ ...json, is_open: json.failure === opened })
+  if (json) return new FailureClient({ ...json, is_open: json.failure === opened, pulse_beats: pulsing?.failure === json.failure ? pulsing.beats : 0 })
   const queued = await read($, queueFailure)
   if (!queued || queued.id === (await read($, handledQueueFailure))) return null
   const fix = await fixedStageOf($, queued.failure)
@@ -112,6 +130,20 @@ async function fixedStageOf($: EngineInterface, failure: string): Promise<FixSta
 // called. A failure something threw is shown through shownAsFailure, which adds the reason it gave.
 export async function showFailure($: EngineInterface, failure: string, context: string): Promise<void> {
   await update($, shownFailure, () => ({ failure, context }))
+  await update($, pulsingFailure, () => ({ failure, beats: PULSE_BEATS }))
+  nextPulseBeat($, failure)
+}
+
+// Counts the pulse of failure down a beat every PULSE_BEAT_MILLISECONDS until none are left; a newer failure has its
+// own pulse, which this one leaves alone.
+function nextPulseBeat($: EngineInterface, failure: string): void {
+  $.clock.after(PULSE_BEAT_MILLISECONDS, async () => {
+    const pulsing = await read($, pulsingFailure)
+    if (pulsing?.failure !== failure) return
+    const beats = pulsing.beats - 1
+    await update($, pulsingFailure, now => (now?.failure === failure ? (beats > 0 ? { failure, beats } : null) : now))
+    if (beats > 0) nextPulseBeat($, failure)
+  })
 }
 
 // A catch handler that shows what it caught, with the reason it gave:

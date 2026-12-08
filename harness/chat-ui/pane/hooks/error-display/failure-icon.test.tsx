@@ -31,9 +31,12 @@ const STORY_UI_FAILURE = {
   context: 'Pressing the Story UI on the health panel',
 }
 
+type Answer = () => unknown
+
 /** A chat whose chat bar holds failure, or none when failure is null: every stored value in memory, kept under its
- * plugin's name; the cdd server answers nothing. */
-function chatHolding(on: TestOn, failure: object | null) {
+ * plugin's name; the cdd server answers nothing. The clock never lets a wait end and every command runs, unless the
+ * test answers them itself. */
+function chatHolding(on: TestOn, failure: object | null, answers: { clockAfter?: Answer; commandRun?: Answer } = {}) {
   const stored: Record<string, { value: unknown; version: number }> = {
     'cdd-board:failure': { value: failure, version: 1 },
   }
@@ -45,7 +48,7 @@ function chatHolding(on: TestOn, failure: object | null) {
   on('session.id', () => ({ value: 'chat-1' }))
   on('mcp.call', () => ({ deny: 'no MCP server cdd' }))
   on('process.run', () => ({ value: { exitCode: 128, stdout: '', stderr: 'fatal: not a git repository' } }))
-  on('clock.after', () => new Promise(() => undefined))
+  on('clock.after', answers.clockAfter ?? (() => new Promise(() => undefined)))
   on('clock.every', () => new Promise(() => undefined))
   on('state.get', (_, e) => ({ value: stored[keyOf(e)] ?? { value: undefined, version: 0 } }))
   on('state.set', (_, e) => {
@@ -54,7 +57,7 @@ function chatHolding(on: TestOn, failure: object | null) {
     stored[key] = { value: (e as { value: unknown }).value, version }
     return { value: { isSet: true, version } }
   })
-  on('command.run', () => ({}))
+  on('command.run', answers.commandRun ?? (() => ({})))
   return { stored }
 }
 
@@ -155,5 +158,78 @@ test("A newer failure shows closed, as its icon alone, after an older one was op
 
   expect(await ui.find({ type: 'Box', key: 'failure' })).toBeUndefined()
   expect(await iconOf(ui)).toContain(RED)
+  await ui.unmount()
+})
+
+/** A chat whose chat bar holds failure, opened from its icon, where the prompt the Fix press sends is refused, so the
+ * press brings a new failure of its own, and where each wait the mod asks of the clock is held until the test lets
+ * the time pass. */
+function chatWhereFixIsRefused(on: TestOn, failure: { failure: string; context: string }) {
+  const waiting: (() => void)[] = []
+  const { stored } = chatHolding(on, failure, {
+    clockAfter: () => new Promise(resolve => waiting.push(() => resolve({ value: undefined }))),
+    commandRun: () => {
+      throw new Error('the chat is closed')
+    },
+  })
+  stored['cdd-board:openedFailure'] = { value: failure.failure, version: 1 }
+  // Lets every wait end, and each wait it starts, until the mod asks the clock for no more.
+  const timePasses = async () => {
+    for (let rounds = 0; rounds < 20 && waiting.length; rounds += 1) {
+      waiting.splice(0).forEach(fire => fire())
+      await new Promise(resolve => setTimeout(resolve, 20))
+    }
+  }
+  return { stored, timePasses }
+}
+
+test('A new failure makes its icon pulse briefly', async ($, on) => {
+  chatWhereFixIsRefused(on, STORY_UI_FAILURE)
+
+  const pressed = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await pressed.press({ key: 'fix-failure' })
+  await pressed.unmount()
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+
+  expect(JSON.stringify((await ui.find({ type: 'Box', key: 'failure-icon-part' }))?.children ?? null)).toContain('The fix did not reach the chat')
+  expect(await ui.find({ type: 'Box', key: 'failure-icon-pulse' })).toBeDefined()
+  await ui.unmount()
+})
+
+test("A new failure's icon stops pulsing after a short time", async ($, on) => {
+  const { timePasses } = chatWhereFixIsRefused(on, STORY_UI_FAILURE)
+
+  const pressed = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await pressed.press({ key: 'fix-failure' })
+  await pressed.unmount()
+  await timePasses()
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+
+  expect(await ui.find({ type: 'Box', key: 'failure-icon-pulse' })).toBeUndefined()
+  expect(await iconOf(ui)).toContain(RED)
+  await ui.unmount()
+})
+
+test('A failure already held when the chat bar draws shows its icon without a pulse', async ($, on) => {
+  chatHolding(on, STORY_UI_FAILURE)
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+
+  expect(await ui.find({ type: 'Box', key: 'failure-icon-pulse' })).toBeUndefined()
+  await ui.unmount()
+})
+
+test("Open a new failure's message from its icon while it pulses", async ($, on) => {
+  chatWhereFixIsRefused(on, STORY_UI_FAILURE)
+
+  const pressed = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await pressed.press({ key: 'fix-failure' })
+  await pressed.unmount()
+  const pulsing = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await pulsing.press({ key: 'failure-icon' })
+  await pulsing.unmount()
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+
+  expect(await messageOf(ui)).toContain('The fix did not reach the chat')
   await ui.unmount()
 })

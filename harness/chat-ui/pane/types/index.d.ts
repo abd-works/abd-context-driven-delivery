@@ -123,6 +123,8 @@ declare module 'claude-code' {
       handledQueueFailure: number
       // The failure whose message the person opened from its icon, by its words; empty while none is open.
       openedFailure: string
+      // The failure that just arrived, by its words, and how many beats of its icon's pulse are left; none once it ends.
+      pulsingFailure: { failure: string; beats: number } | null
       chatBarView: ChatBarViewJson
       actionPicker: ActionPickerJson
       fidelityHelp: FidelityHelpJson
