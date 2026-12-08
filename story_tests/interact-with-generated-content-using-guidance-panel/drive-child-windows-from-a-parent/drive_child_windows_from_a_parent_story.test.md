@@ -58,10 +58,10 @@ The person names one pane as the parent; the panes that follow it show what is s
 *And* that repo's [session](../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/graph-fixes) is open, with Stories and Clean Engineering on
 *And* that session has the board, the Story UI and the Knowledge Graph app on, as its [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [board leads](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/board-leads) keeps them
 *And* the board is the parent, and the Story UI and the Knowledge Graph app follow it
-*When* the Person makes the Knowledge Graph app the parent
-*Then* the Knowledge Graph app's title marks it as the parent
-*And* the board and the Story UI follow the Knowledge Graph app
-*But* the board's title no longer marks it as the parent
+*When* the Person makes the Knowledge Graph app [pane](../../../harness/panes/.context/panes-model.md#pane) the parent
+*Then* the sync row of the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) marks the Knowledge Graph app as the parent
+*And* it marks the board and the Story UI as following the Knowledge Graph app
+*But* it no longer marks the board as the parent
 
 
 #### Scenario Outline: A following pane shows what the parent selected
@@ -70,9 +70,9 @@ The person names one pane as the parent; the panes that follow it show what is s
 *And* that repo's [session](../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/graph-fixes) is open, with Stories and Clean Engineering on
 *And* that session has ${parent} and ${child} on, both showing the story Toggle Formats
 *And* ${parent} is the parent, and ${child} follows it
-*When* the Person selects ${selected} in ${parent}
+*When* the Person selects ${selected} in ${parent}, the parent [pane](../../../harness/panes/.context/panes-model.md#pane)
 *Then* the [session](../../../space/session/.context/session-model.md#session)'s selection holds ${selected}
-*And* ${child} shows ${shown}
+*And* ${child}, following ${parent}, shows ${shown}
 
 ##### Examples
 
@@ -97,11 +97,11 @@ The person names one pane as the parent; the panes that follow it show what is s
 *And* that repo's [session](../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/graph-fixes) is open, with Stories and Clean Engineering on
 *And* that session has the Knowledge Graph app and the Story Explorer on, both showing the story Toggle Stages, as its [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [graph leads the explorer](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/graph-leads-the-explorer) keeps them
 *And* the Knowledge Graph app is the parent, and the Story Explorer follows it
-*When* the Person stops the Story Explorer following the parent
-*Then* the Story Explorer's title shows it on its own
-*When* the Person selects the story Toggle Formats in the Knowledge Graph app
-*Then* the Knowledge Graph app shows Toggle Formats
-*But* the Story Explorer still shows Toggle Stages
+*When* the Person turns off the sync of the Story Explorer [pane](../../../harness/panes/.context/panes-model.md#pane)
+*Then* the sync row of the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) marks the Story Explorer as keeping what it shows, no longer following the Knowledge Graph app
+*When* the Person selects the story Toggle Formats in the Knowledge Graph app, the parent [pane](../../../harness/panes/.context/panes-model.md#pane)
+*Then* the [session](../../../space/session/.context/session-model.md#session)'s selection holds Toggle Formats, and the Knowledge Graph app shows it
+*But* the Story Explorer still shows Toggle Stages, since it no longer follows the parent
 
 
 #### Scenario: Start a pane following the parent
@@ -110,9 +110,9 @@ The person names one pane as the parent; the panes that follow it show what is s
 *And* that repo's [session](../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/graph-fixes) is open, with Stories and Clean Engineering on
 *And* that session has the Knowledge Graph app on, showing the story Toggle Formats, and the Story Explorer on, showing the story Toggle Stages, as its [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [explorer not following](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/explorer-not-following) keeps them
 *And* the Knowledge Graph app is the parent, and the Story Explorer is on its own
-*When* the Person makes the Story Explorer follow the parent
-*Then* the Story Explorer's title shows it follows the Knowledge Graph app
-*And* the Story Explorer shows Toggle Formats
+*When* the Person turns on the sync of the Story Explorer [pane](../../../harness/panes/.context/panes-model.md#pane)
+*Then* the sync row of the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) marks the Story Explorer as following the Knowledge Graph app
+*And* the Story Explorer shows Toggle Formats, the story the parent has selected
 
 
 ## Story: Sync All Panes With Parent
@@ -124,10 +124,10 @@ The person names one pane as the parent; the panes that follow it show what is s
 *And* that repo's [session](../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/graph-fixes) is open, with Stories and Clean Engineering on
 *And* that session has the board, the Story UI and the Knowledge Graph app on, the Knowledge Graph app showing the story Toggle Formats, as its [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [graph leads alone](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/graph-leads-alone) keeps them
 *And* the Knowledge Graph app is the parent, and the board and the Story UI are each on their own
-*When* the Person makes every pane follow the parent from the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)
-*Then* the titles of the board and the Story UI show they follow the Knowledge Graph app
-*And* the Story UI shows Toggle Formats
-*And* the Knowledge Graph app stays the parent
+*When* the Person makes every [pane](../../../harness/panes/.context/panes-model.md#pane) follow the parent with Sync all in the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)
+*Then* the sync row of the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) marks the board and the Story UI as following the Knowledge Graph app
+*And* the Story UI shows Toggle Formats, the story the parent has selected
+*And* the sync row still marks the Knowledge Graph app as the parent
 
 
 #### Scenario: Offer no Sync all while no pane is the parent
@@ -137,6 +137,6 @@ The person names one pane as the parent; the panes that follow it show what is s
 *And* that session has the board, the Story UI and the Knowledge Graph app on, as its [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [no parent](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/no-parent) keeps them
 *And* no pane is the parent
 *When* the Person opens the [guidance page](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)
-*Then* the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) offers to make the board, the Story UI or the Knowledge Graph app the parent
-*But* it offers no Sync all
+*Then* the sync row of the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) offers to make the board, the Story UI or the Knowledge Graph app the parent
+*But* the sync row holds no Sync all
 

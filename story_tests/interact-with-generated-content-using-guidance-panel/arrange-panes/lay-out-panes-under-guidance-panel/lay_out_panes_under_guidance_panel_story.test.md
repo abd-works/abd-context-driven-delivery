@@ -88,7 +88,7 @@ Every UI is a pane of the guidance page: the panel is its own pane across the to
 *And* that session has the board, the Story UI and the Knowledge Graph app on, in that order, as its [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [three panes on](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/three-panes-on) keeps them
 *When* the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)
 *Then* the board, the Story UI and the Knowledge Graph app show below the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) from left to right
-*And* they take 0.4, 0.3 and 0.3 of the row
+*And* the board takes 0.4 of the row, the Story UI 0.3 and the Knowledge Graph app 0.3
 
 
 #### Scenario: Share the row among the panes still on
@@ -97,7 +97,7 @@ Every UI is a pane of the guidance page: the panel is its own pane across the to
 *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, with Stories and Clean Engineering on
 *And* that session has the board on at 0.4 of the row and the Knowledge Graph app at 0.3, and the Story UI off, as its [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [Story UI off](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/story-ui-off) keeps them
 *When* the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)
-*Then* the board and the Knowledge Graph app share the row, 4/7 and 3/7 of it, keeping their proportion
+*Then* the board takes 4/7 of the row and the Knowledge Graph app 3/7, keeping their proportion of 0.4 to 0.3
 
 
 ## Story: Resize Pane
@@ -108,9 +108,9 @@ Every UI is a pane of the guidance page: the panel is its own pane across the to
 *Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, with Stories and Clean Engineering on
 *And* that session has only the board and the Knowledge Graph app on, each taking half the row, as its [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [board and graph halves](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/board-and-graph-halves) keeps them
-*When* the Person widens the board to 0.6 of the row
-*Then* the board takes 0.6 and the Knowledge Graph app 0.4
-*And* the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage) opens with those shares next time
+*When* the Person resizes the board [pane](../../../../harness/panes/.context/panes-model.md#pane) to 0.6 of the row
+*Then* the board takes 0.6 of the row, and the Knowledge Graph app, the pane after it, gives up the difference and takes 0.4
+*And* the [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) keeps those shares, so the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage) opens with them next time
 
 
 #### Scenario: Keep every pane at least a tenth wide
@@ -118,8 +118,8 @@ Every UI is a pane of the guidance page: the panel is its own pane across the to
 *Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, with Stories and Clean Engineering on
 *And* that session has only the board and the Knowledge Graph app on, each taking half the row, as its [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [board and graph halves](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/board-and-graph-halves) keeps them
-*When* the Person widens the board to 0.95 of the row
-*Then* the board stops at 0.9 and the Knowledge Graph app keeps 0.1
+*When* the Person resizes the board [pane](../../../../harness/panes/.context/panes-model.md#pane) to 0.95 of the row
+*Then* the board stops at 0.9 of the row, and the Knowledge Graph app keeps 0.1, the narrowest a pane can be
 
 
 ## Story: Reorder Panes
@@ -130,8 +130,8 @@ Every UI is a pane of the guidance page: the panel is its own pane across the to
 *Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, with Stories and Clean Engineering on
 *And* that session has the board, the Story UI and the Knowledge Graph app on, in that order, as its [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [three panes on](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/three-panes-on) keeps them
-*When* the Person moves the Knowledge Graph app before the board
-*Then* the panes show the Knowledge Graph app, the board and the Story UI, from left to right
+*When* the Person moves the Knowledge Graph app [pane](../../../../harness/panes/.context/panes-model.md#pane) before the board
+*Then* the row shows, from left to right, the Knowledge Graph app, the board and the Story UI
 
 
 #### Scenario: Move a pane one place along
@@ -139,8 +139,8 @@ Every UI is a pane of the guidance page: the panel is its own pane across the to
 *Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, with Stories and Clean Engineering on
 *And* that session has the board, the Story UI and the Knowledge Graph app on, in that order, as its [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [three panes on](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/three-panes-on) keeps them
-*When* the Person moves the board one place to the right
-*Then* the panes show the Story UI, the board and the Knowledge Graph app
+*When* the Person moves the board [pane](../../../../harness/panes/.context/panes-model.md#pane) one place to the right, after the Story UI
+*Then* the row shows, from left to right, the Story UI, the board and the Knowledge Graph app
 
 
 ## Story: Stack Panes
@@ -151,9 +151,9 @@ Every UI is a pane of the guidance page: the panel is its own pane across the to
 *Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, with Stories and Clean Engineering on
 *And* that session has the board, the File Explorer and the Content Viewer on, the File Explorer and the Content Viewer side by side, each taking 0.2 of the row, as its [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [explorer and viewer side by side](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/explorer-and-viewer-side-by-side) keeps them
-*When* the Person stacks the Content Viewer on the File Explorer
+*When* the Person stacks the Content Viewer [pane](../../../../harness/panes/.context/panes-model.md#pane) on the File Explorer
 *Then* the Content Viewer shows below the File Explorer, the two [panes](../../../../harness/panes/.context/panes-model.md#pane) sharing one place 0.4 of the row wide
-*And* each keeps its own title with its own buttons
+*And* the File Explorer and the Content Viewer each keep their own title, with its own sync and off buttons
 
 
 #### Scenario: Put a stacked pane back beside the others
@@ -161,6 +161,6 @@ Every UI is a pane of the guidance page: the panel is its own pane across the to
 *Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, with Stories and Clean Engineering on
 *And* that session has the board and the File Explorer on, with the Content Viewer stacked below the File Explorer, the two sharing a place 0.4 of the row wide, as its [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [viewer stacked on explorer](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/viewer-stacked-on-explorer) keeps them
-*When* the Person puts the Content Viewer back beside the other panes
-*Then* the Content Viewer shows after the File Explorer, the two taking 0.2 of the row each
+*When* the Person puts the Content Viewer [pane](../../../../harness/panes/.context/panes-model.md#pane) back beside the other panes, stacked on none
+*Then* the row shows the board at 0.6, then the File Explorer and the Content Viewer at 0.2 each
 
