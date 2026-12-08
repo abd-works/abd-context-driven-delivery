@@ -1814,11 +1814,10 @@ class Graph(GraphExplorer):
     def active_formats(self, formats: list[str]) -> None:
         """Choose formats for every fidelity of every practice the graph holds that writes them, saved in the session,
         and synch each with the log."""
-        for practice in self.practices.held.values():
-            for fidelity in practice.fidelities:
-                for format in formats:
-                    if format in fidelity.declared.outputs and format not in fidelity.session_output.chosen_formats:
-                        fidelity.session_output.choose_format(format, True)
+        fidelities = [fidelity for practice in self.practices.held.values() for fidelity in practice.fidelities]
+        for fidelity, format in ((fidelity, format) for fidelity in fidelities for format in formats):
+            if format in fidelity.declared.outputs and format not in fidelity.session_output.chosen_formats:
+                fidelity.session_output.choose_format(format, True)
         self.synch()
 
     @mcp

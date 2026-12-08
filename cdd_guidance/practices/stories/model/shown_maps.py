@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 from weakref import WeakKeyDictionary
 
 if TYPE_CHECKING:
+    from cdd_guidance.practices.stories.model.story_map import StoryMap
     from space.session.session import Session
 
 # How long a map shown is answered again while the graph's nodes are unchanged; a map's format badges read the change
@@ -20,7 +21,7 @@ CHECKED_EVERY_SECONDS = 10.0
 class _Shown:
     """One map shown, with the graph's count of node and path changes it was made at."""
 
-    def __init__(self, shown: object, revision: int) -> None:
+    def __init__(self, shown: StoryMap, revision: int) -> None:
         self.shown = shown
         self.revision = revision
         self.at = time.monotonic()
@@ -40,7 +41,7 @@ class ShownMaps:
         self._held: WeakKeyDictionary[object, _Shown] = WeakKeyDictionary()
         self._lock = threading.Lock()
 
-    def shown_for(self, session: Session, made: Callable[[], object]) -> object:
+    def shown_for(self, session: Session, made: Callable[[], StoryMap]) -> StoryMap:
         """The map held for session while it still holds, or the one made otherwise."""
         revision = session.graph.paths.revision
         with self._lock:

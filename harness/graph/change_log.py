@@ -259,16 +259,18 @@ class ChangeLog:
 
     def _take(self, line: str, number: int) -> None:
         try:
-            said = json.loads(line)
-            if "withdrawn" in said:
-                self._changes = [each for each in self._changes if each.position != int(said["withdrawn"])]
-            elif "last" in said:
-                self._last = max(self._last, int(said["last"]))
-            elif "format" in said:
-                self._positions[str(said["format"])] = int(said["passed"])
-            else:
-                change = NodeChange.from_line(said)
-                self._changes.append(change)
-                self._last = max(self._last, change.position)
+            self._take_said(json.loads(line))
         except (ValueError, KeyError, TypeError) as unreadable:
             raise ChangeLogUnreadable(self._file, number, str(unreadable)) from unreadable
+
+    def _take_said(self, said: dict) -> None:
+        if "withdrawn" in said:
+            self._changes = [each for each in self._changes if each.position != int(said["withdrawn"])]
+        elif "last" in said:
+            self._last = max(self._last, int(said["last"]))
+        elif "format" in said:
+            self._positions[str(said["format"])] = int(said["passed"])
+        else:
+            change = NodeChange.from_line(said)
+            self._changes.append(change)
+            self._last = max(self._last, change.position)

@@ -9,7 +9,7 @@ from mamba import before, context, description, included_context, it, shared_con
 
 from harness.graph.change_log import ChangeLog
 from harness.graph.file_texts import FileChangedOutside
-from harness.graph.persistent_node import persisted
+from harness.graph.persistent_node import NodeNotReplayable, persisted
 from harness.graph.write_failures import FailedWrite, HandEdit, WriteFailuresTold
 from harness.installation.repository_toolsets import RepositoryToolsets
 
@@ -144,6 +144,11 @@ with shared_context("a persistent node of a practice"):
 
         with it("should keep the change waiting for that format"):
             expect(self.graph.changes.behind("drawio")).to(equal(1))
+
+    with context("whose change a synch replays, its practice not yet finding its nodes again"):
+        with it("should refuse to replay it, naming the change"):
+            change = self.node.change("rename", {"name": "Basket"})
+            expect(lambda: type(self.node).replayed_at(change, None)).to(raise_error(NodeNotReplayable))
 
 
 with description("a persistent node of each practice"):
