@@ -353,6 +353,12 @@ export class StoryOnPage extends StoryNodeOnPage {
     return this.story.acceptance_tests
   }
 
+  // The markdown scenarios files that hold the story's scenarios, which the story map does not write: an opened story
+  // reads each and shows its scenarios from there (ScenariosFilesOpened).
+  get scenariosFiles(): string[] {
+    return this.story.scenarios_files
+  }
+
   // The increment that delivers the story, if one does: a story is delivered by one increment at most.
   get increment(): IncrementOnPage | undefined {
     return this.map.incrementsOnPage.find(increment => increment.delivers(this))

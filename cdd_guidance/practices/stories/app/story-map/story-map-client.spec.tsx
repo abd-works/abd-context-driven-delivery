@@ -416,6 +416,80 @@ describe("a story's acceptance-test link", () => {
   })
 })
 
+// Card a62150a77d65: the story map shows only the scenarios its own file writes, so an opened story shows the scenarios
+// each of its scenarios files holds (scenarios_files), read by opening that file with story-map show, and edits them
+// through that file's own map: the story is found there by its path, the same on every file the graph reads it from.
+describe('a story whose scenarios its own scenarios file holds', () => {
+  const SCENARIOS_FILE = 'story_tests/move-work-forward-from-chat-bar/open_story_ui_side_panel_from_chat_bar_story.test.md'
+  const FIRST_STORY = 'Open Story UI Side Panel From Chat Bar'
+  const inFile = <Node extends { file: string }>(each: Node): Node => ({ ...each, file: SCENARIOS_FILE })
+  const sub = CHECKOUT_FLOW.epics[0]!.epics[0]!
+  const WITH_SCENARIOS_FILE: StoryMapData = { ...CHECKOUT_FLOW, epics: [{ ...CHECKOUT_FLOW.epics[0]!, epics: [{ ...sub, stories: [{ ...sub.stories[0]!, scenarios_files: [SCENARIOS_FILE] }, sub.stories[1]!] }] }] }
+  const pressed = WITH_EXAMPLES.epics[0]!.epics[0]!.stories[0]!.scenarios[0]!
+  const SCENARIOS_MAP: StoryMapData = {
+    ...inFile(CHECKOUT_FLOW), increments: [],
+    epics: [{ ...inFile(CHECKOUT_FLOW.epics[0]!), epics: [{ ...inFile(sub), stories: [{ ...inFile(story(OPEN_STORY_UI, FIRST_STORY)), scenarios: [{ ...inFile(pressed), steps: pressed.steps.map(inFile), examples: [] }] }] }] }],
+  }
+  const showOf = (file: string) => `/api/story-map/${encodeURIComponent(file)}/show`
+  const toolOn = (kind: string, path: string, tool: string) => `/api/${kind}/${encodeURIComponent(SCENARIOS_FILE)}/${encodeURIComponent(path)}/${tool}`
+  // The board's server: the story map and the scenarios file each answer show with their own map, and every edit on
+  // the scenarios file answers it.
+  const opened = async (posted: Posted[] = []) => {
+    vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
+      posted.push({ path, body: JSON.parse(String(init.body)) })
+      const answer = path === showOf(FILE) ? WITH_SCENARIOS_FILE : path.includes(encodeURIComponent(SCENARIOS_FILE)) ? SCENARIOS_MAP : null
+      if (!answer) throw new TypeError('fetch failed')
+      return new Response(JSON.stringify(answer), { status: 200, headers: { 'content-type': 'application/json' } })
+    })
+    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    await screen.findAllByText(FIRST_STORY)
+    return posted
+  }
+  const openStory = () => fireEvent.click(screen.getByText(FIRST_STORY).closest('.story-card-header')!)
+
+  it('should read no scenarios file for a story nobody opened', async () => {
+    const posted = await opened()
+    expect(posted.filter(each => each.path === showOf(SCENARIOS_FILE))).toEqual([])
+  })
+
+  it('should open the story\'s scenarios file with story-map show once the story is opened', async () => {
+    const posted = await opened()
+    openStory()
+    await waitFor(() => expect(posted.filter(each => each.path === showOf(SCENARIOS_FILE))).toHaveLength(1))
+  })
+
+  it('should show the scenarios the scenarios file holds for the story', async () => {
+    await opened()
+    openStory()
+    expect(await screen.findByDisplayValue('A press opens the editor')).toBeTruthy()
+  })
+
+  it("should rename a scenario through the scenario's own tool on the scenarios file", async () => {
+    const posted = await opened()
+    openStory()
+    const field = await screen.findByDisplayValue('A press opens the editor')
+    fireEvent.change(field, { target: { value: 'A press opens the Story UI' } })
+    fireEvent.blur(field)
+    await waitFor(() => expect(posted.at(-1)).toEqual({ path: toolOn('scenario', SCENARIO, 'rename'), body: { name: 'A press opens the Story UI' } }))
+  })
+
+  it("should add a scenario through the story's own tool on the scenarios file", async () => {
+    const posted = await opened()
+    openStory()
+    await screen.findByDisplayValue('A press opens the editor')
+    fireEvent.click(screen.getByTitle('Add Scenario'))
+    await waitFor(() => expect(posted.at(-1)).toEqual({ path: toolOn('story', OPEN_STORY_UI, 'new-scenario'), body: { name: 'New Scenario' } }))
+  })
+
+  it('should show each scenario once when Expand All opens every story with Show Scenarios on, its file read once', async () => {
+    const posted = await opened()
+    fireEvent.click(screen.getByRole('button', { name: 'Show Scenarios' }))
+    fireEvent.click(screen.getByRole('button', { name: 'Expand All' }))
+    await screen.findByDisplayValue('A press opens the editor')
+    expect([screen.getAllByDisplayValue('A press opens the editor').length, posted.filter(each => each.path === showOf(SCENARIOS_FILE)).length]).toEqual([1, 1])
+  })
+})
+
 // (S) Refactor Story UI App To Web Domain Access: a scenario's example rows are edited through each example's tools.
 describe("a scenario's example row on the page", () => {
   it("should save a changed cell through that example's edit_field", async () => {

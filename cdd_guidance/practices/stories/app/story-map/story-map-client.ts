@@ -3,7 +3,7 @@ import { EpicClientGenerated } from '@cdd/practices/stories/model/epic'
 import { StoryMapClientGenerated, type StoryMapData } from '@cdd/practices/stories/model/story-map'
 import { FidelitySessionOutputClientGenerated } from '@cdd/space/session/practices/fidelity-session-output'
 
-import { BEING_NAMED, EpicOnPage, IncrementOnPage, addedBefore, addedIn, shownAdding, type Adding, type Answer, type StoryNodeOnPage } from './story-map-nodes'
+import { BEING_NAMED, EpicOnPage, IncrementOnPage, addedBefore, addedIn, shownAdding, type Adding, type Answer, type StoryNodeOnPage, type StoryOnPage } from './story-map-nodes'
 import { added as addedTo, type ShownEdit } from './story-map-shown-edits'
 
 type Edit = Promise<StoryMapData | null>
@@ -163,6 +163,12 @@ export class StoryMapClient extends StoryMapClientGenerated {
 
   get incrementsOnPage(): IncrementOnPage[] {
     return this.nodes().increments
+  }
+
+  // The story at path, under an epic at any depth; none when the map holds no story there. A story has the same path on
+  // every file the knowledge graph reads it from, so a scenarios file's map finds the story the story map shows.
+  storyAt(path: string): StoryOnPage | undefined {
+    return this.epicsOnPage.flatMap(epic => epic.storiesShown).find(story => story.id === path)
   }
 
   // The epics the page shows: scoped, only the part the session's ticket covers (its `scope`, each story it links and

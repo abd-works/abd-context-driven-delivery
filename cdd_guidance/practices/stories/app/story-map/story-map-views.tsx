@@ -3,13 +3,14 @@
 // client, story-map-nodes.ts), and each card edits through its own node, which saves it through that node's own tool;
 // nothing here holds a story map of its own.
 
-import React, { Component, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ErrorInfo, type ReactNode } from 'react';
+import React, { Component, createContext, useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState, useSyncExternalStore, type ErrorInfo, type ReactNode } from 'react';
 import { ChatClientGenerated } from '@cdd/harness/chat/chat';
 import { useStoryMap } from '@cdd/practices/stories/model/story-map-views';
 
 import { ChangedOutside, ChangedSinceShown, StoryMapApi, isServerAway } from './story-map-api';
 import { StoryMapClient } from './story-map-client';
 import { useWaitShown, WaitShownView } from './story-map-progress';
+import { ScenariosFilesOpened } from './story-map-scenarios-files';
 import type { StoryMapFailures } from './story-map-failures';
 import { FIX_STAGES_SAID, type FailureFixData } from '@cdd/cdd-page-failures';
 import {
@@ -1850,21 +1851,57 @@ function StoryNameEditor({ story, edit }: Pick<StoryCardProps, 'story' | 'edit'>
 }
 
 // An expanded story: its description, its acceptance tests and its scenarios, each scenario dragged to reorder.
+// The scenarios files the page has opened, shared by every story card on the canvas.
+const ScenariosFilesContext = createContext<ScenariosFilesOpened | null>(null);
+// The story's scenarios files joined into one value, so a card reads them again only when the list changes.
+const FILES_APART = '\n';
+
+// The story as each of its scenarios files holds it, read when the story is opened, each edited through its file's own
+// map and drawn again when that map answers an edit. A file that holds no story at the story's path shows nothing.
+function useStoryInScenariosFiles(story: StoryOnPage): StoryOnPage[] {
+  const opened = useContext(ScenariosFilesContext);
+  const [maps, setMaps] = useState<StoryMapClient[]>([]);
+  const [, drawAgain] = useState(0);
+  const files = story.scenariosFiles.join(FILES_APART);
+  useEffect(() => {
+    if (!opened || !files) return;
+    let stopped = false;
+    // Each file's scenarios show as soon as that file answers, so a slow file never holds back the others.
+    const read = files.split(FILES_APART);
+    setMaps([]);
+    read.forEach((file) => void opened.read(file).then((map) => {
+      if (!stopped && map) setMaps((held) => [...held.filter((each) => each.file !== map.file), map].sort((one, other) => read.indexOf(one.file) - read.indexOf(other.file)));
+    }));
+    return () => { stopped = true; };
+  }, [opened, files]);
+  useEffect(() => {
+    const stopListening = maps.map((map) => map.onChanged(() => drawAgain((count) => count + 1)));
+    return () => stopListening.forEach((stop) => stop());
+  }, [maps]);
+  return maps.flatMap((map) => map.storyAt(story.id) ?? []);
+}
+
+// An opened story: its description, its acceptance tests and its scenarios, those the story map writes and those each
+// of its scenarios files holds, each edited through the map of the file that holds it and dragged to reorder among the
+// scenarios of that file. A new scenario goes into its first scenarios file, else through the story map's own story,
+// which writes the story its first scenarios file.
 function StoryExpansionPanel({ story, edit, onOpenFile }: StoryCardProps) {
   const scenarioDragRef = useRef<string | null>(null);
+  const inFiles = useStoryInScenariosFiles(story);
+  const holders = [story, ...inFiles];
   return (
     <div className="story-expansion-panel">
       <DescriptionEditor key={story.description} node={story} edit={edit} />
       <AcceptanceTestsView files={story.acceptanceTests} onOpen={onOpenFile} />
       <div className="section-heading">
         <span>Scenarios</span>
-        <button className="node-btn plus-btn" title="Add Scenario" onClick={() => edit(() => story.newScenario(NEW_NAMES.scenario))}>+</button>
+        <button className="node-btn plus-btn" title="Add Scenario" onClick={() => edit(() => (inFiles[0] ?? story).newScenario(NEW_NAMES.scenario))}>+</button>
       </div>
-      {story.scenarios.map((sc) => (
-        <div key={sc.id} className="scenario-row-drag" {...makeDragHandlers(scenarioDragRef, sc.id, () => story.scenarios.map((s) => s.id), (ids) => edit(() => story.reorderScenarios(ids)))}>
+      {holders.flatMap((holder) => holder.scenarios.map((sc) => (
+        <div key={`${holder.reference.file}:${sc.id}`} className="scenario-row-drag" {...makeDragHandlers(scenarioDragRef, sc.id, () => holder.scenarios.map((s) => s.id), (ids) => edit(() => holder.reorderScenarios(ids)))}>
           <ScenarioPanel scenario={sc} edit={edit} />
         </div>
-      ))}
+      )))}
     </div>
   );
 }
@@ -2397,6 +2434,7 @@ function StoryMapCanvasView(props: StoryMapCanvasProps) {
   useUnfoldWhereNodesLand(map.epicsShown(false), folds);
   // A save that runs long shows what the server is doing in the message area.
   const saveShown = useWaitShown(status === 'saving');
+  const scenariosFiles = useMemo(() => new ScenariosFilesOpened(map.api), [map.api]);
 
   return (
     <main className="story-map-workspace">
@@ -2406,7 +2444,9 @@ function StoryMapCanvasView(props: StoryMapCanvasProps) {
       {map.refusal && <div className="edit-refusal" role="note">Read only: {map.refusal}</div>}
       {saveShown && <WaitShownView shown={saveShown} waitingFor="Saving" />}
       <div ref={panning.canvasRef} className="story-map-canvas" style={{ cursor: panning.isPanning ? 'grabbing' : 'grab' }} onMouseDown={panning.onMouseDown} onContextMenu={panning.onContextMenu}>
-        <StoryHierarchyView map={map} epics={epics} expandedNodeIds={expandedNodeIds} showScenarios={showScenarios} showIncrements={viewMode === 'increment'} hugTitles={hugTitles} storyWidth={storyWidth} onNodeClick={expandNode} onExpand={handleExpand} edit={edit} onOpenFile={chat ? showInChat : undefined} folds={folds} />
+        <ScenariosFilesContext.Provider value={scenariosFiles}>
+          <StoryHierarchyView map={map} epics={epics} expandedNodeIds={expandedNodeIds} showScenarios={showScenarios} showIncrements={viewMode === 'increment'} hugTitles={hugTitles} storyWidth={storyWidth} onNodeClick={expandNode} onExpand={handleExpand} edit={edit} onOpenFile={chat ? showInChat : undefined} folds={folds} />
+        </ScenariosFilesContext.Provider>
       </div>
       <SaveStatusView status={status} map={map} />
     </main>
