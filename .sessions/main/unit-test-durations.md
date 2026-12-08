@@ -14,7 +14,7 @@ Only 7 examples are over 100 ms on their own. The time goes into setup, not exam
 | The session's graph is loaded from JSON again on every explorer call | Not caching | `switch-files-app-between-files-and-graph` domain tier: 217 loads | 13 s file |
 | A fixture writes several thousand files to disk to test `root_files` at scale | Big load on the file system | `kanban_tools_spec.py` `timed_root_files` and `root_files` (3,538 file writes) | 14 s file |
 | Each validate builds the working copy's graph again, in process | Fixture rebuilt per example | `validate_spec.py`: 50 builds | 10 s file |
-| A real cdd server is started and stopped; stopping asks a front door status on a port nothing listens on | External resource (server, closed port) | `harness/mcp/spec_support_spec.py` | 10 s file |
+| A real cdd server is started and stopped; stopping asks a front door status on a port nothing listens on | External resource (server, closed port) | `harness/mcp/spec_support_heavy_spec.py`, moved to the heavy tier | 10 s file |
 | The bookshop project is built 5 times, and `node_at_path` scans every node for each example link | Fixture rebuilt per example; slow production lookup | `story_refresh_spec.py`; `harness/graph/graph.py` `nodes_at_path` (468 calls, 7.5 s profiled) | 8 s file |
 | Every file starts its own Python and imports the harness | Process start and imports | All 660 files: median file 0.83 s | about 430 s summed, shared out by test.ps1's batches |
 
@@ -29,7 +29,7 @@ Only 7 examples are over 100 ms on their own. The time goes into setup, not exam
 | 13068 | 0 | 13068 | 0 | story_tests/review-generated-work-in-file-viewer/switch-files-app-between-files-and-graph/switch-files-app-between-files-and-graph.story.domain.spec.py |
 | 10430 | 834 | 9596 | 87 | cdd_guidance/actions/validate/validate_spec.py |
 | 10387 | 0 | 10387 | 0 | story_tests/review-generated-work-in-file-viewer/explore-graph-in-files-app/explore-graph-in-files-app.story.domain.spec.py |
-| 10094 | 0 | 10094 | 0 | harness/mcp/spec_support_spec.py |
+| 10094 | 0 | 10094 | 0 | harness/mcp/spec_support_spec.py, now harness/mcp/spec_support_heavy_spec.py in the heavy tier |
 | 8990 | 7148 | 1842 | 250 | space/session/session_spec.py |
 | 8535 | 0 | 8535 | 0 | story_tests/move-work-forward-on-session-board/maintain-tickets/maintain-tickets.story.domain.spec.py |
 | 8088 | 1 | 8087 | 1 | cdd_guidance/practices/stories/model/story_refresh_spec.py |
