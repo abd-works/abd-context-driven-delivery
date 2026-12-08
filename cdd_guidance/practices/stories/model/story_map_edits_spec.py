@@ -995,6 +995,23 @@ with description("a story map edited through its tools") as self:
                 removed, _ = _changed(THIN_SLICE, self.project.text(THIN_SLICE_FILE))
                 expect(removed).to(equal(["- *Open Story UI Side Panel From Chat Bar*"]))
 
+        # Card abbd0dab7a06: the Story UI adds a story on a card in an increment's lane, then gives the new story to that
+        # increment, so it stays in the lane it was added in.
+        with context("with a story added and given at once to an increment"):
+            with before.all:
+                self.project = _sliced_project()
+                sub_epic = self.project.named("Integrate Practice Content Editor Apps In Chat Bar")
+                added = self.project.call("epic.new_story", **sub_epic, name="Close Story UI Side Panel")
+                self.story = _subject(_part_named(added, "Close Story UI Side Panel"))
+                self.delivered = self.project.call("increment.add_story", **self.project.named("Integrate Practice Content Editor Apps"), story=self.story)
+
+            with it("should answer the increment delivering the new story"):
+                expect(_part_named(self.delivered, "Integrate Practice Content Editor Apps")["stories"]).to(contain(self.story))
+
+            with it("should write the new story's line in that increment of thin-slice.md"):
+                _, added = _changed(THIN_SLICE, self.project.text(THIN_SLICE_FILE))
+                expect(added).to(equal(["- *Close Story UI Side Panel*"]))
+
         # Card 8c4f4cd7570e: the Story UI drops a story on another increment and straight back, as a person does. An
         # increment edit writes only the story's bullet lines in the thin slice, never the whole map and thin slice.
         with context("with a story moved to another increment and straight back"):

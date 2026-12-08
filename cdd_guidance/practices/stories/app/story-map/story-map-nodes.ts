@@ -39,8 +39,8 @@ interface NodeTools {
 }
 
 // An epic, sub-epic, story, scenario or increment whose add is still saving: where the page shows it, under the epic or
-// story carrying parent (the map's top for null) and ahead of the node carrying before, else last, and the path the page shows it with.
-export type Adding = { parent: string | null; kind: 'epic' | 'story' | 'scenario' | 'increment'; name: string; before?: string; read_path: string }
+// story carrying parent (the map's top for null) and ahead of the node carrying before, else last, the increment carrying increment that delivers a story added in its lane, and the path the page shows it with.
+export type Adding = { parent: string | null; kind: 'epic' | 'story' | 'scenario' | 'increment'; name: string; before?: string; increment?: string; read_path: string }
 
 // The path the page shows a new node with while the person types its name, before its add is sent.
 export const BEING_NAMED = 'being-named'
@@ -70,12 +70,14 @@ export function addedIn(answered: StoryMapData, added: Adding, shownBefore: Stor
   return (made.find(each => each.name === added.name) ?? made[0])?.read_path ?? null
 }
 
-// A node is added last under its parent; one asked for before another is then moved before it. created reads the
-// node added from the map the addition answered, and moved is that node's own tools.
-export async function addedBefore(map: StoryMapClient, addition: Edit, created: (answered: StoryMapData) => NodeReference | undefined, before: StoryNodeOnPage | undefined, moved: (added: NodeReference) => NodeTools): Answer {
+// A node is added last under its parent; one asked for before another is then moved before it, and one added in an
+// increment's lane is then given to that increment (delivered). created reads the node added from the map the addition
+// answered, and moved is that node's own tools.
+export async function addedBefore(map: StoryMapClient, addition: Edit, created: (answered: StoryMapData) => NodeReference | undefined, before: StoryNodeOnPage | undefined, moved: (added: NodeReference) => NodeTools, delivered?: (added: NodeReference) => Edit): Answer {
   const answered = await map.answerTo(addition)
-  const added = answered && before ? created(answered.toJSON()) : undefined
-  return before && added && added.read_path !== before.id ? map.answerTo(moved(added).moveBefore(before.reference)) : answered
+  const added = answered && (before || delivered) ? created(answered.toJSON()) : undefined
+  const placed = before && added && added.read_path !== before.id ? await map.answerTo(moved(added).moveBefore(before.reference)) : answered
+  return delivered && added && placed ? map.answerTo(delivered(added)) : placed
 }
 
 // The story an answered map holds at path, under an epic at any depth; none once it is gone.
@@ -276,9 +278,10 @@ export class EpicOnPage extends StoryNodeOnPage<EpicClientGenerated> {
     return this.map.added({ parent: this.id, kind: 'epic', name, before: before?.id }, () => addedBefore(this.map, this.map.afterAdded(this.id, saved => this.tools(saved).newEpic(name)), answered => epicIn(answered.epics, this.id)?.epics.at(-1), before, added => EpicClientGenerated.named(this.map.api, added.file, added.read_path)))
   }
 
-  // A new story of this epic's own, placed before the story before names, else last.
-  newStory(name: string, before?: StoryOnPage): Answer {
-    return this.map.added({ parent: this.id, kind: 'story', name, before: before?.id }, () => addedBefore(this.map, this.map.afterAdded(this.id, saved => this.tools(saved).newStory(name)), answered => epicIn(answered.epics, this.id)?.stories.at(-1), before, added => StoryClientGenerated.named(this.map.api, added.file, added.read_path)))
+  // A new story of this epic's own, placed before the story before names, else last, and delivered by deliveredBy when
+  // it is added in that increment's lane, so it stays in the lane it was added in.
+  newStory(name: string, before?: StoryOnPage, deliveredBy?: IncrementOnPage): Answer {
+    return this.map.added({ parent: this.id, kind: 'story', name, before: before?.id, increment: deliveredBy?.id }, () => addedBefore(this.map, this.map.afterAdded(this.id, saved => this.tools(saved).newStory(name)), answered => epicIn(answered.epics, this.id)?.stories.at(-1), before, added => StoryClientGenerated.named(this.map.api, added.file, added.read_path), deliveredBy && (added => deliveredBy.added(added))))
   }
 
   // A new sub-epic after one of this epic's lanes, in the epic holding that lane: after the epic's own lane, before
@@ -538,6 +541,12 @@ export class IncrementOnPage extends StoryNodeOnPage {
   // A story given to an increment leaves the increment that delivered it, as the story model keeps it in one at most.
   deliver(story: StoryOnPage): Answer {
     return this.map.edited(story.id, delivered(story.reference, this.id), () => this.map.answerTo(this.tools().addStory(story.reference)))
+  }
+
+  // A story just added in this increment's lane, given to it once the add answered with the story's path; saved as
+  // part of that add, which already shows the story here.
+  added(story: NodeReference): Edit {
+    return this.map.afterAdded(this.id, saved => this.tools(saved).addStory({ file: story.file, read_path: story.read_path }))
   }
 
   stopDelivering(story: StoryOnPage): Answer {

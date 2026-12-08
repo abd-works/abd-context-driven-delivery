@@ -1226,7 +1226,7 @@ export function StoryHierarchyView({
     },
   };
 
-  const renderStoryCard = (story: StoryOnPage, row: EpicOnPage, isFirst = false) => {
+  const renderStoryCard = (story: StoryOnPage, row: EpicOnPage, isFirst = false, increment?: IncrementOnPage) => {
     const baseDrag = makeStoryDragHandlers(
       dragRef,
       dragKindRef,
@@ -1255,6 +1255,7 @@ export function StoryHierarchyView({
       <StoryCard
         story={story}
         row={row}
+        increment={increment}
         isFirst={isFirst}
         isExpanded={expandedNodeIds.has(story.id)}
         onNodeClick={onNodeClick}
@@ -1528,7 +1529,7 @@ export function StoryHierarchyView({
             {epics.flatMap((epic) =>
               epic.lanes.flatMap((sub) => {
                 const filtered = sub.stories.filter((s) => inc.delivers(s) && storyCol.has(s.id));
-                return filtered.map((story, storyIdx) => storyCell(story, `increment-${inc.id}`, cardsRow, renderStoryCard(story, sub, storyIdx === 0)));
+                return filtered.map((story, storyIdx) => storyCell(story, `increment-${inc.id}`, cardsRow, renderStoryCard(story, sub, storyIdx === 0, inc)));
               }),
             )}
             <RowButtons row={storyRowOf(`story in ${inc.name}`, storiesShown.filter((story) => inc.delivers(story)))} gridRow={cardsRow} />
@@ -1747,6 +1748,8 @@ interface StoryCardProps {
   story: StoryOnPage;
   // The row the card sits in, whose epic adds a story beside it.
   row: EpicOnPage;
+  // The increment whose lane the card sits in, in the Increments view, which delivers a story added beside it.
+  increment?: IncrementOnPage;
   // The first card of its row shows the button that adds a story at the row's start.
   isFirst: boolean;
   isExpanded: boolean;
@@ -1789,7 +1792,7 @@ function NewStoryCard({ story, edit }: Pick<StoryCardProps, 'story' | 'edit'>) {
 
 // The card's header: its drag handle, the buttons that add, expand and remove stories, and its name, edited in place.
 // A story added after this one goes before the story that follows it in its row.
-function StoryCardHeader({ story, row, isFirst, isExpanded, onNodeClick, onExpand, edit, dragHandlers }: StoryCardProps) {
+function StoryCardHeader({ story, row, increment, isFirst, isExpanded, onNodeClick, onExpand, edit, dragHandlers }: StoryCardProps) {
   const { draggable: storyDraggable, onDragStart: storyOnDragStart, onDragEnd: storyOnDragEnd } = dragHandlers;
   const following = row.stories[row.stories.findIndex((each) => each.id === story.id) + 1];
   return (
@@ -1797,7 +1800,7 @@ function StoryCardHeader({ story, row, isFirst, isExpanded, onNodeClick, onExpan
       <div className="type-label-row">
         <div className="type-label-left">
           {isFirst && (
-            <AddNodeButton className="node-btn plus-btn row-lead-plus" title="Add Story at beginning" from={row} adds={(name) => row.newStory(named(name, NEW_NAMES.story), row.stories[0])} />
+            <AddNodeButton className="node-btn plus-btn row-lead-plus" title="Add Story at beginning" from={row} adds={(name) => row.newStory(named(name, NEW_NAMES.story), row.stories[0], increment)} />
           )}
           <span className="drag-handle" aria-hidden="true" draggable={storyDraggable} onDragStart={(e) => { e.stopPropagation(); storyOnDragStart(e); }} onDragEnd={() => { storyOnDragEnd(); }}>
             ⠿
@@ -1811,7 +1814,7 @@ function StoryCardHeader({ story, row, isFirst, isExpanded, onNodeClick, onExpan
             <button className="expand-btn" title="Expand story" onClick={(e) => { e.stopPropagation(); onExpand(story.id, []); }}>
               {isExpanded ? '▲' : '▼'}
             </button>
-            <AddNodeButton className="node-btn plus-btn" title="Add Story" from={row} adds={(name) => row.newStory(named(name, NEW_NAMES.story), following)} />
+            <AddNodeButton className="node-btn plus-btn" title="Add Story" from={row} adds={(name) => row.newStory(named(name, NEW_NAMES.story), following, increment)} />
             <RemoveNodeButton title="Delete Story" node={story} edit={edit} />
           </span>
         </div>

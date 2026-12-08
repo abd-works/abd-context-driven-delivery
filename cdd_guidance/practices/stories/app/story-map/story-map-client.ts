@@ -4,7 +4,7 @@ import { StoryMapClientGenerated, type StoryMapData } from '@cdd/practices/stori
 import { FidelitySessionOutputClientGenerated } from '@cdd/space/session/practices/fidelity-session-output'
 
 import { BEING_NAMED, EpicOnPage, IncrementOnPage, addedBefore, addedIn, shownAdding, type Adding, type Answer, type StoryNodeOnPage, type StoryOnPage } from './story-map-nodes'
-import { added as addedTo, type ShownEdit } from './story-map-shown-edits'
+import { added as addedTo, delivered, type ShownEdit } from './story-map-shown-edits'
 
 type Edit = Promise<StoryMapData | null>
 
@@ -92,7 +92,7 @@ export class StoryMapClient extends StoryMapClientGenerated {
     const shownBefore = this.toJSON()
     let identified: (saved: string | null) => void = () => {}
     this.addedAs.set(shown.read_path, new Promise(resolve => { identified = resolve }))
-    const placed = addedTo(shownAdding(shown, shownBefore.file), shown.parent, shown.before)
+    const placed = this.shownAdded(shown, shownBefore.file)
     return this.edited(shown.read_path, placed, () => this.afterAdded(shown.parent ?? '', save), answered => {
       const saved = answered ? addedIn(answered.toJSON(), { ...shown, parent: shown.parent && this.saved(shown.parent) }, shownBefore) : null
       if (saved) this.savedAs.set(shown.read_path, saved)
@@ -112,8 +112,17 @@ export class StoryMapClient extends StoryMapClientGenerated {
     }
     if (!adding) return
     const shown: Adding = { ...(adding as Omit<Adding, 'read_path'>), read_path: BEING_NAMED }
-    this.beingNamed = { shown: addedTo(shownAdding(shown, this.file), shown.parent, shown.before), add }
+    this.beingNamed = { shown: this.shownAdded(shown, this.file), add }
     this.drawnAgain()
+  }
+
+  // A node added, as the page shows it while it is named and saved: under its parent, and in the increment it was added
+  // in, when it was added in an increment's lane.
+  private shownAdded(shown: Adding, file: string): ShownEdit {
+    const placed = addedTo(shownAdding(shown, file), shown.parent, shown.before)
+    if (!shown.increment) return placed
+    const inIncrement = delivered({ file, read_path: shown.read_path }, shown.increment)
+    return (map, saved) => inIncrement(placed(map, saved), saved)
   }
 
   // The new node named: its add is sent with the name typed, and shown as every add is while it saves.

@@ -348,6 +348,38 @@ describe('an edit through the story map tools', () => {
     expect(posted.map(each => each.path)).toEqual([toolPath('epic', SUB_EPIC, 'new-story')])
   })
 
+  // Card abbd0dab7a06: a story added on a card in an increment's lane of the Increments view is a story of that
+  // increment, not of Unassigned.
+  describe('with a story added in an increment', () => {
+    const ADDED = 'st-new0001'
+    const WITH_NEW: StoryMapData = { ...CHECKOUT_FLOW, epics: [{ ...CHECKOUT_FLOW.epics[0]!, epics: [{ ...CHECKOUT_FLOW.epics[0]!.epics[0]!, stories: [...CHECKOUT_FLOW.epics[0]!.epics[0]!.stories, story(ADDED, 'New Story')] }] }] }
+
+    it('should add the story through its epic, then give it to the increment through the increment\'s own tool', async () => {
+      const posted: Posted[] = []
+      const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/new-story': WITH_NEW, '/add-story': WITH_NEW }, posted)), CHECKOUT_FLOW)
+      await rowsOf(client)[0]!.newStory('New Story', undefined, client.incrementsOnPage[0])
+      expect(posted.map(each => [each.path, each.body])).toEqual([
+        [toolPath('epic', SUB_EPIC, 'new-story'), { name: 'New Story' }],
+        [toolPath('increment', INCREMENT, 'add-story'), { story: { file: FILE, read_path: ADDED } }],
+      ])
+    })
+
+    it('should move the story before the one it was added ahead of, then give it to the increment', async () => {
+      const posted: Posted[] = []
+      const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/new-story': WITH_NEW, '/move-before': WITH_NEW, '/add-story': WITH_NEW }, posted)), CHECKOUT_FLOW)
+      const row = rowsOf(client)[0]!
+      await row.newStory('New Story', row.stories[1], client.incrementsOnPage[0])
+      expect(posted.map(each => each.path)).toEqual([toolPath('epic', SUB_EPIC, 'new-story'), toolPath('story', ADDED, 'move-before'), toolPath('increment', INCREMENT, 'add-story')])
+    })
+
+    it('should show the new story in the increment before its save answers', () => {
+      const server = savingUntilAnswered(WITH_NEW)
+      const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
+      void rowsOf(client)[0]!.newStory('New Story', undefined, client.incrementsOnPage[0])
+      expect(storyNamed(client, 'New Story').increment?.id).toBe(INCREMENT)
+    })
+  })
+
   it("should chain a new And step onto the scenario's last step, through that step's own tool", async () => {
     const posted: Posted[] = []
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/new-continuation': WITH_EXAMPLES }, posted)), WITH_EXAMPLES)
