@@ -190,6 +190,14 @@ body {
 .mode-switch button.active { background: var(--accent); color: #0B0B0B; }
 .mode-switch button:not(.active):hover { color: var(--text); }
 
+/* One badge per format: green caught up, yellow behind, red failed, grey off. */
+.mode-switch button.format-badge { display: inline-flex; align-items: center; gap: 4px; color: #0B0B0B; }
+.mode-switch button.format-badge.caught-up { background: var(--success); }
+.mode-switch button.format-badge.behind    { background: var(--warning); }
+.mode-switch button.format-badge.failed    { background: var(--error); color: #FFFFFF; }
+.mode-switch button.format-badge.off       { background: none; color: var(--muted); border: 1px dashed var(--border); }
+.format-behind { font-weight: 700; }
+
 /* Drag handles — shared affordance for every reorderable row (Epic/SubEpic/Story/
    Scenario/Step/Example row). Whole row is draggable; handle glyph is the visual cue. */
 .drag-handle {

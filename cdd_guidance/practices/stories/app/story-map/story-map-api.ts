@@ -52,27 +52,6 @@ class Refusal {
   constructor(readonly message: string) {}
 }
 
-// The failure Python names an edit refused only because another edit changed the story map's file since the page showed
-// it (StoryMapChangedSinceShown in opened_story_map.py).
-const CHANGED_SINCE_SHOWN = 'StoryMapChangedSinceShown'
-
-// An edit refused only because another edit changed the story map's file since the page showed it. An edit names its
-// nodes by path, so the page shows the map again and repeats it; the page shows this failure only when that is
-// refused too.
-export class ChangedSinceShown extends Error {
-  constructor(message: string, readonly context: string) {
-    super(message)
-  }
-}
-
-// The failure Python names an edit refused because the story map's file changed outside the knowledge graph, as by
-// hand (StoryMapChangedOutside in opened_story_map.py): the person chooses to keep that change or overwrite it.
-const CHANGED_OUTSIDE = 'StoryMapChangedOutside'
-
-// An edit refused because the story map's file changed outside the knowledge graph since it was read, as by hand. The
-// page asks the person to keep that change or overwrite it with the map as shown, then makes the edit again.
-export class ChangedOutside extends Error {}
-
 export type Send = (path: string, init: RequestInit) => Promise<Response>
 // What the page does with a failure: StoryMapFailures.fail shows it and sends it to the chat that opened the page.
 export type Fail = (failure: string, context: string) => void
@@ -128,13 +107,8 @@ export class StoryMapApi implements CddApi {
 
   // The chat told of a refused call is told the call itself, its path and what it sent, so it can fix the cause and
   // make the same call again, which saves the edit the person made.
-  // An edit refused only because the file changed since it was shown is thrown to the edit, which shows the map again
-  // and repeats it, instead of being shown; one refused because the file changed outside the knowledge graph is thrown
-  // to the edit too, which asks the person what the file keeps.
   private refused(message: string, path: string, body: Record<string, unknown> = {}): null {
     const context = `Calling ${path} with ${JSON.stringify(body)} from the Story UI. The edit was not saved: fix the cause, then make this call again so the person's edit is saved.`
-    if (message.includes(CHANGED_SINCE_SHOWN)) throw new ChangedSinceShown(message, context)
-    if (message.includes(CHANGED_OUTSIDE)) throw new ChangedOutside(message)
     this.failed(message, context)
     return null
   }

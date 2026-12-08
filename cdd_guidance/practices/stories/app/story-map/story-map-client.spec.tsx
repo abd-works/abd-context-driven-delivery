@@ -12,7 +12,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { FIX_READ_MS } from '@cdd/cdd-page-failures'
 import { PROJECT_HEADER } from '@cdd/cdd-shared'
 import type { StepData } from '@cdd/practices/stories/model/step'
-import type { StoryMapData } from '@cdd/practices/stories/model/story-map'
+import type { FormatStateData, StoryMapData } from '@cdd/practices/stories/model/story-map'
 
 import { CALL_AGAIN_MS, CALLED_AGAIN_UNTIL_DELIVERED, RESTART_MS, SERVER_DOWN, StoryMapApi, type Send } from './story-map-api'
 import { StoryMapClient } from './story-map-client'
@@ -40,6 +40,7 @@ const CHECKOUT_FLOW: StoryMapData = {
   scope: [],
   increments: [{ ...node(INCREMENT, 'Integrate Practice Content Editor Apps', 'Increment', '**Outcome:** the editor apps open on the ticket.'), stories: [{ file: FILE, read_path: OPEN_STORY_UI }] }],
   formats: { session_file: '.sessions/checkout-flow/session.json', practice_name: 'stories', name: 'story_map', offered_formats: ['markdown', 'drawio'], chosen_formats: ['markdown', 'drawio'], root_paths: [] },
+  format_states: [{ format: 'markdown', active: true, behind: 0, failure: '' }, { format: 'drawio', active: true, behind: 0, failure: '' }],
   epics: [
     {
       ...node('ep-epic01', 'Move Work Forward From Chat Bar', 'Epic'),
@@ -431,6 +432,54 @@ describe('an edit through the story map tools', () => {
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering(answers, posted)), CHECKOUT_FLOW)
     await client.chooseFormat('drawio', false)
     expect(posted[0]!.body).toEqual({ format: 'drawio', is_chosen: false })
+  })
+})
+
+// Each format the fidelity offers shows one badge, coloured by where it stands against the session graph's change log;
+// clicking a format that is off, behind or failed activates it, which writes every change it is missing.
+describe("a story map's format badges", () => {
+  const standing = (markdown: Partial<FormatStateData>, drawio: Partial<FormatStateData>): StoryMapData => ({ ...CHECKOUT_FLOW, format_states: [
+    { format: 'markdown', active: true, behind: 0, failure: '', ...markdown }, { format: 'drawio', active: true, behind: 0, failure: '', ...drawio },
+  ] })
+  const badgesOf = async (state: StoryMapData, posted: Posted[] = []) => {
+    vi.stubGlobal('fetch', serverAnswering({ '/show': state, '/activate-format': CHECKOUT_FLOW, '/choose-format': CHECKOUT_FLOW.formats }, posted))
+    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    await screen.findAllByText('Move Work Forward From Chat Bar')
+    return within(screen.getByRole('group', { name: 'Formats saved' }))
+  }
+
+  it('should show one badge for each format offered', async () => {
+    const badges = await badgesOf(standing({}, {}))
+    expect(badges.getAllByRole('button').map(each => each.textContent)).toEqual(['markdown', 'drawio'])
+  })
+
+  it('should show a format caught up in green', async () => {
+    expect((await badgesOf(standing({}, {}))).getByRole('button', { name: 'markdown' }).classList.contains('caught-up')).toBe(true)
+  })
+
+  it('should show an active format behind in yellow with the changes it has not written', async () => {
+    expect((await badgesOf(standing({ behind: 2 }, {}))).getByRole('button', { name: /^markdown/ }).classList.contains('behind')).toBe(true)
+  })
+
+  it('should show a format whose last write failed in red, saying what failed', async () => {
+    const badge = (await badgesOf(standing({}, { failure: "drawio cannot write one Story's own lines yet" }))).getByRole('button', { name: 'drawio' })
+    expect([badge.classList.contains('failed'), badge.title.startsWith('drawio cannot write')]).toEqual([true, true])
+  })
+
+  it('should show a format that is off in grey', async () => {
+    expect((await badgesOf(standing({}, { active: false, behind: 3 }))).getByRole('button', { name: /^drawio/ }).classList.contains('off')).toBe(true)
+  })
+
+  it('should activate a format that is off when clicked', async () => {
+    const posted: Posted[] = []
+    fireEvent.click((await badgesOf(standing({}, { active: false, behind: 3 }), posted)).getByRole('button', { name: /^drawio/ }))
+    await waitFor(() => expect(posted.find(each => each.path.endsWith('/activate-format'))?.body).toEqual({ format: 'drawio' }))
+  })
+
+  it('should turn off a format caught up when clicked', async () => {
+    const posted: Posted[] = []
+    fireEvent.click((await badgesOf(standing({}, {}), posted)).getByRole('button', { name: 'drawio' }))
+    await waitFor(() => expect(posted.find(each => each.path.endsWith('/choose-format'))?.body).toEqual({ format: 'drawio', is_chosen: false }))
   })
 })
 
@@ -1373,14 +1422,12 @@ describe('an epic dragged onto another epic on the page', () => {
     })
   })
 
-  // A move refused only because another edit changed the story map's file since the page showed it names its nodes by
-  // path, so the page shows the map again and repeats it once by itself; refused again, the failure offers Retry,
-  // which does the same.
-  describe('with the move refused because another edit changed the story map since it was shown', () => {
+  // A refused move is not repeated by itself, but its failure offers Retry, which shows the map again and repeats it.
+  describe('with the move refused', () => {
     const MOVED_FIRST: StoryMapData = { ...WITH_TWO_EPICS, epics: [WITH_TWO_EPICS.epics[1]!, WITH_TWO_EPICS.epics[0]!] }
-    const CHANGED_SINCE_SHOWN = { error: 'cdd epic.move_before failed: StoryMapChangedSinceShown: save on StoryMap refused: another edit changed .context/story-map.md since it was shown: show the map again and repeat the edit' }
+    const NOT_READ_BACK = { error: 'cdd epic.move_before failed: the markdown does not read it back: Keep CDD Version Current In Chat Bar' }
     // The board's server answering each move from moves in turn, the map from the show, and recording each call.
-    const answeringMovesInTurn = async (moves: (StoryMapData | typeof CHANGED_SINCE_SHOWN)[], posted: Posted[]) => {
+    const answeringMovesInTurn = async (moves: (StoryMapData | typeof NOT_READ_BACK)[], posted: Posted[]) => {
       const show = serverAnswering({ '/show': WITH_TWO_EPICS }, posted)
       vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
         if (!path.endsWith('/move-before')) return show(path, init)
@@ -1391,132 +1438,36 @@ describe('an epic dragged onto another epic on the page', () => {
       render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
       await screen.findAllByText('Display CDD Version Badge')
     }
-    const callsAfterTheDrop = (posted: Posted[]) => posted.map(each => each.path.split('/').at(-1)).slice(posted.findIndex(each => each.path.endsWith('/move-before')))
 
-    it('should show the map again and repeat the move', async () => {
-      const posted: Posted[] = []
-      await answeringMovesInTurn([CHANGED_SINCE_SHOWN, MOVED_FIRST], posted)
+    it('should show the failure with a Retry button', async () => {
+      await answeringMovesInTurn([NOT_READ_BACK], [])
       dropVersionEpicOnFirst()
-      await waitFor(() => expect(callsAfterTheDrop(posted).slice(0, 3)).toEqual(['move-before', 'show', 'move-before']))
-    })
-
-    it('should show no failure once the repeated move saves', async () => {
-      const posted: Posted[] = []
-      await answeringMovesInTurn([CHANGED_SINCE_SHOWN, MOVED_FIRST], posted)
-      dropVersionEpicOnFirst()
-      await waitFor(() => expect(epicsInOrder()).toEqual(['Keep CDD Version Current In Chat Bar', 'Move Work Forward From Chat Bar']))
-      await waitFor(() => expect(laneOf('Keep CDD Version Current In Chat Bar').classList.contains('saving-move')).toBe(false))
-      expect(screen.queryAllByRole('alert')).toEqual([])
-    })
-
-    describe('and refused again', () => {
-      const refusedTwice = async (posted: Posted[], moves: (StoryMapData | typeof CHANGED_SINCE_SHOWN)[] = []) => {
-        await answeringMovesInTurn([CHANGED_SINCE_SHOWN, CHANGED_SINCE_SHOWN, ...moves], posted)
-        dropVersionEpicOnFirst()
-        return screen.findByRole('button', { name: 'Retry' })
-      }
-
-      it('should show the failure with a Retry button', async () => {
-        expect(await refusedTwice([])).toBeTruthy()
-      })
-
-      it('should show the map again and repeat the move from Retry', async () => {
-        const posted: Posted[] = []
-        const retry = await refusedTwice(posted, [MOVED_FIRST])
-        const before = posted.length
-        fireEvent.click(retry)
-        await waitFor(() => expect(posted.slice(before).map(each => each.path.split('/').at(-1)).slice(0, 2)).toEqual(['show', 'move-before']))
-      })
-
-      it('should take the failure away once the move from Retry saves', async () => {
-        const retry = await refusedTwice([], [MOVED_FIRST])
-        fireEvent.click(retry)
-        await waitFor(() => expect(screen.queryAllByRole('alert')).toEqual([]))
-      })
-    })
-
-    // Any other refusal, such as a save the markdown does not read back, is not repeated by itself, but its failure
-    // offers Retry all the same.
-    describe('and refused for another reason', () => {
-      const NOT_READ_BACK = { error: 'cdd epic.move_before failed: the markdown does not read it back: Keep CDD Version Current In Chat Bar' } as typeof CHANGED_SINCE_SHOWN
-
-      it('should show the failure with a Retry button', async () => {
-        await answeringMovesInTurn([NOT_READ_BACK], [])
-        dropVersionEpicOnFirst()
-        expect(await screen.findByRole('button', { name: 'Retry' })).toBeTruthy()
-      })
-
-      it('should show the map again and repeat the move from Retry', async () => {
-        const posted: Posted[] = []
-        await answeringMovesInTurn([NOT_READ_BACK, MOVED_FIRST], posted)
-        dropVersionEpicOnFirst()
-        const retry = await screen.findByRole('button', { name: 'Retry' })
-        const before = posted.length
-        fireEvent.click(retry)
-        await waitFor(() => expect(posted.slice(before).map(each => each.path.split('/').at(-1)).slice(0, 2)).toEqual(['show', 'move-before']))
-      })
-    })
-  })
-
-  // A move refused because the story map's file changed outside the knowledge graph, as by hand, is not repeated by
-  // itself: the person keeps the outside change or overwrites it with the map as shown, and the move is made again.
-  describe('with the move refused because the story map changed outside the knowledge graph', () => {
-    const MOVED_FIRST: StoryMapData = { ...WITH_TWO_EPICS, epics: [WITH_TWO_EPICS.epics[1]!, WITH_TWO_EPICS.epics[0]!] }
-    const CHANGED_OUTSIDE = { error: 'cdd epic.move_before failed: StoryMapChangedOutside: .context/story-map.md changed outside the knowledge graph since it read it, as by hand: keep that change (story-map.take_outside_change) or overwrite it with the map as shown (story-map.overwrite_outside_change), then make the edit again' }
-    const refusedOutside = async (posted: Posted[]) => {
-      const moves: (StoryMapData | typeof CHANGED_OUTSIDE)[] = [CHANGED_OUTSIDE, MOVED_FIRST]
-      const show = serverAnswering({ '/show': WITH_TWO_EPICS, '/take-outside-change': WITH_TWO_EPICS, '/overwrite-outside-change': WITH_TWO_EPICS }, posted)
-      vi.stubGlobal('fetch', async (path: string, init: RequestInit) => {
-        if (!path.endsWith('/move-before')) return show(path, init)
-        posted.push({ path, body: JSON.parse(String(init.body)) })
-        const answer = moves.shift()!
-        return new Response(JSON.stringify(answer), { status: 'error' in answer ? 500 : 200, headers: { 'content-type': 'application/json' } })
-      })
-      render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
-      await screen.findAllByText('Display CDD Version Badge')
-      dropVersionEpicOnFirst()
-    }
-    const callsAfter = (posted: Posted[], before: number) => posted.slice(before).map(each => each.path.split('/').at(-1))
-
-    it('should offer to keep the outside change', async () => {
-      await refusedOutside([])
-      expect(await screen.findByRole('button', { name: 'Keep the outside change' })).toBeTruthy()
-    })
-
-    it('should offer to overwrite it with the edit', async () => {
-      await refusedOutside([])
-      expect(await screen.findByRole('button', { name: 'Overwrite it with my edit' })).toBeTruthy()
+      expect(await screen.findByRole('button', { name: 'Retry' })).toBeTruthy()
     })
 
     it('should not repeat the move by itself', async () => {
       const posted: Posted[] = []
-      await refusedOutside(posted)
-      await screen.findByRole('button', { name: 'Keep the outside change' })
+      await answeringMovesInTurn([NOT_READ_BACK, MOVED_FIRST], posted)
+      dropVersionEpicOnFirst()
+      await screen.findByRole('button', { name: 'Retry' })
       expect(posted.filter(each => each.path.endsWith('/move-before')).length).toBe(1)
     })
 
-    it('should keep the outside change and make the move again', async () => {
+    it('should show the map again and repeat the move from Retry', async () => {
       const posted: Posted[] = []
-      await refusedOutside(posted)
-      const keep = await screen.findByRole('button', { name: 'Keep the outside change' })
+      await answeringMovesInTurn([NOT_READ_BACK, MOVED_FIRST], posted)
+      dropVersionEpicOnFirst()
+      const retry = await screen.findByRole('button', { name: 'Retry' })
       const before = posted.length
-      fireEvent.click(keep)
-      await waitFor(() => expect(callsAfter(posted, before).filter(each => each !== 'show')).toEqual(['take-outside-change', 'move-before']))
+      fireEvent.click(retry)
+      await waitFor(() => expect(posted.slice(before).map(each => each.path.split('/').at(-1)).slice(0, 2)).toEqual(['show', 'move-before']))
     })
 
-    it('should overwrite the outside change and make the move again', async () => {
-      const posted: Posted[] = []
-      await refusedOutside(posted)
-      const overwrite = await screen.findByRole('button', { name: 'Overwrite it with my edit' })
-      const before = posted.length
-      fireEvent.click(overwrite)
-      await waitFor(() => expect(callsAfter(posted, before).filter(each => each !== 'show')).toEqual(['overwrite-outside-change', 'move-before']))
-    })
-
-    it('should take the choice away once the move saves', async () => {
-      await refusedOutside([])
-      fireEvent.click(await screen.findByRole('button', { name: 'Keep the outside change' }))
-      await waitFor(() => expect(screen.queryByRole('button', { name: 'Keep the outside change' })).toBeNull())
+    it('should take the failure away once the move from Retry saves', async () => {
+      await answeringMovesInTurn([NOT_READ_BACK, MOVED_FIRST], [])
+      dropVersionEpicOnFirst()
+      fireEvent.click(await screen.findByRole('button', { name: 'Retry' }))
+      await waitFor(() => expect(screen.queryAllByRole('alert')).toEqual([]))
     })
   })
 
@@ -2306,7 +2257,7 @@ describe('a sub-epic added at the head of its epic\'s row', () => {
 
   it('should show it saved once the move answers', async () => {
     await addedFirst([])
-    await waitFor(() => expect(screen.getByText(/saved in/)).toBeTruthy())
+    await waitFor(() => expect(screen.getByText(/^saved$/)).toBeTruthy())
   })
 })
 
