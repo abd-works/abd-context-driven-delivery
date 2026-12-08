@@ -15,8 +15,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 # - Display Sessions As Tickets: each session shows as one ticket, main first. Observed.
 # - Display Active Ticket: the active ticket has a thick orange outline. Observed.
 # - Show Active Ticket On Status Line: the chat's status line names the active ticket, its stage, its next guidance, and its violations. Inferred: `statusOf` in `harness/chat-ui/pane/hooks/register.ts`.
-with story("Display Ticket Card"):  # id:st-is406m
-    with scenario("Show every work session as a ticket"):  # id:sc-xot83u
+with story("Display Ticket Card"):
+    with scenario("Show every work session as a ticket"):
         # Evidence: observed: kanban_spec 'should show every work session as a ticket', 'should leave main off the board', 'should leave archived sessions off the board', 'should show closed sessions in Complete'.
         with given("the [repository](../../../../.context/kanban-model.md#repo)'s .sessions/ holds the work [sessions](../../../../.context/kanban-model.md#session) pet-visits and sign-up, the closed session browse-pets, main, and the archived session old-spike"):
             pass
@@ -31,7 +31,7 @@ with story("Display Ticket Card"):  # id:st-is406m
             pass
         with but_("old-spike is not on the board"):
             pass
-    with scenario("Draw the card's title, age, and fidelity segments"):  # id:sc-rt9o4k
+    with scenario("Draw the card's title, age, and fidelity segments"):
         # Evidence: observed: board-client.spec 'Display Ticket Card' — 'should say how many hours ago its ticket was worked on', 'should say one hour in the singular', 'should say a ticket with no activity has none'; ticket-card-view.tsx SegmentsView draws one segment per enabled fidelity of its stage, dim while not started.
         with given("the [ticket](../../../../.context/kanban-model.md#ticket--card) checkout-flow, titled Checkout flow, last worked on at 2026-11-01T10:00:00Z"):
             pass
@@ -46,7 +46,7 @@ with story("Display Ticket Card"):  # id:st-is406m
             pass
         with and_("a violations link on the card opens the report"):
             pass
-    with scenario("Outline the active ticket"):  # id:sc-jjurc8
+    with scenario("Outline the active ticket"):
         # Evidence: observed: kanban_spec 'should name the ticket of the current session as active'; ticket-card-view.tsx draws the active ticket's border 3 pixels wide in the accent colour.
         with given("the [repository](../../../../.context/kanban-model.md#repo)'s .sessions/session.json names checkout-flow as the open [session](../../../../.context/kanban-model.md#session)"):
             pass
@@ -58,7 +58,7 @@ with story("Display Ticket Card"):  # id:st-is406m
             pass
         with and_("the header names Checkout flow as active"):
             pass
-    with scenario("Name the active ticket on the chat's status line"):  # id:sc-cat3ax
+    with scenario("Name the active ticket on the chat's status line"):
         # Evidence: inferred: statusOf and readActive in harness/chat-ui/pane/hooks/register.ts; no spec runs the mod.
         with given("checkout-flow is the active [ticket](../../../../.context/kanban-model.md#ticket--card), in Discovery, with violations on stories-story-map"):
             pass

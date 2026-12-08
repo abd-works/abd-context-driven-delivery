@@ -123,7 +123,7 @@ with description("A story map edit called through a cdd server, saved through th
             chat = SpecChat(self.server, self.project.root)
             chat.answer("fidelity-session-output.choose_format", session=".sessions/main/session.json", practice="stories", fidelity="story_map", format="drawio", is_chosen=True)
             chat.answer("story-map.show", file=_MAP)
-            heading = "### (S) Customer --> Cancel Order By Hand <!-- id:st-aaaa04 -->"
+            heading = "### (S) Customer --> Cancel Order By Hand"
             written = (self.project.root / _MAP).read_text(encoding="utf-8")
             (self.project.root / _MAP).write_text(written.replace(heading, heading + "\n" + heading.replace("By Hand", "Copy")), encoding="utf-8")
             chat.answer("story-map.show", file=_MAP)

@@ -10,8 +10,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 
 # Story: Save Validation Report
 # Actor: Claude Code
-with story("Save Validation Report"):  # id:st-jdzczx
-    with scenario("Save the report and the graph it checked"):  # id:sc-sbau7x
+with story("Save Validation Report"):
+    with scenario("Save the report and the graph it checked"):
         # Evidence: observed: cdd_guidance/actions/validate/validate_spec.py 'should save the report in the session's reports folder, named after the fidelity and date', 'should save the graph it checked beside the report, under the same name', 'should keep the rule hits on the nodes of the saved graph', 'should say where the report is saved'.
         with given("the [session](../../../.context/kanban-model.md#session) checkout-flow has an entity root with a private-method-naming violation"):
             pass
@@ -27,7 +27,7 @@ with story("Save Validation Report"):  # id:st-jdzczx
             pass
         with and_("Claude Code's reply says where the report is saved"):
             pass
-    with scenario("Save one report for each listed guidance"):  # id:sc-xr6jdg
+    with scenario("Save one report for each listed guidance"):
         # Evidence: observed: validate_spec.py 'should save a report for each listed guidance'.
         with given("the session checkout-flow has edited files for ddd-tactics and stories-scenarios"):
             pass
@@ -36,7 +36,7 @@ with story("Save Validation Report"):  # id:st-jdzczx
             pass
         with then("validation-reports holds one stories-scenarios report and one ddd-tactics report"):
             pass
-    with scenario("Leave an earlier report's graph as it was"):  # id:sc-4cltbl
+    with scenario("Leave an earlier report's graph as it was"):
         # Evidence: observed: validate_spec.py 'should leave an earlier report's saved graph as it was'.
         with given("validation-reports holds ddd-tactics-20200101T000000.json"):
             pass

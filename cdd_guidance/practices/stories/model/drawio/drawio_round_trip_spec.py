@@ -111,17 +111,17 @@ with description("a story map in markdown drawn again after it grew") as self:
             expect(self.ship_stories).to(equal(["Pack Order", "Cancel Order"]))
 
 
-_PERSONS_MAP = """# (E) Sell Books <!-- id:ep-aaaaaa -->
+_PERSONS_MAP = """# (E) Sell Books
 
-## (E) Take Orders <!-- id:ep-bbbbbb -->
+## (E) Take Orders
 
-### (S) Customer --> Place Order <!-- id:st-cccccc -->
+### (S) Customer --> Place Order
 
-### (S) Customer --> Cancel Order <!-- id:st-dddddd -->
+### (S) Customer --> Cancel Order
 
-## (E) Ship Orders <!-- id:ep-eeeeee -->
+## (E) Ship Orders
 
-### (S) Clerk --> Pack Order <!-- id:st-ffffff -->
+### (S) Clerk --> Pack Order
 
 ## Scope boundary
 
@@ -160,7 +160,7 @@ with description("a story map's drawing read back over the markdown it was drawn
             expect(self.written.index("Cancel Order") < self.written.index("## Scope boundary")).to(equal(True))
 
         with it("should keep the story's actor, which its actor cell names it by"):
-            expect(self.written).to(contain("### (S) Customer --> Cancel Order <!-- id:st-dddddd -->"))
+            expect(self.written).to(contain("### (S) Customer --> Cancel Order"))
 
         with it("should keep the sections that follow the map as the person wrote them"):
             expect(self.written.endswith("## Scope boundary\n\nNothing about refunds.\n")).to(equal(True))
@@ -169,19 +169,19 @@ with description("a story map's drawing read back over the markdown it was drawn
 # Exploratory testing, quill-04: the drawing beside a story map was laid out when the map held its stories elsewhere,
 # and drawing the markdown again kept each card where it stood, so the drawing read back with the old parents, order
 # and actors rather than the markdown's.
-_DRAWN_BEFORE = """# (E) Sell Books <!-- id:ep-aaaaaa -->
-## (E) Take Orders <!-- id:ep-bbbbbb -->
-### (S) Customer --> Place Order <!-- id:st-cccccc -->
-## (E) Ship Orders <!-- id:ep-eeeeee -->
-### (S) Clerk --> Pack Order <!-- id:st-ffffff -->
-### (S) Customer --> Cancel Order <!-- id:st-dddddd -->
+_DRAWN_BEFORE = """# (E) Sell Books
+## (E) Take Orders
+### (S) Customer --> Place Order
+## (E) Ship Orders
+### (S) Clerk --> Pack Order
+### (S) Customer --> Cancel Order
 """
-_WRITTEN_SINCE = """# (E) Sell Books <!-- id:ep-aaaaaa -->
-## (E) Take Orders <!-- id:ep-bbbbbb -->
-### (S) Customer --> Cancel Order <!-- id:st-dddddd -->
-### (S) Customer --> Place Order <!-- id:st-cccccc -->
-## (E) Ship Orders <!-- id:ep-eeeeee -->
-### (S) Clerk --> Pack Order <!-- id:st-ffffff -->
+_WRITTEN_SINCE = """# (E) Sell Books
+## (E) Take Orders
+### (S) Customer --> Cancel Order
+### (S) Customer --> Place Order
+## (E) Ship Orders
+### (S) Clerk --> Pack Order
 """
 
 
@@ -196,17 +196,17 @@ with description("a story map in markdown drawn over a drawing laid out when its
 
 # Exploratory testing, tenon-01: a story taken out of the markdown kept its card in the drawing, but its actor cell was
 # named as dropped, "drawn again as" the actor of another story that says the same words.
-_BOTH_STORIES = """# (E) Sell Books <!-- id:ep-aaaaaa -->
-## (E) Take Orders <!-- id:ep-bbbbbb -->
-### (S) Customer --> Cancel Order <!-- id:st-cccccc -->
-### (S) Customer --> Pay By Card <!-- id:st-dddddd -->
+_BOTH_STORIES = """# (E) Sell Books
+## (E) Take Orders
+### (S) Customer --> Cancel Order
+### (S) Customer --> Pay By Card
 """
 
 
 with description("a story map drawn over a drawing that held a story the markdown has since taken out") as self:
     with before.each:
         drawn_before = _drawn(_BOTH_STORIES)
-        taken_out = _BOTH_STORIES.replace("### (S) Customer --> Cancel Order <!-- id:st-cccccc -->\n", "")
+        taken_out = _BOTH_STORIES.replace("### (S) Customer --> Cancel Order\n", "")
         self.kept = KeptDrawing(drawn_before, _drawn(taken_out, previous=drawn_before), True).reshaped()
 
     with it("should keep the taken-out story's actor with its card, paired with no other story's actor"):

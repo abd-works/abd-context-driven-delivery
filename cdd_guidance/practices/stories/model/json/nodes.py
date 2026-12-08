@@ -1,20 +1,20 @@
 """JSON format story nodes - all seven StoryNode subtypes plus I/O.
 
 ``story-graph.json`` is a straight dump of the story model: every record carries the model's own field names, and each
-node its ``type``, ``identity``, ``name``, ``sequential_order`` and ``description_text``. Every epic, top-level or
+node its ``type``, ``name``, ``sequential_order`` and ``description_text``. Every epic, top-level or
 nested, has the same shape; nested epics sit under ``epics``, as ``Epic.epics`` holds them:
 
     {
       "description_text": "...",
-      "examples": [{"identity": "...", "name": "...", "row": {"<column>": "..."}}],
+      "examples": [{"name": "...", "row": {"<column>": "..."}}],
       "epics": [
         {
-          "type": "Epic", "identity": "...", "name": "...", "sequential_order": 1, "description_text": "...",
+          "type": "Epic", "name": "...", "sequential_order": 1, "description_text": "...",
           "estimate": "...",
           "examples": [...],
           "stories": [
             {
-              "type": "Story", "identity": "...", "name": "...", "sequential_order": 1, "description_text": "...",
+              "type": "Story", "name": "...", "sequential_order": 1, "description_text": "...",
               "story_type": "user", "actors": ["..."], "domain_terms": [...], "evidence": [...],
               "notes": "...", "front_matter": "...",
               "backgrounds": [{"type": "Background", "name": "background", "steps": [...], "examples": [...]}],
@@ -29,14 +29,14 @@ nested, has the same shape; nested epics sit under ``epics``, as ``Epic.epics`` 
         }
       ],
       "increments": [
-        {"type": "Increment", "identity": "...", "name": "...", "sequential_order": 1, "outcome": "...",
-         "stories": [{"identity": "..."}], "retires": [{"identity": "..."}], "decision_prompt": "...", "slicing_notes": "..."}
+        {"type": "Increment", "name": "...", "sequential_order": 1, "outcome": "...",
+         "stories": [{"path": "..."}], "retires": [{"path": "..."}], "decision_prompt": "...", "slicing_notes": "..."}
       ]
     }
 
-A step is ``{"type": "Step", "identity": "...", "keyword": "Given", "text": "...", "step_type": "given", "ands": [...]}``.
-An increment names each story it delivers, and each it retires, by the story's identity; a story that carries none yet is named by its name
-(``{"name": "..."}``), the only name a map whose identities were never given has. An epic or a story drawn from the
+A step is ``{"type": "Step", "keyword": "Given", "text": "...", "step_type": "given", "ands": [...]}``.
+An increment names each story it delivers, and each it retires, by the story's path on the map
+(``{"path": "check-out/place-order/submit-order"}``), the kebab case of each name from the top epic down. An epic or a story drawn from the
 knowledge graph keeps the links its node gave it under ``links`` (*NodeLinks*): ``{"entry": {"path": "...", "anchor":
 "...", "line": 3}, "file": {...}, "screens": [{"name": "...", "path": "..."}]}``.
 """
@@ -74,21 +74,20 @@ type JsonDocument = object
 # -- Records of the plain parts every story node holds -------------------------
 
 def _example_records(examples: Examples) -> List[Dict[str, Any]]:
-    """Each example as the model holds it: its identity, its name, and its row of cells."""
+    """Each example as the model holds it: its name and its row of cells."""
     return [
-        {"identity": example.identity, "name": name, "row": {key: "" if value is None else str(value) for key, value in example.cells().items()}}
+        {"name": name, "row": {key: "" if value is None else str(value) for key, value in example.cells().items()}}
         for name, example in examples.items()
     ]
 
 
 def _identified(payload: Dict[str, Any], node: StoryNode) -> Dict[str, Any]:
-    """payload after what every node of the map is written with: its type, its identity, and its description."""
-    return {"type": node.semantic_type(), "identity": node.identity, **payload, "description_text": node.description_text}
+    """payload after what every node of the map is written with: its type, and its description."""
+    return {"type": node.semantic_type(), **payload, "description_text": node.description_text}
 
 
-def _take_identity(node: StoryNode, record: Dict[str, Any]) -> None:
-    """Give node the identity and the description its record names."""
-    node.identity = str(record.get("identity", "") or "")
+def _take_description(node: StoryNode, record: Dict[str, Any]) -> None:
+    """Give node the description its record names."""
     node.description_text = str(record.get("description_text", "") or "")
 
 
@@ -103,7 +102,6 @@ def _take_examples(examples: Examples, record: Dict[str, Any]) -> None:
         label = str(example.get("name") or f"example-{index}")
         cells = dict(example.get("row") or {})
         examples[label] = cells if set(cells) - {"example"} else label
-        examples[label].identity = str(example.get("identity", "") or "")
 
 
 # -- Leaf node types: each reads and writes its own record ----------------------
@@ -133,7 +131,7 @@ class JsonStep(Step):
         step.values = list(record.get("values") or [])
         step.actor = str(record.get("actor", "") or "")
         step.ands = [cls.from_record(extra, index) for index, extra in enumerate(record.get("ands") or [], start=1)]
-        _take_identity(step, record)
+        _take_description(step, record)
         return step
 
     @classmethod
@@ -157,21 +155,19 @@ class JsonBackground(Background):
         background = cls(record.get("name") or "background", order)
         background.steps = JsonStep.all_from(record)
         _take_examples(background.examples, record)
-        _take_identity(background, record)
+        _take_description(background, record)
         return background
 
 
 def _named(story: "Story") -> Dict[str, Any]:
-    """A story as an increment names it: by its identity, else by its name."""
-    return {"identity": story.identity} if story.identity else {"name": story.name}
+    """A story as an increment names it: by its path on the map."""
+    return {"path": story.path_by(None)}
 
 
 def _named_in(stories: List["Story"], items: List[Dict[str, Any]]) -> List["Story"]:
-    """The stories of stories each item names, by identity or by name; an item naming none is left out."""
-    found = [
-        next((story for story in stories if (story.identity == item["identity"] if item.get("identity") else story.name == item.get("name"))), None)
-        for item in items
-    ]
+    """The stories of stories each item names by its path; an item naming none is left out."""
+    by_path = {story.path_by(None): story for story in stories}
+    found = [by_path.get(str(item.get("path", ""))) for item in items]
     return [story for story in found if story is not None]
 
 
@@ -194,8 +190,7 @@ class JsonIncrement(Increment):
 
     @classmethod
     def from_record(cls, record: Dict[str, Any], story_map: "StoryMap") -> "JsonIncrement":
-        """The increment a record lists, delivering story_map's own story for each identity it gives, or each name a
-        story that carries no identity is given by."""
+        """The increment a record lists, delivering story_map's own story at each path it gives."""
         stories = story_map.descendants.stories()
         increment = cls(
             name=record["name"],
@@ -206,7 +201,7 @@ class JsonIncrement(Increment):
         increment.outcome = str(record.get("outcome", "") or "")
         increment.decision_prompt = str(record.get("decision_prompt", "") or "")
         increment.slicing_notes = str(record.get("slicing_notes", "") or "")
-        _take_identity(increment, record)
+        _take_description(increment, record)
         return increment
 
 
@@ -233,7 +228,7 @@ class JsonScenario(Scenario):
         _take_examples(scenario.examples, record)
         for background in record.get("backgrounds") or []:
             scenario.backgrounds.append(JsonBackground.from_record(background, len(scenario.backgrounds) + 1))
-        _take_identity(scenario, record)
+        _take_description(scenario, record)
         return scenario
 
 
@@ -273,7 +268,7 @@ class JsonStory(Story):
             story.backgrounds.append(JsonBackground.from_record(background, len(story.backgrounds) + 1))
         for scenario in record.get("scenarios", []):
             story.scenarios.append(JsonScenario.from_record(scenario))
-        _take_identity(story, record)
+        _take_description(story, record)
         return story
 
 
@@ -302,7 +297,7 @@ class JsonEpic(Epic):
         for story in record.get("stories", []):
             epic.stories.append(JsonStory.from_record(story))
         _take_examples(epic.examples, record)
-        _take_identity(epic, record)
+        _take_description(epic, record)
         return epic
 
 

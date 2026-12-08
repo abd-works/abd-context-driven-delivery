@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import List, Optional
 
 from cdd_guidance.practices.source_code import PYTHON
-from cdd_guidance.practices.source_code.identity_comment import IdentityComment
 from cdd_guidance.practices.stories.model.code_story_map import CodeStoryMap
 from cdd_guidance.practices.stories.model.python.nodes import PythonEpic
 from cdd_guidance.practices.stories.model.python.shared_story_file import SHARED_SUFFIX, SharedStoryFile, is_shared_story_file
@@ -46,7 +45,7 @@ class PythonStoryWriting(StoryWriting):
         lines = [self.language.comment(f"Story: {story.name}"), *story_description(story, "# "), *story_notes_lines(story, "# ")]
         if story.domain_terms:
             lines.append(self.language.comment("Domain terms: " + ", ".join(story.domain_terms)))
-        return lines + background_examples_line(story, "# ") + IdentityComment([f"with story({self._quoted(story.name)}):"]).on(story.identity, self.language)
+        return lines + background_examples_line(story, "# ") + [f"with story({self._quoted(story.name)}):"]
 
     def story_background_lines(self, background: "Background") -> List[str]:
         scope = background.name if re.fullmatch(r"\w+", background.name or "") else "each"

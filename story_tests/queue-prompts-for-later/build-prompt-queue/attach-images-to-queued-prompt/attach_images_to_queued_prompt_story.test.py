@@ -24,8 +24,8 @@ from story_test import and_, given, scenario, story, then, when
 
 # Story: Attach Images To Queued Prompt
 # Actor: Person
-with story("Attach Images To Queued Prompt"):  # id:st-hz1zv1
-    with scenario("Keep a queued draft's image beside its prompt"):  # id:sc-adopqq
+with story("Attach Images To Queued Prompt"):
+    with scenario("Keep a queued draft's image beside its prompt"):
         with given("the chat's prompt queue holds WRITE_THE_SCENARIOS, queued with SCREENSHOT_PNG pasted in its draft"):
             self.queue = seed_queue(WRITE_THE_SCENARIOS)
         with when("the queue attaches SCREENSHOT_PNG to WRITE_THE_SCENARIOS"):
@@ -37,7 +37,7 @@ with story("Attach Images To Queued Prompt"):  # id:st-hz1zv1
             attached = Path(self.answered.prompts[0].attachments[0])
             expect(attached.read_bytes()).to(equal(SCREENSHOT_PNG))
             expect(attached.name).to(contain(id_of(self.answered, WRITE_THE_SCENARIOS)))
-    with scenario("Delete a prompt's files when it leaves the queue"):  # id:sc-ow8bgw
+    with scenario("Delete a prompt's files when it leaves the queue"):
         with given("the chat's prompt queue holds WRITE_THE_SCENARIOS, with SCREENSHOT_PNG attached"):
             self.queue = seed_queue(WRITE_THE_SCENARIOS)
             self.queue.attach(id_of(self.queue, WRITE_THE_SCENARIOS), SCREENSHOT_NAME, "image/png", base64.b64encode(SCREENSHOT_PNG).decode())
@@ -50,7 +50,7 @@ with story("Attach Images To Queued Prompt"):  # id:st-hz1zv1
         with and_("the queue archive's copy of WRITE_THE_SCENARIOS names that file as deleted, no longer as attached"):
             archived = json.loads(next((self.attached.parent.parent / "queue-archive").glob("*.json")).read_text(encoding="utf-8"))["prompts"][0]
             expect((archived.get("attachments"), archived.get("deleted_attachments"))).to(equal((None, [str(self.attached)])))
-    with scenario("Refuse an image for a prompt the queue does not hold"):  # id:sc-t1swiz
+    with scenario("Refuse an image for a prompt the queue does not hold"):
         with given("the chat's prompt queue holds WRITE_THE_SCENARIOS"):
             self.queue = seed_queue(WRITE_THE_SCENARIOS)
         with when("the queue attaches SCREENSHOT_PNG to MISSING_PROMPT"):

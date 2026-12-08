@@ -31,11 +31,11 @@ from harness.design_canvas.versions import UnshownStepValues
 from harness.graph.graph import Graph
 from harness.annotations.name import Name
 
-STORY_MAP = """# (E) Place Order <!-- id:ep-plcord -->
-## (S) Customer --> [Order Plan](../story_tests/place-order/order-plan/order_plan_story.test.md#story-order-plan) <!-- id:st-ordpln -->
+STORY_MAP = """# (E) Place Order
+## (S) Customer --> [Order Plan](../story_tests/place-order/order-plan/order_plan_story.test.md#story-order-plan)
 """
 
-SCENARIOS = """# Story: Order Plan <!-- id:st-ordpln -->
+SCENARIOS = """# Story: Order Plan
 
 #### Scenario: Customer orders the Ace plan
 
@@ -44,8 +44,8 @@ SCENARIOS = """# Story: Order Plan <!-- id:st-ordpln -->
 *Then* the order holds the "Ace" plan
 """
 
-RETURN_EPIC = """# (E) Return Order <!-- id:ep-rtnord -->
-## (S) Customer --> [Return Item](../story_tests/return-order/return-item/return_item_story.test.md#story-return-item) <!-- id:st-rtnitm -->
+RETURN_EPIC = """# (E) Return Order
+## (S) Customer --> [Return Item](../story_tests/return-order/return-item/return_item_story.test.md#story-return-item)
 """
 
 THIN_SLICE = """# Thin slicing
@@ -59,7 +59,7 @@ THIN_SLICE = """# Thin slicing
 - *Return Item*
 """
 
-RETURN_SCENARIOS = """# Story: Return Item <!-- id:st-rtnitm -->
+RETURN_SCENARIOS = """# Story: Return Item
 
 #### Scenario: Customer returns the Ace plan
 
@@ -475,9 +475,9 @@ with description("a project's story canvas rendered in one call") as self:
                 raise_error(ProjectRootNotAbsolute, contain("work")))
 
 
-PLACED_SCENARIOS = """# Story: Order Plan <!-- id:st-ordpln -->
+PLACED_SCENARIOS = """# Story: Order Plan
 
-#### Scenario: Customer orders two plans <!-- id:sc-twopln -->
+#### Scenario: Customer orders two plans
 
 *Given* the **Customer** has an empty cart
 *When* the **Customer** orders the "Ace" plan
@@ -485,7 +485,7 @@ PLACED_SCENARIOS = """# Story: Order Plan <!-- id:st-ordpln -->
 *When* the **Customer** orders the "Atlas" plan
 *Then* the order holds the "Ace" and "Atlas" plans
 
-#### Scenario: Customer orders a plan <!-- id:sc-aplan1 -->
+#### Scenario: Customer orders a plan
 
 *Given* the **Customer** has an empty cart
 *When* the **Customer** orders {example}
@@ -498,7 +498,7 @@ PLACED_SCENARIOS = """# Story: Order Plan <!-- id:st-ordpln -->
 | the Ace plan | the Ace plan |
 | a plan no longer sold | the refusal |
 
-#### Scenario: Customer browses the plans <!-- id:sc-browse -->
+#### Scenario: Customer browses the plans
 
 *Given* the **Customer** has an empty cart
 *When* the **Customer** opens the plans
@@ -664,7 +664,7 @@ with description("a project's story canvas whose ux.json links steps reworded, o
 # path, the scenario's kebab name and the step's place, so the link to it is written by that path.
 _CODE_ONLY_STORY_TEST = '''from story_test import given, scenario, story, when
 
-with story("Order Plan"):  # id:st-ordpln
+with story("Order Plan"):
     with scenario("Customer orders by voice"):
         with given("an empty cart"):
             cart = Cart()

@@ -63,7 +63,7 @@ def story_id(world, name: str) -> str:
 # --- Show Only Violating Nodes In Files App -----------------------------------------------------------------------
 
 
-@shared_stories.scenario("Show Only Violating Nodes In Files App", "The Violations switch keeps only nodes that break a rule")  # id:st-34pt6z id:sc-8maqav
+@shared_stories.scenario("Show Only Violating Nodes In Files App", "The Violations switch keeps only nodes that break a rule")
 def _(s):
     @s.given("the Files app shows checkout-flow's graph with Stories and Clean Engineering on")
     def _(world):
@@ -86,7 +86,7 @@ def _(s):
         expect((bool(statuses), statuses - {"violating", "candidate"})).to(equal((True, set())))
 
 
-@shared_stories.scenario("Show Only Violating Nodes In Files App", "Choosing a rule keeps only the nodes that break it")  # id:st-34pt6z id:sc-6lcrpx
+@shared_stories.scenario("Show Only Violating Nodes In Files App", "Choosing a rule keeps only the nodes that break it")
 def _(s):
     @s.given("the Files app shows checkout-flow's violating nodes")
     def _(world):
@@ -105,7 +105,7 @@ def _(s):
 # --- Fix Graph Violations From Files App ---------------------------------------------------------------------------
 
 
-@shared_stories.scenario("Fix Graph Violations From Files App", "Fixing one violation sends it alone to the chat")  # id:st-oa4l20 id:sc-wiintj
+@shared_stories.scenario("Fix Graph Violations From Files App", "Fixing one violation sends it alone to the chat")
 def _(s):
     @s.given("the Files app shows checkout-flow's violating nodes, opened from the chat")
     def _(world):
@@ -126,7 +126,7 @@ def _(s):
         expect("Handle Ticket Deletion" in world.fix).to(equal(False))
 
 
-@shared_stories.scenario("Fix Graph Violations From Files App", "Fixing a rule sends every violation of it")  # id:st-oa4l20 id:sc-ppyths
+@shared_stories.scenario("Fix Graph Violations From Files App", "Fixing a rule sends every violation of it")
 def _(s):
     @s.given("story-name-captures-system-mechanic holds Process Ticket Archive name and Handle Ticket Deletion name")
     def _(world):
@@ -141,7 +141,7 @@ def _(s):
         expect((world.fix.startswith("Fix these 2 violations"), PROCESS_TICKET_ARCHIVE_LINES in world.fix, HANDLE_TICKET_DELETION_LINES in world.fix)).to(equal((True, True, True)))
 
 
-@shared_stories.scenario("Fix Graph Violations From Files App", "Fixing all sends every violation the graph view shows")  # id:st-oa4l20 id:sc-s0gfcm
+@shared_stories.scenario("Fix Graph Violations From Files App", "Fixing all sends every violation the graph view shows")
 def _(s):
     @s.given("the graph view shows only the Stories practice's 2 violations")
     def _(world):
@@ -160,7 +160,7 @@ def _(s):
         expect("(Parameter)" in world.fix).to(equal(False))
 
 
-@shared_stories.scenario("Fix Graph Violations From Files App", "Fixing a rule in the file view comments on each place it breaks")  # id:st-oa4l20 id:sc-62ijqe
+@shared_stories.scenario("Fix Graph Violations From Files App", "Fixing a rule in the file view comments on each place it breaks")
 def _(s):
     @s.given("the Files app shows checkout-flow's story map with its rules, opened from checkout-chat, which has checked in")
     def _(world):
@@ -180,7 +180,7 @@ def _(s):
         expect([comment["state"] for comment in world.data_of(session_of(world).file_comments.on(path=STORY_MAP))]).to(equal(["sent", "sent"]))
 
 
-@shared_stories.scenario("Fix Graph Violations From Files App", "Fixing one place in the file view sends it alone")  # id:st-oa4l20 id:sc-4sflai
+@shared_stories.scenario("Fix Graph Violations From Files App", "Fixing one place in the file view sends it alone")
 def _(s):
     @s.given("the Files app shows checkout-flow's story map with its rules, opened from checkout-chat, which has checked in")
     def _(world):
@@ -201,7 +201,7 @@ def _(s):
         expect((len(fills), fills[0].count(f"Rule: {STORY_NAME_CAPTURES_SYSTEM_MECHANIC}"), HANDLE_TICKET_DELETION_LINES in fills[0])).to(equal((1, 1, True)))
 
 
-@shared_stories.scenario("Fix Graph Violations From Files App", "Fixing all in the file view sends every broken place")  # id:st-oa4l20 id:sc-6f0far
+@shared_stories.scenario("Fix Graph Violations From Files App", "Fixing all in the file view sends every broken place")
 def _(s):
     @s.given("the Files app shows checkout-flow's story map with its rules, opened from checkout-chat, which has checked in")
     def _(world):
@@ -218,7 +218,7 @@ def _(s):
         expect((len(fills), [f"Rule: {found['violation']['rule']}" in fills[0] for found in world.broken].count(False), len(world.broken) > 2)).to(equal((1, 0, True)))
 
 
-@shared_stories.scenario("Fix Graph Violations From Files App", "A fixed violation leaves the graph view once its file is read again")  # id:st-oa4l20 id:sc-0dsg0t
+@shared_stories.scenario("Fix Graph Violations From Files App", "A fixed violation leaves the graph view once its file is read again")
 def _(s):
     @s.given("the chat has worked on the fix for Process Ticket Archive name")
     def _(world):

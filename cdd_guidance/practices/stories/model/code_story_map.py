@@ -31,7 +31,6 @@ from typing import TYPE_CHECKING, Callable, Dict, List, Optional, Tuple, Union
 from harness.annotations.name import Name
 from cdd_guidance.practices.source_code import BracketStructure
 from cdd_guidance.practices.source_code import CodeBody, CodeLanguage, WrittenBlock
-from cdd_guidance.practices.source_code.identity_comment import IdentityComment
 from cdd_guidance.practices.stories.model.story_map import (
     Background,
     Epic,
@@ -265,7 +264,6 @@ class CodeScenario(Scenario, CodeStoryNode):  # id:cl-buygll
         written.inside = block.inside_lines
         written.key = self.code_key
         self.written = written
-        self.identity = IdentityComment(written.heading).identity or self.identity
 
 
 class CodeStory(Story, CodeStoryNode):  # id:cl-kmahgx
@@ -324,8 +322,7 @@ class CodeStory(Story, CodeStoryNode):  # id:cl-kmahgx
 
     def read_code(self, block: StoryBlock, lead: List[str], scenarios: List[StoryBlock]) -> None:
         """This story's code from the block it was written as: each background's step bodies, the code that is no
-        background or scenario (`setup`), the block's own lines (`written`), each scenario's code from its block, and
-        the identity the story call's comment names."""
+        background or scenario (`setup`), the block's own lines (`written`), each scenario's code from its block."""
         backgrounds = block.backgrounds(scenarios)
         for background, item in zip(self.backgrounds, backgrounds):
             read_step_code(background, item.steps(scenarios))
@@ -336,7 +333,6 @@ class CodeStory(Story, CodeStoryNode):  # id:cl-kmahgx
             scenario.read_code(item, scenario_lead)
         written.key = self.code_key
         self.written = written
-        self.identity = IdentityComment(written.heading).identity or self.identity
 
     def _add_scenario(self, name: str, body: str, example_names: List[str]) -> None:
         scenario = self.scenario_class(name=name, sequential_order=len(self.scenarios) + 1)

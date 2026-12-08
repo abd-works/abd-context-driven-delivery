@@ -115,9 +115,6 @@ class DiagramStoryCell:
         self.cell_id = ""
         # The actor a story cell names on itself, for a format that writes it on the card rather than in a cell above.
         self.actor = ""
-        # The identity of the node the cell draws, as the format carries it on the cell; empty for a cell that carries
-        # none.
-        self.identity = ""
         self.x = self.y = self.width = self.height = 0.0
         self.node: Optional[Epic] = None
 
@@ -252,14 +249,12 @@ class DiagramStoryMap(StoryMap):  # id:cl-ri1kuh
         owners: List[DiagramStoryCell] = []
         for cell in sorted((c for c in cells if c.role == "epic"), key=lambda c: c.x):
             cell.node = self.epic_class(cell.text.strip(), len(self.epics) + 1)
-            cell.node.identity = cell.identity
             self.epics.append(cell.node)
             owners.append(cell)
         for cell in sorted((c for c in cells if c.role == "subepic"), key=lambda c: (c.depth, c.x)):
             owner = cell.beneath([o for o in owners if o.depth < cell.depth])
             if owner is not None:
                 cell.node = self.epic_class(cell.text, len(owner.node.epics) + 1)
-                cell.node.identity = cell.identity
                 owner.node.epics.append(cell.node)
                 owners.append(cell)
         self._place_stories(cells, owners)
@@ -273,7 +268,6 @@ class DiagramStoryMap(StoryMap):  # id:cl-ri1kuh
             if owner is None:
                 continue
             story = self.story_class(cell.text, len(owner.node.stories) + 1, cell.story_type)
-            story.identity = cell.identity
             actor = actors[id(cell)].text.strip() if id(cell) in actors else cell.actor
             if actor:
                 story.actors = [actor]

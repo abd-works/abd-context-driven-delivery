@@ -10,8 +10,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 
 # Story: Write Ticket Handoff
 # Actor: Person
-with story("Write Ticket Handoff"):  # id:st-egqdrw
-    with scenario("Ask the chat to write a handoff"):  # id:sc-glb7kf
+with story("Write Ticket Handoff"):
+    with scenario("Ask the chat to write a handoff"):
         # Evidence: observed: ticket-client.spec 'Write Ticket Handoff' — 'should fill the prompt with the handoff command'.
         with given("checkout-flow is the active [ticket](../../../../.context/kanban-model.md#ticket--card) and a chat is connected"):
             pass
@@ -24,7 +24,7 @@ with story("Write Ticket Handoff"):  # id:st-egqdrw
             pass
         with and_("a toast says Queued for the prompt, for you to review"):
             pass
-    with scenario("Hold the handoff until the chat's turn ends"):  # id:sc-k1yfzt
+    with scenario("Hold the handoff until the chat's turn ends"):
         # Evidence: observed: chat-client.spec 'should say a fill waits for the turn to end while the chat is busy'; story-actions.spec 'should hold a fill at the server until the turn ends'; Chat.check_in keeps a fill waiting while busy.
         with given("the connected chat is running a turn"):
             pass
@@ -36,7 +36,7 @@ with story("Write Ticket Handoff"):  # id:st-egqdrw
             pass
         with and_("the prompt receives the text once the turn has ended"):
             pass
-    with scenario("Keep Handoff off with no chat"):  # id:sc-nd6j8p
+    with scenario("Keep Handoff off with no chat"):
         # Evidence: observed: tests/board-surface.spec.ts 'with no chat connected' — 'should say to load the mod and turn off what sends to a chat'.
         with given("checkout-flow is the active [ticket](../../../../.context/kanban-model.md#ticket--card)"):
             pass

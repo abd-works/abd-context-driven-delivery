@@ -90,12 +90,12 @@ _EXAMPLE_PATHS = {"one copy": "sell-books/browse-book-list/order-a-number-of-cop
                   "three copies": "sell-books/browse-book-list/order-a-number-of-copies/three-copies"}
 # A story map and its scenarios file, each part marked with its identity, as give_identities writes them.
 _MARKED_FILES = {
-    "story-map.md": "# (E) Sell Books <!-- id:ep-mrk001 -->\n## (S) Customer --> [Browse Book List](story_tests/sell-books/browse_book_list_story.test.md) <!-- id:st-mrk001 -->\n",
+    "story-map.md": "# (E) Sell Books\n## (S) Customer --> [Browse Book List](story_tests/sell-books/browse_book_list_story.test.md)\n",
     "story_tests/sell-books/browse_book_list_story.test.md": (
-        "# Story: Browse Book List <!-- id:st-mrk001 -->\n\n#### Scenario: List every book <!-- id:sc-mrk001 -->\n\n"
+        "# Story: Browse Book List\n\n#### Scenario: List every book\n\n"
         "*Given* the shelf holds two books <!-- id:gi-mrk001 -->\n*When* the Customer opens the book list <!-- id:wh-mrk001 -->\n\n"
-        "#### Scenario Outline: Order a number of copies <!-- id:sc-mrk002 -->\n\n*When* the Customer orders <copies> copies <!-- id:wh-mrk002 -->\n\n"
-        "#### Examples\n\n| example | copies |\n| --- | --- |\n| one copy | 1 | <!-- id:ex-mrk001 -->\n| three copies | 3 | <!-- id:ex-mrk002 -->\n"),
+        "#### Scenario Outline: Order a number of copies\n\n*When* the Customer orders <copies> copies <!-- id:wh-mrk002 -->\n\n"
+        "#### Examples\n\n| example | copies |\n| --- | --- |\n| one copy | 1 |\n| three copies | 3 |\n"),
     "ux/ux.json": '{"name": "Bookshop", "screens": []}',
 }
 

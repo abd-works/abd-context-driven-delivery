@@ -10,8 +10,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 
 # Story: Run Chosen Formats
 # Actor: Person
-with story("Run Chosen Formats"):  # id:st-ggz5fz
-    with scenario("Keep Run off on a render with nothing to render"):  # id:sc-zdew5n
+with story("Run Chosen Formats"):
+    with scenario("Keep Run off on a render with nothing to render"):
         # Evidence: observed: tile-client.spec 'should keep Run off on a render with nothing to render'.
         with given("billing-report's story map has no file"):
             pass
@@ -20,7 +20,7 @@ with story("Run Chosen Formats"):  # id:st-ggz5fz
             pass
         with then("Run is off"):
             pass
-    with scenario("Keep Run off with no chat"):  # id:sc-wbb1on
+    with scenario("Keep Run off with no chat"):
         # Evidence: observed: tile-client.spec 'should keep Run off with no chat connected', 'should keep Run off on a locked ticket'.
         with given("the story_map bar has the markdown chip picked"):
             pass
@@ -32,7 +32,7 @@ with story("Run Chosen Formats"):  # id:st-ggz5fz
             pass
         with then("Run is off"):
             pass
-    with scenario("Keep Run off on a locked ticket"):  # id:sc-mxy51k
+    with scenario("Keep Run off on a locked ticket"):
         # Evidence: observed: tile-client.spec 'should keep Run off with no chat connected', 'should keep Run off on a locked ticket'.
         with given("Active session only is on"):
             pass

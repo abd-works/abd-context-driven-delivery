@@ -49,8 +49,8 @@ _PAST_THE_LIMIT = (
 # Outline: the rules whose measure the practice's own reader takes, so their examples need no outside tool.
 _READ_BY_THE_READER = ("limit-function-lines", "limit-class-methods", "keep-class-methods-sharing-data", "limit-class-coupling", "limit-class-response")
 
-with story("Check Code Metrics Against Clean Engineering Limits"):  # id:st-1p6tki
-    with scenario("Report a node whose measure is past its limit"):  # id:sc-spa4r2
+with story("Check Code Metrics Against Clean Engineering Limits"):
+    with scenario("Report a node whose measure is past its limit"):
         with given("the node of <node> holds <measure> <value>"):
             self.shops = [holding(shop_project(), kind, name, fact, value) for kind, name, fact, value, _rule, _words in _PAST_THE_LIMIT]
         with when("the graph rules run"):
@@ -58,21 +58,21 @@ with story("Check Code Metrics Against Clean Engineering Limits"):  # id:st-1p6t
             self.reported = [shop.hits(BY_SLUG[case[4]]) for shop, case in zip(self.shops, _PAST_THE_LIMIT)]
         with then('<rule> reports it, saying "<words>"'):
             expect([any(case[5] in said for said in reported) for reported, case in zip(self.reported, _PAST_THE_LIMIT)]).to(equal([True] * len(_PAST_THE_LIMIT)))
-    with scenario("Pass a node whose measure is at its limit"):  # id:sc-vu1xi5
+    with scenario("Pass a node whose measure is at its limit"):
         with given("the node of the function total holds paths_through 10"):
             self.shop = holding(shop_project(), "Operation", "total", "paths_through", 10)
         with when("the graph rules run"):
             self.reported = self.shop.hits(BY_SLUG["limit-paths-through-a-function"])
         with then("limit-paths-through-a-function reports nothing"):
             expect(self.reported).to(equal([]))
-    with scenario("Pass a node no read measured"):  # id:sc-tr65gy
+    with scenario("Pass a node no read measured"):
         with given("the node of the function total holds no paths_through"):
             self.shop = shop_project()
         with when("the graph rules run"):
             self.reported = self.shop.hits(BY_SLUG["limit-paths-through-a-function"])
         with then("limit-paths-through-a-function reports nothing"):
             expect(self.reported).to(equal([]))
-    with scenario("Hold a measure to the limit the project sets"):  # id:sc-34gzcl
+    with scenario("Hold a measure to the limit the project sets"):
         with given("the shop project's config sets the limit of paths_through to 20"):
             self.shop = shop_project(config=PATHS_LIMIT_OF_20)
         with and_("the node of the function total holds paths_through 14"):
@@ -81,7 +81,7 @@ with story("Check Code Metrics Against Clean Engineering Limits"):  # id:st-1p6t
             self.reported = self.shop.hits(BY_SLUG["limit-paths-through-a-function"])
         with then("limit-paths-through-a-function reports nothing"):
             expect(self.reported).to(equal([]))
-    with scenario("Hold an operation's parameters to one limit of 3, in a project that measures its code or not"):  # id:sc-htf0u6
+    with scenario("Hold an operation's parameters to one limit of 3, in a project that measures its code or not"):
         with given("`src/parcels/parcel.py` holds the function send, which takes six parameters, in a project whose config has a `code_measures` section and in one whose config has none"):
             self.projects = [shop_project(config=config, files={PARCEL_FILE: SIX_PARAMETERS}) for config in (MEASURES_CHOSEN, NO_MEASURES_CHOSEN)]
         with when("the graph rules run"):
@@ -91,7 +91,7 @@ with story("Check Code Metrics Against Clean Engineering Limits"):  # id:st-1p6t
             expect(self.reported).to(equal([["Operation 'send' takes 6 parameters (maximum 3, excluding self)."]] * 2))
         with and_("the metrics group under send shows its parameters with the limit 3, past the limit"):
             expect(metrics_under(self.projects[0], "Operation", "send")).to(contain("parameters a function takes: 6, limit 3, past the limit"))
-    with scenario("Report a rule's failing example and pass its repaired example"):  # id:sc-sf0eqe
+    with scenario("Report a rule's failing example and pass its repaired example"):
         # The three rules whose measure lizard supplies are run with the real lizard by code_measures_heavy_spec.py.
         with given("the failing example and the repaired example of <rule>"):
             self.pairs = [example_pair(rule, READER_ALONE) for rule in _READ_BY_THE_READER]
@@ -103,7 +103,7 @@ with story("Check Code Metrics Against Clean Engineering Limits"):  # id:st-1p6t
             expect([bool(pair.faulty.hits(pair.rule)) for pair in self.pairs]).to(equal([True] * len(self.pairs)))
         with and_("it reports nothing in the repaired example"):
             expect([pair.repaired.hits(pair.rule) for pair in self.pairs]).to(equal([[]] * len(self.pairs)))
-    with scenario("Report a function past its limit in the validation report"):  # id:sc-1ldz5g
+    with scenario("Report a function past its limit in the validation report"):
         with given("the parcels project's config has a `code_measures` section"):
             pass
         with and_("`src/parcels/parcel.py` holds the function send, which takes six parameters"):

@@ -20,7 +20,6 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 from cdd_guidance.practices.source_code import PYTHON, CodeBody
-from harness.markdown.identity_mark import IDENTITY_SHAPE
 from cdd_guidance.practices.stories.model.story_file import StoryFile
 from cdd_guidance.practices.stories.model.story_map import Example, ExampleValue, Scenario, StepType, Story
 from cdd_guidance.practices.stories.model.story_map_files import source_at
@@ -36,7 +35,6 @@ _PHASES = {"given": StepType.GIVEN, "when": StepType.WHEN, "then": StepType.THEN
 _CONTINUATIONS = {"and_": "And", "but_": "But"}
 _EXAMPLES_MODULE = re.compile(r"examples$")
 # The identities a scenario's decorator carries: the story's then the scenario's, or the scenario's alone.
-_DECORATOR_IDENTITIES = re.compile(rf"#\s*id:({IDENTITY_SHAPE})(?:\s+id:({IDENTITY_SHAPE}))?\s*$")
 
 
 class FixtureExample(Example):
@@ -158,8 +156,6 @@ class SharedStoryFile(StoryFile):
     def _scenario(self, story: Story, name: str, function: ast.FunctionDef) -> Scenario:
         scenario = story.scenario_class(name=name, sequential_order=len(story.scenarios) + 1)
         scenario.source = self._lines_of(function)
-        story_identity, scenario.identity = self._identities_of(function)
-        story.identity = story.identity or story_identity
         for step in self._steps_of(function):
             self._add_step(scenario, step)
         read = _names_read(function)
@@ -188,17 +184,6 @@ class SharedStoryFile(StoryFile):
         is never placed by its words, which its scenario's name can hold too."""
         first = min([function.lineno, *(decorator.lineno for decorator in function.decorator_list)])
         return source_at(self.path, first, function.end_lineno or first)
-
-    def _identities_of(self, function: ast.FunctionDef) -> tuple[str, str]:
-        """The story's and the scenario's identity a scenario's decorator carries as a comment, in the order the
-        decorator names them (``@shared_stories.scenario("Cancel Order", "Cancel a paid order")  # id:st-cnlord id:sc-cnpaid``);
-        a comment of one identity carries the scenario's alone. Empty for each the decorator carries none for."""
-        first = min([function.lineno, *(decorator.lineno for decorator in function.decorator_list)])
-        found = (_DECORATOR_IDENTITIES.search(line.rstrip()) for line in self._lines[first - 1 : function.lineno - 1])
-        match = next((each for each in found if each), None)
-        if match is None:
-            return "", ""
-        return (match.group(1), match.group(2)) if match.group(2) else ("", match.group(1))
 
     def _steps_of(self, function: ast.FunctionDef) -> list[StepCode]:
         """The step functions of a scenario's function, in order."""

@@ -78,7 +78,7 @@ def backlog_titles(world) -> list[str]:
     return [item["title"] for item in column_in(board_of(world), "Backlog")["items"]]
 
 
-@shared_stories.scenario("Add Child Ticket", "Add a child ticket by hand")  # id:st-jcqiem id:sc-d97h2v
+@shared_stories.scenario("Add Child Ticket", "Add a child ticket by hand")
 def _(s):
     @s.given('the ticket checkout-flow is In progress in Discovery')
     def _(world):
@@ -108,7 +108,7 @@ def _(s):
         expect(children_in(card_of(world, CHECKOUT_FLOW.name))).to(equal([ENTER_CARD_DETAILS_CHILD.name]))
 
 
-@shared_stories.scenario("Add Child Ticket", "Drag a ticket onto a parent")  # id:st-jcqiem id:sc-lxo86b
+@shared_stories.scenario("Add Child Ticket", "Drag a ticket onto a parent")
 def _(s):
     @s.given('the ticket pet-visits is In progress in Discovery with no parent')
     def _(world):
@@ -138,7 +138,7 @@ def _(s):
         expect(card_of(world, PET_VISITS.name)).to(be_none)
 
 
-@shared_stories.scenario("Detach Child Ticket", "Pull a child out of its parent")  # id:st-t3gk3f id:sc-62qsan
+@shared_stories.scenario("Detach Child Ticket", "Pull a child out of its parent")
 def _(s):
     @s.given('the ticket checkout-flow holds its child ticket enter-card-details in Discovery')
     def _(world):
@@ -169,7 +169,7 @@ def _(s):
         expect(rows).to(equal([(ENTER_CARD_DETAILS_CHILD.name, True)]))
 
 
-@shared_stories.scenario("Detach Child Ticket", "Move a pulled-out child like any ticket")  # id:st-t3gk3f id:sc-coy925
+@shared_stories.scenario("Detach Child Ticket", "Move a pulled-out child like any ticket")
 def _(s):
     @s.given('the ticket enter-card-details was pulled out of checkout-flow and is Done in Discovery')
     def _(world):
@@ -193,7 +193,7 @@ def _(s):
         expect(card_of(world, ENTER_CARD_DETAILS_CHILD.name)["session"]["parent"]).to(equal(CHECKOUT_FLOW.name))
 
 
-@shared_stories.scenario("Reassign Ticket Parent", "Move a child to another parent")  # id:st-ksg8wj id:sc-83qdmm
+@shared_stories.scenario("Reassign Ticket Parent", "Move a child to another parent")
 def _(s):
     @s.given('the ticket enter-card-details is a child of checkout-flow')
     def _(world):
@@ -228,7 +228,7 @@ def _(s):
         expect(saved_parent(world, ENTER_CARD_DETAILS_CHILD)).to(equal(BILLING_REPORT.name))
 
 
-@shared_stories.scenario("Reassign Ticket Parent", "Take a child off its parent")  # id:st-ksg8wj id:sc-dkah3f
+@shared_stories.scenario("Reassign Ticket Parent", "Take a child off its parent")
 def _(s):
     @s.given('the ticket enter-card-details is a child of checkout-flow')
     def _(world):
@@ -258,7 +258,7 @@ def _(s):
         expect(saved_parent(world, ENTER_CARD_DETAILS_CHILD)).to(equal(""))
 
 
-@shared_stories.scenario("Reassign Ticket Parent", "Start a Backlog item under a ticket")  # id:st-ksg8wj id:sc-m1bl4h
+@shared_stories.scenario("Reassign Ticket Parent", "Start a Backlog item under a ticket")
 def _(s):
     @s.given('the backlog item Gift cards is in the Backlog')
     def _(world):
@@ -289,7 +289,7 @@ def _(s):
         expect([item["title"] for item in column_in(board_of(world), "Backlog")["items"]]).not_to(contain(GIFT_CARDS_IN_BACKLOG.heading))
 
 
-@shared_stories.scenario("Reassign Ticket Parent", "Refuse to make a ticket a child of its own child")  # id:st-ksg8wj id:sc-s45fao
+@shared_stories.scenario("Reassign Ticket Parent", "Refuse to make a ticket a child of its own child")
 def _(s):
     @s.given('the ticket checkout-flow holds its child ticket enter-card-details')
     def _(world):
@@ -317,7 +317,7 @@ def _(s):
         expect(card_of(world, CHECKOUT_FLOW.name)["parent_choices"]).not_to(contain(ENTER_CARD_DETAILS_CHILD.name))
 
 
-@shared_stories.scenario("Place Parent At Leftmost Child Stage", "Show a parent in its earliest child's stage")  # id:st-j97a83 id:sc-je63c2
+@shared_stories.scenario("Place Parent At Leftmost Child Stage", "Show a parent in its earliest child's stage")
 def _(s):
     @s.given('the ticket checkout-flow has the child tickets enter-card-details in Specification and confirm-order in Discovery')
     def _(world):
@@ -338,7 +338,7 @@ def _(s):
         expect(world.parent["column"]["name"]).to(equal("Discovery"))
 
 
-@shared_stories.scenario("Place Parent At Leftmost Child Stage", "Move a parent on when its last child moves on")  # id:st-j97a83 id:sc-y5808y
+@shared_stories.scenario("Place Parent At Leftmost Child Stage", "Move a parent on when its last child moves on")
 def _(s):
     @s.given('the ticket checkout-flow has the child tickets enter-card-details in Specification and confirm-order, pulled out of it, Done in Discovery')
     def _(world):
@@ -363,7 +363,7 @@ def _(s):
         expect(card_of(world, CHECKOUT_FLOW.name)["column"]["name"]).to(equal("Specification"))
 
 
-@shared_stories.scenario("Place Parent At Leftmost Child Stage", "Refuse to move a parent by hand")  # id:st-j97a83 id:sc-zdgjy7
+@shared_stories.scenario("Place Parent At Leftmost Child Stage", "Refuse to move a parent by hand")
 def _(s):
     @s.given('the ticket checkout-flow has the child ticket confirm-order in Discovery')
     def _(world):
@@ -385,7 +385,7 @@ def _(s):
         expect_placed(card_of(world, CHECKOUT_FLOW.name), "Discovery", is_done=False)
 
 
-@shared_stories.scenario("Place Parent At Leftmost Child Stage", "Move a parent to the Backlog with its children")  # id:st-j97a83 id:sc-jg2ib6
+@shared_stories.scenario("Place Parent At Leftmost Child Stage", "Move a parent to the Backlog with its children")
 def _(s):
     @s.given('the ticket checkout-flow has the child ticket confirm-order in Discovery')
     def _(world):
@@ -412,7 +412,7 @@ def _(s):
         expect([held_ticket_in(board, CHECKOUT_FLOW.name), held_ticket_in(board, CONFIRM_ORDER_CHILD.name)]).to(equal([None, None]))
 
 
-@shared_stories.scenario("Place Parent At Leftmost Child Stage", "Start a parent kept in the Backlog with its children")  # id:st-j97a83 id:sc-ft5mab
+@shared_stories.scenario("Place Parent At Leftmost Child Stage", "Start a parent kept in the Backlog with its children")
 def _(s):
     @s.given('the ticket checkout-flow was moved to the Backlog with its child ticket confirm-order')
     def _(world):
@@ -440,7 +440,7 @@ def _(s):
         expect(backlog_titles(world)).to(equal([]))
 
 
-@shared_stories.scenario("Add Child Ticket", "Refuse a child whose title makes the name of a ticket already there")  # id:st-jcqiem id:sc-s62ams
+@shared_stories.scenario("Add Child Ticket", "Refuse a child whose title makes the name of a ticket already there")
 def _(s):
     @s.given("the ticket checkout-flow is on the board")
     def _(world):
@@ -464,7 +464,7 @@ def _(s):
         saved = json.loads((world.project.sessions / CHECKOUT_FLOW.name / "session.json").read_text(encoding="utf-8"))
         expect(saved.get("parent", "")).to(equal(""))
 
-@shared_stories.scenario("Split Ticket Into Child Tickets", "Ask the chat to split a ticket into child tickets")  # id:st-q799sy id:sc-v8svpa
+@shared_stories.scenario("Split Ticket Into Child Tickets", "Ask the chat to split a ticket into child tickets")
 def _(s):
     # The chat connected here, and the prompt the board app fills in it, are the board app's; this scenario starts
     # where the chat opens the child ticket through ticket.create.

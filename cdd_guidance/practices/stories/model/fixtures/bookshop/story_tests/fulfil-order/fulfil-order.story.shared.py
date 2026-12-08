@@ -14,7 +14,7 @@ from story_tests.shared_stories import SharedStories
 shared_stories = SharedStories("Fulfil Order")
 
 
-@shared_stories.scenario("Mark Order Shipped", "Mark a packed order shipped")  # id:st-857x5n id:sc-mubth1
+@shared_stories.scenario("Mark Order Shipped", "Mark a packed order shipped")
 def _(s):
     @s.given("the Bookshop keeps Order paid order, packed")
     def _(world):
@@ -31,7 +31,7 @@ def _(s):
         expect(world.orders.load(PAID_ORDER.number).status).to(equal("shipped"))
 
 
-@shared_stories.scenario("Mark Order Shipped", "Keep an order that is not packed as it is")  # id:st-857x5n id:sc-xpoec5
+@shared_stories.scenario("Mark Order Shipped", "Keep an order that is not packed as it is")
 def _(s):
     @s.given("the Bookshop keeps Order paid order, submitted")
     def _(world):

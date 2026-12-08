@@ -13,8 +13,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 #
 # Acceptance criteria:
 # - Place Ticket In Column: a ticket shows in the stage of its latest move, or before any move in the earliest stage its session shows work in. Observed.
-with story("Place Ticket In Column"):  # id:st-b7m1j0
-    with scenario("Place a ticket in the stage of its latest move"):  # id:sc-q1vlsa
+with story("Place Ticket In Column"):
+    with scenario("Place a ticket in the stage of its latest move"):
         # Evidence: observed: kanban_tools_spec 'should show the ticket in the next stage'; Ticket.column in ticket.py; fixture-repo.ts second-spec.
         with given("the [session log](../../../../.context/kanban-model.md#session) of the [ticket](../../../../.context/kanban-model.md#ticket--card) second-spec ends with move Specification"):
             pass
@@ -24,7 +24,7 @@ with story("Place Ticket In Column"):  # id:st-b7m1j0
             pass
         with then("second-spec shows In progress in the Specification [stage](../../../../.context/kanban-model.md#stage--column)"):
             pass
-    with scenario("Place a ticket with no move in the earliest stage it has work in"):  # id:sc-xy1p5q
+    with scenario("Place a ticket with no move in the earliest stage it has work in"):
         # Evidence: observed: kanban_spec 'with its first logged work on a Specification fidelity' — 'should be in Specification'; 'that has just been started' — 'should be in Discovery, in progress'.
         with given("the [session log](../../../../.context/kanban-model.md#session) of the [ticket](../../../../.context/kanban-model.md#ticket--card) pet-visits has one line, generate /work/ux ux mockup html ux"):
             pass

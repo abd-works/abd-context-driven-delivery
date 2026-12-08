@@ -28,8 +28,8 @@ from story_test import and_, given, scenario, story, then, when
 
 # Story: Record Decided Test Tier
 # Actor: Agent
-with story("Record Decided Test Tier"):  # id:st-etoqtt
-    with scenario("Keep the test tool an agent recorded"):  # id:sc-dcr79w
+with story("Record Decided Test Tier"):
+    with scenario("Keep the test tool an agent recorded"):
         with given("the agent recorded the unit tier of SHOP_ORDERS with PYTEST"):
             self.bookshop = seed_bookshop()
             self.session = session_of(self.bookshop.root)
@@ -40,7 +40,7 @@ with story("Record Decided Test Tier"):  # id:st-etoqtt
         with then("the unit tier of SHOP_ORDERS is still recorded with PYTEST"):
             expect(self.session.test_tiers.of(SHOP_ORDERS)).to(equal({"unit": PYTEST}))
             self.bookshop.close()
-    with scenario("Record a tier the agent decided"):  # id:sc-le8zdq
+    with scenario("Record a tier the agent decided"):
         with given("session.json records the unit tier of SHOP_ORDERS with MAMBA"):
             self.bookshop = seed_bookshop()
             self.session = session_of(self.bookshop.root)
@@ -53,7 +53,7 @@ with story("Record Decided Test Tier"):  # id:st-etoqtt
         with and_("another reader of session.json reads the same tiers"):
             expect(session_of(self.bookshop.root).test_tiers.recorded).to(equal({SHOP_ORDERS: {"unit": MAMBA, "web": PLAYWRIGHT}}))
             self.bookshop.close()
-    with scenario("Refuse a tier that is none of unit, server and web"):  # id:sc-yrpt0p
+    with scenario("Refuse a tier that is none of unit, server and web"):
         with given("the bookshop session with no test tier recorded"):
             self.bookshop = seed_bookshop()
             self.session = session_of(self.bookshop.root)
@@ -64,7 +64,7 @@ with story("Record Decided Test Tier"):  # id:st-etoqtt
         with and_("session.json records no tier"):
             expect(self.session.test_tiers.recorded).to(equal({}))
             self.bookshop.close()
-    with scenario("Refuse a tier recorded with no test tool"):  # id:sc-99eqwb
+    with scenario("Refuse a tier recorded with no test tool"):
         with given("the bookshop session with no test tier recorded"):
             self.bookshop = seed_bookshop()
             self.session = session_of(self.bookshop.root)
@@ -75,7 +75,7 @@ with story("Record Decided Test Tier"):  # id:st-etoqtt
         with and_("session.json records no tier"):
             expect(self.session.test_tiers.recorded).to(equal({}))
             self.bookshop.close()
-    with scenario("Refuse a record that is wrongly shaped"):  # id:sc-aq8e31
+    with scenario("Refuse a record that is wrongly shaped"):
         with given("the bookshop's session.json holds its test tiers as a list of tiers"):
             self.bookshop = seed_bookshop()
             self.session = session_of(self.bookshop.root)

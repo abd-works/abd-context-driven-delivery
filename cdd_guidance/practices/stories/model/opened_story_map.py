@@ -155,6 +155,13 @@ class OpenedStoryMap:
         return Format(self._stories.formats.reading(self._path))
 
     @property
+    def drawings_beside(self) -> list[Path]:
+        """The draw.io drawing beside the file, when one is on disk: the format that keeps where a person placed each
+        cell, by the cell's id, the path of the part it draws."""
+        drawing = self._path.with_suffix(".drawio")
+        return [drawing] if drawing != self._path and drawing.is_file() else []
+
+    @property
     def keeps_increments(self) -> bool:
         """Whether the file keeps increments, in the thin slice beside it, as a markdown story map does."""
         return is_story_map_file(self._path) and self.own_format == Format("markdown")

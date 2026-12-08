@@ -39,7 +39,7 @@ def lines_of(world, name: str) -> list[tuple[str, int, int]]:
 # --- Switch Files App To Graph View -------------------------------------------------------------------------------
 
 
-@shared_stories.scenario("Open Several Files From Graph Nodes", "Selecting a node opens its file")  # id:st-fofrnf id:sc-15dd0v
+@shared_stories.scenario("Open Several Files From Graph Nodes", "Selecting a node opens its file")
 def _(s):
     @s.given("the Files app shows checkout-flow's graph")
     def _(world):
@@ -54,7 +54,7 @@ def _(s):
         expect(world.lines).to(equal([(TICKET_CODE, 2, 3)]))
 
 
-@shared_stories.scenario("Open Several Files From Graph Nodes", "Selecting a folder's node opens every listed file below it")  # id:st-fofrnf id:sc-tompty
+@shared_stories.scenario("Open Several Files From Graph Nodes", "Selecting a folder's node opens every listed file below it")
 def _(s):
     @s.given("the Files app shows checkout-flow's graph")
     def _(world):

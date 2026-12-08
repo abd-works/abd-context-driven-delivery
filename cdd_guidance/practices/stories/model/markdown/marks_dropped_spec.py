@@ -1,5 +1,5 @@
 """A Stories markdown file written before nodes were named by their paths, whose headings, steps and example rows still
-carry an identity mark (`<!-- id:sc-8d1w0q -->`): it is read by its words alone, and written back without the marks,
+carry an identity mark (``): it is read by its words alone, and written back without the marks,
 since the knowledge graph names every node by its path."""
 
 from expects import contain, equal, expect
@@ -8,11 +8,11 @@ from mamba import before, context, description, it
 from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
 
 _MARKED = (
-    "# Sub-epic: Display Board <!-- id:ep-d1spl4 -->\n"
+    "# Sub-epic: Display Board\n"
     "\n"
-    "## Story: Open Board <!-- id:st-0p3nbd -->\n"
+    "## Story: Open Board\n"
     "\n"
-    "### Scenario: Board opens on its columns <!-- id:sc-8d1w0q -->\n"
+    "### Scenario: Board opens on its columns\n"
     "\n"
     "*Given* a board with three columns <!-- id:sp-g1v3n1 -->  \n"
     "*When* the person opens the board  \n"
@@ -31,7 +31,7 @@ _UNMARKED = (
     "*Then* the three columns are drawn  \n"
 )
 
-_MAP = "# (E) Sell Books <!-- id:ep-s3llbk -->\n\n## (S) Customer --> Pay For Order <!-- id:st-p4y0rd -->\n"
+_MAP = "# (E) Sell Books\n\n## (S) Customer --> Pay For Order\n"
 
 
 def _scenarios(story_map):

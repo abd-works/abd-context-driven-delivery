@@ -32,7 +32,7 @@ shared_stories = SharedStories("Review Files In Files App")
 
 CHECKOUT_FLOW = CHECKOUT_FLOW_IN_SRC_CHECKOUT
 # Interaction: the words a person changes a comment to.
-@shared_stories.scenario("Toggle Practice In Files App", "Turn a practice on to show its files")  # id:st-zhhv0i id:sc-slzbdm
+@shared_stories.scenario("Toggle Practice In Files App", "Turn a practice on to show its files")
 def _(s):
     @s.given("the Files app shows the DDD toggle as an outline")
     def _(world):
@@ -49,7 +49,7 @@ def _(s):
         expect([practice["key"] for practice in saved["practices"] if practice["is_selected"]]).to(contain("stories", "ddd"))
 
 
-@shared_stories.scenario("Toggle Practice In Files App", "Turn a practice off to hide its files")  # id:st-zhhv0i id:sc-j2d5kv
+@shared_stories.scenario("Toggle Practice In Files App", "Turn a practice off to hide its files")
 def _(s):
     @s.given("the Files app shows the Stories toggle filled")
     def _(world):
@@ -69,7 +69,7 @@ def _(s):
 # --- Keep Chat Bar Practices In Sync ------------------------------------------------------------------------------
 
 
-@shared_stories.scenario("Keep Chat Bar Practices In Sync", "Show a practice turned on in the Files app on the chat bar")  # id:st-tm21rz id:sc-c1x3dq
+@shared_stories.scenario("Keep Chat Bar Practices In Sync", "Show a practice turned on in the Files app on the chat bar")
 def _(s):
     @s.given("the Files app was opened from checkout-chat, which has checked in")
     def _(world):

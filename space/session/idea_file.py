@@ -42,7 +42,7 @@ class IdeaFile:
     @property
     def story_identities(self) -> list[str]:
         """The identities of the stories its `Story:` headings link, in order: the stories of the story map its work is
-        about. Each heading links its story by the identity mark at its end (``<!-- id:st-4k2p9x -->``), the one the
+        about. Each heading links its story by the identity mark at its end (````), the one the
         story carries in every format the map is written in, so a story renamed since is still the one it links; a
         heading that carries none links no story yet."""
         return [IdentityMark(line).identity for line in self._lines if self._names_a_story(line) and IdentityMark(line).identity]

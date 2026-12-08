@@ -1,5 +1,5 @@
 """IdentityMark. The identity a markdown line carries for the node it writes, as a trailing comment
-(``<!-- id:st-4k2p9x -->``), which a rendered page does not show. Every markdown reader takes a node's words without it,
+(````), which a rendered page does not show. Every markdown reader takes a node's words without it,
 and every writer keeps it, so a node renamed in markdown is still the node another format writes."""
 
 from __future__ import annotations

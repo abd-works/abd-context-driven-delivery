@@ -51,8 +51,8 @@ def _map(*sub_epics: tuple[str, int]) -> str:
 
 
 _TAKE_ORDERS_MAP = (
-    "# (E) Sell Books <!-- id:ep-slbks1 -->\n## (E) Take Orders <!-- id:ep-tkords -->\n"
-    "### (S) Customer --> Place Order <!-- id:st-plcord -->\n### (S) Customer --> Cancel Order <!-- id:st-cnlord -->\n"
+    "# (E) Sell Books\n## (E) Take Orders\n"
+    "### (S) Customer --> Place Order\n### (S) Customer --> Cancel Order\n"
 )
 # The identity each story of the Take Orders map carries, which a scenarios file or story test of the story carries too.
 _TAKE_ORDERS_IDENTITIES = {"Place Order": "st-plcord", "Cancel Order": "st-cnlord"}
@@ -64,7 +64,7 @@ def _scenarios(story: str, *scenarios: str) -> dict[str, str]:
     map gives story when the map holds it."""
     identity = _TAKE_ORDERS_IDENTITIES.get(story)
     heading = f"## Story: {story} <!-- id:{identity} -->" if identity else f"## Story: {story}"
-    return {"story-map.md": _TAKE_ORDERS_MAP, _SCENARIOS_FILE: f"# Sub-epic: Take Orders <!-- id:ep-tkords -->\n\n{heading}\n\n" + "\n".join(scenarios)}
+    return {"story-map.md": _TAKE_ORDERS_MAP, _SCENARIOS_FILE: f"# Sub-epic: Take Orders\n\n{heading}\n\n" + "\n".join(scenarios)}
 
 
 def _scenario(name: str, when: str = "the Customer places an order for one book") -> str:
@@ -88,7 +88,7 @@ def _story_test(given: str, when: str, then: str) -> dict[str, str]:
     """The Take Orders map with a Python story test of Place Order whose steps run the given lines."""
     test = (
         "from story_test import given, scenario, story, then, when\n\n# Epic: Sell Books\n# Sub-epic: Take Orders\n\n"
-        '# Story: Place Order\n# Actor: Customer\nwith story("Place Order"):  # id:st-plcord\n    with scenario("Order one book"):\n'
+        '# Story: Place Order\n# Actor: Customer\nwith story("Place Order"):\n    with scenario("Order one book"):\n'
         f'        with given("a Customer with an empty basket"):\n            {given}\n'
         f'        with when("the Customer places an order for one book"):\n            {when}\n'
         f'        with then("the order holds one line"):\n            {then}\n'

@@ -10,8 +10,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 
 # Story: Close Active Session
 # Actor: Person
-with story("Close Active Session"):  # id:st-c4bybx
-    with scenario("Close the active session from its card"):  # id:sc-1c4et4
+with story("Close Active Session"):
+    with scenario("Close the active session from its card"):
         # Evidence: observed: ticket-client.spec 'Close Active Session' — 'should send the close session command to the chat', 'should leave the ticket in its column'.
         with given("checkout-flow is the active [ticket](../../../../.context/kanban-model.md#ticket--card), In progress in Discovery, with a chat connected"):
             pass
@@ -23,7 +23,7 @@ with story("Close Active Session"):  # id:st-c4bybx
             pass
         with and_("checkout-flow stays In progress in Discovery"):
             pass
-    with scenario("Complete the active ticket with its work committed"):  # id:sc-w68lyr
+    with scenario("Complete the active ticket with its work committed"):
         # Evidence: observed: activation-client.spec 'Close Active Session' — 'should ask what to do with its work', 'should send what to do with its work', 'should select the ticket in Complete'; ticket-client.tsx dropOn opens the Close dialog for the active ticket; kanban_tools_spec 'should leave no ticket active'.
         with given("checkout-flow is open in its own worktree"):
             pass
@@ -45,7 +45,7 @@ with story("Close Active Session"):  # id:st-c4bybx
             pass
         with and_("main is the active ticket"):
             pass
-    with scenario("Commit the closed session's folder and return to main"):  # id:sc-2rte5b
+    with scenario("Commit the closed session's folder and return to main"):
         # Evidence: observed: e2e-report B4 — the close commit was made before the session folder moved to .sessions/_complete/, so the move stayed uncommitted, and the closed ticket's branch stayed checked out.
         with given("checkout-flow is open in its own worktree"):
             pass
@@ -60,7 +60,7 @@ with story("Close Active Session"):  # id:st-c4bybx
             pass
         with and_("the checkout is back on main"):
             pass
-    with scenario("Return to main whatever is chosen"):  # id:sc-zq7p9r
+    with scenario("Return to main whatever is chosen"):
         # Evidence: requested 2026-11-09: closing a session goes to main, the default session in the repository's own folder.
         with given("checkout-flow is open in its own worktree"):
             pass
@@ -72,7 +72,7 @@ with story("Close Active Session"):  # id:st-c4bybx
             pass
         with and_("main is the active ticket"):
             pass
-    with scenario("Close a session whose work is on main"):  # id:sc-720tj2
+    with scenario("Close a session whose work is on main"):
         # Evidence: observed: chat-ui-defects backlog item — closing a session on main should commit and push main, as switching a branch does, and not try to delete a worktree; main has no worktree to delete.
         with given("checkout-flow is the active [ticket](../../../../.context/kanban-model.md#ticket--card), its work on main"):
             pass
@@ -94,7 +94,7 @@ with story("Close Active Session"):  # id:st-c4bybx
             pass
         with and_("checkout-flow shows in Complete"):
             pass
-    with scenario("Write a handoff for the session being closed"):  # id:sc-iiv0gn
+    with scenario("Write a handoff for the session being closed"):
         # Evidence: observed: chat-ui-defects backlog item — the close and switch dialogs need a Create handoff checkbox, on by default; when it is on, closing or switching writes a handoff for the session being left.
         with given("checkout-flow is the active [ticket](../../../../.context/kanban-model.md#ticket--card), its story map held on violations"):
             pass
@@ -108,7 +108,7 @@ with story("Close Active Session"):  # id:st-c4bybx
             pass
         with and_("the handoff names stories-story-map as what comes next"):
             pass
-    with scenario("Complete a ticket that has no branch of its own"):  # id:sc-wqvnm8
+    with scenario("Complete a ticket that has no branch of its own"):
         # Evidence: observed: activation-client.spec 'should choose nothing to leave when the session has no branch'; kanban_tools_spec 'should commit nothing on a ticket that has no branch'.
         with given("checkout-flow is the active [ticket](../../../../.context/kanban-model.md#ticket--card)"):
             pass

@@ -21,8 +21,8 @@ from cdd_guidance.practices.ux.model.shown_places import ShownPlaces  # noqa: E4
 from cdd_guidance.practices.ux.model.graph_reading import UNREACHED_LINKS_FACT  # noqa: E402
 
 _STORY_MAP = (
-    "# (E) Sell Books <!-- id:ep-slbks1 -->\n## (E) Browse Books <!-- id:ep-brwbks -->\n"
-    "### (S) Customer --> Browse Book List <!-- id:st-brwbkl -->\n### (S) Customer --> View Book <!-- id:st-vwbk01 -->\n"
+    "# (E) Sell Books\n## (E) Browse Books\n"
+    "### (S) Customer --> Browse Book List\n### (S) Customer --> View Book\n"
 )
 
 _DOMAIN_MODEL = (
@@ -114,7 +114,7 @@ _STORY_MAP_DRAWING = (
 )
 
 _SCENARIOS = (
-    "# Sub-epic: Browse Books <!-- id:ep-brwbks -->\n\n## Story: Browse Book List <!-- id:st-brwbkl -->\n\n#### Scenario: List every book\n\n"
+    "# Sub-epic: Browse Books\n\n## Story: Browse Book List\n\n#### Scenario: List every book\n\n"
     "*Given* a Customer\n*When* the Customer opens the book list\n*Then* every book is listed\n"
 )
 

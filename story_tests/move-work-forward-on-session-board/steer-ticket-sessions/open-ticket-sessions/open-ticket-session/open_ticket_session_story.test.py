@@ -10,8 +10,8 @@ from story_test import and_, background, but_, given, scenario, story, then, whe
 
 # Story: Open Ticket Session
 # Actor: Person
-with story("Open Ticket Session"):  # id:st-kq6tsc
-    with scenario("Open a new ticket"):  # id:sc-kbl85q
+with story("Open Ticket Session"):
+    with scenario("Open a new ticket"):
         # Evidence: observed: kanban_tools_spec 'that opens a new ticket' — 'should return the new ticket in Discovery', 'should leave the current session as it is'; kanban_spec 'should name Generate on story_map as next'.
         with given("checkout-flow is the active [ticket](../../../../.context/kanban-model.md#ticket--card)"):
             pass
@@ -26,7 +26,7 @@ with story("Open Ticket Session"):  # id:st-kq6tsc
             pass
         with and_("checkout-flow is still the active ticket"):
             pass
-    with scenario("Ask a chat to open a ticket"):  # id:sc-7a3069
+    with scenario("Ask a chat to open a ticket"):
         # Evidence: observed: board-page.ts openNewTicket; tests/board-surface.spec.ts 'with no chat connected' shows + Ticket off.
         with given("a chat is connected to the session board"):
             pass
@@ -35,7 +35,7 @@ with story("Open Ticket Session"):  # id:st-kq6tsc
             pass
         with then("the chat's prompt holds Open a new ticket with ticket.create, titled: for the Person to finish"):
             pass
-    with scenario("Keep + Ticket off with no chat"):  # id:sc-lv6yzj
+    with scenario("Keep + Ticket off with no chat"):
         # Evidence: observed: tests/board-surface.spec.ts 'with no chat connected' shows + Ticket off.
         with given("no chat is connected to the session board"):
             pass
@@ -44,7 +44,7 @@ with story("Open Ticket Session"):  # id:st-kq6tsc
             pass
         with then("+ Ticket is off"):
             pass
-    with scenario("Open a ticket on a folder of the repository"):  # id:sc-8qppy6
+    with scenario("Open a ticket on a folder of the repository"):
         # Evidence: observed: kanban_tools_spec 'that opens a ticket on a folder in the repository' — 'should save that folder as the session's workpath'; 'that opens a ticket with no folder' — 'should leave the session working on the repository'.
         with given("the [repository](../../../../.context/kanban-model.md#repo) has the folder src/billing"):
             pass

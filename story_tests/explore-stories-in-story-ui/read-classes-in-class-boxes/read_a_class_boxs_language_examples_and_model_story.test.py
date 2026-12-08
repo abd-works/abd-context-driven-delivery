@@ -43,8 +43,8 @@ def _explorer(project) -> _Page:
 
 # Story: Read A Class Box's Language, Examples And Model
 # Actor: Person
-with story("Read A Class Box's Language, Examples And Model"):  # id:st-2af32g
-    with scenario("A class box shows the class's language, its examples and its model in that order"):  # id:sc-pmtmla
+with story("Read A Class Box's Language, Examples And Model"):
+    with scenario("A class box shows the class's language, its examples and its model in that order"):
         with given("the bookshop's class model writes Cart's definition above a rule and its members below it"):
             self.project = LinkedTermsProject()
         with and_("a step writes the cart examples beside a linked cart, so they demonstrate Cart"):
@@ -57,7 +57,7 @@ with story("Read A Class Box's Language, Examples And Model"):  # id:st-2af32g
         with and_("Language reads the definition and Model starts at the members below the rule"):
             expect((self.card["language"], self.card["sections"][0]["m"][0]["x"])).to(equal(("A cart holds the lines a Customer picks.", "+ add(line)")))
             self.project.remove()
-    with scenario("A class box's model gathers the members under the concept each serves"):  # id:sc-nxj5hi
+    with scenario("A class box's model gathers the members under the concept each serves"):
         with given("the domain model writes Cart's add and lines under the concept Lines"):
             self.project = LinkedTermsProject()
             self.page = _explorer(self.project)

@@ -39,26 +39,26 @@ SHARED_STORY = """
 import { expect } from 'vitest';
 import { ctx, scenario, shareStory } from '../../test-utils/story-test/story-test';
 
-shareStory('Place Order', () => {  // id:st-plcord
-  scenario('Customer places an order', ({ given, when, then }) => {  // id:sc-plcord
+shareStory('Place Order', () => {
+  scenario('Customer places an order', ({ given, when, then }) => {
     given('the Ace plan is in the catalog', () => { (ctx.planRepository as any).save({ name: 'Ace' }); });
     when('the customer orders the Ace plan', () => { ctx.order = { plan: 'Ace' }; });
     then('the order holds the Ace plan', () => { expect(ctx.order).toEqual({ plan: 'Ace' }); })
       .and('the catalog holds the Ace plan once', () => { expect((ctx.planRepository as any).all()).toEqual([{ name: 'Ace' }]); })
       .and('the order holds the Atlas plan', () => { expect(ctx.order).toEqual({ plan: 'Atlas' }); });
   });
-  scenario('Customer registers credentials', ({ when, then }) => {  // id:sc-regcrd
+  scenario('Customer registers credentials', ({ when, then }) => {
     when('the customer registers valid credentials', () => { ctx.registered = ctx.credentials; },
       () => ({ credentials: { email: 'sam@example.com' } }));
     then('the credentials are registered', () => {});
   });
   ['Ace', 'Atlas'].forEach((plan) => {
-    scenario(`Customer orders ${plan}`, ({ when, then }) => {  // id:sc-ordpln
+    scenario(`Customer orders ${plan}`, ({ when, then }) => {
       when(`the customer orders ${plan}`, () => { ctx.order = { plan }; });
       then('the order holds the plan', () => {});
     });
   });
-  scenario('Customer places an order', ({ given, then }) => {  // id:sc-plcor2
+  scenario('Customer places an order', ({ given, then }) => {
     given('the Atlas plan is in the catalog', () => { (ctx.planRepository as any).save({ name: 'Atlas' }); });
     then('the catalog holds the Atlas plan', () => {});
   });
@@ -69,8 +69,8 @@ shareStory('Place Order', () => {  // id:st-plcord
 SAME_NAMED_STORY = """
 import { scenario, shareStory } from '../../test-utils/story-test/story-test';
 
-shareStory('Place Order', () => {  // id:st-plcor2
-  scenario('Customer cancels an order', ({ given, then }) => {  // id:sc-cancel
+shareStory('Place Order', () => {
+  scenario('Customer cancels an order', ({ given, then }) => {
     given('nothing is ordered', () => {});
     then('nothing is cancelled', () => {});
   });

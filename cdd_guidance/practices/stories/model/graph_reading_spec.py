@@ -11,8 +11,8 @@ from cdd_guidance.practices.stories.rules import BY_SLUG
 from cdd_guidance.practices.stories.stories import Stories
 
 _STORY_MAP = (
-    "# (E) Sell Books <!-- id:ep-slbks1 -->\n## (E) Take Orders <!-- id:ep-tkords -->\n"
-    "### (S) Customer --> Place Order <!-- id:st-plcord -->\n### (S) Customer --> Cancel Order <!-- id:st-cnlord -->\n"
+    "# (E) Sell Books\n## (E) Take Orders\n"
+    "### (S) Customer --> Place Order\n### (S) Customer --> Cancel Order\n"
 )
 
 # The identity each story of the map carries, which its section of a scenarios file carries too.
@@ -30,7 +30,7 @@ _SCENARIOS_FILE = "story_tests/sell-books/take-orders/take_orders_story.test.md"
 def _scenarios_of(first_story: str, second_story: str) -> str:
     """A scenarios file of the Take Orders sub-epic that specifies two stories, one scenario each."""
     return (
-        "# Sub-epic: Take Orders <!-- id:ep-tkords -->\n\n"
+        "# Sub-epic: Take Orders\n\n"
         f"{_story_heading(first_story)}\n\n"
         "#### Scenario: Order one book\n\n"
         "*Given* a Customer with an empty basket\n"

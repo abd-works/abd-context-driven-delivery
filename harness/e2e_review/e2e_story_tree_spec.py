@@ -11,16 +11,16 @@ from cdd_guidance.practices.stories.stories import Stories
 from harness.e2e_review.e2e_story_tree import E2eStoryTree
 from harness.graph.rule_fixture import RuleFixture
 
-_MAP = ("# (E) Sell Books <!-- id:ep-000001 -->\n## (E) Take Orders <!-- id:ep-000002 -->\n"
-        "### (S) Customer --> Gift Order <!-- id:st-000003 -->\n### (S) Customer --> Return Order <!-- id:st-000008 -->\n")
+_MAP = ("# (E) Sell Books\n## (E) Take Orders\n"
+        "### (S) Customer --> Gift Order\n### (S) Customer --> Return Order\n")
 _SCENARIOS_FILE = "story_tests/sell-books/take-orders/take_orders_story.test.md"
-_SCENARIOS = ("# Sub-epic: Take Orders\n\n## Story: Gift Order <!-- id:st-000003 -->\n\n#### Scenario: Gift an order <!-- id:sc-000004 -->\n\n"
+_SCENARIOS = ("# Sub-epic: Take Orders\n\n## Story: Gift Order\n\n#### Scenario: Gift an order\n\n"
               "*Given* a Customer <!-- id:gi-000005 -->\n*When* the Customer gifts it <!-- id:wh-000006 -->\n*Then* it ships <!-- id:th-000007 -->\n")
 _UI_SPEC_FILE = "story_tests/sell-books/take-orders/take-orders.story.ui.spec.ts"
 _UI_SPEC = """import { step, test } from './story-ui'
 
-test.describe('Gift Order', () => {  // id:st-000003
-  test('Gift an order', async ({ page }) => {  // id:sc-000004
+test.describe('Gift Order', () => {
+  test('Gift an order', async ({ page }) => {
     await step(page, 'Given a Customer', () => { seedCustomer() })
     await step(page, 'When the Customer gifts it', async () => { await page.click('x') })
     await step(page, 'Then it ships', async () => { await expect(page).toHaveTitle('y') })

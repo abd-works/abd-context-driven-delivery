@@ -39,7 +39,7 @@ def board_of(world):
     return world.Board.load().show()
 
 
-@shared_stories.scenario("Edit Ticket Text", "Show a ticket's text")  # id:st-zzq7pf id:sc-1yunjw
+@shared_stories.scenario("Edit Ticket Text", "Show a ticket's text")
 def _(s):
     @s.given("the ticket checkout-flow holds Pay for the basket.")
     def _(world):
@@ -61,9 +61,9 @@ def _(s):
 _MAP = """\
 # Story Map
 
-(E) Move Work Forward <!-- id:ep-jggx35 -->
-    (E) Maintain Tickets <!-- id:ep-ys7un0 -->
-        (S) Person --> Edit Ticket Text <!-- id:st-zzq7pf -->
+(E) Move Work Forward
+    (E) Maintain Tickets
+        (S) Person --> Edit Ticket Text
 """
 
 

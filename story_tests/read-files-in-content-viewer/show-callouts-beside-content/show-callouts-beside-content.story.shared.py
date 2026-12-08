@@ -47,7 +47,7 @@ def seed_step_story_graph(world) -> None:
     session_of(world).graph_trees(paths=STEP_LISTED)
 
 
-@shared_stories.scenario("Filter Step Callouts By Node Filter", "A connector left out of the node filter leaves out what a step reaches by it")  # id:st-gkfpsy id:sc-piua0m
+@shared_stories.scenario("Filter Step Callouts By Node Filter", "A connector left out of the node filter leaves out what a step reaches by it")
 def _(s):
     @s.given("the Files app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose When invokes Ticket.delete and whose Then observes CHECKOUT_TICKET")
     def _(world):
@@ -67,7 +67,7 @@ def _(s):
         expect(world.without_invokes).to(equal({STEP_STORY_THEN_LINE: ["CHECKOUT_TICKET"]}))
 
 
-@shared_stories.scenario("Filter Step Callouts By Node Filter", "A node type left out of the node filter leaves out the nodes of that type a step reaches")  # id:st-gkfpsy id:sc-j9dlba
+@shared_stories.scenario("Filter Step Callouts By Node Filter", "A node type left out of the node filter leaves out the nodes of that type a step reaches")
 def _(s):
     @s.given("the Files app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose When invokes Ticket.delete, an operation, and whose Then observes CHECKOUT_TICKET, an example")
     def _(world):
@@ -82,7 +82,7 @@ def _(s):
         expect(world.reached).to(equal({STEP_STORY_WHEN_LINE: ["delete"]}))
 
 
-@shared_stories.scenario("Filter Step Callouts By Node Filter", "A step keeps what it reaches in the files listed with it")  # id:st-gkfpsy id:sc-eg5xwr
+@shared_stories.scenario("Filter Step Callouts By Node Filter", "A step keeps what it reaches in the files listed with it")
 def _(s):
     @s.given("the Files app shows checkout-flow's graph of Delete Ticket's Python shared story test, whose Then observes CHECKOUT_TICKET in ticket_story_examples.py, the examples file Stories declares")
     def _(world):

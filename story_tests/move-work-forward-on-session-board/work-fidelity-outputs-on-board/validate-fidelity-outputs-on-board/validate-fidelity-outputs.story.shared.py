@@ -43,7 +43,7 @@ EARLIER_TACTICS_GRAPH =f"{REPORTS}/ddd-tactics-20200101T000000.json"
 EARLIER_TACTICS_GRAPH_TEXT = "[]"
 # Validate dates each report by the clock, so a report's name is matched, not spelled out.
 TACTICS_REPORT_NAME = re.compile(r"^ddd-tactics-\d{8}T\d{6}\.md$")
-@shared_stories.scenario("Validate Fidelity", "Count Validate done only with no graph-rule violations")  # id:st-uspxr3 id:sc-ujdy7t
+@shared_stories.scenario("Validate Fidelity", "Count Validate done only with no graph-rule violations")
 def _(s):
     @s.given("pet-visits' story map is generated")
     def _(world):
@@ -79,7 +79,7 @@ def _(s):
         expect_held_on_violations(world.data_of(world.Ticket.load(PET_VISITS.name)), STORY_MAP)
 
 
-@shared_stories.scenario("Validate Fidelity", "Allow Validate again on the same output")  # id:st-uspxr3 id:sc-sivgi8
+@shared_stories.scenario("Validate Fidelity", "Allow Validate again on the same output")
 def _(s):
     @s.given("checkout-flow's story map has violations")
     def _(world):
@@ -94,7 +94,7 @@ def _(s):
         expect(progress_in(world.read, STORY_MAP)["allowed_actions"]).to(contain("validate"))
 
 
-@shared_stories.scenario("Save Validation Report", "Save the report and the graph it checked")  # id:st-jdzczx id:sc-sbau7x
+@shared_stories.scenario("Save Validation Report", "Save the report and the graph it checked")
 def _(s):
     @s.given("the session checkout-flow has an entity root with a private-method-naming violation")
     def _(world):
@@ -121,7 +121,7 @@ def _(s):
         expect(str(world.reply)).to(contain(str(world.reports[0])))
 
 
-@shared_stories.scenario("Save Validation Report", "Save one report for each listed guidance")  # id:st-jdzczx id:sc-xr6jdg
+@shared_stories.scenario("Save Validation Report", "Save one report for each listed guidance")
 def _(s):
     @s.given("the session checkout-flow has edited files for ddd-tactics and stories-scenarios")
     def _(world):
@@ -139,7 +139,7 @@ def _(s):
         expect((len(list(reports.glob("stories-scenarios-*.md"))), len(list(reports.glob("ddd-tactics-*.md"))))).to(equal((1, 1)))
 
 
-@shared_stories.scenario("Save Validation Report", "Leave an earlier report's graph as it was")  # id:st-jdzczx id:sc-4cltbl
+@shared_stories.scenario("Save Validation Report", "Leave an earlier report's graph as it was")
 def _(s):
     @s.given("validation-reports holds ddd-tactics-20200101T000000.json")
     def _(world):

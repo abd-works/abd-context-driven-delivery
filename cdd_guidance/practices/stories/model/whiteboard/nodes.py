@@ -49,9 +49,8 @@ class _BoardStoryNode(WhiteboardNode):
         return list(reversed(names))
 
     def element_id(self, role: str, *parts: str) -> ElementId:
-        """This node's element id as role, then parts, then its identity, or the key its path hashes to while it carries
-        none."""
-        return ElementId.of_node(role, self.identity, *self.path_names, length=self.KEY_LENGTH, parts=parts)
+        """This node's element id as role, then parts, then the key its path of names hashes to."""
+        return ElementId.of(role, *self.path_names, length=self.KEY_LENGTH, parts=parts)
 
 
 class WhiteboardStory(LaidOutStory, _BoardStoryNode):
@@ -284,7 +283,6 @@ class _BoardCell(DiagramStoryCell):
         self.role = element.role
         self.depth = int(element.id.parts[0]) if self.role == "subepic" else -1
         self.kind = element.id.parts[0] if self.role == "story" else ""
-        self.identity = element.id.identity
         lines = [line.strip() for line in element.text.strip().splitlines() if line.strip()]
         actor = re.match(r"^\*([^*].*)\*$", lines[0]) if self.role == "story" and len(lines) > 1 else None
         self.actor = actor.group(1).strip() if actor else ""

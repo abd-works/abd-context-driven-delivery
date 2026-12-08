@@ -26,10 +26,10 @@ _WITHIN_LIMIT = "export class {name} {{\n  open(a: string): void {{}}\n}}\n"
 _CARD = "# {name}\n\n- **Purpose:** {name}.\n- **Seam (terms):** `{cls}`\n\n## Constraint\n\nCallers go through `{cls}`.\n"
 _STORY_MAP = (
     "# Story Map — Board\n\n"
-    "# (E) Move Work On Board <!-- id:ep-mvwrkb -->\n\n"
-    "## (E) Display Board <!-- id:ep-dsplbd -->\n\n"
-    "### (S) Person --> Open Board <!-- id:st-opnbrd -->\n\n"
-    "### (S) Board Pane --> Draw Columns <!-- id:st-drwcls -->\n"
+    "# (E) Move Work On Board\n\n"
+    "## (E) Display Board\n\n"
+    "### (S) Person --> Open Board\n\n"
+    "### (S) Board Pane --> Draw Columns\n"
 )
 _OTHER_STORY_MAP = "# (E) Ship Parcels\n\n## (E) Pack Parcels\n\n### (S) Packer --> Pack Parcel\n"
 # One sub-epic's story test, in its sub-epic's folder under story_tests: every Story of the sub-epic in one file.
@@ -39,7 +39,7 @@ _STORY_TEST = (
     "# Epic: Display Board\n"
     "\n"
     "# Story: Open Board\n"
-    'with story("Open Board"):  # id:st-opnbrd\n'
+    'with story("Open Board"):\n'
     '    with scenario("Open the board from a chat"):\n'
     '        with given("the board is running"):\n'
     "            pass\n"
@@ -49,7 +49,7 @@ _STORY_TEST = (
     "            pass\n"
     "\n"
     "# Story: Draw Columns\n"
-    'with story("Draw Columns"):  # id:st-drwcls\n'
+    'with story("Draw Columns"):\n'
     '    with scenario("Draw the five columns"):\n'
     '        with when("the Board Pane reads the board"):\n'
     "            pass\n"

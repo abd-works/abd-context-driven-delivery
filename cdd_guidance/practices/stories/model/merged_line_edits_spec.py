@@ -6,11 +6,11 @@ from mamba import context, description, it
 
 from cdd_guidance.practices.stories.model.merged_line_edits import MergedLineEdits
 
-_EPIC = "# (E) Check Out <!-- id:ep-aaaaaa -->\n"
-_PAY = "## (S) Shopper --> Pay For Order <!-- id:st-bbbbbb -->\n"
-_CANCEL = "## (S) Shopper --> Cancel Order <!-- id:st-cccccc -->\n"
-_SHIP = "## (E) Ship Order <!-- id:ep-dddddd -->\n"
-_PACK = "### (S) Packer --> Pack Order <!-- id:st-eeeeee -->\n"
+_EPIC = "# (E) Check Out\n"
+_PAY = "## (S) Shopper --> Pay For Order\n"
+_CANCEL = "## (S) Shopper --> Cancel Order\n"
+_SHIP = "## (E) Ship Order\n"
+_PACK = "### (S) Packer --> Pack Order\n"
 
 # The format writes the epic's stories before its sub-epic; the person's file holds them after it.
 _BEFORE = _EPIC + "\n" + _PAY + "\n" + _CANCEL + "\n" + _SHIP + "\n" + _PACK
@@ -42,8 +42,8 @@ with description("an edit of a story map merged into a file that does not read b
 
     with context("that adds a story to an increment whose list another edit added a story to since"):
         with it("should keep both stories in the list"):
-            shown = "### Increment 1: Pay <!-- id:in-aaaaaa -->\n\n- *Pay For Order*\n\n### Increment 2: Ship\n"
-            edited = "### Increment 1: Pay <!-- id:in-aaaaaa -->\n\n- *Pay For Order*\n- *Cancel Order*\n\n### Increment 2: Ship\n"
-            saved_since = "### Increment 1: Pay <!-- id:in-aaaaaa -->\n\n- *Refund Order*\n- *Pay For Order*\n\n### Increment 2: Ship\n"
-            both = "### Increment 1: Pay <!-- id:in-aaaaaa -->\n\n- *Refund Order*\n- *Pay For Order*\n- *Cancel Order*\n\n### Increment 2: Ship\n"
+            shown = "### Increment 1: Pay\n\n- *Pay For Order*\n\n### Increment 2: Ship\n"
+            edited = "### Increment 1: Pay\n\n- *Pay For Order*\n- *Cancel Order*\n\n### Increment 2: Ship\n"
+            saved_since = "### Increment 1: Pay\n\n- *Refund Order*\n- *Pay For Order*\n\n### Increment 2: Ship\n"
+            both = "### Increment 1: Pay\n\n- *Refund Order*\n- *Pay For Order*\n- *Cancel Order*\n\n### Increment 2: Ship\n"
             expect(MergedLineEdits(shown, edited).applied_to(saved_since)).to(equal(both))

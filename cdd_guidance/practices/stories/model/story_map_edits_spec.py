@@ -71,7 +71,7 @@ STORY_TEST_FILE = f"story_tests/{CHAT_BAR_FOLDER}/open-story-ui-side-panel-from-
 STORY_TEST = """from story_test import given, scenario, story
 
 # Story: Open Story UI Side Panel From Chat Bar
-with story("Open Story UI Side Panel From Chat Bar"):  # id:st-osuis1
+with story("Open Story UI Side Panel From Chat Bar"):
     with scenario("the editor opens beside the chat"):
         with given("a story map"):
             pass

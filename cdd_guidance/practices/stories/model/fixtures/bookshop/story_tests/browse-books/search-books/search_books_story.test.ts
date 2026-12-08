@@ -10,8 +10,8 @@ import { scenario, story } from "../../story-test";
  * Story: Search Books
  * Actor: Customer
  */
-story("Search Books", () => {  // id:st-oi4ij5
-  scenario("Find a book by a word of its title", ({ given, when, then }) => {  // id:sc-fhdddm
+story("Search Books", () => {
+  scenario("Find a book by a word of its title", ({ given, when, then }) => {
     given("the Bookshop sells [Book](../../../.context/domain-model.md#book-aggregate-root-entity) Tiny Tales", () => {
       // domain state only
     });
@@ -23,7 +23,7 @@ story("Search Books", () => {  // id:st-oi4ij5
     });
   });
 
-  scenario("Find nothing for an unknown word", ({ given, when, then }) => {  // id:sc-6krowm
+  scenario("Find nothing for an unknown word", ({ given, when, then }) => {
     given("the Bookshop sells [Book](../../../.context/domain-model.md#book-aggregate-root-entity) Tiny Tales", () => {
       // domain state only
     });
