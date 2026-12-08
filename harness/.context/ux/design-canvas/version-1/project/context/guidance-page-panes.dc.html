@@ -93,14 +93,19 @@
 <div class="cx-scenario">Turn a pane on from the panel</div>
 <div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
     And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
-    And that session has the board, the Story UI and the Knowledge Graph app on, and the File Explorer off, as its pane layout ‘three panes on’ keeps them
+    And the board pane is on
+    And the Story UI is on
+    And the Knowledge Graph app is on
+    And the File Explorer is off
 When the Person turns the File Explorer pane on in the guidance panel
 Then the File Explorer shows at the end of the row, after the Knowledge Graph app, the four panes each taking an equal share of the row
     And the pane layout keeps the File Explorer on, so it is on when the guidance page opens next time</div>
 <div class="cx-scenario">Turn a pane off from its title</div>
 <div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
     And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
-    And that session has the board, the Story UI and the Knowledge Graph app on, in that order, as its pane layout ‘three panes on’ keeps them
+    And the board pane is on, first
+    And the Story UI is on, second
+    And the Knowledge Graph app is on, third
 When the Person turns the Story UI pane off from its own title
 Then the Story UI leaves the row, and its switch in the guidance panel shows it off
     And the board takes 4/7 of the row and the Knowledge Graph app 3/7, keeping their proportion</div>
@@ -108,21 +113,21 @@ Then the Story UI leaves the row, and its switch in the guidance panel shows it 
 <div class="cx-scenario">Turn on Stories with the Story UI</div>
 <div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
     And that repo&#x27;s session ‘Stories disabled’ is open, with Stories disabled
-    And that session has every pane off, as its pane layout ‘every pane off’ keeps them
+    And every pane is off
 When the Person turns the Story UI pane on in the guidance panel
 Then the Story UI shows, alone in the row
     And the session enables Stories and turns it on, as the Stories button in the guidance panel shows</div>
 <div class="cx-scenario">Turn on Stories with the Story Explorer</div>
 <div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
     And that repo&#x27;s session ‘Stories disabled’ is open, with Stories disabled
-    And that session has every pane off, as its pane layout ‘every pane off’ keeps them
+    And every pane is off
 When the Person turns the Story Explorer pane on in the guidance panel
 Then the Story Explorer shows, alone in the row
     And the session enables Stories and turns it on, as the Stories button in the guidance panel shows</div>
 <div class="cx-scenario">Turn on no practice with a pane that shows every practice</div>
 <div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
     And that repo&#x27;s session ‘Stories disabled’ is open, with Stories disabled
-    And that session has every pane off, as its pane layout ‘every pane off’ keeps them
+    And every pane is off
 When the Person turns the File Explorer pane on in the guidance panel
 Then the File Explorer shows, alone in the row
     But the session keeps Stories disabled, as the Stories button in the guidance panel shows, because the File Explorer shows every practice</div>
@@ -130,7 +135,8 @@ Then the File Explorer shows, alone in the row
 <div class="cx-scenario">Tell every pane when a filter changes</div>
 <div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
     And that repo&#x27;s session ‘filtered to Discovery’ is open, showing only Discovery work, with Stories and Clean Engineering on
-    And that session has the board and the Knowledge Graph app on, as its pane layout ‘board and graph’ keeps them
+    And the board pane is on
+    And the Knowledge Graph app is on
 When the Person turns the Specification stage on in the guidance panel, changing the session&#x27;s filter
 Then the session tells the board and the Knowledge Graph app once each that its filter changed
     And the board and the Knowledge Graph app each show Discovery and Specification work, the two stages now on
@@ -138,15 +144,19 @@ Then the session tells the board and the Knowledge Graph app once each that its 
 <div class="cx-scenario">Tell the following panes when the parent selects</div>
 <div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
     And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
-    And that session has the board and the Knowledge Graph app on, as its pane layout ‘graph leads the board’ keeps them
-    And the Knowledge Graph app is the parent, and the board follows it
+    And the board pane is on
+    And the Knowledge Graph app is on
+    And the Knowledge Graph app is the parent
+    And the board is synchronized with it
 When the Person selects the story Toggle Formats in the Knowledge Graph app, the parent pane
 Then the session&#x27;s selection holds Toggle Formats, and the session tells the board once that its selection changed
     And the board marks the ticket graph-fixes, whose scope holds Toggle Formats</div>
 <div class="cx-scenario">Tell every pane when the graph is edited</div>
 <div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
     And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
-    And that session has the board, the Story UI and the Knowledge Graph app on, the Story UI and the Knowledge Graph app showing the story Toggle Formats, as its pane layout ‘three panes on’ keeps them
+    And the board pane is on
+    And the Story UI is on, showing the story Toggle Formats
+    And the Knowledge Graph app is on, showing the story Toggle Formats
 When the Person renames the story Toggle Formats to Choose Formats To Show in the story map
 Then the session tells the board, the Story UI and the Knowledge Graph app once each that the graph changed
     And the Story UI and the Knowledge Graph app show the story as Choose Formats To Show</div>

@@ -58,9 +58,11 @@
 <div class="cx-scenario">Stop a pane following the parent</div>
 <div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
     And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
-    And that session has the Knowledge Graph app and the Story Explorer on, both showing the story Toggle Stages, as its pane layout ‘graph leads the explorer’ keeps them
-    And the Knowledge Graph app is the parent, and the Story Explorer follows it
-When the Person turns off the sync of the Story Explorer pane
+    And the Knowledge Graph app pane is on, showing the story Toggle Stages
+    And the Story Explorer is on, showing the story Toggle Stages
+    And the Knowledge Graph app is the parent
+    And the Story Explorer is synchronized with it
+When the Person stops syncing the Story Explorer pane with the parent, with the Story Explorer&#x27;s sync button in the sync row of the guidance panel
 Then the sync row of the guidance panel marks the Story Explorer as keeping what it shows, no longer following the Knowledge Graph app
 When the Person selects the story Toggle Formats in the Knowledge Graph app, the parent pane
 Then the session&#x27;s selection holds Toggle Formats, and the Knowledge Graph app shows it
@@ -68,35 +70,61 @@ Then the session&#x27;s selection holds Toggle Formats, and the Knowledge Graph 
 <div class="cx-scenario">Start a pane following the parent</div>
 <div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
     And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
-    And that session has the Knowledge Graph app on, showing the story Toggle Formats, and the Story Explorer on, showing the story Toggle Stages, as its pane layout ‘explorer not following’ keeps them
-    And the Knowledge Graph app is the parent, and the Story Explorer is on its own
-When the Person turns on the sync of the Story Explorer pane
+    And the Knowledge Graph app pane is on, showing the story Toggle Formats
+    And the Story Explorer is on, showing the story Toggle Stages
+    And the Knowledge Graph app is the parent
+    And the Story Explorer is not synchronized
+When the Person syncs the Story Explorer pane with the parent, with the Story Explorer&#x27;s sync button in the sync row of the guidance panel
 Then the sync row of the guidance panel marks the Story Explorer as following the Knowledge Graph app
     And the Story Explorer shows Toggle Formats, the story the parent has selected</div>
 <div class="cx-story cx-on">Select Parent UI To Drive Synchronization</div>
 <div class="cx-scenario">Make a pane the parent</div>
 <div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
     And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
-    And that session has the board, the Story UI and the Knowledge Graph app on, as its pane layout ‘board leads’ keeps them
-    And the board is the parent, and the Story UI and the Knowledge Graph app follow it
-When the Person makes the Knowledge Graph app pane the parent
+    And the board pane is on
+    And the Story UI is on
+    And the Knowledge Graph app is on
+    And the board is the parent
+    And the Story UI is synchronized with it
+    And the Knowledge Graph app is synchronized with it
+When the Person toggles parent on for the Knowledge Graph app pane, with a double click on the Knowledge Graph app&#x27;s button in the sync row of the guidance panel
 Then the sync row of the guidance panel marks the Knowledge Graph app as the parent
     And it marks the board and the Story UI as following the Knowledge Graph app
     But it no longer marks the board as the parent</div>
 <div class="cx-scenario">A following pane shows what the parent selected</div>
 <div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
     And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
-    And that session has ${parent} and ${child} on, both showing the story Toggle Formats
-    And ${parent} is the parent, and ${child} follows it
+    And ${parent} is on, showing the story Toggle Formats
+    And ${child} is on, showing the story Toggle Formats
+    And ${parent} is the parent
+    And ${child} is synchronized with it
 When the Person selects ${selected} in ${parent}, the parent pane
 Then the session&#x27;s selection holds ${selected}
     And ${child}, following ${parent}, shows ${shown}</div>
+<div class="cx-scenario">A synced pane moves the parent and every other synced pane</div>
+<div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
+    And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
+    And the Knowledge Graph app pane is on, showing the story Toggle Formats
+    And the Story Explorer is on, showing the story Toggle Formats
+    And the Story UI is on, showing the story Toggle Formats
+    And the Knowledge Graph app is the parent
+    And the Story Explorer is synchronized with it
+    And the Story UI is synchronized with it
+When the Person selects the story Toggle Stages in the Story Explorer, a pane synchronized with the parent
+Then the session&#x27;s selection holds Toggle Stages
+    And the Knowledge Graph app, the parent, shows Toggle Stages
+    And the Story UI, synchronized with the parent, shows Toggle Stages
+    And the sync row still marks the Knowledge Graph app as the parent</div>
 <div class="cx-story cx-on">Sync All Panes With Parent</div>
 <div class="cx-scenario">Make every pane follow the parent at once</div>
 <div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
     And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
-    And that session has the board, the Story UI and the Knowledge Graph app on, the Knowledge Graph app showing the story Toggle Formats, as its pane layout ‘graph leads alone’ keeps them
-    And the Knowledge Graph app is the parent, and the board and the Story UI are each on their own
+    And the board pane is on
+    And the Story UI is on
+    And the Knowledge Graph app is on, showing the story Toggle Formats
+    And the Knowledge Graph app is the parent
+    And the board is not synchronized
+    And the Story UI is not synchronized
 When the Person makes every pane follow the parent with Sync all in the guidance panel
 Then the sync row of the guidance panel marks the board and the Story UI as following the Knowledge Graph app
     And the Story UI shows Toggle Formats, the story the parent has selected
@@ -104,7 +132,9 @@ Then the sync row of the guidance panel marks the board and the Story UI as foll
 <div class="cx-scenario">Offer no Sync all while no pane is the parent</div>
 <div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
     And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
-    And that session has the board, the Story UI and the Knowledge Graph app on, as its pane layout ‘no parent’ keeps them
+    And the board pane is on
+    And the Story UI is on
+    And the Knowledge Graph app is on
     And no pane is the parent
 When the Person opens the guidance page
 Then the sync row of the guidance panel offers to make the board, the Story UI or the Knowledge Graph app the parent

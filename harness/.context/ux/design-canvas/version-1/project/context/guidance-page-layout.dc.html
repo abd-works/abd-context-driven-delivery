@@ -87,7 +87,12 @@
 <div class="cx-scenario">Open the page with the panel above every pane</div>
 <div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
     And that repo&#x27;s session ‘graph-fixes’ is open, at the Specification stage, with Stories and Clean Engineering enabled and UX, DDD and BDD disabled
-    And that session has the board, the Story UI and the Knowledge Graph app on, and the File Explorer, the Content Viewer and the Story Explorer off, as its pane layout ‘three panes on’ keeps them
+    And the board pane is on
+    And the Story UI is on
+    And the Knowledge Graph app is on
+    And the File Explorer is off
+    And the Content Viewer is off
+    And the Story Explorer is off
 When the Person opens the guidance page
 Then the guidance panel spans the full width of the page, above every pane
     And the panel shows the selected repo abd-cdd, its open session graph-fixes and its stage Specification
@@ -98,7 +103,7 @@ Then the guidance panel spans the full width of the page, above every pane
 <div class="cx-scenario">Keep the panel when every pane is off</div>
 <div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
     And that repo&#x27;s session ‘graph-fixes’ is open, at the Specification stage, with Stories and Clean Engineering enabled and UX, DDD and BDD disabled
-    And that session has every pane turned off, as its pane layout ‘every pane off’ keeps them
+    And every pane is off
 When the Person opens the guidance page
 Then the guidance panel spans the top of the page with the selected repo abd-cdd, its open session graph-fixes, its stage Specification, Stories and Clean Engineering enabled, and UX, DDD and BDD disabled
     And it shows the switches of all six panes off
@@ -107,28 +112,36 @@ Then the guidance panel spans the top of the page with the selected repo abd-cdd
 <div class="cx-scenario">Lay out the panes that are on in their order</div>
 <div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
     And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
-    And that session has the board, the Story UI and the Knowledge Graph app on, in that order, as its pane layout ‘three panes on’ keeps them
+    And the board pane is on, first
+    And the Story UI is on, second
+    And the Knowledge Graph app is on, third
 When the Person opens the guidance page
 Then the board, the Story UI and the Knowledge Graph app show below the guidance panel from left to right
     And the board takes 0.4 of the row, the Story UI 0.3 and the Knowledge Graph app 0.3</div>
 <div class="cx-scenario">Share the row among the panes still on</div>
 <div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
     And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
-    And that session has the board on at 0.4 of the row and the Knowledge Graph app at 0.3, and the Story UI off, as its pane layout ‘Story UI off’ keeps them
+    And the board pane is on, at 0.4 of the row
+    And the Knowledge Graph app is on, at 0.3 of the row
+    And the Story UI is off
 When the Person opens the guidance page
 Then the board takes 4/7 of the row and the Knowledge Graph app 3/7, keeping their proportion of 0.4 to 0.3</div>
 <div class="cx-story cx-on">Resize Pane</div>
 <div class="cx-scenario">Widen one pane against its neighbour</div>
 <div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
     And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
-    And that session has only the board and the Knowledge Graph app on, each taking half the row, as its pane layout ‘board and graph halves’ keeps them
+    And the board pane is on, at half the row
+    And the Knowledge Graph app is on, at half the row
+    And every other pane is off
 When the Person resizes the board pane to 0.6 of the row
 Then the board takes 0.6 of the row, and the Knowledge Graph app, the pane after it, gives up the difference and takes 0.4
     And the pane layout keeps those shares, so the guidance page opens with them next time</div>
 <div class="cx-scenario">Keep every pane at least a tenth wide</div>
 <div class="cx-steps">Given the guidance panel is open on the repo abd-cdd
     And that repo&#x27;s session ‘graph-fixes’ is open, with Stories and Clean Engineering on
-    And that session has only the board and the Knowledge Graph app on, each taking half the row, as its pane layout ‘board and graph halves’ keeps them
+    And the board pane is on, at half the row
+    And the Knowledge Graph app is on, at half the row
+    And every other pane is off
 When the Person resizes the board pane to 0.95 of the row
 Then the board stops at 0.9 of the row, and the Knowledge Graph app keeps 0.1, the narrowest a pane can be</div>
 <div class="cx-story">Reorder Panes</div>
