@@ -377,7 +377,8 @@ class Example(StoryNode):  # id:cl-s6hap2
         Stories schema places an example, so its path is holder's path and its own name. An example two scenarios of
         one file share is one node. A row of an outline's own Examples table is that outline's alone, so two outlines of
         one file that each name a row `example-1` keep a node each, with its own cells."""
-        own_row = self.scope is holder and bool(holder.get_fact("is_outline"))
+        # The node the scope was recorded as, which is the scope itself unless the graph already held a node of its id.
+        own_row = self.scope is not None and recording.node_of(self.scope) is holder and bool(holder.get_fact("is_outline"))
         held_by = f"{holder.name}:" if own_row else ""
         node = self._recorded_node(recording, f"stories:Example:{lines.file}:{held_by}{self.name}", lines)
         recording.graph.edges.link(kind, holder, node)
