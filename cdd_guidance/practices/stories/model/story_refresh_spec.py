@@ -1,6 +1,8 @@
 """A refresh of Stories files nobody changed: the graph holds after it what it held before, whichever of the story map,
 one story test, or the story tests' folder the refresh names."""
 
+from pathlib import Path
+
 from expects import equal, expect
 from mamba import after, before, context, description, it
 
@@ -83,6 +85,31 @@ with description("a graph that holds a story map with its scenarios and story te
 
         with it("should hold the edges it held"):
             expect(self.held_after[1] ^ self.held_before[1]).to(equal(set()))
+
+    # A Story UI edit writes the story map's markdown and draws its drawing again beside it, so its save reads both. The
+    # graph holds no node read from the drawing, which a person keeps beside the markdown it was drawn from, so the
+    # refresh reads only what the map changed, not every story file again.
+    with context("that is refreshed with the story map and the drawing drawn beside it, which nobody changed"):
+        with before.all:
+            from cdd_guidance.practices.stories.model.drawio.nodes import DrawIOStoryMap
+            from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
+
+            context_folder = self.project.root / ".context"
+            drawing = DrawIOStoryMap().render(MarkdownStoryMap().parse((context_folder / "story-map.md").read_text(encoding="utf-8")))
+            (context_folder / "story-map.drawio").write_text(drawing, encoding="utf-8")
+            self.held_before = self.project.held()
+            self.project.graph.refresh([".context/story-map.md", ".context/story-map.drawio"])
+            self.held_after = self.project.held()
+            self.read = sorted(Path(path).name for path in self.project.graph.scope.named or [])
+
+        with after.all:
+            (self.project.root / ".context" / "story-map.drawio").unlink()
+
+        with it("should hold the nodes it held"):
+            expect(self.held_after[0] ^ self.held_before[0]).to(equal(set()))
+
+        with it("should read the story map and its drawing alone"):
+            expect(self.read).to(equal(["story-map.drawio", "story-map.md"]))
 
     with context("with a thin slice beside its story map"):
         with before.all:
