@@ -564,9 +564,12 @@ T.forEach((e, ei) => epicRows(e, 'e' + ei, 0));
 rows.forEach((row) => { if (!row.anchor) row.anchor = ''; if (!row.parts) Object.assign(row, { parts: [{ text: row.label, isText: true, isTerm: false }], hasRealization: false }); if (!row.checks) row.checks = []; });
 const cards = this.classCards();
 const examples = this.classExamples();
-// The examples a class box shows: those of the story, scenario, outline row or step the reader picked that the steps
-// name for the box's class, as the story's tables write them. A step that names none of its own shows its story's.
+const scopedOnly = Boolean(st.scopedOnly);
+// The examples a class box shows. Showing everything, every example of the box's class across all stories; with the
+// filter on, those of the story, scenario, outline row or step the reader picked that the steps name for the box's
+// class, as the story's tables write them. A step that names none of its own shows its story's.
 const examplesOf = (key) => {
+if (!scopedOnly) return { tables: this.exampleTables((examples[key] || []).filter(Boolean)), where: 'in every story', none: 'in any story', used: new Set(), linked: new Set(), usedWhere: '' };
 const scope = st.scope && S[st.scope.g] ? st.scope : { kind: 'story', g: st.g };
 const story = S[scope.g];
 const table = examples[key] || [];
@@ -607,12 +610,11 @@ places = inStory();
 const rows = places.filter((i, k) => places.indexOf(i) === k).map((i) => table[i]).filter(Boolean);
 const used = new Set(groups.concat(rows).reduce((all, one) => all.concat(one.u || []), []));
 const linked = new Set(rows.reduce((all, row) => all.concat(row.h || []), []));
-return { tables: this.exampleTables(rows), where: where, used: used, linked: linked, usedWhere: usedWhere };
+return { tables: this.exampleTables(rows), where: where, none: where, used: used, linked: linked, usedWhere: usedWhere };
 };
 // With the filter on, a class box shows only the members its scope uses, as the graph's edges give them: those the
 // steps in scope invoke or read (a group's u), those the examples in scope read (a row's u), and those typed by a class
 // a heading of the examples in scope links (a row's h). A concept left with no member is left out.
-const scopedOnly = Boolean(st.scopedOnly);
 const inScope = (member, shown) => !scopedOnly || shown.used.has(member.id) || (member.l || []).some((link) => shown.linked.has(link[1]));
 const boxes = ((this.state && this.state.boxes) || []).filter((key) => cards[key]).map((key) => {
 const card = cards[key];
@@ -630,7 +632,7 @@ showDetail: memberOpen && Boolean(member.d), mark: member.d ? (memberOpen ? '▾
 }).filter((section) => !scopedOnly || section.members.length);
 return { key: key, title: card.title, language: this.termParts(card.language, []), hasLanguage: Boolean(card.language), noLanguage: !card.language,
 tables: shown.tables, scope: shown.where, noExamples: !shown.tables.length,
-examplesNote: 'No examples of ' + card.title.split('«')[0].trim() + ' ' + shown.where,
+examplesNote: 'No examples of ' + card.title.split('«')[0].trim() + ' ' + shown.none,
 languageOpen: open('language'), examplesOpen: open('examples'), modelOpen: open('model'),
 style: 'width: ' + this.boxWidth(key) + 'px; flex-basis: ' + this.boxWidth(key) + 'px', startResize: (event) => this.startBoxResize(key, event),
 // A concept starts unfolded and a member's set-in lines start folded, so a box reads as each concept's members.

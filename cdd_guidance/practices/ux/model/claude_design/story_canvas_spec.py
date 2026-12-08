@@ -190,6 +190,10 @@ with description("a Claude Design story map") as self:
             explorer = self.files["project/screens/explorer.dc.html"]
             expect((explorer.count('example="{{example}}"'), explorer.count("example: valuesOf(st.g, played) || {},"))).to(equal((1, 1)))
 
+        with it("lists every example of a class in its box while the filter shows everything, not only the ones in scope"):
+            explorer = self.files["project/screens/explorer.dc.html"]
+            expect(explorer).to(contain("if (!scopedOnly) return { tables: this.exampleTables((examples[key] || []).filter(Boolean)), where: 'in every story'"))
+
         with it("hands each screen the position of the selected step group, so a scenario with several actions shows each outcome"):
             expect(self.files["project/screens/explorer.dc.html"]).to(contain('step-index="{{stepIndex}}"'))
 
