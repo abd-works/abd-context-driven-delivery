@@ -376,8 +376,8 @@ class Example(StoryNode):
         self.value = {} if example_value is None else example_value
         self.scope: Optional["StoryNode"] = None
 
-    def record(self, recording: StoryRecording, holder: "Node", lines: "Source", kind: str = "examples") -> None:
-        """Add this example to the graph under holder, at holder's lines, by a direct edge of kind: under the scenario
+    def record(self, recording: StoryRecording, holder: "Node", lines: "Source") -> None:
+        """Add this example to the graph under holder, at holder's lines, by a direct ``examples`` edge: under the scenario
         or story whose own Examples table holds its row (``examples``), as the Stories schema places an example, so its
         path is holder's path and its own name: a story's examples belong to the story, whether or not a Background
         names them. An example two scenarios of
@@ -387,7 +387,7 @@ class Example(StoryNode):
         own_row = self.scope is not None and recording.node_of(self.scope) is holder and bool(holder.get_fact("is_outline"))
         held_by = f"{holder.name}:" if own_row else ""
         node = self._recorded_node(recording, f"stories:Example:{lines.file}:{held_by}{self.name}", lines)
-        recording.graph.edges.link(kind, holder, node)
+        recording.graph.edges.link("examples", holder, node)
 
     def record_used_by(self, recording: StoryRecording, scenario: "Node", lines: "Source") -> None:
         """Relate scenario to this example, which its story holds and scenario uses (``examples``), without hanging the
@@ -1080,12 +1080,24 @@ class Scenario(CodeHeld):
         test sits in that file, not in the story map its Story came from, and is shared by every Story of that name, so
         the story walking it is handed in rather than read from its parent."""
         file = file_of(self) or file_of(story)
-        scoped = [example for background in story.backgrounds for example in background.examples.values()]
         lines = recording.span_of(self, file)
         recording.place(self, lines)
         self.load_map_facts()
         node = recording.add(self, f"stories:Scenario:{file}:{self.name}", lines)
         node.set_fact("is_outline", bool(self.is_outline))
+        self._take_facts_of_files(recording, node, story)
+        recording.graph.edges.link("scenarios", parent, node)
+        for step in self.steps:
+            step.record(recording, file, node)
+        for example in self.examples.values():
+            example.record(recording, node, lines)
+        for example in self._examples_used(story):
+            example.record_used_by(recording, node, lines)
+
+    def _take_facts_of_files(self, recording: StoryRecording, node: "Node", story: "Story") -> None:
+        """Give node the facts of the file that writes this scenario when it is not story's, and of its story test's
+        code when it has one."""
+        file = file_of(self) or file_of(story)
         if file != file_of(story):
             # Its steps and examples read the facts of the file that writes them, not of the story map its Story is in.
             node.set_facts(recording.source_of(file).facts)
@@ -1094,15 +1106,13 @@ class Scenario(CodeHeld):
             node.set_facts(recording.source_of(self.code_file).facts)
             node.set_fact(CODE_FILE_FACT, self.code_file)
             recording.written_again(node, self.code_written, self.code_file)
-        recording.graph.edges.link("scenarios", parent, node)
-        for step in self.steps:
-            step.record(recording, file, node)
-        own_background = [example for background in self.backgrounds for example in background.examples.values()]
+
+    def _examples_used(self, story: "Story") -> List["Example"]:
+        """The examples this scenario uses and does not hold: those its own Background holds, then those story's
+        Background holds, one of each name."""
         own = self.examples
-        for example in own.values():
-            example.record(recording, node, lines)
-        for example in {example.name: example for example in [*own_background, *scoped] if example.name not in own}.values():
-            example.record_used_by(recording, node, lines)
+        held = [example for background in [*self.backgrounds, *story.backgrounds] for example in background.examples.values()]
+        return list({example.name: example for example in held if example.name not in own}.values())
 
 
 class StoryType(str, Enum):
@@ -1305,12 +1315,14 @@ class Story(CodeHeld):
             node.set_fact(NOT_ON_STORY_MAP, True)
         else:
             recording.graph.edges.link("decomposedInto", parent, node)
-        # A Background with no step is the place a reader keeps for one, not a Background anybody wrote.
-        own = [background for background in self.backgrounds if background.steps]
-        held, held_in = own, file
-        if not own:
-            # The shared Background is read from the scenarios file, which may not be the story map the story is in.
-            held, held_in = self._shared_backgrounds(), file_of(self.scenarios[0]) or file if self.scenarios else file
+        self._record_backgrounds(recording, node)
+        for scenario in self.scenarios:
+            scenario.record(recording, self, node)
+
+    def _record_backgrounds(self, recording: StoryRecording, node: "Node") -> None:
+        """Record under node, this story's, each Background it holds that has steps, and the examples of each
+        Background's own Examples table."""
+        held, held_in = self._backgrounds_recorded()
         for background in held:
             if background.steps:
                 background.record(recording, held_in, node)
@@ -1318,8 +1330,17 @@ class Story(CodeHeld):
             lines = recording.background_span(background, held_in)
             for example in background.examples.values():
                 example.record(recording, node, lines)
-        for scenario in self.scenarios:
-            scenario.record(recording, self, node)
+
+    def _backgrounds_recorded(self) -> tuple[List["Background"], str]:
+        """The Backgrounds recorded under this story, and the file they are read from: its own that have steps, else
+        the Background its scenarios share, read from the scenarios file."""
+        file = file_of(self)
+        # A Background with no step is the place a reader keeps for one, not a Background anybody wrote.
+        own = [background for background in self.backgrounds if background.steps]
+        if own:
+            return own, file
+        # The shared Background is read from the scenarios file, which may not be the story map the story is in.
+        return self._shared_backgrounds(), file_of(self.scenarios[0]) or file if self.scenarios else file
 
     def _shared_backgrounds(self) -> List["Background"]:
         """The Background every one of this story's scenarios holds a copy of: a Background above the scenarios is the
@@ -1339,7 +1360,7 @@ class Story(CodeHeld):
         StoryMapEditRefused (``StoryMap.refuse_story_named``), and so is a name whose story test path would pass
         STORY_PATH_LIMIT characters (``StoryMap.refuse_story_path_too_long``)."""
         self.story_map.refuse_story_named(plain_name(name), self, "rename")
-        self.story_map.refuse_story_path_too_long(plain_name(name), self.parent, self, "rename")
+        self.story_map.refuse_story_path_too_long(plain_name(name), self, "rename")
         return super().rename(name)
 
     @mcp
@@ -1422,7 +1443,7 @@ class Epic(CodeHeld):
         StoryMapEditRefused (``StoryMap.refuse_story_named``), and so is a name whose story test path would pass
         STORY_PATH_LIMIT characters (``StoryMap.refuse_story_path_too_long``)."""
         self.story_map.refuse_story_named(name, self, "new_story")
-        self.story_map.refuse_story_path_too_long(name, self, self, "new_story")
+        self.story_map.refuse_story_path_too_long(name, self, "new_story")
         added = self.story_map.story_class(name, len(self.stories) + 1)
         added.actors = [actor.strip()] if actor.strip() else []
         self.stories.append(added)
@@ -1773,13 +1794,15 @@ class StoryMap(StoryNode, FormatAdapter):
         if any(isinstance(part, Story) and part is not node and part.name == name for part in self.written_parts):
             raise StoryMapEditRefused(node, operation, f"another story on {self.file} is called {name}: the knowledge graph names a story by its file and its name, so two stories of one name would be read as one")
 
-    def refuse_story_path_too_long(self, name: str, parent: StoryNode, node: StoryNode, operation: str) -> None:
-        """Refuse operation on node with StoryMapEditRefused when the scenarios file of a story called name under parent
-        would have a path from the project over STORY_PATH_LIMIT characters: Windows reads no whole path past 260
-        characters unless long paths are turned on, so one story file past it stops every graph build of the checkout
-        that holds it. A path the story already has is never refused, nor is a story of a map opened from no file."""
+    def refuse_story_path_too_long(self, name: str, node: StoryNode, operation: str) -> None:
+        """Refuse operation on node, a story renamed or the epic a story is added under, with StoryMapEditRefused when
+        the scenarios file of a story called name there would have a path from the project over STORY_PATH_LIMIT
+        characters: Windows reads no whole path past 260 characters unless long paths are turned on, so one story file
+        past it stops every graph build of the checkout that holds it. A path the story already has is never refused,
+        nor is a story of a map opened from no file."""
         if not self.file:
             return
+        parent = node.parent if isinstance(node, Story) else node
         file = self.opened.story_file_of(name, parent)
         kept = isinstance(node, Story) and self.opened.story_file_of(node.name, parent) == file
         if len(file) > STORY_PATH_LIMIT and not kept:
