@@ -560,19 +560,33 @@ A story map written as test code: a folder for each epic and sub-epic, and one f
 	// the one load for every language: each story file under the tests root is one sub-epic
 	-> story_file(path, text).stories, .own_code
 	// each file read once: a story made from each story block; a file the language cannot read in blocks (Python that does not parse) is read from its text (`StoryFile.read_text`, the named fallback over *StorySyntax*)
+	-> EpicFolders(self).read(path, text)
 + render(canonical: StoryMap, previous: dict[str, str] | None = None): dict[str, str]
 	Invariant: previous is the path-to-content map already on disk, never one text
 	// each epic, story, scenario, and step without code in this language takes the previous tree's code for the same names
 	-> parse(previous)
-	-> adopt_code
+	-> AdoptedCode(language).adopted(model, kept)
 + save(): dict[str, str]
-+ adopt_code(kept: CodeStoryMap): None
 + project: Path | None
 	// the folder a story file's own reads, such as its examples module, are found in; set by each load
 + story_file(path: str, content: str, project: Path | None = None): StoryFile
 	// always answers, the kind picked once: a block reader (Python, brace), a screen spec, a shared story file, or the text kind for a language that reads no blocks
 + read_from_code: bool
 	// property: some sub-epic or story in this tree was read from a file in this language
+
+## AdoptedCode (code_story_map.py)
+
+The code a render into a language takes from the story tree already on disk: each epic, story, background, scenario and step of the rendered map with no code in that language takes the code the tree holds for the node of the same name, and each step the body of the step with the same text. Split from *CodeStoryMap*, whose rendering only asks it.
+
++ AdoptedCode(language: CodeLanguage | None)
++ adopted(model: CodeStoryMap, kept: CodeStoryMap): None
+
+## EpicFolders (code_story_map.py)
+
+Where each story file a code story map loads puts its stories: on the epic or sub-epic its folders under the tests root name, each made the first time it is named. A story's own file (one story, in a folder named as the file is) has the folders above it as its epic and sub-epics; any other story file, a shared one or a screen spec, is one sub-epic's, named as the epic its header names when it names one. A story a file writes again beside its story test, of the same name, gives that story its scenarios. Split from *CodeStoryMap*, whose load makes one and reads each file through it.
+
++ EpicFolders(story_map: CodeStoryMap)
++ read(path: str, content: str): None
 
 ## StoryWriting
 
