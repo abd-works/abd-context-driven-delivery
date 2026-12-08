@@ -155,17 +155,78 @@ class ServerTier:
 
 
 class CddTools:
-    """The cdd server on the project, called as the MCP host calls it: a tool or prompt by name, JSON in and out."""
+    """The cdd server on the project, called as the MCP host calls it: a tool or prompt by name, JSON in and out.
+
+    It keeps the board it last fetched with board.show and fetches it again only after a tool that can change the
+    board, since each fetch sends and encodes the whole board. One place keeps it for every handle, so a change made
+    through one handle is seen by the next read through any other."""
+
+    # The tools that change nothing the board shows: the reads, and the file comments, which the board does not show.
+    # Every other tool, listed here or not, can change the board.
+    _LEAVE_BOARD_AS_IT_WAS = frozenset(
+        {
+            "board.show",
+            "board.folders",
+            "board.help",
+            "board.overview",
+            "chat.messages",
+            "fidelity-progress.files",
+            "fidelity-progress.help",
+            "file-comments.on",
+            "file-comments.show",
+            "file-comments.about",
+            "practice-session-output.propose_roots",
+            "ticket.show",
+            "ticket.close_choices",
+            "ticket.format_choices",
+            "ticket.overlay_choices",
+            "ticket.fidelity_files",
+            "ticket.root_files",
+            *(
+                f"session.{read}"
+                for read in (
+                    "show",
+                    "file",
+                    "read_file",
+                    "folder_files",
+                    "workpath_files",
+                    "all_files",
+                    "guidance_selection",
+                    "guidance_selection_after",
+                    "read_loop",
+                    "read_handoff_format",
+                    "read_cdr_format",
+                    "list_cdrs",
+                    "graph_trees",
+                    "graph_branch",
+                    "graph_members",
+                    "graph_filter_choices",
+                    "graph_node_ranges",
+                    "graph_fix_prompt",
+                )
+            ),
+        }
+    )
 
     def __init__(self, project: SessionsProject) -> None:
         self._server = ProjectToolsets(project=project.root)
         self._server.start([ToolsetReference.parsed(text) for text in TOOLSETS])
+        self._board: str | None = None
 
     def call(self, tool: str, **arguments: Any) -> Any:
+        if tool not in self._LEAVE_BOARD_AS_IT_WAS:
+            self._board = None
         answered = self._server.invoke(tool, arguments)
         return json.loads(json.dumps(answered, default=data_of))
 
+    def board(self) -> dict:
+        """The board as board.show sends it, kept as JSON text so each read gets its own copy to change freely."""
+        if self._board is None:
+            self._board = json.dumps(self._server.invoke("board.show", {}), default=data_of)
+        return json.loads(self._board)
+
     def prompt(self, name: str, **arguments: Any) -> Any:
+        self._board = None
         return self._server.invoke(name, arguments)
 
 
@@ -183,7 +244,7 @@ class BoardTools:
         return self
 
     def data(self) -> dict:
-        return self._cdd.call("board.show")
+        return self._cdd.board()
 
     def folders(self, path: str = "") -> list[str]:
         return self._cdd.call("board.folders", path=path)
@@ -240,7 +301,7 @@ class TicketHandle:
         self.name = name
 
     def data(self) -> dict:
-        found = held_ticket_in(self._cdd.call("board.show"), self.name)
+        found = held_ticket_in(self._cdd.board(), self.name)
         if found is None:
             raise TicketNotFoundError(self.name)
         return found
@@ -303,60 +364,18 @@ class FidelityProgressHandle:
 
 class SessionHandle:
     """A ticket's session. Each operation is the session tool of its name, called with the session's file; its
-    practices are each practice-session-output's tools, called with the session's file and the practice's name.
-
-    The handle keeps the session's data from the board it last fetched, and fetches the board again only after an
-    operation that changes what the board shows of the session, since each fetch sends and encodes the whole board."""
-
-    # The tools and operations that leave the board's data of the session as it was: the reads, and the file comments,
-    # which the board does not show on the session. Every other operation can change it.
-    _LEAVE_SESSION_AS_IT_WAS = frozenset(
-        {
-            "file-comments",
-            "practice-session-output.propose_roots",
-            *(
-                f"session.{read}"
-                for read in (
-                    "show",
-                    "file",
-                    "read_file",
-                    "folder_files",
-                    "workpath_files",
-                    "all_files",
-                    "guidance_selection",
-                    "guidance_selection_after",
-                    "read_loop",
-                    "read_handoff_format",
-                    "read_cdr_format",
-                    "list_cdrs",
-                    "graph_trees",
-                    "graph_branch",
-                    "graph_members",
-                    "graph_filter_choices",
-                    "graph_node_ranges",
-                    "graph_fix_prompt",
-                )
-            ),
-        }
-    )
+    practices are each practice-session-output's tools, called with the session's file and the practice's name."""
 
     def __init__(self, cdd: CddTools, ticket: TicketHandle) -> None:
         self._cdd = cdd
         self._ticket = ticket
-        self._kept: dict | None = None
 
     def data(self) -> dict:
-        if self._kept is None:
-            self._kept = self._ticket.data()["session"]
-        return self._kept
+        return self._ticket.data()["session"]
 
     def call(self, tool: str, operation: str, **arguments: Any) -> Any:
-        """The tool's operation called with the session's file. After one that can change the session, the next read
-        fetches the board again."""
-        session_file = self.data()["session_file"]
-        if tool not in self._LEAVE_SESSION_AS_IT_WAS and f"{tool}.{operation}" not in self._LEAVE_SESSION_AS_IT_WAS:
-            self._kept = None
-        return self._cdd.call(f"{tool}.{operation}", session=session_file, **arguments)
+        """The tool's operation called with the session's file."""
+        return self._cdd.call(f"{tool}.{operation}", session=self.data()["session_file"], **arguments)
 
     def practice(self, name: str) -> PracticeHandle:
         return PracticeHandle(self, name)
@@ -470,7 +489,7 @@ class BacklogItemHandle:
         return _handle_of(self._cdd, self._cdd.call("backlog-item.move_before", backlog_item=self.title, other=other.title))
 
     def data(self) -> dict:
-        backlog = next(column for column in self._cdd.call("board.show")["columns"] if column["name"] == "Backlog")
+        backlog = next(column for column in self._cdd.board()["columns"] if column["name"] == "Backlog")
         found = next((item for item in backlog["items"] if item["title"] == self.title), None)
         if found is None:
             raise BacklogItemNotFoundError(self.title)
