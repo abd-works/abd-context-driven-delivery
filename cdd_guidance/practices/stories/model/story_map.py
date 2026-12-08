@@ -28,7 +28,7 @@ from harness.mcp.mcp_annotations import mcp
 from cdd_guidance.practices.source_code import CallGraph
 from cdd_guidance.practices.stories.model.story_map_files import story_path_in
 from cdd_guidance.practices.stories.model.term_links import term_targets
-from cdd_guidance.practices.source_code import CodeBody, WrittenBlock
+from cdd_guidance.practices.source_code import CodeBody, CodeReadWith, WrittenBlock
 
 from .name_facts import NameFacts
 from .node_links import NodeLinks
@@ -362,17 +362,15 @@ class StoryNode(ModelNode, ABC):
         return False
 
 
-class CodeHeld(StoryNode):
-    """The code a node of the story map was read with in a language: the block it was written as (``written``), the
-    story file a story was read with (``file_written``, its path and its own code around its stories, which the stories
-    read from one file share), and the code its scenarios or steps share (``setup``). An epic, a story, a background, a
-    scenario, and a step hold it; an example and an increment are written with no code of their own."""
+class CodeHeld(StoryNode, CodeReadWith):
+    """The code a node of the story map was read with in a language: the block it was written as and the code its
+    scenarios or steps share (*CodeReadWith*), and the story file a story was read with (``file_written``, its path
+    and its own code around its stories, which the stories read from one file share). An epic, a story, a background,
+    a scenario, and a step hold it; an example and an increment are written with no code of their own."""
 
     def __init__(self, name: str, sequential_order: int, graph: Optional[Graph] = None):
         super().__init__(name, sequential_order, graph)
-        self.written: Optional[WrittenBlock] = None
         self.file_written: Optional[WrittenBlock] = None
-        self.setup = CodeBody()
 
     def take_code_from(self, source: "CodeHeld") -> None:
         """Keep the code the source was read with, so a copy in another channel can still write it back."""

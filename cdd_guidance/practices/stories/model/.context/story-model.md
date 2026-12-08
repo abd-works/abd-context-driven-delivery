@@ -225,9 +225,9 @@ The end-to-end test runs of the stories, read into the knowledge graph only when
 	// tool: this epic, with everything under it, the last sub-epic of parent; refused when parent is under it
 	-> parent.add_sub_epic(self)
 
-## CodeHeld : StoryNode
+## CodeHeld : StoryNode, CodeReadWith
 
-The code a node was read with in a language: the block it was written as (`written`), the story file a story was read with (`file_written`), and the code its scenarios or steps share (`setup`). Epic, Story, Background, Scenario, and Step extend it; an Example and an Increment are written with no code of their own.
+The code a node was read with in a language: the block it was written as (`written`) and the code its scenarios or steps share (`setup`), both *CodeReadWith*'s (`source_code`), which BDD's *BehaviorNode* shares, and the story file a story was read with (`file_written`). Epic, Story, Background, Scenario, and Step extend it; an Example and an Increment are written with no code of their own.
 
 + written: WrittenBlock | None
 + file_written: WrittenBlock | None

@@ -17,9 +17,9 @@ markdown = BddModel().render(model)
 
 *ModelNode*, *ModelChildren*, *CodeBody*, *CodeLanguage*, *WrittenBlock*, and *CallGraphEntry* are owned by the modules above; this model only uses them.
 
-## BehaviorNode : ModelNode
+## BehaviorNode : CodeReadWith
 
-Every description, context, and observation. It knows its own source lines and the facts BDD graph rules read.
+Every description, context, and observation. It knows its own source lines and the facts BDD graph rules read; the block it was written as (`written`) and its setup are *CodeReadWith*'s, shared with the story map's nodes read from code.
 
 + BehaviorNode(name: str, sequential_order: int = 1, graph: Graph | None = None)
 ------

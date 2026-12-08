@@ -5,6 +5,7 @@ without loading Clean Engineering's class model."""
 
 from cdd_guidance.practices.source_code.bracket_structure import BracketStructure, split_top_level
 from cdd_guidance.practices.source_code.call_graph import CallGraph, CallGraphEntry, parse_arrow_line
+from cdd_guidance.practices.source_code.code_read_with import CodeReadWith
 from cdd_guidance.practices.source_code.code_body import (
     CODE_LANGUAGES,
     JAVASCRIPT,
@@ -32,6 +33,7 @@ __all__ = [
     "CallGraphEntry",
     "ClassReference",
     "CodeBody",
+    "CodeReadWith",
     "CodeLanguage",
     "CodeSpelling",
     "HoldsProjectTestCode",
