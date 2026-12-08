@@ -676,19 +676,24 @@ class OpenedStoryMap:
             taken = self._as_read(self._story_map)
             if taken.slicing is None:
                 return self.save()
-            changes = NodeChanges(self._parts_shown, self._story_map)
-            changes.made_on_increments(self._story_map)
-            path = taken.slicing.path
-            written = FilesWritten()
-            try:
-                written.save(path, Format("markdown"), Rendered(Format("markdown"), self._slice_merged(path, taken.slicing.text(taken.increments))), as_read=True)
-                self._drawn(taken, changes, written)
-                self._session.session_graph.read_again(written.paths)
-                self._refuse_unless_read_back()
-            except StoryMapEditRefused:
-                written.put_back()
-                raise
+            self._write_slice(taken)
             return self._story_map
+
+    def _write_slice(self, taken: StoryMap) -> None:
+        """Write the thin slice of taken, merged into it as it is now, draw the drawings beside the file again, and have
+        the knowledge graph read them; put back what was written when the map read then does not hold the map edited."""
+        changes = NodeChanges(self._parts_shown, self._story_map)
+        changes.made_on_increments(self._story_map)
+        path = taken.slicing.path
+        written = FilesWritten()
+        try:
+            written.save(path, Format("markdown"), Rendered(Format("markdown"), self._slice_merged(path, taken.slicing.text(taken.increments))), as_read=True)
+            self._drawn(taken, changes, written)
+            self._session.session_graph.read_again(written.paths)
+            self._refuse_unless_read_back()
+        except StoryMapEditRefused:
+            written.put_back()
+            raise
 
     def save_delivered(self, story: StoryNode, increment: Increment) -> StoryMap:
         """Save story delivered by increment and by no other increment, made on the map last shown, by writing only the
