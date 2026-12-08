@@ -980,6 +980,18 @@ with description("a story map edited through its tools") as self:
         with it("should show the story's scenarios"):
             expect([scenario["name"] for scenario in self.story["scenarios"]]).to(contain("An edit is saved in the story map file and rendered to the chosen formats"))
 
+        with context("with a story's description edited"):
+            with before.all:
+                self.project, self.written, _, story = _scenario_project()
+                with patch.object(GraphStoryMap, "story_map", autospec=True, side_effect=GraphStoryMap.story_map) as self.made:
+                    self.described = self.project.call("story.edit_description", **_subject(story), description="The Story UI app reaches the story model through the web domain access pattern.")
+
+            with it("should answer the map with the story on it"):
+                expect(self.project.story_at(self.described, "Refactor Story UI App To Web Domain Access")["name"]).to(equal("Refactor Story UI App To Web Domain Access"))
+
+            with it("should make the map from the graph once to edit and once to read the edit back"):
+                expect(self.made.call_count).to(equal(2))
+
         with context("with a step added to a scenario"):
             with before.all:
                 self.project, self.written, _, story = _scenario_project()

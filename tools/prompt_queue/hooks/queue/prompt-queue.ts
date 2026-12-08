@@ -18,6 +18,11 @@ const ASK_FOR_NEXT = 'Take the next prompt on the queue.'
 const PLAN_ON_THE_QUEUE =
   "A plan with parts, such as phases, is one card for each part, in order, never one card listing every part: a part's own items are that card's steps, five at most, and a part with more goes on as a card of its own. " +
   "The chat's task list mirrors only the card being worked: new work that comes up mid-card, such as a debug fix, is a card of its own or an [interruption] step, never a new task list over that card's steps."
+// How a robot and the lead test a change: heavy and e2e specs take minutes and hold every other chat back, so they
+// run once a feature is done, and only on the person's word.
+const TEST_ONLY_WHAT_CHANGED =
+  'After each change, run only the unit specs of what it changed, never a whole tier. ' +
+  'Run heavy and e2e specs once a feature is done, never after every small change, and only after listing the ones it touches and asking the person.'
 const QUEUE_INSTRUCTIONS = [
   "This chat's prompt queue: work the person queued for you, in order.",
   'Finish what you are doing now, then take the first prompt below and do it as if the person had just sent it.',
@@ -30,6 +35,7 @@ const QUEUE_INSTRUCTIONS = [
   'and take its own card off with prompt-queue.remove; gather related [interruption] cards under one goal card the same way, written as a short title of the goal.',
   'Keep the order done, then being worked, then not started.',
   PLAN_ON_THE_QUEUE,
+  TEST_ONLY_WHAT_CHANGED,
   'After you add, assign, move or take off cards, call prompt-queue.show and check what you placed: each card stands once, on the goal or robot you meant,',
   'with no card left over that is only talk or a copy of another; fix what is wrong before you answer the person, so they never have to point it out.',
 ].join(' ')
@@ -965,6 +971,7 @@ function robotsNoteOf(robots: SubAgentTask[], goals: QueuedPrompt[]): string[] {
     "Work that waits on a robot's result goes to that robot, after the card it waits on, and only work that needs the result of that card or changes the same files goes there, so no robot waits on another or hands its result over.",
     "In everything you write about the work, to the person or to a robot, name each card by its card id and robot name, such as Bolt [b], so each piece of work can be found on the queue.",
     CHECK_ROBOT_ALIVE,
+    TEST_ONLY_WHAT_CHANGED,
     "A robot works only the words this chat sends it, and says when it finished: send it new work with SendMessage to its robot name. The robots' queues:",
     ...robots.map((robot, place) => `${agentNameOf(robot, place)}: ${robotPromptsOf(goals, robot, place).map(goal => `[${goal.id}] ${goal.text.slice(0, GOAL_TITLE_COLUMNS)}`).join('; ')}`),
   ]
@@ -1341,6 +1348,7 @@ function handOutOf(handed: { robot: string; card: QueuedPrompt }[], agents: Reco
       'Never tell the person a robot is running until its Agent call returned a launched agent.',
     'Tell each robot too: name card [<card id>] in every report, with your robot name, so each report is matched to its card.',
     'Tell each robot too: fix every failing test you meet, including one that failed before your change, and never report a failure as left because it was already there.',
+    `Tell each robot too: ${TEST_ONLY_WHAT_CHANGED}`,
     'When a robot tells you it finished, mark its card done with prompt-queue.done; its next card follows.',
     CHECK_ROBOT_ALIVE,
     ...handed.map(({ robot, card }) => {

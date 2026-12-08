@@ -201,7 +201,8 @@ class OpenedStoryMap:
             except StoryMapEditRefused:
                 written.put_back()
                 raise
-            return self.shown()
+            # The map read back, which the graph, current since, still holds: it is shown again for nothing.
+            return self._story_map
 
     def _move_folders(self, changes: NodeChanges, written: FilesWritten) -> None:
         """Move the folder of story files of each node the edit renamed to the folder its new path names, deepest

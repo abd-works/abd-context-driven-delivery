@@ -213,6 +213,41 @@ with description("a graph made current before it is read"):
                 with it("should run the rules on what that refresh reads"):
                     expect([run.checks for run in self.build.runs]).to(equal([True]))
 
+    with context("read whole, with a story map added since, which a view of the stories practice read"):
+
+        with before.each:
+            self.graph, self.build = _read_whole(self.folder, _CODE_AND_STORIES)
+            (self.folder / ".context").mkdir()
+            _write(self.folder, ".context/story-map.md", "# Sell Items <!-- id:ep-sell01 -->\n\n## Sell Item <!-- id:st-sell01 -->\n")
+            self.graph.load_json(self.folder, None, ["stories"])
+
+        with it("should keep the story map in its manifest as it is now"):
+            state = self.graph.manifest.file_key.state_of(".context/story-map.md")
+            expect(state.content_hash).to(equal(content_hash(self.folder / ".context" / "story-map.md")))
+
+        with context("that the view makes current again after the graph changed elsewhere"):
+
+            with before.each:
+                self.build.changed()
+                self.build.runs.clear()
+                self.graph.load_json(self.folder, None, ["stories"])
+
+            with it("should run no build, since the story map is read as it is"):
+                expect(self.build.runs).to(equal([]))
+
+        with context("that is removed, and the view makes current again"):
+
+            with before.each:
+                (self.folder / ".context" / "story-map.md").unlink()
+                self.build.runs.clear()
+                self.graph.load_json(self.folder, None, ["stories"])
+
+            with it("should run one refresh naming the story map, so its nodes go"):
+                expect([(run.step, run.named) for run in self.build.runs]).to(equal([(BuildStep.REFRESH, [".context/story-map.md"])]))
+
+            with it("should no longer keep the story map in its manifest"):
+                expect(".context/story-map.md" in self.graph.manifest.file_key.paths).to(equal(False))
+
     with context("read whole, with one file added and another removed since"):
 
         with before.each:

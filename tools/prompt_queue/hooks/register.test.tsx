@@ -2793,6 +2793,25 @@ test("in sub-agent mode the note on a new message says to check a robot is alive
   expect(carried.join('\n')).toContain('check that it is alive')
 })
 
+test("the hand-out tells each robot to run heavy and e2e specs once its feature is done, not after every small change", async ($, on) => {
+  const { asked } = await handOut($, on, ROBOT_CARDS)
+
+  expect(asked[0]).toContain('never after every small change')
+})
+
+test("in sub-agent mode the note on a new message says to run heavy and e2e specs once a feature is done, not after every small change", async ($, on) => {
+  groupedQueue(on)
+  const carried: string[] = []
+  on('prompt.submit', (_, e) => {
+    carried.push(...(e.context ?? []))
+    return { text: e.text }
+  })
+
+  await $.prompt.submit({ text: 'Fix the Files app', wait: false, origin: { kind: 'composer' } })
+
+  expect(carried.join(' ')).toContain('never after every small change')
+})
+
 test("the hand-out tells this chat to check a robot is alive before saying it waits on it", async ($, on) => {
   const { asked } = await handOut($, on, ROBOT_CARDS)
 

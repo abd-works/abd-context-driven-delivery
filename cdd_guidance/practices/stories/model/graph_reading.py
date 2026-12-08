@@ -40,6 +40,7 @@ from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFF
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
+    from harness.graph.load_scope import LoadScope
 
     from cdd_guidance.practices.clean_engineering.reading.code_file import CodeFile
     from cdd_guidance.practices.stories.model.story_map import StoryMap
@@ -89,6 +90,8 @@ class StoriesReading(PracticeReading):  # id:cl-b84syu
     # The model's headings the realizations link, by the file each node was read from, built once for each read: each
     # build resolves every node's file on disk, so building it for each scenario held the server for seconds.
     _realization_headings: ModelHeadings | None = None
+    # The files a read of a story map with the scope it read in takes its stories from (``_with_the_maps_story_files``).
+    _map_read: tuple[LoadScope, list[Path]] | None = None
     rule_types = {
         "SubEpic": ("Epic", "StoryNode"),
         "Epic": ("StoryNode",),
@@ -150,11 +153,27 @@ class StoriesReading(PracticeReading):  # id:cl-b84syu
     def _files_to_read(self) -> list[Path] | None:
         """The files a read takes its stories from, as a read of named files takes them: the edited files when the
         graph's scope names some, those under the folders Stories takes files from; else, when the session names such
-        folders, every story file under them; none when every story file under the root is read."""
+        folders, every story file under them; none when every story file under the root is read. With a story map among
+        the edited files, every story file goes with them (``_with_the_maps_story_files``)."""
         edited = self.scope.edited_files
         if edited is not None:
-            return edited
+            return self._with_the_maps_story_files(edited)
         return self.files_read(self.root) if self.folders_taken_from else None
+
+    def _with_the_maps_story_files(self, edited: list[Path]) -> list[Path]:
+        """edited, and, when a story map is among them, every other file the Stories nodes the graph still holds were
+        read from: a map's stories take their parts from every story file, while a refresh of a map names only the files
+        of the stories whose headings it changed (*StoriesReadAgain*), so Stories reads the rest for itself, and the
+        nodes the graph holds for them stay, the stories it records taking them again. A load of a map into a graph that
+        holds no story reads only the files it names."""
+        if not any(is_story_map_file(path) for path in edited):
+            return edited
+        # Worked out once for each scope a read reads in: every part of the read asks for its files.
+        scope = self.graph.scope
+        if self._map_read is None or self._map_read[0] is not scope:
+            # A file gone since the graph read it is left to the refresh, which drops its nodes.
+            self._map_read = (scope, sorted({*edited, *(path for path in self._files_held() if path.is_file())}))
+        return self._map_read[1]
 
     @property
     def object_model(self) -> PracticeReading | None:
@@ -180,7 +199,9 @@ class StoriesReading(PracticeReading):  # id:cl-b84syu
         of the map refreshes with only the map, links its stories to their files; and a thin slice reads with it the
         story map beside it, whose stories its increments deliver, and that map's story files, unless the graph holds
         that map already: thin slices alone then read only their increments (``_increments_alone``), so a Story UI edit
-        that moves a story between increments reads no story test again. A refresh of any other file reads none."""
+        that moves a story between increments reads no story test again. A refresh of story tests and scenarios files
+        alone, or of story maps alone, that the graph holds reads only the files of the stories it changes
+        (*StoriesReadAgain*). A refresh of any other file reads none."""
         held = self._files_held()
         if not any(path in held or self._is_story_file(path) for path in files) or self._increments_alone(files, held):
             return []

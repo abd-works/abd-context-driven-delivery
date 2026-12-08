@@ -343,16 +343,21 @@ class GraphReads:  # id:cl-py0dth
     def _read_changed_of(self, practices: list[str], sources: GraphSources, apart: bool) -> GraphRebuilt | None:
         """Read again the files the practices keyed practices read that changed since the manifest kept them, hashed
         before the read, running no rules on them, since a view of those practices shows no violations; why the whole graph is read again instead, when it was read from other practices, roots or
-        overlays. The manifest keeps every other file as it was."""
+        overlays. The manifest keeps every other file as it was, and keeps those read, a file added since it was made
+        too, so the next read of the practices does not find it added and read it again; a file it kept that is gone is
+        read again too, so its nodes go, and the manifest no longer keeps it."""
         graph = self._graph
         reasons = sources.key.differences_from(graph.manifest.graph_key)
         if reasons:
             return GraphRebuilt.from_reasons(reasons)
         project = graph.manifest.project
-        changed = graph.manifest.file_key.changed_among(sources.files_of(practices))
+        listed = sources.files_of(practices)
+        changed = [*graph.manifest.file_key.changed_among(listed), *graph.manifest.file_key.gone_outside(listed)]
         read = sources.read_by(practices, [project / name for name in changed])
         if read:
-            self._refresh([str(path) for path in read], BuildTask(BuildStep.REFRESH, apart=apart, checks=False))
+            kept = graph.manifest.read_with_added(read)
+            self._refresh([str(path) for path in read], BuildTask(BuildStep.REFRESH, apart=apart, checks=False), kept)
+            graph.manifest = kept
         return None
 
     def _read_changed(self, check: ManifestCheck, apart: bool) -> None:
