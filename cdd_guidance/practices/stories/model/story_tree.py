@@ -211,7 +211,7 @@ class StoryTree:
     def scenarios_files(self, story: Node) -> list[str]:
         """The markdown scenarios files that hold story's scenarios, as the graph names their files: each file that
         writes the story, its scenarios or its backgrounds (*files_writing*) that is neither a story map nor a story test
-        in code. A story whose scenarios only the map or code writes has none."""
+        in code, nor written in a format other than markdown, such as the map's whiteboard. A story whose scenarios only the map or code writes has none."""
         return self.tests_and_scenarios_files(story)[1]
 
     def tests_and_scenarios_files(self, story: Node) -> tuple[list[str], list[str]]:
@@ -221,7 +221,7 @@ class StoryTree:
         for file in self.files_writing(story):
             if self._is_story_test(file):
                 tests.append(file)
-            elif not is_story_map_file(file):
+            elif file.lower().endswith(".md") and not is_story_map_file(file):
                 scenarios.append(file)
         return tests, scenarios
 

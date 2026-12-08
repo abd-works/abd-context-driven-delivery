@@ -778,6 +778,19 @@ with description("a story map edited through its tools") as self:
                 story = self.project.story_at(self.project.call("story-map.show", file=MAP_FILE), "Trace Story Through Artifacts")
                 expect(story["scenarios_files"]).to(equal([]))
 
+        # Card a62150a77d65, 2026-12-08: a story on a map with a whiteboard beside it named the whole whiteboard map as a
+        # scenarios file, and the Story UI opened that map for every story it opened.
+        with context("that adds a first scenario to a story on a map with a whiteboard beside it"):
+            with before.all:
+                self.project = StoryMapProject.fresh()
+                self.project.write(".context/story-map.whiteboard", "{}")
+                self.project.write(MAP_FILE, self.project.text(MAP_FILE))
+                self.project.call("story.new_scenario", **self.project.named("Open Story UI Side Panel From Chat Bar"), name="Press opens the editor")
+
+            with it("should name only the story's scenarios file, never the whiteboard"):
+                story = self.project.story_at(self.project.call("story-map.show", file=MAP_FILE), "Open Story UI Side Panel From Chat Bar")
+                expect(story["scenarios_files"]).to(equal([FIRST_SCENARIOS_FILE]))
+
     # (S) Refactor Story UI App To Web Domain Access: a story map laid out by hand is edited, not read only.
     with context("opened on a story map laid out by hand"):
         with before.all:
