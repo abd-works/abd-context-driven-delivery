@@ -1618,11 +1618,6 @@ class Epic(CodeHeld):
         return [leaf for child in self.epics for leaf in child.leaf_epics()]
 
 
-def _project_map_first(path: Path) -> tuple[bool, int]:
-    """Rank a story map file: one in a ``.context`` folder before any other, and nearer the root before deeper."""
-    return ".context" not in path.parts, len(path.parts)
-
-
 @identity("file")
 @language_adapter(language="typescript")
 @agent_toolset
@@ -1720,18 +1715,19 @@ class StoryMap(StoryNode, FormatAdapter):
     @mcp
     @agent_tool
     def open_in_session(cls, *, call: ToolCall) -> "StoryMap":
-        """Return the story map of the session open in the project: of the story map files the session's knowledge
-        graph read the map's epics from, the one in a ``.context`` folder nearest the root, so an example map elsewhere in
-        the project, such as the catalog's, is never shown in its place, whatever order a whole read found them in."""
+        """Return the story map of the session open in the project: the file the session's story map fidelity
+        writes (its session output), markdown before drawio, never another map that lies under the session's roots."""
         session = call.session
 
         def made() -> tuple[StoryMap, Path]:
             stories = session.graph.practices.of(cls.practice_class)
             session.session_graph.current_of(stories.key)
-            read = sorted(stories.reading.story_tree.story_map_files(), key=_project_map_first)
-            if not read:
-                raise StoryNodeNotFound(f"{session.name}: no story map", cls)
-            return cls.load(session.paths.from_project(read[0]), call=call).show(), Path(read[0])
+            written = stories.fidelities.entries["story_map"].session_output.written.files()
+            there = [entry.path for format in ("markdown", "drawio") for entry in written.get(format, []) if (session.checkout.root / entry.path).is_file()]
+            if not there:
+                raise StoryNodeNotFound(f"{session.name}: no story map where the session writes its story map", cls)
+            file = session.checkout.root / there[0]
+            return cls.load(file, call=call).show(), file
 
         # The Story UI asks every two seconds; a map nothing changed since is answered as it was last shown.
         return SHOWN_MAPS.shown_for(session, made)

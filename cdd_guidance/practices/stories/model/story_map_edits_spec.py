@@ -483,15 +483,17 @@ with description("a story map edited through its tools") as self:
             with it("should show the edit"):
                 expect([epic["name"] for epic in self.again["epics"]]).to(contain("Pay Later"))
 
-    with context("opened on the session open in a project whose story map lies where its fidelity declares none"):
+    with context("opened on the session open in a project whose only story map lies where its fidelity writes none"):
         with before.all:
             project = StoryMapProject.fresh()
             project.write(MOVED_MAP_FILE, project.text(MAP_FILE))
             project.map.unlink()
-            self.opened = project.call("story-map.open_in_session")
+            self.project = project
 
-        with it("should show the story map file the knowledge graph read the map from"):
-            expect(self.opened["file"]).to(equal(MOVED_MAP_FILE))
+        # Seen 2026-12-08: the Story UI showed the catalog's example map, which lies under the session's root, because
+        # a whole read of the graph found it first. Only the file the session's story map fidelity writes is opened.
+        with it("should refuse to open a map the session does not write"):
+            expect(lambda: self.project.call("story-map.open_in_session")).to(raise_error(StoryNodeNotFound, contain("no story map where the session writes")))
 
     with context("opened on story-map.md"):
         with before.all:
