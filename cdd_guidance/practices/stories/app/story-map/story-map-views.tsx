@@ -771,7 +771,12 @@ function colTemplate(layout: ColumnLayout, widths: ReadonlyMap<string, number>):
   for (const [id, at] of layout.epicCols) shareOut(at, widths.get(id));
   for (const [id, at] of layout.subEpicCols) shareOut(at, widths.get(id));
   for (const [id, col] of layout.storyCol) shareOut({ start: col, span: 1 }, widths.get(id));
-  return sized.map((width) => (width === undefined ? 'minmax(max-content, auto)' : `${Math.round(width)}px`)).join(' ');
+  const columns = sized.map((width) => (width === undefined ? 'minmax(max-content, auto)' : `${Math.round(width)}px`));
+  // The first column holds the buttons at the left of each row, and is exactly as wide as they are: a text-fit column
+  // grew with the increment names spanning every column, and the buttons, kept at the canvas's left edge, grew with it
+  // over the lanes beside them. A map with no epics yet shows its + Epic button there instead.
+  if (layout.totalCols >= FIRST_NODE_COLUMN) columns[0] = 'var(--row-buttons-width)';
+  return columns.join(' ');
 }
 
 // The epic and sub-epic rows stay at the top of the canvas while it scrolls down, the sub-epic row just under the epic

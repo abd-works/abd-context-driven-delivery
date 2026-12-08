@@ -3,6 +3,9 @@
 // cdd_guidance/practices/stories/model/story_map_edits_spec.py; here the page's server is the only seam, answered as
 // the board's server answers.
 // Stories: Refactor Story UI App To Web Domain Access; Open Story UI On Ticket Scope.
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
 import { act, cleanup, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
@@ -865,6 +868,28 @@ describe('a story map folded on the page', () => {
   // folds each card, expand unfolds it, and the pencil shows each card's description to edit.
   const SUB_EPIC = 'Integrate Practice Content Editor Apps In Chat Bar'
   const EPIC_DESCRIPTION = 'Description of Move Work Forward From Chat Bar'
+  // The buttons at the left of every row stay at the left edge as the canvas scrolls along, so the column holding them is
+  // only as wide as the buttons, and a lane's own controls, which stay in view on a lane wider than the screen, stop to
+  // the right of that column; sliding under it, the first epic's fold button could not be pressed.
+  describe('with the canvas scrolled along in Increment View', () => {
+    const css = readFileSync(join(__dirname, '..', 'workspace.css'), 'utf8')
+    const ruleFor = (selector: string) => css.slice(css.lastIndexOf(selector)).split('}')[0]!
+
+    it('should keep the column of row buttons as wide as the buttons', async () => {
+      await opened()
+      fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
+      expect((document.querySelector('.story-hierarchy-view') as HTMLElement).style.gridTemplateColumns.split(' ')[0]).toBe('var(--row-buttons-width)')
+    })
+
+    it("should stop an epic's controls to the right of the row buttons", () => {
+      expect(ruleFor('.sub-epic-lane .type-label-left {')).toContain('left: calc(var(--row-buttons-width) + var(--space-sm))')
+    })
+
+    it("should stop an epic's name to the right of the row buttons", () => {
+      expect(ruleFor('.epic-lane .node-label, .sub-epic-lane .node-label {')).toContain('left: calc(var(--row-buttons-width) + var(--space-sm))')
+    })
+  })
+
   describe('with the epic row collapsed', () => {
     it('should fold every epic in the row', async () => {
       await opened()

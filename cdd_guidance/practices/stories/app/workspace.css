@@ -46,6 +46,8 @@
   --card-min-w:  1px;
   --card-radius: var(--radius-md);
   --row-gap:     6px;
+  /* The buttons at the left of each row: one 20px button wide, with 2px around it. */
+  --row-buttons-width: 24px;
   --toolbar-bg:  rgba(246,245,243,0.92);
 }
 
@@ -939,10 +941,12 @@ body {
 
 /* A lane's controls sit at its left, beside its drag handle and type, where a story card's sit, so a lane wider
    than the screen still shows them. */
+/* They stop to the right of the row buttons, which stay at the canvas's left edge above them, so a scrolled lane's fold
+   button is never under those buttons. */
 .epic-lane .type-label-left,
 .sub-epic-lane .type-label-left {
   position: sticky;
-  left: var(--space-sm);
+  left: calc(var(--row-buttons-width) + var(--space-sm));
 }
 
 .add-node-popover {
@@ -1348,11 +1352,14 @@ body {
 /* The buttons at the left of a row collapse and expand every card in it, and for epics and sub-epics show every
    description. They stay at the left edge as the canvas scrolls along; the epic and sub-epic rows' stay at the top with
    their row, and a story row's scroll under them. */
+/* The column holding them is exactly their width, --row-buttons-width, so the lanes begin right beside them. */
 .row-buttons {
   position: sticky;
   left: 0;
   top: 0;
   z-index: 21;
+  box-sizing: border-box;
+  width: var(--row-buttons-width);
   display: flex;
   flex-direction: column;
   gap: 2px;
@@ -1391,7 +1398,7 @@ body {
    its type label. */
 .epic-lane .node-label, .sub-epic-lane .node-label {
   position: sticky;
-  left: var(--space-sm);
+  left: calc(var(--row-buttons-width) + var(--space-sm));
   align-self: flex-start;
   max-width: 100%;
 }
