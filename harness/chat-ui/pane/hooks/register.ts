@@ -238,4 +238,6 @@ ${failure.stack ?? ''}` : String(failure)}`)
     if (!(await currentChatBar($)).hasSession) await readActive($)
     const { agentContext } = await currentChatBar($)
     if (!agentContext) return composed
-    return { sections: [...composed.sections, { id: `${PLUGIN}:ticket`
+    return { sections: [...composed.sections, { id: `${PLUGIN}:ticket`, text: agentContext, scope: 'session' as const }] }
+  })
+}
