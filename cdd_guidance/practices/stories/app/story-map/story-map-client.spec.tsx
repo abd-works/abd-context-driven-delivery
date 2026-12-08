@@ -1460,6 +1460,85 @@ describe('with the cdd server not answering', () => {
   })
 })
 
+// Card 2256d1631c08: a load or save that runs past a second shows, in the message area at the top of the page, the
+// step the cdd server last reported for it (report_progress, read from /cdd/progress) and how long it has run, so a
+// stuck load shows where it stopped.
+describe('a long load or save on the page', () => {
+  const REPORTED = [{ tool: 'story-map.show', message: 'Loading saved stories nodes' }]
+  const progressShown = () => screen.queryByRole('status', { name: 'What the cdd server is doing' })
+  const later = async (ms: number) => act(async () => { await vi.advanceTimersByTimeAsync(ms) })
+  // The board's server, its story map answering show at once unless shown is false, every other edit only when
+  // answered is called, and progress with the steps reported.
+  const serverWith = ({ shown = true, reported = REPORTED } = {}) => {
+    let answerNow: () => void = () => {}
+    const answered = new Promise<void>(resolve => { answerNow = resolve })
+    const json = (body: unknown) => new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } })
+    vi.stubGlobal('fetch', async (path: string) => {
+      if (path.endsWith('/cdd/progress')) return json(reported)
+      if (path.endsWith('/show')) return shown ? json(CHECKOUT_FLOW) : new Promise<Response>(() => {})
+      await answered
+      return json(CHECKOUT_FLOW)
+    })
+    return { answerNow }
+  }
+  const openedNow = () => render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+  const renamed = async () => {
+    await screen.findAllByText('Trace Story Through Artifacts')
+    const field = screen.getByDisplayValue('Integrate Practice Content Editor Apps In Chat Bar')
+    fireEvent.change(field, { target: { value: 'Open Editor Apps From Chat Bar' } })
+    fireEvent.blur(field)
+  }
+
+  beforeEach(() => { vi.useFakeTimers({ shouldAdvanceTime: true }) })
+
+  it('should show the step the server reports while the map loads', async () => {
+    serverWith({ shown: false })
+    openedNow()
+    await later(2_000)
+    expect(progressShown()?.textContent).toContain('Loading saved stories nodes')
+  })
+
+  it('should show how long the load has run', async () => {
+    serverWith({ shown: false })
+    openedNow()
+    await later(3_000)
+    expect(progressShown()?.textContent).toContain('3 s')
+  })
+
+  it('should say it is loading the story map before the server reports a step', async () => {
+    serverWith({ shown: false, reported: [] })
+    openedNow()
+    await later(2_000)
+    expect(progressShown()?.textContent).toContain('Loading the story map')
+  })
+
+  it('should show nothing for a load that answers within a second', async () => {
+    serverWith()
+    openedNow()
+    await screen.findAllByText('Trace Story Through Artifacts')
+    await later(2_000)
+    expect(progressShown()).toBeNull()
+  })
+
+  it('should show the step the server reports while a save runs, and how long it has run', async () => {
+    serverWith({ reported: [{ tool: 'epic.rename', message: 'Saving the graph' }] })
+    openedNow()
+    await renamed()
+    await later(2_000)
+    expect([progressShown()?.textContent?.includes('Saving the graph'), progressShown()?.textContent?.includes('2 s')]).toEqual([true, true])
+  })
+
+  it('should take it away once the save answers', async () => {
+    const { answerNow } = serverWith()
+    openedNow()
+    await renamed()
+    await later(2_000)
+    answerNow()
+    await later(1_000)
+    expect(progressShown()).toBeNull()
+  })
+})
+
 // Card ca5a02099a41: every failure the page meets is handled as a refused save is, a server down or restarting as a
 // repin restarts it included: the band offers Retry and Fix with AI Chat, the chat is sent it, and once the server
 // answers again the page reads the map again and saves the edit the server never got, by itself.

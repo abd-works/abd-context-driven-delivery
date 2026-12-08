@@ -9,6 +9,7 @@ import { useStoryMap } from '@cdd/practices/stories/model/story-map-views';
 
 import { ChangedOutside, ChangedSinceShown, StoryMapApi, isServerAway } from './story-map-api';
 import { StoryMapClient } from './story-map-client';
+import { useWaitShown, WaitShownView } from './story-map-progress';
 import type { StoryMapFailures } from './story-map-failures';
 import { FIX_STAGES_SAID, type FailureFixData } from '@cdd/cdd-page-failures';
 import {
@@ -2297,6 +2298,8 @@ export function StoryMapWorkspaceView({ file, failures }: StoryMapWorkspaceViewP
   const { viewMode, toggleViewMode, scoped, toggleScoped, showScenarios, hugTitles, toggleHugTitles, storyWidth, setStoryWidth, expandedNodeIds, toggleShowScenarios, expandNode, collapseNode, expandDescendants, collapseAll } = useStoryMapViewState();
   const [theme, setTheme] = useState<ColorMode>(themeOnOpen);
   const panning = useCanvasPanning();
+  // A first load that runs long shows what the server is doing, as a long save does on the canvas.
+  const loadShown = useWaitShown(!client && !failure);
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
@@ -2306,7 +2309,10 @@ export function StoryMapWorkspaceView({ file, failures }: StoryMapWorkspaceViewP
   if (!client) {
     return failure
       ? <FailureBandView failure={failure} fix={fix} onDismiss={dismissFailure} onRetry={retry} onSendToChat={sendToChat} sentToChat={sentToChat} />
-      : <div className="loading"><span className="status-dot pending" />Loading story map…</div>;
+      : <>
+          {loadShown && <WaitShownView shown={loadShown} waitingFor="Loading the story map" />}
+          <div className="loading"><span className="status-dot pending" />Loading story map…</div>
+        </>;
   }
   return <StoryMapCanvasView client={client} chat={chat} failure={failure} fix={fix} status={status} edit={edit} retry={retry} outsideChange={outsideChange} sendToChat={sendToChat} sentToChat={sentToChat} showInChat={showInChat} dismissFailure={dismissFailure} viewMode={viewMode} toggleViewMode={toggleViewMode} scoped={scoped} toggleScoped={toggleScoped} showScenarios={showScenarios} toggleShowScenarios={toggleShowScenarios} hugTitles={hugTitles} toggleHugTitles={toggleHugTitles} storyWidth={storyWidth} setStoryWidth={setStoryWidth} expandedNodeIds={expandedNodeIds} expandNode={expandNode} collapseNode={collapseNode} expandDescendants={expandDescendants} collapseAll={collapseAll} theme={theme} setTheme={setTheme} panning={panning} />;
 }
@@ -2389,6 +2395,8 @@ function StoryMapCanvasView(props: StoryMapCanvasProps) {
   const folds = useFoldsAndWidths(map.file);
   // The whole map, whatever the scope shown, so showing more of it never reads as a node landing in a folded lane.
   useUnfoldWhereNodesLand(map.epicsShown(false), folds);
+  // A save that runs long shows what the server is doing in the message area.
+  const saveShown = useWaitShown(status === 'saving');
 
   return (
     <main className="story-map-workspace">
@@ -2396,6 +2404,7 @@ function StoryMapCanvasView(props: StoryMapCanvasProps) {
       {outsideChange && <OutsideChangeBandView {...outsideChange} />}
       {failure && <FailureBandView failure={failure} fix={fix} onDismiss={dismissFailure} onRetry={retry} onSendToChat={sendToChat} sentToChat={sentToChat} />}
       {map.refusal && <div className="edit-refusal" role="note">Read only: {map.refusal}</div>}
+      {saveShown && <WaitShownView shown={saveShown} waitingFor="Saving" />}
       <div ref={panning.canvasRef} className="story-map-canvas" style={{ cursor: panning.isPanning ? 'grabbing' : 'grab' }} onMouseDown={panning.onMouseDown} onContextMenu={panning.onContextMenu}>
         <StoryHierarchyView map={map} epics={epics} expandedNodeIds={expandedNodeIds} showScenarios={showScenarios} showIncrements={viewMode === 'increment'} hugTitles={hugTitles} storyWidth={storyWidth} onNodeClick={expandNode} onExpand={handleExpand} edit={edit} onOpenFile={chat ? showInChat : undefined} folds={folds} />
       </div>

@@ -1293,6 +1293,14 @@ body {
 }
 
 .status-dot.fixing { background: var(--warning); }
+
+/* What a long load or save is doing: a quiet band, not a failure, its step and how long it has run in the page's
+   monospace so the seconds do not shift the text as they count. */
+.edit-failure.wait-shown {
+  background: var(--surface);
+  color: var(--muted);
+  font-family: var(--font-mono);
+}
 .status-dot.fixed { background: var(--success, #28a745); }
 
 .failure-band-text {
