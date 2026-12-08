@@ -1553,9 +1553,13 @@ class Epic(CodeHeld):
         test holds (``NOT_ON_STORY_MAP``); empty when none names a file. A story test that holds a story the map does
         not puts that story under the epic its folder names, so an epic the map declares would otherwise be placed on
         the test's lines, and a view of the map, which keeps only what the map writes, would drop the epic and all
-        under it."""
+        under it. For the same reason an epic the map writes with no story of its own on the map, which holds only such
+        stories, is placed on its own heading, not on a story test: empty here, so its own file places it."""
         stories = self.descendants.stories()
-        ordered = [story for story in stories if not story.get_fact(NOT_ON_STORY_MAP)] + [story for story in stories if story.get_fact(NOT_ON_STORY_MAP)]
+        on_map = [story for story in stories if not story.get_fact(NOT_ON_STORY_MAP)]
+        if not on_map and self.has_source_file and self.source.start_line:
+            return ""
+        ordered = on_map + [story for story in stories if story.get_fact(NOT_ON_STORY_MAP)]
         return next((file for story in ordered for file in [file_of(story)] if file), "")
 
     def _evidence_in(self, recording: StoryRecording, story_file: str) -> List[str]:
