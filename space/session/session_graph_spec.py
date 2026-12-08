@@ -1,7 +1,7 @@
 """Specs for the edges of the session's graph operations the Files app's graph view calls (session.graph_trees,
 graph_branch, graph_node_ranges): what they answer for no file, an unknown node, and every listed file. What the graph view
 needs from them, scenario by scenario, is proved by the story tests in
-story_tests/review-generated-work-in-file-viewer/switch-files-app-between-files-and-graph/ and
+story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/ and
 explore-graph-in-files-app/."""
 import os
 import shutil

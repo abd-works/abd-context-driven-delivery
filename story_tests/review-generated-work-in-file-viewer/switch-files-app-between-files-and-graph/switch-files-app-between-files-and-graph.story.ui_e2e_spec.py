@@ -8,7 +8,7 @@ switch-files-app-between-files-and-graph.story.shared.py."""
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(next(folder for folder in Path(__file__).resolve().parents if folder.name == "story_tests")))
 
 from expects import equal, expect
 from playwright.sync_api import TimeoutError as PlaywrightTimeoutError

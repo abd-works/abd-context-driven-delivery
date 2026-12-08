@@ -1,7 +1,7 @@
 """FixSending: the repository's one switch for how a fix or a comment reaches a chat, which the CDD Kanban's Send fixes
 directly and the Files app's switch both turn, and which the session's file comments are sent by. The page's own
 switch is proved by harness/files_app/app/files/fix-sending.spec.ts, and both apps on their real servers by
-story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/comment-in-rendered-view.story.ui_e2e_spec.py."""
+story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/comment-in-rendered-view.story.ui_e2e_spec.py."""
 
 import json
 

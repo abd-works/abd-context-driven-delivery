@@ -6,92 +6,32 @@ Or All Session Files, View File In Source View)."""
 
 import sys
 from pathlib import Path
-
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-
 import urllib.parse
+
+sys.path.insert(0, str(next(folder for folder in Path(__file__).resolve().parents if folder.name == "story_tests")))
 
 from expects import contain, equal, expect
 from mamba import after, before, context, description, it
-
 from cdd_guidance.practices.ux.model.html.nodes import HtmlUxMap
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.model.ux_map_spec_fixture import OrderingMap
-from files_app_browser import BOARD_LINK, DESIGN_REVIEW, NBSP, SHOWN_MILLISECONDS, WHITEBOARD, FilesStack, all_session_files, folders_opened_to, settled, tab_opened_by
+from files_app_browser import NBSP, SHOWN_MILLISECONDS, FilesStack, all_session_files, folders_opened_to, settled
 from space.kanban.graph_view_examples import BOARD_CODE, BOARD_TEXT, CHECKOUT_FLOW
 from space.session.files.session_file import VIEWER_SHOWS_LINES
 
-FIDELITIES = "ux-mockup,stories-story-map"
+
 CODE_FIDELITIES = "stories-acceptance-tests,clean-engineering-code"
+
+
 # Interaction: the name board.py is given on disk after the page listed it.
 RENAMED_BOARD = str(Path(BOARD_CODE).with_name("basket.py").as_posix())
+
+
 # Seed: a code file one line longer than the viewer shows.
 LONG_CODE = str(Path(BOARD_CODE).with_name("big.py").as_posix())
+
+
 LONG_TEXT = "pass" + chr(10) * VIEWER_SHOWS_LINES + "pass"
-
-
-with description("Story: Open Whiteboard In Files App") as self:
-    with before.all:
-        self.stack = FilesStack()
-
-    with after.all:
-        self.stack.close()
-
-    with context("Scenario: Open a whiteboard's board in Claude"):
-        with before.all:
-            self.page = self.stack.open(DESIGN_REVIEW, FIDELITIES)
-            # The board's address is in Claude; the tab a press opens is answered here, so the example needs no network.
-            self.page.context.route(f"{BOARD_LINK}**", lambda route: route.fulfill(status=200, content_type="text/html", body="<html></html>"))
-            diagram = self.page.locator('.format-toggle[title^="diagram:"]')
-            diagram.wait_for(timeout=SHOWN_MILLISECONDS)
-            if diagram.get_attribute("aria-pressed") != "true":
-                diagram.click()
-            self.page.locator('.format-toggle[title^="diagram:"][aria-pressed="true"]').wait_for(timeout=SHOWN_MILLISECONDS)
-            folders_opened_to(self.page, WHITEBOARD)
-            self.entry = self.page.locator(f'button.file-entry.is-whiteboard[title^="{WHITEBOARD}"]')
-            self.entry.wait_for(timeout=SHOWN_MILLISECONDS)
-
-        with after.all:
-            self.page.close()
-
-        with it("Then the whiteboard is listed as story-map, marked as a whiteboard"):
-            expect(self.entry.inner_text().replace(NBSP, " ").strip()).to(equal("story-map whiteboard"))
-
-        with it("And pressing it opens its board at its board's address, in a browser tab when no chat opened the page"):
-            expect(tab_opened_by(self.page, self.entry)).to(equal(BOARD_LINK))
-
-        with it("And the board in Claude is a press away, at its board's address"):
-            link = self.page.locator(f'a.board-link[title^="{WHITEBOARD}"]').first
-            expect(link.get_attribute("href")).to(equal(BOARD_LINK))
-
-
-with description("Story: Open Whiteboard In Files App, opened on another project") as self:
-    with before.all:
-        self.stack = FilesStack.on_another_project()
-
-    with after.all:
-        self.stack.close()
-
-    with context("Scenario: Open a whiteboard's board in Claude, Example: another project"):
-        with before.all:
-            self.page = self.stack.open(DESIGN_REVIEW, FIDELITIES)
-            diagram = self.page.locator('.format-toggle[title^="diagram:"]')
-            diagram.wait_for(timeout=SHOWN_MILLISECONDS)
-            if diagram.get_attribute("aria-pressed") != "true":
-                diagram.click()
-            self.page.locator('.format-toggle[title^="diagram:"][aria-pressed="true"]').wait_for(timeout=SHOWN_MILLISECONDS)
-            folders_opened_to(self.page, WHITEBOARD)
-            self.entry = self.page.locator(f'button.file-entry.is-whiteboard[title^="{WHITEBOARD}"]')
-            self.entry.wait_for(timeout=SHOWN_MILLISECONDS)
-
-        with after.all:
-            self.page.close()
-
-        with it("Then the whiteboard is listed as story-map, marked as a whiteboard"):
-            expect(self.entry.inner_text().replace(NBSP, " ").strip()).to(equal("story-map whiteboard"))
-
-        with it("And its board is at the address that project keeps, not one the CDD checkout keeps"):
-            expect(self.page.locator(f'a.board-link[title^="{WHITEBOARD}"]').first.get_attribute("href")).to(equal(BOARD_LINK))
 
 
 def _all_files_again(page, path: str):
@@ -207,7 +147,11 @@ with description("Open Files In Files App, with files that changed on disk since
 # Seed: one file of each form the page renders, beside board.py, and the text each reads
 # (review_files_in_files_app_story.test.md, Render File As A Page).
 README = str(Path(BOARD_CODE).with_name("README.md").as_posix())
+
+
 README_TEXT = "# Checkout\n\nPlace an order from a [cart](cart.md).\n"
+
+
 RENDERED_FILES = {
     README: README_TEXT,
     str(Path(BOARD_CODE).with_name("page.html").as_posix()): "<h1>Checkout</h1><script>parent.hacked = 1</script>",
@@ -216,12 +160,19 @@ RENDERED_FILES = {
     str(Path(BOARD_CODE).with_name("broken.json").as_posix()): '{"items":',
 }
 
+
 # Seed: a UX mockup as the UX mockup fidelity writes it (HtmlUxMap, the ordering map of the UX format specs): Catalog,
 # Cart and Cart - Saved screens, its Browse button going to the Cart, its Story Demo scripts named from
 # /practices/ux/story-demo, and the story module and object module it names from its own folder, here beside it.
 MOCKUP = str(Path(BOARD_CODE).with_name("ordering.html").as_posix())
+
+
 MOCKUP_STORIES = str(Path(BOARD_CODE).with_name("stories").as_posix()) + "/place_order.js"
+
+
 MOCKUP_OBJECTS = str(Path(BOARD_CODE).with_name("domain").as_posix()) + "/order.js"
+
+
 MOCKUP_STORIES_TEXT = """import { scenario, story } from "/practices/ux/story-demo/play-dual-runner/story-test-core.js";
 export function createBrowseProductCatalogStory(_mode) {
   story("Browse Product Catalog", () => {
@@ -233,6 +184,8 @@ export function createBrowseProductCatalogStory(_mode) {
   });
 }
 """
+
+
 MOCKUP_OBJECTS_TEXT = "export class Order {}\n"
 
 
@@ -386,14 +339,24 @@ with description("Story: Render File As A Page and View File In Source View, fil
 # Source View, the callouts and links of a rendered page). The model links back to the story map, and is long enough above
 # and below Book that opening it at Book scrolls Book's heading to the top of its pane.
 NOTES = str(Path(BOARD_CODE).with_name("notes").as_posix())
+
+
 LINKED_MAP = f"{NOTES}/story-map.md"
+
+
 LINKED_SCENARIOS = f"{NOTES}/add_book_to_cart_story.test.md"
+
+
 LINKED_MODEL = f"{NOTES}/domain-model.md"
+
+
 LINKED_FILES = {
     LINKED_MAP: "# Story Map\n\n### (S) Customer --> [Add Book To Cart](add_book_to_cart_story.test.md)\n",
     LINKED_SCENARIOS: "## Story: Add Book To Cart\n\n*Given* the Bookshop sells ++[Book](domain-model.md#book-entity)++ ++Tiny Tales++\n*And* a ++[Cart Line](domain-model.md#cartline-entity)++\n",
     LINKED_MODEL: "# Domain Model\n\nSee the [Story Map](story-map.md).\n\n" + "".join(f"Catalogue note {number}.\n\n" for number in range(1, 81)) + "#### Book <<Entity>>\n\n+ reprice(amount: Money): void\n\n#### Cart <<Aggregate Root>>\n\n" + "".join(f"Cart note {number}.\n\n" for number in range(1, 81)),
 }
+
+
 RENDERED_MARK = ".file-rendered .rendered-callout-mark"
 
 

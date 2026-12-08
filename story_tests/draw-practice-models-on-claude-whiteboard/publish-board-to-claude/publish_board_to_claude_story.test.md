@@ -7,7 +7,7 @@ section: body
 
 # Epic: Publish Board To Claude
 
-Map: [story-map.md](../../../.context/story-map.md#e-publish-board-to-claude). Acceptance tests: `cdd_guidance/actions/render/render_spec.py` for what the Render action records and tells the agent, `harness/whiteboard/whiteboard_spec.py` for where the address is kept. The Files app opening the board is in [open_files_in_files_app_story.test.md](../../review-generated-work-in-file-viewer/open-files-in-files-app/open_files_in_files_app_story.test.md).
+Map: [story-map.md](../../../.context/story-map.md#e-publish-board-to-claude). Acceptance tests: `cdd_guidance/actions/render/render_spec.py` for what the Render action records and tells the agent, `harness/whiteboard/whiteboard_spec.py` for where the address is kept. The Files app opening the board is in [open_files_in_files_app_story.test.md](../../interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/open_any_ui_story.test.md).
 
 ### Domain terms
 

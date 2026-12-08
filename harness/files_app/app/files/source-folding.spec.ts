@@ -1,5 +1,5 @@
 // Which folds a selected node opens, as the story Fold Open Files To Selected Nodes asks
-// (story_tests/review-generated-work-in-file-viewer/switch-files-app-between-files-and-graph/): read from the lines the
+// (story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/): read from the lines the
 // session's graph gives the node and the folds the session answered for the file (SessionFile.folds), never from the
 // file's text.
 import { describe, expect, it } from 'vitest'

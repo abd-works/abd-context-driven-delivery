@@ -88,7 +88,7 @@ The session fill-cart works on Stories alone, with markdown, drawio and whiteboa
 
 *Given* the Files app shows a gap that waits for a person, or a failure the alignment met
 *When* the Person presses Fix on it
-*Then* the failure band shows it in the session's own words with the file it is in, where its Fix sends it to the chat as [Send Failure To Be Fixed](../../review-generated-work-in-file-viewer/review-files-in-files-app/send_failure_to_be_fixed_story.test.md#story-send-failure-to-be-fixed) describes
+*Then* the failure band shows it in the session's own words with the file it is in, where its Fix sends it to the chat as [Send Failure To Be Fixed](../../interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/send_error_to_chat_to_fix_story.test.md#story-send-error-to-chat-to-fix) describes
 
 ## Story: Render Formats Into Their Files
 

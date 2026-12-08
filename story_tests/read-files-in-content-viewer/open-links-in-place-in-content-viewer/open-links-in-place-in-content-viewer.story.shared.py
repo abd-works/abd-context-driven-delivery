@@ -1,6 +1,6 @@
 """Open Links In Place In Content Viewer: the shared scenarios the Python tiers replay.
 
-Scenarios: story_tests/review-generated-work-in-file-viewer/explore-graph-in-files-app/
+Scenarios: story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/
 explore_graph_in_files_app_story.test.md. Map: .context/story-map.md, (E) Explore Graph In Files App.
 
 Steps reach the session only through the namespace a tier hands them (`world.Ticket`), so the domain spec and the cdd

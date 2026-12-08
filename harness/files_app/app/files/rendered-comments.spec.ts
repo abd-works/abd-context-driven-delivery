@@ -1,4 +1,4 @@
-// Comment In Rendered View, as story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/
+// Comment In Rendered View, as story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/
 // review_files_in_files_app_story.test.md writes it (Review Files With Comments): a selection on a rendered markdown
 // page is read as the file's lines it was drawn from, and the comments on the file show at their first lines. What a
 // comment is on, and keeping it, is Python's (FileComments); the page on its real server is proved by

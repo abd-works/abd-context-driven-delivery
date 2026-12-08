@@ -1,4 +1,4 @@
-// Send Fixes Directly From Files App, as story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/
+// Send Fixes Directly From Files App, as story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/
 // review_files_in_files_app_story.test.md writes it: the page reads and turns the repository's own switch through the
 // board's operations, and sends its fixes in the kind the switch says. Python keeps the setting and sends comments by it
 // (space/session/fix_sending_spec.py); both apps on their real servers are proved by

@@ -1,5 +1,5 @@
 // The Files app's acceptance tests for what only the page shows of the file menu's actions and the All files scope, story by
-// story as story_tests/review-generated-work-in-file-viewer/act-on-files-from-file-menu/act_on_files_from_file_menu_story.test.md
+// story as story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/open-violations-window/open_violations_window_story.test.md
 // and filter-files-in-files-app/filter_files_in_files_app_story.test.md write them. What the session answers, which
 // paths may be deleted, what a root is, and which files are in the session's folders, is proved by the Python specs
 // (space/session/files/session_files_spec.py, space/session/practices/practice_session_output_spec.py,

@@ -1,4 +1,4 @@
-// Follow Story Steps To Code, as story_tests/review-generated-work-in-file-viewer/open-graph-nodes-in-files-app/
+// Follow Story Steps To Code, as story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/link-to-other-nodes-in-open-practice-explorer/
 // open_graph_nodes_in_files_app_story.test.md writes it. The session answers each step of a story test with
 // a callout for what it invokes and observes, on the line of the step that names it and under its title
 // (space/session/files/file_steps.py, file_steps_spec.py); the page draws each where it is sent and opens no call of its own.
@@ -90,7 +90,7 @@ describe('A Code File Opened With No Node Selected', () => {
   })
 })
 
-// Fold A Markdown File By Its Headings, as story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/
+// Fold A Markdown File By Its Headings, as story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/
 // review_files_in_files_app_story.test.md writes it: the session answers each heading's section as a fold
 // (session.file folds of kind section, named by the heading's anchor), and the source view folds by them.
 describe('A Markdown File Opened In The Source View', () => {

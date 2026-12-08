@@ -11,7 +11,7 @@
  * The board shows no file itself (2026-11-21, proposal 24): each press opens the Files app on what it names, so this
  * tier reads the Files app's link a press opens, with the Files app answered as running. What the Files app then shows,
  * its filters, its list and the open file, is proved by the Files app's own specs
- * (story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/).
+ * (story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/).
  *
  * Left out here: the toast of List Ticket Files "Say in a toast when the list cannot be read", because the page lists
  * only the tickets the board just read, so a person cannot ask for a ticket the board does not have.

@@ -1,6 +1,6 @@
 // Send A Failure To Be Fixed, as the page shows it: what Python answers for a failure (its causes and its fix command)
 // is proved by tools/error_display/failure_spec.py, and the page on its real server by
-// story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/send-failure-to-be-fixed.story.ui_e2e_spec.py.
+// story_tests/interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/send-error-to-chat-to-fix.story.ui_e2e_spec.py.
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { FIX_READ_MS } from '@cdd/cdd-page-failures'

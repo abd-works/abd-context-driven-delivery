@@ -1,5 +1,5 @@
 // Switch File Bar Between Folders And List, as
-// story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md writes it. Only the
+// story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md writes it. Only the
 // page shows it: the session answers the same files either way, so it has no step in the Python story tiers.
 import { beforeEach, describe, expect, it } from 'vitest'
 
@@ -266,7 +266,7 @@ describe('folder tree of the files', () => {
 })
 
 // Keep Folders Open In Files App, the person 2026-12-02, as
-// story_tests/review-generated-work-in-file-viewer/filter-files-in-files-app/filter_files_in_files_app_story.test.md
+// story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show_only_chosen_stages_and_fidelities_in_every_open_ui_story.test.md
 // writes it: the tree shows only its top folders, each closed, a folder opens one level, and each folder keeps the
 // state the person gave it while a filter changes the files listed.
 describe('Keep Folders Open In Files App', () => {
@@ -351,7 +351,7 @@ describe('Keep Folders Open In Files App', () => {
 })
 
 // Filter Files By Format In Files App and Open Whiteboard In Files App, requested 2026-11-16, as
-// story_tests/review-generated-work-in-file-viewer/filter-files-in-files-app/filter_files_in_files_app_story.test.md and
+// story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/show_only_chosen_stages_and_fidelities_in_every_open_ui_story.test.md and
 // .../open-files-in-files-app/open_files_in_files_app_story.test.md write them: the session answers each file's link; only
 // the page decides where it sits in the tree and what pressing it opens.
 const linked = (path: string, link: string, published_kind: string): FileEntryData => ({ ...entry(path), link, published_kind })

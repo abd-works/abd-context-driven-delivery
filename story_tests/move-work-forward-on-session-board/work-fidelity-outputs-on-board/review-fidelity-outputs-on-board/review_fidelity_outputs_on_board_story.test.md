@@ -7,7 +7,7 @@ section: body
 
 # Sub-epic: Review Fidelity Outputs On Board
 
-Changed (2026-11-21, design proposal 24, approved by the person): the board's own files panel is gone. Every press here opens the Files app (`harness/files_app`) on what it names: a fidelity's files, the session folder, the folder the session works in, or a file at a line. The tabs, the practice filters, the changed-files filter and the viewer the scenarios below describe are the Files app's now, and its own specs prove them (`story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/`); the board's browser tier proves only the Files app's link each press opens (`review-fidelity-outputs.story.ui.spec.ts`), and the Python tiers what the cdd server lists.
+Changed (2026-11-21, design proposal 24, approved by the person): the board's own files panel is gone. Every press here opens the Files app (`harness/files_app`) on what it names: a fidelity's files, the session folder, the folder the session works in, or a file at a line. The tabs, the practice filters, the changed-files filter and the viewer the scenarios below describe are the Files app's now, and its own specs prove them (`story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/`); the board's browser tier proves only the Files app's link each press opens (`review-fidelity-outputs.story.ui.spec.ts`), and the Python tiers what the cdd server lists.
 
 ## Story: List Ticket Files
 
@@ -137,7 +137,7 @@ The Files app shows the practice filters and then every file, both along the top
 
 #### Scenario: Open the files beside the chat, never in it
 
-Moved (2026-11-14) to `story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md`, Open Stage Files From Chat Bar.
+Moved (2026-11-14) to `story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md`, Open Stage Files From Chat Bar.
 
 ## Story: Open Session Files From Details
 

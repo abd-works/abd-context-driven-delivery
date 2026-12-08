@@ -1,4 +1,4 @@
-// Fold With Keyboard Shortcuts, as story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/
+// Fold With Keyboard Shortcuts, as story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-stage-and-fidelity/show-only-chosen-stages-and-fidelities-in-every-open-ui/
 // review_files_in_files_app_story.test.md writes it. Only the page binds keys: the session only reads the project's
 // keybindings file, as it reads any file.
 import { beforeEach, describe, expect, it } from 'vitest'

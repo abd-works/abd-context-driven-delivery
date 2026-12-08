@@ -1,6 +1,6 @@
 """Explore Content With Practice Explorer: the shared scenarios the Python tiers replay.
 
-Scenarios: story_tests/review-generated-work-in-file-viewer/switch-files-app-between-files-and-graph/
+Scenarios: story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/
 switch_files_app_between_files_and_graph_story.test.md and, for what a selected node opens, story_tests/
 review-generated-work-in-file-viewer/open-graph-nodes-in-files-app/open_graph_nodes_in_files_app_story.test.md.
 Map: .context/story-map.md, (E) Switch Files App Between Files And Graph and (E) Open Graph Nodes In Files App.

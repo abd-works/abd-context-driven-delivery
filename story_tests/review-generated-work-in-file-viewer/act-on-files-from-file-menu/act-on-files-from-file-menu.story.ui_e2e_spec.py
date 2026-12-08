@@ -9,13 +9,11 @@ filter_files_in_files_app_story.test.md."""
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+sys.path.insert(0, str(next(folder for folder in Path(__file__).resolve().parents if folder.name == "story_tests")))
 
 from expects import be_false, contain, equal, expect
 from mamba import after, before, context, description, it
-
 from files_app_browser import (
-    GRAPH_READ_MILLISECONDS,
     REVIEW_MAP,
     REVIEW_NOTE,
     REVIEW_SCENARIOS,
@@ -27,6 +25,7 @@ from files_app_browser import (
 )
 from space.session import Sessions
 
+
 STORY_MAP_FIDELITIES = "stories-story-map"
 
 
@@ -34,12 +33,6 @@ def no_practice_selected(stack: FilesStack) -> None:
     """Stories, story-review's one practice, turned off, as its dot on the chat bar turns it off: with no practice
     selected, All files lists every file in the session's folders, those no fidelity declares among them."""
     Sessions(stack.project).named(STORY_REVIEW).toggle_guidance("practice", "stories")
-
-
-def markdown_chosen(stack: FilesStack) -> None:
-    """The markdown format chosen beside story-review's code, as its chip on the chat bar chooses it, so the selection
-    shows the story map, written in markdown."""
-    Sessions(stack.project).named(STORY_REVIEW).toggle_guidance("format", "markdown")
 
 
 def all_files(page) -> None:
@@ -93,36 +86,6 @@ with description("Story: Delete File Or Folder From File Menu") as self:
 
         with it("And the file list is read again, without it"):
             expect(listed_titles(self.page)).not_to(contain(REVIEW_NOTE))
-
-
-with description("Story: Validate File Or Folder From File Menu") as self:
-    with before.all:
-        self.stack = FilesStack.with_files_to_act_on()
-
-    with after.all:
-        self.stack.close()
-
-    with context("Scenario: Validate a file a fidelity declares"):
-        with before.all:
-            # Given the session shows Stories' story map, which declares review/.context/story-map.md, in markdown
-            markdown_chosen(self.stack)
-            self.page = self.stack.open(STORY_REVIEW, STORY_MAP_FIDELITIES)
-            all_files(self.page)
-            folders_opened_to(self.page, REVIEW_MAP)
-            entry = self.page.locator(f'button.file-entry[title="{REVIEW_MAP}"]')
-            entry.wait_for(timeout=SHOWN_MILLISECONDS)
-            # When the Person right-clicks story-map.md and chooses Validate
-            entry.click(button="right")
-            menu_choice(self.page, "Validate").click()
-            toast = self.page.locator(".toast", has_text=f"Validated {REVIEW_MAP}")
-            toast.wait_for(timeout=GRAPH_READ_MILLISECONDS)
-            self.toast = toast.inner_text()
-
-        with after.all:
-            self.page.close()
-
-        with it("Then the page says which fidelities checked it"):
-            expect(self.toast).to(equal(f"Validated {REVIEW_MAP} with stories-story-map"))
 
 
 with description("Story: Add File Or Folder To Practice") as self:
