@@ -116,6 +116,17 @@ class McpAddress:
     def url(self) -> str:
         return f"http://{self.HOST}:{self.port}{MCP_PATH}"
 
+    def asked(self, method: str, path: str, body: bytes | None, seconds: float) -> tuple[int, str]:
+        """The status and text of what answers method on path at this port within seconds, sent body as JSON when
+        given; raises OSError or *http.client.HTTPException* when nothing answers there."""
+        connection = http.client.HTTPConnection(self.HOST, self.port, timeout=seconds)
+        try:
+            connection.request(method, path, body=body, headers={"Content-Type": "application/json"} if body else {})
+            reply = connection.getresponse()
+            return reply.status, reply.read().decode("utf-8", errors="replace")
+        finally:
+            connection.close()
+
     def ping_answer(self, reply_seconds: float) -> dict | None:
         """What the server says about itself when pinged, or ``None`` when nothing answers on the port within
         reply_seconds. Any other HTTP reply means some program answers there, so one that is not a cdd server's (a

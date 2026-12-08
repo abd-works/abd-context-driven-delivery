@@ -104,6 +104,11 @@ class DevLaneInProcess(McpAddress):
     def ping_answer(self, reply_seconds: float) -> dict:
         return {"ok": True, "pid": 0, "source": "", "projects": []}
 
+    def asked(self, method: str, path: str, body: bytes | None, seconds: float) -> tuple[int, str]:
+        """No front door stands before the dev lane's server here, so nothing answers its paths, as a closed port's
+        would, without the seconds a real refused connection takes on Windows."""
+        raise ConnectionRefusedError(f"no front door on port {self.port} in this process")
+
     def send_lane_call(self, call: SentCall, reply_seconds: float) -> LaneReply:
         self.handed_over.append(call)
         return LaneReply.read(self._client.post(LANE_CALL_PATH, json=call.as_sent()).json())
