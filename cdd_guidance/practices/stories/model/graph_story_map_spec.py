@@ -10,6 +10,7 @@ from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
 from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStoryMap
 from cdd_guidance.practices.stories.stories import Stories
 from harness.graph.rule_fixture import RuleFixture
+from harness.markdown.markdown import MarkdownText
 
 _MAP_FILE = "story-map.md"
 _FOLDER = "story_tests/sell-books/take-orders"
@@ -126,6 +127,12 @@ def _nodes(story_map) -> list[tuple]:
     return found
 
 
+def _anchor_at(text: str, heading: str) -> str:
+    """The anchor GitHub and VS Code give heading, a line of text."""
+    line = text.splitlines().index(heading) + 1
+    return next(section.anchor for section in MarkdownText(text).sections() if section.start_line == line)
+
+
 def _stories(story_map) -> dict:
     return {story.name: story for story in story_map.descendants.stories()}
 
@@ -160,6 +167,9 @@ with description("a story map shown from the knowledge graph") as self:
 
         with it("should link a story whose scenarios only markdown writes to no story test"):
             expect(_stories(self.shown)["Cancel Order"].acceptance_tests).to(equal([]))
+
+        with it("should link each story to its heading in the story map, with the anchor that heading has"):
+            expect(_stories(self.shown)["Cancel Order"].node_links.entry.anchor).to(equal(_anchor_at(_STORY_MAP, "### (S) Customer --> Cancel Order")))
 
         with it("should show the increments of the thin slice beside it"):
             expect([increment.name for increment in self.shown.increments]).to(equal(["First Sales", "Change Of Mind"]))

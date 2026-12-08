@@ -132,11 +132,14 @@ class StoryMapFiles:
         """The markdown that slices the map into increments: `thin-slicing.md` (or `thin-slice.md`, `thin-slices.md`,
         `increments.md`, in that order), in this folder, else the first in the folders below it; none when there is
         none."""
-        below = list(self._markdown_below())
         for name in THIN_SLICING_FILES:
             beside = self.folder / name
             if beside.is_file():
                 return beside.resolve()
+        # Only a folder with no thin slice beside it walks the folders below, which on a real project hold every
+        # scenarios file and story test.
+        below = list(self._markdown_below())
+        for name in THIN_SLICING_FILES:
             found = next((path for path in below if path.name == name), None)
             if found is not None:
                 return found
