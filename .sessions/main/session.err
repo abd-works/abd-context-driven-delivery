@@ -8170,3 +8170,1287 @@ Traceback (most recent call last):
   File "C:\Users\jeffa\.cdd\runtime-1c77b1108ad2\tools\prompt_queue\prompt_queue.py", line 1049, in _found
     raise PromptNotQueued(prompt, self._chat, [item.id for item in held], self._taken_off(prompt))
 tools.prompt_queue.prompt_queue.PromptNotQueued: no prompt '3d951cce1657' is on the queue of chat f29ceb88-8ef8-4727-935f-0f040bbb6cac, which holds a507a5bc81e2, e96ba9fc353d, 90fc34b00dad; 3d951cce1657 was taken off the queue at 2026-12-08T03:12:17.986208+00:00
+2026-12-08T03:54:49Z app.open AppServerNotRestarted: node --import tsx packages/session-board/serve.ts was not restarted: nothing answered on 8778 within 30 s. Stop it and run that command in C:/Users/jeffa/.cdd/runtime-493209957a14/space/kanban/app.
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\apps\app.py", line 587, in open
+    self._server.start()
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\apps\app.py", line 234, in start
+    self._wait_until(lambda: self._probed() is not None, f"nothing answered on {', '.join(map(str, self.ports))} within {RESTART_SECONDS} s")
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\apps\app.py", line 260, in _wait_until
+    raise AppServerNotRestarted(self, reason)
+harness.apps.app.AppServerNotRestarted: node --import tsx packages/session-board/serve.ts was not restarted: nothing answered on 8778 within 30 s. Stop it and run that command in C:/Users/jeffa/.cdd/runtime-493209957a14/space/kanban/app.
+2026-12-08T03:56:26Z app.open AppServerNotRestarted: node --import tsx packages/session-board/serve.ts was not restarted: nothing answered on 8778 within 30 s. Stop it and run that command in C:/Users/jeffa/.cdd/runtime-493209957a14/space/kanban/app.
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\apps\app.py", line 587, in open
+    self._server.start()
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\apps\app.py", line 234, in start
+    self._wait_until(lambda: self._probed() is not None, f"nothing answered on {', '.join(map(str, self.ports))} within {RESTART_SECONDS} s")
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\apps\app.py", line 260, in _wait_until
+    raise AppServerNotRestarted(self, reason)
+harness.apps.app.AppServerNotRestarted: node --import tsx packages/session-board/serve.ts was not restarted: nothing answered on 8778 within 30 s. Stop it and run that command in C:/Users/jeffa/.cdd/runtime-493209957a14/space/kanban/app.
+2026-12-08T04:02:01Z story-map.open_in_session GraphBuildFailed: the graph build's worker process exited with 1:
+_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_build.py", line 476, in _build
+    self._carry_out(task.step, task.checks)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_build.py", line 518, in _carry_out
+    self._read_working_copy(reach, read, checks)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_build.py", line 606, in _read_working_copy
+    practice.reading.read()
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\practice_reading.py", line 128, in read
+    self.read_working_copy()
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\graph_reading.py", line 294, in read_working_copy
+    story_map = self._story_map()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\graph_reading.py", line 389, in _story_map
+    model = self._story_maps()
+            ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\graph_reading.py", line 463, in _story_maps
+    return story_files.story_map_in(self.root) if edited is None else story_files.story_map_of(edited)
+                                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\project_story_files.py", line 110, in story_map_of
+    self._take_map(merged, self._story_map_file(path, self.project))
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\project_story_files.py", line 226, in _story_map_file
+    return self._formats.for_file(path).read_file(path, project, self._on_file)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\markdown\nodes.py", line 389, in read_file
+    return self._read_at(Path(path), project, on_file)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\markdown\nodes.py", line 400, in _read_at
+    merged._read_workspace(Path(root).resolve(), Path(project).resolve(), on_file)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\markdown\nodes.py", line 414, in _read_workspace
+    self._attach_markdown(workspace, on_file=on_file, base=base)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\markdown\nodes.py", line 435, in _attach_markdown
+    sections = ScenarioFiles(root, base).sections(MarkdownScenario, on_file)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\markdown\scenario_file.py", line 104, in sections
+    sections.extend(ScenarioFileReading(path.read_text(encoding="utf-8"), rel, scenario_class).read())
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1027, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\dev\\abd-context-driven-delivery\\story_tests\\interact-with-generated-content-using-guidance-panel\\filter-all-uis-by-practice-and-pattern\\show-only-chosen-practices-and-patterns-in-every-open-ui\\show_only_chosen_practices_and_patterns_in_every_open_ui_story.test.md'
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\agent_tools\agent_tools.py", line 821, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\story_map.py", line 1655, in open_in_session
+    session.session_graph.current_of(stories.key)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\space\session\session_graph.py", line 211, in current_of
+    return self._made_current(call, [practice_key])
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\space\session\session_graph.py", line 244, in _made_current
+    rebuilt = self.graph.load_json(self._session.work_root, call, practices)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph.py", line 1933, in load_json
+    return self.reads.load_saved(Path(folder), _builds_apart(call), practices)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_reads.py", line 163, in load_saved
+    return self.current(apart, practices)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_reads.py", line 287, in current
+    rebuilt = self._read_changed_of(practices, sources, apart)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_reads.py", line 359, in _read_changed_of
+    self._refresh([str(path) for path in read], BuildTask(BuildStep.REFRESH, apart=apart, checks=False), kept)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_reads.py", line 556, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_reads.py", line 570, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_build.py", line 435, in run
+    self._run_apart(task, state)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_build.py", line 443, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_build.py", line 369, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_build.py", line 476, in _build
+    self._carry_out(task.step, task.checks)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_build.py", line 518, in _carry_out
+    self._read_working_copy(reach, read, checks)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_build.py", line 606, in _read_working_copy
+    practice.reading.read()
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\practice_reading.py", line 128, in read
+    self.read_working_copy()
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\graph_reading.py", line 294, in read_working_copy
+    story_map = self._story_map()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\graph_reading.py", line 389, in _story_map
+    model = self._story_maps()
+            ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\graph_reading.py", line 463, in _story_maps
+    return story_files.story_map_in(self.root) if edited is None else story_files.story_map_of(edited)
+                                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\project_story_files.py", line 110, in story_map_of
+    self._take_map(merged, self._story_map_file(path, self.project))
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\project_story_files.py", line 226, in _story_map_file
+    return self._formats.for_file(path).read_file(path, project, self._on_file)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\markdown\nodes.py", line 389, in read_file
+    return self._read_at(Path(path), project, on_file)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\markdown\nodes.py", line 400, in _read_at
+    merged._read_workspace(Path(root).resolve(), Path(project).resolve(), on_file)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\markdown\nodes.py", line 414, in _read_workspace
+    self._attach_markdown(workspace, on_file=on_file, base=base)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\markdown\nodes.py", line 435, in _attach_markdown
+    sections = ScenarioFiles(root, base).sections(MarkdownScenario, on_file)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\markdown\scenario_file.py", line 104, in sections
+    sections.extend(ScenarioFileReading(path.read_text(encoding="utf-8"), rel, scenario_class).read())
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1027, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\dev\\abd-context-driven-delivery\\story_tests\\interact-with-generated-content-using-guidance-panel\\filter-all-uis-by-practice-and-pattern\\show-only-chosen-practices-and-patterns-in-every-open-ui\\show_only_chosen_practices_and_patterns_in_every_open_ui_story.test.md'
+
+2026-12-08T04:06:13Z story-map.open_in_session GraphBuildFailed: the graph build's worker process exited with 1:
+_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_build.py", line 476, in _build
+    self._carry_out(task.step, task.checks)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_build.py", line 518, in _carry_out
+    self._read_working_copy(reach, read, checks)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_build.py", line 606, in _read_working_copy
+    practice.reading.read()
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\practice_reading.py", line 128, in read
+    self.read_working_copy()
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\graph_reading.py", line 294, in read_working_copy
+    story_map = self._story_map()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\graph_reading.py", line 389, in _story_map
+    model = self._story_maps()
+            ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\graph_reading.py", line 463, in _story_maps
+    return story_files.story_map_in(self.root) if edited is None else story_files.story_map_of(edited)
+                                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\project_story_files.py", line 110, in story_map_of
+    self._take_map(merged, self._story_map_file(path, self.project))
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\project_story_files.py", line 226, in _story_map_file
+    return self._formats.for_file(path).read_file(path, project, self._on_file)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\markdown\nodes.py", line 389, in read_file
+    return self._read_at(Path(path), project, on_file)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\markdown\nodes.py", line 400, in _read_at
+    merged._read_workspace(Path(root).resolve(), Path(project).resolve(), on_file)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\markdown\nodes.py", line 414, in _read_workspace
+    self._attach_markdown(workspace, on_file=on_file, base=base)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\markdown\nodes.py", line 435, in _attach_markdown
+    sections = ScenarioFiles(root, base).sections(MarkdownScenario, on_file)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\markdown\scenario_file.py", line 104, in sections
+    sections.extend(ScenarioFileReading(path.read_text(encoding="utf-8"), rel, scenario_class).read())
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1027, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\dev\\abd-context-driven-delivery\\story_tests\\interact-with-generated-content-using-guidance-panel\\filter-all-uis-by-practice-and-pattern\\show-only-chosen-practices-and-patterns-in-every-open-ui\\show_only_chosen_practices_and_patterns_in_every_open_ui_story.test.md'
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\agent_tools\agent_tools.py", line 821, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\story_map.py", line 1655, in open_in_session
+    session.session_graph.current_of(stories.key)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\space\session\session_graph.py", line 211, in current_of
+    return self._made_current(call, [practice_key])
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\space\session\session_graph.py", line 244, in _made_current
+    rebuilt = self.graph.load_json(self._session.work_root, call, practices)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph.py", line 1933, in load_json
+    return self.reads.load_saved(Path(folder), _builds_apart(call), practices)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_reads.py", line 163, in load_saved
+    return self.current(apart, practices)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_reads.py", line 294, in current
+    self._rebuild(rebuilt, sources, check, apart)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_reads.py", line 341, in _rebuild
+    self._read_whole(rebuilt, apart, manifest)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_reads.py", line 209, in _read_whole
+    self._build_or_mark_stale(BuildTask(BuildStep.READ, saves=True, apart=apart))
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_reads.py", line 570, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_build.py", line 435, in run
+    self._run_apart(task, state)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_build.py", line 443, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_build.py", line 369, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_build.py", line 476, in _build
+    self._carry_out(task.step, task.checks)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_build.py", line 518, in _carry_out
+    self._read_working_copy(reach, read, checks)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_build.py", line 606, in _read_working_copy
+    practice.reading.read()
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\practice_reading.py", line 128, in read
+    self.read_working_copy()
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\graph_reading.py", line 294, in read_working_copy
+    story_map = self._story_map()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\graph_reading.py", line 389, in _story_map
+    model = self._story_maps()
+            ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\graph_reading.py", line 463, in _story_maps
+    return story_files.story_map_in(self.root) if edited is None else story_files.story_map_of(edited)
+                                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\project_story_files.py", line 110, in story_map_of
+    self._take_map(merged, self._story_map_file(path, self.project))
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\project_story_files.py", line 226, in _story_map_file
+    return self._formats.for_file(path).read_file(path, project, self._on_file)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\markdown\nodes.py", line 389, in read_file
+    return self._read_at(Path(path), project, on_file)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\markdown\nodes.py", line 400, in _read_at
+    merged._read_workspace(Path(root).resolve(), Path(project).resolve(), on_file)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\markdown\nodes.py", line 414, in _read_workspace
+    self._attach_markdown(workspace, on_file=on_file, base=base)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\markdown\nodes.py", line 435, in _attach_markdown
+    sections = ScenarioFiles(root, base).sections(MarkdownScenario, on_file)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\markdown\scenario_file.py", line 104, in sections
+    sections.extend(ScenarioFileReading(path.read_text(encoding="utf-8"), rel, scenario_class).read())
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1027, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\dev\\abd-context-driven-delivery\\story_tests\\interact-with-generated-content-using-guidance-panel\\filter-all-uis-by-practice-and-pattern\\show-only-chosen-practices-and-patterns-in-every-open-ui\\show_only_chosen_practices_and_patterns_in_every_open_ui_story.test.md'
+
+2026-12-08T04:07:15Z story-map.open_in_session GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\agent_tools\agent_tools.py", line 821, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\cdd_guidance\practices\stories\model\story_map.py", line 1655, in open_in_session
+    session.session_graph.current_of(stories.key)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\space\session\session_graph.py", line 211, in current_of
+    return self._made_current(call, [practice_key])
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\space\session\session_graph.py", line 244, in _made_current
+    rebuilt = self.graph.load_json(self._session.work_root, call, practices)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph.py", line 1933, in load_json
+    return self.reads.load_saved(Path(folder), _builds_apart(call), practices)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_reads.py", line 163, in load_saved
+    return self.current(apart, practices)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_reads.py", line 294, in current
+    self._rebuild(rebuilt, sources, check, apart)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_reads.py", line 341, in _rebuild
+    self._read_whole(rebuilt, apart, manifest)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_reads.py", line 209, in _read_whole
+    self._build_or_mark_stale(BuildTask(BuildStep.READ, saves=True, apart=apart))
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_reads.py", line 570, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_build.py", line 435, in run
+    self._run_apart(task, state)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_build.py", line 443, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\Users\jeffa\.cdd\runtime-493209957a14\harness\graph\graph_build.py", line 369, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+2026-12-08T04:08:34Z story-map.open_in_session GraphBuildFailed: the graph build's worker process exited with 1:
+_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_build.py", line 476, in _build
+    self._carry_out(task.step, task.checks)
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_build.py", line 518, in _carry_out
+    self._read_working_copy(reach, read, checks)
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_build.py", line 606, in _read_working_copy
+    practice.reading.read()
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\practice_reading.py", line 128, in read
+    self.read_working_copy()
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\cdd_guidance\practices\stories\model\graph_reading.py", line 294, in read_working_copy
+    story_map = self._story_map()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\cdd_guidance\practices\stories\model\graph_reading.py", line 389, in _story_map
+    model = self._story_maps()
+            ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\cdd_guidance\practices\stories\model\graph_reading.py", line 463, in _story_maps
+    return story_files.story_map_in(self.root) if edited is None else story_files.story_map_of(edited)
+                                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\cdd_guidance\practices\stories\model\project_story_files.py", line 110, in story_map_of
+    self._take_map(merged, self._story_map_file(path, self.project))
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\cdd_guidance\practices\stories\model\project_story_files.py", line 226, in _story_map_file
+    return self._formats.for_file(path).read_file(path, project, self._on_file)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\cdd_guidance\practices\stories\model\markdown\nodes.py", line 389, in read_file
+    return self._read_at(Path(path), project, on_file)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\cdd_guidance\practices\stories\model\markdown\nodes.py", line 400, in _read_at
+    merged._read_workspace(Path(root).resolve(), Path(project).resolve(), on_file)
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\cdd_guidance\practices\stories\model\markdown\nodes.py", line 414, in _read_workspace
+    self._attach_markdown(workspace, on_file=on_file, base=base)
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\cdd_guidance\practices\stories\model\markdown\nodes.py", line 435, in _attach_markdown
+    sections = ScenarioFiles(root, base).sections(MarkdownScenario, on_file)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\cdd_guidance\practices\stories\model\markdown\scenario_file.py", line 104, in sections
+    sections.extend(ScenarioFileReading(path.read_text(encoding="utf-8"), rel, scenario_class).read())
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1027, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\dev\\abd-context-driven-delivery\\story_tests\\interact-with-generated-content-using-guidance-panel\\filter-all-uis-by-practice-and-pattern\\show-only-chosen-practices-and-patterns-in-every-open-ui\\show_only_chosen_practices_and_patterns_in_every_open_ui_story.test.md'
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\agent_tools\agent_tools.py", line 821, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\cdd_guidance\practices\stories\model\story_map.py", line 1655, in open_in_session
+    session.session_graph.current_of(stories.key)
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\space\session\session_graph.py", line 211, in current_of
+    return self._made_current(call, [practice_key])
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\space\session\session_graph.py", line 244, in _made_current
+    rebuilt = self.graph.load_json(self._session.work_root, call, practices)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph.py", line 1933, in load_json
+    return self.reads.load_saved(Path(folder), _builds_apart(call), practices)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_reads.py", line 163, in load_saved
+    return self.current(apart, practices)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_reads.py", line 287, in current
+    rebuilt = self._read_changed_of(practices, sources, apart)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_reads.py", line 359, in _read_changed_of
+    self._refresh([str(path) for path in read], BuildTask(BuildStep.REFRESH, apart=apart, checks=False), kept)
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_reads.py", line 556, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_reads.py", line 570, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_build.py", line 435, in run
+    self._run_apart(task, state)
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_build.py", line 443, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_build.py", line 369, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_build.py", line 476, in _build
+    self._carry_out(task.step, task.checks)
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_build.py", line 518, in _carry_out
+    self._read_working_copy(reach, read, checks)
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_build.py", line 606, in _read_working_copy
+    practice.reading.read()
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\practice_reading.py", line 128, in read
+    self.read_working_copy()
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\cdd_guidance\practices\stories\model\graph_reading.py", line 294, in read_working_copy
+    story_map = self._story_map()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\cdd_guidance\practices\stories\model\graph_reading.py", line 389, in _story_map
+    model = self._story_maps()
+            ^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\cdd_guidance\practices\stories\model\graph_reading.py", line 463, in _story_maps
+    return story_files.story_map_in(self.root) if edited is None else story_files.story_map_of(edited)
+                                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\cdd_guidance\practices\stories\model\project_story_files.py", line 110, in story_map_of
+    self._take_map(merged, self._story_map_file(path, self.project))
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\cdd_guidance\practices\stories\model\project_story_files.py", line 226, in _story_map_file
+    return self._formats.for_file(path).read_file(path, project, self._on_file)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\cdd_guidance\practices\stories\model\markdown\nodes.py", line 389, in read_file
+    return self._read_at(Path(path), project, on_file)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\cdd_guidance\practices\stories\model\markdown\nodes.py", line 400, in _read_at
+    merged._read_workspace(Path(root).resolve(), Path(project).resolve(), on_file)
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\cdd_guidance\practices\stories\model\markdown\nodes.py", line 414, in _read_workspace
+    self._attach_markdown(workspace, on_file=on_file, base=base)
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\cdd_guidance\practices\stories\model\markdown\nodes.py", line 435, in _attach_markdown
+    sections = ScenarioFiles(root, base).sections(MarkdownScenario, on_file)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\cdd_guidance\practices\stories\model\markdown\scenario_file.py", line 104, in sections
+    sections.extend(ScenarioFileReading(path.read_text(encoding="utf-8"), rel, scenario_class).read())
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1027, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\dev\\abd-context-driven-delivery\\story_tests\\interact-with-generated-content-using-guidance-panel\\filter-all-uis-by-practice-and-pattern\\show-only-chosen-practices-and-patterns-in-every-open-ui\\show_only_chosen_practices_and_patterns_in_every_open_ui_story.test.md'
+
+2026-12-08T04:08:59Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 1:
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_worker.py", line 111, in _serve_kept
+    kept.carry_out(order_file, result, changes_file)
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_worker.py", line 90, in carry_out
+    built = self._graph.build.carry_out(order)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_build.py", line 469, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_build.py", line 476, in _build
+    self._carry_out(task.step, task.checks)
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_build.py", line 518, in _carry_out
+    self._read_working_copy(reach, read, checks)
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_build.py", line 606, in _read_working_copy
+    practice.reading.read()
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\practice_reading.py", line 128, in read
+    self.read_working_copy()
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\cdd_guidance\practices\ux\model\graph_reading.py", line 165, in read_working_copy
+    _ServedStoryLinks(self).link()
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\cdd_guidance\practices\ux\model\graph_reading.py", line 425, in link
+    self._link_served(node)
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\cdd_guidance\practices\ux\model\graph_reading.py", line 431, in _link_served
+    shown = self._followed(node, StoryLink.from_shown(kind, written), written)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\cdd_guidance\practices\ux\model\story_link.py", line 93, in from_shown
+    raise StoryLinkWithoutTarget(kind, shown)
+cdd_guidance.practices.ux.model.story_link.StoryLinkWithoutTarget: The story link '[Display Plans](tests/.context/story-map.md#s-customer----display-plans)' names no path: write it as a markdown link to the story's path, [key](#epic/story)
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\space\session\session.py", line 149, in check_changed_artifact
+    return ChangedArtifact(self, path, call).check()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\space\session\validation\changed_artifact.py", line 83, in check
+    return self.check_now()
+           ^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_reads.py", line 481, in refreshed
+    joined.answer()
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_reads.py", line 52, in answer
+    raise self.failure
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_reads.py", line 505, in _carry_out_joined
+    self._refresh(checks[0].paths, BuildTask(BuildStep.REFRESH, checked=checks[0], apart=joined.apart), keeps_stale=True)
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_reads.py", line 556, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_reads.py", line 570, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_build.py", line 435, in run
+    self._run_apart(task, state)
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_build.py", line 443, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_build.py", line 369, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_worker.py", line 111, in _serve_kept
+    kept.carry_out(order_file, result, changes_file)
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_worker.py", line 90, in carry_out
+    built = self._graph.build.carry_out(order)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_build.py", line 469, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_build.py", line 476, in _build
+    self._carry_out(task.step, task.checks)
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_build.py", line 518, in _carry_out
+    self._read_working_copy(reach, read, checks)
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\graph_build.py", line 606, in _read_working_copy
+    practice.reading.read()
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\harness\graph\practice_reading.py", line 128, in read
+    self.read_working_copy()
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\cdd_guidance\practices\ux\model\graph_reading.py", line 165, in read_working_copy
+    _ServedStoryLinks(self).link()
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\cdd_guidance\practices\ux\model\graph_reading.py", line 425, in link
+    self._link_served(node)
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\cdd_guidance\practices\ux\model\graph_reading.py", line 431, in _link_served
+    shown = self._followed(node, StoryLink.from_shown(kind, written), written)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-92dcadad12a9\cdd_guidance\practices\ux\model\story_link.py", line 93, in from_shown
+    raise StoryLinkWithoutTarget(kind, shown)
+cdd_guidance.practices.ux.model.story_link.StoryLinkWithoutTarget: The story link '[Display Plans](tests/.context/story-map.md#s-customer----display-plans)' names no path: write it as a markdown link to the story's path, [key](#epic/story)
+
+2026-12-08T04:20:49Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 1:
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_worker.py", line 111, in _serve_kept
+    kept.carry_out(order_file, result, changes_file)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_worker.py", line 90, in carry_out
+    built = self._graph.build.carry_out(order)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 469, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 476, in _build
+    self._carry_out(task.step, task.checks)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 518, in _carry_out
+    self._read_working_copy(reach, read, checks)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 606, in _read_working_copy
+    practice.reading.read()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\practice_reading.py", line 128, in read
+    self.read_working_copy()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 165, in read_working_copy
+    _ServedStoryLinks(self).link()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 425, in link
+    self._link_served(node)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 431, in _link_served
+    shown = self._followed(node, StoryLink.from_shown(kind, written), written)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\story_link.py", line 93, in from_shown
+    raise StoryLinkWithoutTarget(kind, shown)
+cdd_guidance.practices.ux.model.story_link.StoryLinkWithoutTarget: The story link '[Display Plans](tests/.context/story-map.md#s-customer----display-plans)' names no path: write it as a markdown link to the story's path, [key](#epic/story)
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\session.py", line 149, in check_changed_artifact
+    return ChangedArtifact(self, path, call).check()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\validation\changed_artifact.py", line 83, in check
+    return self.check_now()
+           ^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 481, in refreshed
+    joined.answer()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 52, in answer
+    raise self.failure
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 505, in _carry_out_joined
+    self._refresh(checks[0].paths, BuildTask(BuildStep.REFRESH, checked=checks[0], apart=joined.apart), keeps_stale=True)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 556, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 570, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 435, in run
+    self._run_apart(task, state)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 443, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 369, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_worker.py", line 111, in _serve_kept
+    kept.carry_out(order_file, result, changes_file)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_worker.py", line 90, in carry_out
+    built = self._graph.build.carry_out(order)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 469, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 476, in _build
+    self._carry_out(task.step, task.checks)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 518, in _carry_out
+    self._read_working_copy(reach, read, checks)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 606, in _read_working_copy
+    practice.reading.read()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\practice_reading.py", line 128, in read
+    self.read_working_copy()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 165, in read_working_copy
+    _ServedStoryLinks(self).link()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 425, in link
+    self._link_served(node)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 431, in _link_served
+    shown = self._followed(node, StoryLink.from_shown(kind, written), written)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\story_link.py", line 93, in from_shown
+    raise StoryLinkWithoutTarget(kind, shown)
+cdd_guidance.practices.ux.model.story_link.StoryLinkWithoutTarget: The story link '[Display Plans](tests/.context/story-map.md#s-customer----display-plans)' names no path: write it as a markdown link to the story's path, [key](#epic/story)
+
+2026-12-08T04:21:20Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 1:
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_worker.py", line 111, in _serve_kept
+    kept.carry_out(order_file, result, changes_file)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_worker.py", line 90, in carry_out
+    built = self._graph.build.carry_out(order)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 469, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 476, in _build
+    self._carry_out(task.step, task.checks)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 518, in _carry_out
+    self._read_working_copy(reach, read, checks)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 606, in _read_working_copy
+    practice.reading.read()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\practice_reading.py", line 128, in read
+    self.read_working_copy()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 165, in read_working_copy
+    _ServedStoryLinks(self).link()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 425, in link
+    self._link_served(node)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 431, in _link_served
+    shown = self._followed(node, StoryLink.from_shown(kind, written), written)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\story_link.py", line 93, in from_shown
+    raise StoryLinkWithoutTarget(kind, shown)
+cdd_guidance.practices.ux.model.story_link.StoryLinkWithoutTarget: The story link '[Display Plans](tests/.context/story-map.md#s-customer----display-plans)' names no path: write it as a markdown link to the story's path, [key](#epic/story)
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\validation\changed_artifact.py", line 182, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 481, in refreshed
+    joined.answer()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 52, in answer
+    raise self.failure
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 505, in _carry_out_joined
+    self._refresh(checks[0].paths, BuildTask(BuildStep.REFRESH, checked=checks[0], apart=joined.apart), keeps_stale=True)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 556, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 570, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 435, in run
+    self._run_apart(task, state)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 443, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 369, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_worker.py", line 111, in _serve_kept
+    kept.carry_out(order_file, result, changes_file)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_worker.py", line 90, in carry_out
+    built = self._graph.build.carry_out(order)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 469, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 476, in _build
+    self._carry_out(task.step, task.checks)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 518, in _carry_out
+    self._read_working_copy(reach, read, checks)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 606, in _read_working_copy
+    practice.reading.read()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\practice_reading.py", line 128, in read
+    self.read_working_copy()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 165, in read_working_copy
+    _ServedStoryLinks(self).link()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 425, in link
+    self._link_served(node)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 431, in _link_served
+    shown = self._followed(node, StoryLink.from_shown(kind, written), written)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\story_link.py", line 93, in from_shown
+    raise StoryLinkWithoutTarget(kind, shown)
+cdd_guidance.practices.ux.model.story_link.StoryLinkWithoutTarget: The story link '[Display Plans](tests/.context/story-map.md#s-customer----display-plans)' names no path: write it as a markdown link to the story's path, [key](#epic/story)
+
+2026-12-08T04:21:55Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 1:
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_worker.py", line 111, in _serve_kept
+    kept.carry_out(order_file, result, changes_file)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_worker.py", line 90, in carry_out
+    built = self._graph.build.carry_out(order)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 469, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 476, in _build
+    self._carry_out(task.step, task.checks)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 518, in _carry_out
+    self._read_working_copy(reach, read, checks)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 606, in _read_working_copy
+    practice.reading.read()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\practice_reading.py", line 128, in read
+    self.read_working_copy()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 165, in read_working_copy
+    _ServedStoryLinks(self).link()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 425, in link
+    self._link_served(node)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 431, in _link_served
+    shown = self._followed(node, StoryLink.from_shown(kind, written), written)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\story_link.py", line 93, in from_shown
+    raise StoryLinkWithoutTarget(kind, shown)
+cdd_guidance.practices.ux.model.story_link.StoryLinkWithoutTarget: The story link '[Display Plans](tests/.context/story-map.md#s-customer----display-plans)' names no path: write it as a markdown link to the story's path, [key](#epic/story)
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\session.py", line 149, in check_changed_artifact
+    return ChangedArtifact(self, path, call).check()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\validation\changed_artifact.py", line 83, in check
+    return self.check_now()
+           ^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 481, in refreshed
+    joined.answer()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 52, in answer
+    raise self.failure
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 505, in _carry_out_joined
+    self._refresh(checks[0].paths, BuildTask(BuildStep.REFRESH, checked=checks[0], apart=joined.apart), keeps_stale=True)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 556, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 570, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 435, in run
+    self._run_apart(task, state)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 443, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 369, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_worker.py", line 111, in _serve_kept
+    kept.carry_out(order_file, result, changes_file)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_worker.py", line 90, in carry_out
+    built = self._graph.build.carry_out(order)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 469, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 476, in _build
+    self._carry_out(task.step, task.checks)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 518, in _carry_out
+    self._read_working_copy(reach, read, checks)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 606, in _read_working_copy
+    practice.reading.read()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\practice_reading.py", line 128, in read
+    self.read_working_copy()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 165, in read_working_copy
+    _ServedStoryLinks(self).link()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 425, in link
+    self._link_served(node)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 431, in _link_served
+    shown = self._followed(node, StoryLink.from_shown(kind, written), written)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\story_link.py", line 93, in from_shown
+    raise StoryLinkWithoutTarget(kind, shown)
+cdd_guidance.practices.ux.model.story_link.StoryLinkWithoutTarget: The story link '[Display Plans](tests/.context/story-map.md#s-customer----display-plans)' names no path: write it as a markdown link to the story's path, [key](#epic/story)
+
+2026-12-08T04:22:23Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 1:
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_worker.py", line 111, in _serve_kept
+    kept.carry_out(order_file, result, changes_file)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_worker.py", line 90, in carry_out
+    built = self._graph.build.carry_out(order)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 469, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 476, in _build
+    self._carry_out(task.step, task.checks)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 518, in _carry_out
+    self._read_working_copy(reach, read, checks)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 606, in _read_working_copy
+    practice.reading.read()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\practice_reading.py", line 128, in read
+    self.read_working_copy()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 165, in read_working_copy
+    _ServedStoryLinks(self).link()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 425, in link
+    self._link_served(node)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 431, in _link_served
+    shown = self._followed(node, StoryLink.from_shown(kind, written), written)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\story_link.py", line 93, in from_shown
+    raise StoryLinkWithoutTarget(kind, shown)
+cdd_guidance.practices.ux.model.story_link.StoryLinkWithoutTarget: The story link '[Display Plans](tests/.context/story-map.md#s-customer----display-plans)' names no path: write it as a markdown link to the story's path, [key](#epic/story)
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\validation\changed_artifact.py", line 182, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 481, in refreshed
+    joined.answer()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 52, in answer
+    raise self.failure
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 505, in _carry_out_joined
+    self._refresh(checks[0].paths, BuildTask(BuildStep.REFRESH, checked=checks[0], apart=joined.apart), keeps_stale=True)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 556, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 570, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 435, in run
+    self._run_apart(task, state)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 443, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 369, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_worker.py", line 111, in _serve_kept
+    kept.carry_out(order_file, result, changes_file)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_worker.py", line 90, in carry_out
+    built = self._graph.build.carry_out(order)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 469, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 476, in _build
+    self._carry_out(task.step, task.checks)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 518, in _carry_out
+    self._read_working_copy(reach, read, checks)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 606, in _read_working_copy
+    practice.reading.read()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\practice_reading.py", line 128, in read
+    self.read_working_copy()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 165, in read_working_copy
+    _ServedStoryLinks(self).link()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 425, in link
+    self._link_served(node)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 431, in _link_served
+    shown = self._followed(node, StoryLink.from_shown(kind, written), written)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\story_link.py", line 93, in from_shown
+    raise StoryLinkWithoutTarget(kind, shown)
+cdd_guidance.practices.ux.model.story_link.StoryLinkWithoutTarget: The story link '[Display Plans](tests/.context/story-map.md#s-customer----display-plans)' names no path: write it as a markdown link to the story's path, [key](#epic/story)
+
+2026-12-08T04:23:17Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 1:
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_worker.py", line 111, in _serve_kept
+    kept.carry_out(order_file, result, changes_file)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_worker.py", line 90, in carry_out
+    built = self._graph.build.carry_out(order)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 469, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 476, in _build
+    self._carry_out(task.step, task.checks)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 518, in _carry_out
+    self._read_working_copy(reach, read, checks)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 606, in _read_working_copy
+    practice.reading.read()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\practice_reading.py", line 128, in read
+    self.read_working_copy()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 165, in read_working_copy
+    _ServedStoryLinks(self).link()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 425, in link
+    self._link_served(node)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 431, in _link_served
+    shown = self._followed(node, StoryLink.from_shown(kind, written), written)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\story_link.py", line 93, in from_shown
+    raise StoryLinkWithoutTarget(kind, shown)
+cdd_guidance.practices.ux.model.story_link.StoryLinkWithoutTarget: The story link '[Display Plans](tests/.context/story-map.md#s-customer----display-plans)' names no path: write it as a markdown link to the story's path, [key](#epic/story)
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\validation\changed_artifact.py", line 182, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 481, in refreshed
+    joined.answer()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 52, in answer
+    raise self.failure
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 505, in _carry_out_joined
+    self._refresh(checks[0].paths, BuildTask(BuildStep.REFRESH, checked=checks[0], apart=joined.apart), keeps_stale=True)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 556, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 570, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 435, in run
+    self._run_apart(task, state)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 443, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 369, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_worker.py", line 111, in _serve_kept
+    kept.carry_out(order_file, result, changes_file)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_worker.py", line 90, in carry_out
+    built = self._graph.build.carry_out(order)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 469, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 476, in _build
+    self._carry_out(task.step, task.checks)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 518, in _carry_out
+    self._read_working_copy(reach, read, checks)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 606, in _read_working_copy
+    practice.reading.read()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\practice_reading.py", line 128, in read
+    self.read_working_copy()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 165, in read_working_copy
+    _ServedStoryLinks(self).link()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 425, in link
+    self._link_served(node)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 431, in _link_served
+    shown = self._followed(node, StoryLink.from_shown(kind, written), written)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\story_link.py", line 93, in from_shown
+    raise StoryLinkWithoutTarget(kind, shown)
+cdd_guidance.practices.ux.model.story_link.StoryLinkWithoutTarget: The story link '[Display Plans](tests/.context/story-map.md#s-customer----display-plans)' names no path: write it as a markdown link to the story's path, [key](#epic/story)
+
+2026-12-08T04:23:45Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 1:
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_worker.py", line 111, in _serve_kept
+    kept.carry_out(order_file, result, changes_file)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_worker.py", line 90, in carry_out
+    built = self._graph.build.carry_out(order)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 469, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 476, in _build
+    self._carry_out(task.step, task.checks)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 518, in _carry_out
+    self._read_working_copy(reach, read, checks)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 606, in _read_working_copy
+    practice.reading.read()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\practice_reading.py", line 128, in read
+    self.read_working_copy()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 165, in read_working_copy
+    _ServedStoryLinks(self).link()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 425, in link
+    self._link_served(node)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 431, in _link_served
+    shown = self._followed(node, StoryLink.from_shown(kind, written), written)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\story_link.py", line 93, in from_shown
+    raise StoryLinkWithoutTarget(kind, shown)
+cdd_guidance.practices.ux.model.story_link.StoryLinkWithoutTarget: The story link '[Display Plans](tests/.context/story-map.md#s-customer----display-plans)' names no path: write it as a markdown link to the story's path, [key](#epic/story)
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\validation\changed_artifact.py", line 182, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 481, in refreshed
+    joined.answer()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 52, in answer
+    raise self.failure
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 505, in _carry_out_joined
+    self._refresh(checks[0].paths, BuildTask(BuildStep.REFRESH, checked=checks[0], apart=joined.apart), keeps_stale=True)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 556, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 570, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 435, in run
+    self._run_apart(task, state)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 443, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 369, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_worker.py", line 111, in _serve_kept
+    kept.carry_out(order_file, result, changes_file)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_worker.py", line 90, in carry_out
+    built = self._graph.build.carry_out(order)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 469, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 476, in _build
+    self._carry_out(task.step, task.checks)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 518, in _carry_out
+    self._read_working_copy(reach, read, checks)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 606, in _read_working_copy
+    practice.reading.read()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\practice_reading.py", line 128, in read
+    self.read_working_copy()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 165, in read_working_copy
+    _ServedStoryLinks(self).link()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 425, in link
+    self._link_served(node)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 431, in _link_served
+    shown = self._followed(node, StoryLink.from_shown(kind, written), written)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\story_link.py", line 93, in from_shown
+    raise StoryLinkWithoutTarget(kind, shown)
+cdd_guidance.practices.ux.model.story_link.StoryLinkWithoutTarget: The story link '[Display Plans](tests/.context/story-map.md#s-customer----display-plans)' names no path: write it as a markdown link to the story's path, [key](#epic/story)
+
+2026-12-08T04:24:24Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 1:
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_worker.py", line 111, in _serve_kept
+    kept.carry_out(order_file, result, changes_file)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_worker.py", line 90, in carry_out
+    built = self._graph.build.carry_out(order)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 469, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 476, in _build
+    self._carry_out(task.step, task.checks)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 518, in _carry_out
+    self._read_working_copy(reach, read, checks)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 606, in _read_working_copy
+    practice.reading.read()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\practice_reading.py", line 128, in read
+    self.read_working_copy()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 165, in read_working_copy
+    _ServedStoryLinks(self).link()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 425, in link
+    self._link_served(node)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 431, in _link_served
+    shown = self._followed(node, StoryLink.from_shown(kind, written), written)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\story_link.py", line 93, in from_shown
+    raise StoryLinkWithoutTarget(kind, shown)
+cdd_guidance.practices.ux.model.story_link.StoryLinkWithoutTarget: The story link '[Display Plans](tests/.context/story-map.md#s-customer----display-plans)' names no path: write it as a markdown link to the story's path, [key](#epic/story)
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\session.py", line 149, in check_changed_artifact
+    return ChangedArtifact(self, path, call).check()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\validation\changed_artifact.py", line 83, in check
+    return self.check_now()
+           ^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 481, in refreshed
+    joined.answer()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 52, in answer
+    raise self.failure
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 505, in _carry_out_joined
+    self._refresh(checks[0].paths, BuildTask(BuildStep.REFRESH, checked=checks[0], apart=joined.apart), keeps_stale=True)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 556, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 570, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 435, in run
+    self._run_apart(task, state)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 443, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 369, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_worker.py", line 111, in _serve_kept
+    kept.carry_out(order_file, result, changes_file)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_worker.py", line 90, in carry_out
+    built = self._graph.build.carry_out(order)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 469, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 476, in _build
+    self._carry_out(task.step, task.checks)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 518, in _carry_out
+    self._read_working_copy(reach, read, checks)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 606, in _read_working_copy
+    practice.reading.read()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\practice_reading.py", line 128, in read
+    self.read_working_copy()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 165, in read_working_copy
+    _ServedStoryLinks(self).link()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 425, in link
+    self._link_served(node)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 431, in _link_served
+    shown = self._followed(node, StoryLink.from_shown(kind, written), written)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\story_link.py", line 93, in from_shown
+    raise StoryLinkWithoutTarget(kind, shown)
+cdd_guidance.practices.ux.model.story_link.StoryLinkWithoutTarget: The story link '[Display Plans](tests/.context/story-map.md#s-customer----display-plans)' names no path: write it as a markdown link to the story's path, [key](#epic/story)
+
+2026-12-08T04:24:48Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 1:
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_worker.py", line 111, in _serve_kept
+    kept.carry_out(order_file, result, changes_file)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_worker.py", line 90, in carry_out
+    built = self._graph.build.carry_out(order)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 469, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 476, in _build
+    self._carry_out(task.step, task.checks)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 518, in _carry_out
+    self._read_working_copy(reach, read, checks)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 606, in _read_working_copy
+    practice.reading.read()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\practice_reading.py", line 128, in read
+    self.read_working_copy()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 165, in read_working_copy
+    _ServedStoryLinks(self).link()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 425, in link
+    self._link_served(node)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 431, in _link_served
+    shown = self._followed(node, StoryLink.from_shown(kind, written), written)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\story_link.py", line 93, in from_shown
+    raise StoryLinkWithoutTarget(kind, shown)
+cdd_guidance.practices.ux.model.story_link.StoryLinkWithoutTarget: The story link '[Display Plans](tests/.context/story-map.md#s-customer----display-plans)' names no path: write it as a markdown link to the story's path, [key](#epic/story)
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\validation\changed_artifact.py", line 182, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 481, in refreshed
+    joined.answer()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 52, in answer
+    raise self.failure
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 505, in _carry_out_joined
+    self._refresh(checks[0].paths, BuildTask(BuildStep.REFRESH, checked=checks[0], apart=joined.apart), keeps_stale=True)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 556, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_reads.py", line 570, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 435, in run
+    self._run_apart(task, state)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 443, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 369, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_worker.py", line 111, in _serve_kept
+    kept.carry_out(order_file, result, changes_file)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_worker.py", line 90, in carry_out
+    built = self._graph.build.carry_out(order)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 469, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 476, in _build
+    self._carry_out(task.step, task.checks)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 518, in _carry_out
+    self._read_working_copy(reach, read, checks)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\graph_build.py", line 606, in _read_working_copy
+    practice.reading.read()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\harness\graph\practice_reading.py", line 128, in read
+    self.read_working_copy()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 165, in read_working_copy
+    _ServedStoryLinks(self).link()
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 425, in link
+    self._link_served(node)
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\graph_reading.py", line 431, in _link_served
+    shown = self._followed(node, StoryLink.from_shown(kind, written), written)
+                                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-0a9d64d24057\cdd_guidance\practices\ux\model\story_link.py", line 93, in from_shown
+    raise StoryLinkWithoutTarget(kind, shown)
+cdd_guidance.practices.ux.model.story_link.StoryLinkWithoutTarget: The story link '[Display Plans](tests/.context/story-map.md#s-customer----display-plans)' names no path: write it as a markdown link to the story's path, [key](#epic/story)
+
