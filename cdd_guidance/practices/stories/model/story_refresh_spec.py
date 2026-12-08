@@ -125,6 +125,16 @@ with description("a graph that holds a story map with its scenarios and story te
             with it("should hold the edges it held"):
                 expect(self.held_after[1] ^ self.held_before[1]).to(equal(set()))
 
+        # Issue #165: an edit that finds the story map changed outside the graph reads the map again with the thin slice
+        # beside it, and that pair read every story file again, about 430 in this repository, in a worker for 70 s.
+        with context("that is refreshed with the story map and the thin slice beside it, as an edit reads them again"):
+            with before.all:
+                self.sliced.graph.refresh([".context/story-map.md", ".context/thin-slice.md"])
+                self.read_with_slice = sorted(Path(path).name for path in self.sliced.graph.scope.named or [])
+
+            with it("should read the story map and its thin slice alone"):
+                expect(self.read_with_slice).to(equal(["story-map.md", "thin-slice.md"]))
+
         # A Story UI edit that moves a story to another increment changes the thin slice alone, so its save reads the
         # increments again from it and nothing else: the story map and every story test stay as the graph holds them.
         with context("that is refreshed with the thin slice after an edit moved a story to another increment"):

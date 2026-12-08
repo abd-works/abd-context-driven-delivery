@@ -46,8 +46,9 @@ class StoriesReadAgain:
         markdown file scenarios may be written in, such as a story test's server tier in TypeScript or a file of another
         practice whose nodes Stories links to (a domain model, a UX map's JSON), a story the map does not hold, or a
         story only a story test holds, whose node and epics that file itself gives."""
-        if files and all(is_story_map_file(path) for path in files):
-            return self._files_with_maps(files)
+        maps = [path for path in files if is_story_map_file(path)]
+        if maps and all(is_story_map_file(path) or Path(path).name in THIN_SLICING_FILES for path in files):
+            return self._files_with_maps_and_slices(maps, files)
         if not files or any(self._read_with_the_map(path) for path in files):
             return None
         story_files = self._reading.practice.story_files(self._root)
@@ -66,6 +67,12 @@ class StoriesReadAgain:
         if any(node.type in _MAP_TYPES for node in self._in_graph.nodes() if node.source.file in read):
             return None
         return sorted(self._root / file for file in read)
+
+    def _files_with_maps_and_slices(self, maps: list[Path], files: list[Path]) -> list[Path] | None:
+        """The files a refresh of story maps and thin slices reads with them: what the maps read with them, and the thin
+        slices too, as an edit that finds its map changed outside the graph reads the map with the slice beside it."""
+        read = self._files_with_maps(maps)
+        return None if read is None else sorted({*read, *(Path(path).resolve() for path in files)})
 
     def _files_with_maps(self, maps: list[Path]) -> list[Path] | None:
         """The files a refresh of story maps alone reads with them: the thin slices beside them, whose increments deliver
