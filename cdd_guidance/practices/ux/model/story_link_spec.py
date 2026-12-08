@@ -123,11 +123,15 @@ with description("a screen that shows stories"):
             expect(self.screen.story_keys).to(equal([_ADD_BOOK_LINK]))
 
         with context("that joins a graph the story map is read into"):
-            with before.each:
+            # The Bookshop's story map and story tests, read once from their copy into a graph: its one example only
+            # reads the graph its screen joins.
+            with before.all:
                 self.bookshop = BookshopCopy()
+
+            with before.each:
                 self.screen.join(self.bookshop.graph.practices.of(Ux))
 
-            with after.each:
+            with after.all:
                 self.bookshop.remove()
 
             with it("should show the story at its link's path"):

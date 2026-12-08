@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import re
 from abc import ABC, abstractmethod
 from functools import cached_property
 from pathlib import Path
@@ -1071,7 +1072,14 @@ class TicketWork:
     def _sorted_by_fidelity_name(self, entries: list[LogLine]) -> dict[str, list[tuple[int, LogLine]]]:
         names = {required.fidelity.name for required in self._required}
         by_name: dict[str, list[tuple[int, LogLine]]] = {}
+        if not names:
+            return by_name
+        # A line that holds none of the names anywhere in its text cannot hold one as a word, so it is passed over
+        # without splitting its words: most of a long log is other work (#159).
+        holds_a_name = re.compile("|".join(re.escape(name) for name in names)).search
         for index, entry in enumerate(entries):
+            if not holds_a_name(entry.written):
+                continue
             for name in entry.word_set & names:
                 by_name.setdefault(name, []).append((index, entry))
         return by_name

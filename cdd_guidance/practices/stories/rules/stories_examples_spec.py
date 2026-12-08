@@ -10,7 +10,7 @@ if str(_REPO) not in sys.path:
 from expects import contain, equal, expect
 from mamba import before, context, description, it
 
-from cdd_guidance.practices.stories.rules.rule_examples import assert_stories_example_pair, stories_fixture
+from cdd_guidance.practices.stories.rules.rule_examples import stories_example_pair, stories_fixture
 
 _EXAMPLES = _REPO / "cdd_guidance/practices/stories/model/typescript/_examples"
 
@@ -29,37 +29,62 @@ with description("a Stories rule example") as self:
 
 
 with description("stories TypeScript story-test examples") as self:
+    # Each rule's example is read once, in its context, and checked in its example: the read is most of its time.
     with context("story-name-captures-system-mechanic"):
+        with before.all:
+            self.pair = stories_example_pair("story-name-captures-system-mechanic")
+
         with it("should flag Handle Request and accept Submit Order"):
-            assert_stories_example_pair("story-name-captures-system-mechanic")
+            self.pair.check()
 
     with context("plain-english-gwt-steps"):
+        with before.all:
+            self.pair = stories_example_pair("plain-english-gwt-steps")
+
         with it("should flag camelCase given steps"):
-            assert_stories_example_pair("plain-english-gwt-steps")
+            self.pair.check()
 
     with context("right-size-story-nodes"):
+        with before.all:
+            self.pair = stories_example_pair("right-size-story-nodes")
+
         with it("should flag near-duplicate story names"):
-            assert_stories_example_pair("right-size-story-nodes")
+            self.pair.check()
 
     with context("verb-noun-format"):
+        with before.all:
+            self.pair = stories_example_pair("verb-noun-format")
+
         with it("should flag CartStuff"):
-            assert_stories_example_pair("verb-noun-format")
+            self.pair.check()
 
     with context("gwt-steps-trace-to-domain-operations"):
+        with before.all:
+            self.pair = stories_example_pair("gwt-steps-trace-to-domain-operations")
+
         with it("should require domain vocabulary in given steps"):
-            assert_stories_example_pair("gwt-steps-trace-to-domain-operations")
+            self.pair.check()
 
     with context("example-role-names"):
+        with before.all:
+            self.pair = stories_example_pair("example-role-names")
+
         with it("should require entered/stored/expected exports"):
-            assert_stories_example_pair("example-role-names")
+            self.pair.check()
 
     with context("kebab-case-paths"):
+        with before.all:
+            self.pair = stories_example_pair("kebab-case-paths")
+
         with it("should flag camelCase story test file names"):
-            assert_stories_example_pair("kebab-case-paths")
+            self.pair.check()
 
     with context("then-observes-an-example"):
+        with before.all:
+            self.pair = stories_example_pair("then-observes-an-example")
+
         with it("should flag a Then that names no example where a domain model is written, and accept one that names it"):
-            assert_stories_example_pair("then-observes-an-example")
+            self.pair.check()
 
     with context("vocabulary-traces-to-domain-source"):
         # The executable name check was retired in 49bec82f; the rule is a prompt the agent judges.

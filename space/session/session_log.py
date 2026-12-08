@@ -78,16 +78,10 @@ class LogLine:
     def __init__(self, verb: str, *, subject: str = "", paths: Iterable[str | Path] = (), practices: Iterable[str] = (),
                  fidelities: Iterable[str] = (), formats: Iterable[str] = (), detail: str = "", rules: str = "",
                  chat: ChatPointer | None = None, time: str = "") -> None:
-        self.verb = verb
-        self.subject = (subject or "").strip()
-        self.detail = (detail or "").strip()
-        self.paths = [str(path) for path in paths]
-        self.practices = list(practices)
-        self.fidelities = list(fidelities)
-        self.formats = list(formats)
-        self.rules = rules
-        self.chat = chat
-        self.time = time
+        # Set past ``__setattr__``: a new line has no words kept yet, and a board reads thousands of lines on each poll (#159).
+        self.__dict__.update(verb=verb, subject=(subject or "").strip(), detail=(detail or "").strip(),
+                             paths=[str(path) for path in paths], practices=list(practices), fidelities=list(fidelities),
+                             formats=list(formats), rules=rules, chat=chat, time=time)
 
     def __setattr__(self, name: str, value: object) -> None:
         # A part set again changes the line's words, so the words kept for ``names`` are worked out again.
@@ -106,9 +100,9 @@ class LogLine:
         """The line as the log writes it after its time: its verb, its subject, the paths it worked on, the practices,
         fidelities and formats it names, its detail, the rules a hook gave, and the chat's pointer, each part left out
         when empty."""
-        listed = (", ".join(names) for names in (self.paths, self.practices, self.fidelities, self.formats))
-        parts = (self.verb, self.subject, *listed, self.detail, self.rules, str(self.chat) if self.chat is not None else "")
-        return " ".join(part for part in parts if part)
+        listed = [", ".join(names) for names in (self.paths, self.practices, self.fidelities, self.formats) if names]
+        parts = [self.verb, self.subject, *listed, self.detail, self.rules, str(self.chat) if self.chat is not None else ""]
+        return " ".join([part for part in parts if part])
 
     @property
     def text(self) -> str:

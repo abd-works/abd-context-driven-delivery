@@ -31,10 +31,16 @@ def stories_fixture(folder: Path) -> RuleFixture:
     return RuleFixture(Stories, files, beside=models)
 
 
+def stories_example_pair(slug: str) -> RulePair:
+    """The rule's example: the story tests of its faulty folder and of its repaired one, each read into a graph. A spec
+    reads it once and checks it in its example, since reading the two folders is most of the time a check takes."""
+    root = _EXAMPLES / slug
+    return RulePair(BY_SLUG[slug], stories_fixture(root / "faulty"), stories_fixture(root / "repaired"))
+
+
 def assert_stories_example_pair(slug: str) -> None:
     """The rule flags the story tests of its example's faulty folder and passes those of its repaired one."""
-    root = _EXAMPLES / slug
-    RulePair(BY_SLUG[slug], stories_fixture(root / "faulty"), stories_fixture(root / "repaired")).check()
+    stories_example_pair(slug).check()
 
 
 def _has_both_sides(slug: str) -> bool:

@@ -652,19 +652,20 @@ with description("a Claude Design story map") as self:
             expect(self.panel).to(contain('<div class="cx-story">Create Credentials</div>'))
 
     with context("rendered with a screen that serves only a scenario of a story"):
-        with before.each:
+        # Both examples only read the files this one canvas draws, so it is drawn once for them, under a name of its own
+        # that the describe's own canvas, drawn before each example, does not replace.
+        with before.all:
             screen = Screen("Select plan", 1)
             screen.image = "shots/select-plan.png"
             screen.prototype = "select-plan.dc.html"
             screen.show_scenario(linked(_PLAN_EPICS, "Choose Plan › See the plan catalog"))
-            files = GraphCanvas.of(_story_map(), _ux_map(screen)).files()
-            self.files = files
+            self.scenario_files = GraphCanvas.of(_story_map(), _ux_map(screen)).files()
 
         with it("puts the story panel beside the screen, opened to the scenario's story"):
-            expect(self.files.get("project/context/select-plan.dc.html", "")).to(contain('<div class="cx-story cx-on">Choose Plan</div>'))
+            expect(self.scenario_files.get("project/context/select-plan.dc.html", "")).to(contain('<div class="cx-story cx-on">Choose Plan</div>'))
 
         with it("gives the story a thumbnail of the screen, opening the explorer at the scenario's first step"):
-            expect(self.files["project/Main.dc.html"]).to(contain('aria-label="See the plan catalog › the Customer has no account"'))
+            expect(self.scenario_files["project/Main.dc.html"]).to(contain('aria-label="See the plan catalog › the Customer has no account"'))
 
     with context("rendered with a story whose name holds double braces"):
         with before.each:
