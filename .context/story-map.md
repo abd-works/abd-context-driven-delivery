@@ -834,7 +834,7 @@ Requested (2026-11-06, as the CDD Kanban does): the chat bar sends Fix and Fix a
 
 Intended (`.sessions/_backlog/fully-integrated-app-flow.md` "claude design integration with ux tool"): the UX practice's design opens in Claude Design from the chat.
 
-### (E) [Edit Story Map Files In Story UI](../story_tests/move-work-forward-from-chat-bar/edit-story-map-files-in-story-ui/edit_story_map_files_in_story_ui_story.test.md) <!-- id:ep-v39w37 -->
+### (E) [Edit Story Map Files In Story UI](../story_tests/move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/edit-story-map-files-in-story-ui/edit_story_map_files_in_story_ui_story.test.md) <!-- id:ep-v39w37 -->
 
 The Story UI editor edits a story map, its descriptions and increments, and its scenario files through the CDD domain, and links each story to its acceptance tests. Grouped on 2026-11-24 from Integrate Practice Content Editor Apps In Chat Bar, with the scenarios of Refactor Story UI App To Web Domain Access, a story of the scenario file that was on no story of the map.
 
@@ -1968,7 +1968,7 @@ Built (2026-11-15): a right-click on a file or folder shows a menu whose one cho
 
 Built (2026-11-14): the file bar collapses to its buttons and expands again, and shows its files as a list or in their folders, the open file's folders open (`file-bar.ts` *FileBar*, `files-page-view.tsx` `FileBarView`). Requested (the person, 2026-11-14): "expand collapse file bar with buttons to swap a folder view and file list".
 
-## (E) [Act On Files From File Menu](../story_tests/review-generated-work-in-file-viewer/act-on-files-from-file-menu/act_on_files_from_file_menu_story.test.md) <!-- id:ep-x5mxek -->
+## (E) [Act On Files From File Menu](../story_tests/review-generated-work-in-file-windows/act-on-files-from-file-menu/act_on_files_from_file_menu_story.test.md) <!-- id:ep-x5mxek -->
 
 A right-click on a file or folder in the file bar acts on it through the session: delete it, validate it, show the rules it breaks, or make it a root of a practice. Requested (the person, 2026-11-26): "a right-click menu on the file viewer's folder/file tree, on files and folders": Delete, Validate, Display violations, and Add to practice with a submenu of the session's practices. Every rule (what may be deleted, what a root is) is the session's; the page calls one tool per choice.
 
@@ -1987,7 +1987,7 @@ What the file list shows follows the session's guidance selection and the chat b
 ### (S) Person --> [Resize File Bar](../story_tests/review-generated-work-in-file-windows/list-files-in-file-explorer/list_files_in_file_explorer_story.test.md#story-resize-file-bar) <!-- id:st-af425p -->
 
 Built (2026-11-15): a line between the file bar and the open file drags the bar between 160 and 900 pixels wide, and this browser remembers the width (`file-bar.ts` `resize`).
-### (S) Person --> [List Only The Files The Branch Changed](../story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md#story-list-only-the-files-the-branch-changed) <!-- id:st-dhxlvl -->
+### (S) Person --> List Only The Files The Branch Changed <!-- id:st-dhxlvl -->
 
 Built (2026-11-15): the file bar's Changed button, with its count, lists only the files the session's branch changed, a published design canvas kept (`file-bar.ts` `toggleChangedOnly`, `entries`). Requested (the person, 2026-11-15): "Yes, add it", to a changed-only filter for a session on the whole repository, where UX's mockup pattern lists about 150 files.
 
@@ -2001,7 +2001,7 @@ Requested (the person, 2026-12-02, from the pml-web chat): "we should only open 
 
 ## (E) Count And Fix Violations From Chat Bar And Board <!-- id:ep-yworcu -->
 
-[Scenarios](../story_tests/review-generated-work-in-file-viewer/review-graph-violations-in-files-app/review_graph_violations_in_files_app_story.test.md). These take in the board's and the chat bar's Read Graph Violations sub-epics (2026-11-06): a violation is read from the session's live graph wherever it shows, and fixed from where it is read.
+[Scenarios](../story_tests/review-generated-work-in-file-windows/count-and-fix-violations-from-chat-bar-and-board/count_and_fix_violations_from_chat_bar_and_board_story.test.md). These take in the board's and the chat bar's Read Graph Violations sub-epics (2026-11-06): a violation is read from the session's live graph wherever it shows, and fixed from where it is read.
 
 ### (S) Person --> [Fix Graph Violations From Chat Bar](../story_tests/review-generated-work-in-file-windows/count-and-fix-violations-from-chat-bar-and-board/count_and_fix_violations_from_chat_bar_and_board_story.test.md#story-fix-graph-violations-from-chat-bar) <!-- id:st-1uq958 -->
 
@@ -2009,7 +2009,7 @@ Requested (2026-11-06, "board and chat ... fix"): Fix in the action picker sends
 
 ## (E) Align Formats In Files App <!-- id:ep-m78fhk -->
 
-[Scenarios](../story_tests/review-generated-work-in-file-viewer/align-formats-in-files-app/align_formats_in_files_app_story.test.md).
+[Scenarios](../story_tests/review-generated-work-in-file-windows/align-formats-in-files-app/align_formats_in_files_app_story.test.md).
 
 ### (S) Person --> [Diagnose And Align Session Formats](../story_tests/review-generated-work-in-file-windows/align-formats-in-files-app/align_formats_in_files_app_story.test.md#story-diagnose-and-align-session-formats) <!-- id:st-mxidr7 -->
 
@@ -2465,7 +2465,7 @@ Requested (2026-11-06): new in the Story UI app; replaces what the design canvas
 
 Requested (2026-11-06): new in the Story UI app; replaces what the design canvas does today, where inferred, when no prototype applies, the explorer shows the step's screenshot, skipping blank captures (`_blank` in `nodes.py`).
 
-#### (S) Story UI --> [Keep Each Screen's Own Stylesheets](../story_tests/explore-stories-in-story-ui/frame-design-canvas-screens-in-explorer/frame_design_canvas_screens_in_explorer_story.test.md#story-keep-each-screens-own-stylesheets) <!-- id:st-icq6m8 -->
+#### (S) Story UI --> [Keep Each Screen's Own Stylesheets](../story_tests/explore-stories-in-story-ui/integrate-story-explorer-with-ux-canvas-explorer/show-ux-screens-in-the-story-explorer/show_ux_screens_in_the_story_explorer_story.test.md#story-keep-each-screens-own-stylesheets) <!-- id:st-icq6m8 -->
 
 Requested (2026-11-06): new in the Story UI app; replaces what the design canvas does today, where inferred, `_stylesheets` in `nodes.py` links every stylesheet the prototype screens use, so a screen drawn inside the explorer keeps its own look.
 
