@@ -295,12 +295,31 @@ class SavedPractice:  # id:cl-oosn29
                 todo.extend(children.get(node_id, []))
         return found
 
-    def outside(self, identities: list[str], types: frozenset[str]) -> set[str]:
-        """The ids of the practice's nodes of types that neither carry one of identities nor are held under one that
-        does, through the practice's edges: what lies outside the work those identities scope."""
-        wanted = set(identities)
-        inside = self.held_under({node.node_id for node in self.nodes if node.identity and node.identity in wanted})
+    def outside(self, paths: list[str], types: frozenset[str]) -> set[str]:
+        """The ids of the practice's nodes of types that neither stand at one of paths nor are held under one that
+        does, through the practice's edges: what lies outside the work those paths scope."""
+        wanted = set(paths)
+        inside = self.held_under({node_id for node_id, path in self._paths_by_id().items() if path in wanted})
         return {node.node_id for node in self.nodes if node.type in types and node.node_id not in inside}
+
+    def _paths_by_id(self) -> dict[str, str]:
+        """Each saved node's path, by its id: the kebab case of the name of each node its direct edges hang it under,
+        from the top of its tree down, then its own (``Node.path``). The practice's root, which no node record keeps,
+        starts every path."""
+        parents = {}
+        for edge in self.edges:
+            if edge.type.display == "direct":
+                parents.setdefault(edge.child, edge.parent)
+        names = {node.node_id: Name(node.name).kebab for node in self.nodes}
+        paths: dict[str, str] = {}
+        for node_id in names:
+            levels, at, seen = [], node_id, set()
+            while at in names and at not in seen:
+                seen.add(at)
+                levels.append(names[at])
+                at = parents.get(at, "")
+            paths[node_id] = "/".join(reversed(levels))
+        return paths
 
     @property
     def violated(self) -> SavedPractice:

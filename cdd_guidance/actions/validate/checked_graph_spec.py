@@ -162,7 +162,7 @@ with description("a validate call's checked graph"):
 _STORY_MAP = "# (E) Sell Books\n## (E) Take Orders\n### (S) Customer --> Place Order\n"
 _UNPLACED = (
     "# Sub-epic: Take Orders\n\n"
-    "## Story: Gift Order <!-- id:st-gift01 -->\n\n#### Scenario: Gift one book\n\n*Given* a Customer\n*When* the Customer gifts a book\n*Then* the gift is sent\n\n"
+    "## Story: Gift Order\n\n#### Scenario: Gift one book\n\n*Given* a Customer\n*When* the Customer gifts a book\n*Then* the gift is sent\n\n"
     "## Story: Wrap Order\n\n#### Scenario: Wrap one book\n\n*Given* a Customer\n*When* the Customer wraps a book\n*Then* the book is wrapped\n"
 )
 
@@ -175,7 +175,8 @@ with description("a validate call's checked graph in a session that links its st
         fixture = RuleFixture(Stories, {"story-map.md": _STORY_MAP, "story_tests/sell-books/take-orders/take_orders_story.test.md": _UNPLACED})
         self.throwaway = ThrowawayProject()
         session = ToolCall(project=self.throwaway.root).session
-        session.keep_text("## Story: Gift Order <!-- id:st-gift01 -->\n")
+        gift = next(node for node in fixture.practice.reading.in_graph.nodes("Story") if node.name == "Gift Order")
+        session.keep_text(f"## Story: [Gift Order](#{gift.path})\n")
         saved = self.throwaway.root / "stories-graph.json"
         saved.write_text(SavedGraph.from_graph(fixture.practice.reading.graph).text, encoding="utf-8")
         self.found = CheckedGraph(session, [], NamedToCheck(graph=str(saved))).found()

@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import re
 from pathlib import Path
-
-from harness.markdown.identity_mark import IdentityMark
+from typing import Callable
 
 _HEADING = "# "
-_STORY = re.compile(r"^#+\s*Story:\s*(.+?)\s*$")
+_STORY_LINK = re.compile(r"^#+\s*Story:\s*\[[^\]]*\]\(#([^)\s]+)\)\s*$")
+_STORY_LINK_TARGET = re.compile(r"\]\(#([^)\s]+)\)")
 
 
 class IdeaFile:
@@ -40,33 +40,26 @@ class IdeaFile:
         return "\n".join(body).strip()
 
     @property
-    def story_identities(self) -> list[str]:
-        """The identities of the stories its `Story:` headings link, in order: the stories of the story map its work is
-        about. Each heading links its story by the identity mark at its end (````), the one the
-        story carries in every format the map is written in, so a story renamed since is still the one it links; a
-        heading that carries none links no story yet."""
-        return [IdentityMark(line).identity for line in self._lines if self._names_a_story(line) and IdentityMark(line).identity]
+    def story_paths(self) -> list[str]:
+        """The paths of the stories its `Story:` headings link, in order: the stories of the story map its work is
+        about. Each heading links its story by a link to the story's full path
+        (``#### Story: [Add Child Ticket](#maintain-tickets/organize-ticket-hierarchy/add-child-ticket)``), the only way
+        a file outside the map names a node; a heading that names a story in words alone links none."""
+        return [found.group(1) for found in (_STORY_LINK.match(line) for line in self._lines) if found is not None]
 
-    def link_stories(self, identities: dict[str, str]) -> None:
-        """Link each `Story:` heading that carries no identity to the story identities holds for the name it gives, by
-        writing that identity at its end; a heading identities names no story for stays as it is, and the file is not
-        written when no heading is linked."""
+    def follow_story_links(self, moved_to: Callable[[str], str]) -> None:
+        """Rewrite the path each `Story:` heading links to as moved_to answers it for that path, as a rename or a move
+        of a story on the map does in the same change; the file is not written when no link moved."""
         lines = self._path.read_text(encoding="utf-8").splitlines(keepends=True) if self.exists() else []
-        linked = [self._linked(line, identities) for line in lines]
-        if linked != lines:
-            self._path.write_text("".join(linked), encoding="utf-8")
+        followed = [self._followed(line, moved_to) for line in lines]
+        if followed != lines:
+            self._path.write_text("".join(followed), encoding="utf-8")
 
-    def _linked(self, line: str, identities: dict[str, str]) -> str:
-        """line carrying the identity of the story it names, when it is a `Story:` heading with none that identities
-        holds one for; else line as it is."""
-        mark = IdentityMark(line)
-        story = _STORY.match(mark.words)
-        if story is None or mark.identity:
+    def _followed(self, line: str, moved_to: Callable[[str], str]) -> str:
+        """line with the path its link names moved, when it is a `Story:` heading that links a story; else as it is."""
+        if _STORY_LINK.match(line.rstrip()) is None:
             return line
-        return mark.on(identities.get(story.group(1), ""))
-
-    def _names_a_story(self, line: str) -> bool:
-        return _STORY.match(IdentityMark(line).words) is not None
+        return _STORY_LINK_TARGET.sub(lambda link: f"](#{moved_to(link.group(1))})", line)
 
     def write(self, heading: str, text: str) -> None:
         """Write the whole file: heading, when there is one, then text under it."""

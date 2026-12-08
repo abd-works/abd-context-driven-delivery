@@ -349,6 +349,11 @@ _WORK_FORWARD = "move-work-forward-from-chat-bar"
 _EDITOR_APPS = f"{_WORK_FORWARD}/integrate-practice-content-editor-apps-in-chat-bar"
 
 
+# The ticket's headings that link the checkout-flow map's stories by path.
+_LINKED_KANBAN = f"## Story: [Open Kanban Side Panel From Chat Bar](#{_EDITOR_APPS}/open-kanban-side-panel-from-chat-bar)"
+_LINKED_STORY_UI = f"## Story: [Open Story UI Side Panel From Chat Bar](#{_EDITOR_APPS}/open-story-ui-side-panel-from-chat-bar)"
+
+
 def _in_map(path: str) -> dict:
     """The part of the story map at path, as a scope sends it: its file and its path."""
     return {"file": MAP_FILE, "read_path": path}
@@ -1080,7 +1085,7 @@ with description("a story map edited through its tools") as self:
     with context("opened in a session whose ticket links its stories"):
         with before.all:
             self.project = StoryMapProject.fresh(SPACED_MAP)
-            self.project.write(IDEA_FILE, "# Checkout flow\n\n## Story: Open Kanban Side Panel From Chat Bar\n\n## Story: Open Story UI Side Panel From Chat Bar\n")
+            self.project.write(IDEA_FILE, f"# Checkout flow\n\n{_LINKED_KANBAN}\n\n{_LINKED_STORY_UI}\n")
             self.shown = self.project.call("story-map.open_in_session")
 
         with it("should scope the map to the stories the session links and the epics above them, in map order"):
@@ -1091,25 +1096,38 @@ with description("a story map edited through its tools") as self:
             with patch.object(GraphReads, "current", side_effect=AssertionError("the graph was made current again for the scope")):
                 expect([part.read_path for part in loaded.scope]).to(equal([_WORK_FORWARD, _EDITOR_APPS, f"{_EDITOR_APPS}/open-story-ui-side-panel-from-chat-bar", f"{_EDITOR_APPS}/open-kanban-side-panel-from-chat-bar"]))
 
-    with context("opened in a session whose ticket links a story renamed on the map since"):
+    with context("opened in a session whose ticket links a story renamed through story.rename"):
         with before.all:
-            project = StoryMapProject.fresh(SPACED_MAP.replace("Open Story UI Side Panel From Chat Bar", "Open Story UI Beside The Chat"))
-            project.write(IDEA_FILE, "# Checkout flow\n\n## Story: Open Story UI Side Panel From Chat Bar\n")
-            self.shown = project.call("story-map.open_in_session")
+            self.project = StoryMapProject.fresh(SPACED_MAP)
+            self.project.write(IDEA_FILE, f"# Checkout flow\n\n{_LINKED_STORY_UI}\n")
+            self.project.call("story.rename", **self.project.named("Open Story UI Side Panel From Chat Bar"), name="Open Story UI Beside The Chat")
+            self.shown = self.project.call("story-map.open_in_session")
+
+        with it("should link the ticket's heading to the story's new path"):
+            expect(self.project.text(IDEA_FILE)).to(contain(f"## Story: [Open Story UI Side Panel From Chat Bar](#{_EDITOR_APPS}/open-story-ui-beside-the-chat)\n"))
 
         with it("should scope the map to that story under its new name"):
             expect(self.shown["scope"]).to(equal([_in_map(_WORK_FORWARD), _in_map(_EDITOR_APPS), _in_map(f"{_EDITOR_APPS}/open-story-ui-beside-the-chat")]))
 
-    with context("opened in a session whose ticket names a story by a heading with no identity"):
+    with context("opened in a session whose ticket links a story renamed on the map by hand since"):
+        with before.all:
+            project = StoryMapProject.fresh(SPACED_MAP.replace("Open Story UI Side Panel From Chat Bar", "Open Story UI Beside The Chat"))
+            project.write(IDEA_FILE, f"# Checkout flow\n\n{_LINKED_STORY_UI}\n")
+            self.shown = project.call("story-map.open_in_session")
+
+        with it("should scope the map to none of its stories, since no story stands at the path the ticket links"):
+            expect(self.shown["scope"]).to(equal([]))
+
+    with context("opened in a session whose ticket names a story in words alone"):
         with before.all:
             self.project = StoryMapProject.fresh(SPACED_MAP)
             self.project.write(IDEA_FILE, "# Checkout flow\n\n## Story: Open Kanban Side Panel From Chat Bar\n")
             self.shown = self.project.call("story-map.open_in_session")
 
-        with it("should scope the map to the story of that name on the knowledge graph"):
-            expect(self.shown["scope"]).to(equal([_in_map(_WORK_FORWARD), _in_map(_EDITOR_APPS), _in_map(f"{_EDITOR_APPS}/open-kanban-side-panel-from-chat-bar")]))
+        with it("should scope the map to none of its stories, since a name is no link"):
+            expect(self.shown["scope"]).to(equal([]))
 
-        with it("should link the heading to that story by writing its identity on it"):
+        with it("should leave the heading as the person wrote it"):
             expect(self.project.text(IDEA_FILE)).to(contain("## Story: Open Kanban Side Panel From Chat Bar\n"))
 
     with context("opened in a session that names no story"):

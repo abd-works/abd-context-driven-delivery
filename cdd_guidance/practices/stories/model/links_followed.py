@@ -83,7 +83,8 @@ class LinksFollowed:
     def saved_with(self, save: Callable[[], "StoryMap"]) -> "StoryMap":
         """Save the edit (save), then rewrite each link, in each file of another practice whose nodes the graph linked
         to a node the edit moved, and in each Stories file writing a step that observes an example the edit moved, to
-        name the node's new path; answer what save answered. A map opened from no file
+        name the node's new path, and each `Story:` link of the session's idea file, which names the stories its
+        ticket covers; answer what save answered. A map opened from no file
         has no graph, and is saved, or refused, as save says."""
         if self._session is None:
             return save()
@@ -100,6 +101,8 @@ class LinksFollowed:
                 drawing.write_text(text, encoding="utf-8")
             raise
         rewritten = [path for path in files if self._rewritten(path, moved)]
+        if moved:
+            self._session.idea_file.follow_story_links(lambda path: _followed(path, moved))
         if rewritten:
             self._session.session_graph.read_again(rewritten)
         return saved

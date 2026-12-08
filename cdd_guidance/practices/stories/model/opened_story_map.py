@@ -11,7 +11,6 @@ from typing import TYPE_CHECKING, Callable
 from harness.annotations.name import Name
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.node_lines import NodeLines
-from harness.graph.node_filter import Filter
 from harness.guidance.practice_formats import Rendered, RenderRequest
 from harness.markdown.format import Format
 
@@ -38,10 +37,6 @@ if TYPE_CHECKING:
 _EPIC_OR_STORY_HEADING = re.compile(r"^#{1,6}\s+(?:\((?:E|S)\)|(?:sub-)?epic:|story:)", re.IGNORECASE | re.MULTILINE)
 # The kinds of node (``semantic_type``) such a heading writes.
 _HEADED_KINDS = ("Epic", "Story")
-
-# The kind of node (``semantic_type``) each type the graph records an epic or a story as is: a sub-epic is an epic nested
-# in another, whichever file reads it nested.
-_KINDS_BY_RECORDED_TYPE = {"Epic": "Epic", "SubEpic": "Epic", "Story": "Story"}
 
 
 class StoryMapEditRefused(Exception):
@@ -173,17 +168,6 @@ class OpenedStoryMap:
         if self._story_files.reader_of(self._path) is None:
             return ""
         return f"{self.file} is a story test, which is read and not edited: edit the scenarios file it writes"
-
-    @property
-    def _identities_held(self) -> dict[tuple, str]:
-        """The identity each epic and story carries, by its kind and name, as the session's graph holds them now, made
-        current or not."""
-        found: dict[tuple, set[str]] = {}
-        for recorded, kind in _KINDS_BY_RECORDED_TYPE.items():
-            for node in self._stories.reading.in_graph.nodes(recorded):
-                if node.identity:
-                    found.setdefault((kind, node.name), set()).add(node.identity)
-        return {key: identities.pop() for key, identities in found.items() if len(identities) == 1}
 
     def save(self) -> StoryMap:
         """Save the edit made on the map last shown through the knowledge graph, then answer the map as the graph now
@@ -885,15 +869,13 @@ class OpenedStoryMap:
 
     @property
     def in_scope(self) -> set[str]:
-        """The paths of the part of the map the session's ticket covers: each story it links and each epic above
-        one, as the graph *Filter* keeps them on the session's knowledge graph as the map was shown, which is not made
-        current again for it. Empty when the ticket links no story."""
-        linked = self._session_story_identities
-        if not linked:
-            return set()
-        wanted = Filter(self._session.graph, {"practice": self._stories.key, "types": list(_KINDS_BY_RECORDED_TYPE), "identities": linked})
-        kept = [found.node for found in wanted.collect([self._stories.reading.in_graph.root]) if found.node is not None]
-        return {node.path for story in kept if story.type == "Story" for node in self._with_epics_above(story) if node.path}
+        """The paths of the part of the map the session's ticket covers: each story it links by path and each epic
+        above one, as the session's knowledge graph holds them as the map was shown, which is not made current again
+        for it. Empty when the ticket links no story; a link to a path no story stands at covers nothing."""
+        linked = self._session.story_paths
+        held = self._stories.reading.in_graph
+        stories = [node for path in linked for node in held.nodes_at_path(path) if node.type == "Story"]
+        return {node.path for story in stories for node in self._with_epics_above(story) if node.path}
 
     def _with_epics_above(self, story: Node) -> list[Node]:
         """story and each node above it, up to its practice's root."""
@@ -901,15 +883,6 @@ class OpenedStoryMap:
         while found[-1].parent is not None:
             found.append(found[-1].parent)
         return found
-
-    @property
-    def _session_story_identities(self) -> list[str]:
-        """The identities of the stories the session's ticket links. A `Story:` heading of its idea file that carries no
-        identity yet is linked first to the story of that name the session's knowledge graph holds, so from then on the
-        ticket covers that story whatever it is renamed to."""
-        idea = self._session.idea_file
-        idea.link_stories({name: identity for (kind, name), identity in self._identities_held.items() if kind == "Story"})
-        return idea.story_identities
 
     @property
     def _story_files(self) -> ProjectStoryFiles:

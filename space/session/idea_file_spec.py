@@ -12,7 +12,7 @@ _TICKET = """# Maintain Tickets On Board
 
 ### Feature: Maintain Tickets
 
-#### Story: Edit Ticket Text <!-- id:st-edit01 -->
+#### Story: [Edit Ticket Text](#move-work-forward-on-session-board/maintain-tickets/edit-ticket-text)
 
 *Person*. A double click edits the card's text.
 
@@ -22,7 +22,7 @@ _TICKET = """# Maintain Tickets On Board
 
 ### Feature: Organize Ticket Hierarchy
 
-#### Story: Add Child Ticket <!-- id:st-child1 -->
+#### Story: [Add Child Ticket](#move-work-forward-on-session-board/organize-ticket-hierarchy/add-child-ticket)
 """
 
 
@@ -37,28 +37,27 @@ with description("an idea file") as self:
         with before.each:
             self.idea = _idea_file()
 
-        with it("should list the identities its Story headings carry, in order"):
-            expect(self.idea.story_identities).to(equal(["st-edit01", "st-child1"]))
+        with it("should list the paths its Story headings link to, in order"):
+            expect(self.idea.story_paths).to(equal([
+                "move-work-forward-on-session-board/maintain-tickets/edit-ticket-text",
+                "move-work-forward-on-session-board/organize-ticket-hierarchy/add-child-ticket",
+            ]))
 
-    with context("that names a story by a heading that carries no identity"):
+        with it("should link no story by a heading that names one in words alone"):
+            expect([path for path in self.idea.story_paths if path.endswith("tag-ticket-session")]).to(equal([]))
+
+    with context("whose linked story moves to another path"):
         with before.each:
             self.idea = _idea_file()
-            self.idea.link_stories({"Tag Ticket Session": "st-tag001", "Edit Ticket Text": "st-other1"})
+            old = "move-work-forward-on-session-board/maintain-tickets/edit-ticket-text"
+            self.idea.follow_story_links(lambda path: "move-work-forward-on-session-board/maintain-tickets/change-ticket-text" if path == old else path)
 
-        with it("should carry the identity of the story that heading names"):
-            expect(self.idea.story_identities).to(equal(["st-edit01", "st-tag001", "st-child1"]))
+        with it("should link the story at its new path"):
+            expect(self.idea.story_paths[0]).to(equal("move-work-forward-on-session-board/maintain-tickets/change-ticket-text"))
 
-        with it("should write the identity at the end of that heading"):
-            expect(self.idea.path.read_text(encoding="utf-8")).to(equal(_TICKET.replace("#### Story: Tag Ticket Session\n", "#### Story: Tag Ticket Session <!-- id:st-tag001 -->\n")))
-
-    with context("given identities for none of its unlinked headings"):
-        with before.each:
-            self.idea = _idea_file()
-            self.idea.link_stories({"Open Board": "st-open01"})
-
-        with it("should leave the file as it was"):
-            expect(self.idea.path.read_text(encoding="utf-8")).to(equal(_TICKET))
+        with it("should leave the heading's words and every other line as they were"):
+            expect(self.idea.path.read_text(encoding="utf-8")).to(equal(_TICKET.replace("maintain-tickets/edit-ticket-text", "maintain-tickets/change-ticket-text")))
 
     with context("that is not there"):
         with it("should link no stories"):
-            expect(IdeaFile(Path(tempfile.mkdtemp()) / "missing.md").story_identities).to(equal([]))
+            expect(IdeaFile(Path(tempfile.mkdtemp()) / "missing.md").story_paths).to(equal([]))
