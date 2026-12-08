@@ -1,0 +1,32 @@
+{
+  "chat": "f29ceb88-8ef8-4727-935f-0f040bbb6cac",
+  "taken_off": "2026-12-08T06:24:44.380700+00:00",
+  "prompts": [
+    {
+      "id": "a0d836090c3c",
+      "text": "Hardening: report every tier's failures and performance problems with proposed fixes, and ask before fixing",
+      "steps": [
+        {
+          "text": "Gather each tier's failures and slow specs with their causes",
+          "state": "pending"
+        },
+        {
+          "text": "Include Bolt's finding: a story test holding stories the map lacks makes StoriesReadAgain read all of Stories in the worker (15-20 s)",
+          "state": "pending"
+        },
+        {
+          "text": "Include Bolt's finding: after an in-place edit the next refresh order serialises the whole graph on the server (GraphBuild._order -> SavedGraph.from_graph, 0.7-5 s)",
+          "state": "pending"
+        },
+        {
+          "text": "Include graph-fixes' Files app e2e results (explore-graph passes; 4 real failures Sparky fixes on da1c3d65a9b5) and issue #157, a dev lane restart rebuilding the whole graph in 375 s (Bolt fixes)",
+          "state": "pending"
+        },
+        {
+          "text": "Propose a fix for each and ask before fixing",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

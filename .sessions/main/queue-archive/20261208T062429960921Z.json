@@ -1,0 +1,48 @@
+{
+  "chat": "f29ceb88-8ef8-4727-935f-0f040bbb6cac",
+  "taken_off": "2026-12-08T06:24:29.960921+00:00",
+  "prompts": [
+    {
+      "id": "74de8121b65a",
+      "text": "Hardening: run the unit tier and find its obvious performance problems",
+      "steps": [
+        {
+          "text": "Run the unit tier once, timing every file (646/662 pass; 13 path-identity, 3 a few ms over budget)",
+          "state": "done"
+        },
+        {
+          "text": "List the slowest files and examples (6 files over 5 s hold 107 of 459 s)",
+          "state": "done"
+        },
+        {
+          "text": "Find the cause: Files app story tiers (24 s, 21 s) call session_graph.current 217-255 times, each rescanning the working copy (~5 s), and build a fresh project per context (11-24 whole reads, 3-7 s); story_map_edits_spec 32 s as diagnosed",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "87170d62eb51",
+      "text": "TDD practice: add heavy and e2e test speed guidance and rules, as the unit tier already has",
+      "steps": [
+        {
+          "text": "Read the unit tier speed guidance and rules already in tdd.md",
+          "state": "pending"
+        },
+        {
+          "text": "Write the heavy and e2e speed guidance and rules from what this hardening found",
+          "state": "pending"
+        },
+        {
+          "text": "Validate the TDD practice and reinstall",
+          "state": "pending"
+        },
+        {
+          "text": "Commit and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": true
+    }
+  ]
+}

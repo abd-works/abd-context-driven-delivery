@@ -1,0 +1,240 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "74de8121b65a",
+      "text": "Hardening: run the unit tier and find its obvious performance problems",
+      "steps": [
+        {
+          "text": "Run the unit tier once, timing every file (646/662 pass; 13 path-identity, 3 a few ms over budget)",
+          "state": "done"
+        },
+        {
+          "text": "List the slowest files and examples (6 files over 5 s hold 107 of 459 s)",
+          "state": "done"
+        },
+        {
+          "text": "Find the cause: Files app story tiers (24 s, 21 s) call session_graph.current 217-255 times, each rescanning the working copy (~5 s), and build a fresh project per context (11-24 whole reads, 3-7 s); story_map_edits_spec 32 s as diagnosed",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "772fee76cbde",
+      "text": "Hardening: run the heavy tier and find its obvious performance problems",
+      "steps": [
+        {
+          "text": "Ran the heavy tier: 44 minutes, 20 files failed (graph_build, graph_incremental, format_alignment, session, story explorer and others)",
+          "state": "done"
+        },
+        {
+          "text": "List the slowest specs and where their time goes (clean_engineering 207 s, graph 90 s, align 44 s so far)",
+          "state": "done"
+        },
+        {
+          "text": "Sort the 20 failures into real defects and ones caused by the long-path files (#162) or a busy machine",
+          "state": "done"
+        },
+        {
+          "text": "Find the cause of each obvious slow one",
+          "state": "done"
+        }
+      ]
+    },
+    {
+      "id": "a8ee448359a1",
+      "text": "Hardening: run the e2e tier and find its obvious performance problems",
+      "steps": [
+        {
+          "text": "Run the e2e tier, timing each spec, leaving out the four Files app specs graph-fixes is rerunning (explore-graph, list-all-files, open-files, switch-files)",
+          "state": "pending"
+        },
+        {
+          "text": "List the slowest specs and where their time goes",
+          "state": "pending"
+        },
+        {
+          "text": "Find the cause of each obvious slow one",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "a0d836090c3c",
+      "text": "Hardening: report every tier's failures and performance problems with proposed fixes, and ask before fixing",
+      "steps": [
+        {
+          "text": "Gather each tier's failures and slow specs with their causes",
+          "state": "pending"
+        },
+        {
+          "text": "Include Bolt's finding: a story test holding stories the map lacks makes StoriesReadAgain read all of Stories in the worker (15-20 s)",
+          "state": "pending"
+        },
+        {
+          "text": "Include Bolt's finding: after an in-place edit the next refresh order serialises the whole graph on the server (GraphBuild._order -> SavedGraph.from_graph, 0.7-5 s)",
+          "state": "pending"
+        },
+        {
+          "text": "Include graph-fixes' Files app e2e results (explore-graph passes; 4 real failures Sparky fixes on da1c3d65a9b5) and issue #157, a dev lane restart rebuilding the whole graph in 375 s (Bolt fixes)",
+          "state": "pending"
+        },
+        {
+          "text": "Propose a fix for each and ask before fixing",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "87170d62eb51",
+      "text": "TDD practice: add heavy and e2e test speed guidance and rules, as the unit tier already has",
+      "steps": [
+        {
+          "text": "Read the unit tier speed guidance and rules already in tdd.md",
+          "state": "pending"
+        },
+        {
+          "text": "Write the heavy and e2e speed guidance and rules from what this hardening found",
+          "state": "pending"
+        },
+        {
+          "text": "Validate the TDD practice and reinstall",
+          "state": "pending"
+        },
+        {
+          "text": "Commit and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "f70c326db4d4",
+      "text": "Make the Files app and the Story UI fast to open: opening the file explorer, toggling a practice or fidelity, and loading the Story UI should read the knowledge graph already built, and the file list should stop vanishing every minute or so.",
+      "steps": [
+        {
+          "text": "Fixed the file list blanking every 25 s (92dcadad1) and kept each file's fidelity until the graph's nodes change (2faa7b150)",
+          "state": "done"
+        },
+        {
+          "text": "Reshape to practice.files and practice.fidelities.<name>.files, kept by the graph as it adds and drops nodes, every caller moved",
+          "state": "done"
+        },
+        {
+          "text": "Keep the working copy's file list between calls, read again only when files change, with All session files and Files under the root sharing one walk",
+          "state": "done"
+        },
+        {
+          "text": "Time the Story UI load once issue #162's long-path fix is in, and find where its time goes",
+          "state": "done"
+        },
+        {
+          "text": "Ship to stable and time the Files app and Story UI opening again",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Make board.show fast: 3-5 s on each Files app open, and the Kanban board asks it every 4 s (2.6-7.4 s per call)",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Make moving an epic before the epic beside it in the Story UI fast: it takes over a minute",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Make a Story UI edit fast with draw.io and whiteboard chosen: an edit is much faster without them, so drawing them again takes most of its time",
+          "state": "pending"
+        }
+      ],
+      "is_done": false
+    },
+    {
+      "id": "e08fa874a78a",
+      "text": "Story UI edits apply at once and sync in the background: every move, add, rename and delete shows in the UI immediately, queued edits go to the server in order, and the UI never waits on a save",
+      "steps": [
+        {
+          "text": "Remove the read-back from every story map save: the edit changes the graph in place and writes the file (abf9c7ebe, 83cb84d99, bfcf6faea: no whole read before an edit either)",
+          "state": "done"
+        },
+        {
+          "text": "Story UI: apply each edit to its own map at once and queue it",
+          "state": "pending"
+        },
+        {
+          "text": "Send queued edits to the server in order; show one that fails and roll back only that edit",
+          "state": "pending"
+        },
+        {
+          "text": "Test many fast moves in a row on the real map, each shown at once and all saved",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Take the whole-graph read out of the six fallback saves (save_actor_changed, _save_on_own_lines fallback, _read_saved, _taken_in_place, _save_first_scenarios_file, _write_slice)",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "478ecfdfb23b",
+      "text": "[decision required] Story UI performance: measure opening an unchanged graph, changing, moving and deleting an element through the Playwright e2e and heavy tests, find the bottlenecks and group them before fixing any",
+      "steps": [
+        {
+          "text": "#155/#157 part 1/#159/#160 fixed and pushed (f5239d629, 2d49f5567, b63d22da1); #157 refresh part 1: TDD overlay keeps test-file calls, test-code asks cached (98cdfc29a)",
+          "state": "done"
+        },
+        {
+          "text": "#157 2b: a scenarios-file refresh reads its unchanged story test .py with it, so Clean Engineering reads again and reruns ComparedFacts and its whole-practice checks; keep CE out when the story test is unchanged",
+          "state": "pending"
+        },
+        {
+          "text": "#157 2c: whole-practice checks on every refresh that reaches CE (unused_classes, unused_operations, code_reach operations, about 18 s) to run only on what the change reached",
+          "state": "pending"
+        },
+        {
+          "text": "#157 2d: Stories read_with/_files_held walks every scenario's ancestors (8 s), NodeTree rebuild (8 s), loading the saved graph runs a whole CHECK pass; or the first open answers from the saved graph and refreshes after (needs graph_reads.py, coordinator's word)",
+          "state": "pending"
+        },
+        {
+          "text": "Time the first open after a restart on C:/b157 until seconds; comment #157 Status: resolved, close, failure-fix.report fixed; tell the coordinator",
+          "state": "pending"
+        }
+      ],
+      "robot": "Bolt"
+    },
+    {
+      "id": "284c0590fdb1",
+      "text": "Finish what graph-fixes left: the List Every File In Session Folders scenarios edits, and the heavy and e2e specs its changes touch, run only on the person's yes",
+      "steps": [
+        {
+          "text": "Once the lane serves graph-fixes (18adad988, b63d22da1): take the story description out of the notes in the List Every File In Session Folders scenarios file with story.edit_description, and bring its first scenario's steps 6 and 7 to the 2026-12-05 All files definition with step.edit_text (they answered StoryNodeNotFound and ran for minutes on the old lane)",
+          "state": "pending"
+        },
+        {
+          "text": "Decide the uncommitted line 'And it leaves out README.md' in list_files_in_file_explorer_story.test.md (not written by a robot; contradicts the line below)",
+          "state": "pending"
+        },
+        {
+          "text": "Ask the person, then run the heavy specs: story_map_edits_through_graph_heavy_spec, session_graph_heavy_spec, put_off_save_heavy_spec, front_door_heavy_spec, graph_build_heavy_spec, graph_incremental_heavy_spec, project_story_canvas_heavy_spec, the DDD heavy specs",
+          "state": "pending"
+        },
+        {
+          "text": "Ask the person, then run the e2e specs: the 23 Files app story tests moved by a775dd504, the canvas e2e and the Story UI Playwright e2e",
+          "state": "pending"
+        },
+        {
+          "text": "Off-map story_tests folders still to place: comment-on-any-window (story map links point at the old folder), read-classes-in-class-boxes, integrate-practice-content-editor-apps-in-chat-bar, seven single-story folders whose stories left the map",
+          "state": "pending"
+        }
+      ]
+    }
+  ],
+  "themes": {
+    "Widget": "front door",
+    "Cog": "launcher",
+    "Zap": "versioned builds",
+    "Pixel": "connectivity lead",
+    "Sparky": "release 1.3.0",
+    "Gizmo": "thin slice drawing",
+    "Bolt": "Story UI performance: time opening and editing the story map, and fix the slow spots"
+  }
+}

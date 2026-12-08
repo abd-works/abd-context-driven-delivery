@@ -1,0 +1,24 @@
+{
+  "chat": "f29ceb88-8ef8-4727-935f-0f040bbb6cac",
+  "taken_off": "2026-12-08T06:25:31.268796+00:00",
+  "prompts": [
+    {
+      "id": "a8ee448359a1",
+      "text": "Hardening: run the e2e tier and find its obvious performance problems",
+      "steps": [
+        {
+          "text": "Run the e2e tier, timing each spec, leaving out the four Files app specs graph-fixes is rerunning (explore-graph, list-all-files, open-files, switch-files)",
+          "state": "pending"
+        },
+        {
+          "text": "List the slowest specs and where their time goes",
+          "state": "pending"
+        },
+        {
+          "text": "Find the cause of each obvious slow one",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}
