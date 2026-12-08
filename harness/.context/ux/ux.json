@@ -1,6 +1,6 @@
 {
   "name": "guidance page",
-  "scope": "[Interact With Generated Content Using Guidance Panel](#interact-with-generated-content-using-guidance-panel)",
+  "scope": "[Arrange Panes](#interact-with-generated-content-using-guidance-panel/arrange-panes), [Drive Child Windows From A Parent](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent)",
   "story_references": [],
   "object_references": [],
   "context": {
