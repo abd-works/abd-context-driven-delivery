@@ -3,6 +3,7 @@ observations and steps to the operations they invoke, each test file's tier, and
 fixture is a small project read once, through the real working-copy build, for the examples that look at it."""
 
 import json
+from unittest.mock import patch
 
 from expects import contain, equal, expect
 from mamba import before, context, description, it
@@ -11,6 +12,7 @@ from harness.graph.rule_fixture import RuleFixture
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices and TDD with the practice catalogue
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
+from cdd_guidance.practices.clean_engineering.reading.code_file import CodeFile
 from cdd_guidance.practices.tdd.rules import BY_SLUG
 from cdd_guidance.practices.tdd.tdd import Tdd
 from cdd_guidance.practices.tdd.rules.rule_examples import EXAMPLES, specs_fixture, tested_code_fixture
@@ -167,6 +169,46 @@ describe('the shop server', () => {
 }
 
 
+_RECEIPT = """
+class Receipt:
+    def total(self):
+        return 0
+"""
+_TAX = """
+
+    def tax(self):
+        return 0
+"""
+_CART_EMPTIED = """
+    def empty(self):
+        self.items = []
+"""
+
+
+def _code_and_specs(files: dict[str, str]) -> RuleFixture:
+    """Code and its specs read by Clean Engineering alone, so what a spec reaches is only what TDD finds its code calls."""
+    return RuleFixture(CleanEngineering, {name: text.strip() + "\n" for name, text in files.items()})
+
+
+def _walked_in_refresh(fixture: RuleFixture, file: str) -> list[str]:
+    """Refresh the fixture's graph for file; answer each spec whose code was walked for the members it calls."""
+    walked: list[str] = []
+    called_in = CodeFile.members_called_in
+
+    def counted(code_file: CodeFile, span):
+        walked.append(code_file.relative)
+        return called_in(code_file, span)
+
+    with patch.object(CodeFile, "members_called_in", counted):
+        fixture.practice.reading.graph.refresh([str(fixture.root / file)])
+    return sorted(each for each in walked if each.endswith("_spec.py"))
+
+
+def _listed(fixture: RuleFixture) -> list[str]:
+    """The operations the rule lists, by name."""
+    return sorted(message.split("'")[1] for message in fixture.hits(BY_SLUG[_OPERATION]))
+
+
 def _hits(slug: str, side: int) -> list[str]:
     """What the rule finds in its failing example (side 1) or its repaired one (side 2)."""
     make = EXAMPLES[slug][0]
@@ -224,6 +266,45 @@ with description("a public operation TDD checks for a test in the graph") as sel
         with it("should pass, since the routes the app mounts call it"):
             listed = RuleFixture(CleanEngineering, {name: text.strip() + "\n" for name, text in _SERVED_SHOP.items()}).hits(BY_SLUG[_OPERATION])
             expect(sorted(message.split("'")[1] for message in listed)).to(equal(["unrouted"]))
+
+    # Issue #157: each refresh walked the code of every test file again to find the members it calls, 42 s on this
+    # repository whatever file changed; a refresh walks again only the test files its change could reach.
+    with context("in a graph of code and its specs read without BDD, refreshed for a production file no spec names"):
+        with before.all:
+            self.fixture = _code_and_specs({**EXAMPLES[_OPERATION][2], "receipt.py": _RECEIPT})
+            (self.fixture.root / "receipt.py").write_text(_RECEIPT.strip() + _TAX, encoding="utf-8")
+            self.walked = _walked_in_refresh(self.fixture, "receipt.py")
+
+        with it("should walk no spec's code again"):
+            expect(self.walked).to(equal([]))
+
+        with it("should still find reached what the spec reaches, listing only the operations no spec calls"):
+            expect(_listed(self.fixture)).to(equal(["tax", "total"]))
+
+    with context("in a graph of code and its specs read without BDD, refreshed for its spec, which now calls another operation"):
+        with before.all:
+            self.fixture = _code_and_specs(EXAMPLES[_OPERATION][1])
+            (self.fixture.root / "cart_spec.py").write_text(EXAMPLES[_OPERATION][2]["cart_spec.py"].strip() + "\n", encoding="utf-8")
+            self.walked = _walked_in_refresh(self.fixture, "cart_spec.py")
+
+        with it("should walk the spec's code again"):
+            expect(self.walked).to(equal(["cart_spec.py"]))
+
+        with it("should find the operation it now calls reached"):
+            expect(_listed(self.fixture)).to(equal([]))
+
+    with context("in a graph of code and its specs read without BDD, refreshed for the code the spec calls"):
+        with before.all:
+            self.fixture = _code_and_specs(EXAMPLES[_OPERATION][2])
+            cart = self.fixture.root / "cart.py"
+            cart.write_text(cart.read_text(encoding="utf-8") + _CART_EMPTIED, encoding="utf-8")
+            self.walked = _walked_in_refresh(self.fixture, "cart.py")
+
+        with it("should walk again the spec that calls it"):
+            expect(self.walked).to(equal(["cart_spec.py"]))
+
+        with it("should still find reached what the spec reaches, listing the operation it added"):
+            expect(_listed(self.fixture)).to(equal(["empty"]))
 
     with it("should require a judge, since the links a load finds miss a call made by a name or through a tool"):
         expect(BY_SLUG[_OPERATION].requires_judge).to(equal(True))
