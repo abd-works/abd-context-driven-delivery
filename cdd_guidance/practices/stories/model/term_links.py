@@ -114,7 +114,7 @@ class TermLinks:
     """The edges from the steps of the Stories practice to the domain model: a step ``names`` the class each of its
     links names (*ModelHeadings*), keeping on the edge each term it names the class by (``terms``), which is
     ``namedBy`` the step, and an example linked by its path straight after a linked term
-    (``[Book](domain-model.md#book) [Grand Atlas](#ex-4k2p9x)``) ``demonstrates`` that class. A row of an examples
+    (``[Book](domain-model.md#book) [Grand Atlas](#sell-books/stock-books/stock-book/grand-atlas)``) ``demonstrates`` that class. A row of an examples
     table ``demonstrates`` the class each link of its table's group heading or of a column header names, and the class's ``demonstratedThrough`` edge to the row keeps
     those headings (``headings``): the row follows the heading's own link, never its words."""
 

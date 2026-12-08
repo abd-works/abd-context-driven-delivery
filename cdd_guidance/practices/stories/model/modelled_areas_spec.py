@@ -21,7 +21,7 @@ _REFUSE_NAME_UNLINKED = f"*Then* the Bookshop refuses ++{_BOOK_LINK}++ ++Grand A
 _SELL_GRAND_ATLAS = "given the Bookshop sells ++Book++ ++Grand Atlas++ with no stock"
 _NO_EXAMPLE_NAMED = (
     "Then 'the Bookshop refuses with \"order 9999 is not found\"' observes no Example, though a model is written for "
-    "its area of the story map; link an example by its identity or read it in its code, in it or in a Given of its scenario or of its story's Background."
+    "its area of the story map; link an example by its path or read it in its code, in it or in a Given of its scenario or of its story's Background."
 )
 
 

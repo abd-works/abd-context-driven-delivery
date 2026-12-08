@@ -15,7 +15,6 @@ storyNode:
     - vocabulary-traces-to-domain-source
     - read-all-source-context-in-full
     - do-not-invent-requirements
-    - formats-share-identity
 
 epic:
   fidelity: story_map
@@ -52,7 +51,6 @@ increment:
     - a story is delivered by one increment at most
     - retires are the stories an earlier increment delivered that this increment's new stories replace; each stays on the map, under its own epic, as the spine this increment changes
   rules:
-    - formats-share-identity
 
 story:
   fidelity: story_map
@@ -99,7 +97,6 @@ scenario:
     - examples cover every domain concept the steps name
     - invokes is the union of invokes on these steps
   rules:
-    - formats-share-identity
     - scenarios-shape
     - outline-requires-many-permutations
     - explore-full-interaction-surface
@@ -129,7 +126,6 @@ step:
     - shownOn is the screen whose showsSteps holds this step
     - but marks a missing state
   rules:
-    - formats-share-identity
     - plain-english-gwt-steps
     - gwt-steps-trace-to-domain-operations
     - but-marks-missing-state
@@ -197,7 +193,6 @@ example:
     - row holds the value of each column of its examples table, by the column's name
     - demonstrates and retrievedUsing are required only where a model is written for the story's area of the map
   rules:
-    - formats-share-identity
     - examples-declare-seed-vs-interaction
     - examples-trace-domain-model
     - example-role-names

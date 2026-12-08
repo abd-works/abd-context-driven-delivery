@@ -29,7 +29,7 @@ THROUGH_GIVENS_FACT = "through_givens"
 
 class ExampleObservations:
     """The ``observes`` edges of the Stories practice: a step observes the examples it links explicitly (*ExampleLinks*):
-    in markdown an example's name written as a link to its identity (``[paid order](#ex-4k2p9x)``), in code an
+    in markdown an example's name written as a link to its path (``[paid order](#fulfil-order/pack-orders/pack-order/paid-order)``), in code an
     identifier its body reads from the examples module. A Then also observes those its Givens, of its scenario and of
     its story's Background, link: the state whose outcome it observes. Words that spell an example's name link nothing.
     Each is read from what every step saves with the graph and from the graph's own edges, so it is the same whichever
