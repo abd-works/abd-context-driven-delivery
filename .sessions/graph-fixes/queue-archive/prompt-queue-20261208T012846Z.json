@@ -1,0 +1,155 @@
+{
+  "is_on": true,
+  "prompts": [
+    {
+      "id": "bab4be63da38",
+      "text": "Identity by path, with no identity marks in any practice's files. Plan: .sessions/graph-fixes/path-identity-plan.md (decided 2026-12-07).\n\n1. **Files hold names only.** Nesting gives each node its parent: a heading under its heading, a scenarios file under its epic's folder. No `<!-- id: -->` marks.\n2. **The core graph node keeps names, not paths.** Each node holds its local kebab name, unique among its siblings, and its parent through its edge. Its full identity is the slash path of names through every level, such as `place-order/choose-plan/happy-path`, worked out when asked. Two siblings of one local name are refused. All connection logic lives on the core knowledge-graph node, for every practice.\n3. **A step is named by its place**: `place-order/choose-plan/happy-path/step-2`.\n4. **An increment is a top-level node** beside the epics: `increments/maybe-later`.\n5. **A rename is a move.** Its children follow it; nothing inside the moved branch is rewritten.\n6. **References from other files carry the full path** (`ux.json` screen links, story-test comments, canvas positions, test results, comments). Rename and move tools rewrite them in the same change; a rename by hand reads as removal plus addition, and the next read names every reference left pointing at nothing.\n7. **Never match by words.** A reference resolves only by its exact path.",
+      "steps": [
+        {
+          "text": "Cards 1-3a: paths on the graph, story map edits by path, story tests join by path, markdown and Python tests moved",
+          "state": "done"
+        },
+        {
+          "text": "Card 3b: TypeScript UI story specs moved to their stories' paths",
+          "state": "done"
+        },
+        {
+          "text": "Card 3c: UX links, test results and canvas anchors by path; tools rewrite references (UX links and test results done; canvas anchors, Story Demo JavaScript, rename tools left)",
+          "state": "done"
+        },
+        {
+          "text": "Card 4: strip identity marks, delete give_identities",
+          "state": "done"
+        },
+        {
+          "text": "Card 5: DDD, Clean Engineering, BDD, boards and ideas move to paths",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Sparky"
+    },
+    {
+      "id": "c2ef7f7b5e30",
+      "text": "Move the scenarios of the 32 replaced stories in the stale story_tests folders into the stories that replaced them, then delete the stale folders",
+      "steps": [
+        {
+          "text": "Map each stale story to its replacement from the map's 'Replaces \u2026; their scenarios move here' lines (replaced.txt), and list the nine with no replacement for the person",
+          "state": "done"
+        },
+        {
+          "text": "Rewrite each replaced story's scenarios into its replacement's scenarios file under the scenarios fidelity rules, dropping ones the replacement already covers",
+          "state": "pending"
+        },
+        {
+          "text": "Move or merge the story test code to the replacement's path",
+          "state": "pending"
+        },
+        {
+          "text": "Delete the stale folders and their test code, fix every link to them",
+          "state": "pending"
+        },
+        {
+          "text": "Validate stories-scenarios on the changed files and run their story tests",
+          "state": "pending"
+        }
+      ],
+      "robot": "Sparky"
+    },
+    {
+      "id": "d18804959547",
+      "text": "A deliberate edit and load strategy for the Story UI: rules and violations are read once with the graph and never run again unless the person asks; each edit reads and writes only the exact text it changes, never whole files or the files related to them",
+      "steps": [
+        {
+          "text": "Serve dev lane from checkout",
+          "state": "done"
+        },
+        {
+          "text": "Move, remove, add, rename, describe on node lines",
+          "state": "done"
+        },
+        {
+          "text": "Increments, steps, continuations, examples on node lines",
+          "state": "done"
+        },
+        {
+          "text": "4a: rename writes its own lines in every file holding the node (map, scenarios-file heading via headings_of, thin slice) and moves its story_tests folder, with no whole save",
+          "state": "done"
+        },
+        {
+          "text": "4b-4d: first scenario, first increment and removal on node lines; edit logic onto the story nodes; delete the central save, NodeChanges and whole-file writes",
+          "state": "done"
+        }
+      ],
+      "is_done": false,
+      "robot": "Sparky"
+    },
+    {
+      "id": "e289951296c0",
+      "text": "The cdd server's background test runs (heavy every hour, e2e every day) never slow the chats: they run at low process priority, so the board, the queue and the robots stay fast while they run.",
+      "steps": [
+        {
+          "text": "Spec: a background test run starts at below-normal priority",
+          "state": "done"
+        },
+        {
+          "text": "BackgroundStart starts its process at low priority on Windows and nice elsewhere",
+          "state": "done"
+        },
+        {
+          "text": "Commit, push, ship to the dev lane",
+          "state": "done"
+        },
+        {
+          "text": "Turn off the hourly heavy and the daily e2e runs; stop the running ones",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "ca068b892fb6",
+      "text": "Validate the path-identity and Story UI edit changes with Clean Engineering at the code and model fidelities, and fix what it finds",
+      "steps": [
+        {
+          "text": "Validate clean-engineering-code on the files cards bab4be63da38 and d18804959547 changed",
+          "state": "pending"
+        },
+        {
+          "text": "Validate clean-engineering-model on the same modules",
+          "state": "pending"
+        },
+        {
+          "text": "Fix the violations, unit specs of changed files only",
+          "state": "pending"
+        },
+        {
+          "text": "Commit, push, ship",
+          "state": "pending"
+        }
+      ]
+    },
+    {
+      "id": "8a1011e7fb93",
+      "text": "Story UI performance: measure opening an unchanged graph, changing, moving and deleting an element through the Playwright e2e and heavy tests, find the bottlenecks and group them before fixing any",
+      "steps": [
+        {
+          "text": "Run the Story UI e2e and heavy tests for open, change, move and delete on an unchanged graph, timing each and profiling the server (py-spy)",
+          "state": "pending"
+        },
+        {
+          "text": "Find the bottlenecks, including story-map.open_in_session holding the server for 117 s (issue 152)",
+          "state": "pending"
+        },
+        {
+          "text": "Group the bottlenecks into themes and show them to the person before fixing",
+          "state": "pending"
+        },
+        {
+          "text": "Fix by theme, unit specs of changed files only, then the timed tests again",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

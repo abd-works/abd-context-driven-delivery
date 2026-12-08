@@ -1636,6 +1636,8 @@ The panel gathers the operations every UI shared, each written once: choosing th
 
 ## (E) Work In A Session
 
+### (S) Person --> List Session Files
+
 ### (E) Choose And Hand Off Session
 
 #### (S) Person --> Display Session Branch And Worktree
