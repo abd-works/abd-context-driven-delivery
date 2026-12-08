@@ -19,7 +19,7 @@ from harness.graph.graph import Graph  # noqa: E402
 import cdd_guidance.practices  # noqa: E402, F401
 from cdd_guidance.practices.ux.rules import BY_SLUG  # noqa: E402
 from cdd_guidance.practices.ux.model.shown_places import ShownPlaces  # noqa: E402
-from cdd_guidance.practices.ux.model.graph_reading import UNREACHED_LINKS_FACT  # noqa: E402
+from cdd_guidance.practices.ux.model.graph_reading import LINKS_WITHOUT_PATH_FACT, UNREACHED_LINKS_FACT  # noqa: E402
 
 _STORY_MAP = (
     "# (E) Sell Books\n## (E) Browse Books\n"
@@ -40,6 +40,8 @@ _STEP_LINK = f"[Browse Book List › List every book › every book is listed](#
 # The same scenario's name with a path under a story the map does not hold, and with the path of another scenario.
 _LINK_TO_NO_FILE = "[Browse Book List › List every book](#sell-books/browse-books/none/list-every-book)"
 _LINK_TO_NO_HEADING = f"[Browse Book List › List every book](#{_BROWSE}/list-no-book)"
+# A link to a story as a map wrote one before links named a path: to the heading of the story in the story map.
+_LINK_WITHOUT_PATH = "[View Book](.context/story-map.md#s-customer----view-book)"
 # The same story and scenario, linked from another screen.
 _LINK_FROM_PROJECT = _STORY_LINK
 _SCENARIO_FROM_PROJECT = _SCENARIO_LINK
@@ -457,6 +459,23 @@ with description("a UX map read into the graph") as self:
         with it("should hold each screen's regions, controls and interactions"):
             control = self.followed["screens"][0]["regions"][0]["controls"][0]
             expect((control["name"], self.named[control["interactions"][0]["destination"]["path"]])).to(equal(("Open book", "Book Details")))
+
+    with context("from a project whose map, kept as the graph's slice, holds a story link that names no path"):
+        with before.all:
+            from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice
+
+            nested = Bookshop(("ux", "stories"), {_SLICED_FILE: json.dumps(_UX_MAP, indent=2) + "\n"})
+            sliced = UxGraphSlice(nested.graph).of_file(_SLICED_FILE)
+            home = next(node for node in sliced["practices"]["ux"]["nodes"] if node["type"] == "Screen" and node["name"] == "Home")
+            home.setdefault("facts", {})["story_keys"] = [_LINK_WITHOUT_PATH]
+            self.shop = Bookshop(("ux", "stories"), {_SLICED_FILE: json.dumps(sliced, indent=2) + "\n"})
+
+        with it("should still read every other map, joining its screens to the stories they show"):
+            expect(self.shop.linked("shows", self.shop.node("Screen", "Book List"))).to(equal([("Story", "Browse Book List")]))
+
+        with it("should keep the link on the screen that writes it, as one that names no path"):
+            home = self.shop.node("Screen", "Home", _SLICED_FILE)
+            expect(home.get_fact(LINKS_WITHOUT_PATH_FACT)).to(equal([_LINK_WITHOUT_PATH]))
 
     with context("from a project of which only the map's file is read again"):
         with before.all:

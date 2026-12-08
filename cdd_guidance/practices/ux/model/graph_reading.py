@@ -46,6 +46,9 @@ UNREAD_FILES_FACT = "unread_files"
 # The fact the practice's root keeps of each link to a story, scenario or step whose path no node is at, by the file and
 # line of the screen or control that writes it.
 UNREACHED_LINKS_FACT = "unreached_story_links"
+# The story links a screen or control writes that name no path, such as one a map wrote before links named a path,
+# kept on that node so the read reports them and goes on.
+LINKS_WITHOUT_PATH_FACT = "story_links_without_path"
 # How a file writes a node's own name: a JSON record's name field, the text of a drawing's cell, plain or bold, or the
 # words of a board's section or the first line of its card.
 _NAME_MARKS = ('"name": "{}"', 'value="{}"', 'value="&lt;b&gt;{}&lt;/b&gt;"', '"text": "{}"', '"text": "**{}**')
@@ -415,7 +418,9 @@ class _ServedStoryLinks(_LinksAcrossPractices):
     shown on that screen or control. An association is written as a link to the node's path (*StoryLink*), followed to
     the node at that exact path. A link whose path no node is at gets no edge, and is kept on the practice's root
     (``UNREACHED_LINKS_FACT``) with the file and line of the screen or control that writes it, so the read names every
-    reference left pointing at nothing, such as one a rename made by hand left behind. A graph that reads no Stories
+    reference left pointing at nothing, such as one a rename made by hand left behind. A link that names no path at all,
+    such as one a map wrote before links named paths, gets no edge and is kept on its own node
+    (``LINKS_WITHOUT_PATH_FACT``), so one such link is reported and never stops the read. A graph that reads no Stories
     gets no edge and keeps none. They are read from the facts every screen and control saves with the graph, so a node
     kept from an earlier read, a plain node in a worker process, links the same way as one just parsed."""
 
@@ -426,13 +431,26 @@ class _ServedStoryLinks(_LinksAcrossPractices):
 
     def _link_served(self, node: Node) -> None:
         states = {kept["step"]: kept for kept in node.get_fact(_STEP_STATES_FACT) or []}
+        without_path: list[str] = []
         for kind, edge, fact in _SHOWN:
             for written in node.get_fact(fact) or []:
-                shown = self._followed(node, StoryLink.from_shown(kind, written), written)
+                try:
+                    link = StoryLink.from_shown(kind, written)
+                except StoryLinkWithoutTarget:
+                    without_path.append(written)
+                    continue
+                shown = self._followed(node, link, written)
                 if shown is not None:
                     facts = self._state_facts(shown, states[written]) if kind == "Step" and written in states else None
                     self._graph.edges.relate(edge, node, shown, facts)
                     self._graph.edges.relate("shownOn", shown, node, facts)
+        self._keep_without_path(node, without_path)
+
+    def _keep_without_path(self, node: Node, without_path: list[str]) -> None:
+        """Keep on node each link it writes that names no path, a finding the read reports instead of stopping on it;
+        a node whose links all name a path keeps none from an earlier read."""
+        if without_path or node.get_fact(LINKS_WITHOUT_PATH_FACT):
+            node.set_fact(LINKS_WITHOUT_PATH_FACT, without_path)
 
     def _followed(self, node: Node, link: StoryLink, written: str) -> Node | None:
         """The node link's path names, else none, with written kept on the root as a link that reaches nothing."""
