@@ -143,6 +143,10 @@ class Source:
             self._text = self._read()
         return self._text
 
+    def forget_text(self) -> None:
+        """Forget the text read of the file, so the next ask reads it as the file now holds it."""
+        self._text = None
+
     def align_to_label(self, label: str) -> None:
         """Point this slice at the call that contains the step label, through that call's close."""
         quote = label.split(" ", 1)[1] if " " in label else label

@@ -9,9 +9,12 @@ from typing import TYPE_CHECKING
 from harness.graph.file_lines import BuildReads
 
 from cdd_guidance.practices.stories.model.moved_in_graph import FileAsItReads, MovedInGraph, NodeNames
+from cdd_guidance.practices.stories.model.moved_story_files import MovedStoryFiles
 from cdd_guidance.practices.stories.model.story_map import ACTORS_FACT, ESTIMATE_FACT, STORY_KIND_FACT, Epic, Increment, Story
 
 if TYPE_CHECKING:
+    from pathlib import Path
+
     from harness.graph.graph import Node, PracticeNodes
     from harness.guidance.guidance import PracticeGuidance
 
@@ -28,10 +31,13 @@ class MapReadInPlace:
     """*MapReadInPlace* is the story map file one Stories practice read, read again by itself once it changed outside
     the graph, and taken on the nodes the graph read from it: each epic, sub-epic and story it still writes keeps its
     node, its lines, description, estimate, actors and kind as the file now holds them, and its place among its
-    siblings; one the file calls by a new name in the same place is called by it; one the file no longer writes goes
-    with every node under it; one it writes anew is recorded. It takes nothing when the change needs the story files
-    read with the map: the map writes anything but epics and stories, a node that goes or is renamed holds a node read
-    from another file, a node added is written in another file too, or a story moved under another epic."""
+    siblings; one the file calls by a new name in the same place is called by it; one the file writes under another
+    parent by the same name is moved there with every node under it, as a move made in the Story UI moves it, and the
+    story files of what moved are named to be read again by themselves (``story_files``); one the file no longer writes
+    goes with every node under it; one it writes anew is recorded. It takes nothing when the change needs the story
+    files read with the map: the map writes anything but epics and stories, a node that goes or is renamed holds a node
+    read from another file, a node added is written in another file too, a node is moved under an epic the file writes
+    anew, or a story is moved away from the folders its scenarios file sits in (*MovedStoryFiles*)."""
 
     def __init__(self, nodes: PracticeNodes, file: str) -> None:
         self._nodes = nodes
@@ -39,6 +45,8 @@ class MapReadInPlace:
         self._as_read = FileAsItReads(nodes, file)
         self._moved = MovedInGraph(nodes, file)
         self._names = NodeNames(nodes)
+        # The story files of the nodes moved, to be read again once the map is taken; none until it is.
+        self.story_files: list[Path] = []
 
     def taken(self, practice: PracticeGuidance) -> bool:
         """Take the file as it now reads on the graph's nodes; whether the graph took it, and so holds what a read of the
@@ -49,13 +57,15 @@ class MapReadInPlace:
         held = self._held()
         if written is None or held is None:
             return False
-        renamed = self._renamed(held, written)
-        if renamed is None:
+        found = self._renamed(held, written)
+        if found is None:
             return False
-        named_anew = {path for path, _ in renamed.values()}
-        gone = [path for path in held if path not in written and path not in renamed]
-        added = [path for path in written if path not in held and path not in named_anew]
-        if not self._may_change(held, written, gone, added, renamed):
+        renamed, moved = found
+        now_at = {**{path: path for path in held if path in written}, **{path: anew for path, (anew, _) in {**renamed, **moved}.items()}}
+        gone = [path for path in held if path not in now_at]
+        added = [path for path in written if path not in set(now_at.values())]
+        files = MovedStoryFiles(self._nodes, self._file, [(held[path], anew, part) for path, (anew, part) in moved.items()])
+        if not self._may_change(held, written, gone, added, renamed) or not self._may_move(written, moved, added) or not files.may_move():
             return False
         for path in sorted(gone, key=lambda each: self._depth(held[each])):
             if self._moved_read_here(path):
@@ -63,15 +73,19 @@ class MapReadInPlace:
         for path, (_, part) in renamed.items():
             self._names.call(held[path], part.name)
             held[path].forget_paths()
-        kept = {path: node for path, node in held.items() if path not in gone}
+        placed = {anew: held[path] for path, anew in now_at.items()}
+        for path, (anew, part) in moved.items():
+            self._move(held[path], part, placed)
         with BuildReads():
-            for path, node in kept.items():
-                self._take(node, written[renamed[path][0]] if path in renamed else written[path])
+            for path, anew in now_at.items():
+                self._take(held[path], written[anew])
         for path in added:
             parent = written[path].parent
             if not self._moved.added(path, self._as_read.path_of(parent) if isinstance(parent, Epic) else None, practice):
                 return False
         self._moved.kept_as_read(self._ordered(read))
+        files.drop_gone()
+        self.story_files = files.to_read()
         return True
 
     def _written(self, read: StoryMap) -> dict[str, StoryNode] | None:
@@ -101,12 +115,13 @@ class MapReadInPlace:
     def _map_nodes(self) -> list[Node]:
         return [node for kind in _MAP_TYPES for node in self._nodes.nodes(kind) if node.source is not None and node.source.file == self._file]
 
-    def _renamed(self, held: dict[str, Node], written: dict[str, StoryNode]) -> dict[str, tuple[str, StoryNode]] | None:
-        """Each node the file now calls by a new name, by its path, with the path and part the file writes it as: a node
-        the file no longer writes, under the parent it was under (by that parent's new path when it was renamed too),
-        whose siblings of its kind the file writes all but one of, and one written anew there, the only one of its kind.
-        None when a node the file no longer writes is written under another parent by the same name: a move the map
-        alone cannot say."""
+    def _renamed(self, held: dict[str, Node], written: dict[str, StoryNode]) -> tuple[dict[str, tuple[str, StoryNode]], dict[str, tuple[str, StoryNode]]] | None:
+        """Each node the file now calls by a new name, and each it now writes under another parent, by its path, with
+        the path and part the file writes it as. Renamed: a node the file no longer writes, under the parent it was
+        under (by that parent's new path when it was renamed or moved too), whose siblings of its kind the file writes
+        all but one of, and one written anew there, the only one of its kind. Moved: a node the file no longer writes,
+        and the one node of its kind and name written anew under another parent. None when two nodes written anew
+        could be the one moved."""
         gone = sorted((path for path in held if path not in written), key=lambda each: self._depth(held[each]))
         new = [path for path in written if path not in held]
         moved_to: dict[str | None, str | None] = {}
@@ -122,9 +137,36 @@ class MapReadInPlace:
                 found = (same_name or under)[0]
                 renamed[path] = (found, written[found])
                 moved_to[path] = found
-        if any(written[each].name == held[path].name for path in gone if path not in renamed for each in new if each not in {taken for taken, _ in renamed.values()}):
-            return None
-        return renamed
+        moved: dict[str, tuple[str, StoryNode]] = {}
+        for path in gone:
+            if path in renamed:
+                continue
+            taken = {each for each, _ in [*renamed.values(), *moved.values()]}
+            same = [each for each in new if each not in taken and written[each].name == held[path].name and self._same_kind(held[path], written[each])]
+            if len(same) > 1:
+                return None
+            if same:
+                moved[path] = (same[0], written[same[0]])
+        return renamed, moved
+
+    def _may_move(self, written: dict[str, StoryNode], moved: dict[str, tuple[str, StoryNode]], added: list[str]) -> bool:
+        """Whether each node moved goes under a parent the graph holds already, rather than one the file writes anew,
+        whose recording would record the node moved under it a second time."""
+        return not any(self._parent_path(part) in added for _, part in moved.values())
+
+    def _move(self, node: Node, part: StoryNode, placed: dict[str, Node]) -> None:
+        """Put node, which the file now writes as part under another parent, under that parent's node (placed holds each
+        node kept by the path the file now writes it at), called by the id it is recorded under there, since an epic
+        under another is a SubEpic; the nodes under it go with it."""
+        above = self._parent_path(part)
+        parent = self._nodes.root if above is None else placed[above]
+        self._nodes.edge_index.drop(lambda edge: edge.kind == _ORDERED_KINDS[0] and edge.child is node)
+        self._nodes.graph.edges.link(_ORDERED_KINDS[0], parent, node)
+        if isinstance(part, Epic) and part.recorded_id != node.node_id and self._nodes.node(part.recorded_id) in (None, node):
+            self._nodes.release(node)
+            node.node_id, node.type = part.recorded_id, part.recorded_type
+            self._nodes.hold(node)
+        node.forget_paths()
 
     def _sibling(self, held: dict[str, Node], path: str, node: Node, above: str | None, moved_to: dict) -> bool:
         """Whether the node at path the file no longer writes sits under the parent above, of node's kind."""

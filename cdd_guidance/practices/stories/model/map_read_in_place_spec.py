@@ -1,11 +1,13 @@
 """A story map changed outside the knowledge graph, as by hand or by another tool, read again in place: each epic,
 sub-epic and story the file still writes keeps its node and takes its lines and facts as the file now holds them, a
-node the file no longer writes goes, and one it writes anew is added, reading no other file. A change the map alone
-cannot say, such as a story moved under another epic, is left to a read of the map with its story files."""
+node the file no longer writes goes, one it writes anew is added, and one it writes under another epic goes there with
+the nodes under it, reading no other file. A change the map alone cannot say, such as a story moved under an epic the
+file writes anew, is left to a read of the map with its story files."""
 
 
+import shutil
 
-from expects import be_false, be_true, equal, expect
+from expects import be_false, be_true, contain, equal, expect
 from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.stories.model.fixtures.bookshop_project import BookshopProject
@@ -21,8 +23,29 @@ def _changed(project: BookshopProject, old: str, new: str) -> bool:
     graph took it there."""
     path = project.root / _MAP
     path.write_text(path.read_text(encoding="utf-8").replace(old, new, 1), encoding="utf-8")
-    practice = project.graph.practices.named("stories")
-    return MapReadInPlace(project.stories, _MAP).taken(practice)
+    return _read_in_place(project)
+
+
+def _read_in_place(project: BookshopProject) -> bool:
+    """Read the project's story map again in place, and then the story files it names to be read again by themselves,
+    as an edit that finds its map changed outside does; whether the graph took the map in place."""
+    read = MapReadInPlace(project.stories, _MAP)
+    taken = read.taken(project.graph.practices.named("stories"))
+    project.story_files = [path.relative_to(project.root).as_posix() for path in read.story_files]
+    if taken and read.story_files:
+        project.graph.reads.refresh([str(path) for path in read.story_files], apart=False, checks=False)
+    return taken
+
+
+def _moved(project: BookshopProject, heading: str, after: str, written: str) -> bool:
+    """Take heading out of the project's story map and write written below the line after, outside the graph, and read
+    the map again in place; whether the graph took it there. The project keeps the node moved as ``moved``."""
+    path = project.root / _MAP
+    name = heading.split("--> ")[1].split("](")[0].strip("[\n")
+    project.moved = next(iter(project.node_named("Story", name, _MAP)), None)
+    text = path.read_text(encoding="utf-8").replace(heading, "", 1)
+    path.write_text(text.replace(after, after + written, 1), encoding="utf-8")
+    return _read_in_place(project)
 
 
 def _map_nodes(project: BookshopProject) -> list:
@@ -41,14 +64,16 @@ def _stories_under(project: BookshopProject, epic: str) -> list[str]:
 
 
 class _ReadWith(BookshopProject):
-    """The Bookshop project loaded with its story map written as text."""
+    """The Bookshop project loaded with the story map and story tests another copy of it holds now."""
 
-    def __init__(self, text: str) -> None:
-        self._text = text
+    def __init__(self, copied: BookshopProject) -> None:
+        self._copied = copied
         super().__init__()
 
     def _load(self, files, practices) -> None:
-        (self.root / _MAP).write_text(self._text, encoding="utf-8")
+        (self.root / _MAP).write_text((self._copied.root / _MAP).read_text(encoding="utf-8"), encoding="utf-8")
+        shutil.rmtree(self.root / "story_tests")
+        shutil.copytree(self._copied.root / "story_tests", self.root / "story_tests")
         super()._load(files, practices)
 
 
@@ -139,9 +164,68 @@ with description("a story map changed outside the knowledge graph") as self:
         with it("should hold no story by its old name"):
             expect(self.project.node_named("Story", "Track Shipment", _MAP)).to(equal([]))
 
+    with context("that has a story moved under another epic"):
+        with before.all:
+            self.taken = _moved(self.project, "## (S) Shop Clerk --> Create Shipment\n", "### (S) Customer --> View Cart\n", "### (S) Shop Clerk --> Create Shipment\n")
+
+        with it("should be taken in place"):
+            expect(self.taken).to(be_true)
+
+        with it("should hold the story under the epic the file now writes it under"):
+            expect(_stories_under(self.project, "Review Cart")).to(equal(["View Cart", "Create Shipment", "Remove Cart Line"]))
+
+        with it("should keep the story's node"):
+            expect(self.project.node_named("Story", "Create Shipment", _MAP)[0] is self.project.moved).to(be_true)
+
+        with it("should hold the story at its new path"):
+            expect(self.project.moved.path).to(equal("fill-cart/review-cart/create-shipment"))
+
+        with it("should no longer hold it under the epic it left"):
+            expect(_stories_under(self.project, "Fulfil Order")).not_to(contain("Create Shipment"))
+
+    with context("that has a story moved under another epic with its scenarios file moved to that epic's folder"):
+        with before.all:
+            (self.project.root / "story_tests/fill-cart/review-cart/change_cart_line_quantity_story.test.md").parent.mkdir(parents=True, exist_ok=True)
+            (self.project.root / "story_tests/fill-cart/add-books/change_cart_line_quantity_story.test.md").rename(self.project.root / "story_tests/fill-cart/review-cart/change_cart_line_quantity_story.test.md")
+            self.taken = _moved(self.project, "### (S) Customer --> [Change Cart Line Quantity](../story_tests/fill-cart/add-books/change_cart_line_quantity_story.test.md)\n", "### (S) Customer --> Remove Cart Line\n", "### (S) Customer --> [Change Cart Line Quantity](../story_tests/fill-cart/review-cart/change_cart_line_quantity_story.test.md)\n")
+
+        with it("should be taken in place"):
+            expect(self.taken).to(be_true)
+
+        with it("should hold the story under the epic the file now writes it under"):
+            expect(_stories_under(self.project, "Review Cart")[-1]).to(equal("Change Cart Line Quantity"))
+
+        with it("should name the scenarios file where it now is to be read again"):
+            expect(self.project.story_files).to(equal(["story_tests/fill-cart/review-cart/change_cart_line_quantity_story.test.md"]))
+
+        with it("should hold no node read from the scenarios file where it was"):
+            expect([node for node in self.project.stories.nodes() if node.source.file == "story_tests/fill-cart/add-books/change_cart_line_quantity_story.test.md"]).to(equal([]))
+
+    with context("that has a sub-epic moved under another epic"):
+        with before.all:
+            path = self.project.root / _MAP
+            text = path.read_text(encoding="utf-8")
+            block = text[text.index("## (E) Confirm Order"):text.index("# (E) Fulfil Order")]
+            text = text.replace(block, "", 1).replace("## (S) Customer --> Follow Shipment\n", "## (S) Customer --> Follow Shipment\n\n" + block.rstrip() + "\n", 1)
+            path.write_text(text, encoding="utf-8")
+            self.taken = _read_in_place(self.project)
+
+        with it("should be taken in place"):
+            expect(self.taken).to(be_true)
+
+        with it("should hold the sub-epic under the epic the file now writes it under"):
+            expect(_stories_under(self.project, "Fulfil Order")).to(contain("Confirm Order"))
+
+        with it("should keep the sub-epic's stories under it"):
+            expect(_stories_under(self.project, "Confirm Order")).to(equal(["View Order Confirmation", "Cancel Order"]))
+
+        with it("should place each node on the heading that names it"):
+            expect(_misplaced(self.project)).to(equal([]))
+
+
     with context("that has been read in place after each change above"):
         with before.all:
-            self.read = _ReadWith((self.project.root / _MAP).read_text(encoding="utf-8"))
+            self.read = _ReadWith(self.project)
 
         with it("should hold the nodes a load of the map as it now reads holds"):
             ids = lambda project: {node.node_id for node in project.stories.nodes()}
@@ -159,13 +243,28 @@ with description("a story map changed outside the knowledge graph") as self:
             lines = lambda project: {(node.node_id, node.source.start_line, node.source.end_line) for node in _map_nodes(project)}
             expect(lines(self.project) ^ lines(self.read)).to(equal(set()))
 
-    with context("that has a story moved under another epic"):
+    with context("that has a story moved under another epic, its scenarios file left in the folder of the epic it left"):
+        with before.all:
+            self.map_before = (self.project.root / _MAP).read_text(encoding="utf-8")
+            self.held_before = self.project.held()
+            self.taken = _moved(self.project, "### (S) Customer --> [Add Book To Cart](../story_tests/fill-cart/add-books/add_book_to_cart_story.test.md)\n", "### (S) Customer --> Remove Cart Line\n", "### (S) Customer --> [Add Book To Cart](../story_tests/fill-cart/add-books/add_book_to_cart_story.test.md)\n")
+
+        with it("should be left to a read of the map with its story files"):
+            expect(self.taken).to(be_false)
+
+        with it("should leave the graph as it held it"):
+            expect(self.project.held() == self.held_before).to(be_true)
+
+        with after.all:
+            (self.project.root / _MAP).write_text(self.map_before, encoding="utf-8")
+
+    with context("that has a story moved under an epic written anew"):
         with before.all:
             path = self.project.root / _MAP
-            text = path.read_text(encoding="utf-8").replace("## (S) Shop Clerk --> Create Shipment\n", "", 1)
-            path.write_text(text.replace("### (S) Customer --> View Cart", "### (S) Customer --> View Cart\n### (S) Shop Clerk --> Create Shipment", 1), encoding="utf-8")
+            text = path.read_text(encoding="utf-8").replace("## (S) Shop Clerk --> Pack Order\n", "", 1)
+            path.write_text(text.replace("## (S) Customer --> Follow Shipment\n", "## (S) Customer --> Follow Shipment\n\n# (E) Return Order\n\n## (S) Shop Clerk --> Pack Order\n", 1), encoding="utf-8")
             self.held_before = self.project.held()
-            self.taken = MapReadInPlace(self.project.stories, _MAP).taken(self.project.graph.practices.named("stories"))
+            self.taken = _read_in_place(self.project)
 
         with it("should be left to a read of the map with its story files"):
             expect(self.taken).to(be_false)

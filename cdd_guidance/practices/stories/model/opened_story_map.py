@@ -902,14 +902,17 @@ class OpenedStoryMap:
 
     def _read_changed_outside(self, manifest: GraphManifest) -> None:
         """Read the file again once it changed outside the graph: in place, the map by itself (*MapReadInPlace*), when
-        it is markdown and the graph can take it there, and the thin slice beside it when that changed too, which reads
-        only its increments; else with every story file, which on a real map takes seconds."""
+        it is markdown and the graph can take it there, then the story files of the epics and stories it moved, by
+        themselves, and the thin slice beside it when that changed too, which reads only its increments; else with every
+        story file, which on a real map takes seconds."""
         # The story map's module imports this one, and the read in place imports the story map's module.
         from cdd_guidance.practices.stories.model.map_read_in_place import MapReadInPlace
 
         beside = [path for path in map_files_beside(self._path) if not manifest.file_key.keeps_as_is(path)]
         in_place = MapReadInPlace(self._stories.reading.in_graph, self._file_in_graph)
         if self._path.suffix == ".md" and self._session.session_graph.changed_in_place([self._path], lambda: in_place.taken(self._stories)):
+            if in_place.story_files:
+                self._session.session_graph.read_again(in_place.story_files)
             if beside:
                 self._session.session_graph.read_again(beside)
             return

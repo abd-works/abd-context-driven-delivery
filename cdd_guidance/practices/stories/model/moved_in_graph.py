@@ -304,10 +304,12 @@ class MovedInGraph:
             self._fact_given(node, fact, getattr(found, fact))
 
     def kept_as_read(self, parents: list[Node]) -> None:
-        """Keep the file's heading sections, the order its nodes sit in under its File node and each of parents' count
-        of children as the file now reads, and the tree with them, once the file was read again in place."""
+        """Keep the file's text, its heading sections, the order its nodes sit in under its File node and each of
+        parents' count of children as the file now reads, and the tree with them, once the file was read again in place:
+        a read of its links after then finds the files it now links to."""
         held = self._nodes.file_node(self._file)
         if held is not None:
+            self._whole_file_kept(held)
             nodes = sorted((edge.child for edge in self._nodes.edge_index.from_parent(_MOVED_KINDS[1], held) if edge.child.source is not None and edge.child.source.start_line), key=lambda node: node.source.start_line)
             for at in range(len(nodes) - 2, -1, -1):
                 self._nodes.edge_index.move_before(_MOVED_KINDS[1], nodes[at], nodes[at + 1])
@@ -315,6 +317,12 @@ class MovedInGraph:
         for parent in parents:
             self._count_children_of(parent)
         self._nodes.root.tree.rebuild()
+
+    def _whole_file_kept(self, held: Node) -> None:
+        """Have the File node held stand for every line its file now holds, its text read again when next asked."""
+        text = long_path(Path(self._nodes.source_root) / self._file).read_text(encoding="utf-8")
+        held.source.end_line = max(1, len(text.splitlines()))
+        held.source.forget_text()
 
     def _took(self, parent: Node) -> bool:
         """Keep the file's heading sections and parent's count of children as the file now reads, and the tree with
