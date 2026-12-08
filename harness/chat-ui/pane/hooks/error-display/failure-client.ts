@@ -83,7 +83,14 @@ export async function currentFailure($: EngineInterface): Promise<FailureClient 
   if (json) return new FailureClient(json as ShownFailureData)
   const queued = await read($, queueFailure)
   if (!queued || queued.id === (await read($, handledQueueFailure))) return null
-  return new FailureClient({ failure: queued.failure, context: queued.context, queue_failure_id: queued.id })
+  return new FailureClient({ failure: queued.failure, context: queued.context, queue_failure_id: queued.id, fix: await fixedStageOf($, queued.failure) })
+}
+
+// The stage the chat reported its fix of failure done at, when it has: a failure the queue keeps again after its fix,
+// such as a call a page retried before the fix was served, shows fixed instead of offering Fix to send it once more.
+async function fixedStageOf($: EngineInterface, failure: string): Promise<FixStage | undefined> {
+  const reported = await callTool<FailureFixData | null>($, 'failure-fix.of', { failure }).catch(() => null)
+  return reported && FINAL_STAGES.has(reported.state) ? { state: reported.state, root_cause: reported.root_cause, note: reported.note } : undefined
 }
 
 // Shows a failure above the line: what failed and the context it failed in, such as the button pressed and the tool it

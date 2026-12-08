@@ -201,3 +201,16 @@ test('the line stops reading the fix once the chat reports it fixed', async ($, 
 
   expect(readCount()).toBe(1)
 })
+
+test("a failure from the queue the chat already reported fixed shows green, with no Fix to send it again", async ($, on) => {
+  const { stored } = chatWithBoardFailure(on, [RELOAD])
+  stored['cdd-board:failure'] = { value: null, version: 2 }
+  stored['prompt-queue:failure'] = { value: { ...QUEUE_FAILURE, failure: BOARD_FAILURE.failure }, version: 1 }
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await new Promise(resolve => setTimeout(resolve, 50))
+
+  expect(await textOf(ui)).toContain('Fixed by the chat: reload the page to get the fix.')
+  expect(await ui.find({ type: 'Button', key: 'fix-failure' })).toBeUndefined()
+  await ui.unmount()
+})
