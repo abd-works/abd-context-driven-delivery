@@ -8,7 +8,7 @@ import { after } from '../shared/clock'
 import { openInBrowserPane } from '../shared/browser-pane'
 import { shownAsFailure } from '../error-display/failure-client'
 import { reasonOf } from '../shared/reason'
-import { callToolText } from '../shared/cdd-tool'
+import { callToolText, CddToolStillRunning } from '../shared/cdd-tool'
 import { refreshHealth } from './server-health-client'
 
 // A press on an app in the status row: Python's App.open installs it while it is not installed and answers it with its
@@ -37,18 +37,28 @@ export async function openApp($: EngineInterface, label: string): Promise<AppDat
   throw new AppNotOpened(`The ${label} did not start: ${server.whyNotUp(port)}. Run ${app.server.command.join(' ')} in ${app.server.folder}.`)
 }
 
-// An install runs npm and can outlast the seconds the server waits on a call: it then answers that the call is still
-// running, and an identical call waits for that same run. Each call waits about ten seconds, so this allows npm fifteen
-// minutes, the install's own limit, before saying it did not finish.
-const STILL_RUNNING = `${OPEN_TOOL} is still running`
+// An install runs npm, and a start waits for the app's server to answer: either can outlast the seconds the server waits
+// on a call, and the server then answers that the call is still running, and an identical call waits for that same run.
+// Each call waits about ten seconds, so this allows fifteen minutes, the install's own limit, before saying it did not
+// finish.
 const STILL_RUNNING_CALLS = 90
 
 async function installedApp($: EngineInterface, label: string): Promise<AppData> {
   for (let call = 0; call < STILL_RUNNING_CALLS; call += 1) {
-    const text = await callToolText($, OPEN_TOOL, { app: label })
-    if (!text.startsWith(STILL_RUNNING)) return JSON.parse(text) as AppData
+    const text = await openedText($, label)
+    if (text !== null) return JSON.parse(text) as AppData
   }
   throw new AppNotOpened(`The ${label} is still installing after fifteen minutes; press it again to wait for that install.`)
+}
+
+// What app.open answered, or null while the server says the call is still running.
+async function openedText($: EngineInterface, label: string): Promise<string | null> {
+  try {
+    return await callToolText($, OPEN_TOOL, { app: label })
+  } catch (failure) {
+    if (failure instanceof CddToolStillRunning) return null
+    throw failure
+  }
 }
 
 // How much of what the server wrote is kept, to say why it did not come up: its last lines hold the error.
