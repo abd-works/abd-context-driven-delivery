@@ -344,6 +344,9 @@ with description("a validate action on practice guidance") as self:
             with it("should report the violations of the file it read"):
                 expect(self.partly_read_report).to(contain("[src/orders/order.ts]("))
 
+    # Each story map folder below builds its own graph, so the contexts that only validate the plain story map again
+    # share this one: a validate of files the graph already holds as they are builds nothing. A context that writes a file
+    # into it takes the file away after, and one that reads its validate lines reads the lines its own call wrote.
     with context("with an edited story map markdown file"):
         with before.all:
             self.map = _StoryMapFolder()
@@ -376,12 +379,12 @@ with description("a validate action on practice guidance") as self:
             with before.all:
                 import cdd_guidance.patterns  # noqa: F401 - registers the patterns a folder can record
 
-                self.recorded = _StoryMapFolder()
-                _write(self.recorded.folder, "board/.context/patterns.md", "# Patterns\n\n- lern_domain_driven\n")
-                self.recorded_report = self.recorded.validate()
+                self.recorded_patterns = self.map.folder / "board/.context/patterns.md"
+                _write(self.map.folder, "board/.context/patterns.md", "# Patterns\n\n- lern_domain_driven\n")
+                self.recorded_report = self.map.validate()
 
             with after.all:
-                self.recorded.close()
+                self.recorded_patterns.unlink()
 
             with it("should say the content was generated with that pattern, as its patterns file records"):
                 expect(self.recorded_report).to(contain("This content was generated with the lern_domain_driven pattern, as `.context/patterns.md` records"))
@@ -392,12 +395,9 @@ with description("a validate action on practice guidance") as self:
         # The session board reads a fidelity's latest validate line, so a second, clean line would hide the violations.
         with context("that has been validated"):
             with before.all:
-                self.validated = _StoryMapFolder()
-                self.validated.validate()
-                self.validate_lines = self.validated.validate_lines()
-
-            with after.all:
-                self.validated.close()
+                earlier_lines = len(self.map.validate_lines())
+                self.map.validate()
+                self.validate_lines = self.map.validate_lines()[earlier_lines:]
 
             with it("should write one validate line"):
                 expect(len(self.validate_lines)).to(equal(1))
@@ -426,9 +426,8 @@ with description("a validate action on practice guidance") as self:
         # Access is denied" on an earlier checked graph.
         with context("whose earlier checked graph is marked read-only"):
             with before.all:
-                self.marked = _StoryMapFolder()
-                self.marked.validate()
-                checked_graphs = next(self.marked.session.rglob("checked-graphs"))
+                self.map.validate()
+                checked_graphs = next(self.map.session.rglob("checked-graphs"))
                 earlier = checked_graphs / "stories-story-map-20000101T000000"
                 earlier.mkdir()
                 (earlier / "graph.json").write_text("{}", encoding="utf-8")
@@ -436,7 +435,7 @@ with description("a validate action on practice guidance") as self:
                     os.chmod(path, stat.S_IREAD)
                 self.earlier = earlier
                 try:
-                    self.marked.validate()
+                    self.map.validate()
                     self.refused = ""
                 except PermissionError as refused:
                     self.refused = str(refused)
@@ -445,7 +444,6 @@ with description("a validate action on practice guidance") as self:
                 for path in (self.earlier, self.earlier / "graph.json"):
                     if path.exists():
                         os.chmod(path, stat.S_IWRITE | stat.S_IREAD)
-                self.marked.close()
 
             with it("should save the report"):
                 expect(self.refused).to(equal(""))
@@ -456,14 +454,11 @@ with description("a validate action on practice guidance") as self:
         # The line names the fidelity worked at, which the log reads from that fidelity's own session output.
         with context("that has been validated at a fidelity after the first"):
             with before.all:
-                self.later = _StoryMapFolder()
-                self.later.validate("stories-scenarios")
-
-            with after.all:
-                self.later.close()
+                self.map.validate("stories-scenarios")
+                self.later_lines = self.map.validate_lines()
 
             with it("should name that fidelity on its validate line"):
-                expect(self.later.validate_lines()[-1]).to(contain(" validate Stories scenarios"))
+                expect(self.later_lines[-1]).to(contain(" validate Stories scenarios"))
 
         # A board command names its ticket's session, which need not be the session open in the chat that runs it.
         with context("in a session the command names that is not the open one"):
@@ -488,15 +483,19 @@ with description("a validate action on practice guidance") as self:
 
         # The session board validates with no paths, and a report saved without its graph lists no violations to fix.
         with context("that the story map fidelity declares as its output"):
+            # The contexts here that check the markdown in its default format share one declared story map; those with
+            # its drawio beside it each have their own, since a call naming a format leaves it as the fidelity's last used.
+            with before.all:
+                self.declared = _StoryMapFolder(declared=True)
+
+            with after.all:
+                self.declared.close()
+
             # graph: true names the session's graph, "created for the session and loaded when it is missing": with
             # nothing saved yet, the call builds it from what the fidelity has written instead of checking nothing.
             with context("that is validated with the session's graph before one is saved"):
                 with before.all:
-                    self.unsaved = _StoryMapFolder(declared=True)
-                    self.unsaved_report = self.unsaved.action.validate(guidance=["stories-story-map"], graph=True)
-
-                with after.all:
-                    self.unsaved.close()
+                    self.unsaved_report = self.declared.action.validate(guidance=["stories-story-map"], graph=True)
 
                 with it("should check the graph built from the files the fidelity has written"):
                     expect(self.unsaved_report).not_to(contain("No saved graph found"))
@@ -504,11 +503,7 @@ with description("a validate action on practice guidance") as self:
 
             with context("that is validated with no paths named"):
                 with before.all:
-                    self.declared = _StoryMapFolder(declared=True)
                     self.declared_report = self.declared.action.validate(guidance=["stories-story-map"])
-
-                with after.all:
-                    self.declared.close()
 
                 with it("should report the violations in the declared output"):
                     expect(self.declared_report).to(contain("Boarding Stuff"))
@@ -630,12 +625,12 @@ with description("a validate action on practice guidance") as self:
             # A story's scenarios sit in files beside the story map, and a story read without them has none.
             with context("with the scenario file of its story beside it"):
                 with before.all:
-                    self.with_scenarios = _StoryMapFolder(declared=True)
-                    _write(self.with_scenarios.folder, "board/.context/display-board/open-board/open_board_story.test.py", _OPEN_BOARD_SCENARIOS)
-                    self.with_scenarios_report = self.with_scenarios.action.validate(guidance=["stories-story-map"])
+                    self.scenario_file = self.declared.folder / "board/.context/display-board/open-board/open_board_story.test.py"
+                    _write(self.declared.folder, "board/.context/display-board/open-board/open_board_story.test.py", _OPEN_BOARD_SCENARIOS)
+                    self.with_scenarios_report = self.declared.action.validate(guidance=["stories-story-map"])
 
                 with after.all:
-                    self.with_scenarios.close()
+                    self.scenario_file.unlink()
 
                 with it("should read the story's scenarios from the file beside the declared output"):
                     expect(self.with_scenarios_report).not_to(contain("'Open Board': 0 scenarios"))
@@ -758,13 +753,15 @@ with description("a validate action on practice guidance") as self:
                 return report, sorted(set(reports.iterdir()) - before_call)
 
             self.sample_validated = validated
+            # The calls naming the same files follow one another: a refresh of files the graph holds as they are reads
+            # nothing, and a refresh of each other file reads the sample's code again.
             self.entity_root_report, saved = validated(["ddd-tactics"], [ENTITY_ROOT_FILE])
             self.entity_root_saved = next(path for path in saved if path.suffix == ".md")
+            self.code_report, _ = validated(["clean-engineering-code"], [ENTITY_ROOT_FILE])
+            _, self.two_guidance_saved = validated(["ddd-tactics", "stories-scenarios"], [ENTITY_ROOT_FILE])
             self.story_report, _ = validated(["stories-scenarios"], [STORY_FILE])
             self.spec_report, _ = validated(["bdd-development"], [SPEC_FILE])
             self.spec_and_story_report, _ = validated(["bdd-development"], [SPEC_FILE, STORY_FILE])
-            self.code_report, _ = validated(["clean-engineering-code"], [ENTITY_ROOT_FILE])
-            _, self.two_guidance_saved = validated(["ddd-tactics", "stories-scenarios"], [ENTITY_ROOT_FILE])
 
         with after.all:
             self.sample_project.close()
