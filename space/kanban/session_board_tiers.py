@@ -303,41 +303,82 @@ class FidelityProgressHandle:
 
 class SessionHandle:
     """A ticket's session. Each operation is the session tool of its name, called with the session's file; its
-    practices are each practice-session-output's tools, called with the session's file and the practice's name."""
+    practices are each practice-session-output's tools, called with the session's file and the practice's name.
+
+    The handle keeps the session's data from the board it last fetched, and fetches the board again only after an
+    operation that changes what the board shows of the session, since each fetch sends and encodes the whole board."""
+
+    # The tools and operations that leave the board's data of the session as it was: the reads, and the file comments,
+    # which the board does not show on the session. Every other operation can change it.
+    _LEAVE_SESSION_AS_IT_WAS = frozenset(
+        {
+            "file-comments",
+            "practice-session-output.propose_roots",
+            *(
+                f"session.{read}"
+                for read in (
+                    "show",
+                    "file",
+                    "read_file",
+                    "folder_files",
+                    "workpath_files",
+                    "all_files",
+                    "guidance_selection",
+                    "guidance_selection_after",
+                    "read_loop",
+                    "read_handoff_format",
+                    "read_cdr_format",
+                    "list_cdrs",
+                    "graph_trees",
+                    "graph_branch",
+                    "graph_members",
+                    "graph_filter_choices",
+                    "graph_node_ranges",
+                    "graph_fix_prompt",
+                )
+            ),
+        }
+    )
 
     def __init__(self, cdd: CddTools, ticket: TicketHandle) -> None:
         self._cdd = cdd
         self._ticket = ticket
+        self._kept: dict | None = None
 
     def data(self) -> dict:
-        return self._ticket.data()["session"]
+        if self._kept is None:
+            self._kept = self._ticket.data()["session"]
+        return self._kept
+
+    def call(self, tool: str, operation: str, **arguments: Any) -> Any:
+        """The tool's operation called with the session's file. After one that can change the session, the next read
+        fetches the board again."""
+        session_file = self.data()["session_file"]
+        if tool not in self._LEAVE_SESSION_AS_IT_WAS and f"{tool}.{operation}" not in self._LEAVE_SESSION_AS_IT_WAS:
+            self._kept = None
+        return self._cdd.call(f"{tool}.{operation}", session=session_file, **arguments)
 
     def practice(self, name: str) -> PracticeHandle:
-        return PracticeHandle(self._cdd, self, name)
+        return PracticeHandle(self, name)
 
     @property
     def file_comments(self) -> FileCommentsHandle:
-        return FileCommentsHandle(self._cdd, self)
+        return FileCommentsHandle(self)
 
     @property
     def practices(self) -> dict[str, PracticeHandle]:
-        return {name: PracticeHandle(self._cdd, self, name) for name in self.data()["practices"]}
+        return {name: PracticeHandle(self, name) for name in self.data()["practices"]}
 
     def __getattr__(self, operation: str) -> Any:
         if operation.startswith("_"):
             raise AttributeError(operation)
-
-        def called(**arguments: Any) -> Any:
-            return _handle_of(self._cdd, self._cdd.call(f"session.{operation}", session=self.data()["session_file"], **arguments))
-
-        return called
+        return lambda **arguments: _handle_of(self._cdd, self.call("session", operation, **arguments))
 
 
 class PracticeHandle:
     """One practice in a ticket's session: its practice-session-output tools, such as enable and choose_root."""
 
-    def __init__(self, cdd: CddTools, session: SessionHandle, name: str) -> None:
-        self._cdd = cdd
+    def __init__(self, session: SessionHandle, name: str) -> None:
         self._session = session
         self.name = name
 
@@ -349,8 +390,7 @@ class PracticeHandle:
             raise AttributeError(operation)
 
         def called(**arguments: Any) -> Any:
-            session_file = self._session.data()["session_file"]
-            self._cdd.call(f"practice-session-output.{operation}", session=session_file, practice=self.name, **arguments)
+            self._session.call("practice-session-output", operation, practice=self.name, **arguments)
             return self
 
         return called
@@ -359,18 +399,13 @@ class PracticeHandle:
 class FileCommentsHandle:
     """A session's file comments: the file-comments tools, each called with the session's file."""
 
-    def __init__(self, cdd: CddTools, session: SessionHandle) -> None:
-        self._cdd = cdd
+    def __init__(self, session: SessionHandle) -> None:
         self._session = session
 
     def __getattr__(self, operation: str) -> Any:
         if operation.startswith("_"):
             raise AttributeError(operation)
-
-        def called(**arguments: Any) -> Any:
-            return self._cdd.call(f"file-comments.{operation}", session=self._session.data()["session_file"], **arguments)
-
-        return called
+        return lambda **arguments: self._session.call("file-comments", operation, **arguments)
 
 
 class ChatTools:
