@@ -20,7 +20,7 @@ from cdd_guidance.practices.stories.model.links_followed import LinksFollowed
 from cdd_guidance.practices.stories.model.merged_line_edits import MergedLineEdits
 from cdd_guidance.practices.stories.model.moved_in_graph import MovedInGraph
 from cdd_guidance.practices.stories.model.node_line_edits import NodeLineEdits
-from cdd_guidance.practices.stories.model.story_map_files import CONTEXT_FOLDER, STORY_TESTS_FOLDER, THIN_SLICING_FILES, StoryMapFiles, is_story_map_file
+from cdd_guidance.practices.stories.model.story_map_files import CONTEXT_FOLDER, STORY_FILE_SUFFIXES, STORY_TESTS_FOLDER, THIN_SLICING_FILES, StoryMapFiles, is_story_map_file
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -517,6 +517,8 @@ class OpenedStoryMap:
         # The story map's module imports this one.
         from cdd_guidance.practices.stories.model.story_map import Epic, Story
 
+        if isinstance(parent, Story) and parent.scenarios == [added] and is_story_map_file(self._path):
+            return self._save_first_scenarios_file(parent)
         if not isinstance(added, (Epic, Story)):
             return self.save()
         added.read_path = self._path_under(parent.read_path, added)
@@ -612,6 +614,34 @@ class OpenedStoryMap:
         if not nodes:
             return self.save()
         return self._save_on_own_lines(added, nodes, put, change)
+
+    def _save_first_scenarios_file(self, story: StoryNode) -> StoryMap:
+        """Save the first scenario of story, a story of this map with no scenarios file, by writing its scenarios file in
+        the story's own folder under story_tests (``{epic}/{sub-epic}/{story}/{story_snake}_story.test.md``), the story
+        map left as it was, and having the knowledge graph read that one file. Saved as any other edit (``save``) when a
+        file is already there, since it holds what the graph did not read as this story's."""
+        # The markdown story map's module imports this one.
+        from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownStory
+
+        file = self._story_tests_place / story.read_path / f"{Name(story.name).snake}{STORY_FILE_SUFFIXES[0]}"
+        if file.exists():
+            return self.save()
+        with self._edits:
+            file.parent.mkdir(parents=True, exist_ok=True)
+            file.write_text(MarkdownStory.copy_of(story).scenarios_text(), encoding="utf-8")
+            try:
+                self._session.session_graph.read_again([file])
+            except Exception:
+                file.unlink()
+                raise
+        return self.shown()
+
+    @property
+    def _story_tests_place(self) -> Path:
+        """The folder this map's story files sit in (``_story_tests_folder``), or where it goes when there is none yet:
+        beside the .context that keeps the map, else beside the map."""
+        folder = self._path.parent
+        return self._story_tests_folder or (folder.parent if folder.name == CONTEXT_FOLDER else folder) / STORY_TESTS_FOLDER
 
     def _is_scenario_here(self, part: StoryNode) -> bool:
         """Whether part is a scenario and this file a scenarios document, not a story map, which writes no scenario."""

@@ -76,6 +76,8 @@ with story("Open Story UI Side Panel From Chat Bar"):
         with given("a story map"):
             pass
 """
+# Where a story's first scenario starts its scenarios file: in the story's own folder, named for the story.
+FIRST_SCENARIOS_FILE = f"story_tests/{CHAT_BAR_FOLDER}/open-story-ui-side-panel-from-chat-bar/open_story_ui_side_panel_from_chat_bar_story.test.md"
 NAMED_EXAMPLES_FILE = f"story_tests/{CHAT_BAR_FOLDER}/press_story_ui_story.test.md"
 # A scenario whose example rows are named by their example column.
 NAMED_EXAMPLES = """# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar
@@ -654,14 +656,23 @@ with description("a story map edited through its tools") as self:
             with it("should refuse, naming the node it could not find"):
                 expect(lambda: _again(self.renaming)).to(raise_error(StoryNodeNotFound, contain("move-work-forward-from-chat-bar/nosuch")))
 
-        # A story map keeps its stories; their scenarios are kept in each story's scenario file.
-        with context("that adds a scenario to a story"):
+        # A story map keeps its stories; their scenarios are kept in each story's scenario file, which the first
+        # scenario starts, in the story's own folder.
+        with context("that adds a first scenario to a story with no scenarios file"):
             with before.all:
-                project = self.read_only.project
-                self.adding = _failure(lambda: project.call("story.new_scenario", **project.named("Open Story UI Side Panel From Chat Bar"), name="Press opens the editor"))
+                self.project = StoryMapProject.fresh()
+                self.map_before = self.project.map.read_text(encoding="utf-8")
+                self.project.call("story.new_scenario", **self.project.named("Open Story UI Side Panel From Chat Bar"), name="Press opens the editor")
 
-            with it("should refuse a scenario on a story map, which does not read one back"):
-                expect(lambda: _again(self.adding)).to(raise_error(StoryMapEditRefused, contain("would not keep the edit")))
+            with it("should write the scenario in a new scenarios file in the story's folder"):
+                expect(self.project.text(FIRST_SCENARIOS_FILE)).to(contain("Press opens the editor"))
+
+            with it("should leave the story map as it was"):
+                expect(self.project.map.read_text(encoding="utf-8")).to(equal(self.map_before))
+
+            with it("should show the scenario under its story in the new scenarios file"):
+                story = self.project.story_at(self.project.call("story-map.show", file=FIRST_SCENARIOS_FILE), "Open Story UI Side Panel From Chat Bar")
+                expect([each["name"] for each in story["scenarios"]]).to(equal(["Press opens the editor"]))
 
     # (S) Refactor Story UI App To Web Domain Access: a story map laid out by hand is edited, not read only.
     with context("opened on a story map laid out by hand"):
