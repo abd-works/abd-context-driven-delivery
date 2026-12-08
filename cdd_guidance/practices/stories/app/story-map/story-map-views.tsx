@@ -126,7 +126,7 @@ function useStoryMapEdit(client: StoryMapClient | null, calls: StoryMapPageCalls
     setStatus('saving');
     try {
       const answered = await savedOnTheMapShownAgain(client, change, showFirst);
-      setStatus(answered ? 'synced' : 'error');
+      setStatus(!answered ? 'error' : client.isSavingAny ? 'saving' : 'synced');
       if (!answered) keptWithItsFailure(change);
       return !!answered;
     } catch (thrown) {
@@ -140,7 +140,7 @@ function useStoryMapEdit(client: StoryMapClient | null, calls: StoryMapPageCalls
       }
       return false;
     } finally {
-      editing.current = false;
+      editing.current = client.isSavingAny;
     }
   }, [client, calls, keptWithItsFailure]);
   const edit = useCallback((change: Change) => save(change, false), [save]);

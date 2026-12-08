@@ -241,6 +241,54 @@ describe('an edit through the story map tools', () => {
     })
   })
 
+  describe('with a second edit made while the first still saves', () => {
+    // A server that answers each call only when the spec lets it, one at a time, in the order the calls came.
+    function answeringInTurn(answer: unknown) {
+      const posted: string[] = []
+      const waiting: (() => void)[] = []
+      const send = async (path: string): Promise<Response> => {
+        posted.push(path.split('/').at(-1)!)
+        await new Promise<void>(resolve => waiting.push(resolve))
+        return new Response(JSON.stringify(answer), { status: 200, headers: { 'content-type': 'application/json' } })
+      }
+      return { send, posted, answerNext: () => waiting.shift()?.() }
+    }
+
+    it('should show both edits before either answers', () => {
+      const server = answeringInTurn(CHECKOUT_FLOW)
+      const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
+      void storyNamed(client, 'Trace Story Through Artifacts').rename('Trace Story Across Artifacts')
+      void storyNamed(client, 'Open Story UI Side Panel From Chat Bar').rename('Open Story UI Beside The Chat')
+      expect(rowsOf(client)[0]!.stories.map(each => each.name)).toEqual(['Open Story UI Beside The Chat', 'Trace Story Across Artifacts'])
+    })
+
+    it('should send the second edit only once the first has answered', async () => {
+      const server = answeringInTurn(CHECKOUT_FLOW)
+      const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
+      const first = storyNamed(client, 'Trace Story Through Artifacts').rename('Trace Story Across Artifacts')
+      void storyNamed(client, 'Open Story UI Side Panel From Chat Bar').describe('Requested: the panel opens beside the chat.')
+      await waitFor(() => expect(server.posted).toEqual(['rename']))
+      server.answerNext()
+      await first
+      await waitFor(() => expect(server.posted).toEqual(['rename', 'edit-description']))
+    })
+
+    it('should count as saving until the last edit has answered', async () => {
+      const server = answeringInTurn(CHECKOUT_FLOW)
+      const client = new StoryMapClient(new StoryMapApi(() => {}, server.send), CHECKOUT_FLOW)
+      const first = storyNamed(client, 'Trace Story Through Artifacts').rename('Trace Story Across Artifacts')
+      const second = storyNamed(client, 'Open Story UI Side Panel From Chat Bar').rename('Open Story UI Beside The Chat')
+      await waitFor(() => expect(server.posted).toHaveLength(1))
+      server.answerNext()
+      await first
+      const afterFirst = client.isSavingAny
+      await waitFor(() => expect(server.posted).toHaveLength(2))
+      server.answerNext()
+      await second
+      expect([afterFirst, client.isSavingAny]).toEqual([true, false])
+    })
+  })
+
   it('should rename the story through its own tool', async () => {
     const posted: Posted[] = []
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/rename': CHECKOUT_FLOW }, posted)), CHECKOUT_FLOW)

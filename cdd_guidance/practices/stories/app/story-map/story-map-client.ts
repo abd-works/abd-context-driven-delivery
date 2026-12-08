@@ -20,6 +20,10 @@ export class StoryMapClient extends StoryMapClientGenerated {
   private readonly shownEdits: ShownEdit[] = []
   // The path of the node each edit still saving was made on, once for each such edit.
   private readonly saving: string[] = []
+  // The saves sent so far, one after another: an edit made while others still save goes to the server once they have
+  // answered, in the order made, so each is made on the file as the one before it left it and none is refused for
+  // meeting another's change.
+  private sending: Promise<unknown> = Promise.resolve()
   private addedSoFar = 0
   // The path the file gives each node an add's save makes, by the path the page shows it with until the add
   // answers: null once the add is refused. An edit made on a node still being added waits on it.
@@ -33,8 +37,13 @@ export class StoryMapClient extends StoryMapClientGenerated {
     return this.saving.includes(path)
   }
 
+  // Whether any edit made on the page is still waiting to save or saving.
+  get isSavingAny(): boolean {
+    return this.saving.length > 0
+  }
+
   // The one way every edit on the page is made, whatever its node and kind: shown made on the map the page draws at
-  // once, kept shown while save runs, then dropped once save answers, since the map it answers holds the edit; a
+  // once, kept shown while save waits for the edits made before it and runs, then dropped once save answers, since the map it answers holds the edit; a
   // refused save answers null and the page shows the map as it was, its failure shown by the page (useStoryMapEdit).
   // settled is told the answer before the edit is dropped.
   async edited(path: string, shown: ShownEdit, save: () => Answer, settled: (answered: StoryMapClient | null) => void = () => {}): Answer {
@@ -42,8 +51,10 @@ export class StoryMapClient extends StoryMapClientGenerated {
     this.saving.push(path)
     this.made = null
     let answered: StoryMapClient | null = null
+    const sent = this.sending.then(save)
+    this.sending = sent.catch(() => null)
     try {
-      answered = await save()
+      answered = await sent
       return answered
     } finally {
       settled(answered)
