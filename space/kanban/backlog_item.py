@@ -61,6 +61,9 @@ class BacklogItem(BacklogOrderTools, Card):
         super().__init__(board)
         # Where the idea's file lies in the Backlog, which moves it.
         self._place = board.backlog_folder.place_of(path)
+        # The heading read from the item's file, kept with that file: a board read asks each item's title once for
+        # every other item's parent choices, and only creating an item writes a heading.
+        self._heading: tuple[Path, str] | None = None
 
     @classmethod
     @tool_subject
@@ -111,8 +114,17 @@ class BacklogItem(BacklogOrderTools, Card):
     def title(self) -> str:
         """The item's first `# ` heading, or its file name in words, which is all an item another call started since
         still has."""
+        return self._read_heading() or self._path.stem.replace("-", " ").replace("_", " ").capitalize()
+
+    def _read_heading(self) -> str:
+        """The heading of the item's file, read once for the file it lies in; empty when it has none yet."""
+        file = self._place.file
+        if self._heading is not None and self._heading[0] == file:
+            return self._heading[1]
         heading = self._idea.heading if self._path.exists() else ""
-        return heading or self._path.stem.replace("-", " ").replace("_", " ").capitalize()
+        if heading:
+            self._heading = (file, heading)
+        return heading
 
     @property
     def key(self) -> str:
@@ -158,7 +170,10 @@ class BacklogItem(BacklogOrderTools, Card):
     def parent_choices(self) -> list[str]:
         """The titles of the items a person can drop it on to make it their child: any it is not already the child of,
         and that nest_under would not refuse."""
-        return [item.title for item in self._board.backlog_items if item.title != self.parent and not self._nesting_refusal(item)]
+        if self.children or self._place.holds_ticket:
+            return []
+        parent = self.parent
+        return [title for item in self._board.backlog_items if (title := item.title) != parent and not self._refusal_as_parent(item)]
 
     @property
     @data_field
@@ -262,12 +277,20 @@ class BacklogItem(BacklogOrderTools, Card):
     def _nesting_refusal(self, parent: BacklogItem) -> str:
         """Why this item cannot become parent's child; empty when it can. The Backlog nests one level, in plain idea
         folders."""
+        return (
+            "it has children of its own" if parent.path != self._path and self.children
+            else "it is kept with a ticket's work" if self._place.holds_ticket and parent.path != self._path and not parent.is_stacked
+            else self._refusal_as_parent(parent)
+        )
+
+    def _refusal_as_parent(self, parent: BacklogItem) -> str:
+        """Why parent itself cannot take this item as its child, whatever this item holds; empty when it can. Kept apart
+        from what this item holds, so the parent choices ask that once rather than once for every item."""
         folder = parent._place.ticket_folder
         return (
             "it is the same item" if parent.path == self._path
-            else "it has children of its own" if self.children
             else "it is a child itself" if parent.is_stacked
-            else "it is kept with a ticket's work" if self._place.holds_ticket or parent._place.holds_ticket
+            else "it is kept with a ticket's work" if parent._place.holds_ticket
             else f"{parent.title}'s folder already keeps a file called {self._path.name}" if (folder / self._path.name).exists() or self._path.stem == folder.name
             else ""
         )

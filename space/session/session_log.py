@@ -214,6 +214,33 @@ class InjectedRules:
             self._path.unlink(missing_ok=True)
 
 
+class ParsedLogs:
+    """The lines of each session log this process has read, parsed, kept until the file's time or size changes: a board
+    reads every ticket's log on each poll, and parsing them all again took most of a second (``_PARSED_LOGS``)."""
+
+    def __init__(self) -> None:
+        self._held: dict[Path, tuple[int, int, list[LogLine]]] = {}
+
+    def lines_of(self, log: Path | None) -> list[LogLine]:
+        """The lines of log, oldest first; none when there is no log."""
+        if log is None:
+            return []
+        try:
+            status = log.stat()
+        except FileNotFoundError:
+            self._held.pop(log, None)
+            return []
+        held = self._held.get(log)
+        if held is not None and held[0] == status.st_mtime_ns and held[1] == status.st_size:
+            return held[2]
+        read = [LogLine.read(line) for line in log.read_text(encoding="utf-8").splitlines() if line.strip()]
+        self._held[log] = (status.st_mtime_ns, status.st_size, read)
+        return read
+
+
+_PARSED_LOGS = ParsedLogs()
+
+
 class SessionLog:
     """The log of one session: ``session.log``, one timestamped line per action, tool call, note, and loop marker, each
     ending with a pointer to the chat that caused it, and ``session.err``, the full trace of each failure a log line
@@ -254,7 +281,7 @@ class SessionLog:
         held = self._held_entries
         if answer is not None and held is not None and held[0] == answer and held[1] == path:
             return list(held[2])
-        read = [LogLine.read(line) for line in self._lines() if line.strip()]
+        read = _PARSED_LOGS.lines_of(path)
         if answer is not None:
             self._held_entries = (answer, path, read)
         return list(read)
@@ -264,11 +291,6 @@ class SessionLog:
         names stage. None when the log has no such line."""
         return next((entry for entry in reversed(self.entries) if entry.verb in verbs and entry.stage == (stage or entry.stage)), None)
 
-    def _lines(self) -> list[str]:
-        log = self.path
-        if log is None or not log.is_file():
-            return []
-        return log.read_text(encoding="utf-8").splitlines()
 
     @property
     def _is_writable(self) -> bool:
