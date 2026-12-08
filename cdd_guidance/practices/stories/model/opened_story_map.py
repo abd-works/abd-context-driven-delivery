@@ -240,6 +240,14 @@ class OpenedStoryMap:
         candidates = [folder / STORY_TESTS_FOLDER, *([folder.parent / STORY_TESTS_FOLDER] if folder.name == CONTEXT_FOLDER else [])]
         return next((each for each in candidates if each.is_dir()), None)
 
+    def edited_again(self, edit: Callable[[StoryMap], StoryMap]) -> StoryMap:
+        """edit made on the map as the file now reads, shown again and saved while no other call saves the project's
+        story files (``MAP_FILE_EDITS``): how an edit refused because another call saved the file since its map was
+        shown (*StoryMapChangedSinceShown*) is repeated, since it names its nodes by path, so both calls' edits are
+        saved."""
+        with self._edits:
+            return edit(self.shown())
+
     def links_followed(self) -> LinksFollowed:
         """The paths of the map last shown, before an edit made on it, whose save rewrites each link from another
         practice's file to a path the edit changed (*LinksFollowed*)."""
@@ -329,19 +337,36 @@ class OpenedStoryMap:
         """Save the description edit of part, made on the map last shown, by writing the lines under its heading in this
         file (*OutlineNodeLines* ``described``), or between a scenario's heading and its first step in its scenarios
         file (*ScenarioNodeLines* ``described``), every other line left as it was, and giving the graph's node read from
-        this file the description (*MovedInGraph* ``given_descriptions``); answer the map as it then holds it. Saved as
-        any other edit (``save``) when this file is neither a markdown outline nor a scenario's scenarios file, or its
-        graph holds no node of part read from it."""
+        this file the description (*MovedInGraph* ``given_descriptions``); answer the map as it then holds it. An epic or
+        story edited through a scenarios file keeps its description on the story map the graph read it from, so it is
+        written there (``_described_on``). Saved as any other edit (``save``) when this file is neither a markdown
+        outline nor a scenario's scenarios file, or its graph holds no node of part read from it."""
         # The story map's module imports this one.
         from cdd_guidance.practices.stories.model.story_map import Increment, Scenario
 
         if isinstance(part, Increment):
             return self._save_increment_described(part)
         on_map = is_story_map_file(self._path)
+        holding = self._map_holding(part) if not on_map and not isinstance(part, Scenario) else None
+        if holding is not None:
+            return self._described_on(holding, part)
         nodes = [node for node in self._nodes_written_on_own_lines(part) if node.source.file == self._file_in_graph] if on_map else self._nodes_read_here(part)
         if not nodes or not (on_map or isinstance(part, Scenario)):
             return self.save()
         return self._save_on_own_lines(LinesEdit(part, nodes, lambda lines, node: lines.described(part.description_text) is None, lambda in_graph: in_graph.given_descriptions({part.read_path: part.description_text})))
+
+    def _map_holding(self, part: StoryNode) -> OpenedStoryMap | None:
+        """The story map the knowledge graph read part from, opened in the session; none when it read part from no
+        story map."""
+        root = Path(self._stories.reading.in_graph.source_root)
+        held = [root / node.source.file for node in self._graph_nodes(part) if node.source is not None]
+        return next((OpenedStoryMap(path, self._session) for path in held if is_story_map_file(path) and path.resolve() != self._path), None)
+
+    def _described_on(self, holding: OpenedStoryMap, part: StoryNode) -> StoryMap:
+        """Save part's description, an epic or story edited through this file, on holding, the story map that holds it,
+        as an edit of that map's own node, then answer this file's map as the graph then holds it."""
+        holding.shown().part_with(part.read_path).edit_description(part.description_text)
+        return self.shown()
 
     def _nodes_written_on_own_lines(self, part: StoryNode) -> list[Node]:
         """The knowledge graph's nodes at part's path, when every one is written only in its own file, a markdown file;

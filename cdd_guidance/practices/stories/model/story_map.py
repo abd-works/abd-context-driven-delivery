@@ -5,6 +5,7 @@ A nested epic is an epic whose parent is an epic. Each node keeps its fields in 
 
 from __future__ import annotations
 
+import functools
 import os
 import re
 from dataclasses import dataclass
@@ -31,7 +32,7 @@ from cdd_guidance.practices.source_code import CodeBody, WrittenBlock
 
 from .name_facts import NameFacts
 from .node_links import NodeLinks
-from .opened_story_map import OpenedStoryMap, StoryMapEditRefused, UnopenedStoryMap
+from .opened_story_map import OpenedStoryMap, StoryMapChangedSinceShown, StoryMapEditRefused, UnopenedStoryMap
 from .story_copies import StoryCopies
 from .story_map_files import source_at
 from .story_recording import StoryRecording, StorySources, file_of
@@ -144,6 +145,29 @@ class StoryNodeNotFound(LookupError):
         super().__init__(f"no {kind.__name__} {node!r} on its story map")
         self.node = node
         self.kind = kind
+
+
+def _repeated_when_changed(edit: Callable[..., "StoryMap"]) -> Callable[..., "StoryMap"]:
+    """edit, a node's tool that saves its story map, made again on the map shown again when another call saved the file
+    since the map it was made on was shown (*StoryMapChangedSinceShown*): an edit names its nodes by path, so the map
+    shown again holds the node it changes and each node it is handed, and both calls' edits are saved
+    (``OpenedStoryMap.edited_again``). Two tools sent at once on one file, such as two steps of one scenario given new
+    text, would otherwise save one edit and refuse the other."""
+
+    @functools.wraps(edit)
+    def edited(node: "StoryNode", *arguments: Any, **named: Any) -> "StoryMap":
+        opened, path = node.story_map.opened, node.read_path
+        try:
+            return edit(node, *arguments, **named)
+        except StoryMapChangedSinceShown:
+            def on(shown: "StoryMap") -> "StoryMap":
+                again = [shown.part_with(each.read_path) if isinstance(each, StoryNode) else each for each in arguments]
+                handed = {name: shown.part_with(each.read_path) if isinstance(each, StoryNode) else each for name, each in named.items()}
+                return edit(shown.part_with(path) if path else shown, *again, **handed)
+
+            return opened.edited_again(on)
+
+    return edited
 
 
 @hosted_only
@@ -269,6 +293,7 @@ class StoryNode(ModelNode, ABC):
 
     @mcp
     @agent_tool
+    @_repeated_when_changed
     def rename(self, name: str) -> "StoryMap":
         """Rename this node of its story map, save the map, and return it. The name is saved as plain text
         (``plain_name``), as the map's files read it back: only the heading of each file that writes it is written
@@ -280,6 +305,7 @@ class StoryNode(ModelNode, ABC):
 
     @mcp
     @agent_tool
+    @_repeated_when_changed
     def edit_description(self, description: str) -> "StoryMap":
         """Change what the story map says about this node under its heading, save the map, and return it: only the
         lines under its heading are written (``OpenedStoryMap.save_described``)."""
@@ -288,6 +314,7 @@ class StoryNode(ModelNode, ABC):
 
     @mcp
     @agent_tool
+    @_repeated_when_changed
     def move_before(self, other: "StoryNode") -> "StoryMap":
         """Move this node to just before other, a node of its own kind on the same story map, under other's parent; save
         the map and return it. A node of another kind is refused with StoryMapEditRefused. Each link from another
@@ -307,6 +334,7 @@ class StoryNode(ModelNode, ABC):
 
     @mcp
     @agent_tool
+    @_repeated_when_changed
     def remove(self) -> "StoryMap":
         """Take this node, and everything under it, off its story map; save the map and return it. Each link from
         another practice's file to a path the removal changed, such as the place of a step after it, is rewritten to
@@ -451,6 +479,7 @@ class Example(StoryNode):
 
     @mcp
     @agent_tool
+    @_repeated_when_changed
     def edit_field(self, field: str, text: str) -> "StoryMap":
         """Change what this example says under field, a column of its row, to text; the column it is named by renames
         it. Save its story map and return it. A column its row does not have is refused with StoryMapEditRefused."""
@@ -465,6 +494,7 @@ class Example(StoryNode):
 
     @mcp
     @agent_tool
+    @_repeated_when_changed
     def rename(self, name: str) -> "StoryMap":
         """Rename this example, and the column of its row that names it; save its story map and return it."""
         named = [column for column in self.naming_columns if self._names_it(column) and isinstance(self.value, dict)]
@@ -612,6 +642,7 @@ class Increment(StoryNode):
 
     @mcp
     @agent_tool
+    @_repeated_when_changed
     def add_story(self, story: "Story") -> "StoryMap":
         """Deliver story, a story of the same story map, in this increment, taking it off the increment that delivered
         it before; save the map and return it."""
@@ -623,6 +654,7 @@ class Increment(StoryNode):
 
     @mcp
     @agent_tool
+    @_repeated_when_changed
     def remove_story(self, story: "Story") -> "StoryMap":
         """Stop delivering story in this increment; the story stays on its story map. Save the map and return it."""
         found = self.story_map.part_with(story.read_path)
@@ -685,6 +717,7 @@ class Step(CodeHeld):
 
     @mcp
     @agent_tool
+    @_repeated_when_changed
     def edit_text(self, text: str) -> "StoryMap":
         """Change what this step says, save its story map, and return it."""
         self.text = text
@@ -747,6 +780,7 @@ class Step(CodeHeld):
 
     @mcp
     @agent_tool
+    @_repeated_when_changed
     def new_continuation(self, keyword: str, text: str) -> "StoryMap":
         """Chain an And or But line (keyword) saying text onto this step, after the lines chained onto it already; save
         its story map and return it."""
@@ -1019,6 +1053,7 @@ class Scenario(CodeHeld):
 
     @mcp
     @agent_tool
+    @_repeated_when_changed
     def new_step(self, step_type: str, text: str) -> "StoryMap":
         """Add a step saying text, of step_type (given, when or then), after this scenario's steps; save its story map
         and return it."""
@@ -1245,6 +1280,7 @@ class Story(CodeHeld):
 
     @mcp
     @agent_tool
+    @_repeated_when_changed
     def new_scenario(self, name: str) -> "StoryMap":
         """Add a scenario called name after this story's scenarios; save its story map and return it."""
         added = type(self).scenario_class(name, len(self.scenarios) + 1)
@@ -1355,6 +1391,7 @@ class Story(CodeHeld):
 
     @mcp
     @agent_tool
+    @_repeated_when_changed
     def rename(self, name: str) -> "StoryMap":
         """Rename this story, save its story map and return it. A name another story on the map has is refused with
         StoryMapEditRefused (``StoryMap.refuse_story_named``), and so is a name whose story test path would pass
@@ -1365,6 +1402,7 @@ class Story(CodeHeld):
 
     @mcp
     @agent_tool
+    @_repeated_when_changed
     def change_actor(self, actor: str) -> "StoryMap":
         """Make actor the one this story's heading points from, such as Chat Bar in ``(S) Chat Bar --> Open Board``;
         none when actor is empty. Save its story map and return it: only the story's heading on the map is written
@@ -1429,6 +1467,7 @@ class Epic(CodeHeld):
 
     @mcp
     @agent_tool
+    @_repeated_when_changed
     def new_epic(self, name: str) -> "StoryMap":
         """Add a sub-epic called name after this epic's sub-epics; save its story map and return it."""
         added = type(self)(name, len(self.epics) + 1)
@@ -1437,6 +1476,7 @@ class Epic(CodeHeld):
 
     @mcp
     @agent_tool
+    @_repeated_when_changed
     def new_story(self, name: str, actor: str = "") -> "StoryMap":
         """Add a story called name after this epic's stories, for actor, the one its heading points from, when one is
         given; save its story map and return it. A name another story on the map has is refused with
@@ -1451,6 +1491,7 @@ class Epic(CodeHeld):
 
     @mcp
     @agent_tool
+    @_repeated_when_changed
     def move_under(self, parent: "Epic") -> "StoryMap":
         """Move this epic or sub-epic, with every node under it, to be the last sub-epic of parent, an epic or sub-epic
         of the same story map that need hold no sub-epics yet; save the map and return it. A parent under this epic is
@@ -1715,6 +1756,7 @@ class StoryMap(StoryNode, FormatAdapter):
 
     @mcp
     @agent_tool
+    @_repeated_when_changed
     def new_epic(self, name: str) -> "StoryMap":
         """Add an epic called name after the map's epics; save the map and return it."""
         added = self.epic_class(name, len(self.epics) + 1)
@@ -1723,6 +1765,7 @@ class StoryMap(StoryNode, FormatAdapter):
 
     @mcp
     @agent_tool
+    @_repeated_when_changed
     def new_increment(self, name: str) -> "StoryMap":
         """Add an increment called name after the map's increments, delivering no story yet; save the map and return
         it. A map that keeps no increments, such as a scenario file, refuses it with StoryMapEditRefused."""
