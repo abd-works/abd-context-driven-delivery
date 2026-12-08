@@ -10,7 +10,7 @@ from __future__ import annotations
 import itertools
 import re
 from pathlib import Path
-from typing import Dict, List, Optional, Set, Tuple
+from typing import Dict, List, NamedTuple, Optional, Set, Tuple
 
 from cdd_guidance.practices.stories.model.diagram_story_map import (
     DiagramEpic,
@@ -22,6 +22,7 @@ from cdd_guidance.practices.stories.model.diagram_story_map import (
     LaidOutStory,
     ThinSliceColumn,
     ThinSliceLane,
+    CardSpacing,
     ThinSliceLayout,
     ThinSliceSurface,
 )
@@ -277,7 +278,7 @@ def _is_thin_slice_card(cell_id: str) -> bool:
     return cell_id.startswith("inc-lane/") and cell_id.count("/") == 2 and not cell_id.endswith("/bg")
 
 
-def _measure(written: object) -> float | int:
+def _measure(written: str | float) -> float | int:
     """A geometry value as the drawing wrote it, read as a number: whole numbers stay whole, so a cell drawn again is
     written as it was, `928` and not `928.0`."""
     value = float(written or 0)
@@ -548,6 +549,15 @@ class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
         return names, lanes
 
 
+class _ColumnAt(NamedTuple):
+    """Where a thin slice's column is laid out: its index among the layout's columns, where it starts, and how wide the
+    layout makes it."""
+
+    index: int
+    x: float
+    width: float
+
+
 class _ThinSlicePlaces:
     """Where each header, lane and story card of a thin slice is drawn, over the thin slice drawing it replaces. The
     headers always follow the layout, column after column left to right, so a header the drawing held where the map no
@@ -605,32 +615,33 @@ class _ThinSlicePlaces:
         columns: List[Box] = []
         x = DiagramEpic.left_margin
         for index, column in enumerate(self._layout.columns):
-            width = max(column.width, self._placed_cards(index, x, column.width) - x)
+            width = max(column.width, self._placed_cards(_ColumnAt(index, x, column.width)) - x)
             columns.append(Box(x, DiagramEpic.nested_row_y, width, DiagramEpic.bar_height))
             x += width
         return columns
 
-    def _placed_cards(self, column: int, x: float, width: float) -> float:
-        """Place the cards the lanes put in the column at x, width wide: the drawing's own cards first, where they stood
-        in their column and lane, then each other card in a free place; answer where the column must end to hold
+    def _placed_cards(self, at: _ColumnAt) -> float:
+        """Place the cards the lanes put in the column where at lays it out: the drawing's own cards first, where they
+        stood in their column and lane, then each other card in a free place; answer where the column must end to hold
         them."""
-        named = self._named[column]
-        kept = {cell_id: self._kept_card(cell_id, column, lane, x, width) for lane, cell_id, _ in named}
+        named = self._named[at.index]
+        kept = {cell_id: self._kept_card(cell_id, lane, at) for lane, cell_id, _ in named}
         placed = [(lane, cell_id, story, kept[cell_id]) for lane, cell_id, story in named if kept[cell_id] is not None]
         self._taken.extend(box for *_, box in placed)
         for lane, cell_id, story in named:
             if kept[cell_id] is None:
-                placed.append((lane, cell_id, story, self._free_place(x, width, self.lanes[lane])))
+                placed.append((lane, cell_id, story, self._free_place(at, self.lanes[lane])))
                 self._taken.append(placed[-1][3])
         for lane, cell_id, story, box in placed:
             self.cards[lane].append((cell_id, story, box))
-        return max([x + width] + [box.x + box.w + DrawIOIncrement.card_gap for *_, box in placed])
+        return max([at.x + at.width] + [box.x + box.w + DrawIOIncrement.card_gap for *_, box in placed])
 
-    def _kept_card(self, cell_id: str, column: int, lane: int, x: float, width: float) -> Optional[Box]:
-        """Where the card the drawing held as cell_id stands now: as far into its column, now at x, width wide, and its
-        lane as it stood in the drawing's; none for a card the drawing did not hold, held outside its column or lane,
-        or that would stand past the column's width now, which the layout sets and a card never stretches."""
-        card, start, before = self._kept.box_of(cell_id), self._kept_start(self._layout.columns[column]), self._kept_lanes[lane]
+    def _kept_card(self, cell_id: str, lane: int, at: _ColumnAt) -> Optional[Box]:
+        """Where the card the drawing held as cell_id stands now: as far into its column, now where at lays it out, and
+        its lane as it stood in the drawing's; none for a card the drawing did not hold, held outside its column or
+        lane, or that would stand past the column's width now, which the layout sets and a card never stretches."""
+        x, width = at.x, at.width
+        card, start, before = self._kept.box_of(cell_id), self._kept_start(self._layout.columns[at.index]), self._kept_lanes[lane]
         if card is None or start is None or before is None:
             return None
         if not (start <= card.x and before.y <= card.y and card.y + card.h <= before.y + before.h):
@@ -650,19 +661,21 @@ class _ThinSlicePlaces:
         count = counted[story] = counted.get(story, 0) + 1
         return f"inc-lane/{increment}/{story}" + (f"-{count}" if count > 1 else "")
 
-    def _free_place(self, x: float, width: float, lane: Box) -> Box:
-        """The first place in the column at x, width wide, within lane, that no card stands in: along each row the lane
-        is tall enough for, then on along its first row past the column's right edge, which the column then grows to."""
+    def _free_place(self, at: _ColumnAt, lane: Box) -> Box:
+        """The first place in the column where at lays it out, within lane, that no card stands in: along each row the
+        lane is tall enough for, then on along its first row past the column's right edge, which the column then grows
+        to."""
         top = lane.y + (DrawIOIncrement.lane_height - DiagramStory.size) // 2
+        first = Box(at.x + DrawIOIncrement.card_gap, top, DiagramStory.size, DiagramStory.size)
         rows = max(1, int((lane.y + lane.h - top - DiagramStory.size) // self._pitch) + 1)
-        across = max(1, int((width - DrawIOIncrement.card_gap - DiagramStory.size) // self._pitch) + 1)
-        inside = (self._place(x, top, row, slot) for row in range(rows) for slot in range(across))
-        beyond = (self._place(x, top, 0, slot) for slot in itertools.count(across))
+        across = max(1, int((at.width - DrawIOIncrement.card_gap - DiagramStory.size) // self._pitch) + 1)
+        inside = (self._place(first, row, slot) for row in range(rows) for slot in range(across))
+        beyond = (self._place(first, 0, slot) for slot in itertools.count(across))
         return next(place for place in itertools.chain(inside, beyond) if not self._is_taken(place))
 
-    def _place(self, x: float, top: float, row: int, slot: int) -> Box:
-        """The card place slot steps along row of the column at x, its first row at top."""
-        return Box(x + DrawIOIncrement.card_gap + slot * self._pitch, top + row * self._pitch, DiagramStory.size, DiagramStory.size)
+    def _place(self, first: Box, row: int, slot: int) -> Box:
+        """The card place slot steps along row of the column whose first card place is first."""
+        return Box(first.x + slot * self._pitch, first.y + row * self._pitch, first.w, first.h)
 
     def _is_taken(self, place: Box) -> bool:
         return any(place.x < card.x + card.w and card.x < place.x + place.w and place.y < card.y + card.h and card.y < place.y + place.h
@@ -677,7 +690,7 @@ class _ThinSliceDrawing(ThinSliceSurface):
     def __init__(self, story_map: DrawIOStoryMap, drawing: DrawioFile, kept: _KeptPlaces) -> None:
         self.drawing = drawing
         self.page = drawing.add_page("Thin Slicing", "thin-slicing")
-        self.layout = ThinSliceLayout(story_map, DiagramStory.size + DrawIOIncrement.card_gap, DrawIOIncrement.card_gap, DiagramEpic.left_margin)
+        self.layout = ThinSliceLayout(story_map, CardSpacing(DiagramStory.size + DrawIOIncrement.card_gap, DrawIOIncrement.card_gap, DiagramEpic.left_margin))
         self.places = _ThinSlicePlaces(self.layout, kept, self.layout.headers_bottom + DrawIOIncrement.header_gap)
         self.width = DrawIOIncrement.label_width + self.places.right - DiagramEpic.left_margin
         self._lanes_drawn = 0

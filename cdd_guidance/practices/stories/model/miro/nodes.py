@@ -251,18 +251,22 @@ class MiroStoryMap(DiagramStoryMap):
     def load_thin_slice(self, text: str) -> "MiroStoryMap":
         """Read a thin-slice table into this map's increments, each delivering the map's own stories its row names,
         and return this map."""
-        foreign = self._foreign_object(self._svg_root(text), "table")
-        if foreign is None:
-            raise MiroParseError("No table foreignObject found in thin-slice SVG")
-        body = next((element for element in foreign.iter() if self._local_name(element) == "tbody"), None)
-        rows = [] if body is None else [row for row in body if self._local_name(row) == "tr"]
         increments: List[MiroIncrement] = []
-        for row in rows:
+        for row in self._table_rows(text):
             cells = [(cell.text or "").strip() for cell in row if self._local_name(cell) == "td"]
             if cells and cells[0]:
                 increments.append(MiroIncrement(cells[0], len(increments) + 1, self.descendants.stories_named(cells[1:])))
         self.increments.refill(increments)
         return self
+
+    def _table_rows(self, text: str) -> List[ET.Element]:
+        """The rows of the body of the thin-slice table the SVG text holds; refused with MiroParseError when it holds
+        no table."""
+        foreign = self._foreign_object(self._svg_root(text), "table")
+        if foreign is None:
+            raise MiroParseError("No table foreignObject found in thin-slice SVG")
+        body = next((element for element in foreign.iter() if self._local_name(element) == "tbody"), None)
+        return [] if body is None else [row for row in body if self._local_name(row) == "tr"]
 
     def save(self) -> str:
         """Write this story map's nodes as a Miro canvas-composer SVG."""

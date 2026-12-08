@@ -485,7 +485,7 @@ class CodeStoryMap(StoryMap):
         """Every epic's folder and story files, added to files, laid out as the acceptance tests fidelity declares
         them: an epic and each sub-epic is a folder, and each story a file in a folder of its own under it."""
         for epic in self.epics:
-            self._write_epic(epic, self.tests_root, f"{self.tests_root}/{epic.slug}/examples", files)
+            files.update(self._written_epic(epic, self.tests_root, f"{self.tests_root}/{epic.slug}/examples"))
         return files
 
     @property
@@ -501,15 +501,17 @@ class CodeStoryMap(StoryMap):
         such as an examples module, are found in; the one this model was loaded with when none is given."""
         return StoryFile(self, path, content, project if project is not None else self.project)
 
-    def _write_epic(self, epic: Epic, parent: str, examples_folder: str, files: Dict[str, str]) -> None:
-        """An epic is a folder under parent, which its sub-epics and its own stories write into; examples_folder is
-        the examples folder of the top-level epic above it."""
+    def _written_epic(self, epic: Epic, parent: str, examples_folder: str) -> Dict[str, str]:
+        """The story files of an epic, a folder under parent, which its sub-epics and its own stories write into, by
+        path; examples_folder is the examples folder of the top-level epic above it."""
         folder = f"{parent}/{epic.slug}"
+        files: Dict[str, str] = {}
         for child in epic.epics:
-            self._write_epic(child, folder, examples_folder, files)
+            files.update(self._written_epic(child, folder, examples_folder))
         for written, stories in self._story_files(epic):
             path, text = self.writing.story_file(StoryFilePlace(epic, stories, folder, examples_folder), written)
             files[path] = text
+        return files
 
     def _story_files(self, epic: Epic) -> List[Tuple[Optional[WrittenBlock], List[Story]]]:
         """The epic's stories by the story file each is written to. The stories read together from one file of this
@@ -628,20 +630,23 @@ class CodeStoryMap(StoryMap):
         stem_slug = self._stem_slug(parts[-1]) if parts is not None and len(parts) >= 2 else ""
         if not stem_slug:
             return
-        source_file = path.replace("\\", "/")
-        story_file = self.story_file(source_file, content)
-        stories, written = story_file.stories, story_file.own_code
-        epic_name = self._epic_name_in(content)
+        story_file = self.story_file(path.replace("\\", "/"), content)
+        self._take_stories(self._holder_of(parts, stem_slug, story_file), story_file)
+
+    def _holder_of(self, parts: List[str], stem_slug: str, story_file: StoryFile) -> Epic:
+        """The epic or sub-epic the stories of story_file go on, at parts under the tests root, named as the epic its
+        header names when it names one."""
+        epic_name = self._epic_name_in(story_file.text)
         folders = parts[:-1]
         epic_slug = (Name(epic_name).title_slug or "unnamed") if epic_name else ""
-        if parts[-1].endswith(self.story_file_suffixes[0]) and epic_slug != stem_slug and self._is_a_story_s_own(stories, folders, stem_slug):
+        if parts[-1].endswith(self.story_file_suffixes[0]) and epic_slug != stem_slug and self._is_a_story_s_own(story_file.stories, folders, stem_slug):
             slugs = folders[:-1]
         else:
             slugs = self._epic_slugs(folders, stem_slug, epic_slug or stem_slug)
         holder = self._epic_for(slugs[0]) if len(slugs) == 1 else self._sub_epic_for(self._epic_for(slugs[0]), slugs[1:])
         if epic_name:
             holder.name = epic_name
-        self._take_stories(holder, stories, written, content, source_file)
+        return holder
 
     def _is_a_story_s_own(self, stories: list, folders: List[str], stem_slug: str) -> bool:
         """Whether a story test is one story's own: it holds that story alone, named as the file is, in a folder of
@@ -650,19 +655,20 @@ class CodeStoryMap(StoryMap):
             return False
         return (Name(stories[0].name).title_slug or "unnamed") == stem_slug
 
-    def _take_stories(self, holder: Epic, stories: list, written: Optional[WrittenBlock], content: str, source_file: str) -> None:
+    def _take_stories(self, holder: Epic, story_file: StoryFile) -> None:
         """The file's stories onto the epic that holds them, each with where it is, the code it was written with, and
         the file it was read with."""
+        written = story_file.own_code
         if written is not None:
             written.key = holder.name
-        for story in stories:
-            if source_file and not story.has_source_file:
-                line = self._quoted_name_line(content, story.name)
-                story.source = source_at(source_file, line)
+        for story in story_file.stories:
+            if story_file.path and not story.has_source_file:
+                line = self._quoted_name_line(story_file.text, story.name)
+                story.source = source_at(story_file.path, line)
             story.file_written = written
             self._place_story(holder, story)
 
-    def _place_story(self, holder: Epic, story) -> None:
+    def _place_story(self, holder: Epic, story: Story) -> None:
         """Put story on holder, or, where holder already has a story of its name, such as the one a screen spec writes
         again beside its story test, give that story its scenarios: one name among siblings is one story."""
         held = next((each for each in holder.stories if each.slug == story.slug), None)

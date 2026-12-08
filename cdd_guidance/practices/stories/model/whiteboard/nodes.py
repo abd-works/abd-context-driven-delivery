@@ -27,6 +27,7 @@ from cdd_guidance.practices.stories.model.diagram_story_map import (
     LaidOutStory,
     ThinSliceColumn,
     ThinSliceLane,
+    CardSpacing,
     ThinSliceLayout,
     ThinSliceSurface,
 )
@@ -109,11 +110,16 @@ class WhiteboardStory(LaidOutStory, _BoardStoryNode):
     RETIRED_COLOR = "red"
     """A story a later increment retires stands out in its lane, so the stories a change replaces show on the spine."""
 
-    def lane_card(self, lane: ElementId, left: float, top: float, retired: bool = False) -> BoardElement:
+    @property
+    def retired(self) -> bool:
+        """Whether an increment of its story map retires this story."""
+        return any(retired.name == self.name for increment in self.story_map.increments for retired in increment.retires)
+
+    def lane_card(self, lane: ElementId, left: float, top: float) -> BoardElement:
         """This story's card in a thin-slice lane: keyed by the lane too, since the board holds the lanes beside the map,
         and in the retired colour when a later increment retires it."""
         card = ElementId.of("story", lane.key, self.element_id("story").key, length=self.KEY_LENGTH, parts=(self.story_type.value,))
-        color = self.RETIRED_COLOR if retired else "yellow"
+        color = self.RETIRED_COLOR if self.retired else "yellow"
         return Shape(card, box=Box(left, top, self.card_width, self.size), kind="rounded", color=color, size="small", text=self.card_text)
 
 
@@ -207,13 +213,22 @@ class WhiteboardStoryMap(KeepsDocumentOnBoard, DiagramStoryMap):
         labels = [element for element in board.shapes if element.role == "increment"]
         increments = []
         for lane in lanes:
-            held = sorted((card for card in cards if lane.holds(card)), key=lambda card: (card.box.y, card.box.x))
-            names = [_BoardCell(card).text for card in held]
-            label = next((found for found in labels if lane.holds(found)), None)
-            name = label.text.strip() if label is not None else lane.text.strip()
-            increments.append(self.increment_class(name, len(increments) + 1, self.descendants.stories_named(names)))
+            names = _names_in_lane(lane, cards)
+            increments.append(self.increment_class(_lane_name(lane, labels), len(increments) + 1, self.descendants.stories_named(names)))
         self.increments.refill(increments)
         return self
+
+
+def _names_in_lane(lane: BoardElement, cards: List[BoardElement]) -> List[str]:
+    """The story names of the cards lane holds, row by row."""
+    held = sorted((card for card in cards if lane.holds(card)), key=lambda card: (card.box.y, card.box.x))
+    return [_BoardCell(card).text for card in held]
+
+
+def _lane_name(lane: BoardElement, labels: List[BoardElement]) -> str:
+    """The increment's name a lane shows: its label's, else the lane's own text."""
+    label = next((found for found in labels if lane.holds(found)), None)
+    return label.text.strip() if label is not None else lane.text.strip()
 
 
 class _ThinSliceBoard(ThinSliceSurface):
@@ -228,9 +243,8 @@ class _ThinSliceBoard(ThinSliceSurface):
         self.story_map = story_map
         self.drawing = drawing
         self.left = WhiteboardEpic.first_x + self.LABEL_WIDTH + self.LANE_GAP
-        self.layout = ThinSliceLayout(story_map, WhiteboardStory.pitch, WhiteboardStory.column_pad, self.left)
+        self.layout = ThinSliceLayout(story_map, CardSpacing(WhiteboardStory.pitch, WhiteboardStory.column_pad, self.left))
         self._top = self.layout.headers_bottom + self.LANE_GAP
-        self._retired = {story.name for increment in story_map.increments for story in increment.retires}
 
     def board(self) -> Whiteboard:
         self.layout.draw_on(self)
@@ -257,7 +271,7 @@ class _ThinSliceBoard(ThinSliceSurface):
             column_left = layout.columns[column].x + WhiteboardStory.column_pad
             for place, story in enumerate(self._map_story(story) for story in stories):
                 if isinstance(story, WhiteboardStory):
-                    board.add(story.lane_card(lane_id, column_left + place * WhiteboardStory.pitch, top + self.LANE_INSET, story.name in self._retired))
+                    board.add(story.lane_card(lane_id, column_left + place * WhiteboardStory.pitch, top + self.LANE_INSET))
         self._top = top + height + self.LANE_GAP
 
     def _map_story(self, story: Story) -> Story:
