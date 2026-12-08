@@ -18,6 +18,7 @@ from mamba import before, context, description, it
 
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import ToolCall
+from harness.graph.graph_build import GraphBuild
 from harness.graph.graph_reads import GraphReads
 from harness.installation.repository_toolsets import RepositoryToolsets
 
@@ -446,6 +447,16 @@ with description("a story map edited through its tools") as self:
 
         with it("should show that session's story map"):
             expect(self.opened["file"]).to(equal(MAP_FILE))
+
+        # Issue #155: the Story UI opens its map every few seconds, and each open of a map nothing changed read files
+        # and wrote the graph again, holding the server for minutes while every other chat waited.
+        with context("opened again with nothing changed since"):
+            with before.all:
+                with patch.object(GraphBuild, "run", side_effect=AssertionError("the graph was built again for an unchanged map")):
+                    self.again = self.read_only.project.call("story-map.open_in_session")
+
+            with it("should show the same story map without building the graph again"):
+                expect(self.again["file"]).to(equal(MAP_FILE))
 
     with context("opened on the session open in a project whose story map lies where its fidelity declares none"):
         with before.all:

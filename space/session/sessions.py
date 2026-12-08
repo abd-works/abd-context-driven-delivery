@@ -375,6 +375,11 @@ class CallSessions:
         in its own worktree keeps that session's details in the worktree's ``.sessions``."""
         return self.of_project(call.project).current(call)
 
+    def warm_in(self, call: ToolCall) -> None:
+        """Start making the graph of the session the call's chat has open current on a thread of its own
+        (``SessionGraph.warm``)."""
+        self.open_in(call).session_graph.warm(call)
+
     def named_in(self, session_file: str, call: ToolCall) -> Session:
         project = call.project if call.project is not None else Path(session_file).resolve().parent
         return self.of_project(project).with_file(session_file)

@@ -11,6 +11,7 @@ import time
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable
 
+from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.graph.graph import Graph
 from harness.graph.lines_reached import LinesReached, ReachedOn
 from harness.graph.node_filter import FilterRequest
@@ -127,6 +128,8 @@ class SessionGraph:
         self._alone_lock = threading.Lock()
         # Where the graph placed each practice's files, held for the answer it was worked out in.
         self._placements: dict[str, HeldForAnswer[GraphPlacement]] = {}
+        # The thread making the graph current as the session opened (``warm``), while it runs.
+        self._warming: threading.Thread | None = None
 
     @property
     def graph(self) -> Graph:
@@ -207,7 +210,37 @@ class SessionGraph:
         as *current* logs it."""
         return self._made_current(call, [practice_key])
 
+    def warm(self, call: ToolCall | None = None) -> None:
+        """Start making the session's graph current (``current``) on a thread of its own, as a chat opens the session,
+        so the whole read a first view would wait for is under way before any view asks. The read takes the graph's
+        reads lock as any read does, and a ``current`` asked for while it runs waits for it, then reads only what
+        changed since; a warm asked for while one runs starts nothing. call is the call that opened the session: a
+        chat's call builds in a worker process, so the server keeps answering every other chat."""
+        with self._practices.lock:
+            if self._warming is not None and self._warming.is_alive():
+                return
+            self._warming = threading.Thread(target=self._warmed, args=(call,), name=f"warm-graph-{self._session.name}", daemon=True)
+            self._warming.start()
+
+    def _warmed(self, call: ToolCall | None) -> None:
+        """Make the graph current on the warm thread; a failure no call is waiting to hear is written to the session's
+        error log, then raised."""
+        try:
+            self._made_current(call, None)
+        except Exception as failure:
+            self._session.log.by(call.request.chat if call is not None else None).failure(failure, tool="session graph warm")
+            raise
+
+    def _waited_for_warming(self) -> None:
+        """Wait for the warm read running on its own thread, unless this is that thread."""
+        warming = self._warming
+        if warming is None or warming is threading.current_thread():
+            return
+        with THREAD_WAITS.waiting():
+            warming.join()
+
     def _made_current(self, call: ToolCall | None, practices: list[str] | None) -> GraphRebuilt | None:
+        self._waited_for_warming()
         rebuilt = self.graph.load_json(self._session.work_root, call, practices)
         if rebuilt is not None:
             self._session.log.by(call.request.chat if call is not None else None).graph_rebuilt(rebuilt)

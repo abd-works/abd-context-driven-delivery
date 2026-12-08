@@ -195,6 +195,23 @@ with description("a session's graph"):
             with it("should write no other graph line"):
                 expect(self.logged_again.count("graph rebuilt the whole graph")).to(equal(1))
 
+    # A chat's session warms its graph as it opens (card 8a1011e7fb93): the whole read runs on a thread of its own, and
+    # a view asking while it runs waits for that read instead of starting a second one.
+    with context("warmed, then made current while the warm read runs"):
+        with before.all:
+            def warmed_then_current(session):
+                session.session_graph.warm()
+                rebuilt = session.session_graph.current()
+                return rebuilt, session.log.path.read_text(encoding="utf-8")
+
+            self.rebuilt, self.logged = _read_once(warmed_then_current)
+
+        with it("should answer that it rebuilt nothing, since the warm read made it current"):
+            expect(self.rebuilt).to(be_none)
+
+        with it("should read the whole graph once"):
+            expect(self.logged.count("graph rebuilt the whole graph")).to(equal(1))
+
     # A view never builds the graph (CDR 0005 §1): once the whole graph is current, a practice switched on, another
     # file list, or a node filter only narrows it.
     with context("asked for the trees again once the graph is current"):

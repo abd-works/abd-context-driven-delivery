@@ -140,7 +140,7 @@ class OpenSessions:
         chat = call.chat_id if call is not None else ""
         ticket = self._ticket_of_worktree()
         if ticket is not None:
-            opened = self.open(ticket, chat)
+            opened = self._warmed(self.open(ticket, chat), call)
             return SwitchedSession(opened, self._told_on_opening(opened, chat), asked_in_ticket_worktree=name)
         wanted = self._name_to_switch_to(name, chat)
         folder = sessions.folder_of(wanted)
@@ -148,8 +148,16 @@ class OpenSessions:
         if not is_kept and not create:
             raise UnknownSessionError(wanted, [MAIN_SESSION_NAME, *sorted(sessions.listing.open_names())])
         session = sessions.held.load(folder) if is_kept else sessions.create(wanted, workpath)
-        opened = self.open(session, chat)
+        opened = self._warmed(self.open(session, chat), call)
         return SwitchedSession(opened, self._told_on_opening(opened, chat), chat_works_in=call.project if call is not None else None)
+
+    def _warmed(self, session: Session, call: ToolCall | None) -> Session:
+        """session, its graph warming (``SessionGraph.warm``) when a chat's call opened it, so the chat's first view
+        finds the whole read under way. A call made in process, as a spec or a script makes one, warms nothing: it reads
+        the graph when it asks, on its own thread."""
+        if call is not None and call.request.answers_a_chat:
+            session.session_graph.warm(call)
+        return session
 
     def _name_to_switch_to(self, name: str, chat: str) -> str:
         cleaned = Name(name or self.state(chat).session).title_slug

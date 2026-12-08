@@ -808,6 +808,12 @@ class McpHost:
         """The server on the checkout this host serves from: the tools every chat lists, and what start-up skipped."""
         return self._checkout_toolsets
 
+    def warm_checkout_session(self) -> None:
+        """Start making the graph of the session open in the checkout this host serves current, in a worker process,
+        as the server starts: after a restart the first view a chat opens there finds the whole read under way, or done,
+        instead of starting it."""
+        SESSION_OPENING.warm_in(ToolCall(project=self._checkout_toolsets.project, request=ToolRequest(mcp_host=self, answers_a_chat=True)))
+
     @property
     def projects(self) -> list[Path]:
         """The projects chats work on. Read without the lock, since ``/ping`` asks on the event loop while a call may
@@ -1221,6 +1227,9 @@ class HttpEndpoints:
         from harness.mcp.listening_loop import _ListeningLoop
 
         daemon.this_process.publish(self._host.checkout_toolsets.repo)
+        if not daemon.this_process.belongs_to_a_run:
+            # On a thread of its own, so finding the session never holds up the server answering.
+            threading.Thread(target=self._host.warm_checkout_session, name="warm-checkout-session", daemon=True).start()
         ended = "it stopped listening"
         try:
             server = uvicorn.Server(uvicorn.Config(self.app(daemon.port), log_level="warning"))
