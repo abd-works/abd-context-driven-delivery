@@ -9,7 +9,7 @@ import json
 from dataclasses import dataclass
 from urllib.parse import quote
 
-from harness.mcp.front_door import HELD_PATH, STATUS_PATH, SWAP_PATH, BackServer
+from harness.mcp.front_door import HELD_PATH, STATUS_PATH, SWAP_PATH, BackServer, KeptConnections
 from harness.mcp.mcp_address import McpAddress
 
 # How long the front door has to answer a question about itself: it answers on a thread of its own, never behind a
@@ -49,10 +49,12 @@ class FrontDoorStatus:
 
 class LaneFrontDoor:
     """The front door on a lane's port: asked how it stands (``status``), told to forward to a new server (``swap``),
-    and asked to hold, or give back, a value for a chat (``hold``, ``held``)."""
+    and asked to hold, or give back, a value for a chat (``hold``, ``held``). A server asks the door for its chats'
+    held values on their calls, so those questions go over connections it keeps open (*KeptConnections*)."""
 
     def __init__(self, address: McpAddress) -> None:
         self.address = address
+        self._kept = KeptConnections(address.port, _ANSWER_SECONDS)
 
     def status(self) -> FrontDoorStatus | None:
         """How the front door stands; none when nothing answers on the lane's port, or what answers is no front door,
@@ -76,12 +78,12 @@ class LaneFrontDoor:
         return BackServer.from_data(previous) if previous else None
 
     def hold(self, key: str, value: str) -> None:
-        status, text = self.address.asked("POST", HELD_PATH, json.dumps({"key": key, "value": value}).encode("utf-8"), _ANSWER_SECONDS)
+        status, text = self._kept.exchange("POST", HELD_PATH, json.dumps({"key": key, "value": value}).encode("utf-8"), {"Content-Type": "application/json"})
         if status != 200:
             raise FrontDoorRefused(self.address.port, f"hold {key}", text)
 
     def held(self, key: str) -> str | None:
-        status, text = self.address.asked("GET", f"{HELD_PATH}?key={quote(key)}", None, _ANSWER_SECONDS)
+        status, text = self._kept.exchange("GET", f"{HELD_PATH}?key={quote(key)}", None, {})
         if status != 200:
             raise FrontDoorRefused(self.address.port, f"give back {key}", text)
         return json.loads(text).get("value")

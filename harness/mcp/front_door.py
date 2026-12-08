@@ -105,6 +105,13 @@ _CONNECTION_HEADERS = {"connection", "keep-alive", "transfer-encoding", "te", "t
 _NOT_REPLAYED_HEADERS = {SESSION_HEADER, CALLER_PORT_HEADER.lower(), CHAT_SESSION_HEADER.lower(), "accept", "content-type"}
 _LOG_LINES_SHOWN = 20
 _READ_SIZE = 65536
+# The most connections to one port kept open for the next requests: one for each request asked at once, up to this;
+# past it a connection is closed once its answer is read. A connection opened for every request leaves its port waiting
+# a minute or more after it closes, so chats calling all the time used up every port of the machine and neither the
+# door nor the server could reach the other (card 325963699ff2).
+_KEPT_CONNECTIONS = 32
+# What a kept connection meets when the other end closed it while it waited, as an idle keep-alive is closed: the request never reached the server, so it is sent again on a new connection.
+_CLOSED_WHILE_KEPT = (http.client.RemoteDisconnected, ConnectionResetError, ConnectionAbortedError, BrokenPipeError)
 # Windows: ask whether a process runs without signalling it, and start the connect script with no console window.
 _SYNCHRONIZE = 0x00100000
 _WAIT_TIMEOUT = 0x102
@@ -170,6 +177,7 @@ class BackServer:
         self.pid = pid
         self.heartbeat = Heartbeat(heartbeat)
         self._local = _LocalPort(port)
+        self.kept = KeptConnections(port)
 
     def __str__(self) -> str:
         return f"the cdd server, pid {self.pid}, on port {self.port}"
@@ -273,6 +281,8 @@ class FrontDoor:
             finally:
                 self._set_swapping(False)
         self._log.write(f"forwarding to {back}" + (f" in place of {previous}" if previous else ""))
+        if previous is not None:
+            previous.kept.close()
         self._streams.reattach()
         if tools_changed:
             self._streams.announce(TOOLS_CHANGED)
@@ -631,14 +641,15 @@ class _Request(BaseHTTPRequestHandler):
             try:
                 answer, connection = self._sent(back, body)
             except ConnectionRefusedError:
-                answer, connection = self._sent(door._current(unreachable=back), body)
+                back = door._current(unreachable=back)
+                answer, connection = self._sent(back, body)
         except (NoServerBehind, _SessionNotReplayed, ConnectionRefusedError) as failure:
             self._send_json(503, {"error": str(failure)})
             return
         try:
             self._send_answer(answer)
         finally:
-            connection.close()
+            back.kept.given_back(connection, answer)
 
     def _sent(self, back: BackServer, body: bytes) -> tuple[http.client.HTTPResponse, http.client.HTTPConnection]:
         """back's answer to this request, the chat's session named by back's own id for it. A server that answers it
@@ -650,22 +661,17 @@ class _Request(BaseHTTPRequestHandler):
         if session:
             headers[SESSION_HEADER] = door._back_session(session, back, headers)
             headers[CHAT_SESSION_HEADER] = session
-        connection, answer = self._asked(back, body, headers)
+        connection, answer = back.kept.asked(self.command, self.path, body, headers)
         if session and answer.status == 404:
             answer.read()
-            connection.close()
+            back.kept.given_back(connection, answer)
             door._state.back_sessions.pop(session, None)
             headers[SESSION_HEADER] = door._back_session(session, back, headers)
-            connection, answer = self._asked(back, body, headers)
+            connection, answer = back.kept.asked(self.command, self.path, body, headers)
         opened = answer.getheader(SESSION_HEADER)
         if not session and opened and self.command == "POST":
             door._state.opened(opened, _SessionRecord(body.decode("utf-8"), _SessionRecord.replayed_headers(headers)), back, opened)
         return answer, connection
-
-    def _asked(self, back: BackServer, body: bytes, headers: dict[str, str]) -> tuple[http.client.HTTPConnection, http.client.HTTPResponse]:
-        connection = back._connection()
-        connection.request(self.command, self.path, body, headers)
-        return connection, connection.getresponse()
 
     def _forwarded_headers(self) -> dict[str, str]:
         added = (CALLER_PORT_HEADER.lower(), CHAT_SESSION_HEADER.lower())
@@ -748,6 +754,61 @@ class _Request(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
+
+
+class KeptConnections:
+    """The connections to one port on this machine's loopback address kept open between requests, as HTTP/1.1 lets a
+    connection carry one request after another: each request takes a kept connection when one is free, else opens a
+    new one, and gives it back once its answer is read."""
+
+    def __init__(self, port: int, seconds: float | None = None) -> None:
+        self.port = port
+        self._seconds = seconds
+        self._kept: list[http.client.HTTPConnection] = []
+        self._lock = threading.Lock()
+
+    def asked(self, method: str, path: str, body: bytes | None, headers: dict[str, str]) -> tuple[http.client.HTTPConnection, http.client.HTTPResponse]:
+        """The answer to one request, on a kept connection when one is free, else on a new one; hand the connection back
+        with *given_back* once the answer is read. A kept connection the other end closed while it waited is never asked
+        again: the request goes on a new connection."""
+        connection = self._free()
+        if connection is not None:
+            try:
+                connection.request(method, path, body, headers)
+                return connection, connection.getresponse()
+            except _CLOSED_WHILE_KEPT:
+                connection.close()
+        connection = http.client.HTTPConnection(HOST, self.port, timeout=self._seconds)
+        connection.request(method, path, body, headers)
+        return connection, connection.getresponse()
+
+    def exchange(self, method: str, path: str, body: bytes | None, headers: dict[str, str]) -> tuple[int, str]:
+        """The status and text of one request's answer, its connection kept for the next request."""
+        connection, answer = self.asked(method, path, body, headers)
+        try:
+            return answer.status, answer.read().decode("utf-8", errors="replace")
+        finally:
+            self.given_back(connection, answer)
+
+    def given_back(self, connection: http.client.HTTPConnection, answer: http.client.HTTPResponse) -> None:
+        """Keep connection for the next request once its answer is read whole and the other end keeps it open; else
+        close it, as an answer cut off or one whose connection closes cannot carry another."""
+        with self._lock:
+            if answer.isclosed() and not answer.will_close and len(self._kept) < _KEPT_CONNECTIONS:
+                self._kept.append(connection)
+                return
+        connection.close()
+
+    def close(self) -> None:
+        """Close every kept connection, as the door does once it forwards to another server."""
+        with self._lock:
+            kept, self._kept = self._kept, []
+        for connection in kept:
+            connection.close()
+
+    def _free(self) -> http.client.HTTPConnection | None:
+        with self._lock:
+            return self._kept.pop() if self._kept else None
 
 
 class _LocalPort:
