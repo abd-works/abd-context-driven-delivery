@@ -16,7 +16,7 @@ from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
 from harness.graph.change_log import ChangeSource, NodeChange
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.model_node import ModelNode
-from harness.graph.write_failures import FailedWrite, HandEdit
+from harness.graph.write_failures import EditWaitsInChangeLog, FailedWrite, HandEdit
 from harness.markdown.format import Format
 
 if TYPE_CHECKING:
@@ -155,21 +155,31 @@ class PersistentNode(ModelNode):
     def _made_in_own_format(self, logged: NodeChange, made: Callable[[], Answer], replaying: bool) -> Answer:
         log, format = self.persisted_on.changes, self.lines_format
         if self._behind_in(format, logged):
-            return self.unwritten()
+            return self._waiting(logged, f"{format} has not written an earlier change of {self.change_file}, which waits in the change log, so change {logged.position} ({logged.operation} on {logged.node_path}) waits behind it", replaying)
         try:
             answer = made()
         except FileChangedOutside as refused:
-            self._told_hand_edit(HandEdit.of(logged, refused, format), log)
-            return self.unwritten()
+            edit = HandEdit.of(logged, refused, format)
+            self._told_hand_edit(edit, log)
+            return self._waiting(logged, edit.said, replaying)
         except OSError as error:
-            self._told_failed(FailedWrite(logged, format, getattr(error, "filename", "") or self.change_file, str(error)), log)
-            return self.unwritten()
+            failure = FailedWrite(logged, format, getattr(error, "filename", "") or self.change_file, str(error))
+            self._told_failed(failure, log)
+            return self._waiting(logged, failure.said, replaying)
         except Exception:
             if not replaying:
                 log.withdraw(logged)
             raise
         log.passed(format, logged.position)
         return answer
+
+    def _waiting(self, change: NodeChange, said: str, replaying: bool) -> Any:
+        """The answer to an edit its own format could not take, which waits in the log: the node as the graph holds it
+        for the Story UI, whose badges show the wait; refused for a chat, whose agent reads only the answer of its call
+        and would otherwise go on to edit a node the graph never got (*EditWaitsInChangeLog*)."""
+        if change.source is ChangeSource.CHAT and not replaying:
+            raise EditWaitsInChangeLog(said)
+        return self.unwritten()
 
     def _behind_in(self, format: str, change: NodeChange) -> bool:
         """Whether format has not yet written a change made before change."""

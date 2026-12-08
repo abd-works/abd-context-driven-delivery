@@ -4,13 +4,13 @@ each practice."""
 
 from pathlib import Path
 
-from expects import be_empty, equal, expect, raise_error
+from expects import be_empty, contain, equal, expect, raise_error
 from mamba import before, context, description, included_context, it, shared_context
 
 from harness.graph.change_log import ChangeLog
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.persistent_node import NodeNotReplayable, persisted
-from harness.graph.write_failures import FailedWrite, HandEdit, WriteFailuresTold
+from harness.graph.write_failures import EditWaitsInChangeLog, FailedWrite, HandEdit, WriteFailuresTold
 from harness.installation.repository_toolsets import RepositoryToolsets
 
 RepositoryToolsets(Path(__file__).resolve().parents[2]).ensure_import_path()
@@ -52,6 +52,21 @@ class _GraphKept:
         self.changes = ChangeLog(None)
         self.active_formats = ["markdown", "drawio"]
         self.failures_told = _Told()
+
+
+def _failure(call) -> Exception | None:
+    """What call raised; none when it raised nothing."""
+    try:
+        call()
+    except Exception as failure:  # noqa: BLE001 - the examples check what was raised
+        return failure
+    return None
+
+
+def _again(failure: Exception | None) -> None:
+    """Raise failure again, so an example checks what a call raised."""
+    if failure is not None:
+        raise failure
 
 
 def _edited_node(base: type, made) -> object:
@@ -107,7 +122,10 @@ with shared_context("a persistent node of a practice"):
     with context("that is renamed in a file changed by hand"):
         with before.each:
             self.outcome["written"] = FileChangedOutside
-            self.node.rename("Basket")
+            self.renaming = _failure(lambda: self.node.rename("Basket"))
+
+        with it("should refuse the rename for the chat that asked, saying it waits in the log"):
+            expect(lambda: _again(self.renaming)).to(raise_error(EditWaitsInChangeLog, contain("waits in the change log")))
 
         with it("should tell the hand edit with its difference"):
             expect([type(each).__name__ for each in self.graph.failures_told.told]).to(equal(["HandEdit"]))
@@ -117,7 +135,7 @@ with shared_context("a persistent node of a practice"):
 
         with it("should write no later change before the synch"):
             self.outcome["written"] = True
-            self.node.rename("Trolley")
+            _failure(lambda: self.node.rename("Trolley"))
             expect(self.node.name).to(equal(self.first_name))
 
     with context("that is renamed with a name its edit refuses"):

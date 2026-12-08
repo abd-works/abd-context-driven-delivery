@@ -1,4 +1,4 @@
-"""FailedWrite, HandEdit, WriteFailuresTold. What a persistent node could not write in one of the graph's active
+"""FailedWrite, HandEdit, WriteFailuresTold, EditWaitsInChangeLog. What a persistent node could not write in one of the graph's active
 formats, and who is told, so the change stays in the log and the format is brought up to it once the cause is fixed."""
 
 from __future__ import annotations
@@ -12,6 +12,16 @@ from harness.graph.change_log import NodeChange
 from harness.graph.file_texts import FileChangedOutside
 
 _LOGGER = logging.getLogger(__name__)
+
+
+class EditWaitsInChangeLog(Exception):
+    """An edit a chat asked for that its node's own file could not take, as when the file was changed by hand: the
+    change waits in the log, so the agent that asked is told in the answer of its call, never handed the map without
+    the edit as if it were made."""
+
+    def __init__(self, said: str) -> None:
+        super().__init__(f"{said}; the edit waits in the change log and is not on the map yet: graph.synch reads the file again and writes it")
+        self.said = said
 
 
 @dataclass(frozen=True)

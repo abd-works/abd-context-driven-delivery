@@ -1463,6 +1463,25 @@ describe('an epic dragged onto another epic on the page', () => {
       await waitFor(() => expect(posted.slice(before).map(each => each.path.split('/').at(-1)).slice(0, 2)).toEqual(['show', 'move-before']))
     })
 
+    // A move its own format could not take, as on a file changed by hand, waits in the change log: the page says so,
+    // shows the map again for its badges, and offers no Retry, which would make the move twice.
+    describe('because the file was changed by hand, so it waits in the change log', () => {
+      const WAITS = { error: 'cdd epic.move_before failed: EditWaitsInChangeLog: .context/story-map.md was changed by hand since the graph kept its text; the edit waits in the change log and is not on the map yet: graph.synch reads the file again and writes it' }
+
+      it('should say the move waits in the change log', async () => {
+        await answeringMovesInTurn([WAITS], [])
+        dropVersionEpicOnFirst()
+        expect(await screen.findByText(/waits in the change log/)).toBeTruthy()
+      })
+
+      it('should offer no Retry', async () => {
+        await answeringMovesInTurn([WAITS], [])
+        dropVersionEpicOnFirst()
+        await screen.findByText(/waits in the change log/)
+        expect(screen.queryByRole('button', { name: 'Retry' })).toBeNull()
+      })
+    })
+
     it('should take the failure away once the move from Retry saves', async () => {
       await answeringMovesInTurn([NOT_READ_BACK, MOVED_FIRST], [])
       dropVersionEpicOnFirst()

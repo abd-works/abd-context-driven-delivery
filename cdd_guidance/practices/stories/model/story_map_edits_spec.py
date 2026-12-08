@@ -16,12 +16,13 @@ from unittest.mock import patch
 from pathlib import Path
 
 from expects import be_false, contain, equal, expect, have_length, match, raise_error
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.agent_tools.agent_tools import ToolsetReference
-from harness.agent_tools.tool_call import ToolCall
+from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph_build import GraphBuild
 from harness.graph.graph_reads import GraphReads
+from harness.graph.write_failures import EditWaitsInChangeLog
 from harness.installation.repository_toolsets import RepositoryToolsets
 
 RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
@@ -284,6 +285,16 @@ class StoryMapProject:
 
     def call(self, tool: str, **arguments):
         return json.loads(json.dumps(self.server.invoke(tool, arguments), default=data_of))
+
+    def call_from_story_ui(self, tool: str, **arguments):
+        """tool called as the Story UI calls it through the board's server: a call that answers no chat."""
+        call = ToolCall(arguments, self.root, ToolRequest(tool=tool))
+        with CALLS_BEING_ANSWERED.answering(call):
+            return json.loads(json.dumps(self.server.answer(tool, call), default=data_of))
+
+    def call_from_chat(self, tool: str, **arguments):
+        """tool called as an agent in a chat calls it, as the cdd server answers a chat's call."""
+        return json.loads(json.dumps(self.server.answer(tool, ToolCall(arguments, self.root, ToolRequest(tool=tool, answers_a_chat=True))), default=data_of))
 
     def choose(self, format: str, is_chosen: bool) -> dict:
         return self.call("fidelity-session-output.choose_format", session=SESSION_FILE, practice="stories", fidelity="story_map", format=format, is_chosen=is_chosen)
@@ -1687,14 +1698,14 @@ with description("a story map edited through its tools") as self:
 
         # The person restored a sub-epic into the file by hand, and the graph has not read it: the edit is kept in the
         # session graph's change log and the hand edit told to the chat, never written over; a synch keeps both.
-        with context("with an epic added while the file holds a sub-epic the knowledge graph has not read"):
+        with context("with an epic added in the Story UI while the file holds a sub-epic the knowledge graph has not read"):
             with before.all:
                 self.project = _snapshot_project()
                 self.project.call("story-map.show", file=MAP_FILE)
                 self.restored = "## (E) Archive Finished Boards\n\n### (S) Person --> Archive A Finished Board\n\n### (S) Person --> Restore A Finished Board\n\n"
                 self.project.map.write_text(self.project.written.replace("## (E) Register Guidance And Actions", self.restored + "## (E) Register Guidance And Actions", 1), encoding="utf-8")
                 with patch.object(GraphReads, "refresh") as self.refreshed:
-                    self.shown = self.project.call("story-map.new_epic", file=MAP_FILE, name="Retire Old Boards")
+                    self.shown = self.project.call_from_story_ui("story-map.new_epic", file=MAP_FILE, name="Retire Old Boards")
 
             with it("should leave the file as the person changed it"):
                 expect(self.project.text(MAP_FILE)).not_to(contain("Retire Old Boards"))
@@ -1714,6 +1725,29 @@ with description("a story map edited through its tools") as self:
 
                 with it("should write the new epic in the file"):
                     expect(self.project.text(MAP_FILE)).to(contain("Retire Old Boards"))
+
+        # An agent reads the answer of its call, not the badges: an add the file's hand edit holds back fails loudly
+        # for it, or it goes on to edit a node the graph never got.
+        with context("with a sub-epic added from a chat while the file holds a change the knowledge graph has not read"):
+            with before.all:
+                self.project = _snapshot_project()
+                parent = self.project.call("story-map.show", file=MAP_FILE)["epics"][0]
+                self.project.map.write_text(self.project.written + "\n<!-- a note written by hand -->\n", encoding="utf-8")
+                self.adding = _failure(lambda: self.project.call_from_chat("epic.new_epic", file=MAP_FILE, read_path=parent["read_path"], name="Keep Every Edit In Change Log"))
+
+            # The add waits in the shared project's change log; the synch writes it, so the contexts after start caught up.
+            with after.all:
+                self.project.call("story-map.activate_format", file=MAP_FILE, format="markdown")
+
+            with it("should refuse the add, saying the file was changed by hand"):
+                expect(lambda: _again(self.adding)).to(raise_error(EditWaitsInChangeLog, contain("changed by hand")))
+
+            with it("should say graph.synch writes it"):
+                expect(lambda: _again(self.adding)).to(raise_error(EditWaitsInChangeLog, contain("graph.synch")))
+
+            with it("should keep the add waiting in the change log"):
+                shown = self.project.call("story-map.show", file=MAP_FILE)
+                expect([state["behind"] for state in shown["format_states"] if state["format"] == "markdown"]).to(equal([1]))
 
         with context("with an increment added"):
             with before.all:

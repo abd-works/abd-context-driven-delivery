@@ -1,7 +1,11 @@
-"""The Story UI's format badges in a real browser, on the board's server and a cdd server of the spec's own, over a
-throwaway project: an edit made after the story map's file was changed by hand answers at once, with no question
-about keeping or overwriting the hand edit; markdown's badge turns red with the changes it has not written, and
-clicking it writes them (story-map.activate_format, graph.synch), keeping the hand edit and the edit both.
+"""Switch Format On And Synch It in a real browser, on the board's server and a cdd server of the spec's own, over a
+throwaway project: the Story UI's format badges, an edit made after the story map's file was changed by hand waiting
+in the change log with no question about keeping or overwriting the hand edit, markdown's badge red with the reason,
+and clicking it writing the change (story-map.activate_format, graph.synch), keeping the hand edit and the edit both.
+
+Scenarios: switch_format_on_and_synch_it_story.test.md beside this file. The markdown rows of "Each format's badge
+shows how far it has written", and "Switching a format on writes every change it missed" for markdown; the drawio
+rows wait for drawio to write a story map node's lines (increment 13, Drawings Follow Every Edit).
 
 This is the Flow A run of the change log's Story UI edit path, captured; story_map_edits_spec.py proves the same log,
 hand edit and synch through the tools, and story-map-client.spec.tsx the badges against a stubbed server."""
@@ -33,7 +37,7 @@ NEW_STORY = "Retire Old Boards"
 STARTED_WITHIN_SECONDS = 60
 SHOWN_MILLISECONDS = 60_000
 # An edit answers at once; a status still saving after this is the "Saving forever" the change log ended.
-SAVED_WITHIN_MILLISECONDS = 10_000
+ANSWERED_WITHIN_MILLISECONDS = 10_000
 STOPPED_WITHIN_SECONDS = 5
 
 
@@ -76,7 +80,7 @@ def _badge(page, format: str):
     return page.locator(f'.format-badge:text-matches("^{format}")')
 
 
-with description("a story map's format badges in the Story UI") as self:
+with description("Story: Switch Format On And Synch It") as self:
     with before.all:
         self.top = Path(tempfile.mkdtemp(prefix="cdd-badges-e2e-")).resolve()
         self.project = self.top / "project"
@@ -107,10 +111,10 @@ with description("a story map's format badges in the Story UI") as self:
         self.cdd.stop()
         shutil.rmtree(self.top, ignore_errors=True)
 
-    with it("should show markdown caught up once the map opens"):
+    with it("Scenario Outline: Each format's badge shows how far it has written | markdown | active and caught up | green"):
         expect(_badge(self.page, "markdown").get_attribute("class")).to(contain("caught-up"))
 
-    with context("that a story is added after the map's file was changed by hand"):
+    with context("Scenario Outline: Each format's badge shows how far it has written | markdown | active, its last write failed | red"):
         with before.all:
             _hand_edited(self.project / MAP_FILE)
             self.page.get_by_title("Add Story", exact=True).first.click()
@@ -118,29 +122,29 @@ with description("a story map's format badges in the Story UI") as self:
             self.page.keyboard.press("Enter")
             self.page.locator(".format-badge.failed").wait_for(timeout=SHOWN_MILLISECONDS)
 
-        with it("should ask nothing about keeping or overwriting the hand edit"):
+        with it("Then the edit answers at once, waiting in the change log, never saving on and on"):
+            self.page.locator(".status-rail").get_by_text("waits in the change log", exact=False).wait_for(timeout=ANSWERED_WITHIN_MILLISECONDS)
+            expect(self.page.locator(".status-rail").inner_text()).to(contain("waits in the change log"))
+
+        with it("And nothing asks to keep or overwrite the hand edit"):
             expect(self.page.get_by_role("alertdialog").count()).to(equal(0))
 
-        with it("should show the edit saved, never saving on and on"):
-            self.page.locator(".status-rail").get_by_text("saved", exact=True).wait_for(timeout=SAVED_WITHIN_MILLISECONDS)
-            expect(self.page.locator(".status-rail").inner_text()).to(contain("saved"))
-
-        with it("should show markdown failed, saying the file was changed by hand"):
+        with it("And the markdown badge is red, its tooltip saying the file was changed by hand"):
             expect(_badge(self.page, "markdown").get_attribute("title")).to(contain("changed by hand"))
 
-        with it("should leave the file as the person changed it"):
+        with it("But the file is left as the person changed it"):
             expect(NEW_STORY in (self.project / MAP_FILE).read_text(encoding="utf-8")).to(equal(False))
 
-        with context("that markdown's badge is clicked"):
+        with context("Scenario: Switching a format on writes every change it missed"):
             with before.all:
                 _badge(self.page, "markdown").click()
                 self.page.locator(".format-badge.caught-up").wait_for(timeout=SHOWN_MILLISECONDS)
 
-            with it("should show markdown caught up"):
+            with it("Then the markdown badge shows caught up"):
                 expect(_badge(self.page, "markdown").get_attribute("class")).to(contain("caught-up"))
 
-            with it("should write the new story in the file"):
+            with it("And the file holds the change"):
                 expect((self.project / MAP_FILE).read_text(encoding="utf-8")).to(contain(NEW_STORY))
 
-            with it("should keep the hand edit in the file"):
+            with it("And the file keeps the hand edit"):
                 expect((self.project / MAP_FILE).read_text(encoding="utf-8")).to(contain(HAND_NOTE))

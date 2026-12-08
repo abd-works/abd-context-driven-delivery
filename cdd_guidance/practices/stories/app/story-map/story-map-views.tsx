@@ -7,7 +7,7 @@ import React, { Component, createContext, useCallback, useContext, useEffect, us
 import { ChatClientGenerated } from '@cdd/harness/chat/chat';
 import { useStoryMap } from '@cdd/practices/stories/model/story-map-views';
 
-import { StoryMapApi, isServerAway } from './story-map-api';
+import { EditWaitsInChangeLog, StoryMapApi, isServerAway } from './story-map-api';
 import { StoryMapClient } from './story-map-client';
 import { useWaitShown, WaitShownView } from './story-map-progress';
 import { ScenariosFilesOpened } from './story-map-scenarios-files';
@@ -28,7 +28,7 @@ import {
 // page following the open session shows the ticket activated last.
 const READ_EVERY_MILLISECONDS = 2_000;
 
-type EditStatus = 'synced' | 'saving' | 'error';
+type EditStatus = 'synced' | 'saving' | 'waiting' | 'error';
 
 // An edit a view makes: a call on a node, or on the map, that answers the map as its file now holds it.
 type Change = () => Answer;
@@ -104,9 +104,9 @@ async function savedOnTheMapShownAgain(client: StoryMapClient, change: Change, s
 }
 
 // An edit answers the map as the session's knowledge graph holds it once the edit is made; one that fails leaves the map
-// as it was and says why. A format that could not write the edit, or a file changed by hand, is told to the chat by
-// Python and shown on that format's badge, never asked about here: the edit itself is kept. Every refused edit is kept
-// with its failure, whose Retry shows the map again and repeats it.
+// as it was and says why. An edit its own format could not take, as on a file changed by hand, waits in the change log:
+// Python tells the chat, the page shows the map again with that format's badge, and nothing is asked here. Every other
+// refused edit is kept with its failure, whose Retry shows the map again and repeats it.
 function useStoryMapEdit(client: StoryMapClient | null, calls: StoryMapPageCalls) {
   const [status, setStatus] = useState<EditStatus>('synced');
   const [refused, setRefused] = useState<{ change: Change; failure: string } | null>(null);
@@ -126,6 +126,12 @@ function useStoryMapEdit(client: StoryMapClient | null, calls: StoryMapPageCalls
       if (!answered) keptWithItsFailure(change);
       return !!answered;
     } catch (thrown) {
+      if (thrown instanceof EditWaitsInChangeLog) {
+        setStatus('waiting');
+        const read = await client.show();
+        if (read && read !== client) client.takeOn(read);
+        return false;
+      }
       setStatus('error');
       failures.failWith(thrown, 'An edit in the Story UI');
       keptWithItsFailure(change);
@@ -2396,6 +2402,7 @@ function SaveStatusView({ status }: { status: EditStatus }) {
     <div className="status-rail">
       {status === 'synced' && <span><span className="status-dot" />saved</span>}
       {status === 'saving' && <span><span className="status-dot pending" />saving…</span>}
+      {status === 'waiting' && <span><span className="status-dot pending" />waits in the change log: click its format's badge to write it</span>}
       {status === 'error' && <span><span className="status-dot error" />not saved</span>}
     </div>
   );

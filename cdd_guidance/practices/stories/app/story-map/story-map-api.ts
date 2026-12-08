@@ -52,6 +52,15 @@ class Refusal {
   constructor(readonly message: string) {}
 }
 
+// The failure Python names an edit its own format could not take, as when the file was changed by hand: the edit waits
+// in the session graph's change log (EditWaitsInChangeLog in harness/graph/write_failures.py), the chat is told, and
+// the format's badge shows it; clicking the badge writes it.
+const WAITS_IN_CHANGE_LOG = 'EditWaitsInChangeLog'
+
+// An edit kept in the change log, not yet on the map: the page shows the map again, its badges saying which format
+// waits, and offers no Retry, since the edit is kept already and making it again would make it twice.
+export class EditWaitsInChangeLog extends Error {}
+
 export type Send = (path: string, init: RequestInit) => Promise<Response>
 // What the page does with a failure: StoryMapFailures.fail shows it and sends it to the chat that opened the page.
 export type Fail = (failure: string, context: string) => void
@@ -108,6 +117,7 @@ export class StoryMapApi implements CddApi {
   // The chat told of a refused call is told the call itself, its path and what it sent, so it can fix the cause and
   // make the same call again, which saves the edit the person made.
   private refused(message: string, path: string, body: Record<string, unknown> = {}): null {
+    if (message.includes(WAITS_IN_CHANGE_LOG)) throw new EditWaitsInChangeLog(message)
     const context = `Calling ${path} with ${JSON.stringify(body)} from the Story UI. The edit was not saved: fix the cause, then make this call again so the person's edit is saved.`
     this.failed(message, context)
     return null
