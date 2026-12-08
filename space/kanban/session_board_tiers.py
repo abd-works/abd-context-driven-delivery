@@ -155,17 +155,78 @@ class ServerTier:
 
 
 class CddTools:
-    """The cdd server on the project, called as the MCP host calls it: a tool or prompt by name, JSON in and out."""
+    """The cdd server on the project, called as the MCP host calls it: a tool or prompt by name, JSON in and out.
+
+    It keeps the board it last fetched with board.show and fetches it again only after a tool that can change the
+    board, since each fetch sends and encodes the whole board. One place keeps it for every handle, so a change made
+    through one handle is seen by the next read through any other."""
+
+    # The tools that change nothing the board shows: the reads, and the file comments, which the board does not show.
+    # Every other tool, listed here or not, can change the board.
+    _LEAVE_BOARD_AS_IT_WAS = frozenset(
+        {
+            "board.show",
+            "board.folders",
+            "board.help",
+            "board.overview",
+            "chat.messages",
+            "fidelity-progress.files",
+            "fidelity-progress.help",
+            "file-comments.on",
+            "file-comments.show",
+            "file-comments.about",
+            "practice-session-output.propose_roots",
+            "ticket.show",
+            "ticket.close_choices",
+            "ticket.format_choices",
+            "ticket.overlay_choices",
+            "ticket.fidelity_files",
+            "ticket.root_files",
+            *(
+                f"session.{read}"
+                for read in (
+                    "show",
+                    "file",
+                    "read_file",
+                    "folder_files",
+                    "workpath_files",
+                    "all_files",
+                    "guidance_selection",
+                    "guidance_selection_after",
+                    "read_loop",
+                    "read_handoff_format",
+                    "read_cdr_format",
+                    "list_cdrs",
+                    "graph_trees",
+                    "graph_branch",
+                    "graph_members",
+                    "graph_filter_choices",
+                    "graph_node_ranges",
+                    "graph_fix_prompt",
+                )
+            ),
+        }
+    )
 
     def __init__(self, project: SessionsProject) -> None:
         self._server = ProjectToolsets(project=project.root)
         self._server.start([ToolsetReference.parsed(text) for text in TOOLSETS])
+        self._board: str | None = None
 
     def call(self, tool: str, **arguments: Any) -> Any:
+        if tool not in self._LEAVE_BOARD_AS_IT_WAS:
+            self._board = None
         answered = self._server.invoke(tool, arguments)
         return json.loads(json.dumps(answered, default=data_of))
 
+    def board(self) -> dict:
+        """The board as board.show sends it, kept as JSON text so each read gets its own copy to change freely."""
+        if self._board is None:
+            self._board = json.dumps(self._server.invoke("board.show", {}), default=data_of)
+        return json.loads(self._board)
+
     def prompt(self, name: str, **arguments: Any) -> Any:
+        self._board = None
         return self._server.invoke(name, arguments)
 
 
@@ -183,7 +244,7 @@ class BoardTools:
         return self
 
     def data(self) -> dict:
-        return self._cdd.call("board.show")
+        return self._cdd.board()
 
     def folders(self, path: str = "") -> list[str]:
         return self._cdd.call("board.folders", path=path)
@@ -240,7 +301,7 @@ class TicketHandle:
         self.name = name
 
     def data(self) -> dict:
-        found = held_ticket_in(self._cdd.call("board.show"), self.name)
+        found = held_ticket_in(self._cdd.board(), self.name)
         if found is None:
             raise TicketNotFoundError(self.name)
         return found
@@ -312,32 +373,31 @@ class SessionHandle:
     def data(self) -> dict:
         return self._ticket.data()["session"]
 
+    def call(self, tool: str, operation: str, **arguments: Any) -> Any:
+        """The tool's operation called with the session's file."""
+        return self._cdd.call(f"{tool}.{operation}", session=self.data()["session_file"], **arguments)
+
     def practice(self, name: str) -> PracticeHandle:
-        return PracticeHandle(self._cdd, self, name)
+        return PracticeHandle(self, name)
 
     @property
     def file_comments(self) -> FileCommentsHandle:
-        return FileCommentsHandle(self._cdd, self)
+        return FileCommentsHandle(self)
 
     @property
     def practices(self) -> dict[str, PracticeHandle]:
-        return {name: PracticeHandle(self._cdd, self, name) for name in self.data()["practices"]}
+        return {name: PracticeHandle(self, name) for name in self.data()["practices"]}
 
     def __getattr__(self, operation: str) -> Any:
         if operation.startswith("_"):
             raise AttributeError(operation)
-
-        def called(**arguments: Any) -> Any:
-            return _handle_of(self._cdd, self._cdd.call(f"session.{operation}", session=self.data()["session_file"], **arguments))
-
-        return called
+        return lambda **arguments: _handle_of(self._cdd, self.call("session", operation, **arguments))
 
 
 class PracticeHandle:
     """One practice in a ticket's session: its practice-session-output tools, such as enable and choose_root."""
 
-    def __init__(self, cdd: CddTools, session: SessionHandle, name: str) -> None:
-        self._cdd = cdd
+    def __init__(self, session: SessionHandle, name: str) -> None:
         self._session = session
         self.name = name
 
@@ -349,8 +409,7 @@ class PracticeHandle:
             raise AttributeError(operation)
 
         def called(**arguments: Any) -> Any:
-            session_file = self._session.data()["session_file"]
-            self._cdd.call(f"practice-session-output.{operation}", session=session_file, practice=self.name, **arguments)
+            self._session.call("practice-session-output", operation, practice=self.name, **arguments)
             return self
 
         return called
@@ -359,18 +418,13 @@ class PracticeHandle:
 class FileCommentsHandle:
     """A session's file comments: the file-comments tools, each called with the session's file."""
 
-    def __init__(self, cdd: CddTools, session: SessionHandle) -> None:
-        self._cdd = cdd
+    def __init__(self, session: SessionHandle) -> None:
         self._session = session
 
     def __getattr__(self, operation: str) -> Any:
         if operation.startswith("_"):
             raise AttributeError(operation)
-
-        def called(**arguments: Any) -> Any:
-            return self._cdd.call(f"file-comments.{operation}", session=self._session.data()["session_file"], **arguments)
-
-        return called
+        return lambda **arguments: self._session.call("file-comments", operation, **arguments)
 
 
 class ChatTools:
@@ -435,7 +489,7 @@ class BacklogItemHandle:
         return _handle_of(self._cdd, self._cdd.call("backlog-item.move_before", backlog_item=self.title, other=other.title))
 
     def data(self) -> dict:
-        backlog = next(column for column in self._cdd.call("board.show")["columns"] if column["name"] == "Backlog")
+        backlog = next(column for column in self._cdd.board()["columns"] if column["name"] == "Backlog")
         found = next((item for item in backlog["items"] if item["title"] == self.title), None)
         if found is None:
             raise BacklogItemNotFoundError(self.title)

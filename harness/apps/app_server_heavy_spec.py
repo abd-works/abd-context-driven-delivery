@@ -8,10 +8,10 @@ import time
 from urllib.request import urlopen
 from pathlib import Path
 
-from expects import be_false, be_true, equal, expect
+from expects import be_false, be_none, be_true, equal, expect
 from mamba import after, before, context, description, it
 
-from harness.apps.app import AppServer, NodeScript
+from harness.apps.app import AppServer, NodeScript, PortProbe
 from harness.process.process import ExclusivePort
 
 STARTED_WITHIN_SECONDS = 15
@@ -28,9 +28,11 @@ def page_on(port: int) -> str:
         return answer.read().decode()
 
 
-def answering(server: AppServer) -> None:
+def answering(port: int) -> None:
+    """Wait until something answers on port, asking the machine itself: a server keeps what it last found on its ports
+    until it is started or stopped, and this one was started by hand."""
     deadline = time.monotonic() + STARTED_WITHIN_SECONDS
-    while server.port is None and time.monotonic() < deadline:
+    while not PortProbe().answers(port) and time.monotonic() < deadline:
         time.sleep(0.1)
 
 
@@ -54,13 +56,18 @@ with description("an app's server") as self:
         shutil.rmtree(self.folder, ignore_errors=True)
 
     with context("that is not running"):
+        # The unit specs stub the machine's ports; this probes a real closed port, which on Windows waits out the
+        # probe's whole timeout.
+        with it("should answer no port, probing its closed port for real"):
+            expect(self.server.port).to(be_none)
+
         with it("should not restart, leaving it for the chat that opens its app"):
             expect(self.server.restart()).to(be_false)
 
     with context("that is running on the code it started with, after an install wrote new code"):
         with before.each:
             self.first = subprocess.Popen(["node", "serve.js"], cwd=self.folder, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            answering(self.server)
+            answering(self.port)
             (self.folder / "version.txt").write_text("new", encoding="utf-8")
 
         with after.each:

@@ -1,10 +1,9 @@
 """How a lane's front door tells a busy cdd server from a dead one: by the heartbeat the server writes, and only past a
-stale heartbeat by a ping. The server's process and its ping are this process and a closed port here, so the spec
-starts no server."""
+stale heartbeat by a ping. The server's process is this process and its ping is faked to go unanswered, so the spec
+starts no server and opens no socket; front_door_heavy_spec.py pings a real closed port."""
 import json
 import os
 import shutil
-import socket
 import tempfile
 import time
 from pathlib import Path
@@ -15,11 +14,12 @@ from mamba import after, before, context, description, it
 from harness.mcp.front_door import HEARTBEAT_STALE_SECONDS, BackServer, Heartbeat
 
 
-def _closed_port() -> int:
-    """A port nothing listens on, so a ping there is refused at once."""
-    with socket.socket() as probe:
-        probe.bind(("127.0.0.1", 0))
-        return probe.getsockname()[1]
+class _Unanswering(BackServer):
+    """A server behind the front door whose ping goes unanswered, as a closed port's would, without the seconds a real
+    refused connection takes on Windows."""
+
+    def ping(self, seconds: float = 0) -> None:
+        return None
 
 
 def _written(heartbeat: Heartbeat, seconds_ago: float) -> None:
@@ -63,14 +63,14 @@ with description("a cdd server behind the front door") as self:
     with context("that answers no ping while its heartbeat is fresh, as a server busy on a long call"):
         with it("should not be taken for dead"):
             _written(Heartbeat(self.heartbeat_path), 1)
-            expect(BackServer(_closed_port(), os.getpid(), self.heartbeat_path).is_dead).to(be_false)
+            expect(_Unanswering(1, os.getpid(), self.heartbeat_path).is_dead).to(be_false)
 
     with context("that answers no ping and whose heartbeat is stale"):
         with it("should be taken for dead"):
             _written(Heartbeat(self.heartbeat_path), HEARTBEAT_STALE_SECONDS + 1)
-            expect(BackServer(_closed_port(), os.getpid(), self.heartbeat_path).is_dead).to(be_true)
+            expect(_Unanswering(1, os.getpid(), self.heartbeat_path).is_dead).to(be_true)
 
     with context("whose process has ended, however fresh its heartbeat"):
         with it("should be taken for dead"):
             _written(Heartbeat(self.heartbeat_path), 1)
-            expect(BackServer(_closed_port(), 0, self.heartbeat_path).is_dead).to(be_true)
+            expect(_Unanswering(1, 0, self.heartbeat_path).is_dead).to(be_true)

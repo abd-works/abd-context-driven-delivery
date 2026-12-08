@@ -3,15 +3,20 @@ causes): a chat calling all through a restart loses no call, a server holding it
 taken for dead, and a read the restart cuts off is answered once more by the new server. Heavy: these start a real
 front door and real cdd servers on free ports, from a throwaway cdd home, and restart them."""
 
+import json
+import os
+import shutil
+import socket
 import tempfile
 import threading
 import time
 from pathlib import Path
 
-from expects import be_above, be_below, be_empty, equal, expect
+from expects import be_above, be_below, be_empty, be_true, equal, expect
 from mamba import after, before, description, it
 
 from harness.mcp._examples.news_wait.news_wait import WAIT_SECONDS as _NEWS_WAIT_SECONDS
+from harness.mcp.front_door import HEARTBEAT_STALE_SECONDS, BackServer
 from harness.mcp.spec_support import SpecChat, SpecServer, UserHome
 from harness.process.process import RunningProcess
 
@@ -168,3 +173,24 @@ with description("a chat restarting its lane's cdd server while another chat wai
 
     with it("should answer the chat's next call from the new server"):
         expect(self.balance).to(equal(42))
+
+
+def _closed_port() -> int:
+    """A port nothing listens on, so a ping there is refused."""
+    with socket.socket() as probe:
+        probe.bind(("127.0.0.1", 0))
+        return probe.getsockname()[1]
+
+
+with description("a cdd server whose port answers nothing and whose heartbeat is stale") as self:
+    with before.all:
+        self.folder = Path(tempfile.mkdtemp(prefix="cdd-heartbeat-"))
+        heartbeat = self.folder / "server.json"
+        heartbeat.write_text(json.dumps({"pid": os.getpid(), "port": 1, "at": time.time() - HEARTBEAT_STALE_SECONDS - 1}), encoding="utf-8")
+        self.server = BackServer(_closed_port(), os.getpid(), heartbeat)
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("should be taken for dead once a real ping is refused"):
+        expect(self.server.is_dead).to(be_true)

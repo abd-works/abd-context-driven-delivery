@@ -9,7 +9,7 @@ import json
 from dataclasses import dataclass
 from urllib.parse import quote
 
-from harness.mcp.front_door import HELD_PATH, HOST, STATUS_PATH, SWAP_PATH, BackServer
+from harness.mcp.front_door import HELD_PATH, STATUS_PATH, SWAP_PATH, BackServer
 from harness.mcp.mcp_address import McpAddress
 
 # How long the front door has to answer a question about itself: it answers on a thread of its own, never behind a
@@ -58,7 +58,7 @@ class LaneFrontDoor:
         """How the front door stands; none when nothing answers on the lane's port, or what answers is no front door,
         such as a cdd server from before there was one."""
         try:
-            status, text = self._asked("GET", STATUS_PATH, None, _ANSWER_SECONDS)
+            status, text = self.address.asked("GET", STATUS_PATH, None, _ANSWER_SECONDS)
             answer = json.loads(text)
         except (OSError, http.client.HTTPException, ValueError):
             return None
@@ -69,31 +69,22 @@ class LaneFrontDoor:
     def swap(self, back: BackServer) -> BackServer | None:
         """Have the front door forward to back from now on; answers the server it forwarded to before, if any. Raises
         *FrontDoorRefused* when back does not answer it, leaving the door on the server it had."""
-        status, text = self._asked("POST", SWAP_PATH, json.dumps(back.as_data).encode("utf-8"), _SWAP_SECONDS)
+        status, text = self.address.asked("POST", SWAP_PATH, json.dumps(back.as_data).encode("utf-8"), _SWAP_SECONDS)
         if status != 200:
             raise FrontDoorRefused(self.address.port, f"swap to {back}", text)
         previous = json.loads(text).get("previous")
         return BackServer.from_data(previous) if previous else None
 
     def hold(self, key: str, value: str) -> None:
-        status, text = self._asked("POST", HELD_PATH, json.dumps({"key": key, "value": value}).encode("utf-8"), _ANSWER_SECONDS)
+        status, text = self.address.asked("POST", HELD_PATH, json.dumps({"key": key, "value": value}).encode("utf-8"), _ANSWER_SECONDS)
         if status != 200:
             raise FrontDoorRefused(self.address.port, f"hold {key}", text)
 
     def held(self, key: str) -> str | None:
-        status, text = self._asked("GET", f"{HELD_PATH}?key={quote(key)}", None, _ANSWER_SECONDS)
+        status, text = self.address.asked("GET", f"{HELD_PATH}?key={quote(key)}", None, _ANSWER_SECONDS)
         if status != 200:
             raise FrontDoorRefused(self.address.port, f"give back {key}", text)
         return json.loads(text).get("value")
-
-    def _asked(self, method: str, path: str, body: bytes | None, seconds: float) -> tuple[int, str]:
-        connection = http.client.HTTPConnection(HOST, self.address.port, timeout=seconds)
-        try:
-            connection.request(method, path, body=body, headers={"Content-Type": "application/json"} if body else {})
-            reply = connection.getresponse()
-            return reply.status, reply.read().decode("utf-8", errors="replace")
-        finally:
-            connection.close()
 
     def _status_from(self, answer: dict) -> FrontDoorStatus:
         server = BackServer.from_data(answer["server"]) if answer.get("server") else None

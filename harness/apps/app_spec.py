@@ -25,6 +25,22 @@ def free_port() -> int:
         return probe.getsockname()[1]
 
 
+class MachinePorts(PortProbe):
+    """This machine's ports, stubbed at the boundary an app server's status reads: a port answers once something listens
+    on it here, and no real port is asked, so no check waits out a closed port's timeout. Counts each probe."""
+
+    def __init__(self) -> None:
+        self._listening: set[int] = set()
+        self.probes = 0
+
+    def answers(self, port: int) -> bool:
+        self.probes += 1
+        return port in self._listening
+
+    def listen(self, port: int) -> None:
+        self._listening.add(port)
+
+
 def package_in(folder: Path, scripts: dict[str, str]) -> None:
     (folder / "package.json").write_text(json.dumps({"name": "throwaway-app", "scripts": scripts}), encoding="utf-8")
 
@@ -33,7 +49,8 @@ with description("an app") as self:
     with before.each:
         self.folder = Path(tempfile.mkdtemp(prefix="app-"))
         self.port = free_port()
-        self.app = App("Throwaway", AppPackage(self.folder), AppPage(AppServer(NodeScript(self.folder, "serve.js"), (self.port,)), "/story-map"))
+        self.ports = MachinePorts()
+        self.app = App("Throwaway", AppPackage(self.folder), AppPage(AppServer(NodeScript(self.folder, "serve.js"), (self.port,), self.ports), "/story-map"))
 
     with after.each:
         shutil.rmtree(self.folder, ignore_errors=True)
@@ -75,12 +92,7 @@ with description("an app") as self:
 
         with context("and its server answering on its port"):
             with before.each:
-                self.listener = socket.socket()
-                self.listener.bind(("127.0.0.1", self.port))
-                self.listener.listen()
-
-            with after.each:
-                self.listener.close()
+                self.ports.listen(self.port)
 
             with it("should read running"):
                 expect(self.app.status).to(equal(AppStatus.RUNNING))
@@ -116,11 +128,38 @@ class ServingLane:
         return ports
 
 
+class StoppedClock:
+    """A clock that stands still until moved on, so an example ages an app server's answer without waiting."""
+
+    def __init__(self) -> None:
+        self.seconds = 0.0
+
+    def __call__(self) -> float:
+        return self.seconds
+
+    def move_on(self, seconds: float) -> None:
+        self.seconds += seconds
+
+
+class StartedHere(AppServer):
+    """An app server whose start listens on its port among the stubbed ports instead of running its script, so starting
+    it runs no process; counts its starts."""
+
+    def __init__(self, ports: MachinePorts, clock: StoppedClock) -> None:
+        super().__init__(NodeScript(Path("app"), "serve.js"), (8778,), ports, ServingLane(Path("served")), clock)
+        self._machine = ports
+        self.starts = 0
+
+    def _start_detached(self) -> None:
+        self.starts += 1
+        self._machine.listen(self.ports[0])
+
+
 class RunningServer(AppServer):
     """An app server whose process is stubbed: it runs until stopped, and starts on its port, or refuses with why."""
 
     def __init__(self, port: int, is_running: bool = True, refusal: str = "") -> None:
-        super().__init__(NodeScript(Path("app"), "serve.js"), (port,), NothingListening(), ServingLane(Path("served")))
+        super().__init__(NodeScript(Path("app"), "serve.js"), (port,), MachinePorts(), ServingLane(Path("served")))
         self.is_running = is_running
         self.refusal = refusal
         self.starts = 0
@@ -141,13 +180,6 @@ class RunningServer(AppServer):
             raise AppServerNotRestarted(self, self.refusal)
         self.is_running = True
         return self.ports[0]
-
-
-class NothingListening(PortProbe):
-    """This machine's ports with nothing answering on any, so no check waits out a closed port."""
-
-    def answers(self, port: int) -> bool:
-        return False
 
 
 with description("an app installed again") as self:
@@ -264,7 +296,42 @@ with description("an app's server"):
 
     with context("that is not running"):
         with it("should stop nothing when stopped"):
-            expect(AppServer(NodeScript(Path("app"), "serve.js"), (8778,), NothingListening()).stop()).to(equal(False))
+            expect(AppServer(NodeScript(Path("app"), "serve.js"), (8778,), MachinePorts()).stop()).to(equal(False))
+
+    # A board drawn many times asks each app's status each time, and on Windows each probe of a closed port waits out its
+    # timeout, so the server answers what it last found for a few seconds, or until it is started or stopped.
+    with context("whose ports were probed once"):
+        with before.each:
+            self.ports = MachinePorts()
+            self.clock = StoppedClock()
+            self.server = StartedHere(self.ports, self.clock)
+            self.server.port
+
+        with it("should answer what it found without probing them again"):
+            self.server.port
+            expect(self.ports.probes).to(equal(1))
+
+        # A server someone else started or stopped shows within a few seconds.
+        with context("more than five seconds ago"):
+            with before.each:
+                self.ports.listen(8778)
+                self.clock.move_on(5.1)
+
+            with it("should probe them again and answer the port that now answers"):
+                expect(self.server.port).to(equal(8778))
+
+        with context("and that a chat then started by hand"):
+            with before.each:
+                self.ports.listen(8778)
+
+            with it("should find it running when started, starting no other"):
+                self.server.start()
+                expect(self.server.starts).to(equal(0))
+
+        with context("and that is then started"):
+            with it("should answer the port it now answers on"):
+                self.server.start()
+                expect(self.server.port).to(equal(8778))
 
     with context("in this checkout, with its lane serving a copy that holds its script"):
         with before.each:
@@ -276,17 +343,17 @@ with description("an app's server"):
             shutil.rmtree(self.served, ignore_errors=True)
 
         with it("should run in the served copy, as the cdd server runs that code"):
-            server = AppServer(NodeScript(CHECKOUT / "space" / "kanban" / "app", "serve.js"), (8778,), NothingListening(), ServingLane(self.served))
+            server = AppServer(NodeScript(CHECKOUT / "space" / "kanban" / "app", "serve.js"), (8778,), MachinePorts(), ServingLane(self.served))
             expect(server.folder).to(equal((self.served / "space" / "kanban" / "app").as_posix()))
 
         with it("should run where it is when the served copy does not hold its script"):
-            server = AppServer(NodeScript(CHECKOUT / "space" / "kanban" / "app", "absent.js"), (8778,), NothingListening(), ServingLane(self.served))
+            server = AppServer(NodeScript(CHECKOUT / "space" / "kanban" / "app", "absent.js"), (8778,), MachinePorts(), ServingLane(self.served))
             expect(server.folder).to(equal((CHECKOUT / "space" / "kanban" / "app").as_posix()))
 
     with context("outside this checkout"):
         with it("should run where it is"):
             outside = Path(tempfile.gettempdir()) / "spec-app"
-            server = AppServer(NodeScript(outside, "serve.js"), (8778,), NothingListening(), ServingLane(Path(tempfile.gettempdir())))
+            server = AppServer(NodeScript(outside, "serve.js"), (8778,), MachinePorts(), ServingLane(Path(tempfile.gettempdir())))
             expect(server.folder).to(equal(outside.as_posix()))
 
 

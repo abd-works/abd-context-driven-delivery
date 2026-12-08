@@ -9,7 +9,7 @@ supplements:
 
 ## Overview
 
-Test-driven development at implementation: every behavior is proven working for real before it is trusted, then kept proven by a test at the fastest tier that can prove it. TDD supplements the implementation fidelities of Clean Engineering (code), Stories (acceptance tests), BDD (development), and DDD (tactics); UX front-end code is not supplemented. It also supplements the hardening fidelities of Stories and BDD, where the whole release is made ready for production by exploratory testing and a regression run of every story, in its own section below. Its guidance is the process; its rules check what the finished tests and code show. It has no rules for every fidelity it supplements: each section of rules names the fidelities it is for. The graph checks `unit-tier-fakes-every-boundary` on BDD specs and on Stories acceptance tests, and `declared-exception-raised-by-a-test` on the classes of the code, and it lists candidates for `stubbed-boundary-has-heavy-coverage` on BDD specs and for `operation-has-a-proving-test` on the code's operations. Its overlay records what those rules read: each test file's tier, the real resources a unit test imports and the boundaries it stubs, whether a heavy or e2e spec has one of a unit spec's examples, and whether a test reaches each public operation and names each declared exception. Validate judges the rest. The tiers each module uses are recorded in the session's `session.json` as generate and render write its tests (Set up the tiers of a module, below).
+Test-driven development at implementation: every behavior is proven working for real before it is trusted, then kept proven by a test at the fastest tier that can prove it. TDD supplements the implementation fidelities of Clean Engineering (code), Stories (acceptance tests), BDD (development), and DDD (tactics); UX front-end code is not supplemented. It also supplements the hardening fidelities of Stories and BDD, where the whole release is made ready for production by exploratory testing, a regression run of every story, and a unit tier speed check one file at a time that also covers the tests of Clean Engineering code, in its own section below. Its guidance is the process; its rules check what the finished tests and code show. It has no rules for every fidelity it supplements: each section of rules names the fidelities it is for. The graph checks `unit-tier-fakes-every-boundary` on BDD specs and on Stories acceptance tests, and `declared-exception-raised-by-a-test` on the classes of the code, and it lists candidates for `stubbed-boundary-has-heavy-coverage` on BDD specs and for `operation-has-a-proving-test` on the code's operations. Its overlay records what those rules read: each test file's tier, the real resources a unit test imports and the boundaries it stubs, whether a heavy or e2e spec has one of a unit spec's examples, and whether a test reaches each public operation and names each declared exception. Validate judges the rest. The tiers each module uses are recorded in the session's `session.json` as generate and render write its tests (Set up the tiers of a module, below).
 
 ## Guidance
 
@@ -81,12 +81,21 @@ The server tier runs with the heavy specs and the web tier with the e2e specs, o
 
 ### Make slow tests fast first
 
-The first move for an example over budget is to find out why it is slow and make it fast. Measure where the time goes, then look, in order, for:
+The first move for an example over budget is to find out why it is slow and make it fast. A slow unit tier is rarely slow examples: when every unit file of this repository was timed, only 7 of 5,125 examples were over 100 ms, and the time was in what the files did around their examples.
 
-1. **A real boundary the unit test does not need** — a socket, a subprocess, git, the file system, a server. Put a fake at that boundary, and make sure a heavy test covers the real one. (On Windows a closed loopback port is not refused at once: a ping to it waits out its whole connect timeout.)
+**Measure before you change anything.** Run the file alone with a time logged for every example: the unit guard's budget formatter (`scripts/unit_guard/budget_formatter.py`) with its budget set to 0 ms (`CDD_UNIT_EXAMPLE_BUDGET_MS=0`) logs each one. Set the file's total against the sum of its examples, because the difference is the file's load and setup: imports, `before.all`, and the fixtures it builds. For the slowest files, run them under a profiler (`python -m cProfile -s cumulative`) and read which calls the time goes to. A guess at the cause usually fixes the wrong thing and leaves the file as slow as it was.
+
+Then look, in order, for:
+
+1. **A real network crossing or other real boundary the unit test does not need** — a socket, a port probe, an HTTP call, a subprocess, git, a server. Typical cases are probing an app's port every time a board is shown, asking a front door for its status on a port nothing listens on, or pinging a closed port. On Windows a closed loopback port is not refused at once: each refused connection waits out its connect timeout, from about 60 ms to 2 s. Fake the boundary at the class the code already sends through, such as the address a lane asks its port by (`McpAddress.asked`), so the fake answers at once as the real one would, and keep one heavy example that makes the real crossing.
 2. **A wait** — a sleep, a poll, a retry loop. Use a fake clock or an event.
-3. **An expensive fixture rebuilt for every example.** Build it once per file.
-4. **Work the example does not assert on.**
+3. **A test helper that fetches again what it already has.** A session handle that asked for the whole board and encoded it as JSON before every operation did it 87 times in one file; a graph loaded again from its saved JSON on every explorer call was loaded 217 times. A test handle keeps what it was given and fetches again only after an operation that changes it.
+4. **An expensive fixture rebuilt for every example or every context.** One validate spec built the working copy's graph 50 times; one file built the same bookshop project 5 times; another made about 40 throwaway projects, each read whole on its first call. Build the fixture once per file, in `before.all`, share it with the examples that only read it, and give the examples that write a copy or reset it after them.
+5. **A big load** — thousands of files written to test listing at scale, or a real cdd server started and stopped. That belongs in a `*_heavy_spec.py`; the unit spec keeps a small twin, such as ten files, that tests the same logic.
+6. **Slow production code.** A test is sometimes slow because the code it calls is: a lookup by path that scanned every node on each call made every caller slow, the real server included. Fix the code, such as with an index, not the test.
+7. **Work the example does not assert on.**
+
+Starting Python and importing a spec's modules costs close to a second for each file, and `scripts/test.ps1` runs a folder's files together in one process to pay that once. Keep a spec cheap to import, and group small behaviours of one subject in one file rather than a file each that imports the same heavy modules again.
 
 Only an example that is still slow, or that exists to prove the real resource, moves to the heavy spec under the same described subject, keeping its stubbed twin in unit.
 
@@ -133,6 +142,7 @@ alwaysApply: true
 Whenever you are about to write production code or a test for it. Follow these rules.
 
 - **`flow-chosen-before-code`** — Before writing production code or a test, say which flow each boundary the change touches is in, and work in that flow's order. **Flow A** is a boundary crossed for the first time, such as a new module seam, a new external system, a new process, or a new tier; a feature built for the first time; or a change the person has already corrected and you are making again: run it for real end to end, the error conditions of `edge-and-error-cases-have-scenarios` that apply as well as the main path, have the person verify it, capture it in a heavy or e2e test that holds those cases, and only then write the stubbed unit tests. On a screen, the person verifies it by the walk report's screen for each step, and the e2e test is compared with that walk. **Flow B** is a known area, where a heavy or e2e test already runs every boundary the change touches: write the unit test, see it fail for the right reason, then write the code. Tests written after the code, which pass on their first run, prove nothing they were not shaped to pass, and stubs written before a real run fake the very boundary nobody has seen work.
+- **`slow-test-split-by-tier`** — Rewrite every example a run shows over its budget, the moment the run shows it, with no exception for a test that was slow before your change: find the real boundary it crosses (a socket, a port, a process, git, a server, a sleep), fake that boundary in the unit example at the class the code already sends through, such as the address a lane calls its port by, so the fake answers at once as the real one would (a refused connection, a closed door, an empty reply), and move the real crossing to a heavy example under the same subject, or to an e2e example when it drives a browser or an agent. A real crossing left in a unit example costs seconds on every run, as a closed loopback port does on Windows, where each refusal waits out the whole connect timeout, and a unit tier that slow stops being run.
 
 ## stories-acceptance-tests, bdd-development
 
@@ -164,7 +174,13 @@ Whenever you create, alter, or delete acceptance tests or BDD specs. Follow thes
 - **`unit-tier-within-25-seconds`** — The whole unit tier finishes in under 25 s of wall clock on an idle machine, because it runs in a sub-task while the person tries each change, and a slow unit tier stops being run.
 - **`specs-run-in-parallel`** — A spec can run beside any other: no fixed port, no shared temp folder, no shared `CDD_HOME`, no order between files.
 - **`heavy-spec-owns-its-resources`** — A heavy spec makes its own throwaway resources (repository, server port, `CDD_HOME`), so heavy specs can run in parallel too.
-- **`expensive-fixture-built-once`** — A read-only fixture that is slow to build is built once per file and shared, not once per example.
+- **`expensive-fixture-built-once`** — A fixture that is slow to build, such as a graph, a project, or a loaded practice, is built once per file in `before.all`, not once per example or once per context, and shared with the examples that only read it; an example that writes gets a copy or resets it after. A fixture rebuilt in every context multiplies the file's setup by the number of contexts, which no single example's time shows.
+- **`no-network-in-unit-test`** — A unit example opens no socket, probes no port, and makes no HTTP call; the fake sits at the class the code already sends through, such as the address a lane asks its port by, and answers at once as the real one would. On Windows each refused loopback connection waits out its connect timeout, so one probe per call turns a millisecond example into seconds.
+- **`test-helper-caches-what-it-was-given`** — A test helper or handle keeps what it was given, such as the board or the graph, and fetches it again only after an operation that changes it, because a helper that fetches and encodes the whole state before every call repeats that work hundreds of times in one file.
+- **`big-load-in-heavy`** — A test that writes thousands of files, starts a real server, or loads a large data set is a `*_heavy_spec.py` example, with a small unit twin, such as ten files, that tests the same logic. A big load in the unit tier costs its seconds on every run while proving nothing the small twin does not.
+- **`measure-before-speeding`** — Before changing a slow test, find where its time goes: run its file alone with every example's time logged (the budget formatter at a 0 ms budget), separate the file's load and setup from its examples, and profile the slowest files. A fix made on a guess usually speeds the wrong thing.
+- **`slow-test-fixed-in-slow-code`** — When a profile shows the time inside production code, such as a lookup that scans every node on each call, fix the production code, not the test, because the real server and every other caller pay the same cost.
+- **`spec-cheap-to-import`** — A spec file imports only what its examples use, and small behaviours of one subject share a file, because each file costs a Python start and its imports, close to a second, before its first example runs.
 - **`no-wait-in-unit-test`** — A unit test never sleeps or polls; time, retries, and timeouts come from a fake clock.
 - **`noise-is-fixed-in-the-harness`** — A screen that changes between e2e runs only by timing, animation, or a value the system mints is made deterministic in the harness (a fixed clock, a fixed value, a settled page), never accepted as noise, because accepted noise hides the next real change behind it.
 - **`budget-never-raised`** — The 100 ms, 2 s, and 25 s budgets are never raised to make a slow test pass; the test gets fast or moves tier.
@@ -219,7 +235,7 @@ Settle how each building block is tested when you choose its pattern, and prove 
 
 ## stories-hardening, bdd-hardening
 
-Hardening makes the whole release ready for production. Implementation proved each story on its own; hardening looks at the release as one product, for the defects no story's tests were written to find and for the screens a change broke somewhere else. It has two parts, done in this order, and a release is ready when both are finished: first exploratory testing, which finds what the tests miss, and then, once its defects are fixed, a regression run, which shows that nothing already accepted has changed without a reason.
+Hardening makes the whole release ready for production. Implementation proved each story on its own; hardening looks at the release as one product, for the defects no story's tests were written to find and for the screens a change broke somewhere else. It has three parts, done in this order, and a release is ready when all are finished: first exploratory testing, which finds what the tests miss; then, once its defects are fixed, a regression run, which shows that nothing already accepted has changed without a reason; and last, a unit tier speed check, one file at a time, which leaves every test the next release runs within its budget. Clean Engineering has no hardening fidelity of its own, so this section's unit tier speed check also covers the tests of the code Clean Engineering writes (its code fidelity): every unit spec file in the repository is checked, whichever practice wrote it.
 
 ### Exploratory testing
 
@@ -245,14 +261,24 @@ Regression runs after exploratory testing is done: every defect it found is fixe
 3. **Give every changed pair a verdict with its reason** (`e2e-review.record_verdict`): intended, citing the story or commit behind it; regression caught; missed by the tests; or noise, as `every-run-reviewed` asks. A missed change gets its failing test first (`missed-change-adds-a-test-first`).
 4. **The person accepts the run** (`e2e-review.accept`), as `person-accepts-the-baseline` asks, and it becomes the baseline the next release is compared with.
 
+### Unit tier speed, one file at a time
+
+The last verification of a release runs the unit tier slowly and carefully, so the tier stays fast enough to run after every change. A whole-tier run in parallel hides where its time goes: eight processes slow each other down, and a file's load and setup never shows as a slow example. So each file is timed on its own.
+
+1. **Run every unit spec file alone, with every example's time logged.** Use the budget formatter at a 0 ms budget (`CDD_UNIT_EXAMPLE_BUDGET_MS=0`), one process at a time on an idle machine, and record each file's total and each example's time.
+2. **Rank the files longest first,** and set each file's total against the sum of its examples, so a file slow in its load and setup is seen as clearly as one with a slow example.
+3. **Find the cause of every file over 2 s and every example over 100 ms,** from the causes listed in Make slow tests fast first: a network crossing, a wait, a test helper fetching again what it has, a fixture rebuilt per example or context, a big load, slow production code, heavy imports. Profile each such file (`python -m cProfile`) rather than guess. Write the cause beside the file in the ranking.
+4. **Fix each one, one file at a time,** and run that file alone again to see it within budget before taking the next. Fixing several files before timing them again leaves you unable to tell which change helped and which made things worse.
+5. **Run the whole tier once with `scripts/test.ps1`** and record its wall time. The check is finished only when no file is over 2 s, no example is over 100 ms, and the tier is within 25 s.
+
 ### Rules
 
 ```yaml
 alwaysApply: false
-globs: "**/exploratory-testing/**,**/e2e-test-results/**"
+globs: "**/exploratory-testing/**,**/e2e-test-results/**,**/.pycache/spec-seconds.json,scripts/test.ps1"
 ```
 
-Whenever you harden a release for production, by exploratory testing or a regression run. Follow these rules.
+Whenever you harden a release for production, by exploratory testing, a regression run, or a unit tier speed check. Follow these rules.
 
 **Exploratory testing**
 - **`themes-confirmed-by-the-person`** — Every theme in `exploratory-testing/coverage-themes.md` carries its evidence and was confirmed or added by the person before any robot started, because robots sent to themes nobody agreed to test the wrong risks.
@@ -268,3 +294,9 @@ Whenever you harden a release for production, by exploratory testing or a regres
 - **`regression-after-exploratory-testing`** — The regression run is made after exploratory testing has finished, on a commit that holds every defect fix, because a run made before the last fix accepts screens that fix then changes.
 - **`every-story-run-at-e2e`** — Every story of the release has an e2e run made on the release's commit, because a story left out of the run is a screen nobody checked before production.
 - **`every-story-judged-against-the-last-release`** — Every story's e2e screens are compared with the last official release's accepted run, and every changed pair has a verdict with its reason (`every-run-reviewed`); the release is ready only when every changed pair is intended and the person has accepted the run (`person-accepts-the-baseline`). A run judged against anything newer than the last release can hide a break made since it.
+
+**Unit tier speed** (for the tests of Stories acceptance tests, BDD development, and Clean Engineering code alike)
+- **`every-unit-file-timed-alone`** — Before a release, every unit spec file is run on its own, one at a time, with every example's time logged, and the files are ranked longest first, because a parallel run hides a file's load and setup and blames the wrong file for the time.
+- **`every-over-budget-file-root-caused`** — Every unit file over 2 s and every example over 100 ms in that ranking has its cause written beside it, found by profiling, not guessed, because a slow test fixed without its cause comes back slow in the next file written the same way.
+- **`one-file-fixed-at-a-time`** — Each slow file is fixed and run alone again, within its budget, before the next file is changed, so every change is known to have helped.
+- **`hardening-ends-with-the-tier-within-budget`** — Hardening is not finished while any unit file is over 2 s, any example over 100 ms, or the whole tier, run once with `scripts/test.ps1` after the fixes, over 25 s; its wall time is recorded. A release that leaves the tier slow hands the next release a tier nobody runs after each change.

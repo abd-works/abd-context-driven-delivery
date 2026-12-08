@@ -83,24 +83,36 @@ class LinksFollowed:
             return save()
         moved = self.moves()
         files = self._files_linking(moved)
-        self._cells_followed(moved)
-        saved = save()
+        # opened_story_map imports this module, so its refusal is imported where a refused save is caught.
+        from cdd_guidance.practices.stories.model.opened_story_map import StoryMapEditRefused
+
+        held = self._cells_followed(moved)
+        try:
+            saved = save()
+        except StoryMapEditRefused:
+            for drawing, text in held.items():
+                drawing.write_text(text, encoding="utf-8")
+            raise
         rewritten = [path for path in files if self._rewritten(path, moved)]
         if rewritten:
             self._session.session_graph.read_again(rewritten)
         return saved
 
-    def _cells_followed(self, moved: Dict[str, str]) -> None:
+    def _cells_followed(self, moved: Dict[str, str]) -> Dict[Path, str]:
         """Rename each cell of each drawing beside the map that draws a part the edit moved, or a part under one, to its
         new path, before the save draws the map again over the drawing: a cell's id is the path of the part it draws, so
-        the card a person placed keeps its place under the part's new name."""
+        the card a person placed keeps its place under the part's new name. Answers what each drawing it changed held
+        before, for a refused save to put back."""
+        held: Dict[Path, str] = {}
         if not moved:
-            return
+            return held
         for drawing in self._story_map.opened.drawings_beside:
             text = drawing.read_text(encoding="utf-8")
             followed = _CELL_ID.sub(lambda cell: f"{cell.group('before')}{_followed(cell.group('path'), moved)}{cell.group('after')}", text)
             if followed != text:
+                held[drawing] = text
                 drawing.write_text(followed, encoding="utf-8")
+        return held
 
     def _files_linking(self, moved: Dict[str, str]) -> List[Path]:
         """Each file another practice read a node from that links a node at a path in moved, or under one: a practice

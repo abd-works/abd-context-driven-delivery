@@ -6,11 +6,10 @@ import json
 import re
 import shutil
 import tempfile
-import time
 from pathlib import Path
 from unittest.mock import patch
 
-from expects import be_above_or_equal, be_below, be_false, be_true, contain, equal, expect, have_key, raise_error, start_with
+from expects import be_above_or_equal, be_false, be_true, contain, equal, expect, have_key, raise_error, start_with
 from mamba import after, before, context, description, it
 
 from harness.installation.repository_toolsets import RepositoryToolsets
@@ -34,7 +33,6 @@ from harness.graph.violation import Violation  # noqa: E402
 from space.kanban.report import ReportRule, ViolationNotInReportError  # noqa: E402
 from space.kanban.session_board_examples import saved_graph, saved_practice  # noqa: E402
 from harness.graph.edge import Edge  # noqa: E402
-from harness.graph.put_off_reads import PutOffReads  # noqa: E402
 from harness.graph.saved_graph import SavedGraph, SavedNode  # noqa: E402
 from space.kanban.story_test import progress_in  # noqa: E402
 from space.kanban.ticket import FidelityProgress, NoReportToAcceptInError, Ticket  # noqa: E402
@@ -49,7 +47,7 @@ from space.kanban.board_practices import PracticeNotFoundError  # noqa: E402
 from space.session import Sessions  # noqa: E402
 from space.session.session import NotAPatternError, UnknownPracticeError  # noqa: E402
 
-from space.kanban.board_tools_examples import CHECKED_GRAPH, DISCOVERY_DONE, JUDGED_REPORT, ProjectTools, STORY_MAP_GRAPH, WHOLE_STORIES_GRAPH, column_of, next_action_of, reports_of, session_file_of, ticket_names_in, ticket_of, violation_counts_of, write_judged_files  # noqa: E402
+from space.kanban.board_tools_examples import CHECKED_GRAPH, DISCOVERY_DONE, JUDGED_REPORT, ProjectTools, STORY_MAP_GRAPH, WHOLE_STORIES_GRAPH, column_of, next_action_of, reports_of, root_files_listed, session_file_of, sign_up, ticket_names_in, ticket_of, violation_counts_of, write_judged_files  # noqa: E402
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS
 
 
@@ -128,11 +126,6 @@ def modules_report_on(graph: dict) -> dict:
     return ProjectTools.answer_of(read)
 
 
-def sign_up(project: ProjectTools, *log_lines: str) -> None:
-    """A ticket called sign-up whose session log holds log_lines."""
-    project.ticket("sign-up", *log_lines, title="Sign up")
-
-
 def sign_up_board(*log_lines: str, then=lambda project: None) -> dict:
     """board.show on a project of its own holding sign-up, its log holding log_lines, after then has written to it."""
     def shown(project: ProjectTools) -> dict:
@@ -154,13 +147,10 @@ def judged(project: ProjectTools) -> None:
     write_judged_files(project.root)
 
 
-# A session folder of a few thousand files: modules of code, each part with its spec, and a module card.
-ROOT_FILES_MODULES = 40
-ROOT_FILES_PER_MODULE = 25
-# How long root_files asked again may hold the server over those files: every fidelity asked the disk for each code
-# file's real path, and its project's, again for each file, which took some 12 seconds here on a quiet machine; finding
-# each once takes under 2 there, and about 7 under the unit tier's eight parallel processes.
-ROOT_FILES_BUDGET_SECONDS = 10.0
+# A session folder of ten files: two modules of code, each of two parts with their specs, and a module card. The same
+# listing on a few thousand files, timed against its budget, is kanban_tools_heavy_spec.py's.
+ROOT_FILES_MODULES = 2
+ROOT_FILES_PER_MODULE = 2
 
 STORY_MAP_PASSED = (
     "2026-10-31T01:00:00Z generate /work stories story_map markdown stories no-chat",
@@ -1066,48 +1056,16 @@ with description("the board tools") as self:
                 with it("should name no DDD fidelity for code that only fits a DDD file pattern"):
                     expect([slug for slug in self.root_files["lib/billing/billing.py"]["fidelities"] if slug.startswith("ddd-")]).to(equal([]))
 
-        # Reported 2026-12-02 (#116): root_files on a session working on the whole repository, some 6,000 files, held the
-        # cdd server's one interpreter for half a minute, so other chats' calls, such as board.overview, timed out. Every
-        # fidelity asked the file system for each code file's real path, and for its project's, again for each file.
-        with context("with a few thousand files under its root"):
+        # The listing kanban_tools_heavy_spec.py times on a few thousand files, here on ten (#116, card 153e13a46102).
+        with context("with modules of code under its root"):
             with before.all:
-                def timed_root_files(project: ProjectTools) -> tuple[int, float, float, int]:
-                    sign_up(project)
-                    for module in range(ROOT_FILES_MODULES):
-                        folder = project.root / "src" / f"module_{module}"
-                        (folder / ".context").mkdir(parents=True)
-                        (folder / ".context" / "module-context.md").write_text("# Module\n", encoding="utf-8")
-                        for number in range(ROOT_FILES_PER_MODULE):
-                            (folder / f"part_{number}.py").write_text("class Part:\n    pass\n", encoding="utf-8")
-                            (folder / f"part_{number}_spec.py").write_text("from mamba import description\n", encoding="utf-8")
-                    # Listed as a chat's call, which the cdd server answers. The read the graph puts off, in a worker
-                    # process, is stood in for, so the spec times only the listings and starts no process.
-                    with patch.object(PutOffReads, "_start", lambda reads: None):
-                        started = time.perf_counter()
-                        project.call_from_chat("ticket.root_files", ticket="sign-up")
-                        first = time.perf_counter() - started
-                        started = time.perf_counter()
-                        entries = project.call_from_chat("ticket.root_files", ticket="sign-up")
-                        again = time.perf_counter() - started
-                        put_off = len(project.put_off_reads("sign-up").waiting)
-                    return len(entries), first, again, put_off
-
-                self.listed, self.first_seconds, self.seconds, self.put_off = ProjectTools.answer_of(timed_root_files)
+                self.listed, _, _, self.put_off = root_files_listed(ROOT_FILES_MODULES, ROOT_FILES_PER_MODULE)
 
             with it("should list every file"):
                 expect(self.listed).to(be_above_or_equal(ROOT_FILES_MODULES * (2 * ROOT_FILES_PER_MODULE + 1)))
 
-            # Reported 2026-12-03 (card 153e13a46102): a chat's first listing read every code file the graph had not
-            # read into it before answering, holding the chat's call for half a minute.
-            with it("should answer the first listing within its time budget, never waiting on a read of the graph"):
-                expect(self.first_seconds).to(be_below(ROOT_FILES_BUDGET_SECONDS))
-
             with it("should put off reading the code the graph has not read, to decide after answering which is a domain's"):
                 expect(self.put_off).to(be_above_or_equal(ROOT_FILES_MODULES * ROOT_FILES_PER_MODULE))
-
-            # The chat bar asks again on every change of the selection, so it is the answer asked again that is timed.
-            with it("should answer again within its time budget, so other chats' calls on the server do not wait behind it"):
-                expect(self.seconds).to(be_below(ROOT_FILES_BUDGET_SECONDS))
 
         with context("with a fidelity whose patterns find no file"):
             with it("should list no file for it, a pattern being no file"):
