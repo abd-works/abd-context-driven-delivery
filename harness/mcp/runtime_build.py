@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Callable
 
 from harness.git.folder_deletion import FolderDeletion
 from harness.git.git import Git, RepoConnectError
@@ -103,3 +104,30 @@ class RuntimeBuild:
             return git.run(*arguments)
         except RepoConnectError as failure:
             raise PinFailed(self.checkout, str(failure)) from failure
+
+
+class BuildReadying:
+    """What readies a checked build before a lane serves it: the one step an install registers
+    (``BUILD_READYING.ready_with(step)``, scripts/install.py), which copies the language adapters into the build and
+    installs the apps' npm packages there, each moved from the checkout the build was made from, so the first chat to
+    open an app on the new code finds it installed. The framework imports no app, so the install that knows them
+    registers the step. The process keeps one (``BUILD_READYING``); with no step registered, a build is served as it
+    was checked."""
+
+    def __init__(self) -> None:
+        self._step: Callable[[RuntimeBuild], None] | None = None
+
+    def ready_with(self, step: Callable[[RuntimeBuild], None] | None) -> Callable[[RuntimeBuild], None] | None:
+        """Have step(build) ready each checked build before it is served; none readies nothing. Answers the step it
+        replaces, so a caller that registers its own for a while can put that one back."""
+        replaced, self._step = self._step, step
+        return replaced
+
+    def ready(self, build: RuntimeBuild) -> None:
+        """Ready the checked build, when a step is registered."""
+        build.require_checked()
+        if self._step is not None:
+            self._step(build)
+
+
+BUILD_READYING = BuildReadying()

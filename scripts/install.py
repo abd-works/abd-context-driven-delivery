@@ -5,13 +5,15 @@ import argparse
 import re
 import subprocess
 import sys
+from contextlib import contextmanager
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Iterator
 
 if TYPE_CHECKING:
-    from harness.apps.app import StoppedAppServers
+    from harness.apps.app import Apps, StoppedAppServers
     from harness.installation.installer import Installer
     from harness.mcp.mcp_server import McpInstallation
+    from harness.mcp.runtime_build import RuntimeBuild
 
 _REPO = Path(__file__).resolve().parents[1]
 if str(_REPO) not in sys.path:
@@ -188,7 +190,6 @@ def _install(args: argparse.Namespace) -> int:
     from harness.installation.installer import Installer
     from harness.installation.json_file import JsonFileUnreadable
     from harness.installation.toolset_import_check import ToolsetsDoNotImport
-    from harness.mcp.mcp_server import McpInstallation
     from harness.process.launcher import OutsideJobStartFailed
     from harness.process.server_daemon import ServerDidNotStart, ServerRestartFailed
 
@@ -198,11 +199,8 @@ def _install(args: argparse.Namespace) -> int:
         print(f"not installed: {refusal}", file=sys.stderr)
         return REFUSED_EXIT
     try:
-        server = McpInstallation.create(installer.target, installer.record, installer.toolsets)
-        # Switching the code the server runs takes seconds; a full install takes a minute, so the switch runs alone.
-        if args.pin_runtime or args.update or args.serve_from_checkout:
-            return _switch_server_only(args, installer, server)
-        return _install_in_full(args, installer, server)
+        with _builds_readied_with_apps(installer):
+            return _install_or_switch(args, installer)
     except JsonFileUnreadable as unreadable:
         # The file names itself and says how to repair it; a traceback would hide that line among thirty others.
         print(f"not installed: {unreadable}; the last install was left as it was", file=sys.stderr)
@@ -215,6 +213,16 @@ def _install(args: argparse.Namespace) -> int:
         # An install that moved the server onto the commit it installed, as a plain install from main does.
         print(f"cdd server not started: {not_started}", file=sys.stderr)
         return SERVER_NOT_STARTED_EXIT
+
+
+def _install_or_switch(args: argparse.Namespace, installer: Installer) -> int:
+    from harness.mcp.mcp_server import McpInstallation
+
+    server = McpInstallation.create(installer.target, installer.record, installer.toolsets)
+    # Switching the code the server runs takes seconds; a full install takes a minute, so the switch runs alone.
+    if args.pin_runtime or args.update or args.serve_from_checkout:
+        return _switch_server_only(args, installer, server)
+    return _install_in_full(args, installer, server)
 
 
 def _install_in_full(args: argparse.Namespace, installer: Installer, server: McpInstallation) -> int:
@@ -260,6 +268,8 @@ def _switch_server_only(args: argparse.Namespace, installer: Installer, server: 
     from harness.process.launcher import OutsideJobStartFailed
     from harness.process.server_daemon import ServerDidNotStart, ServerRestartFailed
 
+    # Written before the switch, so a pin copies this commit's adapters into its build before its apps are installed there.
+    print(f"language adapters: {len(installer.write_language_adapters())} written")
     try:
         print(f"cdd server: {_switch_server(args, server)}")
     except (ServerRestartFailed, OutsideJobStartFailed, ServerDidNotStart) as not_started:
@@ -269,7 +279,6 @@ def _switch_server_only(args: argparse.Namespace, installer: Installer, server: 
         server.cdd_entry.point_chats_at_served_lane()
         for line in server.server.install_plugins():
             print(line)
-    print(f"language adapters: {len(installer.write_language_adapters())} written")
     _write_runtime_adapters(installer, server)
     # A switch writes no command, skill or rule, so those written from an earlier commit now differ from the tools served.
     if installer.stale_guidance:
@@ -414,17 +423,47 @@ def _restart_everything(installer: Installer, server: McpInstallation) -> Stoppe
     which waits for a server longer than Claude Code waits for the helper, and Claude Code then sends no project header,
     is refused, and leaves that chat's cdd connection failed until it is reconnected. The hook server is left alone: the
     next hook command replaces a hook daemon that loaded older hook code."""
+    _step_started(2)
+    stopped = _registered_apps().stop_servers()
+    _step_done(2, f"stopped {', '.join(stopped.labels)}" if stopped.labels else "no app server was running")
+    _step_started(3)
+    _step_done(3, _serve_this_checkout(installer, server))
+    return stopped
+
+
+def _registered_apps() -> Apps:
+    """The one registry of apps, with every app CDD ships registered: each registers when its module is imported."""
     import space.kanban  # noqa: F401  registers the Kanban and Story UI apps
     import space.session  # noqa: F401  registers the Files app
     import harness.graph.graph_app  # noqa: F401  registers the Graph app
     from harness.apps.app import APPS
 
-    _step_started(2)
-    stopped = APPS.stop_servers()
-    _step_done(2, f"stopped {', '.join(stopped.labels)}" if stopped.labels else "no app server was running")
-    _step_started(3)
-    _step_done(3, _serve_this_checkout(installer, server))
-    return stopped
+    return APPS
+
+
+@contextmanager
+def _builds_readied_with_apps(installer: Installer) -> Iterator[None]:
+    """While the install runs, have every pin it makes, by --pin-runtime, --update or a plain install from main, ready its
+    build before the lane serves it: copy in the language adapters this install wrote, which the apps' pages import,
+    then install each app's npm packages there, so the first chat to open an app on the new code finds it installed
+    instead of waiting on a board server that cannot start. The output names each app and how its install went."""
+    from harness.mcp.mcp_daemon import copy_language_adapters
+    from harness.mcp.runtime_build import BUILD_READYING
+
+    apps = _registered_apps()
+    written = Path(installer.path) / "language-adapters"
+
+    def ready(build: RuntimeBuild) -> None:
+        if written.is_dir():
+            copy_language_adapters(written, build.folder, installer.layout.folder_name)
+        for line in apps.install_into(build.checkout, build.folder):
+            print(f"app packages: {line}", flush=True)
+
+    replaced = BUILD_READYING.ready_with(ready)
+    try:
+        yield
+    finally:
+        BUILD_READYING.ready_with(replaced)
 
 
 def _serve_this_checkout(installer: Installer, server: McpInstallation) -> str:

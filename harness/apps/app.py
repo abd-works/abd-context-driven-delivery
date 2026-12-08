@@ -345,9 +345,18 @@ class AppPackage:
 
     def __init__(self, folder: Path, imports: tuple[Path, ...] = (), npm: Npm | None = None) -> None:
         self.folder = Path(folder)
+        self.imports = tuple(Path(path) for path in imports)
         self.file = JsonFile(self.folder / "package.json")
-        self.sources = AppSources(self.folder, imports)
+        self.sources = AppSources(self.folder, self.imports)
         self.npm = npm or Npm()
+
+    def in_build_of(self, checkout: Path, build: Path) -> AppPackage:
+        """This package as a build of checkout holds it, such as a pinned runtime ``runtime-<commit>``: its folder and the
+        folders its build imports, each moved from checkout to the same place in build, so an install made from a
+        checkout installs the packages the server running the build starts its apps from. A folder outside checkout
+        stays where it is."""
+        moved = [_moved(path, Path(checkout).resolve(), Path(build)) for path in (self.folder, *self.imports)]
+        return AppPackage(moved[0], tuple(moved[1:]), self.npm)
 
     @property
     def is_installed(self) -> bool:
@@ -432,6 +441,12 @@ class AppPackage:
         return "\n".join(errors[:REASON_LINES] if errors else lines[-REASON_LINES:])
 
 
+def _moved(path: Path, checkout: Path, build: Path) -> Path:
+    """path moved from checkout to the same place in build; a path outside checkout stays as it is."""
+    resolved = path.resolve()
+    return build / resolved.relative_to(checkout) if resolved.is_relative_to(checkout) else path
+
+
 class AppPage:
     """Where an app's page answers: the server that serves it and its path there. Two apps one server serves each have
     a page of their own on it, as the CDD Kanban and the Story UI editor do on the board's server."""
@@ -499,6 +514,25 @@ class Apps:
             elif app.server.stop():
                 stopped[app.server] = [app.label]
         return StoppedAppServers(stopped)
+
+    def sharing_server_with(self, app: App) -> list[App]:
+        """app, then every other registered app its server serves, as the board's server serves the Kanban and the Story
+        UI: the server runs from one of their packages, so opening any of them needs all of them installed."""
+        return [app, *(held for held in self._apps if held.server is app.server and held is not app)]
+
+    def install_into(self, checkout: Path, build: Path) -> list[str]:
+        """Install each registered app's package in build, a build of checkout such as the runtime a pin just made, when
+        the build holds the package, so the first chat to open an app there finds it ready; says how each went. One that
+        fails leaves the others to install, and is installed again by the chat that opens it."""
+        packages = [(app, app.package.in_build_of(checkout, build)) for app in self._apps]
+        return [self._installed(app, package) for app, package in packages if package.file.exists()]
+
+    def _installed(self, app: App, package: AppPackage) -> str:
+        try:
+            package.install(app.label)
+        except PackageNotInstalled as failed:
+            return f"{app.label} not installed in {package.folder}: {failed.reason}"
+        return f"{app.label} installed in {package.folder}"
 
     def named(self, label: str) -> App:
         """The registered app whose label is label, whatever its case and the spaces around it; one no module
@@ -580,9 +614,12 @@ class App:
         install or a restart left stopped answers whoever opens it, a chat bar or an agent; then answer it with its
         server and a url naming the chat that called and the project it works on, so the page sends its failures to that
         chat. The registered app keeps its own url: the answer is this app on the call's page. An unchanged app opens
-        with no npm."""
-        if not self.package.is_current:
-            self.install()
+        with no npm. Its server may run from another app's package, as the board's server runs from the Kanban's when the
+        Story UI is opened, so every app that server serves is installed again when it changed."""
+        changed = [app for app in APPS.sharing_server_with(self) if not app.package.is_current]
+        for app in changed:
+            app.install()
+        if changed:
             self._server.restart()
         self._server.start()
         return App(self.label, self.package, self._page.linked_for(call))

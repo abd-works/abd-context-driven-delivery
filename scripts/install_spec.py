@@ -58,6 +58,10 @@ class FakeInstaller:
     def __init__(self, is_claude_code: bool = True) -> None:
         self.layout = FakeLayout(is_claude_code)
 
+    def write_language_adapters(self) -> list[Path]:
+        """A pin writes the adapters before it switches, so its build takes them; this one writes none."""
+        return []
+
 
 with description("the cdd server's restart in an install from the latest release"):
     with before.each:

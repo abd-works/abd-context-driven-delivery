@@ -144,6 +144,19 @@ class McpDaemon(ServerDaemon):
         return dict(os.environ)
 
 
+def copy_language_adapters(written: Path, runtime: Path, ide_folder: str) -> Path:
+    """Copy the language adapters an install wrote, the folder written, into the code at runtime under its IDE folder
+    ide_folder, in place of any copied there before; answers where they went. The apps a runtime serves import the CDD
+    domain through them, and git never copies them there."""
+    target = Path(runtime) / ide_folder / "language-adapters"
+    # An install run from the runtime itself wrote them there already; removing the target would remove the source.
+    if target.resolve() == written.resolve():
+        return target
+    shutil.rmtree(target, ignore_errors=True)
+    shutil.copytree(written, target, dirs_exist_ok=True)
+    return target
+
+
 class ServedCheckout:
     """The checkout the one cdd server is installed from and serves, and the ways an install switches the server onto
     its code: ``~/.cdd/`` is installed from it on first use, and the server serves either its current commit, pinned
@@ -208,13 +221,7 @@ class ServedCheckout:
         import the CDD domain through those adapters, which git never copies there. A server started from the runtime
         keeps its folders open on Windows, so they outlive the removal empty and the copy writes into them. Answers
         where they went."""
-        target = self._home.source / ide_folder / "language-adapters"
-        # An install run from the runtime itself wrote them there already; removing the target would remove the source.
-        if target.resolve() == written.resolve():
-            return target
-        shutil.rmtree(target, ignore_errors=True)
-        shutil.copytree(written, target, dirs_exist_ok=True)
-        return target
+        return copy_language_adapters(written, self._home.source, ide_folder)
 
     def keep_pinned_current(self) -> str | None:
         """After a plain install, serve the checkout's current commit when the server is pinned to an older one, so

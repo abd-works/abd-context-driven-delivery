@@ -14,7 +14,7 @@ from harness.git.folder_deletion import FolderDeletion
 from harness.git.git import Git, RepoConnectError
 from harness.mcp.claude_marketplace import ClaudeMarketplace
 from harness.mcp.mcp_address import DEV_LANE_FOLDER
-from harness.mcp.runtime_build import BUILD_PREFIX, PinFailed, RuntimeBuild
+from harness.mcp.runtime_build import BUILD_PREFIX, BUILD_READYING, PinFailed, RuntimeBuild
 from harness.process.process import PythonInterpreter
 
 CDD_HOME_ENV = "CDD_HOME"
@@ -187,9 +187,12 @@ class CddHome:
     def pin(self, checkout: Path | str) -> str:
         """Serve ``checkout``'s current commit from a checked build of its own (``build``, ``switch_to``); a commit with a
         toolset that does not import is refused with *ToolsetsDoNotImport*, and the lane keeps serving what it served.
-        Answers the commit, and the uncommitted changes to the checkout's code the pin left out."""
+        A checked build is readied (*BuildReadying*, such as its apps' packages installed) before the lane serves it, so
+        the chats it moves find the new code ready. Answers the commit, and the uncommitted changes to the checkout's
+        code the pin left out."""
         build = self.build(checkout)
         build.check()
+        BUILD_READYING.ready(build)
         self.switch_to(build)
         return str(build)
 

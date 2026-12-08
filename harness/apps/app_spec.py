@@ -428,3 +428,76 @@ with description("the app servers an install stops") as self:
         with it("should have nothing to start again"):
             stopped = Apps().stop_servers()
             expect(stopped.start_again()).to(equal([]))
+
+
+# The board's server runs from the Kanban's package and serves the Story UI too, so the Story UI opened on code whose
+# Kanban package is not installed would start a server that cannot run.
+with description("an app whose server another app's package runs") as self:
+    with before.each:
+        self.held = APPS.registered
+        self.board_folder = Path(tempfile.mkdtemp(prefix="board-"))
+        self.editor_folder = Path(tempfile.mkdtemp(prefix="editor-"))
+        for folder in (self.board_folder, self.editor_folder):
+            package_in(folder, {})
+        self.npm = RecordingNpm()
+        self.server = RunningServer(free_port(), is_running=False)
+        App("Kanban", AppPackage(self.board_folder, npm=self.npm), AppPage(self.server)).register()
+        self.editor = App("Story UI", AppPackage(self.editor_folder, npm=self.npm), AppPage(self.server, "/story-map")).register()
+
+    with after.each:
+        for app in self.held:
+            app.register()
+        for folder in (self.board_folder, self.editor_folder):
+            shutil.rmtree(folder, ignore_errors=True)
+
+    with context("with neither package installed"):
+        with it("should install the other app's packages too when opened"):
+            self.editor.open(call=ToolCall())
+            expect((self.board_folder / "node_modules").is_dir()).to(equal(True))
+
+        with it("should start their server once both are installed"):
+            self.editor.open(call=ToolCall())
+            expect(self.server.starts).to(equal(1))
+
+    with context("with both packages installed and unchanged"):
+        with before.each:
+            for app in APPS.sharing_server_with(self.editor):
+                app.install()
+            self.npm.calls.clear()
+
+        with it("should open without running npm"):
+            self.editor.open(call=ToolCall())
+            expect(self.npm.calls).to(equal([]))
+
+
+# A pin builds the commit into a runtime folder of its own, and the server runs its apps from there, so the install
+# that pins installs each app's packages in that runtime before the chats move to it.
+with description("the apps installed into a build of the checkout") as self:
+    with before.each:
+        self.checkout = Path(tempfile.mkdtemp(prefix="checkout-"))
+        self.build = Path(tempfile.mkdtemp(prefix="runtime-"))
+        self.npm = RecordingNpm()
+        self.apps = Apps()
+        for label in ("Kanban", "Graph"):
+            (self.checkout / label).mkdir()
+            self.apps.register(App(label, AppPackage(self.checkout / label, npm=self.npm), AppPage(RunningServer(free_port()))))
+        (self.build / "Kanban").mkdir()
+        package_in(self.build / "Kanban", {})
+
+    with after.each:
+        for folder in (self.checkout, self.build):
+            shutil.rmtree(folder, ignore_errors=True)
+
+    with it("should install the packages in the build, not in the checkout"):
+        self.apps.install_into(self.checkout, self.build)
+        expect([(self.build / "Kanban" / "node_modules").is_dir(), (self.checkout / "Kanban" / "node_modules").exists()]).to(equal([True, False]))
+
+    with it("should say which app it installed, and where"):
+        expect(self.apps.install_into(self.checkout, self.build)).to(equal([f"Kanban installed in {self.build / 'Kanban'}"]))
+
+    with context("whose npm fails for one app"):
+        with before.each:
+            self.npm.run = lambda folder, *arguments: NpmRun(1, stderr="npm error code ENOENT")
+
+        with it("should say why that app was not installed"):
+            expect(self.apps.install_into(self.checkout, self.build)).to(equal([f"Kanban not installed in {self.build / 'Kanban'}: npm error code ENOENT"]))
