@@ -445,12 +445,20 @@ class Node:  # id:cl-kzcc2q
         if held_paths is None:
             return self.path_by(None if self.practice is None else self.schema)
         schema = self.schema
-        kept = self._kept_path
-        if kept is not None and kept[0] == held_paths.generation and kept[1] is schema:
-            return kept[2]
+        kept = self._kept_path_by(schema)
+        if kept is not None:
+            return kept
         path = self.path_by(schema)
         self._kept_path = (held_paths.generation, schema, path)
         return path
+
+    def _kept_path_by(self, schema: PracticeSchema | None) -> str | None:
+        """The path kept for the node by schema, while it still holds; none when none is kept."""
+        kept = self._kept_path
+        if kept is None or kept[1] is not schema:
+            return None
+        held_paths = self._held_paths()
+        return kept[2] if held_paths is not None and kept[0] == held_paths.generation else None
 
     def forget_paths(self) -> None:
         """Forget the path kept for the node and for every node its direct edges hang under it, whose paths start with
@@ -482,12 +490,17 @@ class Node:  # id:cl-kzcc2q
         (``sell-books/take-orders/place-order``), each in the folder schema names for its type (``path: increments``).
         A node a practice holds is placed by the direct edge that hangs it under its parent; a node parsed from a file
         no practice holds yet, by the tree its parser built (``_place_in_tree``), so an edit finds the graph's node for
-        the part it changes by the same path. Worked out each time, so a node renamed or moved is at its new path, and
-        every node under it follows. The practice's root, and the top of a parsed tree, start the path."""
+        the part it changes by the same path. Worked out from the nearest node above it whose path is kept (``path``), so
+        a node renamed or moved, which forgets the paths under it, is at its new path, and every node under it follows.
+        The practice's root, and the top of a parsed tree, start the path."""
         levels: list[str] = []
         node: Node | None = self
         seen: set[int] = set()
         while node is not None and id(node) not in seen and not node._is_top_of_tree(asked=node is self):
+            above = node._kept_path_by(schema) if node is not self and schema is not None else None
+            if above is not None:
+                levels.append(above)
+                break
             seen.add(id(node))
             folder = schema.declaring(node.type, "path") if schema is not None else None
             name = node.local_name_by(schema)
