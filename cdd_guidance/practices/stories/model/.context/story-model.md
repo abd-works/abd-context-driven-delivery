@@ -157,6 +157,18 @@ Being replaced (card d18804959547, `.sessions/graph-fixes/story-ui-edit-strategy
 
 The map a Stories file was read as, in its format's classes, made to say what the map the knowledge graph built of the file says once edited: each edited part is matched to the part read as it by identity, else name, else its place among the parts the edit renamed; a matched part takes what the edited one says and keeps its read lines (a scenarios document's lines, an outline's, a thin slice's increments), an unmatched one is copied in, and a read part the edited map no longer holds is dropped.
 
+## MovedInGraph (moved_in_graph.py)
+
+An edit to a Stories file made on what the knowledge graph holds of it, once the node's own lines were written: a move, a removal, an addition, a rename, a description, an example's row, and an increment's stories, description or place, each taken in place without reading the map's files again. What a read of the file would give a node it asks *FileAsItReads*; calling a node by a new name it asks *NodeNames*.
+
+## FileAsItReads (moved_in_graph.py)
+
+A Stories file as it reads now, by itself, once an edit wrote its lines: the story map its read makes (`story_map`), the part of it at the path the knowledge graph holds that part at once read (`part_at`, `path_of`, below a story of a scenarios file after the story's path), and the example at a node's place in its scenario's table (`example_at`). Split from *MovedInGraph*.
+
+## NodeNames (moved_in_graph.py)
+
+Calls a story map node of the knowledge graph by a new name, under the graph id that name gives it (`call`), and says whether another node already holds that id (`taken`). Split from *MovedInGraph*.
+
 ## GraphStoryMap
 
 Being replaced as the map a tool edits (card d18804959547): it makes a detached copy of each epic and story, which a tool's edit cannot reach the graph through. The map a tool edits is loaded on the graph instead, each node the graph's own, of the classes of the format its file is written in; GraphStoryMap stays for what only reads, such as a render.
