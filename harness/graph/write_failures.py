@@ -67,7 +67,11 @@ class WriteFailuresLogged(WriteFailuresTold):
     """A graph no session holds tells its write failures to the server's log."""
 
     def failed(self, failure: FailedWrite) -> None:
-        _LOGGER.warning(failure.said)
+        self.failed_said(failure.said, "")
 
     def hand_edit(self, edit: HandEdit) -> None:
-        _LOGGER.warning("%s\n%s", edit.said, edit.difference)
+        self.failed_said(edit.said, edit.difference)
+
+    def failed_said(self, failure: str, context: str) -> None:
+        """Write failure, with the context it happened in, to the server's log."""
+        _LOGGER.warning("%s %s", failure, context)

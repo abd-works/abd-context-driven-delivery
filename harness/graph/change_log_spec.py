@@ -1,0 +1,96 @@
+"""The change log of a knowledge graph: every edit kept the moment it is made, with where each format has written up to."""
+
+import shutil
+import tempfile
+from pathlib import Path
+
+from expects import equal, expect, raise_error
+from mamba import after, before, context, description, it
+
+from harness.graph.change_log import ChangeLog, ChangeLogUnreadable, ChangeSource, NodeChange
+
+
+def _change(name: str) -> NodeChange:
+    return NodeChange("stories.Epic", "orders", ".context/story-map.md", "rename", {"name": name}, ChangeSource.UI)
+
+
+with description("the change log a graph keeps its edits in"):
+    with before.each:
+        self.folder = Path(tempfile.mkdtemp())
+        self.file = self.folder / "change-log.jsonl"
+        self.log = ChangeLog(self.file)
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with it("should hold no change before an edit"):
+        expect(self.log.last_position).to(equal(0))
+
+    with context("that an edit is appended"):
+        with before.each:
+            self.logged = self.log.append(_change("Orders"))
+
+        with it("should give the change the next position"):
+            expect(self.logged.position).to(equal(1))
+
+        with it("should keep the change on disk, read back by another log of the file"):
+            expect(ChangeLog(self.file).after(0)).to(equal([self.logged]))
+
+        with it("should count the change as one a format has not written"):
+            expect(self.log.behind("markdown")).to(equal(1))
+
+        with context("that a format passed it"):
+            with before.each:
+                self.log.passed("markdown", 1)
+
+            with it("should hold the format's place on disk"):
+                expect(ChangeLog(self.file).position_of("markdown")).to(equal(1))
+
+            with it("should count the format caught up"):
+                expect(self.log.behind("markdown")).to(equal(0))
+
+        with context("that its edit refused it"):
+            with before.each:
+                self.log.withdraw(self.logged)
+
+            with it("should hold it no more, read back too"):
+                expect(ChangeLog(self.file).after(0)).to(equal([]))
+
+            with it("should give the next change a position never given"):
+                expect(self.log.append(_change("Payments")).position).to(equal(2))
+
+        with context("that a format failed to write it"):
+            with before.each:
+                self.log.failed("drawio", "drawio cannot write it", self.folder / "story-map.drawio")
+
+            with it("should say what failed"):
+                expect(self.log.state_of("drawio", True).failure).to(equal("drawio cannot write it"))
+
+            with it("should forget the failure once the format passes the change"):
+                self.log.passed("drawio", 1)
+                expect(self.log.failure_of("drawio")).to(equal(""))
+
+        with context("that it is trimmed to a position every format holds"):
+            with before.each:
+                self.log.append(_change("Payments"))
+                self.log.passed("markdown", 1)
+                self.log.trim_to(1)
+
+            with it("should keep only the changes after it, read back too"):
+                expect([change.position for change in ChangeLog(self.file).after(0)]).to(equal([2]))
+
+            with it("should keep the last position given"):
+                expect(ChangeLog(self.file).last_position).to(equal(2))
+
+    with context("that a line of its file is not a change"):
+        with before.each:
+            self.file.write_text('{"position": 1}\n', encoding="utf-8")
+
+        with it("should refuse to read it, naming the file and the line"):
+            expect(lambda: ChangeLog(self.file).after(0)).to(raise_error(ChangeLogUnreadable, f"{self.file} line 1 is not a change the log can read: 'node_type'"))
+
+    with context("that is kept in no folder"):
+        with it("should keep its changes in memory"):
+            log = ChangeLog(None)
+            log.append(_change("Orders"))
+            expect(log.last_position).to(equal(1))

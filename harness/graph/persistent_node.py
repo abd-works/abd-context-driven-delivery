@@ -83,6 +83,11 @@ class PersistentNode(ModelNode):
         """The node at path on this node's model, which a change names a node handed to an edit by."""
         raise NodeNotReplayable(self.change("part_at", {"path": path}))
 
+    def again(self) -> PersistentNode:
+        """This node as its graph holds it now: made again from the graph when another edit was made since it was read,
+        so an edit made on a node read before is made on the node as that edit left it, and neither is lost."""
+        return self
+
     def unwritten(self) -> Any:
         """What an edit answers when its format did not write it: the node as the graph holds it."""
         return self
@@ -109,19 +114,23 @@ class PersistentNode(ModelNode):
         write it in each other active format; answer what made answers, or the node as the graph holds it when its own
         format is behind or refused the write. A change the edit refuses for its own reasons is withdrawn from the log."""
         log = self.persisted_on.changes
-        with log.taking_turns:
+        with log.taking_turns, log.making():
             logged = change if replaying else log.append(change)
             answer = self._made_in_own_format(logged, made, replaying)
-            for format in self.formats_active:
+            for format in self.persisted_on.active_formats:
                 if format != self.lines_format:
                     self.write_in(format, logged)
             return answer
 
     def write_in(self, format: str, change: NodeChange) -> None:
         """Write change in this node's lines in format, once format has written every change before it; told as a
-        *FailedWrite* when the format cannot write it."""
+        *FailedWrite* when the format cannot write it. A format active for the graph but not for this node, such as a
+        code format chosen for another fidelity, holds nothing of the node, so it passes the change at once."""
         log = self.persisted_on.changes
         if self._behind_in(format, change):
+            return
+        if format not in self.formats_active:
+            log.passed(format, change.position)
             return
         try:
             written = self.lines_written_in(format, change)
@@ -150,9 +159,11 @@ class PersistentNode(ModelNode):
         try:
             answer = made()
         except FileChangedOutside as refused:
-            return self._told_hand_edit(HandEdit.of(logged, refused, format), log)
+            self._told_hand_edit(HandEdit.of(logged, refused, format), log)
+            return self.unwritten()
         except OSError as error:
-            return self._told_failed(FailedWrite(logged, format, getattr(error, "filename", "") or self.change_file, str(error)), log)
+            self._told_failed(FailedWrite(logged, format, getattr(error, "filename", "") or self.change_file, str(error)), log)
+            return self.unwritten()
         except Exception:
             if not replaying:
                 log.withdraw(logged)
@@ -170,26 +181,31 @@ class PersistentNode(ModelNode):
             return self.part_at(value)
         return value if hint is str else json.loads(value)
 
-    def _told_hand_edit(self, edit: HandEdit, log: ChangeLog) -> Any:
+    def _told_hand_edit(self, edit: HandEdit, log: ChangeLog) -> None:
         log.failed(edit.format, edit.said, edit.file)
         self.persisted_on.failures_told.hand_edit(edit)
-        return self.unwritten()
 
-    def _told_failed(self, failure: FailedWrite, log: ChangeLog) -> Any:
+    def _told_failed(self, failure: FailedWrite, log: ChangeLog) -> None:
         log.failed(failure.format, failure.said, failure.file)
         self.persisted_on.failures_told.failed(failure)
-        return self.unwritten()
 
 
 def persisted(edit: Callable[..., Answer]) -> Callable[..., Answer]:
     """edit, an edit tool of a persistent node, made to persist itself: kept in the graph's change log with the
-    arguments it was called with, each node handed to it named by its path, then made (``PersistentNode.persist``)."""
+    arguments it was called with, each node handed to it named by its path, then made (``PersistentNode.persist``) on
+    the node as the graph holds it now (``again``), while no other edit of the graph is made."""
 
     @functools.wraps(edit)
-    def logged(node: PersistentNode, *arguments: Any, **named: Any) -> Answer:
-        bound = inspect.signature(edit).bind(node, *arguments, **named)
-        said = {name: _said(value) for name, value in list(bound.arguments.items())[1:]}
-        return node.persist(node.change(edit.__name__, said), lambda: edit(node, *arguments, **named))
+    def logged(read: PersistentNode, *arguments: Any, **named: Any) -> Answer:
+        log = read.persisted_on.changes
+        if log.is_making:
+            return edit(read, *arguments, **named)
+        with log.taking_turns:
+            node = read.again()
+            bound = inspect.signature(edit).bind(node, *arguments, **named)
+            handed = {name: node.part_at(value.change_path) if isinstance(value, PersistentNode) and node is not read else value for name, value in list(bound.arguments.items())[1:]}
+            said = {name: _said(value) for name, value in handed.items()}
+            return node.persist(node.change(edit.__name__, said), lambda: edit(node, **handed))
 
     return logged
 

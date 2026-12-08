@@ -22,7 +22,7 @@ from harness.graph.lines_reached import LinesReached
 from harness.graph.file_lines import FileLines, PathKind
 from harness.graph.change_log import CHANGE_LOG_FILE_NAME, ChangeLog, NodeChange
 from harness.graph.file_texts import FileTexts
-from harness.graph.write_failures import WriteFailuresLogged, WriteFailuresTold
+from harness.graph.write_failures import FailedWrite, WriteFailuresLogged, WriteFailuresTold
 from harness.graph.graph_build import GraphBuild
 import harness.graph.graph_app  # noqa: F401 - registers the Graph app with App, so the server health report lists it
 from harness.graph.graph_practices import GraphPractices
@@ -1840,7 +1840,11 @@ class Graph(GraphExplorer):
         if failed is not None and self.manifest is not None and self.manifest.file_key.changed_since_read(failed):
             self.reads.refresh([str(failed)], apart=False, checks=False)
         for change in behind:
-            node = self._replayed_on(change, call)
+            try:
+                node = self._replayed_on(change, call)
+            except LookupError as gone:
+                self.failures_told.failed(FailedWrite(change, format, change.file, str(gone)))
+                break
             if format == node.lines_format:
                 node.replay(change)
             else:

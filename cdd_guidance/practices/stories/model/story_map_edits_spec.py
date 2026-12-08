@@ -27,7 +27,7 @@ from harness.installation.repository_toolsets import RepositoryToolsets
 RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
-from cdd_guidance.practices.stories.model.opened_story_map import MAP_FILE_EDITS, OpenedStoryMap, StoryMapChangedOutside, StoryMapChangedSinceShown, StoryMapEditRefused, StoryMapOutsideChangeNotTaken  # noqa: E402
+from cdd_guidance.practices.stories.model.opened_story_map import OpenedStoryMap, StoryMapEditRefused  # noqa: E402
 from cdd_guidance.practices.stories.model.story_map import StoryMap, StoryNodeNotFound  # noqa: E402
 from cdd_guidance.practices.stories.stories import Stories  # noqa: E402
 from space.session import Sessions  # noqa: E402
@@ -51,6 +51,7 @@ TOOLSETS = (
     "cdd_guidance.practices.stories.model.story_map:Increment",
     "space.session.practices.practice_session_output:FidelitySessionOutput",
     "space.session.sessions:Sessions",
+    "harness.graph.graph:Graph",
 )
 # A snapshot of this repository's story map, its thin slice, and the chat bar's scenario file, taken before its stories
 # were regrouped, so the edits below run on fixed text rather than on a story map that keeps changing.
@@ -517,8 +518,10 @@ with description("a story map edited through its tools") as self:
                 os.utime(self.project.map, (later, later))
                 holding, released = threading.Event(), threading.Event()
 
+                turns = ToolCall({}, self.project.root).session.graph.changes.taking_turns
+
                 def edit_held() -> None:
-                    with MAP_FILE_EDITS.of(self.project.root.resolve()):
+                    with turns:
                         holding.set()
                         released.wait(30)
 
@@ -1375,25 +1378,20 @@ with description("a story map edited through its tools") as self:
             expect(lambda: _again(self.choosing)).to(raise_error(FormatNotOfferedError, contain("does not write python")))
 
     # Scout-3 (card c54890a386d5): two edits of one map at once, the Story UI and an agent, each shown before the other
-    # saved. The edit shown first must not write the map it was shown over the other's save, nor answer success.
+    # saved. Neither edit may be lost: the later one is made on the map as the earlier one left it.
     with context("edited by a call shown before another call's edit saved"):
         with before.all:
             self.project = StoryMapProject.fresh()
             kanban, trace = self.project.named("Open Kanban Side Panel From Chat Bar"), self.project.named("Trace Story Through Artifacts")
             stale = StoryMap.load(MAP_FILE, call=ToolCall({}, self.project.root)).part_with(kanban["read_path"])
             self.project.call("story.edit_description", **trace, description="Traced end to end.")
-            stale.name = "Open Kanban Beside The Chat"
-            self.refused = _failure(lambda: stale.story_map.opened.save())
+            stale.rename("Open Kanban Beside The Chat")
 
         with it("should keep the other call's edit in the map's file"):
             expect(self.project.text(MAP_FILE)).to(contain("Traced end to end."))
 
-        with it("should refuse the edit, saying another edit changed the file since the map was shown"):
-            expect(lambda: _again(self.refused)).to(raise_error(StoryMapEditRefused, contain("another edit changed .context/story-map.md since it was shown")))
-
-        # The Story UI shows the map again and repeats an edit refused only for this, so the refusal is named for it.
-        with it("should refuse it as changed since it was shown, which showing the map again and repeating it saves"):
-            expect(lambda: _again(self.refused)).to(raise_error(StoryMapChangedSinceShown))
+        with it("should save the edit made on the map shown before"):
+            expect(self.project.text(MAP_FILE)).to(contain("Open Kanban Beside The Chat"))
 
     # Scout-10 (card 6b4bfbcece20): a story map file holding headings the knowledge graph did not read, as the graph did
     # that placed two sub-epics in the board's story ui spec files. Showing the map, or editing it, must not drop them.
@@ -1687,85 +1685,35 @@ with description("a story map edited through its tools") as self:
             with it("should answer the map with the new epic last"):
                 expect(self.shown["epics"][-1]["name"]).to(equal("Retire Old Boards"))
 
-        # The person restored a sub-epic into the file by hand while another call held the knowledge graph, so the graph
-        # read the file as it was before: the edit is refused, and the person chooses to keep that change or overwrite it.
+        # The person restored a sub-epic into the file by hand, and the graph has not read it: the edit is kept in the
+        # session graph's change log and the hand edit told to the chat, never written over; a synch keeps both.
         with context("with an epic added while the file holds a sub-epic the knowledge graph has not read"):
             with before.all:
                 self.project = _snapshot_project()
                 self.project.call("story-map.show", file=MAP_FILE)
                 self.restored = "## (E) Archive Finished Boards\n\n### (S) Person --> Archive A Finished Board\n\n### (S) Person --> Restore A Finished Board\n\n"
                 self.project.map.write_text(self.project.written.replace("## (E) Register Guidance And Actions", self.restored + "## (E) Register Guidance And Actions", 1), encoding="utf-8")
-                with patch.object(SessionGraph, "current_of", return_value=None), patch.object(GraphReads, "refresh") as self.refreshed:
-                    self.adding = _failure(lambda: self.project.call("story-map.new_epic", file=MAP_FILE, name="Retire Old Boards"))
-
-            with it("should refuse the edit as made on a map without the change made outside"):
-                expect(lambda: _again(self.adding)).to(raise_error(StoryMapChangedOutside))
+                with patch.object(GraphReads, "refresh") as self.refreshed:
+                    self.shown = self.project.call("story-map.new_epic", file=MAP_FILE, name="Retire Old Boards")
 
             with it("should leave the file as the person changed it"):
                 expect(self.project.text(MAP_FILE)).not_to(contain("Retire Old Boards"))
 
-            with it("should read no file for the refusal"):
+            with it("should read no file for it"):
                 expect(self.refreshed.called).to(be_false)
 
-            with context("that the person keeps"):
+            with it("should answer the map with the markdown behind by the edit"):
+                expect([(state["format"], state["behind"]) for state in self.shown["format_states"] if state["format"] == "markdown"]).to(equal([("markdown", 1)]))
+
+            with context("that is synched"):
                 with before.all:
-                    with patch.object(SessionGraph, "current_of", return_value=None), patch.object(GraphReads, "refresh") as self.refreshed:
-                        self.adding = _failure(lambda: (self.project.call("story-map.take_outside_change", file=MAP_FILE), self.project.call("story-map.new_epic", file=MAP_FILE, name="Retire Old Boards")))
-
-                with it("should save the new epic"):
-                    _again(self.adding)
-
-                with it("should run no refresh of the whole graph"):
-                    expect(self.refreshed.called).to(be_false)
+                    self.project.call("story-map.activate_format", file=MAP_FILE, format="markdown")
 
                 with it("should keep the restored sub-epic and its stories in the file"):
                     expect([line for line in self.project.text(MAP_FILE).splitlines() if "Finished Board" in line]).to(have_length(3))
 
                 with it("should write the new epic in the file"):
                     expect(self.project.text(MAP_FILE)).to(contain("Retire Old Boards"))
-
-        # #163, 2026-12-08: keeping a change the map alone could not take read the map with every story file in a worker,
-        # for minutes, while every other edit and the Story UI's reads waited, and then failed.
-        with context("with a story taken out by hand that holds a scenario of its scenarios file, which the person keeps"):
-            with before.all:
-                self.project = StoryMapProject.fresh()
-                self.project.call("story.new_scenario", **self.project.named("Open Story UI Side Panel From Chat Bar"), name="Press opens the editor")
-                self.project.call("story-map.show", file=MAP_FILE)
-                self.before = self.project.text(MAP_FILE)
-                kept = [line for line in self.before.splitlines(keepends=True) if not line.rstrip().endswith("(S) Person --> Open Story UI Side Panel From Chat Bar")]
-                self.project.map.write_text("".join(kept), encoding="utf-8")
-                with patch.object(SessionGraph, "current_of", return_value=None), patch.object(GraphReads, "refresh") as self.refreshed:
-                    self.keeping = _failure(lambda: self.project.call("story-map.take_outside_change", file=MAP_FILE))
-
-            with it("should refuse to keep it, saying the map alone cannot take it"):
-                expect(lambda: _again(self.keeping)).to(raise_error(StoryMapOutsideChangeNotTaken, contain("cannot be taken on the map alone")))
-
-            with it("should read no file for the refusal"):
-                expect(self.refreshed.called).to(be_false)
-
-        with context("with an epic added while the file holds a sub-epic the knowledge graph has not read, which the person overwrites"):
-            with before.all:
-                self.project = _snapshot_project()
-                self.project.call("story-map.show", file=MAP_FILE)
-                restored = "## (E) Archive Finished Boards\n\n### (S) Person --> Archive A Finished Board\n\n### (S) Person --> Restore A Finished Board\n\n"
-                self.project.map.write_text(self.project.written.replace("## (E) Register Guidance And Actions", restored + "## (E) Register Guidance And Actions", 1), encoding="utf-8")
-                with patch.object(SessionGraph, "current_of", return_value=None):
-                    _failure(lambda: self.project.call("story-map.new_epic", file=MAP_FILE, name="Retire Old Boards"))
-                    with patch.object(GraphReads, "refresh") as self.refreshed:
-                        self.adding = _failure(lambda: (self.project.call("story-map.overwrite_outside_change", file=MAP_FILE), self.project.call("story-map.new_epic", file=MAP_FILE, name="Retire Old Boards")))
-
-            with it("should save the new epic"):
-                _again(self.adding)
-
-            with it("should run no refresh of the whole graph"):
-                expect(self.refreshed.called).to(be_false)
-
-            with it("should take the restored sub-epic out of the file"):
-                expect(self.project.text(MAP_FILE)).not_to(contain("Finished Board"))
-
-            with it("should change the file only by the new epic"):
-                removed, added = _changed(self.project.written, self.project.text(MAP_FILE))
-                expect((removed, [line for line in added if line])).to(equal(([], ["# (E) Retire Old Boards"])))
 
         with context("with an increment added"):
             with before.all:

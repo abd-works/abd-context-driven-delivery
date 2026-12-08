@@ -6,11 +6,14 @@ from __future__ import annotations
 import json
 import os
 import threading
+from collections.abc import Iterator
+from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from enum import Enum
 from pathlib import Path
 
 from harness.graph.file_lines import long_path
+from harness.installation.data_class import data_field
 
 # The file in the graph's folder that keeps its change log; it belongs to the session, never to the project's history.
 CHANGE_LOG_FILE_NAME = "change-log.jsonl"
@@ -63,6 +66,39 @@ class NodeChange:
         return replace(self, position=position)
 
 
+class FormatState:
+    """Where one format stands against the change log: whether it is active, how many changes it has not written, and
+    what failed on its last write, which a page shows as one badge for the format."""
+
+    def __init__(self, format: str, active: bool, behind: int, failure: str) -> None:
+        self._format = format
+        self._active = active
+        self._behind = behind
+        self._failure = failure
+
+    @property
+    @data_field
+    def format(self) -> str:
+        return self._format
+
+    @property
+    @data_field
+    def active(self) -> bool:
+        return self._active
+
+    @property
+    @data_field
+    def behind(self) -> int:
+        """How many changes the format has not written."""
+        return self._behind
+
+    @property
+    @data_field
+    def failure(self) -> str:
+        """What failed on the format's last write; empty when it did not fail."""
+        return self._failure
+
+
 class ChangeLog:
     """*ChangeLog* keeps every change made on the graph's persistent nodes in one file of JSON lines in the graph's
     folder: a change is appended, flushed and synced to disk before it is answered, and each format records the last
@@ -73,6 +109,9 @@ class ChangeLog:
     def __init__(self, file: Path | None) -> None:
         self._file = Path(file) if file is not None else None
         self._lock = threading.RLock()
+        # The lock edits take turns by, apart from the lock that keeps the log's lines whole, so the log is read while
+        # an edit is being made.
+        self._turns = threading.RLock()
         self._changes: list[NodeChange] | None = None
         self._positions: dict[str, int] = {}
         # The formats whose last write failed, with what failed and on which file, until a write of that format passes a
@@ -80,6 +119,9 @@ class ChangeLog:
         self._failed: dict[str, tuple[str, Path | None]] = {}
         # The last position given, which a trim keeps, so a position is never given twice.
         self._last = 0
+        # Whether this thread is making a change now, so an edit an edit calls, such as a story's rename calling the
+        # rename every node shares, is part of that change and not a change of its own.
+        self._making = threading.local()
 
     @property
     def file(self) -> Path | None:
@@ -88,7 +130,22 @@ class ChangeLog:
     @property
     def taking_turns(self) -> threading.RLock:
         """The lock an edit holds from appending its change to writing it in every format, so edits take turns."""
-        return self._lock
+        return self._turns
+
+    @property
+    def is_making(self) -> bool:
+        """Whether this thread is making a change of the log now."""
+        return getattr(self._making, "change", False)
+
+    @contextmanager
+    def making(self) -> Iterator[None]:
+        """Mark this thread as making a change while the block runs."""
+        before = self.is_making
+        self._making.change = True
+        try:
+            yield
+        finally:
+            self._making.change = before
 
     @property
     def last_position(self) -> int:
@@ -138,6 +195,10 @@ class ChangeLog:
     def behind(self, format: str) -> int:
         """How many changes format has not written."""
         return len(self.after(self.position_of(format)))
+
+    def state_of(self, format: str, active: bool) -> FormatState:
+        """Where format stands against the log, active or not."""
+        return FormatState(format, active, self.behind(format), self.failure_of(format))
 
     def failed(self, format: str, failure: str, file: Path) -> None:
         """Remember that format's last write failed on file, with what failed, until it passes a change."""

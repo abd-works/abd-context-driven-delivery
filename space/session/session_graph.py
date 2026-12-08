@@ -3,6 +3,7 @@ DocumentGraph, the one reader of a single document into a graph of its own."""
 
 from __future__ import annotations
 
+import json
 import os
 import shutil
 import tempfile
@@ -13,7 +14,9 @@ from typing import TYPE_CHECKING, Callable
 
 from harness.agent_tools.thread_waits import THREAD_WAITS
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
+from harness.chat.chat import Chat, ChatNotConnectedError
 from harness.graph.graph import Graph
+from harness.graph.write_failures import FailedWrite, HandEdit, WriteFailuresLogged, WriteFailuresTold
 from harness.graph.lines_reached import LinesReached, ReachedOn
 from harness.graph.node_filter import FilterRequest
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedPractice
@@ -103,7 +106,7 @@ class DocumentGraph:
                 self._folder = None
 
 
-class SessionGraph:
+class SessionGraph(WriteFailuresTold):
     """*SessionGraph* is a session's knowledge graph: one whole graph of every practice the session has, switched on or
     off, opened on its root, made once and kept until the root or work folder moves (``forget``), and saved in the
     session's work folder (``saved_file``), whose one owner it is. Before it is read it is made current (``current``):
@@ -167,11 +170,34 @@ class SessionGraph:
         graph = Graph(output.guidance for output in self._practices.every.values())
         graph.practices.switched_on_by = self._practices
         graph.kept_in = session.work_folder
+        graph.failures_told = self
         graph.use_patterns_of(session.context_config.root)
         graph.reads.open_saved(session.work_root)
         if session.overlays:
             graph.overlays = session.overlays
         return graph
+
+    def failed(self, failure: FailedWrite) -> None:
+        """Tell the chat that a format could not write a change, so it fixes the file or the code and calls graph.synch,
+        which writes every change the format missed."""
+        self._told(failure.said, f"Fix the cause, then call graph.synch to write every change {failure.format} missed.")
+
+    def hand_edit(self, edit: HandEdit) -> None:
+        """Tell the chat that a file was edited by hand and was not written over, with the difference, so it applies the
+        hand edit through the node tools or calls graph.synch, which takes the file as it is and writes the change on it."""
+        self._told(edit.said, f"Call graph.synch to keep the hand edit and write the change on top of it, or make the hand edit through the node tools. The hand edit:\n{edit.difference}")
+
+    def _told(self, failure: str, context: str) -> None:
+        """failure sent to the chat the call came from, else the session's chat, as a page's failure is shown on its chat
+        bar; the server's log keeps it when no chat is live."""
+        call = CALLS_BEING_ANSWERED.current
+        chat = (call.chat_id if call is not None else "") or self._session.checkout.assigned_chat
+        try:
+            if not chat:
+                raise ChatNotConnectedError(chat)
+            Chat.load(chat).send("failure", json.dumps({"failure": failure, "context": context}))
+        except ChatNotConnectedError:
+            WriteFailuresLogged().failed_said(failure, context)
 
     def current(self, call: ToolCall | None = None) -> GraphRebuilt | None:
         """Make the session's graph hold its working copy as it is now before it is read (``Graph.load_json``): held from

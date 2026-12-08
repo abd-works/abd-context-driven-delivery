@@ -1,5 +1,5 @@
 """The text of each file the graph's nodes are written in, kept once: read the first time it is asked for, read again
-alone when another hand changed it, and refused a write that would undo that change."""
+once the graph has read it again, and refused, as a hand edit, while it has not."""
 
 import os
 import shutil
@@ -51,18 +51,40 @@ with description("the text a graph keeps of a file its nodes are written in"):
 
     with context("that another hand changes after it was kept"):
         with before.each:
+            read_again = [True]
+            self.texts = FileTexts(lambda path: read_again[0])
+            self.texts.of(self.file)
+            read_again[0] = False
+            _touch_later(self.file, "# Map\n\n## Changed\n")
+
+        with it("should refuse to answer the old text as the file's"):
+            expect(lambda: self.texts.of(self.file)).to(raise_error(FileChangedOutside))
+
+        with it("should refuse a write of lines edited from the old text, naming the file"):
+            expect(lambda: self.texts.write(self.file, ["# Map\n"])).to(raise_error(FileChangedOutside, f"{self.file.resolve()} changed by hand since it was read; the hand edit is kept and the file was not written"))
+
+        with it("should carry the text kept and the text now"):
+            refused = _refused(lambda: self.texts.write(self.file, ["# Map\n"]))
+            expect((refused.kept, refused.now)).to(equal((["# Map\r\n", "\r\n", "## One\r\n"], ["# Map\n", "\n", "## Changed\n"])))
+
+        with it("should leave the other hand's change in the file"):
+            _refused(lambda: self.texts.write(self.file, ["# Map\n"]))
+            expect(self.file.read_text(encoding="utf-8")).to(equal("# Map\n\n## Changed\n"))
+
+    with context("that another hand changes and the graph then reads again"):
+        with before.each:
+            self.texts = FileTexts(lambda path: True)
             self.texts.of(self.file)
             _touch_later(self.file, "# Map\n\n## Changed\n")
 
-        with it("should read the file again when asked for"):
+        with it("should answer the file as the graph read it again"):
             expect(self.texts.of(self.file)).to(equal(["# Map\n", "\n", "## Changed\n"]))
 
-        with it("should refuse a write of lines edited from the old text, naming the file"):
-            expect(lambda: self.texts.write(self.file, ["# Map\n"])).to(raise_error(FileChangedOutside, f"{self.file.resolve()} changed since it was read; read it again before writing it"))
 
-        with it("should leave the other hand's change in the file"):
-            try:
-                self.texts.write(self.file, ["# Map\n"])
-            except FileChangedOutside:
-                pass
-            expect(self.file.read_text(encoding="utf-8")).to(equal("# Map\n\n## Changed\n"))
+def _refused(write) -> FileChangedOutside:
+    """The hand edit write was refused for."""
+    try:
+        write()
+    except FileChangedOutside as refused:
+        return refused
+    raise AssertionError("the write was not refused")

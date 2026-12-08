@@ -91,6 +91,9 @@ class OpenedStoryMap:
         self._stories = session.graph.practices.of(StoryMap.practice_class)
         # The map last shown, which the tools edit and a save writes; none until it is shown.
         self._story_map: StoryMap | None = None
+        # The last change of the session graph's change log when the map was last shown: an edit on it made after
+        # another edit is made on the map shown again.
+        self.shown_at = 0
         # The thin slice's text as the map was last shown, so a save merges its own change to the increments into the
         # thin slice as it is then, keeping one another call saved in between.
         self._shown_slice: str | None = None
@@ -896,6 +899,7 @@ class OpenedStoryMap:
             shown = GraphStoryMap(self._stories.reading.story_tree, [self._path], self._session.checkout.root).story_map()
             shown.opened = self
             self._story_map = shown
+            self.shown_at = self.graph.changes.last_position
             self._read_from = self._path
             self._shown_slice = self._slice_now()
             self._headed_shown = _headed_parts(shown)
@@ -1091,6 +1095,17 @@ class UnopenedStoryMap:
 
     def __init__(self, story_map: StoryMap) -> None:
         self._story_map = story_map
+        self._graph: Graph | None = None
+
+    @property
+    def graph(self) -> Graph:
+        """A graph of no practice, made once, whose change log in memory keeps an edit until its save refuses it."""
+        # The graph's module imports the practices' readings, which import this one.
+        from harness.graph.graph import Graph
+
+        if self._graph is None:
+            self._graph = Graph([])
+        return self._graph
 
     @property
     def in_scope(self) -> set[str]:
