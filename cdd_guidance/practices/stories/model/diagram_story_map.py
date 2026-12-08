@@ -427,8 +427,7 @@ class ThinSliceLayout:
         starts = [left + sum(widths[:index]) for index in range(len(held))]
         self.columns = [ThinSliceColumn(epic, sub, node, x, width) for (epic, sub, node), x, width in zip(held, starts, widths)]
 
-    @staticmethod
-    def _columns_of(sub: Epic) -> List[Epic]:
+    def _columns_of(self, sub: Epic) -> List[Epic]:
         """The epics under sub, itself first, that take a column: each holding stories of its own, and each holding no
         epic, so a sub-epic with nothing in it still has room for its header."""
         return [node for node in [sub, *sub.descendants.epics()] if node.stories or not node.epics]

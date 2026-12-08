@@ -348,8 +348,7 @@ class ProjectStoryCanvas:
                         positions[f"{canvas.story_graph.path_of(scenario)}/{place}"] = kept
         return positions
 
-    @staticmethod
-    def _filled(kept: List[Optional[dict]], own: dict) -> Optional[List[dict]]:
+    def _filled(self, kept: List[Optional[dict]], own: dict) -> Optional[List[dict]]:
         """kept, each group without a state of its own at the state of the group before it, the first at own; none when
         no group keeps a state."""
         if all(state is None for state in kept):
@@ -359,8 +358,7 @@ class ProjectStoryCanvas:
             filled.append(state if state is not None else (filled[-1] if filled else own))
         return filled
 
-    @staticmethod
-    def _state_of_group(places: ShownPlaces, canvas: ClaudeDesignStoryMap, group: list, screen: Node,
+    def _state_of_group(self, places: ShownPlaces, canvas: ClaudeDesignStoryMap, group: list, screen: Node,
                         example: Optional[Node] = None) -> Optional[dict]:
         for node in reversed(canvas.story_graph.nodes_of(group)):
             state = places.state_at(node, screen, example)
@@ -458,8 +456,7 @@ class ProjectStoryCanvas:
             raise UxMapUnreadable(f"{file} is not a UX map's JSON ({unreadable}); mend it, then render again.") from unreadable
         return held if held is not None else UxGraphSlice(self.graph).ux_map_of(self._ux_file_in_graph)
 
-    @staticmethod
-    def _why_no_screen(ux_map: UxMap) -> str:
+    def _why_no_screen(self, ux_map: UxMap) -> str:
         """What the UX map lacks to draw a screen: screens, something to draw them with, or a state to place them at."""
         if not ux_map.screens:
             return "it holds no screen. Generate the UX map's screens, each linked to the stories it shows."
