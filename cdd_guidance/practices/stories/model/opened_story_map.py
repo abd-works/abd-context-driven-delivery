@@ -6,7 +6,7 @@ from __future__ import annotations
 import re
 import threading
 from dataclasses import dataclass
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Callable
 
 from harness.annotations.name import Name
@@ -369,12 +369,13 @@ class OpenedStoryMap:
         return self.shown()
 
     def _nodes_written_on_own_lines(self, part: StoryNode) -> list[Node]:
-        """The knowledge graph's nodes at part's path, when every one is written only in its own file, a markdown file;
-        none otherwise."""
+        """The knowledge graph's nodes at part's path, when every one is written only in its own file, a markdown file,
+        and the drawings of that file beside it, which an edit on its own lines draws again (``_draw_beside``); none
+        otherwise."""
         if self.refusal or not part.read_path or self.own_format != Format("markdown"):
             return []
         nodes = self._graph_nodes(part)
-        if any(node.source is None or not node.source.file.endswith(".md") or any(place.file != node.source.file for place in node.other_places) for node in nodes):
+        if any(node.source is None or not node.source.file.endswith(".md") or any(place.file != node.source.file and not _drawn_beside(place.file, node.source.file) for place in node.other_places) for node in nodes):
             return []
         return nodes
 
@@ -1117,6 +1118,12 @@ def _files_of(node: Node, reading: StoriesReading) -> list[str]:
     place, such as the drawing beside a story map, and each scenarios file that writes it under a heading of its own."""
     own = [node.source.file] if node.source is not None and node.source.file else []
     return [*own, *(place.file for place in [*node.other_places, *reading.headings_of(node)] if place.file)]
+
+
+def _drawn_beside(drawing: str, file: str) -> bool:
+    """Whether drawing, a file the graph names, is a drawing of file beside it: the same name in the same folder, in
+    another format, such as story-map.drawio beside story-map.md."""
+    return PurePosixPath(drawing.replace("\\", "/")).with_suffix("") == PurePosixPath(file.replace("\\", "/")).with_suffix("")
 
 
 def _first_of_chain(step: StoryNode, step_class: type) -> StoryNode:

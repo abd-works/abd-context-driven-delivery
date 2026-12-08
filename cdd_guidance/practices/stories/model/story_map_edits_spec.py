@@ -502,6 +502,22 @@ with description("a story map edited through its tools") as self:
         with it("should answer the story map as its file now holds it"):
             expect(self.project.story_names(self.renamed)).to(contain("Open Board Side Panel From Chat Bar"))
 
+    # Issue #160: a story's description edited on a map drawn in draw.io beside it was saved as any other edit, reading
+    # every story file again, which held a chat's call for most of a minute on this repository's map.
+    with context("whose story's description is edited, with drawio chosen and drawn beside it"):
+        with before.all:
+            self.project = StoryMapProject.fresh()
+            self.project.choose("drawio", True)
+            self.project.call("story.rename", **self.project.named("Trace Story Through Artifacts"), name="Trace Story Across Artifacts")
+            with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                self.described = self.project.call("story.edit_description", **self.project.named("Open Kanban Side Panel From Chat Bar"), description="The board opens beside the chat.")
+
+        with it("should take it onto the knowledge graph without reading the files again"):
+            expect(self.read_again.call_count).to(equal(0))
+
+        with it("should write the description under the story's heading in story-map.md"):
+            expect(self.project.text(MAP_FILE)).to(contain("Open Kanban Side Panel From Chat Bar\n\nThe board opens beside the chat.\n"))
+
     # A format turned off in the Story UI is left out of the next save.
     with context("whose drawio is turned off"):
         with before.all:
