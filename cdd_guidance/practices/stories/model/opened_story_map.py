@@ -933,6 +933,14 @@ class OpenedStoryMap:
             self._session.session_graph.current_of(self._stories.key)
             return self._shown_as_held()
 
+    def looked_at(self) -> StoryMap:
+        """The map as the graph holds its file once made current, reading no file again on its own: what the Story UI
+        shows when it asks every two seconds. Reading the map's file again there read every story file and the code its
+        tests reach, 25 s each time, with the server answering nobody; an edit reads it again (``shown``)."""
+        with self._edits:
+            self._session.session_graph.current_of(self._stories.key)
+            return self._shown_as_held(reads_unread=False)
+
     def _shown_as_held(self, reads_unread: bool = True) -> StoryMap:
         """The map as the session's knowledge graph holds its file now, without making the graph current first: what an
         edit just made on the graph reads back as. Making it current there read again every story file changed since,

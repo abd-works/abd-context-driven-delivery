@@ -1727,7 +1727,8 @@ class StoryMap(StoryNode, FormatAdapter):
             if not there:
                 raise StoryNodeNotFound(f"{session.name}: no story map where the session writes its story map", cls)
             file = session.checkout.root / there[0]
-            return cls.load(file, call=call).show(), file
+            session.session_files.file_manager.read(os.path.relpath(file, session.session_files.file_manager.workpath))
+            return OpenedStoryMap(file, session).looked_at().show(), file
 
         # The Story UI asks every two seconds; a map nothing changed since is answered as it was last shown.
         return SHOWN_MAPS.shown_for(session, made)

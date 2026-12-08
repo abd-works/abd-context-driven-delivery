@@ -398,11 +398,11 @@ class GraphReads:
             if self._holds_whole_read():
                 self._graph.save_json()
 
-    def refresh(self, paths: list[str], apart: bool, checks: bool = True, reads_back: bool = False) -> GraphLoaded:
+    def refresh(self, paths: list[str], apart: bool, checks: bool = True) -> GraphLoaded:
         """Read again exactly the files at paths into the graph held in memory, running the rules on them unless checks
-        is off, as for a view that shows no violations; in this process when reads_back says the call just wrote them."""
+        is off, as for a view that shows no violations."""
         with self.changing:
-            return self._refresh(paths, BuildTask(BuildStep.REFRESH, apart=apart, checks=checks, reads_back=reads_back))
+            return self._refresh(paths, BuildTask(BuildStep.REFRESH, apart=apart, checks=checks))
 
     def holds_none_of(self, files: list[str | Path]) -> bool:
         """Whether a refresh of files, each absolute or from the graph's folder as a refresh names them, would give the graph nothing, so a caller that only reads what the
