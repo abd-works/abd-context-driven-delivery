@@ -149,12 +149,6 @@ Observed (2026-11-19, `scripts/install.py --self`, `Installer.install`): the ins
 
 Observed (2026-11-19, `scripts/install.py` `_install_from_latest`, `_match_release_version`): installing from the latest release puts a locally edited, uncommitted version line back to the release's and keeps a committed version that is past the release.
 
-### (S:system) Installer --> [Publish Mods For Every Chat](../story_tests/register-and-install-toolsets/install-markdown-files/install_markdown_files_story.test.md#story-publish-mods-for-every-chat)
-
-Observed (2026-11-19, `harness/mcp/claude_marketplace.py` `ClaudeMarketplace.publish_mods`): one install at a time publishes the mods into the cdd home's marketplace, its `claude-plugins` folder, holding an `InstallLock`, so an install from the main checkout and one from a ticket's worktree at the same moment both finish.
-
-Built (2026-11-24, commits b123d6925, fa6062c9b; `installer_heavy_spec.py` "installing a cdd plugin", `cdd_home_lanes_heavy_spec.py` "should have Claude Code load the mods of the code the dev lane serves"), not seen: Claude Code loads every cdd plugin from the cdd home's fixed folder, `~/.cdd/chat-plugins/{name}`, which `CLAUDE_CODE_PLUGIN_DIRS` names once; each install and repin points that folder at the folder the approved lane publishes the mod into (a junction on Windows), so the settings never change after the first time and a repin and a reload of the plugins reach every chat. Every cached copy Claude Code holds of a cdd plugin is uninstalled, as a cached copy keeps the version it was installed at (a chat kept a queue bar with no Flush after the mod gained one). An install that serves a feature on the dev lane loads that lane's mods. Scenarios: Load Each Cdd Plugin From The Cdd Home's Fixed Folder, Follow The Approved Lane On A Repin Without Changing The Settings, Take Away A Cached Copy Of A Cdd Plugin, Load The Mods Of The Code The Dev Lane Serves.
-
 ### (S:technical) Installer --> Refactor Install To Use New Format
 
 ## (E) Install MCP And Hook Manifests
@@ -185,7 +179,94 @@ Intended (requested 2026-11-16; `harness/mcp/.context/cdr/0003-two-lanes-main-st
 
 ### (S:system) CDD Server --> [Keep A Lane's Server Running After Its Chat Ends](../story_tests/register-and-install-toolsets/serve-cdd-code-in-lanes/keep-a-lane-s-server-running-after-its-chat-ends/keep_a_lanes_server_running_after_its_chat_ends_story.test.py)
 
-# (E) Move Work Forward On Session Board
+# (E) Start Session
+# (E) Work In Session
+
+## (E) Select Repo
+
+### (S) Person --> Choose Repos Folder
+
+Observed (`Repos.set_folder`, `space/repo/repos.py`; `/repos-folder`, `repos.set_folder`): the person names the folder repositories are kept in, such as C:\dev; it is kept in `~/.cdd/config.json` as `repos_folder`, and a path that is not a folder is refused (*NotAReposFolderError*). With none chosen, the folder the main clone sits in is used.
+
+### (S) Person --> List Repositories In Repos Folder
+
+Observed (`Repos.siblings`, `space/repo/repos.py`; `/repos`, `repos.siblings`): lists the repositories in the repos folder, each with its branch, whether it is published, and whether CDD is installed in it; linked worktrees, such as a ticket's, are left out.
+
+### (S) Person --> Open Repository In Its Own Chat
+
+Observed (`Repos.open`, `space/repo/repos.py`; `/open-repo`, `repos.open`): opens the repository called name in a chat of its own, on main. A repository not there yet is created (git init on main with a first commit); with publish it is created on GitHub with the gh CLI, private unless the person chooses public or internal; with install CDD is installed into its `.claude` and its `.gitignore` takes what CDD writes; a new Claude chat opens on the folder, whose first prompt opens the main session. An empty name or an unknown visibility is refused.
+
+### (S) Person --> Make Project Folder A Repository
+
+Observed (`Repo.make_repository`, `space/repo/repo.py`; `repo.make_repository`): makes the project, a plain folder, a git repository on main with a first commit of its files, so its tickets get branches, worktrees and chats; its `.gitignore` first takes what CDD writes (`CDD_WRITTEN_PATTERNS`). A repository already there is left as it is. The chat bar offers it in a session whose project is no repository.
+
+## (E) Work In Session
+
+### (S) Person --> Create Work Session
+
+Observed (`Sessions.switch` with `create`, `space/session/sessions.py`; `sessions.switch`): makes the session's folder in the main clone's `.sessions/{name}/`, its name a slug, and writes `--- 1` as the first log line; a workpath given is the folder it works in, else its worktree, else the checkout. Only when the person asked for a new session.
+
+### (S) Person --> Open Session In Chat
+
+Observed (`Sessions.switch`, `OpenSessions.switch`; `/switch-session`, `sessions.switch`): opens the session called name for the calling chat and answers how to keep its log. The name defaults to the chat's open session, then its branch; a name no session has is refused, naming the sessions there are. A switch writes nothing in the checkout and touches no branch or worktree.
+
+### (S) Person --> Show Open Session
+
+Observed (`Sessions.current`, `Session.show`; `/current-session`, `sessions.current`, `session.show`): answers the calling chat's open session, main when none is named, with its title, workpath, and each practice with whether it is on, changing nothing. The open session is read from `.sessions/session.json` on every ask.
+
+### (S) Agent --> Choose Session Workpath
+
+Observed (`Session.choose_workpath`, `space/session/session.py`; `session.choose_workpath`): makes a folder in the repository the session's workpath, the folder its practices write under and its graph loads from; an empty path is the whole repository. Each practice root a person chose is kept against the new workpath, so it still names the same folder.
+
+### (S) Agent --> Set Up Session Practice Roots
+
+Observed (`Session.set_up_roots`, `Ticket.set_up_roots`; `/set-up-roots` skill): proposes roots for the pieces the session works on, in every practice, from what the ticket names and its branch changed, and sets them once the person confirms.
+
+### (S) Agent --> Append Session Log
+
+Observed (`Session.append_log`, `mark_loop`, `read_loop`; `/append-log`, `/mark-loop`, `/read-loop`): appends a note, and the paths it touched, to the session's log under the current loop; marking a loop starts the next numbered loop, and reading one answers what it holds.
+
+### (S) Person --> Close Work Session
+
+Observed (`Session.close`, `OpenSessions.close`; `/close-session`, `session.close`): closes the work session; when it is the calling chat's open session, main becomes the open one. Closing main is refused (*MainStaysOpenError*).
+
+## (E) Isolate Session in Branch
+
+### (S) Agent --> Commit Checkout With Message
+
+Observed (`Repo.push_commit`, `space/repo/repo.py`; `repo.push_commit`, `/push`): commits the working tree of the checkout the calling chat works in, such as a ticket's worktree, with the message given, and pushes its branch. `/push` has the agent read the status and diff and draft the message first.
+
+### (S) Person --> Push Session Branch
+
+Observed (`Repo.push_work`, `space/repo/repo.py`; `repo.push_work`): commits the checkout's work on its branch and pushes the branch, nothing merged, and answers the commit the branch is on. The chat bar's ⤴ (Push Work) calls it.
+
+### (S) Agent --> Merge Session Branch Into Main
+
+Observed (`Repo.merge_to_main`, `space/repo/repo.py`; `repo.merge_to_main`): commits the checkout's work on its branch, then merges that branch into main in the main clone, which goes back to the branch it had; nothing is pushed. Answers the commit main is on.
+
+### (S) Person --> Publish Session Branch To Origin Main
+
+Observed (`Repo.push_to_main`, `space/repo/repo.py`; `repo.push_to_main`): commits the checkout's work on its branch and pushes the branch, merges it into main in the main clone, and pushes main, so origin's main holds the work; the main clone goes back to the branch it had. The chat bar's ⇪ (Push Session To Main) calls it.
+
+## (E) Isolate Session Using Work Trees
+
+### (S) Person --> Open Ticket In Its Own Worktree
+
+Observed (`Ticket.activate`, `space/kanban/ticket.py`; `ticket.activate`): opens the ticket in its own worktree, where its own chat works on it: the worktree it has, else a new one on its own branch, made when missing, after the session folders not yet committed are committed on main and pushed. A closed ticket reopens first. The board's Activate Ticket calls it.
+
+### (S) Agent --> Open Ticket Session From Its Worktree
+
+Observed (`OpenSessions.switch`, `CheckoutWorktrees.of_branch`): a chat in a ticket's own worktree always opens that ticket's session, whatever name it asks for, and the answer says so when it asked for another; when a session has its own worktree and the chat works elsewhere, the answer opens by saying to start a chat in that worktree.
+
+### (S) Person --> Choose Close Steps For Ticket Worktree
+
+Observed (`Ticket.close_choices`, `space/kanban/ticket.py`; `ticket.close_choices`, `ticket.close`): closing a ticket offers what it can do with its work, none chosen at first: a handoff always; a commit and push of the branch its work is on; and for its own branch a merge into main, a delete of the branch, and a delete of its worktree. It names the files in the worktree nobody committed and warns that deleting without a commit loses them.
+
+### (S) Person --> Clear Merged Worktrees
+
+Observed (`Repo.clear_worktrees`, *WorktreeClearing* in `space/repo/worktree_clearing.py`; `/clear-worktrees`): removes each worktree whose branch is merged into main, its branch kept, deletes leftover worktree folders and git's record of worktrees whose folder is gone; keeps the main clone, the calling chat's worktree, and every worktree with commits not on main or work not committed, and answers what was removed and kept, each with why. The board's Clear Done Worktrees calls it.
+
+# (E) Move Work Forward On Board
 
 The CDD Kanban shows every ticket in the repository. Story files are under `move-work-forward-on-session-board/` beside this map, one per sub-epic; the specs that run them stay in `space/kanban/`.
 
@@ -692,6 +773,14 @@ Built (2026-11-18), not seen (the person: "When the plugin starts in a chat, run
 
 Observed: when the Graph app's start script fails, the chat has no browser pane, or the app's page does not load in the pane, nothing opens elsewhere and the Person is told why, naming the failing script and its log or in the pane's own words (`health/open-app-client.ts`). Split from Open App From Health Panel on 2026-11-24.
 
+#### (S) Chat Bar --> Show Failure Icon In Status Row
+
+Requested (2026-12-08, "errors display a red, yellow, or green icon (use an app icon) whenever an error comes to the dashboard; hover shows what is being displayed"): a failure the chat bar shows (`FailureClient`, `error-display/failure-client.ts`) appears as one icon in the status row beside the app icons, red while it is raised, yellow while the chat reports it fixing, green once the chat reports it fixed, reload or reinstall. Hovering the icon shows the failure's words, as hovering an app icon shows its state. Today the failure shows as a full red line above the bar (`FailureView`).
+
+#### (S) Person --> Open Failure From Its Icon
+
+Requested (2026-12-08, "clicking shows the message"): pressing the failure icon opens the failure's whole message above the bar, with its context, the stage of its fix and its root cause, Fix and ✕, as the failure line shows them today; pressing it again closes the message.
+
 ### (E) Keep CDD Version Current In Chat Bar
 
 The version badge, the next version a person sets, and the update the badge runs. Grouped on 2026-11-24 from Check CDD Server Health In Chat Bar; these stories have no scenarios yet.
@@ -746,15 +835,6 @@ From the chat bar's own map (harness/chat-ui/.context/story-map.md, folded in 20
 ### (S) Person --> Choose Fidelity Action
 
 From the chat bar's own map, folded in 2026-11-16. Mirrors Choose Action And Formats, without formats: the ▾ picker offers generate, validate, review, iterate, sketch, render and document (CDR "Action button and ▾ picker"); selecting another fidelity drops the picked action. Its story test was removed with the chat bar's stubbed tests (8c56ab052).
-
-### (S) Person --> Move Session To Previous Stage
-
-Requested (2026-11-06, as the CDD Kanban does): the chat bar moves the session back a stage through `ticket.move_previous`.
-
-**Partly built** (checked 2026-12-06):
-
-- Built: the server moves a ticket back (`Ticket.move_previous`, specs in `kanban_tools_spec.py`).
-- Missing: a back control on the chat bar, which calls only `ticket.move_next`.
 
 ### (S) Person --> Mark Session Done In Stage
 
@@ -1159,17 +1239,23 @@ The panel gathers the operations every UI shared, each written once: choosing th
 
 ## (E) Work In A Session
 
+### (S) Person --> Create Session
+
+Requested (2026-12-07, "create also like the chat ui does").
+
+Replaces Create New Session; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Select Session Branch And Worktree
+
+Requested (2026-12-07, "displays session, branch, work tree"): the panel names the open session, its branch and its worktree, as the Files app's head does today (`abd-cdd-graph-fixes · graph-fixes · C:\dev\abd-cdd-graph-fixes`).
+
+Replaces [Display Session Card](../story_tests/move-work-forward-from-chat-bar/see-work-in-chat-bar/see_work_in_chat_bar_story.test.md#story-display-session-card); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
 ### (S) Person --> Switch Session
 
 Requested (2026-12-07, "change, select ... like the chat ui does").
 
 Replaces [Switch Session](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-and-hand-off-session/choose_and_hand_off_session_story.test.md#story-switch-session), [Open Session](../story_tests/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md#story-open-session); their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-### (S) Person --> Display Session Branch And Worktree
-
-Requested (2026-12-07, "displays session, branch, work tree"): the panel names the open session, its branch and its worktree, as the Files app's head does today (`abd-cdd-graph-fixes · graph-fixes · C:\dev\abd-cdd-graph-fixes`).
-
-Replaces [Display Session Card](../story_tests/move-work-forward-from-chat-bar/see-work-in-chat-bar/see_work_in_chat_bar_story.test.md#story-display-session-card); their scenarios move here, with the panel's details as scenarios (2026-12-07).
 
 ### (S) Person --> Hand Off Session
 
@@ -1183,35 +1269,25 @@ Replaces [Restrict Actions To Active Session](../story_tests/interact-with-gener
 
 ### (S) Person --> List Session Files
 
-### (S) Person --> Create Session
+### (S) --> Warn If Formats Out Of Sync
 
-Requested (2026-12-07, "create also like the chat ui does").
+## (E) Choose And Hand Off Session
 
-Replaces Create New Session; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+## (E) Sync Session Branch With Git
 
-### (S) Person --> Add Ticket
-
-Requested (2026-12-07, the chat bar's + Ticket).
-
-Replaces Add Backlog Item From Chat Bar; their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-### (E) Choose And Hand Off Session
-
-### (E) Sync Session Branch With Git
-
-#### (S) Person --> Commit Work
+### (S) Person --> Commit Work
 
 Requested (2026-11-10, "add feature to backlog widget in chat ui --> have add feature to backlog button and buttons for common repo actions eg push, pull, commit"): a Commit button commits the active session's changes (`WorkingTree.commit`, `repo.working_tree`, in `space/repo/repo.py`).
 
-#### (S) Person --> [Push Work](../space/repo/session_to_main_spec.py)
+### (S) Person --> [Push Work](../space/repo/session_to_main_spec.py)
 
 Observed (2026-11-14): the ⤴ icon, first of the session buttons, calls `repo.push_work` (`Repo.push_work`) for the folder the chat works in: the checkout commits its work on its branch and pushes the branch; nothing is merged. Was Requested (2026-11-10): a Push button pushes the active session's branch.
 
-#### (S) Person --> [Push Session To Main](../space/repo/session_to_main_heavy_spec.py)
+### (S) Person --> [Push Session To Main](../space/repo/session_to_main_heavy_spec.py)
 
 Observed (2026-11-14): the ⇪ icon after ⤴, "push & merge to origin/main", asks "Push <session> and merge it to origin/main?", and yes calls `repo.push_to_main` (`Repo.push_to_main`) for the folder the chat works in, whichever repository holds it: the checkout commits its work on its branch and pushes the branch, the main clone merges that branch into the repository's default branch (`Branch.merge_into_default`; `Repo.default_branch` is the branch origin's HEAD names, else main or master), pushes it, and goes back to the branch it had. On main itself it commits and pushes main. The version is not raised; `/version` does that when the person chooses. `repo.merge_to_main` does the same without pushing, for an agent; the chat bar has no button for it (2026-11-14: "we only need the other button").
 
-#### (S) Person --> Pull Latest
+### (S) Person --> Pull Latest
 
 Requested (2026-11-10, "add feature to backlog widget in chat ui --> have add feature to backlog button and buttons for common repo actions eg push, pull, commit"): a Pull button pulls the latest commits into the active session's checkout (`Repo.pull` in `space/repo/repo.py`).
 
@@ -1240,6 +1316,8 @@ Requested (2026-12-07, "toggle practices ... but patterns need to be included"):
 Replaces [Choose Session Practices](../story_tests/move-work-forward-from-chat-bar/choose-session-practices-and-overlays-in-chat-bar/choose_session_practices_and_overlays_in_chat_bar_story.test.md#story-choose-session-practices), [List Available Patterns](../story_tests/move-work-forward-from-chat-bar/choose-session-practices-and-overlays-in-chat-bar/choose_session_practices_and_overlays_in_chat_bar_story.test.md#story-list-available-patterns), [Choose Ticket Practices](../story_tests/move-work-forward-on-session-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-choose-ticket-practices), [Select Pattern Overlays For Session](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/deliver_work_with_overlays_story.test.md#story-select-pattern-overlays-for-session), [Apply Pattern Overlays In Files App](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-practice-and-pattern/toggle-practices-and-patterns/toggle_practices_and_patterns_story.test.md#story-toggle-practices-and-patterns), Select Guidance On The Session; their scenarios move here, with the panel's details as scenarios (2026-12-07).
 
 ### (S) Person --> Show Only Chosen Practices And Patterns In Every Open UI
+
+### (S) --> Warn When Formats  Are Out Of Sync
 
 ## (E) Filter All UIs By Format
 
@@ -1572,8 +1650,6 @@ Observed: hovering a violating rule shows its violation messages (`GraphView.tsx
 ### (S:technical) Graph App --> Refactor KG App To Use Practice Model Shaped UI Components
 
 Replaces Render Node With Its Kind Component (2026-12-06).
-
-### (S:technical) Board App --> Deploy Knowledge Graph App With Board State
 
 ### (S:technical) Board App --> Refactor Kanban Board To Web Domain Access
 
@@ -2570,15 +2646,6 @@ Observed: the story map draws each epic bar once, spanning all of its sub-epics 
 
 Observed: `LOOK` in `look.py` gives epics, sub-epics, actors and stories their dark cards and orange accent, and `box` in `canvas.py` draws them; the map has no white background (`claude_design_story_map_spec.py`).
 
-### (S) Person --> Zoom The Story Map
-
-Inferred: a zoomable `artboard` in `canvas.py` lets the person zoom the map with a trackpad pinch or ctrl + wheel and its − / % / + buttons, without shrinking the frame.
-
-**Partly built** (checked 2026-12-06):
-
-- Built: the design canvas artboard zooms, with its − / % / + buttons (`canvas.py`).
-- Missing: a spec for zooming the story map artboard.
-
 ## (E) Start A Canvas Version
 
 ### (S) Agent --> Start The First Version
@@ -2894,15 +2961,6 @@ Built (2026-11-17), not seen: each card shows how many of its steps are done (3/
 
 Built (2026-11-17), not seen (the person: "i want to add steps sometimes ... 2/5 click opens + - up down just like queue"): with the pointer on a card, + adds the prompt box's draft as the card's last step, not started, empties the box and opens the steps (`addStep`); with the pointer on an open step, ↑ and ↓ move it one place (`moveStep`) and ✕ takes it off (`removeStep`). Each change gives the prompt its whole list through `prompt-queue.set_steps`; for the prompt being worked the agent's task list then carries on from the changed steps. Built (2026-11-17, commit 3d19477a7): ✎ on a step with the prompt box empty puts the step's text in the box to change; with a draft in the box, the draft becomes the step's text and the box empties (`editStep`).
 
-### (S) Person --> [Send Prompt Step Now](../story_tests/queue-prompts-for-later/nest-prompt-steps-in-queue/nest_prompt_steps_in_queue_story.test.md#story-send-prompt-step-now)
-
-Built (2026-11-17), not seen (commit 3d19477a7, the person: a step has all of a card's buttons): ↵ on a step sends that step of its prompt to the chat at once, as "Take step 2 of prompt [a] on the queue now: …", and its prompt becomes the one being worked (`sendStepNow`).
-
-**Partly built** (checked 2026-12-06):
-
-- Built: a whole prompt is sent now (`send_to_chat`), and steps are moved on (`step_on`).
-- Missing: sending a single step now.
-
 ### (S) Person --> [Move Step Pointer](../story_tests/queue-prompts-for-later/nest-prompt-steps-in-queue/nest_prompt_steps_in_queue_story.test.md#story-move-step-pointer)
 
 Built (2026-11-17, commit c2cff7454): a card's open steps have a pointer of their own at the left of the first step not done (`QueuedPrompt.step_pointer`, which the server answers). ▲ works the done step above it again and puts every step after it back to not started (`prompt-queue.step_back`); ▼ marks its step done and starts the next (`prompt-queue.step_on`). A step's ↑, ↓ and ✕ each call one tool too (`prompt-queue.move_step`, `prompt-queue.remove_step`), so the mod and the agent follow the server's one rule.
@@ -3208,8 +3266,4 @@ Intended (ticket, "Report"): each run also writes a page without images and a `s
 ### (S) Chat Bar --> Show The Latest E2E Review In Server Health
 
 Observed (`ServerHealth.e2e_review` in `harness/diagnostics/server_health.py`, tested by `server_health_spec.py`; `E2eRunReview` in `harness/e2e_review/e2e_review.py`; `server-health-client.ts`): the server health report shows the latest scheduled e2e run's screen review: the run, its changed, unjudged and missed steps, and a link to the story map page; it shows none before a scheduled run has captured its screens.
-
-# (E) Customize Board Flow
-
-# (E) Custom
 
