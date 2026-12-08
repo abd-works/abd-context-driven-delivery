@@ -445,8 +445,9 @@ def _registered_apps() -> Apps:
 def _builds_readied_with_apps(installer: Installer) -> Iterator[None]:
     """While the install runs, have every pin it makes, by --pin-runtime, --update or a plain install from main, ready its
     build before the lane serves it: copy in the language adapters this install wrote, which the apps' pages import,
-    then install each app's npm packages there, so the first chat to open an app on the new code finds it installed
+    then install each app's npm packages there, each linked from the packages the lane's builds share when they are unchanged, so the first chat to open an app on the new code finds it installed
     instead of waiting on a board server that cannot start. The output names each app and how its install went."""
+    from harness.apps.app import SHARED_PACKAGES, SharedPackages
     from harness.mcp.mcp_daemon import copy_language_adapters
     from harness.mcp.runtime_build import BUILD_READYING
 
@@ -456,7 +457,7 @@ def _builds_readied_with_apps(installer: Installer) -> Iterator[None]:
     def ready(build: RuntimeBuild) -> None:
         if written.is_dir():
             copy_language_adapters(written, build.folder, installer.layout.folder_name)
-        for line in apps.install_into(build.checkout, build.folder):
+        for line in apps.install_into(build.checkout, build.folder, SharedPackages(build.folder.parent / SHARED_PACKAGES)):
             print(f"app packages: {line}", flush=True)
 
     replaced = BUILD_READYING.ready_with(ready)

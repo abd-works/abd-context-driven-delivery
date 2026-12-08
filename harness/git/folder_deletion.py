@@ -7,10 +7,13 @@ import os
 import shutil
 import stat
 import subprocess
+import sys
 from collections.abc import Callable
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
+# The folder this code is imported from, where a deletion apart imports it again.
+_CODE_ROOT = Path(__file__).resolve().parents[2]
 
 
 class FolderDeletion:
@@ -33,6 +36,20 @@ class FolderDeletion:
         if self._folder.exists() and os.name == "nt":
             self._remove_with_powershell()
         return not self._folder.exists()
+
+    def delete_apart(self) -> None:
+        """Delete the folder in a process of its own, which goes on after this one ends, so a caller that only clears
+        space, such as a pin removing old builds, does not wait out a deletion of thousands of files."""
+        detached = subprocess.DETACHED_PROCESS | subprocess.CREATE_NEW_PROCESS_GROUP if os.name == "nt" else 0
+        subprocess.Popen(
+            [sys.executable, "-m", "harness.git.folder_deletion", str(self._folder)],
+            cwd=_CODE_ROOT,
+            stdin=subprocess.DEVNULL,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            creationflags=detached,
+            start_new_session=os.name != "nt",
+        )
 
     def _remove_tree(self) -> None:
         if self._folder.exists():
@@ -74,3 +91,8 @@ class FolderDeletion:
         if os.name != "nt" or resolved.startswith("\\\\?\\"):
             return resolved
         return "\\\\?\\" + resolved
+
+
+if __name__ == "__main__":
+    for named in sys.argv[1:]:
+        FolderDeletion(Path(named)).delete()

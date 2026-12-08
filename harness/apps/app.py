@@ -330,6 +330,65 @@ class PackageNotInstalled(Exception):
         self.reason = reason
 
 
+# The folder beside a lane's builds that holds what they share (*SharedPackages*).
+SHARED_PACKAGES = "packages"
+
+
+class SharedPackages:
+    """What every runtime build of a lane shares, in one folder beside the builds (``~/.cdd/packages``): each app's
+    ``node_modules`` kept once for each fingerprint of its package files, and each built page's ``dist`` once for each
+    fingerprint of what its build reads, and a build's own folder a directory junction to the one kept. A pin whose
+    package files or page sources did not change then runs no npm and writes nothing again, and removing an old build
+    removes only its junctions: a build installing its own put the same 1.6 GB on disk for every pin, and removing it
+    deleted that file by file. Each is kept under the stamp its install writes (``AppPackage.PACKAGES_STAMP``,
+    ``AppPackage.BUILD_STAMP``): the stamp's folder is what is kept, and its text the fingerprint."""
+
+    def __init__(self, folder: Path) -> None:
+        self.folder = Path(folder)
+
+    def holds(self, stamp: Path, fingerprint: str) -> bool:
+        """Whether what stamp's folder holds, made from fingerprint, is kept here whole: its stamp is written last."""
+        kept = self._kept(stamp, fingerprint) / stamp.name
+        return kept.is_file() and kept.read_text(encoding="utf-8") == fingerprint
+
+    def link(self, folder: Path, stamp: Path, fingerprint: str) -> None:
+        """Make stamp's folder in folder a junction to the one kept for fingerprint."""
+        made = folder / stamp.parent
+        _remove_link(made)
+        shutil.rmtree(made, ignore_errors=True)
+        _link_folder(self._kept(stamp, fingerprint), made)
+
+    def keep(self, folder: Path, stamp: Path, fingerprint: str) -> None:
+        """Move stamp's folder, which npm just made in folder from fingerprint, here, and link folder to it; when another
+        install kept one first, link to that and remove the one just made."""
+        made = folder / stamp.parent
+        kept = self._kept(stamp, fingerprint)
+        if not self.holds(stamp, fingerprint):
+            kept.parent.mkdir(parents=True, exist_ok=True)
+            shutil.rmtree(kept, ignore_errors=True)
+            os.replace(made, kept)
+        self.link(folder, stamp, fingerprint)
+
+    def _kept(self, stamp: Path, fingerprint: str) -> Path:
+        return self.folder / fingerprint / stamp.parent
+
+
+def _link_folder(target: Path, link: Path) -> None:
+    """Make link a directory junction to target on Windows, which needs no administrator, else a symbolic link."""
+    if os.name == "nt":
+        import _winapi
+
+        _winapi.CreateJunction(str(target), str(link))
+        return
+    link.symlink_to(target, target_is_directory=True)
+
+
+def _remove_link(path: Path) -> None:
+    """Remove the junction or symbolic link at path, never what it points to; a real folder or nothing is left as is."""
+    if path.is_junction() or path.is_symlink():
+        os.unlink(path)
+
+
 class AppPackage:
     """The npm package an app installs from: its folder, its ``package.json``, what its install reads (*AppSources*:
     its own folder and the folders outside it its build imports, such as the language adapters), and npm, which
@@ -343,20 +402,22 @@ class AppPackage:
     # fingerprint beside its packages, so a change to its server's code still counts as a change.
     SOURCES_STAMP = Path("node_modules") / ".cdd-sources"
 
-    def __init__(self, folder: Path, imports: tuple[Path, ...] = (), npm: Npm | None = None) -> None:
+    def __init__(self, folder: Path, imports: tuple[Path, ...] = (), npm: Npm | None = None, shared: SharedPackages | None = None) -> None:
         self.folder = Path(folder)
         self.imports = tuple(Path(path) for path in imports)
         self.file = JsonFile(self.folder / "package.json")
         self.sources = AppSources(self.folder, self.imports)
         self.npm = npm or Npm()
+        # The packages a runtime build links to instead of installing its own; none for a checkout's own install.
+        self.shared = shared
 
-    def in_build_of(self, checkout: Path, build: Path) -> AppPackage:
+    def in_build_of(self, checkout: Path, build: Path, shared: SharedPackages | None = None) -> AppPackage:
         """This package as a build of checkout holds it, such as a pinned runtime ``runtime-<commit>``: its folder and the
         folders its build imports, each moved from checkout to the same place in build, so an install made from a
-        checkout installs the packages the server running the build starts its apps from. A folder outside checkout
-        stays where it is."""
+        checkout installs the packages the server running the build starts its apps from, linked from shared when
+        given. A folder outside checkout stays where it is."""
         moved = [_moved(path, Path(checkout).resolve(), Path(build)) for path in (self.folder, *self.imports)]
-        return AppPackage(moved[0], tuple(moved[1:]), self.npm)
+        return AppPackage(moved[0], tuple(moved[1:]), self.npm, shared)
 
     @property
     def is_installed(self) -> bool:
@@ -392,19 +453,40 @@ class AppPackage:
         if self._is_stamped(self.PACKAGES_STAMP, self.sources.packages):
             report_progress(f"{label}: packages unchanged in {self.folder}")
             return
+        if self._linked(label, self.PACKAGES_STAMP, self.sources.packages):
+            return
         report_progress(f"{label}: npm install in {self.folder}")
         self._npm("install")
         # npm install may rewrite the lock file, so the fingerprint is taken after it.
-        self._stamp(self.PACKAGES_STAMP, self.sources.packages)
+        self._kept_after(self.PACKAGES_STAMP, self.sources.packages)
 
     def _build_page(self, label: str) -> None:
         sources = self.sources.build
         if self._is_stamped(self.BUILD_STAMP, sources):
             report_progress(f"{label}: page unchanged in {self.folder}")
             return
+        if self._linked(label, self.BUILD_STAMP, sources):
+            return
         report_progress(f"{label}: npm run build in {self.folder}")
         self._npm("run", "build")
-        self._stamp(self.BUILD_STAMP, sources)
+        self._kept_after(self.BUILD_STAMP, sources)
+
+    def _linked(self, label: str, stamp: Path, fingerprint: str) -> bool:
+        """Link stamp's folder from the shared one kept for fingerprint, when there is one; whether it was linked. When it
+        was not, the junction a build had there is removed, so npm writes a folder of this package's own, never into one
+        another build links to."""
+        if self.shared is not None and self.shared.holds(stamp, fingerprint):
+            report_progress(f"{label}: {stamp.parent} linked from {self.shared.folder}")
+            self.shared.link(self.folder, stamp, fingerprint)
+            return True
+        _remove_link(self.folder / stamp.parent)
+        return False
+
+    def _kept_after(self, stamp: Path, fingerprint: str) -> None:
+        """Stamp what npm just made with fingerprint, and keep it in the shared folder for the next build, when shared."""
+        self._stamp(stamp, fingerprint)
+        if self.shared is not None:
+            self.shared.keep(self.folder, stamp, fingerprint)
 
     def _is_stamped(self, stamp: Path, fingerprint: str) -> bool:
         kept = self.folder / stamp
@@ -520,11 +602,12 @@ class Apps:
         UI: the server runs from one of their packages, so opening any of them needs all of them installed."""
         return [app, *(held for held in self._apps if held.server is app.server and held is not app)]
 
-    def install_into(self, checkout: Path, build: Path) -> list[str]:
+    def install_into(self, checkout: Path, build: Path, shared: SharedPackages | None = None) -> list[str]:
         """Install each registered app's package in build, a build of checkout such as the runtime a pin just made, when
-        the build holds the package, so the first chat to open an app there finds it ready; says how each went. One that
-        fails leaves the others to install, and is installed again by the chat that opens it."""
-        packages = [(app, app.package.in_build_of(checkout, build)) for app in self._apps]
+        the build holds the package, so the first chat to open an app there finds it ready, linking the packages from
+        shared when given; says how each went. One that fails leaves the others to install, and is installed again by
+        the chat that opens it."""
+        packages = [(app, app.package.in_build_of(checkout, build, shared)) for app in self._apps]
         return [self._installed(app, package) for app, package in packages if package.file.exists()]
 
     def _installed(self, app: App, package: AppPackage) -> str:

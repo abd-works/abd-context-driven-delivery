@@ -214,12 +214,13 @@ class CddHome:
         ToolsetImportCheck(self.interpreter, self.source).require()
 
     def _remove_old_builds(self) -> None:
-        """Remove the builds older than the last few, newest kept by when they were built, never the one served."""
+        """Remove the builds older than the last few, newest kept by when they were built, never the one served, each in
+        a process of its own, so the switch to the new build does not wait on deleting them."""
         builds = sorted(self.folder.glob(f"{BUILD_PREFIX}*"), key=lambda folder: folder.stat().st_mtime, reverse=True)
         served = self.source.resolve()
         for build in builds[BUILDS_KEPT:]:
             if build.is_dir() and build.resolve() != served:
-                FolderDeletion(build).delete()
+                FolderDeletion(build).delete_apart()
 
     def serve_current(self, checkout: Path | str) -> None:
         """Serve ``checkout``'s current code the way the server already serves it: as it is on disk for a person working
