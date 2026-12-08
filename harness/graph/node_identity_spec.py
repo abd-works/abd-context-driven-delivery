@@ -1,15 +1,14 @@
-"""A node's identity: the id every format it is written in carries, minted once and never made from its name, so the
-graph knows a node read from one format is the same node read from another, through a rename."""
+"""A node's identity: none, since the graph names a node by its path, and a mark or comment an older file still
+carries gives it none."""
 
 import shutil
 import tempfile
 from pathlib import Path
 
-from expects import be_none, equal, expect, have_length, match
+from expects import equal, expect
 from mamba import after, before, context, description, it
 
 from harness.graph.graph import Graph
-from harness.graph.saved_graph import SavedGraph, minted_identity
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 
@@ -52,38 +51,6 @@ with description("a node's identity"):
         with it("should be empty"):
             expect(_cart(self.graph).identity).to(equal(""))
 
-    with context("that is minted"):
-        with it("should start with the first two letters of the node's type"):
-            expect(minted_identity("Story")).to(match(r"^st-[0-9a-z]{6}$"))
-
-        with it("should differ from every other one minted"):
-            expect({minted_identity("Story") for _ in range(200)}).to(have_length(200))
-
-    with context("that a format carried"):
-        with before.all:
-            _cart(self.graph).carry_identity("cl-4k2p9x")
-
-        with it("should be the node's identity"):
-            expect(_cart(self.graph).identity).to(equal("cl-4k2p9x"))
-
-        with it("should find the node in its practice"):
-            expect(self.in_graph.node_with_identity("cl-4k2p9x")).to(equal(_cart(self.graph)))
-
-        with it("should find no node for an identity no node carries"):
-            expect(self.in_graph.node_with_identity("cl-000000")).to(be_none)
-
-        with context("and the graph is saved and read back"):
-            with before.all:
-                self.restored = Graph()
-                self.restored.practices.restore(SavedGraph.from_text(SavedGraph.from_graph(self.graph).text))
-
-            with it("should keep the identity"):
-                expect(_cart(self.restored).identity).to(equal("cl-4k2p9x"))
-
-            with it("should find the node by it"):
-                restored = self.restored.practices.named("clean_engineering").reading.in_graph
-                expect(restored.node_with_identity("cl-4k2p9x")).to(equal(_cart(self.restored)))
-
     with context("that a markdown line written before nodes were named by their paths still carries"):
         with before.all:
             (self.root / "board" / ".context").mkdir(parents=True)
@@ -108,4 +75,5 @@ with description("a node's identity"):
 
         with it("should give the class the code declares no identity, since the graph names it by its path"):
             in_graph = self.ledger.practices.named("clean_engineering").reading.in_graph
-            expect(in_graph.node_with_identity("cl-7m3q1z")).to(be_none)
+            ledger = next(node for node in in_graph.nodes() if node.name == "Ledger" and node.type != "File")
+            expect(ledger.identity).to(equal(""))

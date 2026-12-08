@@ -38,7 +38,7 @@ from harness.graph.schema_edges import SchemaEdges
 from harness.graph.schema_rules import PracticeSchema
 from harness.graph.document_files import DocumentFiles
 from harness.graph.file_node import FILE_NODE_TYPE, HOLDS
-from harness.graph.saved_graph import GRAPH_FILE_NAME, WRITTEN_IN_FACT, FactValue, NodeFacts, NodeIdentity, PracticeChanges, SavedGraph, SavedGraphFile, SavedNode, SavedPractice, minted_identity
+from harness.graph.saved_graph import GRAPH_FILE_NAME, WRITTEN_IN_FACT, FactValue, NodeFacts, NodeIdentity, PracticeChanges, SavedGraph, SavedGraphFile, SavedNode, SavedPractice
 
 if TYPE_CHECKING:
     from harness.agent_tools.tool_call import ToolCall
@@ -417,20 +417,6 @@ class Node:
     def practice_key(self) -> str:
         """The key of the practice that holds the node; empty for a node no practice holds yet."""
         return self.practice.key if self.practice is not None else ""
-
-    def carried_identity(self) -> str:
-        """The identity a format writes this node with: the one a format gave it, else one minted now and kept, so
-        every format it is written to next carries the same one."""
-        if not self.identity:
-            self.carry_identity(minted_identity(self.type))
-        return self.identity
-
-    def carry_identity(self, identity: str) -> None:
-        """Take identity, the id a format this node is written in carries, as this node's own, and let its practice find
-        it by that id (``node_with_identity``)."""
-        self.identity = identity
-        if self.practice is not None and self.practice.reading.in_graph is not None:
-            self.practice.reading.in_graph.hold_identity(self)
 
     @property
     def local_name(self) -> str:
@@ -1073,9 +1059,6 @@ class PracticeNodes:
         self._reads_under: list[Path] | None = None
         self._root: Node | None = None
         self._by_id: dict[str, Node] = {}
-        # The nodes that carry each identity, in the order they were held: one node read from each format it is written
-        # in, which formats-share-identity reads to find a copied identity or a rename made in one format only.
-        self._by_identity: dict[str, list[Node]] = {}
         # The nodes by type. A type offered before any node of it is read holds none yet; the types keep the order
         # each was first offered or held, so the explorer lists them the same way in every process.
         self._by_type: dict[str, list[Node]] = {}
@@ -1234,19 +1217,10 @@ class PracticeNodes:
         self.graph.paths.held()
         self._by_type.setdefault(node.type, []).append(node)
         self._by_id[node.node_id] = node
-        self.hold_identity(node)
-
-    def hold_identity(self, node: Node) -> None:
-        """Find node by its identity from now on; nothing for a node no format gave one."""
-        if node.identity:
-            self.graph.build.changed()
-            held = self._by_identity.setdefault(node.identity, [])
-            if node not in held:
-                held.append(node)
 
     def node_at_path(self, path: str) -> Node | None:
         """The practice's node at path (``Node.path``), matched exactly: the first held of those read from each file it
-        is written in, as ``node_with_identity`` answers; none when no node is there, or when two in one file are, since
+        is written in; none when no node is there, or when two in one file are, since
         two siblings of one local name are a fault ``duplicate_paths`` reports, never a choice to guess."""
         held = self.nodes_at_path(path)
         files = [node.source.file if node.source is not None else "" for node in held]
@@ -1285,18 +1259,6 @@ class PracticeNodes:
         self._paths = (self.graph.paths.revision, schema, found)
         return found
 
-    def node_with_identity(self, identity: str) -> Node | None:
-        """The practice's node that carries identity, the first held of those read from each format it is written in;
-        none when no node does."""
-        held = self.nodes_with_identity(identity)
-        return held[0] if held else None
-
-    def nodes_with_identity(self, identity: str) -> list[Node]:
-        """Every node of the practice that carries identity, in the order they were held: the node as each format it
-        is written in reads it; none for an identity no node carries. A node another node of its id has taken the
-        place of, as a file read again makes its nodes anew, is no longer one of them."""
-        return [node for node in self._by_identity.get(identity, []) if self._by_id.get(node.node_id) is node]
-
     def release(self, node: Node) -> None:
         """Let go of node when the practice holds it, so another practice can take it; nothing when another node holds
         its id."""
@@ -1305,9 +1267,6 @@ class PracticeNodes:
         self.graph.build.changed()
         self.graph.paths.placed(node)
         del self._by_id[node.node_id]
-        held = self._by_identity.get(node.identity, [])
-        if node in held:
-            held.remove(node)
         bucket = self._by_type.get(node.type, [])
         if node in bucket:
             bucket.remove(node)
@@ -1318,7 +1277,6 @@ class PracticeNodes:
             self.graph.build.changed()
             self.graph.paths.held()
             self._by_id = {node_id: node for node_id, node in self._by_id.items() if id(node) not in dropped}
-            self._by_identity = {identity: [node for node in held if id(node) not in dropped] for identity, held in self._by_identity.items()}
             self._by_type = {kind: [node for node in group if id(node) not in dropped] for kind, group in self._by_type.items()}
         return dropped
 

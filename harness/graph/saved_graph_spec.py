@@ -414,9 +414,6 @@ with description("a graph taking a practice's changes between two builds"):
         with it("should hold the node with that identity"):
             expect(self.stories.node("search").identity).to(equal("st-4k2p9x"))
 
-        with it("should find the node by that identity"):
-            expect(self.stories.node_with_identity("st-4k2p9x").name).to(equal("Search Books"))
-
 
 def _sub_epic_with(*stories: str) -> SavedPractice:
     """A stories practice holding the sub-epic Place Orders with stories as its parts, in that order."""

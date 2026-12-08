@@ -9,8 +9,6 @@ from __future__ import annotations
 
 import json
 import os
-import secrets
-import string
 from pathlib import Path, PurePosixPath
 from typing import TYPE_CHECKING, Any, Callable, NotRequired, TypeAlias, TypedDict
 
@@ -36,8 +34,8 @@ WRITTEN_IN_FACT = "written_in"
 # The shape this code writes. A saved graph of any other shape is read as no saved graph, so the next load replaces it.
 # Shape 6 names the story map's class StoryMap, where shape 5 named it StoryModel; shape 7 keeps each edge's facts, such
 # as how a class reaches the class it depends on, which a graph saved in shape 6 lacks; shape 8 may keep the manifest of
-# what the graph was made from (``GraphManifest``) beside its practices. A node's identity (``minted_identity``) is an
-# optional key of shape 8: a graph saved before it reads as nodes no format gave an identity yet.
+# what the graph was made from (``GraphManifest``) beside its practices. A node's identity is an optional key of
+# shape 8: a graph saved without it reads as nodes with no identity.
 SAVED_SHAPE_VERSION = 8
 
 # What a node knows about itself beyond its place, by name, as a graph's parser read it and ``graph.json`` keeps it.
@@ -54,19 +52,8 @@ class NodeIdentity(TypedDict):
     name: str
     type: str
     identity: NotRequired[str]
-    """The id every format the node is written in carries, minted once (``minted_identity``) and never made from its
-    name, so a node read from one format is known to be the one read from another, through a rename; empty while no
-    format carries one."""
-
-
-_IDENTITY_ALPHABET = string.digits + string.ascii_lowercase
-_IDENTITY_LENGTH = 6
-
-
-def minted_identity(type: str) -> str:
-    """A new identity for a node of type: the type's first two letters, lowercased, then six random letters and digits,
-    such as ``st-4k2p9x`` for a story."""
-    return f"{type[:2].lower()}-" + "".join(secrets.choice(_IDENTITY_ALPHABET) for _ in range(_IDENTITY_LENGTH))
+    """The id a node was once given beside its path; empty for every node read now, since no format writes one and
+    a node is named by its path."""
 
 
 class NodeRecord(NodeIdentity):
