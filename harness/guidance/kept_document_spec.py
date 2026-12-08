@@ -41,22 +41,6 @@ def _board(cart_x: int, **more: dict) -> str:
 
 NOTE_ELEMENT = {"type": "text", "text": NOTE, "x": 900, "y": 900, "w": 200, "h": 40}
 
-# Seed: the Cart class, which the source now names Basket, carrying one identity in every format it is written in.
-CART_IDENTITY = "cl-a1b2c3"
-MODEL_OF_CART = f"# Domain Model\n\n## Cart <!-- id:{CART_IDENTITY} -->\n\nA cart holds lines.\n\n{NOTE}.\n"
-MODEL_OF_BASKET = f"# Domain Model\n\n## Basket <!-- id:{CART_IDENTITY} -->\n\nA cart holds lines.\n"
-
-
-def _card(cell_id: str, words: str, x: int) -> str:
-    """A card drawn for the class whose identity is CART_IDENTITY, under the cell id and words given."""
-    return (f'<UserObject id="{cell_id}" label="{words}" cdd_id="{CART_IDENTITY}"><mxCell vertex="1" parent="1">'
-            f'<mxGeometry x="{x}" y="40" width="120" height="60" as="geometry" /></mxCell></UserObject>')
-
-
-def _element(words: str, x: int) -> dict:
-    return {"type": "shape", "text": words, "x": x, "y": 40, "w": 120, "h": 60}
-
-
 def _box(cell_id: str, words: str, x: int, y: int, width: int, height: int, parent: str = "1") -> str:
     return (f'<mxCell id="{cell_id}" value="{words}" vertex="1" parent="{parent}">'
             f'<mxGeometry x="{x}" y="{y}" width="{width}" height="{height}" as="geometry" /></mxCell>')
@@ -301,37 +285,3 @@ with description("a document rendered onto one that is already there") as self:
         with it("should write the board exactly as rendered"):
             rendered = _board(20, order={"type": "shape", "text": "Order", "x": 200, "y": 40, "w": 120, "h": 60})
             expect(KeptDocument(Format("whiteboard")).onto(_board(20), rendered).text).to(equal(rendered))
-
-    with context("in markdown, whose heading the source now names otherwise, under the identity the file gives it"):
-        with before.each:
-            self.kept = KeptDocument(Format("markdown")).onto(MODEL_OF_CART, MODEL_OF_BASKET)
-
-        with it("should keep no line for the renamed heading, since the render wrote the node it writes"):
-            expect(self.kept.kept).to(equal([f"{NOTE}."]))
-
-        with it("should name no line as what may have replaced it"):
-            expect(self.kept.added).to(equal([]))
-
-    with context("as a draw.io drawing whose card the source now names otherwise, drawn under another cell id with the identity the file gives it"):
-        with before.each:
-            kept = KeptDocument(Format("drawio")).onto(_drawing_of(_card("cart", "Cart", 7777)), _drawing_of(_card("basket", "Basket", 20)))
-            self.kept, self.drawing = kept, kept.text
-
-        with it("should not draw the file's card a second time"):
-            expect((self.drawing.count(f'cdd_id="{CART_IDENTITY}"'), self.kept.kept)).to(equal((1, [])))
-
-        with it("should keep the renamed card where the person moved it"):
-            expect(self.drawing).to(contain('x="7777"'))
-
-    with context("as a whiteboard whose card the source now draws under another role, with the identity the file gives it"):
-        with before.each:
-            before_board = json.dumps({"v": 1, "title": "Model", "order": [f"class.{CART_IDENTITY}"], "elements": {f"class.{CART_IDENTITY}": _element("Cart", 7777)}})
-            after_board = json.dumps({"v": 1, "title": "Model", "order": [f"aggregate.{CART_IDENTITY}"], "elements": {f"aggregate.{CART_IDENTITY}": _element("Basket", 20)}})
-            self.kept = KeptDocument(Format("whiteboard")).onto(before_board, after_board)
-            self.board = json.loads(self.kept.text)
-
-        with it("should not draw the file's card a second time"):
-            expect((list(self.board["elements"]), self.kept.kept)).to(equal(([f"aggregate.{CART_IDENTITY}"], [])))
-
-        with it("should keep the card where the person moved it"):
-            expect(self.board["elements"][f"aggregate.{CART_IDENTITY}"]["x"]).to(equal(7777))

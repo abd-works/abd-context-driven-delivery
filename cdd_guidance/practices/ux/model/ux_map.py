@@ -5,7 +5,6 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterable, List
 
-from harness.graph.minted_identities import MintedIdentities
 from harness.graph.model_node import ModelChildren
 from harness.graph.graph import Graph
 from harness.guidance.practice_formats import FormatAdapter, TextOrData
@@ -13,7 +12,7 @@ from harness.guidance.practice_formats import FormatAdapter, TextOrData
 from .collections import ContentTypes, NavComponents, Transitions
 from .nodes import ContentType, Control, Interaction, NavComponent, Region, Screen, ServesStories, StoryDemoControl, Transition, UxContext
 from .reference_paths import ReferencePaths
-from .same_identities import SameIdentities
+from .same_paths import SamePaths, path_in_screen
 from .ux_node import UxNode
 
 
@@ -24,7 +23,7 @@ UNNAMED = "UxMap"
 """The name a map carries while no file names it, such as one read from a drawing, which draws no name."""
 
 ScreenCopies = dict[int, Screen]
-"""Each source screen's copy, by the identity of the source screen, while a map is copied."""
+"""Each source screen's copy, by the object id of the source screen, while a map is copied."""
 
 
 class ScreenNotOnMap(KeyError):
@@ -35,7 +34,7 @@ class ScreenNotOnMap(KeyError):
         self.name = name
 
 
-class UxMap(UxNode, MintedIdentities, FormatAdapter):
+class UxMap(UxNode, FormatAdapter):
     _semantic_type_name = "UxMap"
     graph_facts = ("scope", "position_settings", "theme", "prototype_screen", "production_views")
 
@@ -141,9 +140,8 @@ class UxMap(UxNode, MintedIdentities, FormatAdapter):
 
     def _screen_copy(self, screen: Screen) -> Screen:
         copy = self.screen_type(screen.name, screen.sequential_order)
-        # Each copy is the same node in another format, so it carries the identity every format writes it with, and
-        # the node id of the graph node it copies, which the story canvas finds the screens a part is shown on by.
-        copy.identity = screen.identity
+        # Each copy is the same node in another format, so it keeps the node id of the graph node it copies, which the
+        # story canvas finds the screens a part is shown on by.
         copy.node_id = screen.node_id
         copy.slug, copy.layout, copy.description = screen.slug, screen.layout, screen.description
         copy.inactive_tabs = list(screen.inactive_tabs)
@@ -164,7 +162,6 @@ class UxMap(UxNode, MintedIdentities, FormatAdapter):
 
     def _region_copy(self, region: Region, screens: ScreenCopies) -> Region:
         copy = self.region_type(region.name, region.sequential_order)
-        copy.identity = region.identity
         copy.area = region.area
         for control in region.controls:
             copy.append_control(self._control_copy(control, screens))
@@ -173,7 +170,6 @@ class UxMap(UxNode, MintedIdentities, FormatAdapter):
     def _control_copy(self, control: Control, screens: ScreenCopies) -> Control:
         demo = isinstance(control, StoryDemoControl)
         copy = (self.story_demo_control_type if demo else self.control_type)(control.name, control.sequential_order)
-        copy.identity = control.identity
         copy.control_type, copy.label, copy.bound_field = control.control_type, control.label, control.bound_field
         copy.bound_property = control.bound_property
         if demo:
@@ -186,7 +182,6 @@ class UxMap(UxNode, MintedIdentities, FormatAdapter):
 
     def _interaction_copy(self, interaction: Interaction, screens: ScreenCopies) -> Interaction:
         copy = Interaction(interaction.name, interaction.sequential_order)
-        copy.identity = interaction.identity
         copy.trigger, copy.effect = interaction.trigger, interaction.effect
         copy.destination = screens.get(id(interaction.destination)) if interaction.destination is not None else None
         return copy
@@ -202,7 +197,6 @@ class UxMap(UxNode, MintedIdentities, FormatAdapter):
     def _content_type_copy(self, content_type: ContentType, order: int) -> ContentType:
         """content_type as one of this map's own, at order."""
         copy = self.content_type_type(content_type.name, order)
-        copy.identity = content_type.identity
         copy.hierarchy = content_type.hierarchy
         copy.key_actions = list(content_type.key_actions)
         return copy
@@ -210,7 +204,6 @@ class UxMap(UxNode, MintedIdentities, FormatAdapter):
     def _nav_component_copy(self, nav: NavComponent, screens: ScreenCopies, order: int) -> NavComponent:
         """nav as one of this map's own, at order, reaching the copies of the screens it reaches."""
         copy = self.nav_component_type(nav.name, order)
-        copy.identity = nav.identity
         copy.ux_type = nav.ux_type
         copy.destinations = [screens[id(screen)] for screen in nav.destinations if id(screen) in screens]
         return copy
@@ -218,7 +211,6 @@ class UxMap(UxNode, MintedIdentities, FormatAdapter):
     def _transition_copy(self, transition: Transition, screens: ScreenCopies, order: int) -> Transition:
         """transition as one of this map's own, at order, joining the copies of the screens it joins."""
         copy = self.transition_type(transition.name, order)
-        copy.identity = transition.identity
         copy.trigger, copy.nav_type = transition.trigger, transition.nav_type
         return copy.joining(screens.get(id(transition.from_screen)), screens.get(id(transition.to_screen)))
 
@@ -226,14 +218,12 @@ class UxMap(UxNode, MintedIdentities, FormatAdapter):
     def unwritten_links(self) -> List[str]:
         """Each link a screen or control of the map was asked to serve that no format can write, why, as a warning:
         left out of the map when it was copied (``ServesStories.show_what``)."""
-        return [warning for part in self.written_parts if isinstance(part, ServesStories) for warning in part.unwritten_links]
+        return [warning for part in self.parts if isinstance(part, ServesStories) for warning in part.unwritten_links]
 
     @property
-    def written_parts(self) -> list:
-        """Every part ux.json writes with an identity: each screen with its regions, their controls and each
-        control's interactions, then each transition, content type and nav component. ux.json gives each one an identity minted
-        for it the first time it is written (``JsonUxMap.save``), and every other format carries it, so a screen or
-        control renamed in any of them is still known as the same node."""
+    def parts(self) -> list:
+        """Every part of the map: each screen with its regions, their controls and each control's interactions, then
+        each transition, content type and nav component."""
         parts: list = []
         for screen in self.screens:
             parts.append(screen)
@@ -246,15 +236,14 @@ class UxMap(UxNode, MintedIdentities, FormatAdapter):
 
     def keep_served_by(self, held: "UxMap") -> None:
         """Take from held, the map a file already holds, what its screens and controls serve and the domain terms its
-        screens name, for each screen and control this map holds too: the one carrying the same identity, whatever
-        either is named (``SameIdentities``); a control is found on the same screen, in
-        whichever region. What this map holds comes first; nothing it holds is replaced."""
+        screens name, for each screen and control this map holds too: the one at the same path (``SamePaths``), a
+        control under the same screen and region. What this map holds comes first; nothing it holds is replaced."""
         for mine, theirs in self._screens_also_in(held):
             mine.show_what(theirs)
             for term in theirs.domain_terms:
                 mine.attach_domain_term(term)
             mine.layout = mine.layout or theirs.layout
-            controls = SameIdentities(control for region in theirs.regions for control in region.controls)
+            controls = SamePaths((control for region in theirs.regions for control in region.controls), path_in_screen)
             for control in (control for region in mine.regions for control in region.controls):
                 if (found := controls.of(control)) is not None:
                     control.show_what(found)
@@ -279,7 +268,7 @@ class UxMap(UxNode, MintedIdentities, FormatAdapter):
     def keep_left_out_by(self, source: "UxMap", held: "UxMap") -> None:
         """Take from held, the map ux.json holds, what source, the map this one is a copy of, leaves out because its
         format shows only part of the map: each fact of the map's own this map lacks; each fact a screen lacks of the
-        screen held holds that it draws again, and each fact its controls lack of theirs (``SameIdentities``); and, when
+        screen held holds that it draws again, and each fact its controls lack of theirs (``SamePaths``); and, when
         source's format holds no screens at all, every screen, transition and component held holds. A fact this map
         holds is never replaced, and a source that holds the whole map leaves out nothing."""
         if source.holds_whole_map:
@@ -310,13 +299,13 @@ class UxMap(UxNode, MintedIdentities, FormatAdapter):
     def _take_screen_facts_lacked(mine: Screen, theirs: Screen) -> None:
         """Each fact of theirs that mine, the screen drawn again, lacks: its slug, layout and description, what the
         story canvas draws it with (its view, state, prototype and image), and, for each of its controls theirs holds
-        too, in whichever region, its type, states, the field it is bound to and the property it shows. Each is found by the identity it
-        carries (``SameIdentities``): one drawn with none is a new node and takes nothing."""
+        too, in whichever region, its type, states, the field it is bound to and the property it shows. Each is found at its path
+        (``SamePaths``): one renamed is at another path, a new node, and takes nothing."""
         mine.slug, mine.layout = mine.slug or theirs.slug, mine.layout or theirs.layout
         mine.description = mine.description or theirs.description
         mine.view, mine.state = mine.view or theirs.view, mine.state or dict(theirs.state)
         mine.prototype, mine.image = mine.prototype or theirs.prototype, mine.image or theirs.image
-        controls = SameIdentities(control for region in theirs.regions for control in region.controls)
+        controls = SamePaths((control for region in theirs.regions for control in region.controls), path_in_screen)
         for control in (control for region in mine.regions for control in region.controls):
             if (found := controls.of(control)) is not None:
                 control.control_type = control.control_type or found.control_type
@@ -325,16 +314,16 @@ class UxMap(UxNode, MintedIdentities, FormatAdapter):
                 control.bound_property = control.bound_property or found.bound_property
 
     def _screens_also_in(self, held: "UxMap") -> list[tuple[Screen, Screen]]:
-        """Each screen of this map with the screen held holds that it draws again (``SameIdentities``)."""
-        theirs = SameIdentities(held.screens)
+        """Each screen of this map with the screen held holds at its path (``SamePaths``)."""
+        theirs = SamePaths(held.screens)
         return [(mine, found) for mine in self.screens if (found := theirs.of(mine)) is not None]
 
     def _keep_parts_only(self, mine: Screen, theirs: Screen, screens: ScreenCopies) -> None:
         """Give mine each region only theirs holds, and each of mine's regions the controls only theirs holds in the
-        region mine's draws again; a region or control is found by its identity alone (``SameIdentities``)."""
-        regions = SameIdentities(theirs.regions)
+        region mine's draws again; a region or control is found at its path alone (``SamePaths``)."""
+        regions = SamePaths(theirs.regions)
         own = {id(found): region for region in mine.regions if (found := regions.of(region)) is not None}
-        controls = SameIdentities(control for region in theirs.regions for control in region.controls)
+        controls = SamePaths((control for region in theirs.regions for control in region.controls), path_in_screen)
         for control in [control for region in mine.regions for control in region.controls]:
             controls.of(control)
         only_theirs = {id(control) for control in controls.left}
@@ -348,7 +337,7 @@ class UxMap(UxNode, MintedIdentities, FormatAdapter):
 
     def _keep_transitions_only(self, held: "UxMap", screens: ScreenCopies) -> None:
         """Give this map each transition only held holds, joining this map's own screens: one this map holds is the
-        one carrying its identity, else the one of its trigger joining the screens this map draws for its screens."""
+        one of its trigger joining the screens this map draws for its screens."""
         own = list(self.transitions)
         for transition in held.transitions:
             if not any(self._draws_again(mine, transition, screens) for mine in own):
@@ -356,10 +345,8 @@ class UxMap(UxNode, MintedIdentities, FormatAdapter):
 
     @staticmethod
     def _draws_again(mine: Transition, theirs: Transition, screens: ScreenCopies) -> bool:
-        """Whether mine is theirs drawn again: carrying its identity, or, when either carries none, of its trigger and
-        joining the screens of this map that draw the screens theirs joins."""
-        if mine.identity and theirs.identity:
-            return mine.identity == theirs.identity
+        """Whether mine is theirs drawn again: of its trigger and joining the screens of this map that draw the screens
+        theirs joins."""
         return (
             mine.trigger == theirs.trigger
             and mine.from_screen is screens.get(id(theirs.from_screen))
@@ -367,14 +354,14 @@ class UxMap(UxNode, MintedIdentities, FormatAdapter):
         )
 
     def _keep_components_only(self, held: "UxMap", screens: ScreenCopies) -> None:
-        """Give this map each content type and each nav component only held holds, by its identity alone
-        (``SameIdentities``), a nav component reaching this map's own screens."""
-        content_types = SameIdentities(held.content_types)
+        """Give this map each content type and each nav component only held holds, by its path alone
+        (``SamePaths``), a nav component reaching this map's own screens."""
+        content_types = SamePaths(held.content_types)
         for content_type in list(self.content_types):
             content_types.of(content_type)
         for content_type in content_types.left:
             self.content_types.append(self._content_type_copy(content_type, len(self.content_types)))
-        navs = SameIdentities(held.nav_components)
+        navs = SamePaths(held.nav_components)
         for nav in list(self.nav_components):
             navs.of(nav)
         for nav in navs.left:
@@ -408,9 +395,9 @@ class UxMap(UxNode, MintedIdentities, FormatAdapter):
                 return screen
         raise ScreenNotOnMap(name)
 
-    def screen_with_identity(self, identity: str) -> Screen:
-        """The screen on the map that carries identity; refused (*ScreenNotOnMap*) when none does."""
+    def screen_at(self, path: str) -> Screen:
+        """The screen on the map at path, the kebab case of its name; refused (*ScreenNotOnMap*) when none is."""
         for screen in self.screens:
-            if screen.identity == identity:
+            if screen.local_name == path:
                 return screen
-        raise ScreenNotOnMap(identity)
+        raise ScreenNotOnMap(path)

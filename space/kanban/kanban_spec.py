@@ -2,12 +2,13 @@
 import json
 import os
 import tempfile
+import time
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import PropertyMock, patch
 from urllib.parse import parse_qs, urlsplit
 
-from expects import be, be_a, be_false, be_none, be_true, contain, equal, expect, raise_error
+from expects import be, be_a, be_below, be_false, be_none, be_true, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.chat_pointer import ChatPointer
@@ -591,6 +592,10 @@ with description("a backlog item") as self:
         with it("should refuse it, since that folder keeps the ticket's work"):
             expect(lambda: self.board.reads.backlog_item_called("Returns").nest_under(self.board.reads.backlog_item_called("Gift cards"))).to(raise_error(BacklogNestingError))
 
+# Lines of other work a long session's log holds before a ticket's own, and how long reading the ticket's progress from
+# them may take: the log's lines are each read once, never once for each fidelity a stage requires (#159).
+OTHER_WORK_LINES = 5000
+PROGRESS_READ_SECONDS = 0.05
 GENERATE_STORY_MAP = "generate /work, /work/docs stories story_map markdown stories no-chat"
 VALIDATE_STORY_MAP_WITH_VIOLATIONS = "validate Stories story_map graph-rule actor-named-in-step map.md:12 no-chat"
 VALIDATE_STORY_MAP = "validate Stories story_map no-chat"
@@ -702,6 +707,22 @@ with description("a ticket") as self:
 
         with it("should show Generate done and Validate remaining for that fidelity"):
             expect(story_map(ticket_with(self.lines)).next_action).to(equal("validate"))
+
+        # A long-running session's log holds tens of thousands of lines (#159): the board reads every ticket's progress
+        # on each poll, so it reads the log's lines once, not once for each fidelity a stage requires.
+        with context("among thousands of lines of other work in its session's log"):
+            with before.all:
+                other_work = [f"tool prompt-queue.show chat-{number} C:\chats\chat-{number}.jsonl 1-{number}" for number in range(OTHER_WORK_LINES)]
+                ticket = ticket_with([*other_work, GENERATE_STORY_MAP])
+                started = time.perf_counter()
+                self.read_story_map = story_map(ticket)
+                self.read_seconds = time.perf_counter() - started
+
+            with it("should still find Generate done for that fidelity"):
+                expect(data_of(self.read_story_map.action_states)["generate"]).to(equal("done"))
+
+            with it("should read its progress in a fraction of the time reading the log takes for each fidelity"):
+                expect(self.read_seconds).to(be_below(PROGRESS_READ_SECONDS))
 
         with context("with log lines whose paths hold spaces and commas"):
             with it("should still find the practice and fidelity by name"):

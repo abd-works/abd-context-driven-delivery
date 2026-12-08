@@ -851,11 +851,7 @@ class _ClassMembers:
     def member_of(self, holder: "Node", name: str, seen: frozenset = frozenset()) -> "Node | None":
         """The member called name that holder declares, an operation before a property, else the one a class it
         extends declares."""
-        declared = next(
-            (member for member in self._index.members_named(name)
-             if member.get_fact("owner") == holder.name and member.source.file == holder.source.file and not member.get_fact("is_setter")),
-            None,
-        )
+        declared = self._index.member_declared(holder, name)
         if declared is not None or holder.node_id in seen:
             return declared
         inherited = (self.member_of(base, name, seen | {holder.node_id}) for base in self.bases_of(holder))

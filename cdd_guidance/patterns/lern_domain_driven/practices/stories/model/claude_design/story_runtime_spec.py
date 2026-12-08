@@ -55,9 +55,9 @@ with description("the story runtime contract of the LERN canvas fixtures") as se
             write(self.root, "test-utils/story-test/story-test.ts", (
                 "export function installStoryHost(next) { host = next; }\n"
                 "export function storyBindings() { return {}; }\n"
-                "export function withIdentifiedStory(identity, bindings) {}\n"
-                "scenario.identified = (identity, outline) => scenario;\n"
-                "shareStory.identified = (identity) => shareStory;\n"
+                "export function withStoryAtPath(path, bindings) {}\n"
+                "scenario.atPath = (path, outline) => scenario;\n"
+                "shareStory.atPath = (path) => shareStory;\n"
                 "host.it(step, async () => { await fn(); });\n"))
             write(self.root, "test-utils/story-test/repositories.ts", REPOSITORIES)
 
@@ -69,9 +69,9 @@ with description("the story runtime contract of the LERN canvas fixtures") as se
         with before.each:
             write(self.root, "test-utils/story-test/story-test.ts", (
                 "export function installStoryHost(next) { host = next; }\n"
-                "export function withIdentifiedStory(identity, bindings) {}\n"
-                "scenario.identified = (identity, outline) => scenario;\n"
-                "shareStory.identified = (identity) => shareStory;\n"
+                "export function withStoryAtPath(path, bindings) {}\n"
+                "scenario.atPath = (path, outline) => scenario;\n"
+                "shareStory.atPath = (path) => shareStory;\n"
                 "host.it(step, async () => {}, { whens: precedingWhens });\n"))
             write(self.root, "test-utils/story-test/repositories.ts", REPOSITORIES)
 
@@ -83,14 +83,14 @@ with description("the story runtime contract of the LERN canvas fixtures") as se
             write(self.root, "test-utils/story-test/story-test.ts", (
                 "export function installStoryHost(next) { host = next; }\n"
                 "export function storyBindings() { return {}; }\n"
-                "export function withIdentifiedStory(identity, bindings) {}\n"
-                "shareStory.identified = (identity) => shareStory;\n"
+                "export function withStoryAtPath(path, bindings) {}\n"
+                "shareStory.atPath = (path) => shareStory;\n"
                 "host.it(step, async () => {}, { whens: precedingWhens });\n"))
             write(self.root, "test-utils/story-test/repositories.ts", REPOSITORIES)
 
-        with it("names scenario.identified, so the canvas never finds a scenario by its name"):
-            expect(self.contract.missing()).to(equal(["story-test.ts: no scenario.identified(identity, outline), so the canvas "
-                                                      "cannot know a scenario call by the identity its // id: comment carries"]))
+        with it("names scenario.atPath, so the canvas never finds a scenario by its name"):
+            expect(self.contract.missing()).to(equal(["story-test.ts: no scenario.atPath(path, outline), so the canvas "
+                                                      "cannot know a scenario call by its path"]))
 
     with context("a step library that registers and plays a story only by its name"):
         with before.each:
@@ -98,15 +98,15 @@ with description("the story runtime contract of the LERN canvas fixtures") as se
                 "export function installStoryHost(next) { host = next; }\n"
                 "export function storyBindings() { return {}; }\n"
                 "export function withStory(name, bindings) {}\n"
-                "scenario.identified = (identity, outline) => scenario;\n"
+                "scenario.atPath = (path, outline) => scenario;\n"
                 "host.it(step, async () => {}, { whens: precedingWhens });\n"))
             write(self.root, "test-utils/story-test/repositories.ts", REPOSITORIES)
 
-        with it("names withIdentifiedStory and shareStory.identified, so the canvas never plays a story by its name"):
+        with it("names withStoryAtPath and shareStory.atPath, so the canvas never plays a story by its name"):
             expect(self.contract.missing()).to(equal([
-                "story-test.ts: no export withIdentifiedStory",
-                "story-test.ts: no shareStory.identified(identity), so the canvas cannot know a story call by the identity "
-                "its // id: comment carries"]))
+                "story-test.ts: no export withStoryAtPath",
+                "story-test.ts: no shareStory.atPath(path), so the canvas cannot know a story call "
+                "by its path"]))
 
     with context("a repositories file without the in-memory repositories"):
         with before.each:

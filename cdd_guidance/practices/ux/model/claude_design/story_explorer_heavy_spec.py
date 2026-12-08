@@ -9,7 +9,7 @@ import subprocess
 from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
-from cdd_guidance.practices.ux.model.claude_design.fixtures.linked_terms_project import CART_CARD, LINE_CARD, OUTLINE, OUTLINE_IDENTITY, LinkedTermsProject
+from cdd_guidance.practices.ux.model.claude_design.fixtures.linked_terms_project import CART_CARD, LINE_CARD, OUTLINE, OUTLINE_PATH, LinkedTermsProject
 from cdd_guidance.practices.stories.model.story_map import Epic, Scenario, Step, StepType, Story, StoryMap
 from cdd_guidance.practices.ux.model.claude_design.fixtures.graph_canvas import GraphCanvas
 from cdd_guidance.practices.ux.model.nodes import Screen
@@ -178,7 +178,7 @@ const Component = new Function('DCLogic', 'window', 'document', code + '; return
 const explorer = new Component();
 const click = (cls, card) => ({ stopPropagation() {}, target: { closest: (selector) => selector.split(',').some((one) => one.trim() === '.' + cls)
   ? { classList: { contains: (name) => name === cls }, getAttribute: () => card } : null } });
-globalThis.CanvasFixtures = { scenarios: () => [{ id: 'IDENTITY', name: 'OUTLINE: one line', row: 0 }, { id: 'IDENTITY', name: 'OUTLINE: two lines', row: 1 }] };
+globalThis.CanvasFixtures = { scenarios: () => [{ id: 'OUTLINE_PATH', name: 'OUTLINE: one line', row: 0 }, { id: 'OUTLINE_PATH', name: 'OUTLINE: two lines', row: 1 }] };
 const boxes = () => explorer.renderVals().boxes;
 const titles = () => boxes().map((box) => box.title);
 const rowsOf = (box) => box.tables.map((table) => [table.title, table.cells.filter((cell) => cell.cls === 'sm-ex-v').map((cell) => cell.text)]);
@@ -207,7 +207,7 @@ def _clicked(explorer: str, act: str):
     code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', explorer).group(1)
     graph = getattr(explorer, "graph", "")
     code = graph.replace("window.CanvasGraph = ", "globalThis.CanvasGraph = ", 1) + code
-    answer = subprocess.run(["node", "-e", _CLICK.replace("OUTLINE", OUTLINE).replace("IDENTITY", OUTLINE_IDENTITY).replace("ACT", act)], input=code, capture_output=True, text=True, check=True)
+    answer = subprocess.run(["node", "-e", _CLICK.replace("OUTLINE_PATH", OUTLINE_PATH).replace("OUTLINE", OUTLINE).replace("ACT", act)], input=code, capture_output=True, text=True, check=True)
     return json.loads(answer.stdout)
 
 

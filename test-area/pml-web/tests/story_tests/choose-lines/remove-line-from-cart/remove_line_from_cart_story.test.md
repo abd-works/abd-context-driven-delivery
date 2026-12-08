@@ -6,7 +6,7 @@ format: md
 
 Shared with every story of Choose Lines: [domain terms and examples](../examples/choose_lines.examples.md).
 
-# Story: Remove Line From Cart <!-- id:st-hctxv8 -->
+# Story: Remove Line From Cart
 
 #### Scenario: Remove a line from the cart
 

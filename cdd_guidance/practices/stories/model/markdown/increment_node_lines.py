@@ -6,9 +6,8 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from harness.graph.node_lines import NodeLines
-from harness.markdown.identity_mark import IdentityMark
 
-from cdd_guidance.practices.stories.model.markdown.map_reading import described
+from cdd_guidance.practices.stories.model.markdown.map_reading import described, start_taken_out
 from cdd_guidance.practices.stories.model.markdown.thin_slice import _INCREMENT_H3, _STORIES_LABEL, NumberedIncrements
 
 if TYPE_CHECKING:
@@ -45,11 +44,8 @@ class IncrementNodeLines(NodeLines):
     def taken_out(self) -> None:
         """Take out its lines, the last increment of the file taking the blank lines above it with it, so the file ends
         as it did, and number every heading after it again in order (*NumberedIncrements*)."""
-        lines = self._stripped
         start, end = self._span
-        while end == len(lines) and start > 1 and not lines[start - 2].strip():
-            start -= 1
-        self._replace(start, end, [])
+        self._replace(start_taken_out(self._stripped, start, end), end, [])
         self._numbered()
 
     def increment_put_after(self, name: str) -> None:
@@ -64,7 +60,7 @@ class IncrementNodeLines(NodeLines):
     @property
     def number(self) -> int:
         """The number its heading carries."""
-        return int(_INCREMENT_H3.match(IdentityMark(self._stripped[self._node.source.start_line - 1].strip()).words).group(1))
+        return int(_INCREMENT_H3.match(self._stripped[self._node.source.start_line - 1].strip()).group(1))
 
     def _numbered(self) -> None:
         """Every increment heading of the file numbered again in order; the same lines, so no node moves."""
@@ -96,11 +92,11 @@ class IncrementNodeLines(NodeLines):
 
     def _place_increments(self) -> None:
         """Put each increment node read from this file at the line its heading is now written on."""
-        headed = {_INCREMENT_H3.match(IdentityMark(line).words).group(2): at for at, line in enumerate(self._stripped, start=1) if _heads_increment(line)}
+        headed = {_INCREMENT_H3.match(line).group(2): at for at, line in enumerate(self._stripped, start=1) if _heads_increment(line)}
         for node in self._in_graph.nodes():
             if node.source is not None and node.source.file == self._file and node.name in headed:
                 node.source.start_line = node.source.end_line = headed[node.name]
 
 
 def _heads_increment(line: str) -> bool:
-    return bool(_INCREMENT_H3.match(IdentityMark(line.strip()).words))
+    return bool(_INCREMENT_H3.match(line.strip()))

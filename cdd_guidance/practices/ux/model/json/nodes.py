@@ -1,13 +1,12 @@
 """JSON channel - the whole UxMap as one JSON document; every other format can round-trip through it.
 
 The document is a straight port of the model. Each JSON node writes its own record (`as_record`) and reads one back
-(`from_record`): the node's ``type`` as the model names it, its ``identity`` and ``name``, then its fields under the
+(`from_record`): the node's ``type`` as the model names it and its ``name``, then its fields under the
 model's own names, such as ``story_keys``, ``scenario_keys``, ``step_keys`` and ``step_states`` for what a screen or a
 control shows. The map's context is one record (``context``). A link to a screen (a transition's ``from_screen`` and
 ``to_screen``, a tab's ``chrome_of``, an interaction's ``destination``, a navigation component's ``destinations``) names
-the screen by its identity alone, ``{"identity": "..."}``, so renaming a screen keeps every link to it; a link that
-names a screen only by its name, as a ux.json written before the map carried identities does, reaches no screen and is
-refused, because no link between nodes is made by matching names. Every screen is on the map before any link to a screen is read,
+the screen by its path alone, ``{"path": "cart"}``, the kebab case of its name; a screen renamed is at another path, so a
+link to its old path, or one that names no path, reaches no screen and is refused. Every screen is on the map before any link to a screen is read,
 so a link names a screen that is already there."""
 
 from __future__ import annotations
@@ -47,15 +46,9 @@ def _is_slice_text(text: str) -> bool:
         return False
 
 
-def _identified(record: dict[str, Any], node: Node) -> dict[str, Any]:
-    """record after what every node of the map is written with: its type, its identity, and its name."""
-    return {"type": node.semantic_type(), "identity": node.identity, "name": node.name, **record}
-
-
-def _carrying[Carried: Node](node: Carried, record: dict[str, Any]) -> Carried:
-    """node, carrying the identity its record names."""
-    node.identity = str(record.get("identity", "") or "")
-    return node
+def _named(record: dict[str, Any], node: Node) -> dict[str, Any]:
+    """record after what every node of the map is written with: its type and its name."""
+    return {"type": node.semantic_type(), "name": node.name, **record}
 
 
 
@@ -96,19 +89,19 @@ class JsonControl(Control, JsonServesStories):
         if demo:
             control.read_story_fields(record)
         control.read_states_and_interactions(record, ux_map)
-        return _carrying(control, record)
+        return control
 
     def read_states_and_interactions(self, record: dict[str, Any], ux_map: "JsonUxMap") -> None:
         """The states the record lists, and each interaction it writes, its destination the screen it names."""
         self.states = list(record.get("states", []))
         for index, written in enumerate(record.get("interactions", [])):
-            interaction = _carrying(Interaction(written.get("name", f"Interaction {index}"), index), written)
+            interaction = Interaction(written.get("name", f"Interaction {index}"), index)
             interaction.trigger, interaction.effect = written.get("trigger", ""), written.get("effect", "")
             interaction.destination = ux_map.screen_referenced(written.get("destination"))
             self.append_interaction(interaction)
 
     def as_record(self) -> dict[str, Any]:
-        return _identified({
+        return _named({
             "control_type": self.control_type,
             "label": self.label,
             "bound_field": self.bound_field,
@@ -116,7 +109,7 @@ class JsonControl(Control, JsonServesStories):
             "states": list(self.states),
             **self.served_record(),
             "interactions": [
-                _identified({"trigger": interaction.trigger, "effect": interaction.effect,
+                _named({"trigger": interaction.trigger, "effect": interaction.effect,
                              "destination": screen_reference(interaction.destination)}, interaction)
                 for interaction in self.interactions
             ],
@@ -155,10 +148,10 @@ class JsonRegion(Region):
         region.area = record.get("area", "")
         for control_index, control in enumerate(record.get("controls", [])):
             region.append_control(ux_map.control_type.from_record(control, control_index, ux_map))
-        return _carrying(region, record)
+        return region
 
     def as_record(self) -> dict[str, Any]:
-        return _identified({"area": self.area, "controls": [control.as_record() for control in self.controls]}, self)
+        return _named({"area": self.area, "controls": [control.as_record() for control in self.controls]}, self)
 
 
 class JsonScreen(Screen, JsonServesStories):
@@ -170,7 +163,7 @@ class JsonScreen(Screen, JsonServesStories):
         screen = cls(record.get("name", f"Screen {index}"), index)
         screen.slug, screen.layout = record.get("slug", ""), record.get("layout", "")
         screen.description = record.get("description", "")
-        return _carrying(screen, record)
+        return screen
 
     def read_record(self, record: dict[str, Any], ux_map: "JsonUxMap") -> None:
         """The rest of the screen's record, once every screen is on the map: the screen it is the chrome of, what it
@@ -188,7 +181,7 @@ class JsonScreen(Screen, JsonServesStories):
             self.append_region(ux_map.region_type.from_record(region, index, ux_map))
 
     def as_record(self) -> dict[str, Any]:
-        return _identified({
+        return _named({
             "slug": self.slug,
             "layout": self.layout,
             "description": self.description,
@@ -212,11 +205,10 @@ class JsonTransition(Transition):
     def from_record(cls, record: dict[str, Any], index: int, ux_map: "JsonUxMap") -> "JsonTransition":
         transition = cls(record.get("name", f"Transition {index}"), index)
         transition.trigger, transition.nav_type = record.get("trigger", ""), record.get("nav_type", "action")
-        _carrying(transition, record)
         return transition.joining(ux_map.screen_referenced(record.get("from_screen")), ux_map.screen_referenced(record.get("to_screen")))
 
     def as_record(self) -> dict[str, Any]:
-        return _identified({
+        return _named({
             "from_screen": screen_reference(self.from_screen),
             "to_screen": screen_reference(self.to_screen),
             "trigger": self.trigger,
@@ -232,10 +224,10 @@ class JsonContentType(ContentType):
         content_type = cls(record.get("name", f"ContentType {index}"), index)
         content_type.hierarchy = record.get("hierarchy", "")
         content_type.key_actions = list(record.get("key_actions", []))
-        return _carrying(content_type, record)
+        return content_type
 
     def as_record(self) -> dict[str, Any]:
-        return _identified({"hierarchy": self.hierarchy, "key_actions": list(self.key_actions)}, self)
+        return _named({"hierarchy": self.hierarchy, "key_actions": list(self.key_actions)}, self)
 
 
 class JsonNavComponent(NavComponent):
@@ -246,10 +238,10 @@ class JsonNavComponent(NavComponent):
         nav = cls(record.get("name", f"Nav {index}"), index)
         nav.ux_type = record.get("ux_type", "")
         nav.destinations = [ux_map.screen_referenced(reference) for reference in record.get("destinations", [])]
-        return _carrying(nav, record)
+        return nav
 
     def as_record(self) -> dict[str, Any]:
-        return _identified({"ux_type": self.ux_type, "destinations": [screen_reference(screen) for screen in self.destinations]}, self)
+        return _named({"ux_type": self.ux_type, "destinations": [screen_reference(screen) for screen in self.destinations]}, self)
 
 
 class JsonUxMap(UxMap):
@@ -296,7 +288,6 @@ class JsonUxMap(UxMap):
             self.story_references = document.get("story_references", [])
             self.object_references = document.get("object_references", [])
             context = document.get("context") or {}
-            _carrying(self.context, context)
             self.context.notes = list(context.get("notes", []))
             self.context.invariants = list(context.get("invariants", []))
             screens = document.get("screens", [])
@@ -312,13 +303,13 @@ class JsonUxMap(UxMap):
                 self.nav_components.append(self.nav_component_type.from_record(record, index, self))
 
     def screen_referenced(self, reference: Optional[dict[str, str]]) -> Optional[Screen]:
-        """The screen a record's reference names by its identity; none for a record that names none. A reference to a
-        screen the map does not hold, or one that names a screen by its name alone, is refused (*ScreenNotOnMap*)."""
+        """The screen a record's reference names by its path; none for a record that names none. A reference to a
+        path no screen of the map is at, or one that names a screen by its name alone, is refused (*ScreenNotOnMap*)."""
         if not reference:
             return None
-        if not reference.get("identity"):
-            raise ScreenNotOnMap(f"{reference.get('name', '')} (named without an identity)")
-        return self.screen_with_identity(reference["identity"])
+        if not reference.get("path"):
+            raise ScreenNotOnMap(f"{reference.get('name', '')} (named without a path)")
+        return self.screen_at(reference["path"])
 
     def render(self, canonical: UxMap, written: Written = Written()) -> str:
         """canonical in this format: copied into a map of this format, which writes itself. Written over a ux.json
@@ -332,10 +323,7 @@ class JsonUxMap(UxMap):
         return written_map.save()
 
     def save(self) -> str:
-        """This map as ux.json's text. Every part that carries no identity is given one minted for it as it is written
-        (``mint_identities``), so the first write of ux.json marks the map and every format after carries the same
-        identities."""
-        self.mint_identities()
+        """This map as ux.json's text."""
         return json.dumps(self.document(), indent=2) + "\n"
 
     def document(self) -> dict[str, Any]:
@@ -346,7 +334,7 @@ class JsonUxMap(UxMap):
             "scope": self.scope,
             "story_references": self.story_references.as_list(),
             "object_references": self.object_references.as_list(),
-            "context": _identified({"notes": list(self.context.notes), "invariants": list(self.context.invariants)}, self.context),
+            "context": _named({"notes": list(self.context.notes), "invariants": list(self.context.invariants)}, self.context),
             "position_settings": list(self.position_settings),
             "theme": self.theme,
             "prototype_screen": dict(self.prototype_screen),

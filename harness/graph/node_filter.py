@@ -28,7 +28,6 @@ class FilterRequest(TypedDict, total=False):
     types: list[str]
     type: str
     name: str
-    identities: list[str]
     rules: list[str]
     relationships: list[str]
     violations: bool
@@ -143,7 +142,6 @@ class Filter:
         self.practices = self._listed(request, "practices", "practice")
         self.node_types = self._listed(request, "types", "type")
         self.name = request.get("name") or ""
-        self.identities = set(request.get("identities") or [])
         self.paths = self._listed(request, "paths", "path")
         # The paths as a node names its file, made once: a page listing every file of a repository names thousands, and
         # every node of the graph is checked against them, its parents too.
@@ -161,13 +159,11 @@ class Filter:
         return list(request.get(many) or ([request[one]] if request.get(one) else []))
 
     def matches(self, node: Node) -> bool:
-        """True when the node is of a chosen practice and type, has the chosen name, carries a chosen identity, fails a chosen rule when only
+        """True when the node is of a chosen practice and type, has the chosen name, fails a chosen rule when only
         violations are wanted, sits on a chosen relationship, and lies under a chosen path."""
         if node.type == "Practice" or node.is_group:
             return False
         if self.name and node.name != self.name:
-            return False
-        if self.identities and node.identity not in self.identities:
             return False
         if self.node_types and node.type not in self.node_types:
             return False

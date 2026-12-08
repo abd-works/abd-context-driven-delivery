@@ -209,7 +209,8 @@ WITH_STORY_TEXT = (
 )
 WITH_LISTED = [WITH_STORY, TICKET_CODE, BOARD_CODE]
 # Seed: Reopen Ticket's scenarios, in markdown, with an Examples table the story's two scenarios share: the table's
-# examples on lines 9 and 10, its first scenario on lines 14 to 18 and its second on lines 20 to 24.
+# examples on lines 9 and 10, its first scenario on lines 14 to 18 and its second on lines 20 to 24. Each Given links
+# the example it observes by its path, its story's path and its own name, since words that spell an example link nothing.
 EXAMPLES_SCENARIOS = "story_tests/manage-tickets/remove-tickets/reopen-ticket/reopen_ticket_story.test.md"
 EXAMPLES_SCENARIOS_TEXT = (
     "## Story: Reopen Ticket\n"
@@ -227,13 +228,13 @@ EXAMPLES_SCENARIOS_TEXT = (
     "\n"
     "#### Scenario: Reopen a closed ticket\n"
     "\n"
-    "*Given* the board holds ++closed ticket++  \n"
+    "*Given* the board holds [closed ticket](#manage-tickets/remove-tickets/reopen-ticket/closed-ticket)  \n"
     "*When* the Person reopens it  \n"
     "*Then* the ticket is back in doing\n"
     "\n"
     "#### Scenario: Refuse a ticket still open\n"
     "\n"
-    "*Given* the board holds ++open ticket++  \n"
+    "*Given* the board holds [open ticket](#manage-tickets/remove-tickets/reopen-ticket/open-ticket)  \n"
     "*When* the Person reopens it  \n"
     "*Then* the board refuses, since the ticket is still open\n"
 )

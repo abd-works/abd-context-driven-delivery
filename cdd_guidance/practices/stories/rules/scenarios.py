@@ -484,19 +484,33 @@ class StepSaysMoreThanAnExampleName(StepRule):
         """The domain words of the step's story: the names of its area of the story map, the epic or sub-epic it sits
         under and that area's stories, and the terms its steps link to the domain model, the concepts and domain classes
         they name, and the classes the model links them to."""
-        tree = context.practice.reading.story_tree
-        story = tree.story_of(node)
-        scenarios = tree.scenarios(story) if story is not None else []
-        steps = [step for scenario in scenarios for step in _with_ands(tree.steps(scenario), context)] or [node]
-        terms: list[str] = [story.name] if story is not None else []
-        area = tree.area_of(story) if story is not None else None
-        if area is not None and area is not story:
-            terms.extend([area.name, *(named.name for named in tree.stories_under(area))])
-        for step in steps:
-            for fact in ("linked_terms", "concepts", "domain_class_names"):
-                terms.extend(str(term) for term in step.get_fact(fact) or [])
-            terms.extend(target.name for target in context.targets(step, "names"))
+        story = context.practice.reading.story_tree.story_of(node)
+        steps = self._steps_of(story, context) or [node]
+        terms = [*self._area_names(story, context), *(term for step in steps for term in self._step_terms(step, context))]
         return {word for term in terms for word in _naming_words(term)}
+
+    def _steps_of(self, story: Node | None, context: RuleCheckContext) -> list[Node]:
+        """The steps of every scenario of story, with the steps chained onto them; none without a story."""
+        if story is None:
+            return []
+        tree = context.practice.reading.story_tree
+        return [step for scenario in tree.scenarios(story) for step in _with_ands(tree.steps(scenario), context)]
+
+    def _area_names(self, story: Node | None, context: RuleCheckContext) -> list[str]:
+        """The story's name, then, when it sits under an epic or sub-epic, that area's name and its stories' names."""
+        if story is None:
+            return []
+        tree = context.practice.reading.story_tree
+        area = tree.area_of(story)
+        if area is None or area is story:
+            return [story.name]
+        return [story.name, area.name, *(named.name for named in tree.stories_under(area))]
+
+    def _step_terms(self, step: Node, context: RuleCheckContext) -> list[str]:
+        """The terms step links to the domain model, the concepts and domain classes it names, and the classes the model
+        links it to."""
+        named = [str(term) for fact in ("linked_terms", "concepts", "domain_class_names") for term in step.get_fact(fact) or []]
+        return [*named, *(target.name for target in context.targets(step, "names"))]
 
 
 class ScenariosDifferInWhenOrOutcome(StepRule):
@@ -567,15 +581,19 @@ class PersonStoriesShowThePersonActing(StepRule):
 
     def check(self, node: Node, context: RuleCheckContext) -> list[Finding]:
         story = context.practice.reading.story_tree.story_of(node)
-        if story is None or story.get_fact(STORY_KIND_FACT) != StoryType.USER.value:
-            return []
-        actors = [str(actor).strip() for actor in story.get_fact(ACTORS_FACT) or [] if str(actor).strip()]
+        actors = self._actors_of(story)
         whens = [step for step in _with_ands(context.targets(node, "steps"), context) if self.phase(step) == "when"]
         if not actors or not whens or any(self._acts(when, [*actors, *self._people(context)]) for when in whens):
             return []
         said = "; ".join(repr(self.text(when)) for when in whens)
         return [Finding(node, f"Scenario {node.name!r} of the {actors[0]}'s story {story.name!r} has no When in which the "
             f"{actors[0]} acts ({said}); merge it into a scenario the {actors[0]} acts in, or move it to a system story.")]
+
+    def _actors_of(self, story: Node | None) -> list[str]:
+        """The actors of story when it is a user story; none for a system story or no story."""
+        if story is None or story.get_fact(STORY_KIND_FACT) != StoryType.USER.value:
+            return []
+        return [str(actor).strip() for actor in story.get_fact(ACTORS_FACT) or [] if str(actor).strip()]
 
     def _people(self, context: RuleCheckContext) -> list[str]:
         """The actors of every user story on the story map: the people the product serves."""

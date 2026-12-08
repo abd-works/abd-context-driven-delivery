@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Iterable, List, Optional
 
 from harness.graph.model_node import ModelChildren
-from harness.graph.same_nodes import SameNodes, tree_places
+from harness.graph.same_places import SamePlaces, tree_places
 from harness.graph.graph import Graph
 from harness.guidance.link_target import LinkTarget
 from harness.guidance.practice_formats import FormatAdapter
@@ -252,13 +252,13 @@ class OoadClass(OoadNode):
 
     def take_words_from(self, earlier: "OoadClass") -> None:
         """Keep the intent, the invariants no single member governs, and the member words it has, and take earlier's
-        where it has none, member by member. Each member is found in earlier by its place in the class (``SameNodes``),
+        where it has none, member by member. Each member is found in earlier by its place in the class (``SamePlaces``),
         never by its name, so a member renamed in one format keeps its words; a
         constructor stands at one place whatever its format calls it."""
         self.intent = self.intent or earlier.intent
         self.invariants = self.invariants or list(earlier.invariants)
         for members, earlier_members in ((self.operations, earlier.operations), (self.properties, earlier.properties)):
-            same = SameNodes(earlier_members, earlier.member_places(earlier_members))
+            same = SamePlaces(earlier_members, earlier.member_places(earlier_members))
             for member, place in zip(members, self.member_places(members)):
                 kept = same.of(member, place)
                 if kept is not None:
@@ -671,13 +671,13 @@ class CleanEngineeringModel(OoadNode, FormatAdapter):
         """Give each module and class this model still holds the words earlier held for it, where this model has none,
         and each module its dependencies on modules this model does not hold: a render from a drawing, which writes no
         prose and draws no arrow to a module it does not show, keeps them from the document it is written onto. Each
-        module and class is found in earlier by its place under the same parent (``SameNodes``), never by its name, so a module or class renamed in one format still keeps its words."""
+        module and class is found in earlier by its place under the same parent (``SamePlaces``), never by its name, so a module or class renamed in one format still keeps its words."""
         shown = {module.name for module in self.modules}
         earlier_modules, earlier_places = tree_places(earlier.modules, lambda module: module.modules)
-        same_modules = SameNodes(earlier_modules, earlier_places)
+        same_modules = SamePlaces(earlier_modules, earlier_places)
         mine, places = tree_places(self.modules, lambda module: module.modules)
         earlier_classes = [(oclass, (place, index)) for module, place in zip(earlier_modules, earlier_places) for index, oclass in enumerate(module.classes)]
-        same_classes = SameNodes([oclass for oclass, _place in earlier_classes], [place for _oclass, place in earlier_classes])
+        same_classes = SamePlaces([oclass for oclass, _place in earlier_classes], [place for _oclass, place in earlier_classes])
         for module, place in zip(mine, places):
             found = same_modules.of(module, place)
             if found is not None:

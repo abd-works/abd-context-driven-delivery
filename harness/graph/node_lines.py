@@ -9,7 +9,6 @@ from typing import TYPE_CHECKING, Callable
 
 from harness.graph.file_texts import FileTexts
 from harness.graph.saved_graph import WRITTEN_IN_FACT
-from harness.markdown.identity_mark import IdentityMark
 from harness.markdown.markdown import MarkdownText
 
 if TYPE_CHECKING:
@@ -38,10 +37,10 @@ class NodeLines:
 
     def renamed(self, old: str, new: str) -> bool:
         """Write new in place of old in its first line, such as a markdown heading, the last place the line writes it
-        before its identity mark, every link and mark around it kept; whether the line wrote old, and so was written."""
+        every link around it kept; whether the line wrote old, and so was written."""
         start, _ = self._span
         heading = self.text[0]
-        at = IdentityMark(heading).words.rfind(old)
+        at = heading.rfind(old)
         if at < 0:
             return False
         self._replace(start, start, [heading[:at] + new + heading[at + len(old):]])

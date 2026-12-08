@@ -114,7 +114,7 @@ with description("a saved graph"):
     with context("as its document"):
         with it("should name each node's fields"):
             node = json.loads(self.text)["practices"]["clean_engineering"]["nodes"][0]
-            expect(sorted(node)).to(equal(["end_line", "facts", "file", "identity", "line", "name", "node_id", "practice", "stage", "type"]))
+            expect(sorted(node)).to(equal(["end_line", "facts", "file", "line", "name", "node_id", "practice", "stage", "type"]))
 
         with it("should name each edge's fields"):
             edge = json.loads(self.text)["practices"]["clean_engineering"]["edges"][0]
@@ -402,20 +402,17 @@ def _saved_with(identity: str) -> SavedGraph:
 
 
 with description("a graph taking a practice's changes between two builds"):
-    with context("that gave a node it holds an identity, as a story map given identities is read again"):
+    with context("saved when its nodes carried identities, as a graph.json written before nodes were named by their paths"):
         with before.all:
-            from harness.graph.saved_graph import GraphChanges
-            before_save, after_save = _saved_with(""), _saved_with("st-4k2p9x")
             self.graph = Graph()
-            self.graph.practices.restore(before_save)
+            self.graph.practices.restore(_saved_with("st-4k2p9x"))
             self.stories = self.graph.practices.named("stories").reading.in_graph
-            self.stories.restore.changes(GraphChanges.between(before_save, after_save).practices["stories"])
 
-        with it("should hold the node with that identity"):
-            expect(self.stories.node("search").identity).to(equal("st-4k2p9x"))
+        with it("should hold the node by its id and name"):
+            expect(self.stories.node("search").name).to(equal("Search Books"))
 
-        with it("should find the node by that identity"):
-            expect(self.stories.node_with_identity("st-4k2p9x").name).to(equal("Search Books"))
+        with it("should write the graph again without the identity"):
+            expect(SavedGraph.from_graph(self.graph).text).not_to(contain('"identity"'))
 
 
 def _sub_epic_with(*stories: str) -> SavedPractice:

@@ -184,12 +184,19 @@ class ScreenSpecFile(StoryFile):
         base = min((len(line) - len(line.lstrip()) for line in lines), default=0)
         steps: list[StepLines] = []
         for line in lines:
-            starts = len(line) - len(line.lstrip()) == base
-            phase = self._phase_of(line, acted=any(step.phase is not StepType.GIVEN for step in steps)) if starts else steps[-1].phase
-            if not steps or (starts and phase is not steps[-1].phase):
+            phase = self._phase_opened(line, base, steps)
+            if phase is not None:
                 steps.append(StepLines(phase))
             steps[-1].lines.append(line)
         return steps
+
+    def _phase_opened(self, line: str, base: int, steps: list[StepLines]) -> StepType | None:
+        """The phase of the step line opens, after the steps before it; none when it continues the last of them, as a
+        line deeper than the body's indentation base does, or a statement of the last step's phase."""
+        if len(line) - len(line.lstrip()) != base:
+            return None
+        phase = self._phase_of(line, acted=any(step.phase is not StepType.GIVEN for step in steps))
+        return phase if not steps or phase is not steps[-1].phase else None
 
     def _phase_of(self, statement: str, acted: bool) -> StepType:
         """A check is a Then; a seed before anything is done is a Given; anything else is a When."""

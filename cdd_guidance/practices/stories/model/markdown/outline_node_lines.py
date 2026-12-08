@@ -7,16 +7,15 @@ import re
 from typing import TYPE_CHECKING
 
 from harness.graph.node_lines import NodeLines
-from harness.markdown.identity_mark import IdentityMark
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
 
 from cdd_guidance.practices.stories.model.story_map import Epic, StoryNode
-from cdd_guidance.practices.stories.model.markdown.map_reading import _DOCUMENT_SECTION, _OUTLINE_EPIC_PATTERN, _OUTLINE_ESTIMATE_PATTERN, _OUTLINE_STORY_PATTERN
+from cdd_guidance.practices.stories.model.markdown.map_reading import _DOCUMENT_SECTION, _OUTLINE_EPIC_PATTERN, _OUTLINE_ESTIMATE_PATTERN, _OUTLINE_STORY_PATTERN, start_taken_out
 
 
-# A story heading's marks and kind, the actor it points from when it names one, and its name with its identity mark.
+# A story heading's marks and kind, the actor it points from when it names one, and its name.
 _STORY_HEADING_PARTS = re.compile(r"^(?P<mark>\s*(?:#{1,6}\s+)?\(S(?::\w+)?\)\s+)(?:(?:.*?)\s*-->\s*)?(?P<name>.+)$")
 # The levels a heading of marks stands at; an outline written as indented lines stands below them all.
 _MARKED_LEVELS = 6
@@ -51,11 +50,8 @@ class OutlineNodeLines(NodeLines):
     def taken_out_with_under(self) -> None:
         """Take out its heading, the lines under it and every epic or story under it (``_span_with_under``); the last
         node of the file takes the blank lines above it with it, so the file ends as it did."""
-        lines = self._stripped
         start, end = self._span_with_under
-        while end == len(lines) and start > 1 and not lines[start - 2].strip():
-            start -= 1
-        self._replace(start, end, [])
+        self._replace(start_taken_out(self._stripped, start, end), end, [])
 
     def moved_before(self, other: Node) -> bool:
         """Move its heading, the lines under it and every epic or story under it to just before other's heading, each
@@ -80,7 +76,7 @@ class OutlineNodeLines(NodeLines):
         lines = self._stripped
         end = self._span_with_under[1] if under else self._span[1]
         mark = "(E)" if isinstance(part, Epic) else " ".join([part.story_type.outline_mark, *part.actors[:1], "-->"])
-        heading = IdentityMark(f"{'#' * min(level, _MARKED_LEVELS)} {mark} {part.name}").on(part.identity)
+        heading = f"{'#' * min(level, _MARKED_LEVELS)} {mark} {part.name}"
         put = [heading, ""] if end and not lines[end - 1].strip() else ["", heading]
         self._replace(end + 1, end, put)
 

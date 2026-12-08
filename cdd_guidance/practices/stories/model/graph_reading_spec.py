@@ -15,14 +15,9 @@ _STORY_MAP = (
     "### (S) Customer --> Place Order\n### (S) Customer --> Cancel Order\n"
 )
 
-# The identity each story of the map carries, which its section of a scenarios file carries too.
-_IDENTITIES = {"Place Order": "st-plcord", "Cancel Order": "st-cnlord"}
-
-
 def _story_heading(story: str) -> str:
-    """The scenarios file's heading of story, carrying the identity the map gives it, if the map holds it."""
-    identity = _IDENTITIES.get(story)
-    return f"## Story: {story} <!-- id:{identity} -->" if identity else f"## Story: {story}"
+    """The scenarios file's heading of story."""
+    return f"## Story: {story}"
 
 _SCENARIOS_FILE = "story_tests/sell-books/take-orders/take_orders_story.test.md"
 

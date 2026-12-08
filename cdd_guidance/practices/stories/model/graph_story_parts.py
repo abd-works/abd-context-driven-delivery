@@ -37,12 +37,12 @@ class GraphStoryParts:
         self._nodes: Dict[int, Tuple[StoryNode, Node]] = {}
 
     def made(self, part: Part, node: Node) -> Part:
-        """part, made from node and kept with it, carrying node's identity and saying the description node keeps, and a
+        """part, made from node and kept with it, carrying node's id and saying the description node keeps, and a
         story the notes and front matter its node keeps."""
         part.description_text = str(node.facts.get(_DESCRIPTION_FACT) or "")
-        # The part is the node in another shape, so it carries the identity every format writes the node with, and the
-        # node's id, which a view drawn from the part, such as the story explorer, names the node by.
-        part.identity, part.node_id = node.identity, node.node_id
+        # The part is the node in another shape, so it carries the node's id, which a view drawn from the part, such as
+        # the story explorer, names the node by.
+        part.node_id = node.node_id
         # Where the graph holds the node (``Node.path``), which an edit that renames or moves the part finds it by.
         part.read_path = node.path
         if isinstance(part, Story):

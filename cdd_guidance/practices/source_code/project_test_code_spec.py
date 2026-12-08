@@ -3,9 +3,10 @@
 
 import json
 import tempfile
+import time
 from pathlib import Path
 
-from expects import be_false, be_true, equal, expect
+from expects import be_below, be_false, be_true, equal, expect
 from mamba import after, before, context, description, it
 
 from cdd_guidance.practices.source_code.test_files import ProjectTestCode
@@ -13,6 +14,10 @@ from cdd_guidance.practices.source_code.test_files import ProjectTestCode
 # Seed: a project's spec support kept under a production name, and the config that names it as test code.
 _SUPPORT = "checks/template_checks.py"
 _CONFIG = {"test_code": {"files": ["checks/template_*.py"]}}
+# How many patterns a large config names, how many times a refresh asks about one file, and how long those asks may take.
+_PATTERNS = 20
+_ASKS = 20000
+_ASKED_SECONDS = 0.05
 
 
 def _project(config: dict | None) -> Path:
@@ -71,3 +76,17 @@ with description("the test code of a project") as self:
         with it("should read the stub and its transformer as test doubles, whose calls are no use, though production rules judge them"):
             files = ("sim/mid-tier/sim-mid-tier-stub.ts", "sim/mid-tier/sim-stub-transformer.ts")
             expect([(self.test_code.is_example_code(file), self.test_code.is_test_code(file)) for file in files]).to(equal([(True, False), (True, False)]))
+
+    # Issue #157: a refresh asks whether a file is test code hundreds of thousands of times, 18 s on this repository,
+    # each ask parsing the file's name and matching every pattern the config names again.
+    with context("asked about one file many times, its config naming many patterns"):
+        with before.all:
+            many = {"test_code": {"files": [f"checks/template_{each}_*.py" for each in range(_PATTERNS)]}}
+            test_code = ProjectTestCode.from_project(_project(many))
+            started = time.perf_counter()
+            for _ in range(_ASKS):
+                test_code.is_test_code("shop/orders/order_service.py")
+            self.seconds = time.perf_counter() - started
+
+        with it("should answer from what it found the first time, in a few milliseconds"):
+            expect(self.seconds).to(be_below(_ASKED_SECONDS))

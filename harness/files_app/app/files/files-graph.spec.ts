@@ -1,6 +1,6 @@
 // The Files app's acceptance tests for its graph view, story by story as
 // story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/render-practice-graph-in-practice-explorer/render_practice_graph_in_practice_explorer_story.test.md
-// writes them; what the session's graph answers is proved by the sub-epic's story tests in story_tests/review-generated-work-in-file-viewer/.
+// writes them; what the session's graph answers is proved by the story tests of the Files app's stories under story_tests/.
 import { fireEvent, render } from '@testing-library/react'
 import { createElement } from 'react'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -144,7 +144,7 @@ class FakeFilesServer implements CddApi {
     if (path.endsWith('/graph-branch')) return this.entry(this.node(String(body.node_id)), body.paths as string[], true) as Result
     if (path.endsWith('/graph-node-ranges')) await this.heldRanges.get(String(body.node_id))
     if (path.endsWith('/graph-node-ranges')) return this.ranges(this.node(String(body.node_id)), body.paths as string[]) as Result
-    if (path.endsWith('/graph-members')) return CHECKOUT_FLOW_NODES.filter(node => node.file && !node.shows && node.type !== 'When').map(node => ({ node: { node_id: node.id, name: node.name, type: node.type, identity: '', practice: '', source: { file: node.file, start_line: 1, end_line: 1 } } })) as Result
+    if (path.endsWith('/graph-members')) return CHECKOUT_FLOW_NODES.filter(node => node.file && !node.shows && node.type !== 'When').map(node => ({ node: { node_id: node.id, name: node.name, type: node.type, practice: '', source: { file: node.file, start_line: 1, end_line: 1 } } })) as Result
     if (path.endsWith('/cdd/progress')) return this.progress.map(message => ({ tool: 'session.graph_trees', message })) as Result
     if (path.endsWith('/file')) return { path: body.path, text: 'line\n'.repeat(700), language: 'python', comments: [], folds: [], violations: body.rules ? [BROKEN_RULE] : [], changes: [] } as Result
     return null
@@ -205,7 +205,7 @@ class FakeFilesServer implements CddApi {
     const rules = node.rules ?? []
     const metrics = node.metrics ?? []
     const label = node.label ?? node.name
-    const sent = { node_id, name: node.name, type: node.type, type_label: node.typeLabel ?? node.type, identity: '', practice: '', source: null }
+    const sent = { node_id, name: node.name, type: node.type, type_label: node.typeLabel ?? node.type, practice: '', source: null }
     const edge = node.edge ? { kind: node.edge, display: 'relationship', parent: node.parent, child: node_id, facts: {} } : null
     if (!isOpened) return { node: sent, label, children: [], rules, rule_texts: {}, metrics, edge, children_left_out: below.length } as ExplorerEntryData
     return { node: sent, label, children: below.map(child => this.entry(child, paths, false)), rules, rule_texts: {}, metrics, edge, children_left_out: 0 } as ExplorerEntryData

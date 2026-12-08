@@ -347,11 +347,11 @@ class Screen(ServesStories):
 
 
 def screen_reference(screen: Optional[Node]) -> Optional[dict[str, str]]:
-    """How a record names a screen it links to, the Screen or its node on the graph: by its identity, the one way a link
-    reaches a screen; none for no screen."""
+    """How a record names a screen it links to, the Screen or its node on the graph: by its path on the map, the kebab
+    case of its name, the one way a link reaches a screen; none for no screen."""
     if screen is None:
         return None
-    return {"identity": screen.identity}
+    return {"path": screen.local_name}
 
 
 class UxComponent(UxNode):

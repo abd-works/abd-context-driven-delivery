@@ -14,7 +14,7 @@ from pathlib import Path
 from typing import NamedTuple
 
 from harness.graph.model_node import ModelChildren
-from harness.graph.same_nodes import SameNodes
+from harness.graph.same_places import SamePlaces
 from harness.graph.graph import Graph
 from harness.markdown.markdown import heading_anchor
 
@@ -329,12 +329,12 @@ class Aggregate(DomainNode, Module):
         """Keep the sentence, group, and consumed events it has, and take earlier's where it has none, as an aggregate
         read from a drawing takes what the document it is written onto held; what a root listed under it, as the
         bounded-context map writes it, says it is; and each card's words from the earlier card it writes again
-        (``SameNodes``), given the card each class of the document is drawn inside (drawn_in)."""
+        (``SamePlaces``), given the card each class of the document is drawn inside (drawn_in)."""
         self.description = self.description or earlier.description
         self.group = self.group or earlier.group
         self.consumed_events = self.consumed_events or list(earlier.consumed_events)
         self._take_root_words_from(earlier)
-        held = SameNodes(earlier.classes)
+        held = SamePlaces(earlier.classes)
         for place, card in enumerate(self.classes):
             if (was := held.of(card, place)) is not None:
                 card.take_words_from(was, drawn_in)
@@ -442,13 +442,17 @@ class Aggregate(DomainNode, Module):
     def _relationship_named_by(self, card: DomainClass, prop: Property) -> str:
         """The relationship a property's type names: an aggregation for a repository's collection of the root, a
         composition for a member the aggregate holds; none otherwise."""
-        named = pascal_type_names(prop.type_hint or "")
-        roots = {item.name for item in self.classes if item.is_root}
-        if card.is_repository and any(part in roots for part in named) and prop.type_hint.strip() not in roots:
+        if card.is_repository and self._collects_a_root(prop):
             return "aggregation"
+        named = pascal_type_names(prop.type_hint or "")
         if named and named[0] in {item.name for item in self.member_cards}:
             return "composition"
         return prop.stereotype
+
+    def _collects_a_root(self, prop: Property) -> bool:
+        """Whether prop's type is a collection of one of the aggregate's roots, not the root itself."""
+        roots = {item.name for item in self.classes if item.is_root}
+        return any(part in roots for part in pascal_type_names(prop.type_hint or "")) and prop.type_hint.strip() not in roots
 
 
 class ContextMapping(DomainNode):
@@ -459,12 +463,12 @@ class ContextMapping(DomainNode):
     _semantic_type_name = "ContextMapping"
     graph_facts = ("local", "remote", "pattern")
 
-    def __init__(self, local: str = "", remote: str = "", line: int = 0, pattern: str = "") -> None:
+    def __init__(self, local: str = "", remote: str = "", line: int = 0) -> None:
         super().__init__(f"{local} → {remote}", line)
         self.local = local
         self.remote = remote
         # The integration pattern the mapping follows, when the document that lists it names one.
-        self.pattern = pattern
+        self.pattern = ""
 
     @property
     def aggregate_names(self) -> dict[str, str]:

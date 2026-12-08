@@ -57,7 +57,7 @@ Corrected by the person (2026-12-02): every folder starts closed, so All files s
 
 ## Story: List Every File In Session Folders
 
-Requested (the person, 2026-11-26): an "All files" scope button, placed before the file bar's ▤ and Δ scope buttons, that shows every file and folder in the session's folders, "everything that is there, not only the files the fidelities name or the changed ones". Corrected by the person (2026-12-02): "all files should respect practice filters": All files shows a file in a format selected when it belongs to a fidelity listed, and a file no fidelity declares only while no practice is selected (`SessionFiles.listed_by`, the rule `ticket.root_files` follows). Browser test: `list-all-files-for-selection.story.ui_e2e_spec.py`.
+Requested (the person, 2026-11-26): an "All files" scope button, placed before the file bar's ▤ and Δ scope buttons, that shows every file and folder in the session's folders, "everything that is there, not only the files the fidelities name or the changed ones". Defined by the person (2026-12-05), replacing the correction of 2026-12-02 that All files should respect practice filters: All files is every file under the session's root and its child folders, with no other filter; the practice, fidelity and format filters apply from Session files onwards (`session.all_files`, *SessionFiles.every_one_by* with *FileListing.of_any*). Browser test: `list-all-files-for-selection.story.ui_e2e_spec.py`.
 
 #### Scenario: List every file in the session's folders
 
@@ -69,16 +69,16 @@ Requested (the person, 2026-11-26): an "All files" scope button, placed before t
 *And* each says whether the stages, practices and formats selected list it, so the file bar shows the files they list
 *And* with no practice selected they list every one of them, so the file bar lists each file once, *notes.txt* and *board/.context/story-map.md* among them
 
-#### Scenario: Leave out the files of a practice turned off
+#### Scenario: List the files of a practice turned off
 
-Found live on pml-web's main session (2026-12-02): with Stories and DDD on and UX, Clean Engineering and BDD off, All files still listed *.claude*, *agents*, *src*, *tests* and root files such as *package.json*.
+The person's definition (2026-12-05): All files is every file under the session's roots, with no other filter; a practice turned off and a file no fidelity declares leave Session files and Changed, never All files.
 
 *Given* the session of ticket checkout-flow has Stories and Clean Engineering on, and UX, DDD and BDD off
 *And* its project holds the story test *delete-ticket.story.shared.py*, the design canvas *design/ux/design-canvas/version-1/project/canvas.json* and *README.md*, a file no fidelity declares
 *When* the Files app opens on All files
 *Then* the file bar lists the story test, a file of Stories
-*And* it leaves out the design canvas, a file of UX, a practice turned off
-*And* it leaves out *README.md*, a file no fidelity declares, while a practice is selected
+*And* it lists the design canvas, a file of UX, a practice turned off
+*And* it lists *README.md*, a file no fidelity declares, while a practice is selected
 
 #### Scenario: List each file once when roots overlap
 

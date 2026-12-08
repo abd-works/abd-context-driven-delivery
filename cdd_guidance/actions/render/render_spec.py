@@ -1587,15 +1587,15 @@ _CANVAS_SCENARIOS = """\
 
 #### Scenario: List every book
 
-*Given* the ++shelf++ holds ++two books++ <!-- id:gi-shf001 -->
-*When* the **Customer** opens the book list <!-- id:wh-b00k51 -->
-*Then* every book is listed <!-- id:th-ebl001 -->
+*Given* the ++shelf++ holds ++two books++
+*When* the **Customer** opens the book list
+*Then* every book is listed
 
 #### Scenario Outline: Order a number of copies
 
-*Given* the **Customer** has an empty basket <!-- id:gi-emb001 -->
-*When* the **Customer** orders <copies> copies <!-- id:wh-ord001 -->
-*Then* the basket holds <copies> lines <!-- id:th-bhl001 -->
+*Given* the **Customer** has an empty basket
+*When* the **Customer** orders <copies> copies
+*Then* the basket holds <copies> lines
 
 #### Examples
 
@@ -1789,8 +1789,8 @@ with description("A comment on a published design canvas, after the scenarios fi
         self.answer("List every book id:sell-books/browse-books/browse-book-list/list-every-book")
         scenarios = self.project.root / _CANVAS_STORY_FILE
         scenarios.write_text(scenarios.read_text(encoding="utf-8").replace(
-            "*Given* the ++shelf++ holds ++two books++ <!-- id:gi-shf001 -->",
-            "*Given* the **Customer** is signed in <!-- id:gi-sgn001 -->\n*And* the ++shelf++ holds ++three books++ <!-- id:gi-shf001 -->"), encoding="utf-8")
+            "*Given* the ++shelf++ holds ++two books++",
+            "*Given* the **Customer** is signed in\n*And* the ++shelf++ holds ++three books++"), encoding="utf-8")
         self.reworded = self.answer("And the shelf holds three books id:sell-books/browse-books/browse-book-list/list-every-book/step-1/step-1")
         self.added = self.answer("Given the Customer is signed in id:sell-books/browse-books/browse-book-list/list-every-book/step-1")
 

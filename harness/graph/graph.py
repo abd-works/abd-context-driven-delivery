@@ -38,7 +38,7 @@ from harness.graph.schema_edges import SchemaEdges
 from harness.graph.schema_rules import PracticeSchema
 from harness.graph.document_files import DocumentFiles
 from harness.graph.file_node import FILE_NODE_TYPE, HOLDS
-from harness.graph.saved_graph import GRAPH_FILE_NAME, WRITTEN_IN_FACT, FactValue, NodeFacts, NodeIdentity, PracticeChanges, SavedGraph, SavedGraphFile, SavedNode, SavedPractice, minted_identity
+from harness.graph.saved_graph import GRAPH_FILE_NAME, WRITTEN_IN_FACT, FactValue, NodeFacts, NodeIdentity, PracticeChanges, SavedGraph, SavedGraphFile, SavedNode, SavedPractice
 
 if TYPE_CHECKING:
     from harness.agent_tools.tool_call import ToolCall
@@ -107,7 +107,7 @@ def as_code_writes(text: str) -> tuple[str, ...]:
     return (text, text.replace('"', '\\"'), text.replace("'", "\\'"))
 
 
-class Source:  # id:cl-3kptzi
+class Source:
     """Source text Monaco displays: file, start and end line, and text with each call marked. Its data is where it is:
     its file and its lines; its text is read from the file only when a view asks for it."""
 
@@ -315,7 +315,7 @@ class Source:  # id:cl-3kptzi
 _NOT_HELD = object()
 
 
-class Node:  # id:cl-kzcc2q
+class Node:
     """children is the list populate writes on this node. Direct edges are the children. Grouped and relationship edges sit under one child named for the kind.
 
     A practice's parsed objects (a class, an operation, a scenario, a step) are nodes themselves: a practice reader adds
@@ -336,7 +336,6 @@ class Node:  # id:cl-kzcc2q
     _node_id_data = attribute_data("node_id", str)
     _name_data = attribute_data("name", str)
     _type_data = attribute_data("type", str)
-    _identity_data = attribute_data("identity", str)
     _source_data = attribute_data("source", Optional[Source])
 
     def __init__(self, practice: PracticeGuidance, identity: NodeIdentity, source: Source) -> None:
@@ -347,7 +346,6 @@ class Node:  # id:cl-kzcc2q
         # under (``path``); none once a change to the node or a node above it forgot it (``forget_paths``).
         self._kept_path: tuple[int, PracticeSchema, str] | None = None
         self.name = identity["name"]
-        self.identity = identity.get("identity", "")
         self.source = source
         self.stage = ""
         self.data: NodeFacts = {}
@@ -417,20 +415,6 @@ class Node:  # id:cl-kzcc2q
     def practice_key(self) -> str:
         """The key of the practice that holds the node; empty for a node no practice holds yet."""
         return self.practice.key if self.practice is not None else ""
-
-    def carried_identity(self) -> str:
-        """The identity a format writes this node with: the one a format gave it, else one minted now and kept, so
-        every format it is written to next carries the same one."""
-        if not self.identity:
-            self.carry_identity(minted_identity(self.type))
-        return self.identity
-
-    def carry_identity(self, identity: str) -> None:
-        """Take identity, the id a format this node is written in carries, as this node's own, and let its practice find
-        it by that id (``node_with_identity``)."""
-        self.identity = identity
-        if self.practice is not None and self.practice.reading.in_graph is not None:
-            self.practice.reading.in_graph.hold_identity(self)
 
     @property
     def local_name(self) -> str:
@@ -726,7 +710,7 @@ class RelationshipGroup(Node):
     is_group = True
 
 
-class NodeTree:  # id:cl-um4cul
+class NodeTree:
     """One node's place in its practice's explorer tree, which the node makes once and keeps (``node.tree``): it puts
     the node under its parent and the nodes its edges lead to under it, takes it out again for a rebuild, and writes
     the node's entry with the entries below it. The node keeps its ``parent`` and ``children``; this part keeps whether
@@ -895,7 +879,7 @@ class NodeTree:  # id:cl-um4cul
         return node.rules.shown
 
 
-class Inventory:  # id:cl-gsw29t
+class Inventory:
     """Every open practice the graph's views show (``graph.practices.shown``) as the explorer's inventory shows it, with
     the pattern overlays applied and those available, read from the graph."""
 
@@ -919,7 +903,7 @@ class Inventory:  # id:cl-gsw29t
         return self._graph.applied_patterns.available
 
 
-class AppliedOverlays(Inventory):  # id:cl-uxil17
+class AppliedOverlays(Inventory):
     """The inventory after a change of pattern overlays, with a sentence naming the patterns now applied, and those
     asked for that are no pattern the graph's project can use, with the ones it can."""
 
@@ -936,7 +920,7 @@ class AppliedOverlays(Inventory):  # id:cl-uxil17
 
 
 @hosted_only
-class GraphExplorer:  # id:cl-64ke71
+class GraphExplorer:
     """The explorer's queries on the graph, published as the graph's own tools under the toolset name ``graph``: mixed
     into *Graph*, whose practices, nodes, and pattern overlays it reads. Each query takes the filter its call asks for
     (a *FilterRequest*) and makes a *Filter* for it, so no filter stays chosen on the server between calls."""
@@ -1056,7 +1040,7 @@ class GraphExplorer:  # id:cl-64ke71
         return kept.opened() if kept is not None else ExplorerEntry(node, label=entry.label)
 
 
-class PracticeNodes:  # id:cl-0gopbs
+class PracticeNodes:
     """One practice's part of the graph that holds it: the root node its explorer tree starts from, the folder its
     source is read from, and its nodes, which it holds itself by id, by type, and the relationship groups its explorer
     tree puts edges under. The graph makes one for each practice it holds, keeps it, and gives it to the practice
@@ -1073,9 +1057,6 @@ class PracticeNodes:  # id:cl-0gopbs
         self._reads_under: list[Path] | None = None
         self._root: Node | None = None
         self._by_id: dict[str, Node] = {}
-        # The nodes that carry each identity, in the order they were held: one node read from each format it is written
-        # in, which formats-share-identity reads to find a copied identity or a rename made in one format only.
-        self._by_identity: dict[str, list[Node]] = {}
         # The nodes by type. A type offered before any node of it is read holds none yet; the types keep the order
         # each was first offered or held, so the explorer lists them the same way in every process.
         self._by_type: dict[str, list[Node]] = {}
@@ -1234,19 +1215,10 @@ class PracticeNodes:  # id:cl-0gopbs
         self.graph.paths.held()
         self._by_type.setdefault(node.type, []).append(node)
         self._by_id[node.node_id] = node
-        self.hold_identity(node)
-
-    def hold_identity(self, node: Node) -> None:
-        """Find node by its identity from now on; nothing for a node no format gave one."""
-        if node.identity:
-            self.graph.build.changed()
-            held = self._by_identity.setdefault(node.identity, [])
-            if node not in held:
-                held.append(node)
 
     def node_at_path(self, path: str) -> Node | None:
         """The practice's node at path (``Node.path``), matched exactly: the first held of those read from each file it
-        is written in, as ``node_with_identity`` answers; none when no node is there, or when two in one file are, since
+        is written in; none when no node is there, or when two in one file are, since
         two siblings of one local name are a fault ``duplicate_paths`` reports, never a choice to guess."""
         held = self.nodes_at_path(path)
         files = [node.source.file if node.source is not None else "" for node in held]
@@ -1285,18 +1257,6 @@ class PracticeNodes:  # id:cl-0gopbs
         self._paths = (self.graph.paths.revision, schema, found)
         return found
 
-    def node_with_identity(self, identity: str) -> Node | None:
-        """The practice's node that carries identity, the first held of those read from each format it is written in;
-        none when no node does."""
-        held = self.nodes_with_identity(identity)
-        return held[0] if held else None
-
-    def nodes_with_identity(self, identity: str) -> list[Node]:
-        """Every node of the practice that carries identity, in the order they were held: the node as each format it
-        is written in reads it; none for an identity no node carries. A node another node of its id has taken the
-        place of, as a file read again makes its nodes anew, is no longer one of them."""
-        return [node for node in self._by_identity.get(identity, []) if self._by_id.get(node.node_id) is node]
-
     def release(self, node: Node) -> None:
         """Let go of node when the practice holds it, so another practice can take it; nothing when another node holds
         its id."""
@@ -1305,9 +1265,6 @@ class PracticeNodes:  # id:cl-0gopbs
         self.graph.build.changed()
         self.graph.paths.placed(node)
         del self._by_id[node.node_id]
-        held = self._by_identity.get(node.identity, [])
-        if node in held:
-            held.remove(node)
         bucket = self._by_type.get(node.type, [])
         if node in bucket:
             bucket.remove(node)
@@ -1318,7 +1275,6 @@ class PracticeNodes:  # id:cl-0gopbs
             self.graph.build.changed()
             self.graph.paths.held()
             self._by_id = {node_id: node for node_id, node in self._by_id.items() if id(node) not in dropped}
-            self._by_identity = {identity: [node for node in held if id(node) not in dropped] for identity, held in self._by_identity.items()}
             self._by_type = {kind: [node for node in group if id(node) not in dropped] for kind, group in self._by_type.items()}
         return dropped
 
@@ -1360,7 +1316,7 @@ class PracticeNodes:  # id:cl-0gopbs
         return found
 
 
-class PracticeLoading:  # id:cl-qhn1yw
+class PracticeLoading:
     """What a load, a refresh, or a restore does to the nodes one practice holds, which its part of the graph makes
     once and keeps (``practice.reading.in_graph.loading``): open the practice on a root with its root node alone, close
     it, and drop the nodes read from files read again."""
@@ -1626,10 +1582,9 @@ class PracticeRestore:
         if node is None:
             node = Node(part.practice, kept.record, Source.from_root(part.source_root, kept.location))
             part.hold(node)
-        elif node.type != kept.type or node.identity != kept.identity:
+        elif node.type != kept.type:
             part.release(node)
             node.type = kept.type
-            node.identity = kept.identity
             part.hold(node)
         node.name = kept.name
         node.source = Source.from_root(part.source_root, kept.location)
@@ -1765,7 +1720,7 @@ def _built_on_in(practice: PracticeGuidance, held: list[PracticeGuidance]) -> Pr
 
 @language_adapter(language="typescript")
 @agent_toolset
-class Graph(GraphExplorer):  # id:cl-rixr7y
+class Graph(GraphExplorer):
     """One graph. Builders fill nodes, edges, and rules. The explorer reads the tree.
 
     The graph holds its practices (``graph.practices``): the PracticeGuidance objects it is given, each of which knows

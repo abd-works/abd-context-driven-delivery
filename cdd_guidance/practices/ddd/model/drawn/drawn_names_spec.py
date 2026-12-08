@@ -2,12 +2,12 @@
 parent, as every other format does, and carries no identity: a drawing reads back each context and aggregate at the
 path its labels give, so it merges with the document it was drawn from by path."""
 
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 from expects import equal, expect
 from mamba import before, context, description, it
 
-from harness.drawio import DrawioFile
 from cdd_guidance.practices.ddd.model.drawio.drawio_bounded_context_map import DrawIOBoundedContextMap
 from cdd_guidance.practices.ddd.model.markdown.nodes import MarkdownBoundedContextMap
 from cdd_guidance.practices.ddd.model.whiteboard.whiteboard_bounded_context_map import WhiteboardBoundedContextMap
@@ -25,8 +25,9 @@ def _places(drawn) -> list[str]:
 
 
 def _carried(xml) -> dict:
-    """The identity each cell carries, by the cell's id; none for a cell that carries none."""
-    return {cell.id: cell.identity for cell in DrawioFile.from_text(xml).whole.cells if cell.identity}
+    """The identity field (``cdd_id``) each cell's holder carries, by the cell's id; none for a drawing that names its
+    nodes by their places alone."""
+    return {cell.get("id"): cell.get("cdd_id") for cell in ET.fromstring(xml).iter() if cell.get("cdd_id")}
 
 
 with description("a bounded context map drawn from a document"):

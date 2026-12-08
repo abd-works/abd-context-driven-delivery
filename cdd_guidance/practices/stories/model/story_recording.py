@@ -209,7 +209,7 @@ class StorySources:
         return iter([self._by_file[file] for file in sorted(self._by_file)])
 
 
-class StoryRecording:  # id:cl-fzu4qz
+class StoryRecording:
     """One writing of a story map onto the practice that holds Stories: the practice and graph it writes to, where in
     the map's own files each node sits, and how many stories it has announced. The map makes one per ``record`` and
     each node records itself through it."""
@@ -254,7 +254,7 @@ class StoryRecording:  # id:cl-fzu4qz
         the stories they write, so those stories hold no part, while every other story keeps its scenarios,
         backgrounds and examples, and its node, as the graph read them. Epics and increments stay as they are."""
         for story in [*self.story_map.descendants.stories(), *self.story_map.unplaced_stories]:
-            held = self._in_graph.node(self._own_id(story, f"stories:Story:{file_of(story)}:{story.name}"))
+            held = self._in_graph.node(f"stories:Story:{file_of(story)}:{story.name}")
             if held is None or self.graph.edges.direct_children(held):
                 continue
             story.record(self, self.graph.edges.direct_parent(held))
@@ -266,8 +266,7 @@ class StoryRecording:  # id:cl-fzu4qz
 
     def add(self, story_object: "StoryNode", node_id: str, lines: "Source") -> Node:
         """story_object added as the graph node node_id, called by its recorded name and of its recorded type, at
-        lines; the node already called node_id when two objects share it (``_own_id``)."""
-        node_id = self._own_id(story_object, node_id)
+        lines; the node already called node_id when two objects share it."""
         if not self._in_graph.holds(node_id):
             story_object.name = story_object.recorded_name
             story_object.type = story_object.recorded_type
@@ -276,16 +275,6 @@ class StoryRecording:  # id:cl-fzu4qz
         self._place_in_drawing(node)
         self._nodes[id(story_object)] = node
         return node
-
-    def _own_id(self, story_object: "StoryNode", node_id: str) -> str:
-        """node_id, which names story_object by its kind, file and name; with story_object's identity after it when the
-        graph already holds node_id for a node carrying another identity. Two objects of one name are one node only when
-        neither identity mark says otherwise, as an epic its story map and its scenarios file both write; two siblings of
-        one name, such as two sub-epics a person added from the Story UI, carry two identities and are two nodes."""
-        held = self._in_graph.node(node_id)
-        if held is None or held is story_object or not held.identity or not story_object.identity or held.identity == story_object.identity:
-            return node_id
-        return f"{node_id}:{story_object.identity}"
 
     def _place_in_drawing(self, node: Node) -> None:
         """Record that node, read from a markdown story map or thin slice, is drawn in the drawio and the whiteboard

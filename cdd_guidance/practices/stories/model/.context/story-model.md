@@ -157,6 +157,18 @@ Being replaced (card d18804959547, `.sessions/graph-fixes/story-ui-edit-strategy
 
 The map a Stories file was read as, in its format's classes, made to say what the map the knowledge graph built of the file says once edited: each edited part is matched to the part read as it by identity, else name, else its place among the parts the edit renamed; a matched part takes what the edited one says and keeps its read lines (a scenarios document's lines, an outline's, a thin slice's increments), an unmatched one is copied in, and a read part the edited map no longer holds is dropped.
 
+## MovedInGraph (moved_in_graph.py)
+
+An edit to a Stories file made on what the knowledge graph holds of it, once the node's own lines were written: a move, a removal, an addition, a rename, a description, an example's row, and an increment's stories, description or place, each taken in place without reading the map's files again. What a read of the file would give a node it asks *FileAsItReads*; calling a node by a new name it asks *NodeNames*.
+
+## FileAsItReads (moved_in_graph.py)
+
+A Stories file as it reads now, by itself, once an edit wrote its lines: the story map its read makes (`story_map`), the part of it at the path the knowledge graph holds that part at once read (`part_at`, `path_of`, below a story of a scenarios file after the story's path), and the example at a node's place in its scenario's table (`example_at`). Split from *MovedInGraph*.
+
+## NodeNames (moved_in_graph.py)
+
+Calls a story map node of the knowledge graph by a new name, under the graph id that name gives it (`call`), and says whether another node already holds that id (`taken`). Split from *MovedInGraph*.
+
 ## GraphStoryMap
 
 Being replaced as the map a tool edits (card d18804959547): it makes a detached copy of each epic and story, which a tool's edit cannot reach the graph through. The map a tool edits is loaded on the graph instead, each node the graph's own, of the classes of the format its file is written in; GraphStoryMap stays for what only reads, such as a render.
@@ -225,9 +237,9 @@ The end-to-end test runs of the stories, read into the knowledge graph only when
 	// tool: this epic, with everything under it, the last sub-epic of parent; refused when parent is under it
 	-> parent.add_sub_epic(self)
 
-## CodeHeld : StoryNode
+## CodeHeld : StoryNode, CodeReadWith
 
-The code a node was read with in a language: the block it was written as (`written`), the story file a story was read with (`file_written`), and the code its scenarios or steps share (`setup`). Epic, Story, Background, Scenario, and Step extend it; an Example and an Increment are written with no code of their own.
+The code a node was read with in a language: the block it was written as (`written`) and the code its scenarios or steps share (`setup`), both *CodeReadWith*'s (`source_code`), which BDD's *BehaviorNode* shares, and the story file a story was read with (`file_written`). Epic, Story, Background, Scenario, and Step extend it; an Example and an Increment are written with no code of their own.
 
 + written: WrittenBlock | None
 + file_written: WrittenBlock | None
@@ -455,7 +467,7 @@ How markdown writes one node's lines, which its *ModelNode* edits write through 
 
 ----
 + written_lines(): list[str]
-	// MarkdownEpic, MarkdownStory, MarkdownScenario: its heading at the level its place gives it, its name and identity mark, then the description under it
+	// MarkdownEpic, MarkdownStory, MarkdownScenario: its heading at the level its place gives it, its name, then the description under it
 	// MarkdownStep: its one step line, keyword and text
 	// a move writes the node's block with each heading raised or lowered to its new level; a removal takes the block out
 
@@ -560,19 +572,33 @@ A story map written as test code: a folder for each epic and sub-epic, and one f
 	// the one load for every language: each story file under the tests root is one sub-epic
 	-> story_file(path, text).stories, .own_code
 	// each file read once: a story made from each story block; a file the language cannot read in blocks (Python that does not parse) is read from its text (`StoryFile.read_text`, the named fallback over *StorySyntax*)
+	-> EpicFolders(self).read(path, text)
 + render(canonical: StoryMap, previous: dict[str, str] | None = None): dict[str, str]
 	Invariant: previous is the path-to-content map already on disk, never one text
 	// each epic, story, scenario, and step without code in this language takes the previous tree's code for the same names
 	-> parse(previous)
-	-> adopt_code
+	-> AdoptedCode(language).adopted(model, kept)
 + save(): dict[str, str]
-+ adopt_code(kept: CodeStoryMap): None
 + project: Path | None
 	// the folder a story file's own reads, such as its examples module, are found in; set by each load
 + story_file(path: str, content: str, project: Path | None = None): StoryFile
 	// always answers, the kind picked once: a block reader (Python, brace), a screen spec, a shared story file, or the text kind for a language that reads no blocks
 + read_from_code: bool
 	// property: some sub-epic or story in this tree was read from a file in this language
+
+## AdoptedCode (code_story_map.py)
+
+The code a render into a language takes from the story tree already on disk: each epic, story, background, scenario and step of the rendered map with no code in that language takes the code the tree holds for the node of the same name, and each step the body of the step with the same text. Split from *CodeStoryMap*, whose rendering only asks it.
+
++ AdoptedCode(language: CodeLanguage | None)
++ adopted(model: CodeStoryMap, kept: CodeStoryMap): None
+
+## EpicFolders (code_story_map.py)
+
+Where each story file a code story map loads puts its stories: on the epic or sub-epic its folders under the tests root name, each made the first time it is named. A story's own file (one story, in a folder named as the file is) has the folders above it as its epic and sub-epics; any other story file, a shared one or a screen spec, is one sub-epic's, named as the epic its header names when it names one. A story a file writes again beside its story test, of the same name, gives that story its scenarios. Split from *CodeStoryMap*, whose load makes one and reads each file through it.
+
++ EpicFolders(story_map: CodeStoryMap)
++ read(path: str, content: str): None
 
 ## StoryWriting
 

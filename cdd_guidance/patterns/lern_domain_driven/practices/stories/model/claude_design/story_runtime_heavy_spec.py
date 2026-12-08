@@ -37,7 +37,7 @@ export function domainRepositories() { return { planRepository }; }
 
 SHARED_STORY = """
 import { expect } from 'vitest';
-import { ctx, scenario, shareStory } from '../../test-utils/story-test/story-test';
+import { ctx, scenario, shareStory } from '../../../test-utils/story-test/story-test';
 
 shareStory('Place Order', () => {
   scenario('Customer places an order', ({ given, when, then }) => {
@@ -58,16 +58,12 @@ shareStory('Place Order', () => {
       then('the order holds the plan', () => {});
     });
   });
-  scenario('Customer places an order', ({ given, then }) => {
-    given('the Atlas plan is in the catalog', () => { (ctx.planRepository as any).save({ name: 'Atlas' }); });
-    then('the catalog holds the Atlas plan', () => {});
-  });
 });
 """
 
-# Another story written with the same name, registered after the first: the bundle plays a story by its identity.
+# Another story written with the same name, in another sub-epic's folder: the bundle plays a story by its path.
 SAME_NAMED_STORY = """
-import { scenario, shareStory } from '../../test-utils/story-test/story-test';
+import { scenario, shareStory } from '../../../test-utils/story-test/story-test';
 
 shareStory('Place Order', () => {
   scenario('Customer cancels an order', ({ given, then }) => {
@@ -85,23 +81,22 @@ vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), sandbox);
 const fixtures = sandbox.CanvasFixtures;
 (async () => {
-  const story = 'st-plcord';
-  const scenario = 'sc-plcord';
+  const story = 'order/place-order';
+  const scenario = 'order/place-order/customer-places-an-order';
   const before = (await fixtures.load(story, scenario, 0)).planRepository.all();
   const beforeOrder = fixtures.bindings().order ?? null;
   const after = (await fixtures.load(story, scenario, 1)).planRepository.all();
   const afterOrder = fixtures.bindings().order;
-  await fixtures.load(story, 'sc-regcrd', 0);
+  await fixtures.load(story, 'order/place-order/customer-registers-credentials', 0);
   const entered = { credentials: fixtures.bindings().credentials ?? null, registered: fixtures.bindings().registered ?? null };
-  await fixtures.load(story, 'sc-regcrd', 1);
+  await fixtures.load(story, 'order/place-order/customer-registers-credentials', 1);
   const applied = fixtures.bindings().registered ?? null;
-  await fixtures.load(story, 'sc-ordpln', 1, 1);
+  await fixtures.load(story, 'order/place-order/customer-orders', 1, 1);
   const rowOrder = fixtures.bindings().order;
-  const sameName = (await fixtures.load(story, 'sc-plcor2', 0)).planRepository.all();
   let unknownRow = null;
-  try { await fixtures.load(story, 'sc-ordpln', 0, 2); } catch (problem) { unknownRow = problem.message; }
+  try { await fixtures.load(story, 'order/place-order/customer-orders', 0, 2); } catch (problem) { unknownRow = problem.message; }
   console.log(JSON.stringify({ scenarios: fixtures.scenarios(story), actions: fixtures.actions(story, scenario),
-    before, beforeOrder, after, afterOrder, entered, applied, rowOrder, sameName, unknownRow }));
+    before, beforeOrder, after, afterOrder, entered, applied, rowOrder, unknownRow }));
 })();
 """
 
@@ -114,9 +109,9 @@ vm.createContext(sandbox);
 vm.runInContext(fs.readFileSync(process.argv[1], 'utf8'), sandbox);
 vm.runInContext(fs.readFileSync(process.argv[2], 'utf8'), sandbox);
 (async () => {
-  const thens = await sandbox.CanvasTests.test('st-plcord', 'sc-plcord');
+  const thens = await sandbox.CanvasTests.test('order/place-order', 'order/place-order/customer-places-an-order');
   let refused = null;
-  try { await sandbox.CanvasFixtures.test('st-plcord', 'sc-plcord'); } catch (problem) { refused = problem.name; }
+  try { await sandbox.CanvasFixtures.test('order/place-order', 'order/place-order/customer-places-an-order'); } catch (problem) { refused = problem.name; }
   console.log(JSON.stringify({ thens, canTest: sandbox.CanvasTests.canTest, screensCanTest: sandbox.CanvasFixtures.canTest, refused }));
 })();
 """
@@ -161,9 +156,7 @@ def _place_order_map() -> StoryMap:
     story_map = StoryMap()
     epic = Epic("Order", 1)
     story = Story("Place Order", 1)
-    story.identity = "st-plcord"
     scenario = Scenario("Customer places an order", 1)
-    scenario.identity = "sc-plcord"
     for line, (text, kind) in enumerate([("the Ace plan is in the catalog", StepType.GIVEN), ("the customer orders the Ace plan", StepType.WHEN),
                                          ("the order holds the Ace plan", StepType.THEN), ("the catalog holds the Ace plan once", StepType.THEN),
                                          ("the order holds the Atlas plan", StepType.THEN)], start=1):
@@ -200,9 +193,9 @@ with description("the LERN story runtime bundled into canvas fixtures") as self:
         write(root, "tsconfig.json", json.dumps({"compilerOptions": {"target": "es2020", "module": "esnext"}}))
         write(root, "test-utils/story-test/story-test.ts", StoryRuntimeContract.template().read_text(encoding="utf-8"))
         write(root, "test-utils/story-test/repositories.ts", REPOSITORIES)
-        write(root, "tests/order/order.story.shared.ts", SHARED_STORY)
-        write(root, "tests/order2/order_again.story.shared.ts", SAME_NAMED_STORY)
-        bundle = LernCanvasFixtures(root).build(["st-plcord"], root / "out" / "canvas-fixtures.js")
+        write(root, "tests/story_tests/order/order.story.shared.ts", SHARED_STORY)
+        write(root, "tests/story_tests/order-again/order_again.story.shared.ts", SAME_NAMED_STORY)
+        bundle = LernCanvasFixtures(root).build(["order/place-order"], root / "out" / "canvas-fixtures.js")
         run = subprocess.run(["node", "-e", RUN_BUNDLE, str(bundle)], capture_output=True, text=True, check=True)
         self.result = json.loads(run.stdout.strip().splitlines()[-1])
         tests = subprocess.run(["node", "-e", RUN_TESTS, str(bundle), str(bundle.with_name("canvas-tests.js"))],
@@ -221,9 +214,9 @@ with description("the LERN story runtime bundled into canvas fixtures") as self:
         shutil.rmtree(self.folder, ignore_errors=True)
 
     with context("a scenario with one Given and one When"):
-        with it("lists each scenario by the identity its call carries, and the scenario's one action"):
-            expect(self.result["scenarios"][:2]).to(equal([{"id": "sc-plcord", "name": "Customer places an order", "row": -1},
-                                                           {"id": "sc-regcrd", "name": "Customer registers credentials", "row": -1}]))
+        with it("lists each scenario by its path, and the scenario's one action"):
+            expect(self.result["scenarios"][:2]).to(equal([{"id": "order/place-order/customer-places-an-order", "name": "Customer places an order", "row": -1},
+                                                           {"id": "order/place-order/customer-registers-credentials", "name": "Customer registers credentials", "row": -1}]))
             expect(self.result["actions"]).to(equal(1))
 
         with it("replays the Givens alone before the action"):
@@ -235,22 +228,15 @@ with description("the LERN story runtime bundled into canvas fixtures") as self:
             expect(self.result["afterOrder"]).to(equal({"plan": "Ace"}))
 
     with context("an outline whose one call runs a row for each plan"):
-        with it("lists each row by the outline's identity and the row's place"):
-            expect(self.result["scenarios"][2:4]).to(equal([{"id": "sc-ordpln", "name": "Customer orders Ace", "row": 0},
-                                                            {"id": "sc-ordpln", "name": "Customer orders Atlas", "row": 1}]))
+        with it("lists each row by the outline's path and the row's place"):
+            expect(self.result["scenarios"][2:4]).to(equal([{"id": "order/place-order/customer-orders", "name": "Customer orders Ace", "row": 0},
+                                                            {"id": "order/place-order/customer-orders", "name": "Customer orders Atlas", "row": 1}]))
 
         with it("loads the row at the place it is asked for"):
             expect(self.result["rowOrder"]).to(equal({"plan": "Atlas"}))
 
         with it("refuses a row the outline did not run, naming it"):
-            expect(self.result["unknownRow"]).to(equal("Canvas fixtures: no scenario sc-ordpln row 2 in story st-plcord"))
-
-    with context("two scenarios written with the same name, each with its own identity"):
-        with it("lists the second by its own identity"):
-            expect(self.result["scenarios"][4]).to(equal({"id": "sc-plcor2", "name": "Customer places an order", "row": -1}))
-
-        with it("loads the second's own Givens, not the first's"):
-            expect(self.result["sameName"]).to(equal([{"name": "Atlas"}]))
+            expect(self.result["unknownRow"]).to(equal("Canvas fixtures: no scenario order/place-order/customer-orders row 2 in story order/place-order"))
 
     with context("a When that names what the Customer enters"):
         with it("binds what it enters before the When runs, so the When's screen shows it"):

@@ -1,6 +1,6 @@
 """The Files app in a real browser, on its real server, talking to a real cdd server about a real git project: what
-the browser tier of Review Generated Work In File Viewer's story tests (`*.story.ui_e2e_spec.py` beside each sub-epic's
-scenarios) runs on. The twins of the Files app's unit specs (``harness/files_app/app/files/source-folding.spec.ts``, ``reached-members.spec.ts``,
+the browser tier of the Files app's story tests (`*.story.ui_e2e_spec.py`, each in its story's folder under
+story_tests) runs on. The twins of the Files app's unit specs (``harness/files_app/app/files/source-folding.spec.ts``, ``reached-members.spec.ts``,
 ``file-bar.spec.ts``), which stub the session's answers and the editor: here the page is built from this checkout's
 source, served by the Files server (``harness/files_app/app/spec-files-server.ts``, as ``serve.ts`` serves it), and drives Monaco in
 Chromium, while the session's files, graph and members come from a cdd server of the spec's own.
@@ -34,11 +34,13 @@ if str(_REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(_REPO_ROOT))
 
 from playwright.sync_api import Page, sync_playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError
 
 from harness.mcp.spec_support import SpecServer
 from harness.whiteboard import Whiteboard
+from space.session import Sessions
 from space.kanban.graph_view_rule_examples import VIOLATING_MAP_TEXT
-from space.kanban.graph_view_examples import BOARD_CODE, BOARD_TEXT, CHECKOUT_FLOW, STEP_STORY, STEP_STORY_TEXT, TICKET_EXAMPLES, TICKET_EXAMPLES_TEXT
+from space.kanban.graph_view_examples import BOARD_CODE, BOARD_TEXT, CHECKOUT_FLOW, EXAMPLES_SCENARIOS, EXAMPLES_SCENARIOS_TEXT, SCENARIOS, SCENARIOS_TEXT, STEP_STORY, STEP_STORY_TEXT, STORY_MAP, STORY_MAP_WITH_REOPEN_TEXT, TICKET_EXAMPLES, TICKET_EXAMPLES_TEXT
 
 _APP = _REPO_ROOT / "harness" / "files_app" / "app"
 _NODE_TSX = _APP / "node_modules" / "tsx" / "dist" / "cli.mjs"
@@ -48,6 +50,26 @@ _SERVER_STARTS_WITHIN_SECONDS = 60
 GRAPH_READ_MILLISECONDS = 180_000
 SHOWN_MILLISECONDS = 30_000
 SETTLE_SECONDS = 10
+# Interaction: the fidelities a page lists for checkout-flow's story tests and code, and for a story map alone.
+CODE_FIDELITIES = "stories-acceptance-tests,clean-engineering-code"
+STORY_MAP_FIDELITIES = "stories-story-map"
+# Interaction: the first line of the seed's ticket.py; the CDD checkout's own space/kanban/ticket.py opens with its
+# docstring.
+TICKET_FIRST_LINE = "class Ticket:"
+# Interaction: the lines of Ticket.delete's body in the seed's ticket.py.
+DELETE_LINES = ["        self.close()", "        reread_all(board)", "        Board.reread(board)"]
+# Interaction: the branches above Delete Ticket's scenarios in the Stories tree. checkout-flow's own story map, in the
+# project's .context, holds no Delete Ticket, so the story its story test writes sits under the story test's folders,
+# Manage Tickets and Remove Tickets, as the Python tiers' Stories tree holds it; story-review's map, in its own review
+# folder, places nothing for checkout-flow. The story test is a shared story file named delete-ticket in the folder
+# remove-tickets, so it is a sub-epic of its own, Delete Ticket, holding the story Delete Ticket: each opens in turn.
+DELETE_TICKET_BRANCHES = ["Manage Tickets", "Remove Tickets", "Delete Ticket", "Delete Ticket"]
+# Seed: a markdown file beside board.py, which the page renders as a page, and its text.
+README = str(Path(BOARD_CODE).with_name("README.md").as_posix())
+README_TEXT = "# Checkout\n\nPlace an order from a [cart](cart.md).\n"
+# A format chip pressed while the press before it still filters is pressed again, this many times, each given this long.
+PRESS_TRIES = 3
+PRESS_SETTLES_MILLISECONDS = 6000
 NBSP = "\u00a0"
 
 # Seed: the ticket code of reached-members.spec.ts, as the person verified it live: the class Ticket on lines 1 to 9,
@@ -298,6 +320,25 @@ class FilesStack:
         page.goto(f"http://127.0.0.1:{self.port}/?{query}")
         return page
 
+    def viewing(self, path: str) -> Page:
+        """A new page on checkout-flow's code files opened on path, as a link naming the file to open first opens it."""
+        page = self.browser.new_page(viewport={"width": 1600, "height": 900})
+        query = urllib.parse.urlencode({"files": CHECKOUT_FLOW.name, "fidelity": CODE_FIDELITIES, "project": str(self.project), "file": path})
+        page.goto(f"http://127.0.0.1:{self.port}/?{query}")
+        page.locator(f'section.open-file[aria-label="{path}"]').wait_for(timeout=SHOWN_MILLISECONDS)
+        return page
+
+    def with_story_files_written(self) -> None:
+        """checkout-flow's story map, with Reopen Ticket, its scenarios file and its scenarios that observe examples,
+        written into the project, so the rendered scenarios carry callouts into ticket.py and into the examples."""
+        for path, text in ((STORY_MAP, STORY_MAP_WITH_REOPEN_TEXT), (SCENARIOS, SCENARIOS_TEXT), (EXAMPLES_SCENARIOS, EXAMPLES_SCENARIOS_TEXT)):
+            _write(self.project, path, text)
+
+    def no_practice_selected(self) -> None:
+        """Stories, story-review's one practice, turned off, as its dot on the chat bar turns it off: with no practice
+        selected, All files lists every file in the session's folders, those no fidelity declares among them."""
+        Sessions(self.project).named(STORY_REVIEW).toggle_guidance("practice", "stories")
+
     def close(self) -> None:
         self.browser.close()
         self._playwright.stop()
@@ -318,6 +359,87 @@ def all_session_files(page: Page) -> None:
     """Every file under the session's root listed, not only the files the session's branch changed."""
     page.get_by_role("button", name="All session files").click()
     page.locator(".file-list, .file-tree").first.wait_for(timeout=SHOWN_MILLISECONDS)
+
+
+def all_files(page: Page) -> None:
+    """Every file in the session's folders listed, whatever stages, practices and formats are selected."""
+    page.get_by_role("button", name="All files", exact=True).click()
+    page.locator(".file-list, .file-tree").first.wait_for(timeout=SHOWN_MILLISECONDS)
+
+
+def listed_titles(page: Page) -> list[str]:
+    """The paths of the files the file bar lists."""
+    return page.locator("button.file-entry").evaluate_all("entries => entries.map(entry => entry.title)")
+
+
+def listed(page: Page, path: str):
+    """The file bar's entry of path, once every file under the session's root is listed again, which reads the files as
+    they are on disk."""
+    all_session_files(page)
+    folders_opened_to(page, path)
+    entry = page.locator(f'button.file-entry[title^="{path}"]').first
+    entry.wait_for(timeout=SHOWN_MILLISECONDS)
+    return entry
+
+
+def listed_in_every_format(page: Page, path: str):
+    """The file bar's entry of path, once every file under the session's root is listed, in every format."""
+    all_session_files(page)
+    show_every_format(page)
+    folders_opened_to(page, path)
+    entry = page.locator(f'button.file-entry[title="{path}"]')
+    entry.wait_for(timeout=SHOWN_MILLISECONDS)
+    return entry
+
+
+def show_every_format(page: Page) -> None:
+    """Turns on each format not selected beside code, which the seed's session selects, so every format shows, the
+    markdown scenarios beside the code. It turns formats on and never off, so each fidelity keeps the formats it had."""
+    page.locator(".format-toggle").first.wait_for(timeout=SHOWN_MILLISECONDS)
+    titles = page.locator('.format-toggle:not([aria-pressed="true"])').evaluate_all("chips => chips.map(chip => chip.title.split(':')[0])")
+    for name in titles:
+        pressed_on(page, name)
+
+
+def pressed_on(page: Page, name: str) -> None:
+    """Presses the format chip name until it shows selected: a press made while the one before is still filtering starts
+    nothing, and the Filtering note is not drawn on every view, so waiting for it to go cannot tell that the page is free."""
+    chip = page.locator(f'.format-toggle[title^="{name}:"]')
+    for _ in range(PRESS_TRIES):
+        chip.click()
+        try:
+            page.locator(f'.format-toggle[title^="{name}:"][aria-pressed="true"]').wait_for(timeout=PRESS_SETTLES_MILLISECONDS)
+            return
+        except PlaywrightTimeoutError:
+            continue
+    page.locator(f'.format-toggle[title^="{name}:"][aria-pressed="true"]').wait_for(timeout=SHOWN_MILLISECONDS)
+
+
+def markdown_shown(page: Page) -> None:
+    """The markdown chip pressed on beside the chosen code, so the story map's markdown is listed. A session that has
+    it on already keeps it, since pressing a chip always flips it."""
+    markdown = page.locator('.format-toggle[title^="markdown:"]')
+    markdown.wait_for(timeout=SHOWN_MILLISECONDS)
+    if markdown.get_attribute("aria-pressed") != "true":
+        markdown.click()
+    page.locator('.format-toggle[title^="markdown:"][aria-pressed="true"]').wait_for(timeout=SHOWN_MILLISECONDS)
+
+
+def rendered_marks(page: Page) -> list[str]:
+    """What the callout marks of the rendered page name, each name once, in order."""
+    return sorted(set(page.locator(".markdown-page .rendered-callout-mark").all_inner_texts()))
+
+
+def problem_said(page: Page) -> str:
+    """What the page says went wrong, once it says so."""
+    shown = page.locator(".files-problem")
+    shown.wait_for(timeout=SHOWN_MILLISECONDS)
+    return shown.inner_text()
+
+
+def menu_choice(page: Page, choice: str):
+    """The file menu's choice named choice, on the menu a right-click opened."""
+    return page.get_by_role("menu").first.get_by_role("menuitem", name=choice, exact=True)
 
 
 def folders_opened_to(page: Page, path: str, seconds: float = SHOWN_MILLISECONDS / 1000) -> None:

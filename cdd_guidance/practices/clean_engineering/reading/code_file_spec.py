@@ -389,6 +389,29 @@ with description("a file of the code read"):
             took = lambda span: _fastest(lambda: self.spec_file.reach_of(span), times=3)
             expect(took(names(_GROWN)) / took(names(_QUARTER))).to(be_below(_ABOUT_FOUR_TIMES))
 
+    # A refresh links every call the code makes (#157): finding the member a class declares by its name looks among
+    # the members of that name the class's own file holds, never among every one the whole code holds, so code of four
+    # times the classes, each declaring the same names, is linked in about four times the time, not sixteen.
+    with context("whose code holds many classes, each declaring a member of the same name"):
+        with before.all:
+            def classes_read(count: int):
+                folder = Path(tempfile.mkdtemp())
+                (folder / "tills").mkdir()
+                text = "".join(f"class Till{each}:\n    def total(self) -> int:\n        return {each}\n\n\n" for each in range(count))
+                (folder / "tills" / "tills.py").write_text(text, encoding="utf-8")
+                graph = Graph()
+                graph.load_files(str(folder), ["clean_engineering"], ["tills"])
+                index = graph.practices.named("clean_engineering").reading.code_index
+                shutil.rmtree(folder, ignore_errors=True)
+                return index, [index.classes_named(f"Till{each}")[0] for each in range(count)]
+
+            self.tills = {count: classes_read(count) for count in (_GROWN, _QUARTER)}
+
+        with it("should find the member each of four times the classes declares in about four times the time"):
+            declared = lambda count: [self.tills[count][0].member_declared(till, "total") for till in self.tills[count][1]]
+            took = lambda count: _fastest(lambda: declared(count), times=3)
+            expect(took(_GROWN) / took(_QUARTER)).to(be_below(_ABOUT_FOUR_TIMES))
+
     with context("whose module assigns many variables, each looked up by its name"):
         with before.all:
             # A file's module values are each read once, so each timed run looks them up in a new file.

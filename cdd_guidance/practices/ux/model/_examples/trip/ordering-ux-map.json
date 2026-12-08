@@ -9,7 +9,6 @@
   ],
   "context": {
     "type": "UxContext",
-    "identity": "",
     "name": "context",
     "notes": [
       "Keep chrome shared across tabs --> always"
@@ -25,7 +24,6 @@
   "screens": [
     {
       "type": "Screen",
-      "identity": "sc-6d5wbq",
       "name": "Catalog",
       "slug": "catalog",
       "layout": "stack",
@@ -55,13 +53,11 @@
       "regions": [
         {
           "type": "Region",
-          "identity": "re-x3zj1x",
           "name": "product list",
           "area": "body",
           "controls": [
             {
               "type": "Control",
-              "identity": "co-g1ja9e",
               "name": "Browse",
               "control_type": "button",
               "label": "Browse <all>",
@@ -76,19 +72,17 @@
               "interactions": [
                 {
                   "type": "Interaction",
-                  "identity": "in-foqzax",
                   "name": "open cart",
                   "trigger": "click",
                   "effect": "shows the cart",
                   "destination": {
-                    "identity": "sc-dc7hdk"
+                    "path": "cart"
                   }
                 }
               ]
             },
             {
               "type": "StoryDemoControl",
-              "identity": "st-0dnclg",
               "name": "Products",
               "control_type": "bound-list",
               "label": "Products",
@@ -121,7 +115,6 @@
     },
     {
       "type": "Screen",
-      "identity": "sc-dc7hdk",
       "name": "Cart",
       "slug": "cart",
       "layout": "sidebar",
@@ -142,13 +135,12 @@
     },
     {
       "type": "Screen",
-      "identity": "sc-ohlxb6",
       "name": "Cart - Saved",
       "slug": "cart-saved",
       "layout": "",
       "description": "",
       "chrome_of": {
-        "identity": "sc-dc7hdk"
+        "path": "cart"
       },
       "inactive_tabs": [
         "Current"
@@ -169,13 +161,12 @@
   "transitions": [
     {
       "type": "Transition",
-      "identity": "tr-fzjzmd",
       "name": "opens cart",
       "from_screen": {
-        "identity": "sc-6d5wbq"
+        "path": "catalog"
       },
       "to_screen": {
-        "identity": "sc-dc7hdk"
+        "path": "cart"
       },
       "trigger": "opens cart",
       "nav_type": "action"
@@ -184,7 +175,6 @@
   "content_types": [
     {
       "type": "ContentType",
-      "identity": "co-uhd0s7",
       "name": "Product",
       "hierarchy": "Catalog > Product",
       "key_actions": [
@@ -195,15 +185,14 @@
   "nav_components": [
     {
       "type": "NavComponent",
-      "identity": "na-cxumgt",
       "name": "Top nav",
       "ux_type": "top nav",
       "destinations": [
         {
-          "identity": "sc-6d5wbq"
+          "path": "catalog"
         },
         {
-          "identity": "sc-dc7hdk"
+          "path": "cart"
         }
       ]
     }

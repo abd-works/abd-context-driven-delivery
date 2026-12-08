@@ -15,7 +15,6 @@ from cdd_guidance.practices.stories.model.markdown.map_reading import described
 from cdd_guidance.practices.stories.model.markdown.markup import strip_markup
 from cdd_guidance.practices.stories.model.story_map_files import NEW_THIN_SLICE_FILE, StoryMapFiles, path_from, source_at
 from cdd_guidance.practices.stories.model.story_map import Increment, Story, StoryMap
-from harness.markdown.identity_mark import IdentityMark
 
 _INCREMENT_H3 = re.compile(r"^###\s+Increment\s+(\d+)\s*:\s*(.+?)\s*$", re.IGNORECASE)
 _KV_OUTCOME = re.compile(r"^\*\*Outcome\s*:\*\*\s*(.+)$", re.IGNORECASE)
@@ -152,10 +151,10 @@ class NumberedIncrements:
         self._lines = text.splitlines(keepends=True)
 
     def numbered(self) -> str:
-        headed = [at for at, line in enumerate(self._lines) if _INCREMENT_H3.match(IdentityMark(line.strip()).words)]
+        headed = [at for at, line in enumerate(self._lines) if _INCREMENT_H3.match(line.strip())]
         if not headed:
             return "".join(self._lines)
-        first = min(int(_INCREMENT_H3.match(IdentityMark(self._lines[at].strip()).words).group(1)) for at in headed)
+        first = min(int(_INCREMENT_H3.match(self._lines[at].strip()).group(1)) for at in headed)
         lines = list(self._lines)
         for count, at in enumerate(headed):
             lines[at] = self._NUMBER.sub(lambda found: f"{found.group(1)}{first + count}", lines[at], count=1)
@@ -233,7 +232,7 @@ class DeliveredLines:
         places: List[_IncrementPlace] = []
         in_stories = False
         for at, raw in enumerate(self._lines):
-            heading = _INCREMENT_H3.match(IdentityMark(raw.strip()).words)
+            heading = _INCREMENT_H3.match(raw.strip())
             if heading is not None:
                 places.append(_IncrementPlace(strip_markup(heading.group(2))))
                 in_stories = False
@@ -278,7 +277,7 @@ class _ThinSliceReading:
 
     def read(self, lines: List[str]) -> List[MarkdownIncrement]:
         for number, raw in enumerate(lines, start=1):
-            heading = _INCREMENT_H3.match(IdentityMark(raw.strip()).words)
+            heading = _INCREMENT_H3.match(raw.strip())
             if heading is not None:
                 self._open(raw, heading, number)
             elif self.increments:
@@ -296,7 +295,7 @@ class _ThinSliceReading:
         name = strip_markup(heading.group(2))
         increment = MarkdownIncrement(name, len(self.increments) + 1)
         increment.source = source_at(self.file, number)
-        increment.lines = IncrementLines(IdentityMark(raw).unmarked, name, self.first_number + len(self.increments))
+        increment.lines = IncrementLines(raw, name, self.first_number + len(self.increments))
         self.increments.append(increment)
         self.in_stories = False
         self.in_retires = False

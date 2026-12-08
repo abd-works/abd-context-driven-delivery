@@ -21,10 +21,9 @@ def _written_in_code(*names: str) -> Scenario:
     return code
 
 
-def _story_with_outline(identity: str) -> tuple:
+def _story_with_outline() -> tuple:
     outline = Scenario("Apply a voucher to one line")
     outline.is_outline, outline.source = True, source_at("tests/story_tests/apply_voucher_story.test.md", 10)
-    outline.identity = identity
     outline.steps = [Step("the Customer applies {voucher}", StepType.WHEN, 1)]
     outline.examples["ALL10"] = {"example": "ALL10"}
     story = Story("Apply Voucher", 1)
@@ -36,10 +35,10 @@ def _story_with_outline(identity: str) -> tuple:
     return story, story_map
 
 
-def _read_story(scenario_name: str, identity: str) -> Story:
+def _read_story(scenario_name: str) -> Story:
     read = Story("Apply Voucher", 1)
     read.scenarios = [_written_in_code("draftCart")]
-    read.scenarios[0].name, read.scenarios[0].identity = scenario_name, identity
+    read.scenarios[0].name = scenario_name
     return read
 
 
@@ -53,22 +52,22 @@ with description("a markdown scenario taking the code of its story test") as sel
         expect(list(outline.examples)).to(equal(["ALL10", "CART10", "TRAVEL25"]))
 
     with it("should merge the story test's outline, named with its row placeholder, into the markdown outline of its name"):
-        story, story_map = _story_with_outline("sc-4k2p9x")
-        read = _read_story("Apply a voucher to one line: ${row.example}", "")
+        story, story_map = _story_with_outline()
+        read = _read_story("Apply a voucher to one line: ${row.example}")
         StoryTestScenarios(story_map).take([read], _SHARED_FILE)
         expect([(scenario.name, list(scenario.examples), scenario.code_file) for scenario in story.scenarios]).to(equal([
             ("Apply a voucher to one line", ["ALL10"], _SHARED_FILE)]))
 
-    with it("should merge a story test's scenario of the same name into the markdown scenario, whatever identity either carries"):
-        story, story_map = _story_with_outline("sc-4k2p9x")
-        read = _read_story("Apply a voucher to one line", "sc-7m3q8w")
+    with it("should merge a story test's scenario of the same name into the markdown scenario"):
+        story, story_map = _story_with_outline()
+        read = _read_story("Apply a voucher to one line")
         StoryTestScenarios(story_map).take([read], _SHARED_FILE)
         expect([(scenario.name, scenario.code_file) for scenario in story.scenarios]).to(equal([
             ("Apply a voucher to one line", _SHARED_FILE)]))
 
     with it("should keep a story test's scenario of another name apart, as a scenario of its own"):
-        story, story_map = _story_with_outline("sc-4k2p9x")
-        read = _read_story("Vouchers renamed in code", "sc-4k2p9x")
+        story, story_map = _story_with_outline()
+        read = _read_story("Vouchers renamed in code")
         StoryTestScenarios(story_map).take([read], _SHARED_FILE)
         expect([scenario.source.file for scenario in story.scenarios]).to(equal([
             "tests/story_tests/apply_voucher_story.test.md", _SHARED_FILE]))

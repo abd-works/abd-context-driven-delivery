@@ -1,7 +1,7 @@
 """Class cards under an aggregate — the model fidelity's `####` sections in the one class-card notation.
 
-Each building block is a card (*DomainClass*); *CardSection* reads a `####` section into the cards it writes and writes
-a card back as its section. A card's members are read and written in Clean Engineering's class-card notation
+Each building block is a card (*DomainClass*); ``cards_of`` reads a `####` section into the cards it writes, and
+*CardSection* reads each card's lines and writes a card back as its section. A card's members are read and written in Clean Engineering's class-card notation
 (*ClassCard*), with DDD's own options: no constructor line, the stereotypes in their order, a repository drawn inside
 its root's card, and the **Invariants** a card lists."""
 
@@ -18,32 +18,32 @@ _MEMBERS = ClassCard([], writes_constructor=False)
 _MEMBERS_UNDIVIDED = ClassCard([], writes_constructor=False, divides_no_operations=False)
 
 
+def cards_of(section: list[str]) -> list[DomainClass]:
+    """The cards a `####` section writes: its own, from its heading, members and invariants, then the repository
+    a `**Name** «Repository»` line below them writes inside it, with the members that follow that line."""
+    cards = [DomainClass.from_heading(section[0].strip()[len(CARD):])]
+    bodies: list[list[str]] = [[]]
+    # Each line keeps how far it is set in: a note set in under a member is its own, while a `//` line at the start of
+    # a line names the concept of the members below it.
+    for line in (raw.rstrip() for raw in section[1:] if raw.strip()):
+        in_root = REPOSITORY_IN_ROOT.match(line.strip())
+        if in_root is None:
+            bodies[-1].append(line)
+            continue
+        cards.append(DomainClass.from_heading(f"{in_root.group(1)} <<Repository>>"))
+        cards[-1].written_in_root = True
+        bodies.append([])
+    for card, body in zip(cards, bodies):
+        CardSection(card).read_body(body)
+    return cards
+
+
 class CardSection:
     """A building block's `####` section: its heading with its stereotypes, its members, and the invariants it lists;
     a repository drawn inside its root's card is a `**Name** «Repository»` line below the root's members."""
 
     def __init__(self, card: DomainClass) -> None:
         self._card = card
-
-    @staticmethod
-    def read(section: list[str]) -> list[DomainClass]:
-        """The cards a `####` section writes: its own, from its heading, members and invariants, then the repository
-        a `**Name** «Repository»` line below them writes inside it, with the members that follow that line."""
-        cards = [DomainClass.from_heading(section[0].strip()[len(CARD):])]
-        bodies: list[list[str]] = [[]]
-        # Each line keeps how far it is set in: a note set in under a member is its own, while a `//` line at the start of
-        # a line names the concept of the members below it.
-        for line in (raw.rstrip() for raw in section[1:] if raw.strip()):
-            in_root = REPOSITORY_IN_ROOT.match(line.strip())
-            if in_root is None:
-                bodies[-1].append(line)
-                continue
-            cards.append(DomainClass.from_heading(f"{in_root.group(1)} <<Repository>>"))
-            cards[-1].written_in_root = True
-            bodies.append([])
-        for card, body in zip(cards, bodies):
-            CardSection(card).read_body(body)
-        return cards
 
     def read_body(self, body: list[str]) -> None:
         """Read the card's lines in the class-card notation: its members, then the invariants its **Invariants**

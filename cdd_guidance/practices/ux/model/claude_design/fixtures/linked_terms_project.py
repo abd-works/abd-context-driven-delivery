@@ -2,7 +2,7 @@
 Stories, DDD and UX practices, as a session reads a project: a domain model holding Cart and Line, Cart's members
 holding lines of Line; a story map whose Choose Plan story links its scenarios file; that file's examples, the cart
 examples ``empty cart`` and ``one Atlas line``, each demonstrating Cart where the last scenario's step links it by
-its identity beside a linked cart; a first scenario whose steps link cart and line, one linking cart to Line, its
+its path beside a linked cart; a first scenario whose steps link cart and line, one linking cart to Line, its
 Given naming no example and one Then linking the cart example ``empty cart``; and an outline whose step links cart
 and fills its rows' ``lines``. The first scenario's Given and When are realized; its Thens are not. The graph's
 readers record every edge the class boxes read: Cart's lines typed by Line (``hasType``), and the When, which links
@@ -26,8 +26,8 @@ SCENARIOS_FILE = "story_tests/onboard-a-customer/select-plan/choose_plan_story.t
 DOMAIN_MODEL_FILE = ".context/domain-model.md"
 OUTLINE = "Pick a cart"
 OUTLINE_ROWS = {"one line": "Line 1", "two lines": "Line 1, Line 2"}
-# The outline's identity, which the fixtures bundle lists its rows under.
-OUTLINE_IDENTITY = "sc-pkcart"
+# The outline's path, which the fixtures bundle lists its rows under.
+OUTLINE_PATH = "onboard-a-customer/select-plan/choose-plan/pick-a-cart"
 SCREEN = "Plan catalog"
 PRACTICES = ("stories", "ddd", "ux")
 # The node ids of the classes the steps link, which key their class cards.
@@ -109,7 +109,7 @@ Catalog.open()
 *Then* the {_LINE_AS_CART} is still empty
 *Then* the {_CART} ++[empty cart](#onboard-a-customer/select-plan/choose-plan/empty-cart)++ is no longer empty
 
-#### Scenario Outline: {OUTLINE} <!-- id:{OUTLINE_IDENTITY} -->
+#### Scenario Outline: {OUTLINE}
 
 *Given* the {_CART} holds <lines>
 

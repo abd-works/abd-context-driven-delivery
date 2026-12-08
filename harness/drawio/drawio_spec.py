@@ -34,23 +34,6 @@ with description("a draw.io file") as self:
     with it("should answer no page it does not hold"):
         expect(self.read.page("Thin Slicing")).to(be_none)
 
-    with context("whose cells carry the identities of the nodes they draw"):
-        with before.each:
-            page = self.drawing.page("Story Map")
-            page.add("epic/ship", "Ship", "epic;rounded=1;", Box(400, 20, 300, 60), identity="ep-4k2p9x")
-            page.add("story/send", "Send", "story:user;", Box(400, 120, 152, 152), {"link": "send.md"}, identity="st-7m3q1z")
-            self.read = DrawioFile.from_text(self.drawing.save())
-
-        with it("should read back an unlinked cell's identity"):
-            expect(self.read.page("Story Map").cell("epic/ship").identity).to(equal("ep-4k2p9x"))
-
-        with it("should read back a linked cell's identity beside its link"):
-            cell = self.read.page("Story Map").cell("story/send")
-            expect((cell.identity, cell.link)).to(equal(("st-7m3q1z", "send.md")))
-
-        with it("should read a cell drawn with none as carrying none"):
-            expect(self.read.page("Story Map").cell("epic/order").identity).to(equal(""))
-
     with context("that is no drawing"):
         with it("should refuse text that is not XML"):
             expect(lambda: DrawioFile.from_text("<mxfile><diagram>")).to(raise_error(UnreadableDrawio))

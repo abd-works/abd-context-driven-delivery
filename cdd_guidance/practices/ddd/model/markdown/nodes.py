@@ -10,7 +10,7 @@ import re
 from cdd_guidance.practices.sketch_document.discovery_document import DiscoveryDocument
 from cdd_guidance.practices.ddd.model.aggregate_lines import AggregateLines
 from cdd_guidance.practices.ddd.model.building_blocks import owner_from, plain_name
-from cdd_guidance.practices.ddd.model.markdown.class_cards import CARD, CardSection
+from cdd_guidance.practices.ddd.model.markdown.class_cards import CARD, CardSection, cards_of
 from cdd_guidance.practices.ddd.model.nodes import Aggregate, BoundedContext, BoundedContextMap
 from cdd_guidance.practices.ddd.model.markdown.replaced_document import ReplacedDocument
 from harness.guidance.practice_formats import Written
@@ -42,7 +42,7 @@ class AggregateSection:
     def read(self, lines: list[str]) -> None:
         """Read the lines under the aggregate's heading: each `####` card section, then its own lines."""
         sections, own_lines = self._split_cards(lines)
-        self._aggregate.classes.extend(card for section in sections for card in CardSection.read(section))
+        self._aggregate.classes.extend(card for section in sections for card in cards_of(section))
         AggregateLines(self._aggregate).read(own_lines)
 
     def _split_cards(self, lines: list[str]) -> tuple[list[list[str]], list[str]]:

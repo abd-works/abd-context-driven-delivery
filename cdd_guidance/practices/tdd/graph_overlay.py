@@ -10,6 +10,7 @@ from pathlib import Path
 from cdd_guidance.practices.bdd.bdd import Bdd
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeSpan
+from cdd_guidance.practices.clean_engineering.reading.relinked_files import names_any
 from cdd_guidance.practices.source_code.code_reach import CodeReach
 from cdd_guidance.practices.stories.stories import Stories
 from cdd_guidance.practices.tdd.tiers import TEST_CODE_SUFFIXES, is_code_file, real_resources_in, stubs_in, tier_of
@@ -28,6 +29,8 @@ _EXCEPTION_ENDINGS = ("Error", "Exception", "Warning")
 # What TypeScript and JavaScript name a class's constructor, which making the class runs, as Python's __init__.
 _SCRIPT_CONSTRUCTOR = "constructor"
 _CAPITALISED_WORD = re.compile(r"\b[A-Z]\w+")
+# The node types a test file's code calls or reads.
+_CALLED_TYPES = ("Operation", "Property")
 
 
 class TddOverlay(GraphOverlay):
@@ -36,6 +39,11 @@ class TddOverlay(GraphOverlay):
 
     # The practice and node type each test file is read into.
     TEST_FILE_NODES = ((Bdd, "Spec"), (Stories, "Story"))
+
+    def __init__(self, pattern) -> None:
+        super().__init__(pattern)
+        # What each test file's code calls, kept from one read of the graph to the refreshes after it.
+        self._test_file_calls = TestFileCalls()
 
     def candidate_files(self, root: Path) -> list[Path]:
         """Every file under root in a language test code is written in: the overlay reads each file of test code for the
@@ -61,7 +69,7 @@ class TddOverlay(GraphOverlay):
             return
         self._read_test_code(graph, clean, texts)
         if texts:
-            CodeUnderTest(graph, clean, texts).record()
+            CodeUnderTest(graph, clean, texts, self._test_file_calls).record()
 
     def _read_test_code(self, graph: Graph, clean: CleanEngineering, texts: dict[str, str]) -> None:
         """Add the text of each file of test code Clean Engineering's reading names under the graph's folder, which a
@@ -139,12 +147,13 @@ class CodeUnderTest:
     Each public operation that has a body keeps whether a test reaches it (``reached_by_a_test``), and each public
     exception class whether a test names it (``named_by_a_test``); a graph that read no test records neither."""
 
-    def __init__(self, graph: Graph, clean: CleanEngineering, texts: dict[str, str]) -> None:
+    def __init__(self, graph: Graph, clean: CleanEngineering, texts: dict[str, str], test_file_calls: TestFileCalls) -> None:
         self._graph = graph
+        self._clean_reading = clean.reading
         self._clean = clean.reading.in_graph
-        self._code_index = clean.reading.code_index
         self._test_code = clean.reading.test_code
         self._texts = texts
+        self._test_file_calls = test_file_calls
 
     def record(self) -> None:
         operations = self._clean.nodes("Operation")
@@ -178,11 +187,7 @@ class CodeUnderTest:
     def _called_by_test_files(self) -> list[Node]:
         """The members each test file's code calls, as Clean Engineering joins a file's calls through what it imports:
         the calls a spec makes in its examples and setups, which are written in no operation of its own."""
-        return [
-            member
-            for file, text in self._texts.items() if is_code_file(file)
-            for member in self._code_index.file(file).members_called_in(CodeSpan(CodeSpan.code_of(text)))
-        ]
+        return self._test_file_calls.called(self._clean_reading, self._texts)
 
     def _is_asked_a_test(self, operation: Node) -> bool:
         """A public operation of production code that has a body: not a private one, a constructor or another
@@ -215,3 +220,53 @@ class CodeUnderTest:
         if any(str(base).rsplit(".", 1)[-1].endswith(_EXCEPTION_ENDINGS) for base in declared.get_fact("bases") or []):
             return True
         return any(self._is_exception(edge.child, seen) for edge in self._graph.edges.from_parent("baseClass", declared))
+
+
+class TestFileCalls:
+    """The members each test file's code calls, kept from one read of a graph to the refreshes after it: walking the code
+    of every test file again on each refresh took most of a minute on a large repository, whatever file changed. A
+    refresh walks a test file again only when what it calls may have changed: its text changed, Clean Engineering's
+    read links the file again or the file names a class or member the read changed (*RelinkedFiles*), or a member it
+    called is gone from the graph, as one a refresh read again is. A whole read of the code walks every file again."""
+
+    def __init__(self) -> None:
+        self._in_graph: object | None = None
+        self._relinked: object | None = None
+        # Each test file's text as last walked, with the members it called then, by the file's path.
+        self._calls: dict[str, tuple[str, list[Node]]] = {}
+
+    def called(self, clean_reading, texts: dict[str, str]) -> list[Node]:
+        """The members the code of each test file in texts calls, by its path, walked again only when it may call others
+        now."""
+        self._forget_on_whole_read(clean_reading)
+        relinked = clean_reading.relinked_files if self._relinked is clean_reading.relinked_files else None
+        self._relinked = clean_reading.relinked_files
+        in_graph = clean_reading.in_graph
+        held = {id(member) for kind in _CALLED_TYPES for member in in_graph.nodes(kind)}
+        walked: dict[str, tuple[str, list[Node]]] = {}
+        for file, text in texts.items():
+            if not is_code_file(file):
+                continue
+            kept = self._calls.get(file)
+            if kept is None or self._may_call_others(file, text, kept, relinked, held):
+                kept = (text, clean_reading.code_index.file(file).members_called_in(CodeSpan(CodeSpan.code_of(text))))
+            walked[file] = kept
+        self._calls = walked
+        return [member for _text, members in walked.values() for member in members]
+
+    def _forget_on_whole_read(self, clean_reading) -> None:
+        """Forget every file walked when the graph is another, or Clean Engineering read the whole of it again since."""
+        relinked = clean_reading.relinked_files
+        whole_read_since = relinked is not self._relinked and not relinked.is_partial
+        if clean_reading.in_graph is not self._in_graph or whole_read_since:
+            self._in_graph = clean_reading.in_graph
+            self._calls = {}
+
+    def _may_call_others(self, file: str, text: str, kept: tuple[str, list[Node]], relinked, held: set[int]) -> bool:
+        """Whether the test file at file may call other members than it did when it was walked: its text changed, a
+        member it called is gone, or Clean Engineering's read since links it again or changed a name it writes. relinked
+        is none when Clean Engineering read nothing since the last walk."""
+        was, members = kept
+        if was != text or any(id(member) not in held for member in members):
+            return True
+        return relinked is not None and (file in relinked.files or names_any(text, relinked.changed_names))

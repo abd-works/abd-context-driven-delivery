@@ -5,11 +5,11 @@ from __future__ import annotations
 import re
 from typing import List, Optional
 
-from harness.graph.model_node import ModelChildren, ModelNode
+from harness.graph.model_node import ModelChildren
 from harness.graph.graph import Graph
 
 from cdd_guidance.practices.source_code import CallGraph
-from cdd_guidance.practices.source_code import CodeBody, WrittenBlock
+from cdd_guidance.practices.source_code import CodeBody, CodeReadWith
 
 
 _EXPECT_PRIVATE = re.compile(r"(?:expect\s*\([^)]*\._\w+|expect\([^)]*\)\.to\([^)]*\._\w+)")
@@ -36,11 +36,9 @@ def private_probe_in_text(text: str, start_line: int) -> dict:
     return {}
 
 
-class BehaviorNode(ModelNode):
-    """A describe-tree node read from spec code. Knows its own source lines and loads the facts BDD rules read.
-
-    `written` is how the block was spelled in the language it was read from, and `setup` the code above its first
-    child, so a render into the same language can write both back."""
+class BehaviorNode(CodeReadWith):
+    """A describe-tree node read from spec code (*CodeReadWith*). Knows its own source lines and loads the facts BDD
+    rules read."""
 
     graph_facts = ("expect_count", "has_implementation", "private_probe")
 
@@ -48,8 +46,6 @@ class BehaviorNode(ModelNode):
         super().__init__(name, sequential_order, graph)
         self.line = 0
         self.end_line = 0
-        self.written: Optional[WrittenBlock] = None
-        self.setup = CodeBody()
 
     def load_span_facts(self, span: str) -> None:
         """Fill the facts this node's own lines carry, and what its setup reaches: its lines after its own opening

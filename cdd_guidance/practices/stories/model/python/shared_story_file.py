@@ -14,7 +14,7 @@ from __future__ import annotations
 import ast
 import re
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
@@ -41,10 +41,10 @@ class FixtureExample(Example):
     """An example a shared story file takes from its examples module: its fixture's fields as its value, and the facts
     the statements that use it give, which it records with in place of the facts a story file's own example reads."""
 
-    def __init__(self, name: str, example_value: ExampleValue = None, facts: dict | None = None, declared: tuple | None = None) -> None:
-        super().__init__(name, example_value)
+    def __init__(self, name: str, fixture: Fixture, facts: dict | None = None) -> None:
+        super().__init__(name, fixture.cells)
         self.fixture_facts = dict(facts or {})
-        self._declared = declared
+        self._fixture = fixture
 
     def recorded_facts(self, recording: "StoryRecording", file: str) -> dict:
         return dict(self.fixture_facts)
@@ -52,10 +52,11 @@ class FixtureExample(Example):
     @property
     def declaration(self) -> tuple | None:
         """The examples module the fixture is defined in, and its definition's first and last line."""
-        return self._declared
+        return (self._fixture.module, *self._fixture.lines)
 
     def clone(self) -> "FixtureExample":
-        cloned = type(self)(self.name, dict(self.value) if isinstance(self.value, dict) else self.value, self.fixture_facts, self._declared)
+        cells = dict(self.value) if isinstance(self.value, dict) else self.value
+        cloned = type(self)(self.name, replace(self._fixture, cells=cells), self.fixture_facts)
         cloned.sequential_order, cloned.scope = self.sequential_order, self.scope
         return cloned
 
@@ -72,10 +73,12 @@ class StepCode:
 
 @dataclass(frozen=True)
 class Fixture:
-    """One fixture of an examples module: the fields it is built with, and the first and last line of its definition."""
+    """One fixture of an examples module: the fields it is built with, the first and last line of its definition, and
+    the module it is defined in, once a shared story file has found it."""
 
     cells: dict
     lines: tuple[int, int] = (0, 0)
+    module: Path | None = None
 
 
 class FixtureModule:
@@ -222,8 +225,7 @@ class SharedStoryFile(StoryFile):
             path = self._module_path(module)
             fixtures = FixtureModule(path.read_text(encoding="utf-8") if path is not None else "").fixtures
             for name in (imported for imported in names if imported in fixtures):
-                declared = (path, *fixtures[name].lines)
-                found[name] = FixtureExample(name, fixtures[name].cells, facts=self._facts_of(name), declared=declared)
+                found[name] = FixtureExample(name, replace(fixtures[name], module=path), facts=self._facts_of(name))
         return found
 
     def _imports(self) -> list[tuple[str, list[str]]]:

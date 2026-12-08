@@ -368,7 +368,7 @@ from the base *BoundedContext*, so a context read from any format writes as mark
 ----
 + read(lines: list[str]): None
 	// each `####` card section, then the aggregate's own lines
-	-> CardSection.read
+	-> cards_of
 	-> AggregateLines.read
 + lines(): list[str]
 	// what it keeps true, its cards in ordered_cards order or its root line and members, then its arcs and events
@@ -377,9 +377,11 @@ from the base *BoundedContext*, so a context read from any format writes as mark
 
 A building block's `####` card in markdown (`markdown/class_cards.py`).
 
+The cards a `####` section writes are read by the function beside it, `cards_of(section: list[str]): list[DomainClass]`:
+the section's own card, then the repository a `**Name** «Repository»` line writes inside it, each read by its own
+*CardSection*.
+
 + CardSection(card: DomainClass)
-+ CardSection.read(section: list[str]): list[DomainClass]
-	// the card, then the repository a `**Name** «Repository»` line writes inside it
 ----
 + read_body(body: list[str]): None
 	// its members in the class-card notation, then the invariants its **Invariants** lists

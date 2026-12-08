@@ -118,6 +118,8 @@ class ProjectTestCode:
         self._root = Path(root)
         self._patterns = list(patterns)
         self._declares_tests: dict[str, bool] = {}
+        # Whether each file is test code, by its path from the root, found once: a refresh asks it of every node.
+        self._test_code: dict[str, bool] = {}
         # The root's real path, found once, and each absolute file's path from it, found once per path text: a page asks
         # every fidelity about every file under a session's root, and on Windows each real path asks the disk.
         self._real_root: Path | None = None
@@ -142,7 +144,9 @@ class ProjectTestCode:
     def is_test_code(self, file: str | Path | None) -> bool:
         """A spec, a test, or test support: by its name, by the config, or by the test functions it declares."""
         path = self._relative(file)
-        return TestFileName(path).is_test_code or self._names(path) or self._holds_tests(path)
+        if path not in self._test_code:
+            self._test_code[path] = TestFileName(path).is_test_code or self._names(path) or self._holds_tests(path)
+        return self._test_code[path]
 
     def is_example_code(self, file: str | Path | None) -> bool:
         """Test code, or example code or a test double, which production rules judge but no seam holds."""

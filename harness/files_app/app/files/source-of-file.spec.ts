@@ -11,7 +11,7 @@ import { calloutsOf, isStoryTest, memberFoldLines, sourceOf } from './source-of-
 
 const STEP_STORY = 'story_tests/manage-tickets/remove-tickets/delete-ticket.story.shared.py'
 const node = (node_id: string, name: string, owner: string, file: string, start_line: number, text: string): NodeSourceData =>
-  ({ node: { node_id, name, type: 'Operation', type_label: 'Operation', identity: '', practice: '', source: { file, start_line, end_line: start_line + text.split(String.fromCharCode(10)).length - 1 } }, owner, files: [file], text, heading_folds: [], members: [], reaches: [] }) as NodeSourceData
+  ({ node: { node_id, name, type: 'Operation', type_label: 'Operation', practice: '', source: { file, start_line, end_line: start_line + text.split(String.fromCharCode(10)).length - 1 } }, owner, files: [file], text, heading_folds: [], members: [], reaches: [] }) as NodeSourceData
 const DELETE = node('delete', 'delete', 'Ticket', 'space/kanban/ticket.py', 8, '    def delete(self, board: Board) -> None:' + String.fromCharCode(10) + '        board.reread()')
 const TICKET_ON_BOARD = node('ticket_on_board', 'ticket_on_board', '', 'space/kanban/ticket_story_examples.py', 1, 'def ticket_on_board(world) -> str:' + String.fromCharCode(10) + '    return "checkout"')
 const call = (line: number, title: string, target: NodeSourceData) => ({ kind: 'call', line, title, target })
@@ -61,8 +61,8 @@ describe('Calls A Code File Opens', () => {
   })
 })
 
-// A Code File Opens With Its Classes Open And Their Members Folded, as story_tests/review-generated-work-in-file-viewer/
-// open-graph-nodes-in-files-app/open_graph_nodes_in_files_app_story.test.md writes it. The session answers the folds the
+// A Code File Opens With Its Classes Open And Their Members Folded, as story_tests/read-files-in-content-viewer/
+// fold-and-mark-code-in-source-view/fold_and_mark_code_in_source_view_story.test.md writes it. The session answers the folds the
 // graph reads in the file, each class whole and each operation or property a block (space/session/files/session_file.py
 // SessionFile.folds); the page closes the blocks that sit in a class as the file opens with no node selected.
 const fold = (kind: 'class' | 'block' | 'section', name: string, start_line: number, end_line: number) => ({ kind, name, range: { path: 'space/kanban/ticket.py', start_line, end_line, content: '', anchor: '' } })

@@ -281,9 +281,9 @@ class DiagramStoryMap(StoryMap):
         by_id = {story.cell_id: story for story in stories if story.cell_id}
         placed = []
         for actor in actors:
-            own = by_id.get(actor.cell_id.removesuffix("/actor")) if actor.cell_id.endswith("/actor") else None
             below = actor.story_below(stories)
-            if own is not None and (below is None or below is own or own.spans(actor.center)):
+            own = self._own_story_of(actor, by_id, below)
+            if own is not None:
                 found[id(own)] = actor
             else:
                 placed.append((actor, below))
@@ -291,6 +291,14 @@ class DiagramStoryMap(StoryMap):
             if below is not None:
                 found.setdefault(id(below), actor)
         return found
+
+    def _own_story_of(self, actor: DiagramStoryCell, by_id: Dict[str, DiagramStoryCell], below: Optional[DiagramStoryCell]) -> Optional[DiagramStoryCell]:
+        """The story actor was drawn for, by its id, while actor sits above no other story (below) or above its own;
+        none otherwise."""
+        own = by_id.get(actor.cell_id.removesuffix("/actor")) if actor.cell_id.endswith("/actor") else None
+        if own is None or not (below is None or below is own or own.spans(actor.center)):
+            return None
+        return own
 
     # Whether its story map and thin slice place the cells of the file they are drawn over themselves, so the save
     # leaves each where the render put it (``Rendered.layout_kept``); a format that draws them afresh leaves their
@@ -410,6 +418,15 @@ class ThinSliceLane(NamedTuple):
     stories: Dict[int, List[Story]]
 
 
+class CardSpacing(NamedTuple):
+    """How a drawn format spaces a thin slice's cards: the pitch from one card's start to the next, the gap that pads
+    each column, and the left edge the first column starts at."""
+
+    pitch: float
+    gap: float
+    left: float
+
+
 class ThinSliceLayout:
     """A story map's increments laid out as a thin slice, the one layout every drawn format draws: a column for each
     epic that holds stories of its own, or holds no epic, in map order, so a sub-epic's own stories come first and each
@@ -419,12 +436,12 @@ class ThinSliceLayout:
     nested, so every header sits over its own stories in every lane. A format draws it on a surface of its own
     (``draw_on``), at its own pitch and from its own left edge."""
 
-    def __init__(self, story_map: "DiagramStoryMap", pitch: float, gap: float, left: float) -> None:
+    def __init__(self, story_map: "DiagramStoryMap", spacing: CardSpacing) -> None:
         self._epics = list(story_map.epics)
         held = [(epic, sub, node) for epic in self._epics for sub in (epic.epics or [epic]) for node in self._columns_of(sub)]
         self.lanes = [ThinSliceLane(increment, self._by_column(increment, held)) for increment in story_map.increments]
-        widths = [max([1] + [len(lane.stories.get(index, [])) for lane in self.lanes]) * pitch + gap for index in range(len(held))]
-        starts = [left + sum(widths[:index]) for index in range(len(held))]
+        widths = [max([1] + [len(lane.stories.get(index, [])) for lane in self.lanes]) * spacing.pitch + spacing.gap for index in range(len(held))]
+        starts = [spacing.left + sum(widths[:index]) for index in range(len(held))]
         self.columns = [ThinSliceColumn(epic, sub, node, x, width) for (epic, sub, node), x, width in zip(held, starts, widths)]
 
     def _columns_of(self, sub: Epic) -> List[Epic]:
@@ -451,8 +468,7 @@ class ThinSliceLayout:
         """How deep the deepest sub-epic is nested: 0 when every sub-epic sits straight under its epic."""
         return max((column.node.depth for column in self.columns if column.sub is not column.epic), default=0)
 
-    @staticmethod
-    def header_y(depth: int) -> int:
+    def header_y(self, depth: int) -> int:
         """Top of the header row of the sub-epics nested depth deep: each level one bar lower."""
         return DiagramEpic.nested_row_y + depth * (DiagramEpic.bar_height + DiagramEpic.depth_gap)
 

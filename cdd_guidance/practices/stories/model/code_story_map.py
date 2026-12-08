@@ -432,17 +432,6 @@ class CodeStoryMap(StoryMap):
         super().__init__()
         self._tests_root = ("tests" if tests_root is None else tests_root).strip("/")
 
-    def _under_tests_root(self, parts: List[str]) -> Optional[List[str]]:
-        """A file path's folders below the tests root; None for a path outside it."""
-        if not self._tests_root:
-            return parts
-        root_parts = [p for p in self._tests_root.split("/") if p]
-        if not root_parts:
-            return parts
-        if len(parts) < len(root_parts) or parts[: len(root_parts)] != root_parts:
-            return None
-        return parts[len(root_parts) :]
-
     @property
     def tests_root(self) -> str:
         return self._tests_root
@@ -460,7 +449,7 @@ class CodeStoryMap(StoryMap):
             raise CodeStoryMapError("previous must be the path-to-content map of the story tree already on disk")
         model = self.copy_of(canonical)
         if previous:
-            model._adopt_code(self.parse(previous))
+            AdoptedCode(self.language).adopted(model, self.parse(previous))
         return model.save()
 
     def blank(self) -> "CodeStoryMap":
@@ -485,7 +474,7 @@ class CodeStoryMap(StoryMap):
         """Every epic's folder and story files, added to files, laid out as the acceptance tests fidelity declares
         them: an epic and each sub-epic is a folder, and each story a file in a folder of its own under it."""
         for epic in self.epics:
-            self._write_epic(epic, self.tests_root, f"{self.tests_root}/{epic.slug}/examples", files)
+            files.update(self._written_epic(epic, self.tests_root, f"{self.tests_root}/{epic.slug}/examples"))
         return files
 
     @property
@@ -501,15 +490,17 @@ class CodeStoryMap(StoryMap):
         such as an examples module, are found in; the one this model was loaded with when none is given."""
         return StoryFile(self, path, content, project if project is not None else self.project)
 
-    def _write_epic(self, epic: Epic, parent: str, examples_folder: str, files: Dict[str, str]) -> None:
-        """An epic is a folder under parent, which its sub-epics and its own stories write into; examples_folder is
-        the examples folder of the top-level epic above it."""
+    def _written_epic(self, epic: Epic, parent: str, examples_folder: str) -> Dict[str, str]:
+        """The story files of an epic, a folder under parent, which its sub-epics and its own stories write into, by
+        path; examples_folder is the examples folder of the top-level epic above it."""
         folder = f"{parent}/{epic.slug}"
+        files: Dict[str, str] = {}
         for child in epic.epics:
-            self._write_epic(child, folder, examples_folder, files)
+            files.update(self._written_epic(child, folder, examples_folder))
         for written, stories in self._story_files(epic):
             path, text = self.writing.story_file(StoryFilePlace(epic, stories, folder, examples_folder), written)
             files[path] = text
+        return files
 
     def _story_files(self, epic: Epic) -> List[Tuple[Optional[WrittenBlock], List[Story]]]:
         """The epic's stories by the story file each is written to. The stories read together from one file of this
@@ -525,14 +516,56 @@ class CodeStoryMap(StoryMap):
                 files.append((written, [story]))
         return files
 
-    def _adopt_code(self, kept: "CodeStoryMap") -> None:
-        """Each epic, story, background, scenario, and step without code in this language takes kept's code
+    def load(self, external: Dict[str, str], *, on_file: Optional[Callable[[str], None]] = None, project: Optional[Path] = None) -> "CodeStoryMap":
+        """This story map's epics and stories from the story files in external, path to text, under the tests root:
+        each file one sub-epic, in the order its header gives. on_file hears each file as it is read. A story file that
+        reads other files of project, such as its examples module, finds them there."""
+        if not isinstance(external, dict):
+            raise CodeStoryMapError(f"{type(self).__name__} reads a path-to-content dict of story files")
+        self.epics.clear()
+        self.sources = StorySources()
+        self.project = project
+        for path, text in external.items():
+            self.sources.add(path, text)
+        paths = [path for path in self._ordered_paths(external) if self.is_story_file(path)]
+        folders = EpicFolders(self)
+        with self.batch_schema_sync():
+            for index, path in enumerate(paths, start=1):
+                if on_file is not None:
+                    on_file(f"{index}/{len(paths)} · {path}")
+                folders.read(path, external[path])
+        return self
+
+    def parse(self, text: Dict[str, str], file: str = "") -> "CodeStoryMap":
+        """A new map read from the story files in text, each file's text by its path, with this model's settings."""
+        return self.blank().load(text)
+
+
+    def _ordered_paths(self, external: Dict[str, str]) -> List[str]:
+        def key(path: str) -> tuple:
+            match = re.search(r"Orders:\s*([0-9.]+)", external.get(path, ""))
+            order = tuple(int(part) for part in match.group(1).split(".") if part) if match else _UNORDERED
+            return (order, path)
+
+        return sorted(external, key=key)
+
+
+class AdoptedCode:
+    """*AdoptedCode* is the code a render into a language takes from the story tree already on disk: each epic,
+    story, background, scenario and step with no code in that language takes the code the tree holds for the node of
+    the same name, and each step the body of the step with the same text, so a render keeps what people wrote."""
+
+    def __init__(self, language: Optional[CodeLanguage]) -> None:
+        self.language = language
+
+    def adopted(self, model: "CodeStoryMap", kept: "CodeStoryMap") -> None:
+        """Each epic, story, background, scenario, and step of model without code in this language takes kept's code
         for the node with the same name."""
         if self.language is None:
             return
         epics = {epic.name: epic for epic in kept.descendants.epics()}
         stories = {story.name: story for epic in epics.values() for story in epic.stories}
-        for epic in self.descendants.epics():
+        for epic in model.descendants.epics():
             self._take_code(epic, epics.get(epic.name))
             for story in epic.stories:
                 self._take_story_code(story, stories.get(story.name))
@@ -575,47 +608,36 @@ class CodeStoryMap(StoryMap):
         for step in flat_steps(node.steps):
             step.body = step.body.in_language_of(bodies.get(step.text, CodeBody()), language)
 
-    def load(self, external: Dict[str, str], *, on_file: Optional[Callable[[str], None]] = None, project: Optional[Path] = None) -> "CodeStoryMap":
-        """This story map's epics and stories from the story files in external, path to text, under the tests root:
-        each file one sub-epic, in the order its header gives. on_file hears each file as it is read. A story file that
-        reads other files of project, such as its examples module, finds them there."""
-        if not isinstance(external, dict):
-            raise CodeStoryMapError(f"{type(self).__name__} reads a path-to-content dict of story files")
-        self.epics.clear()
-        self.sources = StorySources()
-        self.project = project
-        for path, text in external.items():
-            self.sources.add(path, text)
-        paths = [path for path in self._ordered_paths(external) if self.is_story_file(path)]
-        with self.batch_schema_sync():
-            for index, path in enumerate(paths, start=1):
-                if on_file is not None:
-                    on_file(f"{index}/{len(paths)} · {path}")
-                self._read_story_file(path, external[path])
-        return self
 
-    def parse(self, text: Dict[str, str], file: str = "") -> "CodeStoryMap":
-        """A new map read from the story files in text, each file's text by its path, with this model's settings."""
-        return self.blank().load(text)
+class EpicFolders:
+    """*EpicFolders* place the stories of each story file a code story map reads on the epic or sub-epic its folders
+    under the tests root name, made when first named: the folders above a story's own file are its epic and
+    sub-epics, and any other story file, a shared one or a screen spec, is one sub-epic's, named as the epic its
+    header names when it names one."""
 
+    def __init__(self, story_map: "CodeStoryMap") -> None:
+        self._map = story_map
 
-    def _ordered_paths(self, external: Dict[str, str]) -> List[str]:
-        def key(path: str) -> tuple:
-            match = re.search(r"Orders:\s*([0-9.]+)", external.get(path, ""))
-            order = tuple(int(part) for part in match.group(1).split(".") if part) if match else _UNORDERED
-            return (order, path)
-
-        return sorted(external, key=key)
+    def _under_tests_root(self, parts: List[str]) -> Optional[List[str]]:
+        """A file path's folders below the tests root; None for a path outside it."""
+        if not self._map.tests_root:
+            return parts
+        root_parts = [p for p in self._map.tests_root.split("/") if p]
+        if not root_parts:
+            return parts
+        if len(parts) < len(root_parts) or parts[: len(root_parts)] != root_parts:
+            return None
+        return parts[len(root_parts) :]
 
     def _epic_for(self, slug: str) -> Epic:
-        for epic in self.epics:
+        for epic in self._map.epics:
             if epic.slug == slug:
                 return epic
-        epic = self.epic_class(self._name_from_slug(slug), len(self.epics) + 1)
-        self.epics.append(epic)
+        epic = self._map.epic_class(self._name_from_slug(slug), len(self._map.epics) + 1)
+        self._map.epics.append(epic)
         return epic
 
-    def _read_story_file(self, path: str, content: str) -> None:
+    def read(self, path: str, content: str) -> None:
         """The stories of one story file go on the epic or sub-epic its folders name; a file outside the tests root,
         or at its top, holds none.
 
@@ -628,20 +650,23 @@ class CodeStoryMap(StoryMap):
         stem_slug = self._stem_slug(parts[-1]) if parts is not None and len(parts) >= 2 else ""
         if not stem_slug:
             return
-        source_file = path.replace("\\", "/")
-        story_file = self.story_file(source_file, content)
-        stories, written = story_file.stories, story_file.own_code
-        epic_name = self._epic_name_in(content)
+        story_file = self._map.story_file(path.replace("\\", "/"), content)
+        self._take_stories(self._holder_of(parts, stem_slug, story_file), story_file)
+
+    def _holder_of(self, parts: List[str], stem_slug: str, story_file: StoryFile) -> Epic:
+        """The epic or sub-epic the stories of story_file go on, at parts under the tests root, named as the epic its
+        header names when it names one."""
+        epic_name = self._epic_name_in(story_file.text)
         folders = parts[:-1]
         epic_slug = (Name(epic_name).title_slug or "unnamed") if epic_name else ""
-        if parts[-1].endswith(self.story_file_suffixes[0]) and epic_slug != stem_slug and self._is_a_story_s_own(stories, folders, stem_slug):
+        if parts[-1].endswith(self._map.story_file_suffixes[0]) and epic_slug != stem_slug and self._is_a_story_s_own(story_file.stories, folders, stem_slug):
             slugs = folders[:-1]
         else:
             slugs = self._epic_slugs(folders, stem_slug, epic_slug or stem_slug)
         holder = self._epic_for(slugs[0]) if len(slugs) == 1 else self._sub_epic_for(self._epic_for(slugs[0]), slugs[1:])
         if epic_name:
             holder.name = epic_name
-        self._take_stories(holder, stories, written, content, source_file)
+        return holder
 
     def _is_a_story_s_own(self, stories: list, folders: List[str], stem_slug: str) -> bool:
         """Whether a story test is one story's own: it holds that story alone, named as the file is, in a folder of
@@ -650,19 +675,20 @@ class CodeStoryMap(StoryMap):
             return False
         return (Name(stories[0].name).title_slug or "unnamed") == stem_slug
 
-    def _take_stories(self, holder: Epic, stories: list, written: Optional[WrittenBlock], content: str, source_file: str) -> None:
+    def _take_stories(self, holder: Epic, story_file: StoryFile) -> None:
         """The file's stories onto the epic that holds them, each with where it is, the code it was written with, and
         the file it was read with."""
+        written = story_file.own_code
         if written is not None:
             written.key = holder.name
-        for story in stories:
-            if source_file and not story.has_source_file:
-                line = self._quoted_name_line(content, story.name)
-                story.source = source_at(source_file, line)
+        for story in story_file.stories:
+            if story_file.path and not story.has_source_file:
+                line = self._quoted_name_line(story_file.text, story.name)
+                story.source = source_at(story_file.path, line)
             story.file_written = written
             self._place_story(holder, story)
 
-    def _place_story(self, holder: Epic, story) -> None:
+    def _place_story(self, holder: Epic, story: Story) -> None:
         """Put story on holder, or, where holder already has a story of its name, such as the one a screen spec writes
         again beside its story test, give that story its scenarios: one name among siblings is one story."""
         held = next((each for each in holder.stories if each.slug == story.slug), None)
@@ -680,7 +706,7 @@ class CodeStoryMap(StoryMap):
 
     def _stem_slug(self, filename: str) -> str:
         """The kebab slug of a story file's name without the story-file suffix it ends with; empty for any other file."""
-        suffix = next((item for item in self.story_file_suffixes if filename.endswith(item)), None)
+        suffix = next((item for item in self._map.story_file_suffixes if filename.endswith(item)), None)
         return Name(filename[: -len(suffix)]).kebab if suffix else ""
 
     def _epic_slugs(self, folders: List[str], stem_slug: str, leaf_slug: str) -> List[str]:
@@ -708,7 +734,7 @@ class CodeStoryMap(StoryMap):
         for slug in slugs:
             found = next((item for item in parent.epics if item.slug == slug), None)
             if found is None:
-                found = self.epic_class(self._name_from_slug(slug), len(parent.epics) + 1)
+                found = self._map.epic_class(self._name_from_slug(slug), len(parent.epics) + 1)
                 parent.epics.append(found)
             current = found
             parent = found

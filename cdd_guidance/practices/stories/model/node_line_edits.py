@@ -3,7 +3,6 @@ each node by its path, so every other line of the file stays as a person wrote i
 
 from __future__ import annotations
 
-from harness.markdown.identity_mark import IdentityMark
 
 
 class NodeLineEdits:
@@ -38,8 +37,7 @@ class NodeLineEdits:
         return "".join(written)
 
     def _index_of(self, before: str, written: list[str], taken: set[int]) -> int | None:
-        """The index in written of the one changed node's line that still says before, read without the identity mark a
-        file written before nodes were named by their paths may still carry; none when no such line, or more than one,
-        does."""
-        found = [line - 1 for line in self._lines if 0 < line <= len(written) and line - 1 not in taken and IdentityMark(written[line - 1].rstrip("\r\n")).words.rstrip() == before.rstrip()]
+        """The index in written of the one changed node's line that still says before; none when no such line, or more
+        than one, does."""
+        found = [line - 1 for line in self._lines if 0 < line <= len(written) and line - 1 not in taken and written[line - 1].rstrip() == before.rstrip()]
         return found[0] if len(found) == 1 else None

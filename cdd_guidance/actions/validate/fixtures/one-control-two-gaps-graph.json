@@ -10,7 +10,7 @@
           "node_id": "ux:StoryDemoControl:ux/ux.json:Catalog.product list.Products",
           "name": "Products",
           "type": "StoryDemoControl",
-          "identity": "st-0dnclg",
+          
           "practice": "ux",
           "file": "ux/ux.json",
           "line": 92,

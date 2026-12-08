@@ -94,6 +94,23 @@ The person names one pane as the parent; the panes that follow it show what is s
 | the Knowledge Graph app | the Story Explorer | the story Toggle Stages | Toggle Stages under the epic Filter All UIs By Stage And Fidelity |
 
 
+#### Scenario: A synced pane moves the parent and every other synced pane
+
+*Given* the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../space/repo/.context/repo-model.md#repo) abd-cdd
+*And* that repo's [session](../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/graph-fixes) is open, with Stories and Clean Engineering on
+*And* the Knowledge Graph app [pane](../../../harness/panes/.context/panes-model.md#pane) is on, showing the story Toggle Formats
+*And* the Story Explorer is on, showing the story Toggle Formats
+*And* the Story UI is on, showing the story Toggle Formats
+*And* the Knowledge Graph app is the parent
+*And* the Story Explorer is synchronized with it
+*And* the Story UI is synchronized with it
+*When* the Person selects the story Toggle Stages in the Story Explorer, a [pane](../../../harness/panes/.context/panes-model.md#pane) synchronized with the parent
+*Then* the [session](../../../space/session/.context/session-model.md#session)'s selection holds Toggle Stages
+*And* the Knowledge Graph app, the parent, shows Toggle Stages
+*And* the Story UI, synchronized with the parent, shows Toggle Stages
+*And* the sync row still marks the Knowledge Graph app as the parent
+
+
 ## Story: Enable Or Disable Synchronization Across UIs
 
 

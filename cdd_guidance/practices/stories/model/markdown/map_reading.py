@@ -10,9 +10,8 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, List, Optional
 
-from harness.graph.same_nodes import SameNodes, tree_places
+from harness.graph.same_places import SamePlaces, tree_places
 from harness.guidance.rewritten_lines import RewrittenLines
-from harness.markdown.identity_mark import IdentityMark
 
 
 from cdd_guidance.practices.stories.model.markdown.links import LINK, unlink
@@ -85,9 +84,8 @@ class MapReading:
         return self.story_map
 
     def _take(self, number: int, line: str) -> None:
-        """Read line, the line at number, as written (line) and without the identity mark a file written before nodes
-        were named by path ends it with (raw)."""
-        self.number, self.line, self.raw = number, line, IdentityMark(line).words
+        """Read line, the line at number, as written (line) and without its line ending (raw)."""
+        self.number, self.line, self.raw = number, line, line.removesuffix("\n")
         return self.story_map
 
     def _read_line(self) -> None:
@@ -259,14 +257,14 @@ class OutlineLines:
         under = self.lines if node.description_text == self.description else described(node.description_text)
         if heading is None:
             return under
-        if unlink(IdentityMark(self.heading).words).strip() == heading:
-            return [IdentityMark(self.heading).unmarked, *under]
+        if unlink(self.heading).strip() == heading:
+            return [self.heading, *under]
         return [self._linked(heading), *under]
 
     def _linked(self, heading: str) -> str:
         """heading with the link the heading read carried around its name, when it carried one and heading says the
         same words around it: a renamed story keeps its link to its scenarios file."""
-        read = IdentityMark(self.heading).words.strip()
+        read = self.heading.strip()
         links = list(LINK.finditer(read))
         if len(links) != 1:
             return heading
@@ -281,16 +279,16 @@ class OutlineLines:
 class ReplacedOutline:
     """The outline story map a render writes over, read as it is before the render. A format that holds no words under
     a heading, such as a drawing, hands back a map without them; each node of that map takes the lines the replaced
-    map's node it writes again was read with: the epic or story carrying the same identity, whatever the drawing names
-    it, else the one at the same place under the same parent (``SameNodes``), so a description, a story's link to its scenarios file
+    map's node it writes again was read with: the epic or story at the same place under the same parent, whatever the
+    drawing names it (``SamePlaces``), so a description, a story's link to its scenarios file
     and the lines after the last story come back as the person wrote them. The sections after the map, such as a scope
     boundary, are the replaced map's own lines (``OutlineLines.after``), not the node read last's, so a card a person
     drags after that node in the drawing is written above them, not below."""
 
     def __init__(self, replaced: "MarkdownStoryMap") -> None:
         self._map = replaced
-        self._epics = SameNodes(*_epic_places(replaced))
-        self._stories = SameNodes(*_story_places(replaced))
+        self._epics = SamePlaces(*_epic_places(replaced))
+        self._stories = SamePlaces(*_story_places(replaced))
 
     def lend_to(self, story_map: "MarkdownStoryMap") -> None:
         """Give story_map, and each of its epics and stories read with no lines of its own, the lines of the replaced
@@ -333,6 +331,14 @@ def _story_places(story_map: "MarkdownStoryMap") -> tuple[list, list[tuple]]:
 def described(description: str) -> List[str]:
     """A description as the lines under a heading: between blank lines, none when there is none."""
     return ["", *description.splitlines(), ""] if description.strip() else []
+
+
+def start_taken_out(lines: List[str], start: int, end: int) -> int:
+    """The first line to take out with the lines start to end of a story map or thin slice: start, or, when they end
+    the file, the first of the blank lines above them, so the file ends as it did."""
+    while end == len(lines) and start > 1 and not lines[start - 2].strip():
+        start -= 1
+    return start
 
 
 class OutlineMapReading(MapReading):

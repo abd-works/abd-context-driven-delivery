@@ -74,22 +74,22 @@ with description("LERN canvas fixtures") as self:
             expect(self.fixtures.entry([_CHOOSE_PLAN, _CREATE_CUSTOMER])).to(contain(f'const STORIES: string[] = ["{_CHOOSE_PLAN}", "{_CREATE_CUSTOMER}"];'))
 
         with it("has each scenario call register by its path, its story's path and its own kebab name"):
-            source = self.fixtures.identified_sources()[self.fixtures.shared_story_files()[0]]
-            expect(source).to(contain(f"  scenario.identified('{_CHOOSE_PLAN}/pick-the-cheapest-plan', false)('Pick the cheapest plan', ({{ given }}) => {{\n"))
+            source = self.fixtures.placed_sources()[self.fixtures.shared_story_files()[0]]
+            expect(source).to(contain(f"  scenario.atPath('{_CHOOSE_PLAN}/pick-the-cheapest-plan', false)('Pick the cheapest plan', ({{ given }}) => {{\n"))
 
         with it("has each story call register by its path, its file's folders under story_tests and its kebab name"):
-            source = self.fixtures.identified_sources()[self.fixtures.shared_story_files()[0]]
-            expect(source).to(contain(f"shareStory.identified('{_CHOOSE_PLAN}')('Choose Plan', () => {{\n"))
+            source = self.fixtures.placed_sources()[self.fixtures.shared_story_files()[0]]
+            expect(source).to(contain(f"shareStory.atPath('{_CHOOSE_PLAN}')('Choose Plan', () => {{\n"))
 
         with it("has an outline's call register as an outline by its name without the row placeholder, so each row it runs is known by its place"):
-            source = self.fixtures.identified_sources()[self.fixtures.shared_story_files()[0]]
-            expect(source).to(contain(f"    scenario.identified('{_CREATE_CUSTOMER}/order', true)(`Order ${{plan}}`, ({{ given }}) => {{\n"))
+            source = self.fixtures.placed_sources()[self.fixtures.shared_story_files()[0]]
+            expect(source).to(contain(f"    scenario.atPath('{_CREATE_CUSTOMER}/order', true)(`Order ${{plan}}`, ({{ given }}) => {{\n"))
 
         with it("leaves a shared story file outside story_tests as it is written, since its folders name no epic"):
             outside = self.fixtures.workspace / "tests" / "loose" / "loose.story.shared.ts"
             outside.parent.mkdir(parents=True)
             outside.write_text(_SHARED_STORY, encoding="utf-8")
-            expect(self.fixtures.identified_sources()[outside]).to(equal(_SHARED_STORY))
+            expect(self.fixtures.placed_sources()[outside]).to(equal(_SHARED_STORY))
 
         with it("exposes every example fixture module to the screens"):
             entry = self.fixtures.entry([_CHOOSE_PLAN])
@@ -141,9 +141,9 @@ with description("LERN canvas fixtures") as self:
         with it("bundles the Thens' test build beside them with a real expect, for the explorer's Test button"):
             expect(self.runs[1][-2:]).to(equal([str(self.out.resolve().with_name("canvas-tests.js")), "--test"]))
 
-        with it("writes each shared story file's identified source beside the entry, for the bundle to load in its place"):
-            written = json.loads((self.fixtures.workspace / ".temp" / "canvas-fixtures" / "identified-stories.json").read_text(encoding="utf-8"))
-            expect(list(written.values())).to(equal(list(self.fixtures.identified_sources().values())))
+        with it("writes each shared story file's source, its calls at their paths, beside the entry, for the bundle to load in its place"):
+            written = json.loads((self.fixtures.workspace / ".temp" / "canvas-fixtures" / "stories-by-path.json").read_text(encoding="utf-8"))
+            expect(list(written.values())).to(equal(list(self.fixtures.placed_sources().values())))
 
         with it("puts the real expect beside the build script, where the test build reaches it"):
             expect((self.fixtures.workspace / ".temp" / "canvas-fixtures" / "canvas-expect.mjs").is_file()).to(equal(True))

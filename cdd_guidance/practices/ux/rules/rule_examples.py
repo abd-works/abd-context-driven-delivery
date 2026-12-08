@@ -3,18 +3,15 @@ canvas rules on a canvas read from files (canvas_rule_examples.py)."""
 
 from __future__ import annotations
 
-import json
-
 from harness.graph.graph import Graph
 from harness.graph.rule_context import RuleCheckContext
-from harness.graph.rule_fixture import RuleFixture, RulePair, SchemaRuleRun
+from harness.graph.rule_fixture import SchemaRuleRun
 
 from cdd_guidance.practices.stories.model.story_map import Epic, Story, StoryMap
 from cdd_guidance.practices.ux.model.nodes import Screen
 from cdd_guidance.practices.ux.model.ux_map import UxMap
 from cdd_guidance.practices.ux.rules import BY_SLUG
 from cdd_guidance.practices.ux.rules import canvas_rule_examples as canvas
-from cdd_guidance.practices.ux.ux import Ux
 
 _STORIES = ("Browse Catalog", "Search Catalog", "Filter Catalog", "Compare Products", "Save Product")
 
@@ -61,25 +58,9 @@ class ScreenPair:
 _SCREEN = canvas.SCREEN_ARTBOARD
 
 
-def _identified_map(cart: str) -> str:
-    """A UX map whose Cart screen carries the identity given, the Catalog's (000001) when copied."""
-    screens = [{"identity": "sc-000001", "name": "Catalog", "regions": []}, {"identity": f"sc-{cart}", "name": "Cart", "regions": []}]
-    return json.dumps({"name": "ordering", "screens": screens}, indent=2)
-
-
-def assert_formats_share_identity_pair() -> None:
-    """formats-share-identity flags a screen that carries another screen's identity, which a copied record makes, and
-    passes a map whose screens each carry their own."""
-    RulePair(
-        BY_SLUG["formats-share-identity"],
-        RuleFixture(Ux, {"ux/ux.json": _identified_map("000001")}),
-        RuleFixture(Ux, {"ux/ux.json": _identified_map("000002")}),
-    ).check()
-
 # What proves each rule flags its failing example and passes its repaired one, for the spec every practice shares: the
 # screen rules by the screen's name and how many stories it shows, the story canvas rules by the canvas's files.
 EXAMPLE_PAIRS = {
-    "formats-share-identity": assert_formats_share_identity_pair,
     "screen-story-budget": ScreenPair("screen-story-budget", ("Catalog", 5), ("Catalog", 4)).check,
     "screen-names-use-domain-terms": ScreenPair("screen-names-use-domain-terms", ("Home", 0), ("Catalog", 0)).check,
     "screen-is-a-prototype": canvas.CanvasPair(BY_SLUG["screen-is-a-prototype"], {_SCREEN: canvas.SCREENSHOT_SCREEN}, {}).check,

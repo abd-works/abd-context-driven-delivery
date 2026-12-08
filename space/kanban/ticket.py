@@ -1049,6 +1049,8 @@ class TicketWork:
         self._enabled: tuple[list[FidelityProgress], list[FidelityProgress]] | None = None
         # Its session's log entries as last read; none until asked for, and none again once a line is written.
         self._entries: list[LogLine] | None = None
+        # The entries naming each fidelity name its stages require, by that name, with the entries they were taken from.
+        self._by_fidelity_name: tuple[list[LogLine], dict[str, list[tuple[int, LogLine]]]] | None = None
 
     @property
     def entries(self) -> list[LogLine]:
@@ -1056,6 +1058,23 @@ class TicketWork:
         if self._entries is None:
             self._entries = self._ticket.session.log.entries
         return self._entries
+
+    def naming(self, fidelity: FidelityGuidance) -> list[tuple[int, LogLine]]:
+        """Each entry naming fidelity and its practice, with its place among the entries, in log order: the entries are
+        sorted by the fidelity names they hold in one pass over the log, so each fidelity's progress reads only its own
+        lines, never the whole log (#159)."""
+        entries = self.entries
+        if self._by_fidelity_name is None or self._by_fidelity_name[0] is not entries:
+            self._by_fidelity_name = (entries, self._sorted_by_fidelity_name(entries))
+        return [(index, entry) for index, entry in self._by_fidelity_name[1].get(fidelity.name, []) if entry.names(fidelity)]
+
+    def _sorted_by_fidelity_name(self, entries: list[LogLine]) -> dict[str, list[tuple[int, LogLine]]]:
+        names = {required.fidelity.name for required in self._required}
+        by_name: dict[str, list[tuple[int, LogLine]]] = {}
+        for index, entry in enumerate(entries):
+            for name in entry.word_set & names:
+                by_name.setdefault(name, []).append((index, entry))
+        return by_name
 
     @cached_property
     def _required(self) -> list[RequiredFidelity]:
@@ -1284,11 +1303,10 @@ class FidelityProgress(Work):
     def from_log(cls, required: RequiredFidelity, ticket: Ticket) -> FidelityProgress:
         """Read the actions done on this fidelity from its ticket's session log entries, finding it by name, never by
         position; the latest report's judgment can still fail a validate the log shows passing."""
-        entries = ticket.work.entries
-        naming = [(index, entry.verb) for index, entry in enumerate(entries) if entry.names(required.fidelity)]
-        validations = [index for index, verb in naming if verb == _validate()]
+        naming = [(entry, entry.verb) for _index, entry in ticket.work.naming(required.fidelity)]
+        validations = [entry for entry, verb in naming if verb == _validate()]
         latest_validation = validations[-1] if validations else None
-        has_violations = latest_validation is not None and GRAPH_RULE_VIOLATION in entries[latest_validation].words
+        has_violations = latest_validation is not None and GRAPH_RULE_VIOLATION in latest_validation.word_set
         validated = latest_validation is not None and not has_violations
         # Only the generate tool writes a generate line: an action started inside another, such as the generate a
         # Sketch prompt expands, logs nothing (GuidanceAction.log_running), so every generate line counts.

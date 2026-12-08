@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import traceback
+from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterable
 
@@ -91,7 +92,8 @@ class LogLine:
     def __setattr__(self, name: str, value: object) -> None:
         # A part set again changes the line's words, so the words kept for ``names`` are worked out again.
         super().__setattr__(name, value)
-        self.__dict__.pop("_named_words", None)
+        self.__dict__.pop("words", None)
+        self.__dict__.pop("word_set", None)
 
     @classmethod
     def read(cls, text: str) -> LogLine:
@@ -113,10 +115,16 @@ class LogLine:
         """The line as the log holds it, its time first."""
         return " ".join(part for part in (self.time, self.written) if part)
 
-    @property
+    @cached_property
     def words(self) -> list[str]:
-        """The words after the verb, without the commas that join the paths and names a line lists."""
+        """The words after the verb, without the commas that join the paths and names a line lists; split once, since a
+        board reads them for every fidelity of every ticket on each poll (#159)."""
         return [word.rstrip(",") for word in self.written.split()[1:]]
+
+    @cached_property
+    def word_set(self) -> frozenset[str]:
+        """The words after the verb, each once, as ``names`` matches them."""
+        return frozenset(self.words)
 
     @property
     def stage(self) -> str:
@@ -132,20 +140,11 @@ class LogLine:
 
     def names(self, fidelity: FidelityGuidance) -> bool:
         """Whether this line names fidelity and its practice, by its key or, in an older validate line, its class."""
-        words = self._named_words
+        words = self.word_set
         if fidelity.name not in words:
             return False
         practice = fidelity.practice_guidance
         return bool({practice.key, type(practice).__name__} & words)
-
-    @property
-    def _named_words(self) -> frozenset[str]:
-        """The line's words as a set, kept once worked out: a board read asks every line of a ticket's log about each
-        of some 200 fidelities, and writing the line out again for each took seconds."""
-        kept = self.__dict__.get("_named_words")
-        if kept is None:
-            kept = self.__dict__["_named_words"] = frozenset(self.words)
-        return kept
 
 
 class Loop:

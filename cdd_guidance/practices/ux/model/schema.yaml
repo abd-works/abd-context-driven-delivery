@@ -65,7 +65,6 @@ screen:
     - story_keys, scenario_keys and step_keys are shows, showsScenarios and showsSteps as every format writes them, each a name or a markdown link
     - step_states holds the state the screen keeps at a step, by the step's key; state is where the screen opens for its story
   rules:
-    - formats-share-identity
     - tab-states-are-separate-screens
     - screen-story-budget
     - screen-names-use-domain-terms
@@ -91,7 +90,6 @@ region:
     - area is the layout area this region fills
     - controls appear from mockup onward
   rules:
-    - formats-share-identity
 
 control:
   fidelity: mockup
@@ -118,7 +116,6 @@ control:
     - bound_property is a link to the heading of the class whose property the control shows, the link's term the property's name
     - shows, showsScenarios and showsSteps are the stories, scenarios and steps this control serves; each one records shownOn this control
   rules:
-    - formats-share-identity
     - controls-match-interaction-decisions
     - brand-is-opt-in
     - stub-catalogue-honest
@@ -137,7 +134,6 @@ storyDemoControl:
     - boundField is the property its bound_property links: the property of that name on the class read from the heading the link names
     - a When in storySteps is the step Interactive runs
   rules:
-    - formats-share-identity
     - story-demo-control-for-gwt
     - key-interactions-wired
     - shell-from-template
@@ -154,7 +150,6 @@ interaction:
   destination?: screen
   where:
   rules:
-    - formats-share-identity
     - key-interactions-wired
     - controls-match-interaction-decisions
 
@@ -171,7 +166,6 @@ transition:
     - from and to are screens on this map
     - nav_type is "Quick Action" | "top nav" | "drawer nav" | "secondary nav" | "action" | "system"
   rules:
-    - formats-share-identity
 
 contentType:
   fidelity: ia
@@ -182,7 +176,6 @@ contentType:
   key_actions?: [string]
   where:
   rules:
-    - formats-share-identity
 
 navComponent:
   fidelity: ia
@@ -193,7 +186,6 @@ navComponent:
   destinations?: [screen]
   where:
   rules:
-    - formats-share-identity
 
 uxContext:
   fidelity: ia

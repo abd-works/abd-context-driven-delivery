@@ -2003,7 +2003,7 @@ Built (2026-11-15): the file bar's Changed button, with its count, lists only th
 
 ### (S) Person --> [List Every File In Session Folders](../story_tests/review-generated-work-in-file-windows/list-files-in-file-explorer/list_files_in_file_explorer_story.test.md#story-list-every-file-in-session-folders)
 
-Requested (2026-11-26): an All files button before the file bar's ▤ and Δ scope buttons lists every file in the session's folders, its workpath and each root its practices write under, whatever the stages, practices and formats selected, not only the files the fidelities name or the branch changed (`session.all_files`, `SessionFiles.in_roots`).
+Requested (the person, 2026-11-26): an All files scope button, before the file bar's ▤ and Δ scope buttons, lists every file and folder in the session's folders, its workpath and each root its practices write under, "everything that is there, not only the files the fidelities name or the changed ones". Defined by the person (2026-12-05), replacing the correction of 2026-12-02 that All files should respect practice filters: All files is every file under the session's roots and their child folders, with no other filter; the practice, fidelity and format filters apply from Session files onwards (`session.all_files`, *SessionFiles.every_one_by* with *FileListing.of_any*). Browser test: `list-every-file-in-session-folders.story.ui_e2e_spec.py`, in this story's folder.
 
 ### (S) Person --> [Keep Folders Open In Files App](../story_tests/review-generated-work-in-file-windows/list-files-in-file-explorer/list_files_in_file_explorer_story.test.md#story-keep-folders-open-in-files-app)
 

@@ -24,7 +24,7 @@ _SCENARIOS_FILE_EPIC = "Stories"
 _GRAPH_ROOT = "."
 
 
-class GraphStoryMap:  # id:cl-vfvcg6
+class GraphStoryMap:
     """*GraphStoryMap* is the story map Stories files hold, as the knowledge graph read them: the Stories nodes read
     from those files, or from the files under a folder among them, each under the nodes above it up to the nearest epic,
     in the order the graph's child lists give them and saying what their facts say (each part made by

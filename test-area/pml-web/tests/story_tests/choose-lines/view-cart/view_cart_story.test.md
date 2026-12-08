@@ -6,7 +6,7 @@ format: md
 
 Shared with every story of Choose Lines: [domain terms and examples](../examples/choose_lines.examples.md).
 
-# Story: View Cart <!-- id:st-3d1xc5 -->
+# Story: View Cart
 
 #### Scenario: View the cart with a voucher
 
