@@ -47,6 +47,9 @@ class StorySection:
         self.heading = heading
         # The scenarios file the section was read from, named as its reading names it.
         self.file = file
+        # The path of the story this section holds, from the folders its file sits in under ``story_tests`` and its
+        # name (``story_path_in``), worked out once: every story of the map is asked against it.
+        self.path = story_path_in(file, name)
         # The line of the file the heading is on (line, where the section opens); 0 for a section with no heading.
         self.line = line if heading is not None else 0
         # The heading the whole file is written under (``# Sub-epic: Pay``), which heads the epic or sub-epic that
@@ -73,18 +76,14 @@ class StorySection:
         if not story.notes and self.notes:
             story.take_notes("\n".join(self.notes).strip("\n"))
 
-    def names(self, story: Story) -> bool:
-        """Whether this section holds story's scenarios: it is at the story's path (``path``), or the story was read from
-        this section's heading, its own place; never its words alone."""
+    def names(self, story: Story, story_path: str) -> bool:
+        """Whether this section holds story's scenarios: it is at story_path, the story's path as read (``path_by``),
+        which the caller works out once for every section it asks, or the story was read from this section's heading,
+        its own place; never its words alone."""
         read_at = story.source
-        if self.path and self.path == story.path_by(None):
+        if self.path and self.path == story_path:
             return True
         return read_at is not None and (read_at.file, read_at.start_line) == (self.file, self.line)
-
-    @property
-    def path(self) -> str:
-        """The path of the story this section holds (``story_path_in``)."""
-        return story_path_in(self.file, self.name)
 
 
 class RealizationFence:

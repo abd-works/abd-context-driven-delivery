@@ -485,19 +485,21 @@ class Node:  # id:cl-kzcc2q
         place = next((index for index, sibling in enumerate(self._place_in_tree()[1], 1) if sibling is self), 1)
         return f"{named_by.key}-{place}"
 
-    def path_by(self, schema: PracticeSchema | None) -> str:
+    def path_by(self, schema: PracticeSchema | None, known: dict[int, str] | None = None) -> str:
         """The node's full identity: the local name of each node from the top of its tree down to it, joined by slashes
         (``sell-books/take-orders/place-order``), each in the folder schema names for its type (``path: increments``).
         A node a practice holds is placed by the direct edge that hangs it under its parent; a node parsed from a file
         no practice holds yet, by the tree its parser built (``_place_in_tree``), so an edit finds the graph's node for
         the part it changes by the same path. Worked out from the nearest node above it whose path is kept (``path``), so
         a node renamed or moved, which forgets the paths under it, is at its new path, and every node under it follows.
-        The practice's root, and the top of a parsed tree, start the path."""
+        The practice's root, and the top of a parsed tree, start the path. A parsed tree keeps no path, so a caller
+        reading the paths of many of its nodes in one pass, while none moves, gives known: each path worked out is kept
+        there by the node's id, and a node below one already in it starts from that path."""
         levels: list[str] = []
         node: Node | None = self
         seen: set[int] = set()
         while node is not None and id(node) not in seen and not node._is_top_of_tree(asked=node is self):
-            above = node._kept_path_by(schema) if node is not self and schema is not None else None
+            above = None if node is self else (known or {}).get(id(node)) or (node._kept_path_by(schema) if schema is not None else None)
             if above is not None:
                 levels.append(above)
                 break
@@ -506,7 +508,10 @@ class Node:  # id:cl-kzcc2q
             name = node.local_name_by(schema)
             levels.append(f"{folder.field('path')}/{name}" if folder is not None else name)
             node = node._place_in_tree()[0]
-        return "/".join(reversed(levels))
+        path = "/".join(reversed(levels))
+        if known is not None:
+            known[id(self)] = path
+        return path
 
     def _place_in_tree(self) -> tuple[Node | None, list[Node]]:
         """The node this one hangs under and the children that node holds by the same kind of edge, this one among
