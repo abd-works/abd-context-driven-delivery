@@ -1171,6 +1171,18 @@ Requested (2026-12-07, "displays session, branch, work tree"): the panel names t
 
 Replaces [Display Session Card](../story_tests/move-work-forward-from-chat-bar/see-work-in-chat-bar/see_work_in_chat_bar_story.test.md#story-display-session-card); their scenarios move here, with the panel's details as scenarios (2026-12-07).
 
+### (S) Person --> Hand Off Session
+
+Replaces Write Session Handoff, [Display Latest Session Handoff](../story_tests/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md#story-display-latest-session-handoff), [Write Ticket Handoff](../story_tests/move-work-forward-on-session-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md#story-write-ticket-handoff); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Restrict Actions To Active Session
+
+Requested (2026-12-07, the chat bar's Active session only).
+
+Replaces [Restrict Actions To Active Session](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-and-hand-off-session/choose_and_hand_off_session_story.test.md#story-restrict-actions-to-active-session); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> List Session Files
+
 ### (S) Person --> Create Session
 
 Requested (2026-12-07, "create also like the chat ui does").
@@ -1183,19 +1195,7 @@ Requested (2026-12-07, the chat bar's + Ticket).
 
 Replaces Add Backlog Item From Chat Bar; their scenarios move here, with the panel's details as scenarios (2026-12-07).
 
-### (S) Person --> List Session Files
-
 ### (E) Choose And Hand Off Session
-
-#### (S) Person --> Restrict Actions To Active Session
-
-Requested (2026-12-07, the chat bar's Active session only).
-
-Replaces [Restrict Actions To Active Session](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-and-hand-off-session/choose_and_hand_off_session_story.test.md#story-restrict-actions-to-active-session); their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-#### (S) Person --> Hand Off Session
-
-Replaces Write Session Handoff, [Display Latest Session Handoff](../story_tests/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md#story-display-latest-session-handoff), [Write Ticket Handoff](../story_tests/move-work-forward-on-session-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md#story-write-ticket-handoff); their scenarios move here, with the panel's details as scenarios (2026-12-07).
 
 ### (E) Sync Session Branch With Git
 

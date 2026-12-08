@@ -392,7 +392,7 @@ class OpenedStoryMap:
             before = {path: "".join(texts.of(path)) for path in paths}
             written = FilesWritten()
             if self._written_on_lines(edit) and self._taken_in_graph(edit, paths, written):
-                return self._shown_as_held(reads_unread=False)
+                return self._shown_as_held()
             written.put_back()
             for path, text in before.items():
                 texts.write(path, text.splitlines(keepends=True))
@@ -900,6 +900,9 @@ class OpenedStoryMap:
         hold that edit, so writing it would undo it."""
         if self._shown_text is not None and self._text_now() != self._shown_text:
             raise StoryMapChangedSinceShown(self._story_map, "save", f"another edit changed {self.file} since it was shown: show the map again and repeat the edit")
+        manifest = self._session.graph.manifest
+        if manifest is not None and not manifest.file_key.keeps_as_is(self._path):
+            raise StoryMapChangedSinceShown(self._story_map, "save", f"{self.file} changed since the knowledge graph read it, as by hand while another call held the graph: show the map again, which reads the file, and repeat the edit")
 
     def _slice_now(self) -> str | None:
         """The text of the thin slice beside the file now; none when it has none."""
@@ -924,36 +927,22 @@ class OpenedStoryMap:
 
     def shown(self) -> StoryMap:
         """The map as the session's knowledge graph holds its file (*GraphStoryMap*), made current first, so the files
-        changed since the graph read them, by an edit or by hand, are read again: what the Story UI shows, and what its
-        tools edit and save. A file holding epic or story headings the map made from the graph does not, such as one
-        changed by hand while another call held the graph, so the graph was read as last held, is read again on its own
-        first, so an edit is made on the file as it is and keeps those headings. It is shown while no other call is
-        saving the file (``MAP_FILE_EDITS``)."""
+        changed since the graph read them, by an edit or by hand, are read again: what the Story UI shows every two
+        seconds, and what its tools edit and save. Nothing else is read: reading the map's file again on its own read
+        every story file and the code its tests reach, in a worker that took the whole graph back, and held each move
+        for minutes. It is shown while no other call is saving the file (``MAP_FILE_EDITS``)."""
         with self._edits:
             self._session.session_graph.current_of(self._stories.key)
             return self._shown_as_held()
 
-    def looked_at(self) -> StoryMap:
-        """The map as the graph holds its file once made current, reading no file again on its own: what the Story UI
-        shows when it asks every two seconds. Reading the map's file again there read every story file and the code its
-        tests reach, 25 s each time, with the server answering nobody; an edit reads it again (``shown``)."""
-        with self._edits:
-            self._session.session_graph.current_of(self._stories.key)
-            return self._shown_as_held(reads_unread=False)
-
-    def _shown_as_held(self, reads_unread: bool = True) -> StoryMap:
+    def _shown_as_held(self) -> StoryMap:
         """The map as the session's knowledge graph holds its file now, without making the graph current first: what an
-        edit just made on the graph reads back as. Making it current there read again every story file changed since,
-        by anyone, in a worker, and held the Story UI's move for minutes. A save that had the graph take its edit in place
-        answers with reads_unread off: the graph holds the edit, and no file is read again."""
+        edit just made on the graph reads back as, since the graph took the edit in place."""
         # The story map's module imports this one, so the map made from the graph is imported when it is shown.
         from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
 
         with self._edits:
             shown = GraphStoryMap(self._stories.reading.story_tree, [self._path], self._session.checkout.root).story_map()
-            if reads_unread and self._holds_unread_headings():
-                self._session.session_graph.read_again([self._path])
-                shown = GraphStoryMap(self._stories.reading.story_tree, [self._path], self._session.checkout.root).story_map()
             shown.opened = self
             self._story_map = shown
             self._read_from = self._path
@@ -963,15 +952,6 @@ class OpenedStoryMap:
             self._parts_shown = {part.read_path: said(part) for part in shown.written_parts if part.read_path}
             self._names_shown = _headed_names(shown)
             return shown
-
-    def _holds_unread_headings(self) -> bool:
-        """Whether the file, a markdown story map, writes an epic or story heading at a line no node the knowledge graph
-        read from it starts at, as a heading put in by hand while another call held the graph is."""
-        if self.own_format != Format("markdown") or not is_story_map_file(self._path):
-            return False
-        file = self._file_in_graph
-        read = {node.source.start_line for node in self._stories.reading.in_graph.nodes() if node.source is not None and node.source.file.replace("\\", "/") == file}
-        return any(_EPIC_OR_STORY_HEADING.match(line) and at not in read for at, line in enumerate(self._text_now().splitlines(), start=1))
 
     @property
     def in_scope(self) -> set[str]:

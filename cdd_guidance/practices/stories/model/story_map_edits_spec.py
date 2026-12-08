@@ -12,7 +12,7 @@ from functools import cached_property
 from unittest.mock import patch
 from pathlib import Path
 
-from expects import contain, equal, expect, have_length, match, raise_error
+from expects import be_false, contain, equal, expect, have_length, match, raise_error
 from mamba import before, context, description, it
 
 from harness.agent_tools.agent_tools import ToolsetReference
@@ -1505,25 +1505,28 @@ with description("a story map edited through its tools") as self:
             with it("should answer the map with the new epic last"):
                 expect(self.shown["epics"][-1]["name"]).to(equal("Retire Old Boards"))
 
-        # The person restored a sub-epic, with its identities, into the file by hand while another call held the knowledge
-        # graph, so the graph read the file as it was before: the edit is made on the file as it is now and keeps them.
+        # The person restored a sub-epic into the file by hand while another call held the knowledge graph, so the graph
+        # read the file as it was before: the edit is refused, nothing is read, and the file keeps the hand edit.
         with context("with an epic added while the file holds a sub-epic the knowledge graph has not read"):
             with before.all:
                 self.project = _snapshot_project()
                 self.project.call("story-map.show", file=MAP_FILE)
                 self.restored = "## (E) Archive Finished Boards\n\n### (S) Person --> Archive A Finished Board\n\n### (S) Person --> Restore A Finished Board\n\n"
                 self.project.write(MAP_FILE, self.project.written.replace("## (E) Register Guidance And Actions", self.restored + "## (E) Register Guidance And Actions", 1))
-                with patch.object(GraphReads, "current", return_value=None):
-                    self.adding = _failure(lambda: setattr(self, "shown", self.project.call("story-map.new_epic", file=MAP_FILE, name="Retire Old Boards")))
+                with patch.object(GraphReads, "current", return_value=None), patch.object(GraphReads, "refresh") as self.refreshed:
+                    self.adding = _failure(lambda: self.project.call("story-map.new_epic", file=MAP_FILE, name="Retire Old Boards"))
 
-            with it("should save the new epic"):
-                _again(self.adding)
+            with it("should refuse the edit, saying the file changed since the knowledge graph read it"):
+                expect(lambda: _again(self.adding)).to(raise_error(StoryMapChangedSinceShown, contain("changed since the knowledge graph read it")))
+
+            with it("should read no file again"):
+                expect(self.refreshed.called).to(be_false)
 
             with it("should keep the restored sub-epic and its stories in the file"):
                 expect([line for line in self.project.text(MAP_FILE).splitlines() if "Finished Board" in line]).to(have_length(3))
 
-            with it("should answer the map with the restored sub-epic and the new epic"):
-                expect([_part_named(self.shown, name)["name"] for name in ("Archive Finished Boards", "Retire Old Boards")]).to(equal(["Archive Finished Boards", "Retire Old Boards"]))
+            with it("should leave the new epic out of the file"):
+                expect(self.project.text(MAP_FILE)).not_to(contain("Retire Old Boards"))
 
         with context("with an increment added"):
             with before.all:
