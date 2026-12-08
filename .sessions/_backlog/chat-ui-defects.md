@@ -21,3 +21,5 @@ Every chat UI defect the person mentions. The earlier list is closed in `.sessio
 - **Pressing a robot did not show its sub-agent's task (2026-12-07). Fixed (ced44b732).** The queue showed a robot's task only for a sub-agent whose Agent call it saw. A message this chat sends to an unknown sub-agent, naming one of a robot's cards as [card id], now ties that robot to the sub-agent.
 
 - **Send-to-chat icon hides how many cards are selected (2026-12-08).** The queue's send-to-chat icon draws its picture, so the count in its glyph (⇢N) never shows; the person selected a card and could not find the "line with the number". Show the count on the icon (or beside it) once a card is selected, and make the icon stand out while cards are selected.
+
+- (2026-12-08) The failure line in the chat bar is too loud: show failures as an icon that expands on a press and pulses briefly when a new failure arrives. Queue card 97b30a75a4c7.
