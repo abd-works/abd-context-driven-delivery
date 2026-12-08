@@ -162,9 +162,13 @@ The items one chat has queued, in the order they will be done, kept in a file in
 + switch_off(): dict
 + clear(): dict
 	// takes off the done items only; with none done, nothing is taken off
++ take_off_items(taken: Callable[[Item], bool]): dict
+	// the items taken picks go into the archive, their files deleted; clear, bot.clear and bot.flush go through it
 + flush(): dict
 	// keeps a copy of the whole file in the archive, then empties the queue: every item and every bot's theme
 + hand_off(): str
++ hand_out(handed: dict[str, str]): dict
+	// what the lead hands out in sub-agent mode: {unassigned, working, cards}; no card while an open item is on no bot; else each bot's next_item, at most MOST_ROBOTS_AT_ONCE (4) robots running, a bot still working the card it was handed counted and passed over
 + send_to_chat(items: list[str], to_chat: str): dict
 + is_only_talk(message: str): dict[str, bool]
 + queue_once(source: str, texts: list[str]): int
@@ -191,6 +195,8 @@ A robot of a chat's queue in sub-agent mode: its name, as the queue first spelle
 + name: str
 + theme: str
 + items: list[Item]
++ next_item: Item | None
+	// its first item that waits (Item.is_waiting): never done, asking a decision, or waiting on another chat
 ----
 + load(chat: str, bot: str, call: ToolCall): Bot
 + new(chat: str, name: str, theme: str = "", items: list[NewItem] | None = None, call: ToolCall): dict
@@ -198,6 +204,12 @@ A robot of a chat's queue in sub-agent mode: its name, as the queue first spelle
 + set_theme(theme: str): dict
 + remove(): dict
 	// its items go back to no bot, keeping their work; its theme comes off
++ clear(): dict
+	// takes off its done items only, archived, as queue.clear does for the whole queue
++ flush(): dict
+	// takes off every item of it, done or not, archived; it keeps its theme
++ is_working(handed: str): bool
+	// whether the card it was last handed is still its next_item
 ---<<changes through>>--> Queue
 ---<<annotated with>>--> NoCatalog
 

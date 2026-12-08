@@ -267,6 +267,42 @@ with describe(Queue):
             self.queue.new_bot("Spark", "", [{"text": "Run the unit tier again"}])
             expect(self.queue.themes).to(equal({"Spark": "Runs the tiers"}))
 
+        with context("that one of its cards is done"):
+            with before.each:
+                self.queue.item(self.queue.prompts[2].id).done()
+                self.queue.item(self.queue.prompts[0].id).done()
+
+            with context("that the bot is cleared"):
+                with before.each:
+                    self.cleared = self.queue.bot("spark").clear()
+
+                with it("answers only that it worked"):
+                    expect(self.cleared).to(equal({"ok": True}))
+
+                with it("takes only that bot's done cards off, leaving its cards still to do and every other card"):
+                    expect([item.text for item in self.queue.prompts]).to(equal(["Write the scenarios", "Run the unit tier", "Run the e2e tier"]))
+
+                with it("keeps a copy of the cards it took off in the queue archive"):
+                    archived = [json.loads(saved.read_text(encoding="utf-8")) for saved in (self.folder / "queue-archive").glob("*.json")]
+                    expect([item["text"] for record in archived for item in record["prompts"]]).to(equal(["Run the heavy tier"]))
+
+            with context("that the bot is flushed"):
+                with before.each:
+                    self.flushed = self.queue.bot("spark").flush()
+
+                with it("answers only that it worked"):
+                    expect(self.flushed).to(equal({"ok": True}))
+
+                with it("takes every card of that bot off, done or not, leaving every other card"):
+                    expect([item.text for item in self.queue.prompts]).to(equal(["Write the scenarios", "Run the unit tier"]))
+
+                with it("keeps a copy of every card it took off in the queue archive"):
+                    archived = [json.loads(saved.read_text(encoding="utf-8")) for saved in (self.folder / "queue-archive").glob("*.json")]
+                    expect([item["text"] for record in archived for item in record["prompts"]]).to(equal(["Run the heavy tier", "Run the e2e tier"]))
+
+                with it("keeps the bot's theme, so the bot stays ready for new cards"):
+                    expect(self.queue.themes).to(equal({"Spark": "Runs the tiers"}))
+
         with context("that the bot is removed"):
             with before.each:
                 self.removed = self.queue.bot("spark").remove()

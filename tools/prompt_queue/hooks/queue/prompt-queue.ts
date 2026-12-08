@@ -5,7 +5,7 @@ import type { PromptStep, QueueFailure, QueueJson, QueuedPrompt, SubAgentTask } 
 import { EMPTY_TASK_NOTICE, isTaskAwaited, noticeAfterChange, personsWords } from './awaited-task'
 import { finishedPlan, nextPlan, type PlanCall } from './plan-steps'
 import { PromptQueue, listedItems, parseJsonArray, slashCommandOf } from './queue-order'
-import { botNew } from './bot-client'
+import { botClear, botFlush, botNew } from './bot-client'
 import { itemAddInterruption, itemAssign, itemAttach, itemDone, itemEdit, itemMove, itemRemove, itemReopen, itemSetSteps, itemSplit } from './item-client'
 import { itemStepBack, itemStepMove, itemStepOn, itemStepRemove } from './item-step-client'
 import { QueueCallFailed, SERVERS, chatsList, queueClear, queueFlush, queueIsOnlyTalk, queueNewItem, queueSendToChat, queueShow, queueHandOut, queueSwitchOff, queueSwitchOn, type Answered, type HandOut, type HandOutCard } from './queue-client'
@@ -486,6 +486,19 @@ export async function flushQueue($: EngineInterface): Promise<void> {
   if (await changeQueue($, () => queueFlush($))) {
     await forgetRobotsNoCardNames($)
     $.ui.toast(`Flushed: kept a copy of the queue in its archive and took off all ${before} card${before === 1 ? '' : 's'}.`)
+  }
+}
+
+/** Clear on a robot's line: the cdd server takes that robot's done cards off, archived, as bot.clear does. */
+export async function clearRobot($: EngineInterface, robot: string): Promise<void> {
+  await changeQueue($, () => botClear($, robot))
+}
+
+/** Flush on a robot's line: the cdd server takes every card of that robot off, done or not, archived, as bot.flush
+ * does; a robot no card names any more is forgotten. */
+export async function flushRobot($: EngineInterface, robot: string): Promise<void> {
+  if (await changeQueue($, () => botFlush($, robot))) {
+    await forgetRobotsNoCardNames($)
   }
 }
 

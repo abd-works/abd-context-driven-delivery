@@ -735,7 +735,7 @@ class Bot:
     @property
     def items(self) -> list[Item]:
         """The items given to it, in queue order."""
-        return [item for item in self._queue.prompts if item.robot.casefold() == self._name.casefold()]
+        return [item for item in self._queue.prompts if self._holds(item)]
 
     @property
     def next_item(self) -> Item | None:
@@ -759,6 +759,21 @@ class Bot:
     def remove(self) -> dict:
         """Take this bot off the queue: its items go back to no bot, keeping their work, and its theme comes off. Answers only that it worked."""
         return self._queue.remove_bot(self._name)
+
+    @mcp
+    @agent_tool
+    def clear(self) -> dict:
+        """Take this bot's done items off the queue, keeping a copy of them in the chat's queue archive and deleting the files attached to them, as queue.clear does for the whole queue; its items still to do and every other item stay. Answers only that it worked."""
+        return self._queue.take_off_items(lambda item: item.is_done and self._holds(item))
+
+    @mcp
+    @agent_tool
+    def flush(self) -> dict:
+        """Take every item of this bot off the queue, done or not, keeping a copy of each in the chat's queue archive and deleting the files attached to them, as queue.flush does for the whole queue; every other item stays. The bot keeps its theme, so it stays ready for new items; bot.remove takes the bot off. Answers only that it worked."""
+        return self._queue.take_off_items(self._holds)
+
+    def _holds(self, item: Item) -> bool:
+        return item.robot.casefold() == self._name.casefold()
 
 
 @identity("id")
@@ -1058,10 +1073,15 @@ class Queue:
     @agent_tool
     def clear(self) -> dict:
         """Take the done items off the queue, keeping a copy of them in the chat's queue archive and deleting the files attached to them, and leave the work still to do. With no item done, nothing is done to clear: every item stays, so a second clear never takes off work a bot may be doing. Answers only that it worked."""
+        return self.take_off_items(lambda item: item.is_done)
+
+    def take_off_items(self, taken: Callable[[Item], bool]) -> dict:
+        """Take the items taken picks off the queue into its archive, deleting their files, holding the queue's file from
+        its read to its write; the rest stay in their order."""
         with self._file.held():
             held = self.prompts
-            self._take_off([item for item in held if item.is_done])
-            self._keep([item for item in held if not item.is_done])
+            self._take_off([item for item in held if taken(item)])
+            self._keep([item for item in held if not taken(item)])
         return _ok()
 
     @mcp

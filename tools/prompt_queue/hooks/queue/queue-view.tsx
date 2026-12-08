@@ -2,7 +2,9 @@ import type { EngineInterface, RenderInput } from 'claude-code'
 
 import {
   clearQueue,
+  clearRobot,
   flushQueue,
+  flushRobot,
   editPrompt,
   movePrompt,
   removePrompt,
@@ -414,6 +416,8 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
       <Box position="absolute" top={0} left={0}>
         <Button key={`collapse-agent-${number}`} plain label={rowBlanks} onPress={() => toggleAgentQueue($, place)} />
       </Box>
+      {IconButtonView(elements, { key: `flush-agent-${number}`, svg: FLUSH_SVG, glyph: '⇣', tip: `Flush ${name}: keep a copy of its cards in the queue archive, then take them all off` }, () => flushRobot($, name))}
+      {IconButtonView(elements, { key: `clear-agent-${number}`, svg: CLEAR_SVG, glyph: '✕', tip: `Clear ${name}: take its done cards off, keeping a copy in the queue archive` }, () => clearRobot($, name))}
     </Box>
   )
 }

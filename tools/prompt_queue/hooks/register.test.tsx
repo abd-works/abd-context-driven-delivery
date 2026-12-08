@@ -143,6 +143,15 @@ function promptQueueTools(prompts: Prompt[]) {
       themes[String(args.bot)] = String(args.theme)
       return ok
     },
+    // As Bot.clear and Bot.flush: this bot's done cards, or every card of it, come off; every other card stays.
+    'bot.clear': args => {
+      prompts.splice(0, prompts.length, ...prompts.filter(prompt => !(prompt.is_done && prompt.robot?.toLowerCase() === String(args.bot).toLowerCase())))
+      return ok
+    },
+    'bot.flush': args => {
+      prompts.splice(0, prompts.length, ...prompts.filter(prompt => prompt.robot?.toLowerCase() !== String(args.bot).toLowerCase()))
+      return ok
+    },
     'item.edit': args => {
       itemOf(args).text = String(args.text)
       return ok
@@ -1792,6 +1801,40 @@ test('flushing the queue forgets every robot, since no card is left to name one'
   expect(robotsHeld(seeded)).toEqual([[], {}, {}, []])
 })
 
+/** Sparky's first card done, its second open, and Bolt's card open: what stays on the queue after pressing press on
+ * Sparky's line. */
+async function robotLinePressed($: TestEngine, on: TestOn, press: string) {
+  const seeded = groupedQueue(on, GROUPED, [{ id: 'a', text: 'Write the scenarios', is_done: true }, { id: 'c', text: 'Validate them' }, { id: 'b', text: 'Run the unit tier' }])
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: press })
+  await ui.unmount()
+  return seeded
+}
+
+test("the bot is cleared: takes only that bot's done cards off, leaving its cards still to do and every other card", async ($, on) => {
+  const seeded = await robotLinePressed($, on, 'clear-agent-1')
+
+  expect(seeded.prompts.map(prompt => prompt.id)).toEqual(['c', 'b'])
+})
+
+test('the bot is flushed: takes every card of that bot off, done or not, leaving every other card', async ($, on) => {
+  const seeded = await robotLinePressed($, on, 'flush-agent-1')
+
+  expect(seeded.prompts.map(prompt => prompt.id)).toEqual(['b'])
+})
+
+test("the bot's clear and flush each call its one tool on the cdd server, naming the bot", async ($, on) => {
+  const seeded = await robotLinePressed($, on, 'flush-agent-1')
+
+  expect(seeded.calls.filter(call => call.tool.startsWith('bot.')).map(call => [call.tool, call.args.bot])).toEqual([['bot.flush', 'Sparky']])
+})
+
+test('flushing a robot forgets that robot, since no card is left to name it', async ($, on) => {
+  const seeded = await robotLinePressed($, on, 'flush-agent-1')
+
+  expect((seeded.stored.tasks!.value as { name: string }[]).map(task => task.name)).toEqual(['Bolt'])
+})
+
 test('removing a card keeps a robot another card still names', async ($, on) => {
   const seeded = runningRobots(on)
   seeded.prompts[1]!.robot = 'Sparky'
@@ -2186,7 +2229,8 @@ async function boltLineWith($: TestEngine, on: TestOn, card: Record<string, unkn
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const bolt = String((await ui.find({ type: 'Box', key: 'agent-robot-2' }))?.text)
   await ui.unmount()
-  return bolt.split('-').pop()!.trim()
+  // The line ends in its flush and clear buttons, whose tips are text: the progress is read before them.
+  return bolt.slice(0, bolt.indexOf('Flush Bolt')).split('-').pop()!.trim()
 }
 
 // Asked 2026-12-07: Bolt read "2/2 not started" with both its cards done, and robots mid-card read "not started"
