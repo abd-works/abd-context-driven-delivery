@@ -41,6 +41,8 @@ TYPESCRIPT_LOADER = ("--import", "tsx")
 PORT_ARGUMENT = "--port"
 # The cdd home a dev-lane app server talks to (harness/graph/app/serve-port.ts reads both).
 CDD_HOME_ARGUMENT = "--cdd-home"
+# What an app server knows of its ports before it first probes them.
+NOT_PROBED = object()
 # How long a restarted server has to answer on one of its ports, and how often it is asked.
 RESTART_SECONDS = 30
 RESTART_CHECK_SECONDS = 0.25
@@ -151,6 +153,8 @@ class AppServer:  # id:cl-67xrip
     def __init__(self, script: NodeScript, ports: tuple[int, ...], probe: PortProbe | None = None, lane: ServerLane | None = None) -> None:
         self._file_ports = tuple(ports)
         self._probe = probe or PortProbe()
+        # The port the last probe found answering, none when nothing did; NOT_PROBED until the first probe.
+        self._answering: int | None | object = NOT_PROBED
         self._lane = lane or ServerLane.from_home()
         self._script = self._served(script)
 
@@ -187,8 +191,17 @@ class AppServer:  # id:cl-67xrip
 
     @property
     def port(self) -> int | None:
-        """The first of its ports that answers; none while it is not running."""
-        return next((port for port in self.ports if self._probe.answers(port)), None)
+        """The first of its ports that answered when last probed; none while it is not running. Its ports are probed
+        the first time this is asked and again each time it is started or stopped, so a board drawn many times asks
+        the machine once: on Windows each probe of a closed port waits out its whole timeout."""
+        if self._answering is NOT_PROBED:
+            return self._probed()
+        return self._answering
+
+    def _probed(self) -> int | None:
+        """Probe its ports now and keep the first that answers, none when none does."""
+        self._answering = next((port for port in self.ports if self._probe.answers(port)), None)
+        return self._answering
 
     def restart(self) -> bool:
         """Stop the server while it runs and start it again in its folder, so it serves the code an install just
@@ -202,16 +215,17 @@ class AppServer:  # id:cl-67xrip
 
     def start(self) -> int:
         """Start it in its folder on its own, so it outlives whoever started it and opens no console window, and wait
-        until it answers; answers the port it answers on. One already running is left as it is."""
-        running = self.port
+        until it answers; answers the port it answers on. Its ports are probed afresh, so one a chat started by hand
+        is found and left as it is."""
+        running = self._probed()
         if running is not None:
             return running
         try:
             self._start_detached()
         except OSError as failed:
             raise AppServerNotRestarted(self, f"{' '.join(self.command)} did not start: {failed}") from failed
-        self._wait_until(lambda: self.port is not None, f"nothing answered on {', '.join(map(str, self.ports))} within {RESTART_SECONDS} s")
-        return self.port
+        self._wait_until(lambda: self._probed() is not None, f"nothing answered on {', '.join(map(str, self.ports))} within {RESTART_SECONDS} s")
+        return self._answering
 
     def _start_detached(self) -> None:
         subprocess.Popen(self.command, cwd=self._script.folder, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=_DETACHED, start_new_session=sys.platform != "win32")
@@ -219,7 +233,7 @@ class AppServer:  # id:cl-67xrip
     def stop(self) -> bool:
         """Stop the server while it runs, so an install can replace the code it serves; the chat that next opens its app
         starts it again. A server that is not running needs nothing; answers whether one was stopped."""
-        port = self.port
+        port = self._probed()
         if port is None:
             return False
         listening = ExclusivePort(_HOST, port).holder()
@@ -229,7 +243,7 @@ class AppServer:  # id:cl-67xrip
             listening.stop(RESTART_SECONDS)
         except ProcessNotStopped as held:
             raise AppServerNotRestarted(self, str(held)) from held
-        self._wait_until(lambda: self.port is None, f"it still answers on port {port} after it was stopped")
+        self._wait_until(lambda: self._probed() is None, f"it still answers on port {port} after it was stopped")
         return True
 
     def _wait_until(self, done: Callable[[], bool], reason: str) -> None:
@@ -500,7 +514,8 @@ class App:  # id:cl-uo28u3
     The module that owns each app makes it once, keeps it, and registers it; *App* keeps the one registry of them."""
 
     # open answers an app installed and its server running, or refuses.
-    # status is read from the folder and the ports each time it is asked; the app keeps no copy of it.
+    # status is read from the folder each time it is asked, and from what its server last found on its ports, which it
+    # probes again each time it starts or stops.
 
     def __init__(self, label: str, package: AppPackage, page: AppPage) -> None:
         self._label = label
