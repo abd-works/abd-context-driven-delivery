@@ -302,13 +302,18 @@ class BuildOrder:
 class HeldAnswer:
     """The file of the last answer a worker gave one graph, while the graph holds exactly what it says. It counts every
     change to what the graph holds: the count when the graph took the answer names the graph as it was then, and any
-    change since makes the file stale. The files live in a folder of the graph's own, removed with it."""
+    change since makes the file stale. A change an edit made in place by writing files leaves the file standing for the
+    graph once those files are read again (``file_with_edits``), so the next refresh starts from it rather than from the
+    whole graph. The files live in a folder of the graph's own, removed with it."""
 
     def __init__(self, worker: KeptWorkerProcess) -> None:
         self._folder: Path | None = None
         self._file: Path | None = None
         self._revision = 0
         self._taken_at = -1
+        # The count up to which every change since the answer was taken came from edits writing the files in _edited.
+        self._edited_at = -1
+        self._edited: set[Path] = set()
         self._count = 0
         self._worker = worker
         self._generation = -1
@@ -316,6 +321,15 @@ class HeldAnswer:
     def changed(self) -> None:
         """Count a change to what the graph holds."""
         self._revision += 1
+
+    def changed_by(self, files: list[Path], since: int) -> None:
+        """Note that the changes counted after since came from an edit that wrote files, as an edit made in place does,
+        so the answer stands for the graph again once they are read again; when an earlier change since the answer was
+        taken came from nothing so noted, it stays stale."""
+        if self._edited_at != since:
+            return
+        self._edited_at = self._revision
+        self._edited.update(files)
 
     @property
     def revision(self) -> int:
@@ -336,13 +350,28 @@ class HeldAnswer:
             self._file.unlink(missing_ok=True)
         self._file = file
         self._taken_at = self._revision
+        self._edited_at = self._revision
+        self._edited = set()
         self._generation = self._worker.generation
 
     @property
     def file(self) -> Path | None:
-        """The answer the graph holds, when it has not changed since it took it: on disk, or held in memory by the kept
-        worker that gave it, which a refresh writes no file for (#129)."""
-        if self._file is None or self._taken_at != self._revision:
+        """The answer the graph holds, when it has not changed since it took it."""
+        return self._kept_file if self._taken_at == self._revision else None
+
+    @property
+    def file_with_edits(self) -> tuple[Path, list[Path]] | None:
+        """The answer and the files edits wrote since the graph took it, when those edits are every change since: the
+        graph holds what the answer says once those files are read again."""
+        if self._edited_at != self._revision or self._kept_file is None:
+            return None
+        return self._kept_file, sorted(self._edited)
+
+    @property
+    def _kept_file(self) -> Path | None:
+        """The answer's file while it is kept: on disk, or held in memory by the kept worker that gave it, which a
+        refresh writes no file for (#129)."""
+        if self._file is None:
             return None
         if self._file.is_file() or (self._worker.is_alive and self._worker.generation == self._generation):
             return self._file
@@ -428,6 +457,10 @@ class GraphBuild:
         self._answer.changed()
         self.graph.documents.forget()
 
+    def changed_by(self, files: list[Path], since: int) -> None:
+        """Note that the changes counted after since came from an edit that wrote files (``HeldAnswer.changed_by``)."""
+        self._answer.changed_by(files, since)
+
     @property
     def revision(self) -> int:
         """How many changes to what the graph holds were counted so far: the same count later says nothing changed."""
@@ -512,7 +545,18 @@ class GraphBuild:
         is the file of the worker's last answer while the graph has not changed since it took it, so the server writes
         no graph of its own."""
         graph = self.graph
-        return BuildOrder.from_graph(graph, task, state if state is not None else self._answer.file or SavedGraph.from_graph(graph))
+        if state is not None:
+            return BuildOrder.from_graph(graph, task, state)
+        if self._answer.file is not None:
+            return BuildOrder.from_graph(graph, task, self._answer.file)
+        edited = self._answer.file_with_edits if task.step is BuildStep.REFRESH else None
+        if edited is None:
+            return BuildOrder.from_graph(graph, task, SavedGraph.from_graph(graph))
+        # The worker reads the files edits wrote again, so it holds what the graph holds and answers only the changes:
+        # writing the whole graph into the order and taking the whole graph back held the server's turn for a minute.
+        answer, files = edited
+        graph.scope = graph.scope.also_naming(files)
+        return BuildOrder.from_graph(graph, task, answer)
 
     def _carry_out(self, step: BuildStep, checks: bool = True) -> None:
         """Run step on what the graph holds, in this process. A read fills the open practices from the working copy;
@@ -525,6 +569,7 @@ class GraphBuild:
         to place are placed first, since a reader may set or read a node's place while it reads. A step that checks
         nothing (checks off) reads and runs no rule."""
         self.graph.practices.place_trees()
+        since = self.revision
         self.changed()
         if step is BuildStep.CHECK:
             self._check()
@@ -539,6 +584,9 @@ class GraphBuild:
         self._read_working_copy(reach, read, checks)
         opened = self.graph.practices.opened.values()
         self.graph.practices.rebuild_trees(None if reach is None else [practice for practice in opened if reach.changes(practice)])
+        if step is BuildStep.REFRESH:
+            # A refresh in this process, as an edit's save of a few files runs, changed only what those files hold.
+            self.changed_by(self.graph.scope.named or [], since)
 
     def _forget(self, files: list[Path]) -> set[PracticeGuidance]:
         """Drop the nodes read from files in every open practice, and every edge that joins one of them, so a refresh

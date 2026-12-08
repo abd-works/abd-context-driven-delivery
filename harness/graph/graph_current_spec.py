@@ -59,6 +59,9 @@ class _RecordingBuild:
         """What the graph holds changed; a recording build keeps no answer that could stop standing for it."""
         self.revision += 1
 
+    def changed_by(self, files: list[Path], since: int) -> None:
+        """Nothing to note: this build keeps no worker's answer."""
+
     def run(self, task: BuildTask, state: SavedGraph | None = None) -> None:
         self.revision += 1
         self.runs.append(_BuildRun(self._graph, task, state))

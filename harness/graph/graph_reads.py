@@ -403,8 +403,10 @@ class GraphReads:
                 return self._changed_beside_build(files, change)
         with self.changing:
             self._graph.practices.place_trees()
+            since = self._graph.build.revision
             if not change():
                 return False
+            self._graph.build.changed_by(files, since)
             manifest = self._graph.manifest
             if manifest is not None:
                 self._graph.manifest = manifest.read_with_added(files)

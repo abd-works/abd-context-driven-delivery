@@ -2,12 +2,14 @@
 
 from pathlib import Path
 
+import tempfile
+
 from mamba import before, context, describe, it
 from expects import equal, expect
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
 from harness.graph.graph import Graph
-from harness.graph.graph_build import FILES_REFRESHED_IN_PROCESS, BuildStep, BuildTask
+from harness.graph.graph_build import FILES_REFRESHED_IN_PROCESS, BuildStep, BuildTask, HeldAnswer
 from harness.graph.load_scope import LoadScope
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 
@@ -68,6 +70,45 @@ with describe("a graph build that does not ask for a worker process"):
             with CALLS_BEING_ANSWERED.answering(ToolCall({}, None, ToolRequest(answers_a_chat=False))):
                 self.graph.build.run(self.task)
             expect(self.places).to(equal(["in process"]))
+
+
+class _EndedWorker:
+    """A kept worker that has ended, so an answer stands only while its file is on disk."""
+    is_alive = False
+    generation = 0
+
+
+# Debug 2026-12-08: a refresh from a chat held the cdd server's interpreter for over 60 seconds. Every story map save
+# changes the graph in place, which made the worker's last answer stale, so the next refresh wrote the whole graph into
+# its order and took the worker's whole graph back, both in the server's turn, instead of the few changes it made.
+with describe("the file of the last answer a worker gave a graph"):
+    with before.each:
+        self.folder = Path(tempfile.mkdtemp())
+        self.answer = HeldAnswer(_EndedWorker())
+        self.file = self.folder / "answer-1.json"
+        self.file.write_text("{}", encoding="utf-8")
+        self.answer.keep(self.file)
+
+    with context("that the graph changed in place since, as an edit writing a file changes it"):
+        with before.each:
+            since = self.answer.revision
+            self.answer.changed()
+            self.answer.changed()
+            self.answer.changed_by([self.folder / "story-map.md"], since)
+
+        with it("stands for the graph no longer"):
+            expect(self.answer.file).to(equal(None))
+
+        with it("stands for the graph once the files the edit wrote are read again"):
+            expect(self.answer.file_with_edits).to(equal((self.file, [self.folder / "story-map.md"])))
+
+    with context("that the graph changed in a way no file it wrote accounts for"):
+        with it("does not stand for the graph even with the files edits wrote read again"):
+            since = self.answer.revision
+            self.answer.changed()
+            self.answer.changed_by([self.folder / "story-map.md"], since)
+            self.answer.changed()
+            expect(self.answer.file_with_edits).to(equal(None))
 
 
 # Reported 2026-12-02 from pml-web: a render's graph build failed with "the graph build's worker process exited with
