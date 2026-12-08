@@ -1609,6 +1609,15 @@ function EpicLane({ lane, kind, laneClass, style, dragHandlers, onAddAfter, onAd
   );
 }
 
+// A name typed into a node's field, saved through the node's own rename when it changed. Every node on the map has a
+// name, so a name cleared to nothing saves nothing and the field shows the name the map holds again, rather than a
+// nameless node the map file does not have.
+function saveTypedName(typed: string, node: { name: string; rename(name: string): Answer }, showName: (name: string) => void, edit: Edit): void {
+  const name = typed.trim();
+  if (!name) { showName(node.name); return; }
+  if (name !== node.name) edit(() => node.rename(name));
+}
+
 // ---------------------------------------------------------------------------
 // NodeNameInput — shared inline-rename control for Epic/SubEpic lane labels;
 // saves through the node's own rename, as a story card's name does. A text area,
@@ -1625,7 +1634,7 @@ function NodeNameInput({
   className: string;
 }) {
   const [editName, setEditName] = useState(node.name);
-  const save = () => { if (editName && editName !== node.name) edit(() => node.rename(editName)); };
+  const save = () => saveTypedName(editName, node, setEditName, edit);
   return (
     <>
       <textarea
@@ -1666,7 +1675,7 @@ function IncrementLabel({
   onFocus: () => void;
 }) {
   const [editName, setEditName] = useState(increment.name);
-  const save = () => { if (editName && editName !== increment.name) edit(() => increment.rename(editName)); };
+  const save = () => saveTypedName(editName, increment, setEditName, edit);
   return (
     <div className="increment-label" onDoubleClick={focusNameFieldOnDoubleClick} {...dragHandlers}>
       <span className="drag-handle" aria-hidden="true">⠿</span>
@@ -1765,7 +1774,8 @@ const plainName = (typed: string) => typed.replace(/\u00a0/g, ' ').trim();
 
 function StoryNameEditor({ story, edit }: Pick<StoryCardProps, 'story' | 'edit'>) {
   const [editName, setEditName] = useState(story.name);
-  const saveName = () => { if (editName && editName !== story.name) edit(() => story.rename(editName)); };
+  // A content-editable field draws its text only when the story's name changes, so a cleared name is put back by hand.
+  const saveName = (field: HTMLElement) => saveTypedName(editName, story, (name) => { field.textContent = name; setEditName(name); }, edit);
   return (
     <div
       key={story.name}
@@ -1775,10 +1785,10 @@ function StoryNameEditor({ story, edit }: Pick<StoryCardProps, 'story' | 'edit'>
       onInput={(e) => setEditName(plainName(e.currentTarget.textContent || ''))}
       onDoubleClick={(e) => { e.stopPropagation(); e.currentTarget.focus(); selectWholeName(e.currentTarget); }}
       onKeyDown={(e) => {
-        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); saveName(); }
+        if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); e.stopPropagation(); saveName(e.currentTarget); }
         if (e.key === 'Escape') { e.currentTarget.textContent = story.name; setEditName(story.name); e.currentTarget.blur(); }
       }}
-      onBlur={saveName}
+      onBlur={(e) => saveName(e.currentTarget)}
       onClick={(e) => e.stopPropagation()}
     >{story.name}</div>
   );
@@ -1905,7 +1915,7 @@ function ScenarioPanel({ scenario, edit }: { scenario: ScenarioOnPage; edit: Edi
   // An And or But step is dragged among the steps chained onto its own step only, so it keeps a ref of its own.
   const andDragRef = useRef<string | null>(null);
   const [scenarioName, setScenarioName] = useState(scenario.name);
-  const saveScenarioName = () => { if (scenarioName && scenarioName !== scenario.name) edit(() => scenario.rename(scenarioName)); };
+  const saveScenarioName = () => saveTypedName(scenarioName, scenario, setScenarioName, edit);
 
   return (
     <div className="scenario-panel">

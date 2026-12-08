@@ -586,6 +586,46 @@ describe('a name typed key by key on the page', () => {
   })
 })
 
+// A node has a name on the map whatever the person types, so a name cleared and left saves nothing and shows the name
+// the map holds again, rather than a nameless card the map file does not have.
+describe('a name cleared on the page and left', () => {
+  const renames = (posted: Posted[]) => posted.filter(each => each.path.endsWith('/rename'))
+
+  it("should show the epic's name again and save nothing", async () => {
+    const posted = await openedPage({}, CHAT)
+    const field = screen.getByDisplayValue('Move Work Forward From Chat Bar') as HTMLTextAreaElement
+    fireEvent.change(field, { target: { value: '  ' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    await waitFor(() => expect([field.value, renames(posted)]).toEqual(['Move Work Forward From Chat Bar', []]))
+  })
+
+  it("should show the story's name again and save nothing", async () => {
+    const posted = await openedPage({}, CHAT)
+    const field = screen.getAllByText('Open Story UI Side Panel From Chat Bar')[0]!.closest('.story-name-input') as HTMLElement
+    field.textContent = ''
+    fireEvent.input(field)
+    fireEvent.blur(field)
+    await waitFor(() => expect([field.textContent, renames(posted)]).toEqual(['Open Story UI Side Panel From Chat Bar', []]))
+  })
+
+  it("should show the scenario's name again and save nothing", async () => {
+    const posted = await openedPage({}, CHAT)
+    const field = screen.getByDisplayValue('A press opens the editor') as HTMLInputElement
+    fireEvent.change(field, { target: { value: '' } })
+    fireEvent.blur(field)
+    await waitFor(() => expect([field.value, renames(posted)]).toEqual(['A press opens the editor', []]))
+  })
+
+  it("should show the increment's name again and save nothing", async () => {
+    const posted = await openedPage({}, CHAT)
+    fireEvent.click(screen.getByRole('button', { name: 'Increments' }))
+    const field = screen.getByLabelText('Increment name for Integrate Practice Content Editor Apps') as HTMLInputElement
+    fireEvent.change(field, { target: { value: '' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+    await waitFor(() => expect([field.value, renames(posted)]).toEqual(['Integrate Practice Content Editor Apps', []]))
+  })
+})
+
 // A big map is read by folding what the person is not looking at: an increment folds up to its name bar, and an epic or
 // sub-epic folds sideways to the width of its name, its stories hidden. Folding changes the page only, never the map.
 describe('a story map folded on the page', () => {
