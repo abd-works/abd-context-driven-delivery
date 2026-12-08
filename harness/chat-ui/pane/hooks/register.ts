@@ -7,6 +7,7 @@ import { openedBoard } from './board-chat/board-server'
 import { askChatToReconnect, currentChatBar, readChatBarUntilAnswered, refreshChatBar } from './chat-bar/chat-bar-client'
 import { ChatBarView } from './chat-bar/chat-bar-view'
 import { changedArtifactOf, checkChangedArtifact } from './chat-bar/changed-artifact-client'
+import { handEditRefusal } from './chat-bar/hand-edit-client'
 import { clearBusy, currentBusy } from './chat-bar/busy-client'
 import { currentActionPicker } from './chat-bar/action-picker-client'
 import { currentFormatChips } from './chat-bar/format-choices-client'
@@ -126,7 +127,11 @@ export const register: Register = on => {
   // the mod, so a cdd tool call that finishes reads it again.
   // An edit the agent made is checked against the graph rules without holding the agent up; the bar reads the board again
   // once the check is done.
+  // A hand edit of a practice's model file, such as the story map, is denied before it runs, with the session's reason
+  // naming the node tools that change it.
   on('tool.call', async ($, e, next) => {
+    const refusal = await handEditRefusal($, await currentChatBar($), e)
+    if (refusal) return { deny: refusal }
     const ran = await next(await withChatNamed($, e))
     if (CDD_TOOL.test(e.tool)) {
       await refreshChatBar($)
@@ -233,6 +238,4 @@ ${failure.stack ?? ''}` : String(failure)}`)
     if (!(await currentChatBar($)).hasSession) await readActive($)
     const { agentContext } = await currentChatBar($)
     if (!agentContext) return composed
-    return { sections: [...composed.sections, { id: `${PLUGIN}:ticket`, text: agentContext, scope: 'session' as const }] }
-  })
-}
+    return { sections: [...composed.sections, { id: `${PLUGIN}:ticket`

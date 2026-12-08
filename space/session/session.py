@@ -148,6 +148,14 @@ class SessionFileTools:  # id:cl-8jhyft
         """Run the graph rules on path, a file just edited or a file or folder the Files app's file menu validates, named as read_file names it, with no explicit validate: Validate runs on that path alone for each fidelity the session's guidance selection shows, of a practice the session works on, that declares it (for a folder, any file in it), saving a report and logging its validate line, so the chat bar's violation count follows the edit. Returns the file and the slug of each fidelity checked; none for a file no such fidelity declares, or one outside the session's roots. The chat bar calls it after each edit the agent makes."""
         return ChangedArtifact(self, path, call).check()
 
+    @mcp
+    @agent_tool
+    @noSessionLog
+    def hand_edit_refusal(self, path: str) -> str:
+        """Why the agent's Edit or Write of path, named from the project or absolute, is refused: path is a model file of a practice the session works on, such as the story map, changed only through that practice's node tools, which the answer lists (``PracticeGuidance.hand_edit_refusal``). Empty for any other file, which the agent may edit. Opens no graph, so it answers at once; the chat bar asks it before every Edit and Write the agent makes."""
+        reasons = (output.guidance.hand_edit_refusal(path) for output in self.own_practices.values())
+        return next((reason for reason in reasons if reason), "")
+
     @long_call
     @mcp
     @agent_tool

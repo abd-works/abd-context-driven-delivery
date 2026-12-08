@@ -1,0 +1,32 @@
+{
+  "chat": "c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8",
+  "taken_off": "2026-12-08T02:45:22.422669+00:00",
+  "prompts": [
+    {
+      "id": "16b5b9f3ae17",
+      "text": "Move the scenarios of the 32 replaced stories in the stale story_tests folders into the stories that replaced them, verbatim (a move, not a rewrite), then delete the stale folders",
+      "steps": [
+        {
+          "text": "Map each stale story to its replacement (replaced.txt), listing the ones with no replacement",
+          "state": "pending"
+        },
+        {
+          "text": "Move each replaced story's scenarios verbatim into its replacement's scenarios file at the replacement story's path",
+          "state": "pending"
+        },
+        {
+          "text": "Move or merge the story test code to the replacement's path",
+          "state": "pending"
+        },
+        {
+          "text": "Delete the stale folders and their test code, fix every link to them",
+          "state": "pending"
+        },
+        {
+          "text": "Validate stories-scenarios on the changed files and run their story tests",
+          "state": "pending"
+        }
+      ]
+    }
+  ]
+}

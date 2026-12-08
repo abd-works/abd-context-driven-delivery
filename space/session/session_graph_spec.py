@@ -407,6 +407,22 @@ with description("a session's graph"):
         with it("should make the graph again when next asked for"):
             expect(self.session.session_graph.graph).not_to(be(self.held))
 
+        # A change answered for a chat is written to graph.json only once the changes stop (*PutOffSave*), so a graph
+        # let go before then would lose it: the next ask opens the graph from its file.
+        with context("that holds a change its file does not"):
+            with before.all:
+                def let_go_unsaved(session):
+                    session.session_graph.current()
+                    session.session_graph.saved_file.unlink()
+                    session.session_graph.graph.reads.saving.add()
+                    session.session_graph.let_go_when_idle(time.monotonic() + IDLE_GRAPH_SECONDS + 1)
+                    return session.session_graph.saved_file.is_file()
+
+                self.saved = _read_once(let_go_unsaved)
+
+            with it("should write the graph to its file before letting it go"):
+                expect(self.saved).to(be(True))
+
     with context("asked for within the time a graph is kept idle"):
         with before.each:
             self.held = self.session.session_graph.graph

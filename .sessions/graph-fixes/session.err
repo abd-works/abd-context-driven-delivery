@@ -8804,3 +8804,926 @@ Traceback (most recent call last):
   File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 543, in _ran
     raise RecipeLineFailed(self._recipe, node, exc) from exc
 harness.agent_tools.recipe.RecipeLineFailed: Render.answer_board_comment recipe line C:\dev\abd-cdd-graph-fixes\cdd_guidance\actions\render\render.py:214 `drawn_from = self._drawn_from(board, anchor)` failed: BoardNotKept: No whiteboard file or design canvas version under C:\dev\abd-cdd-graph-fixes keeps the board https://claude.ai/code/artifact/540b67cf-5bfe-4efc-98e1-26e1d499868d as the board it was published to
+2026-12-08T02:05:53Z graph.refresh NoFormatReads: No Stories format reads ux.json
+Traceback (most recent call last):
+  File "C:\dev\abd-cdd-graph-fixes\harness\mcp\mcp_server.py", line 937, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 821, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph.py", line 1944, in refresh
+    return self.reads.refresh(paths, _builds_apart(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_reads.py", line 401, in refresh
+    return self._refresh(paths, BuildTask(BuildStep.REFRESH, apart=apart, checks=checks))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_reads.py", line 546, in _refresh
+    refreshing = scope.also_naming(self._read_with(scope.named))
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_reads.py", line 595, in _read_with
+    return [path for practice in self._graph.practices.chosen for path in practice.reading.read_with(files)]
+                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\graph_reading.py", line 187, in read_with
+    alone = StoriesReadAgain(self).files_with(files)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\stories_read_again.py", line 43, in files_with
+    named = self._story_names_in(files)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\stories_read_again.py", line 88, in _story_names_in
+    read = self._reading.practice.formats.for_file(path).read_file(path, story_files.project, None)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\guidance\practice_formats.py", line 488, in for_file
+    raise NoFormatReads(self._practice, file)
+harness.guidance.practice_formats.NoFormatReads: No Stories format reads ux.json
+2026-12-08T02:29:03Z story.new_scenario StoryMapEditRefused: save on StoryMap refused: .context/story-map.md would not keep the edit: markdown does not read it back: node 329 reads back as ('Epic', 'Edit Each Practice Graph Using Agentic Operations') where the edit holds ('Scenario', "The agent's hand edit of the story map is refused")
+Traceback (most recent call last):
+  File "C:\dev\abd-cdd-graph-fixes\harness\mcp\mcp_server.py", line 937, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\story_map.py", line 1230, in new_scenario
+    return self.story_map.opened.save_added(added, self)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\opened_story_map.py", line 521, in save_added
+    return self.save()
+           ^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\opened_story_map.py", line 216, in save
+    self._read_saved(written, changes, holding)
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\opened_story_map.py", line 413, in _read_saved
+    opened._refuse_unless_read_back()
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\opened_story_map.py", line 979, in _refuse_unless_read_back
+    raise StoryMapEditRefused(edited, "save", f"{self.file} would not keep the edit: {self.own_format} does not read it back: {_first_difference(read, kept)}")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapEditRefused: save on StoryMap refused: .context/story-map.md would not keep the edit: markdown does not read it back: node 329 reads back as ('Epic', 'Edit Each Practice Graph Using Agentic Operations') where the edit holds ('Scenario', "The agent's hand edit of the story map is refused")
+2026-12-08T02:29:51Z render.answer_board_comment RecipeLineFailed: Render.answer_board_comment recipe line C:\dev\abd-cdd-graph-fixes\cdd_guidance\actions\render\render.py:214 `drawn_from = self._drawn_from(board, anchor)` failed: BoardNotKept: No whiteboard file or design canvas version under C:\dev\abd-cdd-graph-fixes keeps the board https://claude.ai/artifact/BNwCPoEZpmcorzT1qVrCMJ as the board it was published to
+Traceback (most recent call last):
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 539, in _ran
+    return line()
+           ^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 534, in <lambda>
+    self._ran(lambda: exec(code, environment, environment), statement)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<agent_instructions>", line 6, in <module>
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\actions\render\render.py", line 231, in _drawn_from
+    raise not_kept
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\actions\render\render.py", line 227, in _drawn_from
+    board_file = self._file_published_to(board)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\actions\render\render.py", line 308, in _file_published_to
+    raise BoardNotKept(board, root)
+cdd_guidance.actions.render.render.BoardNotKept: No whiteboard file or design canvas version under C:\dev\abd-cdd-graph-fixes keeps the board https://claude.ai/artifact/BNwCPoEZpmcorzT1qVrCMJ as the board it was published to
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\dev\abd-cdd-graph-fixes\harness\mcp\mcp_server.py", line 937, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 1199, in answer
+    return tool._expanded_reply(call.arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 1203, in _expanded_reply
+    expanded = self.expand(arguments)
+               ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 1221, in expand
+    expansion = RecipeExpansion(self, arguments).run()
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 314, in run
+    self._walk_body_statement(statement)
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 331, in _walk_body_statement
+    self._walk(statement)
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 568, in _walk
+    self._execute(statement)
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 534, in _execute
+    self._ran(lambda: exec(code, environment, environment), statement)
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 543, in _ran
+    raise RecipeLineFailed(self._recipe, node, exc) from exc
+harness.agent_tools.recipe.RecipeLineFailed: Render.answer_board_comment recipe line C:\dev\abd-cdd-graph-fixes\cdd_guidance\actions\render\render.py:214 `drawn_from = self._drawn_from(board, anchor)` failed: BoardNotKept: No whiteboard file or design canvas version under C:\dev\abd-cdd-graph-fixes keeps the board https://claude.ai/artifact/BNwCPoEZpmcorzT1qVrCMJ as the board it was published to
+2026-12-08T02:30:40Z scenario.new_step StoryNodeNotFound: no StoryNode 'map-work-into-knowledge-graph/edit-and-validate-graph-using-agentic-operations/refuse-hand-edit-of-practice-model-file/the-agents-hand-edit-of-the-story-map-is-refused' on its story map
+Traceback (most recent call last):
+  File "C:\dev\abd-cdd-graph-fixes\harness\mcp\mcp_server.py", line 937, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 884, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 821, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\story_map.py", line 236, in load
+    found = StoryMap.load(file, call=call).part_with(read_path)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\story_map.py", line 1756, in part_with
+    raise StoryNodeNotFound(read_path, StoryNode)
+cdd_guidance.practices.stories.model.story_map.StoryNodeNotFound: no StoryNode 'map-work-into-knowledge-graph/edit-and-validate-graph-using-agentic-operations/refuse-hand-edit-of-practice-model-file/the-agents-hand-edit-of-the-story-map-is-refused' on its story map
+2026-12-08T02:30:41Z scenario.new_step StoryNodeNotFound: no StoryNode 'map-work-into-knowledge-graph/edit-and-validate-graph-using-agentic-operations/refuse-hand-edit-of-practice-model-file/the-agents-hand-edit-of-the-story-map-is-refused' on its story map
+Traceback (most recent call last):
+  File "C:\dev\abd-cdd-graph-fixes\harness\mcp\mcp_server.py", line 937, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 884, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 821, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\story_map.py", line 236, in load
+    found = StoryMap.load(file, call=call).part_with(read_path)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\story_map.py", line 1756, in part_with
+    raise StoryNodeNotFound(read_path, StoryNode)
+cdd_guidance.practices.stories.model.story_map.StoryNodeNotFound: no StoryNode 'map-work-into-knowledge-graph/edit-and-validate-graph-using-agentic-operations/refuse-hand-edit-of-practice-model-file/the-agents-hand-edit-of-the-story-map-is-refused' on its story map
+2026-12-08T02:30:41Z scenario.new_step StoryNodeNotFound: no StoryNode 'map-work-into-knowledge-graph/edit-and-validate-graph-using-agentic-operations/refuse-hand-edit-of-practice-model-file/the-agents-hand-edit-of-the-story-map-is-refused' on its story map
+Traceback (most recent call last):
+  File "C:\dev\abd-cdd-graph-fixes\harness\mcp\mcp_server.py", line 937, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 884, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 821, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\story_map.py", line 236, in load
+    found = StoryMap.load(file, call=call).part_with(read_path)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\story_map.py", line 1756, in part_with
+    raise StoryNodeNotFound(read_path, StoryNode)
+cdd_guidance.practices.stories.model.story_map.StoryNodeNotFound: no StoryNode 'map-work-into-knowledge-graph/edit-and-validate-graph-using-agentic-operations/refuse-hand-edit-of-practice-model-file/the-agents-hand-edit-of-the-story-map-is-refused' on its story map
+2026-12-08T02:39:54Z graph.refresh NoFormatReads: No Stories format reads ux.json
+Traceback (most recent call last):
+  File "C:\dev\abd-cdd-graph-fixes\harness\mcp\mcp_server.py", line 937, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 821, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph.py", line 1944, in refresh
+    return self.reads.refresh(paths, _builds_apart(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_reads.py", line 401, in refresh
+    return self._refresh(paths, BuildTask(BuildStep.REFRESH, apart=apart, checks=checks))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_reads.py", line 546, in _refresh
+    refreshing = scope.also_naming(self._read_with(scope.named))
+                                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_reads.py", line 595, in _read_with
+    return [path for practice in self._graph.practices.chosen for path in practice.reading.read_with(files)]
+                                                                          ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\graph_reading.py", line 187, in read_with
+    alone = StoriesReadAgain(self).files_with(files)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\stories_read_again.py", line 43, in files_with
+    named = self._story_names_in(files)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\stories_read_again.py", line 88, in _story_names_in
+    read = self._reading.practice.formats.for_file(path).read_file(path, story_files.project, None)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\guidance\practice_formats.py", line 488, in for_file
+    raise NoFormatReads(self._practice, file)
+harness.guidance.practice_formats.NoFormatReads: No Stories format reads ux.json
+2026-12-08T02:59:43Z ux.render_story_canvas GraphBuildFailed: the graph build's worker process exited with 1:
+in carry_out
+    built = self._graph.build.carry_out(order)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 469, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 476, in _build
+    self._carry_out(task.step, task.checks)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 518, in _carry_out
+    self._read_working_copy(reach, read, checks)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 606, in _read_working_copy
+    practice.reading.read()
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\practice_reading.py", line 128, in read
+    self.read_working_copy()
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\graph_reading.py", line 273, in read_working_copy
+    story_map = self._story_map()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\graph_reading.py", line 368, in _story_map
+    model = self._story_maps()
+            ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\graph_reading.py", line 442, in _story_maps
+    return story_files.story_map_in(self.root) if edited is None else story_files.story_map_of(edited)
+                                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\project_story_files.py", line 110, in story_map_of
+    self._take_map(merged, self._story_map_file(path, self.project))
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\project_story_files.py", line 226, in _story_map_file
+    return self._formats.for_file(path).read_file(path, project, self._on_file)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 389, in read_file
+    return self._read_at(Path(path), project, on_file)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 400, in _read_at
+    merged._read_workspace(Path(root).resolve(), Path(project).resolve(), on_file)
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 414, in _read_workspace
+    self._attach_markdown(workspace, on_file=on_file, base=base)
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 435, in _attach_markdown
+    sections = ScenarioFiles(root, base).sections(MarkdownScenario, on_file)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\scenario_file.py", line 104, in sections
+    sections.extend(ScenarioFileReading(path.read_text(encoding="utf-8"), rel, scenario_class).read())
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1027, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\dev\\abd-cdd-graph-fixes\\story_tests\\map-work-into-knowledge-graph\\edit-and-validate-graph-using-agentic-operations\\refactor-all-actions-to-use-graph-editing-tools-rather-than-templates\\refactor_all_actions_to_use_graph_editing_tools_rather_than_templates_story.test.md'
+Traceback (most recent call last):
+  File "C:\dev\abd-cdd-graph-fixes\harness\mcp\mcp_server.py", line 937, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 821, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\ux\ux.py", line 254, in render_story_canvas
+    self.session.session_graph.current(call)
+  File "C:\dev\abd-cdd-graph-fixes\space\session\session_graph.py", line 199, in current
+    return self._made_current(call, None)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\space\session\session_graph.py", line 209, in _made_current
+    rebuilt = self.graph.load_json(self._session.work_root, call, practices)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph.py", line 1933, in load_json
+    return self.reads.load_saved(Path(folder), _builds_apart(call), practices)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_reads.py", line 163, in load_saved
+    return self.current(apart, practices)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_reads.py", line 296, in current
+    self._read_changed(check, apart)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_reads.py", line 366, in _read_changed
+    self._refresh([str(project / name) for name in files], BuildTask(BuildStep.REFRESH, saves=True, apart=apart), check.manifest)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_reads.py", line 555, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_reads.py", line 568, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 435, in run
+    self._run_apart(task, state)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 443, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 369, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+in carry_out
+    built = self._graph.build.carry_out(order)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 469, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 476, in _build
+    self._carry_out(task.step, task.checks)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 518, in _carry_out
+    self._read_working_copy(reach, read, checks)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 606, in _read_working_copy
+    practice.reading.read()
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\practice_reading.py", line 128, in read
+    self.read_working_copy()
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\graph_reading.py", line 273, in read_working_copy
+    story_map = self._story_map()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\graph_reading.py", line 368, in _story_map
+    model = self._story_maps()
+            ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\graph_reading.py", line 442, in _story_maps
+    return story_files.story_map_in(self.root) if edited is None else story_files.story_map_of(edited)
+                                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\project_story_files.py", line 110, in story_map_of
+    self._take_map(merged, self._story_map_file(path, self.project))
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\project_story_files.py", line 226, in _story_map_file
+    return self._formats.for_file(path).read_file(path, project, self._on_file)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 389, in read_file
+    return self._read_at(Path(path), project, on_file)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 400, in _read_at
+    merged._read_workspace(Path(root).resolve(), Path(project).resolve(), on_file)
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 414, in _read_workspace
+    self._attach_markdown(workspace, on_file=on_file, base=base)
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 435, in _attach_markdown
+    sections = ScenarioFiles(root, base).sections(MarkdownScenario, on_file)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\scenario_file.py", line 104, in sections
+    sections.extend(ScenarioFileReading(path.read_text(encoding="utf-8"), rel, scenario_class).read())
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1027, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\dev\\abd-cdd-graph-fixes\\story_tests\\map-work-into-knowledge-graph\\edit-and-validate-graph-using-agentic-operations\\refactor-all-actions-to-use-graph-editing-tools-rather-than-templates\\refactor_all_actions_to_use_graph_editing_tools_rather_than_templates_story.test.md'
+
+2026-12-08T02:59:48Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 1:
+in carry_out
+    built = self._graph.build.carry_out(order)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 469, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 476, in _build
+    self._carry_out(task.step, task.checks)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 518, in _carry_out
+    self._read_working_copy(reach, read, checks)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 606, in _read_working_copy
+    practice.reading.read()
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\practice_reading.py", line 128, in read
+    self.read_working_copy()
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\graph_reading.py", line 273, in read_working_copy
+    story_map = self._story_map()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\graph_reading.py", line 368, in _story_map
+    model = self._story_maps()
+            ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\graph_reading.py", line 442, in _story_maps
+    return story_files.story_map_in(self.root) if edited is None else story_files.story_map_of(edited)
+                                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\project_story_files.py", line 110, in story_map_of
+    self._take_map(merged, self._story_map_file(path, self.project))
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\project_story_files.py", line 226, in _story_map_file
+    return self._formats.for_file(path).read_file(path, project, self._on_file)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 389, in read_file
+    return self._read_at(Path(path), project, on_file)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 400, in _read_at
+    merged._read_workspace(Path(root).resolve(), Path(project).resolve(), on_file)
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 414, in _read_workspace
+    self._attach_markdown(workspace, on_file=on_file, base=base)
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 435, in _attach_markdown
+    sections = ScenarioFiles(root, base).sections(MarkdownScenario, on_file)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\scenario_file.py", line 104, in sections
+    sections.extend(ScenarioFileReading(path.read_text(encoding="utf-8"), rel, scenario_class).read())
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1027, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\dev\\abd-cdd-graph-fixes\\story_tests\\map-work-into-knowledge-graph\\edit-and-validate-graph-using-agentic-operations\\refactor-all-actions-to-use-graph-editing-tools-rather-than-templates\\refactor_all_actions_to_use_graph_editing_tools_rather_than_templates_story.test.md'
+Traceback (most recent call last):
+  File "C:\dev\abd-cdd-graph-fixes\harness\mcp\mcp_server.py", line 937, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\space\session\session.py", line 149, in check_changed_artifact
+    return ChangedArtifact(self, path, call).check()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\space\session\validation\changed_artifact.py", line 83, in check
+    return self.check_now()
+           ^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-cdd-graph-fixes\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_reads.py", line 478, in refreshed
+    joined.answer()
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_reads.py", line 52, in answer
+    raise self.failure
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_reads.py", line 502, in _carry_out_joined
+    self._refresh(checks[0].paths, BuildTask(BuildStep.REFRESH, checked=checks[0], apart=joined.apart), keeps_stale=True)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_reads.py", line 555, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_reads.py", line 568, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 435, in run
+    self._run_apart(task, state)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 443, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 369, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+in carry_out
+    built = self._graph.build.carry_out(order)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 469, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 476, in _build
+    self._carry_out(task.step, task.checks)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 518, in _carry_out
+    self._read_working_copy(reach, read, checks)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 606, in _read_working_copy
+    practice.reading.read()
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\practice_reading.py", line 128, in read
+    self.read_working_copy()
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\graph_reading.py", line 273, in read_working_copy
+    story_map = self._story_map()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\graph_reading.py", line 368, in _story_map
+    model = self._story_maps()
+            ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\graph_reading.py", line 442, in _story_maps
+    return story_files.story_map_in(self.root) if edited is None else story_files.story_map_of(edited)
+                                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\project_story_files.py", line 110, in story_map_of
+    self._take_map(merged, self._story_map_file(path, self.project))
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\project_story_files.py", line 226, in _story_map_file
+    return self._formats.for_file(path).read_file(path, project, self._on_file)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 389, in read_file
+    return self._read_at(Path(path), project, on_file)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 400, in _read_at
+    merged._read_workspace(Path(root).resolve(), Path(project).resolve(), on_file)
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 414, in _read_workspace
+    self._attach_markdown(workspace, on_file=on_file, base=base)
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 435, in _attach_markdown
+    sections = ScenarioFiles(root, base).sections(MarkdownScenario, on_file)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\scenario_file.py", line 104, in sections
+    sections.extend(ScenarioFileReading(path.read_text(encoding="utf-8"), rel, scenario_class).read())
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1027, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\dev\\abd-cdd-graph-fixes\\story_tests\\map-work-into-knowledge-graph\\edit-and-validate-graph-using-agentic-operations\\refactor-all-actions-to-use-graph-editing-tools-rather-than-templates\\refactor_all_actions_to_use_graph_editing_tools_rather_than_templates_story.test.md'
+
+2026-12-08T02:59:49Z validate.validate RecipeLineFailed: Validate.validate recipe line C:\dev\abd-cdd-graph-fixes\cdd_guidance\actions\validate\validate.py:83 `self._check(NamedToCheck(paths, graph, self.call, judge_all, edited_only))` failed: NamedPathNotFoundError: nothing at story_tests/map-work-into-knowledge-graph/edit-and-validate-graph-using-agentic-operations/refactor-all-actions-to-use-graph-editing-tools-rather-than-templates/refactor_all_actions_to_use_graph_editing_tools_rather_than_templates_story.test.md, read from C:\dev\abd-cdd-graph-fixes; name paths from the project's root, or absolute
+Traceback (most recent call last):
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 539, in _ran
+    return line()
+           ^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 527, in <lambda>
+    value = self._ran(lambda: eval(code, environment, environment), node)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<agent_instructions>", line 32, in <module>
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\actions\validate\validate.py", line 110, in _check
+    self._graph = CheckedGraph(self.session, checked, to_check)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\actions\validate\checked_graph.py", line 59, in __init__
+    self._named_paths = self._from_session_root(to_check.paths)
+                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\actions\validate\checked_graph.py", line 328, in _from_session_root
+    return [self._session.session_files.from_root(item) for item in paths or []]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\space\session\files\session_files.py", line 276, in from_root
+    path = self.existing(named)
+           ^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\space\session\files\session_files.py", line 269, in existing
+    raise NamedPathNotFoundError(str(named), self._session.checkout.root)
+space.session.files.session_files.NamedPathNotFoundError: nothing at story_tests/map-work-into-knowledge-graph/edit-and-validate-graph-using-agentic-operations/refactor-all-actions-to-use-graph-editing-tools-rather-than-templates/refactor_all_actions_to_use_graph_editing_tools_rather_than_templates_story.test.md, read from C:\dev\abd-cdd-graph-fixes; name paths from the project's root, or absolute
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\dev\abd-cdd-graph-fixes\harness\mcp\mcp_server.py", line 937, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 1199, in answer
+    return tool._expanded_reply(call.arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 1203, in _expanded_reply
+    expanded = self.expand(arguments)
+               ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 1221, in expand
+    expansion = RecipeExpansion(self, arguments).run()
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 314, in run
+    self._walk_body_statement(statement)
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 331, in _walk_body_statement
+    self._walk(statement)
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 566, in _walk
+    self._walk_expression(statement.value)
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 606, in _walk_expression
+    self._walk_member_call(expression)
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 630, in _walk_member_call
+    self._add_evaluated(call)
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 546, in _add_evaluated
+    value = self._evaluated(node)
+            ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 527, in _evaluated
+    value = self._ran(lambda: eval(code, environment, environment), node)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 543, in _ran
+    raise RecipeLineFailed(self._recipe, node, exc) from exc
+harness.agent_tools.recipe.RecipeLineFailed: Validate.validate recipe line C:\dev\abd-cdd-graph-fixes\cdd_guidance\actions\validate\validate.py:83 `self._check(NamedToCheck(paths, graph, self.call, judge_all, edited_only))` failed: NamedPathNotFoundError: nothing at story_tests/map-work-into-knowledge-graph/edit-and-validate-graph-using-agentic-operations/refactor-all-actions-to-use-graph-editing-tools-rather-than-templates/refactor_all_actions_to_use_graph_editing_tools_rather_than_templates_story.test.md, read from C:\dev\abd-cdd-graph-fixes; name paths from the project's root, or absolute
+2026-12-08T03:04:11Z ux.render_story_canvas GraphBuildFailed: the graph build's worker process exited with 1:
+in carry_out
+    built = self._graph.build.carry_out(order)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 469, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 476, in _build
+    self._carry_out(task.step, task.checks)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 518, in _carry_out
+    self._read_working_copy(reach, read, checks)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 606, in _read_working_copy
+    practice.reading.read()
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\practice_reading.py", line 128, in read
+    self.read_working_copy()
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\graph_reading.py", line 273, in read_working_copy
+    story_map = self._story_map()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\graph_reading.py", line 368, in _story_map
+    model = self._story_maps()
+            ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\graph_reading.py", line 442, in _story_maps
+    return story_files.story_map_in(self.root) if edited is None else story_files.story_map_of(edited)
+                                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\project_story_files.py", line 110, in story_map_of
+    self._take_map(merged, self._story_map_file(path, self.project))
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\project_story_files.py", line 226, in _story_map_file
+    return self._formats.for_file(path).read_file(path, project, self._on_file)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 389, in read_file
+    return self._read_at(Path(path), project, on_file)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 400, in _read_at
+    merged._read_workspace(Path(root).resolve(), Path(project).resolve(), on_file)
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 414, in _read_workspace
+    self._attach_markdown(workspace, on_file=on_file, base=base)
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 435, in _attach_markdown
+    sections = ScenarioFiles(root, base).sections(MarkdownScenario, on_file)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\scenario_file.py", line 104, in sections
+    sections.extend(ScenarioFileReading(path.read_text(encoding="utf-8"), rel, scenario_class).read())
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1027, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\dev\\abd-cdd-graph-fixes\\story_tests\\map-work-into-knowledge-graph\\edit-and-validate-graph-using-agentic-operations\\refactor-all-actions-to-use-graph-editing-tools-rather-than-templates\\refactor_all_actions_to_use_graph_editing_tools_rather_than_templates_story.test.md'
+Traceback (most recent call last):
+  File "C:\dev\abd-cdd-graph-fixes\harness\mcp\mcp_server.py", line 937, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 821, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\ux\ux.py", line 254, in render_story_canvas
+    self.session.session_graph.current(call)
+  File "C:\dev\abd-cdd-graph-fixes\space\session\session_graph.py", line 199, in current
+    return self._made_current(call, None)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\space\session\session_graph.py", line 209, in _made_current
+    rebuilt = self.graph.load_json(self._session.work_root, call, practices)
+              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph.py", line 1933, in load_json
+    return self.reads.load_saved(Path(folder), _builds_apart(call), practices)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_reads.py", line 163, in load_saved
+    return self.current(apart, practices)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_reads.py", line 294, in current
+    self._rebuild(rebuilt, sources, check, apart)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_reads.py", line 341, in _rebuild
+    self._read_whole(rebuilt, apart, manifest)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_reads.py", line 209, in _read_whole
+    self._build_or_mark_stale(BuildTask(BuildStep.READ, saves=True, apart=apart))
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_reads.py", line 568, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 435, in run
+    self._run_apart(task, state)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 443, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 369, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+in carry_out
+    built = self._graph.build.carry_out(order)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 469, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 476, in _build
+    self._carry_out(task.step, task.checks)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 518, in _carry_out
+    self._read_working_copy(reach, read, checks)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 606, in _read_working_copy
+    practice.reading.read()
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\practice_reading.py", line 128, in read
+    self.read_working_copy()
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\graph_reading.py", line 273, in read_working_copy
+    story_map = self._story_map()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\graph_reading.py", line 368, in _story_map
+    model = self._story_maps()
+            ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\graph_reading.py", line 442, in _story_maps
+    return story_files.story_map_in(self.root) if edited is None else story_files.story_map_of(edited)
+                                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\project_story_files.py", line 110, in story_map_of
+    self._take_map(merged, self._story_map_file(path, self.project))
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\project_story_files.py", line 226, in _story_map_file
+    return self._formats.for_file(path).read_file(path, project, self._on_file)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 389, in read_file
+    return self._read_at(Path(path), project, on_file)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 400, in _read_at
+    merged._read_workspace(Path(root).resolve(), Path(project).resolve(), on_file)
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 414, in _read_workspace
+    self._attach_markdown(workspace, on_file=on_file, base=base)
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 435, in _attach_markdown
+    sections = ScenarioFiles(root, base).sections(MarkdownScenario, on_file)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\scenario_file.py", line 104, in sections
+    sections.extend(ScenarioFileReading(path.read_text(encoding="utf-8"), rel, scenario_class).read())
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1027, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\dev\\abd-cdd-graph-fixes\\story_tests\\map-work-into-knowledge-graph\\edit-and-validate-graph-using-agentic-operations\\refactor-all-actions-to-use-graph-editing-tools-rather-than-templates\\refactor_all_actions_to_use_graph_editing_tools_rather_than_templates_story.test.md'
+
+2026-12-08T03:04:35Z validate.validate RecipeLineFailed: Validate.validate recipe line C:\dev\abd-cdd-graph-fixes\cdd_guidance\actions\validate\validate.py:83 `self._check(NamedToCheck(paths, graph, self.call, judge_all, edited_only))` failed: GraphBuildFailed: the graph build's worker process exited with 1:
+in carry_out
+    built = self._graph.build.carry_out(order)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 469, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 476, in _build
+    self._carry_out(task.step, task.checks)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 518, in _carry_out
+    self._read_working_copy(reach, read, checks)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 606, in _read_working_copy
+    practice.reading.read()
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\practice_reading.py", line 128, in read
+    self.read_working_copy()
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\graph_reading.py", line 273, in read_working_copy
+    story_map = self._story_map()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\graph_reading.py", line 368, in _story_map
+    model = self._story_maps()
+            ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\graph_reading.py", line 442, in _story_maps
+    return story_files.story_map_in(self.root) if edited is None else story_files.story_map_of(edited)
+                                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\project_story_files.py", line 110, in story_map_of
+    self._take_map(merged, self._story_map_file(path, self.project))
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\project_story_files.py", line 226, in _story_map_file
+    return self._formats.for_file(path).read_file(path, project, self._on_file)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 389, in read_file
+    return self._read_at(Path(path), project, on_file)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 400, in _read_at
+    merged._read_workspace(Path(root).resolve(), Path(project).resolve(), on_file)
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 414, in _read_workspace
+    self._attach_markdown(workspace, on_file=on_file, base=base)
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 435, in _attach_markdown
+    sections = ScenarioFiles(root, base).sections(MarkdownScenario, on_file)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\scenario_file.py", line 104, in sections
+    sections.extend(ScenarioFileReading(path.read_text(encoding="utf-8"), rel, scenario_class).read())
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1027, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\dev\\abd-cdd-graph-fixes\\story_tests\\map-work-into-knowledge-graph\\edit-and-validate-graph-using-agentic-operations\\refactor-all-actions-to-use-graph-editing-tools-rather-than-templates\\refactor_all_actions_to_use_graph_editing_tools_rather_than_templates_story.test.md'
+Traceback (most recent call last):
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 539, in _ran
+    return line()
+           ^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 527, in <lambda>
+    value = self._ran(lambda: eval(code, environment, environment), node)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<agent_instructions>", line 32, in <module>
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\actions\validate\validate.py", line 110, in _check
+    self._graph = CheckedGraph(self.session, checked, to_check)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\actions\validate\checked_graph.py", line 64, in __init__
+    self._files: list[Path] = self._graph_files()
+                              ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\actions\validate\checked_graph.py", line 264, in _graph_files
+    return [self._built_at(self._reports.graph_file())]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\actions\validate\checked_graph.py", line 318, in _built_at
+    self._session.graph.reads.refreshed(self._built_from, destination, apart, joins=not self._holds_whole)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_reads.py", line 478, in refreshed
+    joined.answer()
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_reads.py", line 52, in answer
+    raise self.failure
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_reads.py", line 504, in _carry_out_joined
+    self._refresh(joined.paths, BuildTask(BuildStep.REFRESH, apart=joined.apart), keeps_stale=True)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_reads.py", line 555, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_reads.py", line 568, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 435, in run
+    self._run_apart(task, state)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 443, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 369, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+in carry_out
+    built = self._graph.build.carry_out(order)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 469, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 476, in _build
+    self._carry_out(task.step, task.checks)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 518, in _carry_out
+    self._read_working_copy(reach, read, checks)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 606, in _read_working_copy
+    practice.reading.read()
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\practice_reading.py", line 128, in read
+    self.read_working_copy()
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\graph_reading.py", line 273, in read_working_copy
+    story_map = self._story_map()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\graph_reading.py", line 368, in _story_map
+    model = self._story_maps()
+            ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\graph_reading.py", line 442, in _story_maps
+    return story_files.story_map_in(self.root) if edited is None else story_files.story_map_of(edited)
+                                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\project_story_files.py", line 110, in story_map_of
+    self._take_map(merged, self._story_map_file(path, self.project))
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\project_story_files.py", line 226, in _story_map_file
+    return self._formats.for_file(path).read_file(path, project, self._on_file)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 389, in read_file
+    return self._read_at(Path(path), project, on_file)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 400, in _read_at
+    merged._read_workspace(Path(root).resolve(), Path(project).resolve(), on_file)
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 414, in _read_workspace
+    self._attach_markdown(workspace, on_file=on_file, base=base)
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 435, in _attach_markdown
+    sections = ScenarioFiles(root, base).sections(MarkdownScenario, on_file)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\scenario_file.py", line 104, in sections
+    sections.extend(ScenarioFileReading(path.read_text(encoding="utf-8"), rel, scenario_class).read())
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1027, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\dev\\abd-cdd-graph-fixes\\story_tests\\map-work-into-knowledge-graph\\edit-and-validate-graph-using-agentic-operations\\refactor-all-actions-to-use-graph-editing-tools-rather-than-templates\\refactor_all_actions_to_use_graph_editing_tools_rather_than_templates_story.test.md'
+
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\dev\abd-cdd-graph-fixes\harness\mcp\mcp_server.py", line 937, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 1199, in answer
+    return tool._expanded_reply(call.arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 1203, in _expanded_reply
+    expanded = self.expand(arguments)
+               ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 1221, in expand
+    expansion = RecipeExpansion(self, arguments).run()
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 314, in run
+    self._walk_body_statement(statement)
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 331, in _walk_body_statement
+    self._walk(statement)
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 566, in _walk
+    self._walk_expression(statement.value)
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 606, in _walk_expression
+    self._walk_member_call(expression)
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 630, in _walk_member_call
+    self._add_evaluated(call)
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 546, in _add_evaluated
+    value = self._evaluated(node)
+            ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 527, in _evaluated
+    value = self._ran(lambda: eval(code, environment, environment), node)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 543, in _ran
+    raise RecipeLineFailed(self._recipe, node, exc) from exc
+harness.agent_tools.recipe.RecipeLineFailed: Validate.validate recipe line C:\dev\abd-cdd-graph-fixes\cdd_guidance\actions\validate\validate.py:83 `self._check(NamedToCheck(paths, graph, self.call, judge_all, edited_only))` failed: GraphBuildFailed: the graph build's worker process exited with 1:
+in carry_out
+    built = self._graph.build.carry_out(order)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 469, in carry_out
+    self._build(order.task, None if from_held else order.state)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 476, in _build
+    self._carry_out(task.step, task.checks)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 518, in _carry_out
+    self._read_working_copy(reach, read, checks)
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\graph_build.py", line 606, in _read_working_copy
+    practice.reading.read()
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\practice_reading.py", line 128, in read
+    self.read_working_copy()
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\graph_reading.py", line 273, in read_working_copy
+    story_map = self._story_map()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\graph_reading.py", line 368, in _story_map
+    model = self._story_maps()
+            ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\graph_reading.py", line 442, in _story_maps
+    return story_files.story_map_in(self.root) if edited is None else story_files.story_map_of(edited)
+                                                                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\project_story_files.py", line 110, in story_map_of
+    self._take_map(merged, self._story_map_file(path, self.project))
+                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\project_story_files.py", line 226, in _story_map_file
+    return self._formats.for_file(path).read_file(path, project, self._on_file)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 389, in read_file
+    return self._read_at(Path(path), project, on_file)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 400, in _read_at
+    merged._read_workspace(Path(root).resolve(), Path(project).resolve(), on_file)
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 414, in _read_workspace
+    self._attach_markdown(workspace, on_file=on_file, base=base)
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\nodes.py", line 435, in _attach_markdown
+    sections = ScenarioFiles(root, base).sections(MarkdownScenario, on_file)
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\markdown\scenario_file.py", line 104, in sections
+    sections.extend(ScenarioFileReading(path.read_text(encoding="utf-8"), rel, scenario_class).read())
+                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1027, in read_text
+    with self.open(mode='r', encoding=encoding, errors=errors) as f:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+FileNotFoundError: [Errno 2] No such file or directory: 'C:\\dev\\abd-cdd-graph-fixes\\story_tests\\map-work-into-knowledge-graph\\edit-and-validate-graph-using-agentic-operations\\refactor-all-actions-to-use-graph-editing-tools-rather-than-templates\\refactor_all_actions_to_use_graph_editing_tools_rather_than_templates_story.test.md'
+

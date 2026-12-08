@@ -1,5 +1,5 @@
 """A Stories markdown file written before nodes were named by their paths, whose headings, steps and example rows still
-carry an identity mark (``): it is read by its words alone, and written back without the marks,
+carry an identity mark (``<!-- id:st-4k2p9x -->``): it is read by its words alone, and written back without the marks,
 since the knowledge graph names every node by its path."""
 
 from expects import contain, equal, expect

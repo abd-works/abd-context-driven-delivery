@@ -140,7 +140,8 @@ class SessionGraph:
 
     def let_go_when_idle(self, now: float) -> None:
         """Let go of the graph when nothing has asked for it in ``IDLE_GRAPH_SECONDS`` by now, a ``time.monotonic``
-        reading, and end its worker: it is saved in the work folder, and the next ask opens it from there again."""
+        reading, write the changes its file does not hold yet (``PutOffSave``), and end its worker: it is saved in the
+        work folder, and the next ask opens it from there again."""
         with self._practices.lock:
             graph = self._graph
             if graph is None or now - self._asked_at < IDLE_GRAPH_SECONDS:
@@ -148,6 +149,7 @@ class SessionGraph:
             self._graph = None
             self._placements = {}
         graph.reads.put_off.stop()
+        graph.reads.saving.wait_until_saved()
         graph.build.stop_worker()
 
     def stop_reads_put_off(self) -> None:
