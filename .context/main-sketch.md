@@ -1,0 +1,396 @@
+# main — sketch
+
+**Increment 3: Graph And Model Shaped UI Components** (`.context/thin-slice.md`), modelled on Increment 1's guidance panel model (`space/guidance_panel/.context/guidance-panel-model.md`). Pattern overlay: cdd_architecture (views mirror the domain, one client per object, views are kept source).
+
+**Scope (confirmed 2026-12-08):**
+- The Knowledge Graph Explorer is the base explorer: it handles every node the same way, and each practice gives, through a view of its own for each node kind, the node's icon, its core facts and the edges that matter most in the graph.
+- The File Explorer gathers the files and folders of the graph's nodes and lays them out like an ordinary file explorer, with little specific to a practice.
+- The Content Viewer, apart from the File Explorer, hands what is specific to a practice to the node's own view.
+- A practice explorer is bespoke: each node kind has one view for each UI it appears in, such as the Story Explorer's and the Story Editor's (Story UI) view of a story.
+- The class boxes the story explorer draws move to a class explorer; the UX mockup stays the design canvas, and its views move a person between the canvas and the other panes.
+- Views are written by hand and kept, in the practice's folder beside its other formats. Generated: each node's typed client, the graphs, and the base UI code every app shares (events, fields, a control for each node tool), from the TypeScript generators extended for it.
+- Every explorer joins the guidance panel the same way: it shows only what the session's guidance selection lets through, follows the parent pane's selection through the Session while synced, narrows its nodes to those linked to the parent's selected node, shows its failures under the panel, and takes comments on any node or edge.
+- **No view models (the person, 2026-12-08):** a view holds its domain object's generated client and nothing else; there is no `<<application>>` class between them. Everything a page would keep — what is shown, toggled, opened or selected — is the domain's: when the domain lacks it, it is added to the Python object, such as show rules as a toggle on the Graph.
+- **Placement (the person, 2026-12-08):** one overarching panel page and app at the top, in `harness/guidance_panel/` since it spans more than `space/`; every other component sits in the module of the domain it shows, as cdd_architecture says — the session and its sub-domains (branch, repo) in `space/`, the fidelities and filters in `space/session/practices/`, the rules in `harness/guidance/`, the graph in `harness/graph/`. No module gathers the shared part; each explorer's view is handed the clients of the domain objects it uses, and the rule each one follows is decided in that object's Python.
+
+## clean engineering:
+
+### harness/guidance_panel/
+
+```
+// the one overarching panel page and app: it spans more than space (the guidance, the graph, the panes, the tools and the practices' apps), so it belongs in harness (the person, 2026-12-08); moves from space/guidance_panel
+// composes the views of every module below, owns none of their work; no view model — each view is handed its object's client
+// dep -> harness/guidance, harness/panes, harness/graph, harness/files_app
+// ? harness imports nothing from space, tools or cdd_guidance (AGENTS.md): the session, repo, practices, comments and failure views, and the practices' panes, register with the panel instead, as space/session registers with SESSION_OPENING.open_with
+```
+
+##### GuidancePageView
+
+```
+// the page: the panel across the top, PanesView below; follows Session.after and tells every view to read its object again
+```
+
+##### GuidancePanelView
+
+```
+// draws one view of each object at the top of the panel, each given that object's client: SessionsView, SessionView, RepoView, GuidanceSelectionView, PaneTogglesView, FailureView …
+// GuidancePanel (the view model) goes
+```
+
+### space/
+
+#### session/
+
+```
+// Python: Sessions, Session — the open session, its branch and worktree, its version and its selection
+// app/: their views
+// dep -> space/repo, space/session/practices
+```
+
+##### SessionClientGenerated : Session
+
+```
+// existing: name, branch, worktree, version, selection; after, select, handoffSession
+// the session linking every pane follows: the version it reads again on, the selection a parent made
+```
+
+##### SessionsView
+
+```
+// existing: switch, create, Active session only, + Ticket
+```
+
+##### SessionView
+
+```
+// existing: session · branch · worktree, Hand off
+```
+
+##### SessionSelectionView
+
+```
+// ? — the part of a pane that says its selection to the Session and follows the parent's while synced
+// composed into each explorer's view, not a base it extends
+```
+
+#### repo/
+
+```
+// Python: Repos, Repo — the repository the session works on and its git work
+// stories: Commit Work, Push Work, Push Session To Main, Pull Latest
+```
+
+##### RepoClientGenerated : Repo
+
+```
+// existing in the panel model; gains commit, push, push to main, pull
+```
+
+##### RepoView
+
+```
+// the git buttons, shown only when the session works on a branch of its own
+```
+
+##### ReposView
+
+```
+// existing: the repositories; opens one on main
+```
+
+#### session/practices/
+
+```
+// Python: GuidanceSelection, StageSelection, PracticeSessionOutput, FidelitySessionOutput, FormatGroup — the common filter
+// dep -> harness/guidance
+```
+
+##### GuidanceSelection
+
+```
+// existing Python; ? gains the decision whether a node passes the selection (its stage, practice, fidelity, format turned on)
+// decided once in Python, so every pane and the agent agree
+```
+
+##### GuidanceSelectionView
+
+```
+// existing: the stages, practices, patterns, fidelities and formats, toggled once for every pane
+```
+
+##### StageSelectionView
+
+```
+// existing
+```
+
+##### PracticeSessionOutputView
+
+```
+// existing; turning a practice on turns on the panes that show it
+```
+
+##### FidelitySessionOutputView
+
+```
+// existing
+```
+
+##### FormatGroupView
+
+```
+// existing
+```
+
+#### session/files/
+
+```
+// Python: FileComments — comments on a file's lines
+```
+
+##### FileComments
+
+```
+// existing Python; ? gains a comment on a node or an edge, found by the node, not by its lines
+```
+
+##### NodeCommentsView
+
+```
+// add, edit, delete a comment on a node or an edge, send the comments to chat as a draft; composed into any explorer's node view
+```
+
+### harness/
+
+#### guidance/
+
+```
+// Python: RulesCollection, Rule — the rules and violations part of the common filter
+```
+
+##### RulesCollectionView
+
+```
+// existing: the rules toggled, the violations counted
+```
+
+##### RuleView
+
+```
+// existing
+```
+
+#### panes/
+
+```
+// Python: PaneLayout, Pane — which panes are on, in what order, which is the parent and which follow it; the frame only
+```
+
+##### PanesView
+
+```
+// existing: lays out the panes, tells each that the Session changed
+```
+
+##### PaneView
+
+```
+// existing: one pane's title (Parent, sync, stack, move, off) and the app it houses
+```
+
+#### graph/
+
+```
+// Python: the session's knowledge graph, ModelNode — the base edits every practice node shares
+// app/: the Knowledge Graph Explorer
+// dep -> space/session, space/session/practices, harness/guidance
+```
+
+##### ModelNode
+
+```
+// existing Python: rename, change a field, delete, move before, add under
+```
+
+##### Graph
+
+```
+// existing Python: the session's knowledge graph
+// gains what the explorers kept in the page: the filter (node types, relationships, overlays — today FilterSelection in the browser), show rules (a toggle), the trees of every practice, the node selected
+```
+
+##### LinkedNodes
+
+```
+// ? — the nodes linked to a given node, followed on the graph's edges, never by name; a child pane shows only these for the parent's selected node
+```
+
+##### KnowledgeGraphExplorerView
+
+```
+// the base explorer pane, given the Graph's client: draws the Graph's trees, each node through its practice's graph view, else the base node view; the filter and show rules toggles call the Graph's operations
+```
+
+##### NodeGraphView
+
+```
+// base: any node the same way — name, kind, facts, edges, the base edits
+```
+
+##### NodeGraphViews
+
+```
+// the practices' graph views by node kind
+```
+
+#### installation/
+
+```
+// the TypeScript generators; read the Python classes' annotations
+```
+
+##### TypeScriptToolset
+
+```
+// existing: {Object}ClientGenerated, {Object}Adapter, {object}Routes
+```
+
+##### TypeScriptViews
+
+```
+// existing: {Object}ViewGenerated, {Object}NewViewGenerated
+// extended: the base UI code every app's views borrow — a field per data field, a control per node tool, the node's events
+```
+
+#### files_app/
+
+```
+// app/: the File Explorer and the Content Viewer, two panes
+// dep -> harness/graph, space/session, space/session/practices, space/session/files
+```
+
+##### FileExplorerView
+
+```
+// given the client of the domain object that gathers the files and folders of the graph's nodes into one tree (? on the Graph, or the session's FileManager)
+```
+
+##### ContentViewerView
+
+```
+// given the FileManager's client: shows the file the Session's selection names; hands each node's part to that node's content view, else the plain source view
+```
+
+##### NodeContentViews
+
+```
+// the practices' content views by node kind
+```
+
+### tools/
+
+#### error_display/
+
+```
+// Python: Failure, FailureFix — every pane's failures shown under the panel
+```
+
+##### FailureView
+
+```
+// existing in the panel model
+```
+
+### cdd_guidance/practices/
+
+#### stories/
+
+```
+// Python domain (existing): StoryMap, Increment, Epic, Story, Scenario, Step, Example — each @agent_toolset, its node tools @agent_tool
+// model/views/ (? folder name): kept, hand-written views beside the practice's other formats, each from its node's generated base UI code
+// app/: the Story Editor and the Story Explorer panes
+```
+
+##### EpicGraphView : NodeGraphView
+
+```
+// Knowledge Graph Explorer: the epic's icon, core facts, prime edges
+```
+
+##### StoryGraphView : NodeGraphView
+
+```
+// same for a story — likewise Increment, Scenario, Step, Example
+```
+
+##### StoryContentView
+
+```
+// Content Viewer: a story's part of the story map or of its scenarios file
+```
+
+##### StoryEditorStoryView
+
+```
+// Story Editor: a story card on the map
+```
+
+##### StoryExplorerStoryView
+
+```
+// Story Explorer: a story in the story hierarchy
+```
+
+##### StoryEditorView
+
+```
+// the Story UI as a pane, given the StoryMap's client: the story map and its increments
+```
+
+##### StoryExplorerView
+
+```
+// the story hierarchy beside the live screen, given the StoryMap's client; draws no class boxes now
+```
+
+#### clean_engineering/
+
+```
+// model/views/: the class views; app/: the Class Explorer pane
+```
+
+##### ClassGraphView : NodeGraphView
+
+```
+// Knowledge Graph Explorer: a class's icon, core facts, prime edges — likewise Module, Operation
+```
+
+##### ClassBoxView
+
+```
+// Class Explorer: one class as a box with its operations and properties
+```
+
+##### ClassExplorerView
+
+```
+// new pane, given the clients of the Clean Engineering model's modules and classes: the class boxes the story explorer drew
+```
+
+#### ux/
+
+```
+// model/claude_design/: the design canvas
+```
+
+##### StoryExplorerPaneView
+
+```
+// the canvas's story explorer as a pane, given the Session's client: moves to what another pane selected, and selects back
+```
+
+##### DesignCanvasNavigation
+
+```
+// ? the view that moves a person from a canvas screen to the node in another pane, and back
+```
