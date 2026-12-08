@@ -38,6 +38,11 @@ export class CallingAgain {
 }
 
 export const CALLED_AGAIN_FOR_A_RESTART = new CallingAgain(RESTART_MS, false)
+// A read of the story map changes nothing, so one no server answered, as while app.open or cdd.restart starts the
+// board's server again, is called again for as long as a restart takes. An edit is not: it may have reached the server
+// before it stopped, and saving it twice could make it twice.
+const CALLED_AGAIN_WHILE_UNREACHABLE = new CallingAgain(RESTART_MS, true)
+const READS = ['/story-map/open-in-session', '/story-map/show']
 export const CALLED_AGAIN_UNTIL_DELIVERED = new CallingAgain(Number.POSITIVE_INFINITY, true)
 
 const waitToCallAgain = (): Promise<void> => new Promise(resolve => setTimeout(resolve, CALL_AGAIN_MS))
@@ -88,8 +93,9 @@ export class StoryMapApi implements CddApi {
   // refusal is shown.
   async post<Result>(path: string, body: Record<string, unknown> = {}): Promise<Result | null> {
     let waitedMs = 0
+    const callingAgain = READS.includes(path) && this.callingAgain === CALLED_AGAIN_FOR_A_RESTART ? CALLED_AGAIN_WHILE_UNREACHABLE : this.callingAgain
     let answer = await this.answerOnce<Result>(path, body)
-    while (answer instanceof Refusal && this.callingAgain.isCalledAgain(answer.message, waitedMs)) {
+    while (answer instanceof Refusal && callingAgain.isCalledAgain(answer.message, waitedMs)) {
       await waitToCallAgain()
       waitedMs += CALL_AGAIN_MS
       answer = await this.answerOnce<Result>(path, body)
