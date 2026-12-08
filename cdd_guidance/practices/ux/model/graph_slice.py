@@ -127,6 +127,12 @@ class UxGraphSlice:
     def restore_nodes(self, file: str, text: str) -> SavedPractice:
         """Hold the nodes the slice in file keeps, each on the line of the file that names its id; the practice of
         them, whose edges ``restore_links`` records once every practice's nodes are held."""
+        saved = self.saved_of(file, text)
+        self.part.restore.nodes(saved)
+        return saved
+
+    def saved_of(self, file: str, text: str) -> SavedPractice:
+        """The practice the slice text of file keeps, each node on the line of the file that names its id."""
         document = json.loads(text)
         lines = text.splitlines()
         record = dict(document[PRACTICES][UX])
@@ -134,8 +140,11 @@ class UxGraphSlice:
                             "end_line": _line_naming(lines, node["node_id"])} for node in record.get("nodes") or []]
         saved = SavedPractice.from_record(UX, record)
         saved.source_root = ""
-        self.part.restore.nodes(saved)
         return saved
+
+    def map_files_held(self) -> list[str]:
+        """Each file the graph holds a UX map's node read from, named from the UX practice's root."""
+        return sorted({node.source.file for node in self.part.nodes("UxMap") if node.source is not None and node.source.file})
 
     def restore_links(self, file: str, saved: SavedPractice) -> None:
         """Record each edge the slice in file keeps, and each one back on the node it points at; an edge whose other end

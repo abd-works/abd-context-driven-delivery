@@ -205,3 +205,33 @@ with description("a UX map kept as the graph's slice, read again after the story
 
     with it("should name the link to the moved file's step, which its old path no longer reaches"):
         expect(len(self.links.dropped) + len(self.links.stale)).to(equal(1))
+
+
+# The scenarios with a line of description written under the story's heading, which leaves every node's id as it was.
+_DESCRIBED = _SCENARIOS.replace("# Story: Browse Book List\n", "# Story: Browse Book List\n\nA Customer looks over the shelf.\n")
+
+
+with description("a UX map kept as the graph's slice, after a refresh of the story file whose steps it shows") as self:
+    with before.all:
+        self._folder = tempfile.TemporaryDirectory()
+        root = Path(self._folder.name).resolve()
+        _write(root, ".context/story-map.md", _STORY_MAP)
+        _write(root, _STORY_FILE, _SCENARIOS)
+        _write(root, "ux/ux.json", json.dumps(_THEN_STATE_MAP, indent=2) + "\n")
+        _write(root, "ux/ux.json", json.dumps(UxGraphSlice(_graph_of(root)).of_file("ux.json"), indent=2) + "\n")
+        self.graph = _graph_of(root)
+        self.held = UxGraphSlice(self.graph).of_file("ux.json")["practices"]["ux"]["edges"]
+        _write(root, _STORY_FILE, _DESCRIBED)
+        self.graph.refresh([str(root / _STORY_FILE)])
+        self.screen = next(node for node in self.graph.practices.named("ux").reading.in_graph.nodes("Screen"))
+        self.shown = _step(self.graph, "then every book is listed")
+        self.written = UxGraphSlice(self.graph).of_file("ux.json")["practices"]["ux"]["edges"]
+
+    with after.all:
+        self._folder.cleanup()
+
+    with it("should keep every link the slice held when it is written back"):
+        expect(self.written).to(equal(self.held))
+
+    with it("should keep the screen's state at the step it shows, which the story canvas walks"):
+        expect(ShownPlaces(self.graph).state_at(self.shown, self.screen)).to(equal({"page": "list"}))

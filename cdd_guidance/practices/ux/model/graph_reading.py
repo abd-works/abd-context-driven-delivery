@@ -177,6 +177,24 @@ class UxReading(PracticeReading):
         held = [(relative, restorer.restore_nodes(relative, text)) for relative, text in slices]
         for relative, saved in held:
             restorer.restore_links(relative, saved)
+        self._relink_kept_slices(restorer, {relative for relative, _ in slices})
+
+    def _relink_kept_slices(self, restorer: UxGraphSlice, read: set[str]) -> None:
+        """Record again the links of each slice whose nodes a refresh kept, as its file keeps them: a refresh of the
+        story files a slice links to drops every edge into the nodes it reads again, and a slice keeps its links nowhere
+        but its file, so without this a write of the slice loses each of them."""
+        if self.scope.edited_files is None:
+            return
+        for relative in restorer.map_files_held():
+            if relative in read or Path(relative).name not in _SLICE_FILE_NAMES:
+                continue
+            try:
+                text = (self.root / relative).read_text(encoding="utf-8")
+                slice_held = is_graph_slice(json.loads(text))
+            except (OSError, ValueError):
+                continue
+            if slice_held:
+                restorer.restore_links(relative, restorer.saved_of(relative, text))
 
 
 class _UxMapFile:
