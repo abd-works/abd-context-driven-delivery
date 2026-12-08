@@ -18,7 +18,7 @@ That makes two locks, three save paths and two sources of truth. Every Saving-fo
 
 1. **Change log (the truth for now).** Every edit is a change, such as `story.rename {path, from, to}`. Its order and source are recorded: UI, chat, or a file. The change is checked against the model in memory, then appended as one JSON line to an append-only log for each base node, which is flushed to disk. The log is plain JSONL, with no database. Then it is applied to the graph. The edit answers in milliseconds. Nothing is acknowledged before it is on disk, so no acknowledged edit is lost.
 2. **Snapshot, and trimming the log.** `graph.json` becomes a snapshot plus the log position it covers. Loading reads the snapshot and replays the log after it. Files are read only when their hash differs from the one last written. The log is session state and is never committed: git holds only the files the writers produce. Once every format has written a change, that change is folded into the snapshot and trimmed from the log. Until then it stays in the log, so nothing is lost before every file holds it. A format switched off and behind keeps its changes in the log until it is caught up.
-3. **Format writers (eventually consistent).** Each format has a writer on a background thread: markdown, drawio, whiteboard, code. Each keeps its own position in the log. A writer combines the waiting changes, writes the file atomically (temporary file, then rename), and records the hash it wrote. The existing renders do the writing, so no new markdown code is needed.
+3. **Each node writes its formats (eventually consistent).** No writer class sits beside the nodes. A *PersistentNode*, the base node every practice's node class extends (a subtype of *ModelNode*), persists each base edit three ways: it appends the change to the log, it changes itself in the graph, which `graph.json` saves as it saves any node, and it writes its own lines (*NodeLines*) in every format the graph has active (`Graph.active_formats`, read from each fidelity's formats in `session.json`). The log keeps how far each format has written. A format switched off, or behind after a failed write, is caught up by replaying the changes it missed on the nodes they name.
 4. **Lead format for each stage.** Your idea, kept as stated:
    - Ideation leads with diagrams (drawio, whiteboard).
    - Defining leads with markdown.
@@ -64,3 +64,13 @@ That makes two locks, three save paths and two sources of truth. Every Saving-fo
 1. The log is session state and is never committed. A change is trimmed from it once every format has caught up with it, and not before.
 2. The log is JSONL, written directly. No SQLite.
 3. Hand edits are read by the AI chat and applied to the model through the MCP tools. No code parses them, and no conflict rule is needed.
+
+## Code removed with the change
+These go in the same change, with their specs, under the no-legacy rule:
+
+- `OpenedStoryMap._save_on_own_lines`, `save()` used as a fallback, `_read_saved`, `_taken_in_place`, `_refuse_unless_read_back`, and `MAP_FILE_EDITS` (the edit lock)
+- `StoryMapChangedSinceShown`, `StoryMapChangedOutside`, `take_outside_change`, `overwrite_outside_change`, and `_repeated_when_changed`
+- `GraphReads.changed_in_place` and the `read_again` path in `SessionGraph`
+- nothing: `FileChangedOutside` stays, and *PersistentNode* turns it into a *HandEdit* sent to the chat
+- `shown_unless_edited`, the 2 s poll that reads the map
+- `ChangedArtifact.check` holding the graph lock; the check reads a saved snapshot

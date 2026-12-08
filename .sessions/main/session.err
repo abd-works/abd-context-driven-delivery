@@ -13670,3 +13670,542 @@ Traceback (most recent call last):
   File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 1913, in part_with
     raise StoryNodeNotFound(read_path, StoryNode)
 cdd_guidance.practices.stories.model.story_map.StoryNodeNotFound: no StoryNode 'queue-prompts-for-later/build-queue-in-one-call/create-bot-with-its-items' on its story map
+2026-12-08T20:23:47Z story.new_scenario StoryNodeNotFound: no StoryNode 'queue-prompts-for-later/build-queue-in-one-call/save-queue-to-file' on its story map
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 884, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 821, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 261, in load
+    found = StoryMap.load(file, call=call).part_with(read_path)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 1913, in part_with
+    raise StoryNodeNotFound(read_path, StoryNode)
+cdd_guidance.practices.stories.model.story_map.StoryNodeNotFound: no StoryNode 'queue-prompts-for-later/build-queue-in-one-call/save-queue-to-file' on its story map
+2026-12-08T20:24:25Z story.new_scenario StoryNodeNotFound: no StoryNode 'queue-prompts-for-later/build-queue-in-one-call/load-queue-from-file' on its story map
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 884, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 821, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 261, in load
+    found = StoryMap.load(file, call=call).part_with(read_path)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 1913, in part_with
+    raise StoryNodeNotFound(read_path, StoryNode)
+cdd_guidance.practices.stories.model.story_map.StoryNodeNotFound: no StoryNode 'queue-prompts-for-later/build-queue-in-one-call/load-queue-from-file' on its story map
+2026-12-08T20:26:40Z story.new_scenario StoryNodeNotFound: no StoryNode 'queue-prompts-for-later/build-queue-in-one-call/answer-queue-change-with-success-only' on its story map
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 884, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 821, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 261, in load
+    found = StoryMap.load(file, call=call).part_with(read_path)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 1913, in part_with
+    raise StoryNodeNotFound(read_path, StoryNode)
+cdd_guidance.practices.stories.model.story_map.StoryNodeNotFound: no StoryNode 'queue-prompts-for-later/build-queue-in-one-call/answer-queue-change-with-success-only' on its story map
+2026-12-08T20:28:33Z step.edit_text StoryNodeNotFound: no StoryNode 'queue-prompts-for-later/build-prompt-queue/flush-prompt-queue/flush-keeps-a-copy-of-the-whole-queue-file-then-takes-the-done-prompts-off/step-1' on its story map
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 884, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 821, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 261, in load
+    found = StoryMap.load(file, call=call).part_with(read_path)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 1913, in part_with
+    raise StoryNodeNotFound(read_path, StoryNode)
+cdd_guidance.practices.stories.model.story_map.StoryNodeNotFound: no StoryNode 'queue-prompts-for-later/build-prompt-queue/flush-prompt-queue/flush-keeps-a-copy-of-the-whole-queue-file-then-takes-the-done-prompts-off/step-1' on its story map
+2026-12-08T20:33:35Z story.edit_description StoryMapChangedOutside: save on StoryMap refused: .context/story-map.md changed outside the knowledge graph since it read it, as by hand: keep that change (story-map.take_outside_change) or overwrite it with the map as shown (story-map.overwrite_outside_change), then make the edit again
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 157, in edited
+    return edit(node, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 309, in edit_description
+    return self.story_map.opened.save_described(self)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 369, in save_described
+    return self._described_on(holding, part)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 385, in _described_on
+    holding.shown().part_with(part.read_path).edit_description(part.description_text)
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 157, in edited
+    return edit(node, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\story_map.py", line 309, in edit_description
+    return self.story_map.opened.save_described(self)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 373, in save_described
+    return self._save_on_own_lines(LinesEdit(part, nodes, lambda lines, node: lines.described(part.description_text) is None, lambda in_graph: in_graph.given_descriptions({part.read_path: part.description_text})))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 406, in _save_on_own_lines
+    self._refuse_when_changed_since_shown()
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\practices\stories\model\opened_story_map.py", line 914, in _refuse_when_changed_since_shown
+    raise StoryMapChangedOutside(self._story_map, "save", f"{self.file} changed outside the knowledge graph since it read it, as by hand: keep that change (story-map.take_outside_change) or overwrite it with the map as shown (story-map.overwrite_outside_change), then make the edit again")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapChangedOutside: save on StoryMap refused: .context/story-map.md changed outside the knowledge graph since it read it, as by hand: keep that change (story-map.take_outside_change) or overwrite it with the map as shown (story-map.overwrite_outside_change), then make the edit again
+2026-12-08T20:36:25Z validate.validate RecipeLineFailed: Validate.validate recipe line C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py:83 `self._check(NamedToCheck(paths, graph, self.call, judge_all, edited_only))` failed: PermissionError: [Errno 13] Permission denied: 'C:\\dev\\abd-context-driven-delivery\\story_tests\\queue-prompts-for-later\\build-queue-in-one-call'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 539, in _ran
+    return line()
+           ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 527, in <lambda>
+    value = self._ran(lambda: eval(code, environment, environment), node)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<agent_instructions>", line 32, in <module>
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py", line 110, in _check
+    self._graph = CheckedGraph(self.session, checked, to_check)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 64, in __init__
+    self._files: list[Path] = self._graph_files()
+                              ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 239, in _graph_files
+    return [self._built_at(self._reports.graph_file())]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 293, in _built_at
+    self._session.graph.reads.refreshed(self._built_from, destination, apart, joins=not self._holds_whole)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 539, in _ran
+    return line()
+           ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 527, in <lambda>
+    value = self._ran(lambda: eval(code, environment, environment), node)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<agent_instructions>", line 32, in <module>
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py", line 110, in _check
+    self._graph = CheckedGraph(self.session, checked, to_check)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 64, in __init__
+    self._files: list[Path] = self._graph_files()
+                              ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 239, in _graph_files
+    return [self._built_at(self._reports.graph_file())]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 293, in _built_at
+    self._session.graph.reads.refreshed(self._built_from, destination, apart, joins=not self._holds_whole)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 539, in _ran
+    return line()
+           ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 527, in <lambda>
+    value = self._ran(lambda: eval(code, environment, environment), node)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<agent_instructions>", line 32, in <module>
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py", line 110, in _check
+    self._graph = CheckedGraph(self.session, checked, to_check)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 64, in __init__
+    self._files: list[Path] = self._graph_files()
+                              ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 239, in _graph_files
+    return [self._built_at(self._reports.graph_file())]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 293, in _built_at
+    self._session.graph.reads.refreshed(self._built_from, destination, apart, joins=not self._holds_whole)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 575, in _carry_out_joined
+    self._refresh(joined.paths, BuildTask(BuildStep.REFRESH, apart=joined.apart), keeps_stale=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 623, in _refresh
+    graph.manifest = manifest if manifest is not None else self._read_again(graph.scope.named or [])
+                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 660, in _read_again
+    return None if manifest is None else manifest.read_with_added(files)
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_manifest.py", line 379, in read_with_added
+    return GraphManifest(self.project, self.graph_key, self.file_key.read_with_added(files), self.git_key, self._hashed_since_open)
+                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_manifest.py", line 191, in read_with_added
+    return self._hashed_now(files)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_manifest.py", line 198, in _hashed_now
+    state = self._state_now(Path(path), None, every=True)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_manifest.py", line 211, in _state_now
+    return FileState.from_file(path, stat)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_manifest.py", line 64, in from_file
+    return cls(stat.st_size, stat.st_mtime_ns, content_hash(path))
+                                               ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_manifest.py", line 48, in content_hash
+    with long_path(path).open("rb") as file:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [Errno 13] Permission denied: 'C:\\dev\\abd-context-driven-delivery\\story_tests\\queue-prompts-for-later\\build-queue-in-one-call'
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1199, in answer
+    return tool._expanded_reply(call.arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1203, in _expanded_reply
+    expanded = self.expand(arguments)
+               ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1221, in expand
+    expansion = RecipeExpansion(self, arguments).run()
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 314, in run
+    self._walk_body_statement(statement)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 331, in _walk_body_statement
+    self._walk(statement)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 566, in _walk
+    self._walk_expression(statement.value)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 606, in _walk_expression
+    self._walk_member_call(expression)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 630, in _walk_member_call
+    self._add_evaluated(call)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 546, in _add_evaluated
+    value = self._evaluated(node)
+            ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 527, in _evaluated
+    value = self._ran(lambda: eval(code, environment, environment), node)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 543, in _ran
+    raise RecipeLineFailed(self._recipe, node, exc) from exc
+harness.agent_tools.recipe.RecipeLineFailed: Validate.validate recipe line C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py:83 `self._check(NamedToCheck(paths, graph, self.call, judge_all, edited_only))` failed: PermissionError: [Errno 13] Permission denied: 'C:\\dev\\abd-context-driven-delivery\\story_tests\\queue-prompts-for-later\\build-queue-in-one-call'
+2026-12-08T20:36:25Z validate.validate RecipeLineFailed: Validate.validate recipe line C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py:83 `self._check(NamedToCheck(paths, graph, self.call, judge_all, edited_only))` failed: PermissionError: [Errno 13] Permission denied: 'C:\\dev\\abd-context-driven-delivery\\story_tests\\queue-prompts-for-later\\build-queue-in-one-call'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 539, in _ran
+    return line()
+           ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 527, in <lambda>
+    value = self._ran(lambda: eval(code, environment, environment), node)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<agent_instructions>", line 32, in <module>
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py", line 110, in _check
+    self._graph = CheckedGraph(self.session, checked, to_check)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 64, in __init__
+    self._files: list[Path] = self._graph_files()
+                              ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 239, in _graph_files
+    return [self._built_at(self._reports.graph_file())]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 293, in _built_at
+    self._session.graph.reads.refreshed(self._built_from, destination, apart, joins=not self._holds_whole)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 539, in _ran
+    return line()
+           ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 527, in <lambda>
+    value = self._ran(lambda: eval(code, environment, environment), node)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<agent_instructions>", line 32, in <module>
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py", line 110, in _check
+    self._graph = CheckedGraph(self.session, checked, to_check)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 64, in __init__
+    self._files: list[Path] = self._graph_files()
+                              ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 239, in _graph_files
+    return [self._built_at(self._reports.graph_file())]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 293, in _built_at
+    self._session.graph.reads.refreshed(self._built_from, destination, apart, joins=not self._holds_whole)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 539, in _ran
+    return line()
+           ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 527, in <lambda>
+    value = self._ran(lambda: eval(code, environment, environment), node)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<agent_instructions>", line 32, in <module>
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py", line 110, in _check
+    self._graph = CheckedGraph(self.session, checked, to_check)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 64, in __init__
+    self._files: list[Path] = self._graph_files()
+                              ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 239, in _graph_files
+    return [self._built_at(self._reports.graph_file())]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 293, in _built_at
+    self._session.graph.reads.refreshed(self._built_from, destination, apart, joins=not self._holds_whole)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 575, in _carry_out_joined
+    self._refresh(joined.paths, BuildTask(BuildStep.REFRESH, apart=joined.apart), keeps_stale=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 623, in _refresh
+    graph.manifest = manifest if manifest is not None else self._read_again(graph.scope.named or [])
+                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 660, in _read_again
+    return None if manifest is None else manifest.read_with_added(files)
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_manifest.py", line 379, in read_with_added
+    return GraphManifest(self.project, self.graph_key, self.file_key.read_with_added(files), self.git_key, self._hashed_since_open)
+                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_manifest.py", line 191, in read_with_added
+    return self._hashed_now(files)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_manifest.py", line 198, in _hashed_now
+    state = self._state_now(Path(path), None, every=True)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_manifest.py", line 211, in _state_now
+    return FileState.from_file(path, stat)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_manifest.py", line 64, in from_file
+    return cls(stat.st_size, stat.st_mtime_ns, content_hash(path))
+                                               ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_manifest.py", line 48, in content_hash
+    with long_path(path).open("rb") as file:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [Errno 13] Permission denied: 'C:\\dev\\abd-context-driven-delivery\\story_tests\\queue-prompts-for-later\\build-queue-in-one-call'
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1199, in answer
+    return tool._expanded_reply(call.arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1203, in _expanded_reply
+    expanded = self.expand(arguments)
+               ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1221, in expand
+    expansion = RecipeExpansion(self, arguments).run()
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 314, in run
+    self._walk_body_statement(statement)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 331, in _walk_body_statement
+    self._walk(statement)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 566, in _walk
+    self._walk_expression(statement.value)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 606, in _walk_expression
+    self._walk_member_call(expression)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 630, in _walk_member_call
+    self._add_evaluated(call)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 546, in _add_evaluated
+    value = self._evaluated(node)
+            ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 527, in _evaluated
+    value = self._ran(lambda: eval(code, environment, environment), node)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 543, in _ran
+    raise RecipeLineFailed(self._recipe, node, exc) from exc
+harness.agent_tools.recipe.RecipeLineFailed: Validate.validate recipe line C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py:83 `self._check(NamedToCheck(paths, graph, self.call, judge_all, edited_only))` failed: PermissionError: [Errno 13] Permission denied: 'C:\\dev\\abd-context-driven-delivery\\story_tests\\queue-prompts-for-later\\build-queue-in-one-call'
+2026-12-08T20:36:25Z validate.validate RecipeLineFailed: Validate.validate recipe line C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py:83 `self._check(NamedToCheck(paths, graph, self.call, judge_all, edited_only))` failed: PermissionError: [Errno 13] Permission denied: 'C:\\dev\\abd-context-driven-delivery\\story_tests\\queue-prompts-for-later\\build-queue-in-one-call'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 539, in _ran
+    return line()
+           ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 527, in <lambda>
+    value = self._ran(lambda: eval(code, environment, environment), node)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<agent_instructions>", line 32, in <module>
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py", line 110, in _check
+    self._graph = CheckedGraph(self.session, checked, to_check)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 64, in __init__
+    self._files: list[Path] = self._graph_files()
+                              ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 239, in _graph_files
+    return [self._built_at(self._reports.graph_file())]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 293, in _built_at
+    self._session.graph.reads.refreshed(self._built_from, destination, apart, joins=not self._holds_whole)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 539, in _ran
+    return line()
+           ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 527, in <lambda>
+    value = self._ran(lambda: eval(code, environment, environment), node)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<agent_instructions>", line 32, in <module>
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py", line 110, in _check
+    self._graph = CheckedGraph(self.session, checked, to_check)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 64, in __init__
+    self._files: list[Path] = self._graph_files()
+                              ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 239, in _graph_files
+    return [self._built_at(self._reports.graph_file())]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 293, in _built_at
+    self._session.graph.reads.refreshed(self._built_from, destination, apart, joins=not self._holds_whole)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 539, in _ran
+    return line()
+           ^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 527, in <lambda>
+    value = self._ran(lambda: eval(code, environment, environment), node)
+                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<agent_instructions>", line 32, in <module>
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py", line 110, in _check
+    self._graph = CheckedGraph(self.session, checked, to_check)
+                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 64, in __init__
+    self._files: list[Path] = self._graph_files()
+                              ^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 239, in _graph_files
+    return [self._built_at(self._reports.graph_file())]
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\checked_graph.py", line 293, in _built_at
+    self._session.graph.reads.refreshed(self._built_from, destination, apart, joins=not self._holds_whole)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 575, in _carry_out_joined
+    self._refresh(joined.paths, BuildTask(BuildStep.REFRESH, apart=joined.apart), keeps_stale=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 623, in _refresh
+    graph.manifest = manifest if manifest is not None else self._read_again(graph.scope.named or [])
+                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 660, in _read_again
+    return None if manifest is None else manifest.read_with_added(files)
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_manifest.py", line 379, in read_with_added
+    return GraphManifest(self.project, self.graph_key, self.file_key.read_with_added(files), self.git_key, self._hashed_since_open)
+                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_manifest.py", line 191, in read_with_added
+    return self._hashed_now(files)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_manifest.py", line 198, in _hashed_now
+    state = self._state_now(Path(path), None, every=True)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_manifest.py", line 211, in _state_now
+    return FileState.from_file(path, stat)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_manifest.py", line 64, in from_file
+    return cls(stat.st_size, stat.st_mtime_ns, content_hash(path))
+                                               ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_manifest.py", line 48, in content_hash
+    with long_path(path).open("rb") as file:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [Errno 13] Permission denied: 'C:\\dev\\abd-context-driven-delivery\\story_tests\\queue-prompts-for-later\\build-queue-in-one-call'
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1199, in answer
+    return tool._expanded_reply(call.arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1203, in _expanded_reply
+    expanded = self.expand(arguments)
+               ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1221, in expand
+    expansion = RecipeExpansion(self, arguments).run()
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 314, in run
+    self._walk_body_statement(statement)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 331, in _walk_body_statement
+    self._walk(statement)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 566, in _walk
+    self._walk_expression(statement.value)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 606, in _walk_expression
+    self._walk_member_call(expression)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 630, in _walk_member_call
+    self._add_evaluated(call)
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 546, in _add_evaluated
+    value = self._evaluated(node)
+            ^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 527, in _evaluated
+    value = self._ran(lambda: eval(code, environment, environment), node)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\recipe.py", line 543, in _ran
+    raise RecipeLineFailed(self._recipe, node, exc) from exc
+harness.agent_tools.recipe.RecipeLineFailed: Validate.validate recipe line C:\dev\abd-context-driven-delivery\cdd_guidance\actions\validate\validate.py:83 `self._check(NamedToCheck(paths, graph, self.call, judge_all, edited_only))` failed: PermissionError: [Errno 13] Permission denied: 'C:\\dev\\abd-context-driven-delivery\\story_tests\\queue-prompts-for-later\\build-queue-in-one-call'
