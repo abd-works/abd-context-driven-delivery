@@ -1628,6 +1628,10 @@ Observed: hovering a violating rule shows its violation messages (`GraphView.tsx
 
 Replaces Render Node With Its Kind Component (2026-12-06).
 
+### (S:technical) Board App --> Deploy Knowledge Graph App With Board State
+
+### (S:technical) Board App --> Refactor Kanban Board To Web Domain Access
+
 # (E) Interact With Generated Content Using Guidance Panel
 
 The CDD UIs open together as panes of one page, with the guidance panel as its own pane across the top (`space/guidance_panel`, *GuidancePanel*), part of no other UI: the CDD Kanban, the Story UI, the File Explorer, the Content Viewer, the Knowledge Graph app and the Story Explorer, which works with the mockup canvas and later with the working site, each a pane below it, housed in its own app (2026-12-07, "the panel is its own pane across the top of the UI not part of KG"; "the other UIs are not separate browser windows, they are panes, housed in different apps; we don't need windows or tabs"). It replaces the head each app draws for itself today (2026-12-07).

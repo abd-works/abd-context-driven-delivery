@@ -29,7 +29,7 @@ _TOOLSETS = tuple(f"cdd_guidance.practices.stories.model.story_map:{name}" for n
     "space.session.sessions:Sessions",
 )
 _SNAPSHOT = Path(__file__).resolve().parent / "fixtures" / "repository-story-map"
-_SUB_EPIC = "move-work-forward-from-chat-bar/integrate-practice-content-editor-apps-in-chat-bar"
+_SUB_EPIC = "move-work-forward-from-chat-bar/work-fidelity-outputs-in-chat-bar/integrate-practice-content-editor-apps-in-chat-bar"
 _SCENARIOS = f"story_tests/{_SUB_EPIC}/integrate_practice_content_editor_apps_in_chat_bar_story.test.md"
 _MAP = ".context/story-map.md"
 _SESSION = ".sessions/checkout-flow/session.json"

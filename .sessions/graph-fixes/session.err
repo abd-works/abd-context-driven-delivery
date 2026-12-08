@@ -8713,3 +8713,94 @@ Traceback (most recent call last):
     raise GraphBuildFailed(exit_code, said)
 harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
 the worker process ended
+2026-12-08T01:39:46Z epic.new_story FileChangedOutside: C:\dev\abd-cdd-graph-fixes\.context\story-map.md changed since it was read; read it again before writing it
+Traceback (most recent call last):
+  File "C:\dev\abd-cdd-graph-fixes\harness\mcp\mcp_server.py", line 937, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\story_map.py", line 1402, in new_story
+    return self.story_map.opened.save_added(added, self)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\opened_story_map.py", line 536, in save_added
+    return self._save_on_own_lines(added, nodes, put, lambda in_graph: in_graph.added(added.read_path, under, self._stories))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\opened_story_map.py", line 361, in _save_on_own_lines
+    texts.write(path, text.splitlines(keepends=True))
+  File "C:\dev\abd-cdd-graph-fixes\harness\graph\file_texts.py", line 55, in write
+    raise FileChangedOutside(resolved)
+harness.graph.file_texts.FileChangedOutside: C:\dev\abd-cdd-graph-fixes\.context\story-map.md changed since it was read; read it again before writing it
+2026-12-08T01:41:04Z epic.new_story StoryMapEditRefused: new_story on Decouple UIs refused: another story on .context/story-map.md is called Deploy Knowledge Graph App With Board State: the knowledge graph names a story by its file and its name, so two stories of one name would be read as one
+Traceback (most recent call last):
+  File "C:\dev\abd-cdd-graph-fixes\harness\mcp\mcp_server.py", line 937, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\story_map.py", line 1399, in new_story
+    self.story_map.refuse_story_named(name, self, "new_story")
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\practices\stories\model\story_map.py", line 1747, in refuse_story_named
+    raise StoryMapEditRefused(node, operation, f"another story on {self.file} is called {name}: the knowledge graph names a story by its file and its name, so two stories of one name would be read as one")
+cdd_guidance.practices.stories.model.opened_story_map.StoryMapEditRefused: new_story on Decouple UIs refused: another story on .context/story-map.md is called Deploy Knowledge Graph App With Board State: the knowledge graph names a story by its file and its name, so two stories of one name would be read as one
+2026-12-08T01:43:48Z render.answer_board_comment RecipeLineFailed: Render.answer_board_comment recipe line C:\dev\abd-cdd-graph-fixes\cdd_guidance\actions\render\render.py:214 `drawn_from = self._drawn_from(board, anchor)` failed: BoardNotKept: No whiteboard file or design canvas version under C:\dev\abd-cdd-graph-fixes keeps the board https://claude.ai/code/artifact/540b67cf-5bfe-4efc-98e1-26e1d499868d as the board it was published to
+Traceback (most recent call last):
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 539, in _ran
+    return line()
+           ^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 534, in <lambda>
+    self._ran(lambda: exec(code, environment, environment), statement)
+                      ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "<agent_instructions>", line 6, in <module>
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\actions\render\render.py", line 231, in _drawn_from
+    raise not_kept
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\actions\render\render.py", line 227, in _drawn_from
+    board_file = self._file_published_to(board)
+                 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\cdd_guidance\actions\render\render.py", line 308, in _file_published_to
+    raise BoardNotKept(board, root)
+cdd_guidance.actions.render.render.BoardNotKept: No whiteboard file or design canvas version under C:\dev\abd-cdd-graph-fixes keeps the board https://claude.ai/code/artifact/540b67cf-5bfe-4efc-98e1-26e1d499868d as the board it was published to
+
+The above exception was the direct cause of the following exception:
+
+Traceback (most recent call last):
+  File "C:\dev\abd-cdd-graph-fixes\harness\mcp\mcp_server.py", line 937, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 1199, in answer
+    return tool._expanded_reply(call.arguments)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 1203, in _expanded_reply
+    expanded = self.expand(arguments)
+               ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\agent_tools.py", line 1221, in expand
+    expansion = RecipeExpansion(self, arguments).run()
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 314, in run
+    self._walk_body_statement(statement)
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 331, in _walk_body_statement
+    self._walk(statement)
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 568, in _walk
+    self._execute(statement)
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 534, in _execute
+    self._ran(lambda: exec(code, environment, environment), statement)
+  File "C:\dev\abd-cdd-graph-fixes\harness\agent_tools\recipe.py", line 543, in _ran
+    raise RecipeLineFailed(self._recipe, node, exc) from exc
+harness.agent_tools.recipe.RecipeLineFailed: Render.answer_board_comment recipe line C:\dev\abd-cdd-graph-fixes\cdd_guidance\actions\render\render.py:214 `drawn_from = self._drawn_from(board, anchor)` failed: BoardNotKept: No whiteboard file or design canvas version under C:\dev\abd-cdd-graph-fixes keeps the board https://claude.ai/code/artifact/540b67cf-5bfe-4efc-98e1-26e1d499868d as the board it was published to

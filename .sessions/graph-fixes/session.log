@@ -27469,3 +27469,18 @@ n_session
 2026-12-08T01:38:22Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37291
 2026-12-08T01:38:41Z tool prompt-queue.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37294
 2026-12-08T01:38:42Z tool prompt-queue.is_only_talk c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37294
+2026-12-08T01:39:46Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13327
+2026-12-08T01:39:46Z error epic.new_story C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 8716 c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-36888
+2026-12-08T01:39:48Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13327
+2026-12-08T01:39:56Z tool prompt-queue.add_interruption a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13346
+2026-12-08T01:40:27Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13400
+2026-12-08T01:40:51Z tool story-map.show c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37407
+2026-12-08T01:41:03Z tool epic.new_story c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37417
+2026-12-08T01:41:04Z error epic.new_story C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 8741 c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37417
+2026-12-08T01:41:18Z tool epic.new_story c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\c2d37a3b-92de-4d29-b45b-3ee44e2c3bf8.jsonl 1-37455
+2026-12-08T01:42:55Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13403
+2026-12-08T01:42:58Z tool prompt-queue.is_only_talk a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13403
+2026-12-08T01:43:04Z tool render.answer_board_comment a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13421
+2026-12-08T01:43:48Z error render.answer_board_comment C:\dev\abd-cdd-graph-fixes\.sessions\graph-fixes\session.err 8760 a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13421
+2026-12-08T01:44:24Z tool ux.render_story_canvas a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13521
+2026-12-08T01:44:41Z tool prompt-queue.show a2fe5559-645c-42d1-9869-dcdc95d7f5e4 C:\Users\jeffa\.claude\projects\C--dev-abd-cdd-graph-fixes\a2fe5559-645c-42d1-9869-dcdc95d7f5e4.jsonl 1-13539

@@ -42,8 +42,14 @@ button{font:inherit;cursor:pointer}
 <button type="button" onClick="{{toggle.toggle}}" style="{{toggle.style}}">{{toggle.mark}} {{toggle.title}}<span style="{{toggle.handStyle}}">{{toggle.hand}}</span></button>
 </sc-for>
 <span style="flex-grow: 1"></span>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: #9B9BA8">SYNC</span>
+<sc-for list="{{syncs}}" as="sync" hint-placeholder-count="3">
+<button type="button" onClick="{{sync.flip}}" onDoubleClick="{{sync.parent}}" title="{{sync.tip}}" style="{{sync.style}}">{{sync.mark}} {{sync.title}}</button>
+</sc-for>
+<span style="flex-grow: 1"></span>
 <sc-if value="{{hasParent}}" hint-placeholder-val="{{true}}">
-<span style="color: #9B9BA8">parent</span><span style="font-weight: 600; color: #E5531A">◆ {{parentTitle}}</span>
 <button type="button" onClick="{{syncAll}}" style="color: #0B0B0B; background: #E5531A; border: 1px solid #E5531A; border-radius: 3px; padding: 2px 8px; font-weight: 700">⇄ Sync all</button>
 </sc-if>
 </div>
@@ -68,7 +74,6 @@ button{font:inherit;cursor:pointer}
 <div style="{{pane.titleStyle}}">
 <span style="{{pane.dotStyle}}"></span>
 <span style="font-weight: 600; flex-grow: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{pane.title}}</span>
-<button type="button" title="{{pane.linkTip}}" onClick="{{pane.link}}" onDoubleClick="{{pane.makeParent}}" style="{{pane.linkStyle}}">{{pane.linkLabel}}</button>
 <button type="button" title="Stack on the pane before it, or put it back beside the others" onClick="{{pane.stack}}" style="{{pane.buttonStyle}}">⧉</button>
 <button type="button" title="Move left" onClick="{{pane.left}}" style="{{pane.buttonStyle}}">◀</button>
 <button type="button" title="Move right" onClick="{{pane.right}}" style="{{pane.buttonStyle}}">▶</button>
@@ -366,20 +371,7 @@ class Component extends DCLogic {
         style: 'flex: 1 1 0; display: flex; flex-direction: column; min-height: 0; background: #111113; border-radius: 4px; ' + (p.parent ? 'border: 2px solid #E5531A;' : 'border: 1px solid #2A2A2A;'),
         titleStyle: 'flex-shrink: 0; display: flex; align-items: center; gap: 4px; padding: 4px 6px; border-bottom: 1px solid #2A2A2A; cursor: grab; background: #16161A;',
         dotStyle: 'width: 8px; height: 8px; border-radius: 50%; background: ' + paneColor(p) + ';',
-        parentStyle: btn + (p.parent ? 'color: #0B0B0B; background: #E5531A; border-color: #E5531A; font-weight: 700;' : ''),
-        canSync: !p.parent,
-        syncLabel: p.synced ? '⇄ sync on' : '⇄ sync off',
-        syncStyle: btn + (p.synced ? 'color: #5BD08A; border-color: #5BD08A;' : 'color: #6B6B78;'),
         buttonStyle: btn,
-        makeParent: () => (p.parent ? null : this.makeParent(p.kind)),
-        // one button: a double-click makes the pane the parent; a click on the parent makes it follow again,
-        // and a click on any other pane turns its sync on or off
-        link: () => (p.parent
-          ? this.update(p.kind, { parent: false, synced: true }, p.title + ' follows again')
-          : this.update(p.kind, { synced: !p.synced, shown: p.synced ? s.selection : p.shown }, p.title + ' sync ' + (p.synced ? 'off' : 'on'))),
-        linkLabel: p.parent ? '◆ parent' : p.synced ? '⇄ sync on' : '⇄ sync off',
-        linkTip: p.parent ? 'Parent: click to make it follow again' : (p.synced ? 'Follows the parent' : 'Keeps what it shows') + ': click to turn sync ' + (p.synced ? 'off' : 'on') + ', double-click to make it the parent',
-        linkStyle: btn + (p.parent ? 'color: #0B0B0B; background: #E5531A; border-color: #E5531A; font-weight: 700;' : p.synced ? 'color: #5BD08A; border-color: #5BD08A;' : 'color: #6B6B78;'),
         stack: () => this.stack(p.kind),
         left: () => this.move(p.kind, -1),
         right: () => this.move(p.kind, 1),
@@ -441,8 +433,18 @@ class Component extends DCLogic {
       chatName: ['graph-fixes', 'story-editor-and-practice-editing-tools', 'cdd-main-desktop'][s.chat],
       nextChat: () => this.setState({ chat: (this.state.chat + 1) % 3 }),
       flipSend: () => this.setState({ sendsDirectly: !this.state.sendsDirectly }),
+      // One sync button for each pane on: a click turns its following on or off (a click on the parent makes it
+      // follow again); a double-click makes it the parent, or stops it being the parent
+      syncs: s.panes.filter(p => p.on).map(p => ({
+        title: p.title, mark: p.parent ? '◆' : p.synced ? '⇄' : '○',
+        flip: () => (p.parent
+          ? this.update(p.kind, { parent: false, synced: true }, p.title + ' follows again')
+          : this.update(p.kind, { synced: !p.synced, shown: p.synced ? s.selection : p.shown }, p.title + ' sync ' + (p.synced ? 'off' : 'on'))),
+        parent: () => this.makeParent(p.kind),
+        tip: (p.parent ? 'Parent' : p.synced ? 'Follows the parent' : 'Keeps what it shows') + ': click to turn sync ' + (p.synced ? 'off' : 'on') + ', double-click to ' + (p.parent ? 'stop it being the parent' : 'make it the parent'),
+        style: chip + (p.parent ? 'color: #0B0B0B; background: #E5531A; border: 1px solid #E5531A; font-weight: 700;' : p.synced ? 'color: #5BD08A; background: transparent; border: 1px solid #5BD08A;' : 'color: #6B6B78; background: transparent; border: 1px solid #2A2A2A;'),
+      })),
       hasParent: !!parent,
-      parentTitle: parent ? parent.title : '',
       syncAll: () => this.syncAll(),
       noPane: visible.length === 0,
       columns,
