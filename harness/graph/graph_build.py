@@ -485,11 +485,18 @@ class GraphBuild:
         """Whether task refreshes only a few files of what the graph holds now and runs no rules: quick enough to read
         on the thread answering a chat (``FILES_REFRESHED_IN_PROCESS``)."""
         named = self.graph.scope.named
-        if task.step is not BuildStep.REFRESH or task.checks or state is not None or named is None or len(named) > FILES_REFRESHED_IN_PROCESS:
+        if task.step is not BuildStep.REFRESH or task.checks or state is not None or named is None:
             return False
-        # A practice that reads its whole working copy again for one of them, as Stories does for its story map, takes
-        # seconds, which in the server's turn would keep it from answering every other chat (#165).
-        return not any(practice.reading.reads_whole_for(named) for practice in self.graph.practices.opened.values())
+        return self.reads_in_process(named)
+
+    def reads_in_process(self, files: list[Path]) -> bool:
+        """Whether a refresh of files that runs no rules reads them in this process even while a chat's call is being
+        answered: they are few (``FILES_REFRESHED_IN_PROCESS``), and no practice reads its whole working copy again for
+        one of them, as Stories does for its story map, which takes seconds and in the server's turn would keep it from
+        answering every other chat (#165)."""
+        if len(files) > FILES_REFRESHED_IN_PROCESS:
+            return False
+        return not any(practice.reading.reads_whole_for(files) for practice in self.graph.practices.opened.values())
 
     def _run_apart(self, task: BuildTask, state: SavedGraph | None) -> None:
         # The worker's answer is taken into the graph's nodes, which then stand in the trees placed before it.

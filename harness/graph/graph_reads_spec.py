@@ -11,6 +11,7 @@ from expects import contain, equal, expect
 from mamba import after, before, context, description, it
 
 from harness.graph.graph import Graph
+from harness.graph.graph_build import SERVER_TURN
 from harness.graph.load_scope import LoadScope
 from harness.graph.saved_graph import SavedGraph
 from harness.guidance.worked_session import NO_SESSION_OUTPUT, NoSessionOutput
@@ -274,3 +275,50 @@ with description("a graph's load of its practices' session roots, made again") a
 
         with it("should read the roots again"):
             expect(self.build.runs).to(equal(3))
+
+
+class BuildBeside:
+    """A graph made to stand beside another call's worker build, as an edit's read finds it while the after-edit check
+    of a code file builds apart: whether each build of a refresh ran while the server's turn was held."""
+
+    def __init__(self, graph: Graph, reads_whole: bool) -> None:
+        self.turn_held = []
+        graph.reads._beside_a_build = lambda: True
+        for practice in graph.practices.opened.values():
+            practice.reading.reads_whole_for = lambda files: reads_whole
+        runs = graph.build.run
+
+        def run(task, state=None) -> None:
+            self.turn_held.append(SERVER_TURN.locked())
+            runs(task, state)
+
+        graph.build.run = run
+
+
+# Seen on main, 2026-12-08: epic.new_story never answered. Its read of the story map, made while the after-edit check of
+# a code file built in a worker, took the server's turn to read at once; Stories reads the whole map for it, so its
+# build went to a worker too, and the worker's build waited on the server's turn its own thread held.
+with description("a graph's refresh made beside another call's worker build") as self:
+    with before.all:
+        self.folder = Path(tempfile.mkdtemp(prefix="cdd-refresh-beside-"))
+
+    with after.all:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("of a file a practice reads its whole working copy again for"):
+        with before.all:
+            graph = shop(self.folder / "whole")
+            self.beside = BuildBeside(graph, reads_whole=True)
+            graph.reads.refresh([FIRST], apart=False, checks=False)
+
+        with it("should build without holding the server's turn, which a worker's build takes itself"):
+            expect(self.beside.turn_held).to(equal([False]))
+
+    with context("of a few files read by themselves"):
+        with before.all:
+            graph = shop(self.folder / "few")
+            self.beside = BuildBeside(graph, reads_whole=False)
+            graph.reads.refresh([FIRST], apart=False, checks=False)
+
+        with it("should read them at once in the server's turn"):
+            expect(self.beside.turn_held).to(equal([True]))

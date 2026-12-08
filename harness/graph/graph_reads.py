@@ -13,7 +13,7 @@ from harness.agent_tools.progress import report_progress
 from harness.agent_tools.thread_waits import WaitedLock
 from harness.graph.explorer import GraphLoaded
 from harness.graph.file_lines import long_path
-from harness.graph.graph_build import FILES_REFRESHED_IN_PROCESS, SERVER_TURN, BuildStep, BuildTask, CheckedFiles, answers_a_chat
+from harness.graph.graph_build import SERVER_TURN, BuildStep, BuildTask, CheckedFiles, answers_a_chat
 from harness.graph.graph_manifest import GraphManifest, content_hash
 from harness.graph.graph_rebuilt import GraphRebuilt
 from harness.graph.graph_sources import GraphSources
@@ -455,14 +455,21 @@ class GraphReads:
     def refresh(self, paths: list[str], apart: bool, checks: bool = True) -> GraphLoaded:
         """Read again exactly the files at paths into the graph held in memory, running the rules on them unless checks
         is off, as for a view that shows no violations. A few files read with no rules while another call's worker
-        builds are read at once in the server's turn, as an edit's change in place is (``changed_in_place``)."""
-        if not checks and len(paths) <= FILES_REFRESHED_IN_PROCESS and self._beside_a_build():
+        builds are read at once in the server's turn, as an edit's change in place is (``changed_in_place``), when the
+        build reads them in this process: one a worker would carry out takes the server's turn itself, so it waits for the
+        other call's build instead of waiting on the turn its own thread holds."""
+        if not checks and self._beside_a_build() and self._reads_in_process(paths):
             with SERVER_TURN:
                 loaded = self._refresh(paths, BuildTask(BuildStep.REFRESH, apart=False, checks=False))
                 self._edited_beside_build.extend(Path(path) for path in paths)
                 return loaded
         with self.changing:
             return self._refresh(paths, BuildTask(BuildStep.REFRESH, apart=apart, checks=checks))
+
+    def _reads_in_process(self, paths: list[str]) -> bool:
+        """Whether a refresh of paths, with the files each practice reads together with them, is read in this process."""
+        named = self._graph.scope.refreshing(paths).named or []
+        return self._graph.build.reads_in_process([*named, *self._read_with(named)])
 
     def holds_none_of(self, files: list[str | Path]) -> bool:
         """Whether a refresh of files, each absolute or from the graph's folder as a refresh names them, would give the graph nothing, so a caller that only reads what the
