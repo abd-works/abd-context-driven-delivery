@@ -8,7 +8,7 @@
 - The Content Viewer, its own module apart from the File Explorer's, hands what is specific to a practice to the node's own view.
 - A practice explorer is bespoke: each node kind has one view for each UI it appears in, such as the Story Explorer's and the Story Editor's (Story UI) view of a story.
 - The class boxes the story explorer draws move to a class explorer; the UX mockup stays the design canvas, and its views move a person between the canvas and the other panes.
-- Views are written by hand and kept, in the practice's model beside its other formats: each UI a folder, `model/{ui}/`, with that UI's app and its view of each node. Generated: each node's typed client, the graphs, and the base UI code every app shares (events, fields, a control for each node tool), from the TypeScript generators extended for it.
+- Views are written by hand and kept, in the practice's `ui/` folder, a peer of `model/`: each UI a folder, `ui/{ui}/`, with that UI's app and its view of each node. Generated: each node's typed client, the graphs, and the base UI code every app shares (events, fields, a control for each node tool), from the TypeScript generators extended for it.
 - Every explorer joins the guidance panel the same way: it shows only what the session's guidance selection lets through, follows the parent pane's selection through the Session while synced, narrows its nodes to those linked to the parent's selected node, shows its failures under the panel, and takes comments on any node or edge.
 - **No view models (the person, 2026-12-08):** a view holds its domain object's generated client and nothing else; no view model stands between them. Each app still has its composition root, its one `<<application>>` class (the person: "there still needs to be the master applications that wire everything together"): it makes the connection, builds the clients, mounts the views in its pane and follows the Session's version, and keeps no state of any object. Everything a page would keep — what is shown, toggled, opened or selected — is the domain's: when the domain lacks it, it is added to the Python object, such as show rules as a toggle on the Graph.
 - **Placement (the person, 2026-12-08):** one overarching panel page and app at the top, in `harness/guidance_panel/` since it spans more than `space/`; every other component sits in the module of the domain it shows, as cdd_architecture says — the session and its sub-domains (branch, repo) in `space/`, the fidelities and filters in `space/session/practices/`, the rules in `harness/guidance/`, the graph in `harness/graph/`. No module gathers the shared part; each explorer's view is handed the clients of the domain objects it uses, and the rule each one follows is decided in that object's Python.
@@ -343,11 +343,10 @@
 
 ```
 // Python domain (existing): StoryMap, Increment, Epic, Story, Scenario, Step, Example — each @agent_toolset, its node tools @agent_tool
-// each UI is a folder of the model, beside its formats (markdown, drawio, whiteboard, typescript): model/{ui}/ holds that UI's app and its view of each node, hand-written and kept, each from its node's generated base UI code (the person, 2026-12-08)
-// ? model/ — whether the UI folders sit under model/ or straight under the practice
+// ui/, a peer of model/ (the person, 2026-12-08: model is getting overloaded): each UI a folder, ui/{ui}/, holding that UI's app and its view of each node, hand-written and kept, each from its node's generated base UI code
 ```
 
-#### stories/model/story_editor/
+#### stories/ui/story_editor/
 
 ```
 // the Story Editor (the Story UI): app/ and the node views; moves from stories/app
@@ -372,7 +371,7 @@
 // a story card on the map — likewise Epic, Increment
 ```
 
-#### stories/model/story_explorer/
+#### stories/ui/story_explorer/
 
 ```
 // the Story Explorer: app/ and the node views
@@ -397,7 +396,7 @@
 // a story in the story hierarchy — likewise Scenario, Step, Example
 ```
 
-#### stories/model/knowledge_graph/
+#### stories/ui/knowledge_graph/
 
 ```
 // the Stories nodes' views in the Knowledge Graph Explorer; the app is harness/graph's
@@ -415,7 +414,7 @@
 // same for a story — likewise Increment, Scenario, Step, Example
 ```
 
-#### stories/model/content_viewer/
+#### stories/ui/content_viewer/
 
 ```
 // the Stories nodes' views in the Content Viewer; the app is harness/content_viewer's
@@ -427,7 +426,7 @@
 // a story's part of the story map or of its scenarios file
 ```
 
-#### clean_engineering/model/class_explorer/
+#### clean_engineering/ui/class_explorer/
 
 ```
 // the Class Explorer: app/ and the node views
@@ -452,7 +451,7 @@
 // one class as a box with its operations and properties
 ```
 
-#### clean_engineering/model/knowledge_graph/
+#### clean_engineering/ui/knowledge_graph/
 
 ##### ClassGraphView : NodeGraphView
 
