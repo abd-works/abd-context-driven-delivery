@@ -1,0 +1,377 @@
+{
+  "prompts": [
+    {
+      "id": "f92849c99ca2",
+      "text": "Read this handoff; open the session with `sessions.switch` main.",
+      "is_done": true
+    },
+    {
+      "id": "f14b94493eea",
+      "text": "Rebuild the queue exactly as the Prompt Queue section says (`prompt-queue.switch_on`, `add`, `set_steps`, `assign`, `wait_on_chat`, `done`, `set_theme`, then `prompt-queue.show`)."
+    },
+    {
+      "id": "e718e0f3beea",
+      "text": "No robot is running: the person said stop, and Rivet and Pixel each finished their card and stopped without new work. Restart Rivet on 42c64a92b5d9 first, then 87c7d121e089 (check with py-spy against a73cd65c3d89 for a shared cause), b19239b4306d, a73cd65c3d89, d5ecd842793c (f70c326db4d4 stays parked on the person's word). Restart Pixel only once the person answers who writes the example tools on 29bbb3f34da9; a7006ad9e34e also waits on the person. Each prompt opens \"Card [<card id>]: \" and each description opens with the robot's name."
+    },
+    {
+      "id": "1636f2a30cd0",
+      "text": "Lead's own work: fix card 9434a99a1c0a (queue band layout) as Outstanding says, before anything else."
+    },
+    {
+      "id": "aec625cad262",
+      "text": "Per robot step: robot runs its change's unit specs, `git commit --only`, push, `cdd.restart` when server code changed, `app.open` when an app changed."
+    },
+    {
+      "id": "86c1f495246f",
+      "text": "Ask the person the six decisions above in one message; never wait on a decision: requeue as decision required and take the next card."
+    },
+    {
+      "id": "eeef142cd045",
+      "text": "When every robot is done: reload the plugin (9c869bb9404c), then the whole unit tier, then the heavy and e2e specs listed above."
+    },
+    {
+      "id": "7fb5df8349b4",
+      "text": "[decision required] [defect] Story UI, fix now: adding an epic under an epic, as its child, stays on Saving forever",
+      "steps": [
+        {
+          "text": "Fixed a server-turn deadlock that left story map adds on Saving forever (da725f321, pushed, restarted)",
+          "state": "done"
+        },
+        {
+          "text": "Reproduced epic.new_epic under an epic and under a sub-epic holding stories on the repository's map snapshot: both save in place, no file read again (9997fc49d)",
+          "state": "done"
+        },
+        {
+          "text": "Head-of-row add (new_epic then move_before): server spec and client spec pass; the page shows it saved (9997fc49d)",
+          "state": "done"
+        },
+        {
+          "text": "Cause: an edit waiting behind a whole read under the edit lock (outside change, take_outside_change fall-back); fixed in 84fb98a79, polls no longer wait either",
+          "state": "done"
+        },
+        {
+          "text": "Check in the live Story UI: not done by Rivet, since adding writes the person's .context/story-map.md; the person or the lead checks it",
+          "state": "pending"
+        }
+      ],
+      "robot": "Rivet"
+    },
+    {
+      "id": "eec67eb9b067",
+      "text": "[decision required] [defect] Story UI, fix now: the Unassigned lane is far too tall, and the first epic on the map cannot be collapsed (the card's move and edit buttons cover its collapse control)",
+      "steps": [
+        {
+          "text": "Fold fix: row buttons' column fixed width, lane controls stick to its right (fcd41801a, checked live, pushed)",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Increment view shows every increment now; the Unassigned-only view is card b19239b4306d",
+          "state": "done"
+        },
+        {
+          "text": "Reproduced in Increment view with Expand All and Show Scenarios: Unassigned is 1506 px tall (collapsed: 46 px); its height is its tallest open card. Every increment does the same (Decoupled And Synchronized UIs 6156 px)",
+          "state": "done"
+        },
+        {
+          "text": "[decision required] Which fix: (a) an open card caps its height and scrolls its scenarios inside; (b) Expand All in Increment view opens only the cards in view; (c) keep it, since the lane fits its tallest open card",
+          "state": "pending"
+        },
+        {
+          "text": "Once decided: client spec first, then the fix, client specs, commit --only, push, app.open",
+          "state": "pending"
+        }
+      ],
+      "robot": "Pixel"
+    },
+    {
+      "id": "8335e2a51130",
+      "text": "Check graph nodes for freshness only as they are opened: a view opens the graph from its JSON and checks only the top-level nodes it shows against their own files at that fidelity (epics and sub-epics: the story map and thin slice alone); one level deeper is checked only when that level is the practice's default open or the person expands a node (a story's scenarios file when its scenarios are shown); files older than the JSON are not read; another practice's files are read only when its edges are asked for",
+      "steps": [
+        {
+          "text": "See how the after-edit check holds the graph",
+          "state": "in_progress"
+        },
+        {
+          "text": "Failing spec: an edit and a view don't wait on it",
+          "state": "pending"
+        },
+        {
+          "text": "Make the check build beside, not holding the lock",
+          "state": "pending"
+        },
+        {
+          "text": "Find why the in-place delete was refused",
+          "state": "pending"
+        },
+        {
+          "text": "Specs, push, restart",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Add timing tests: each Story UI edit (rename, move, add, remove) and the open each take less than a set number of seconds",
+          "state": "done"
+        }
+      ],
+      "robot": "Rivet"
+    },
+    {
+      "id": "cc0356a12c32",
+      "text": "Make the Files app and the Story UI fast to open: opening the file explorer, toggling a practice or fidelity, and loading the Story UI should read the knowledge graph already built, and the file list should stop vanishing every minute or so.",
+      "steps": [
+        {
+          "text": "Files app and Story UI read the graph already built; file list stops vanishing",
+          "state": "done"
+        },
+        {
+          "text": "board.show about 0.9 s (9f761eadc); small refreshes read in process (cd5cd2f01)",
+          "state": "done"
+        },
+        {
+          "text": "draw.io and whiteboard save speed: parked on the person's word",
+          "state": "pending"
+        }
+      ],
+      "robot": "Rivet"
+    },
+    {
+      "id": "53d977136b90",
+      "text": "[decision required] Finish what graph-fixes left: the List Every File In Session Folders scenarios edits, and the heavy and e2e specs its changes touch, run only on the person's yes",
+      "steps": [
+        {
+          "text": "List Every File In Session Folders: steps 6 and 7 of the first scenario brought to the 2026-12-05 All files definition through step.edit_text (698f5297c, pushed); the scenarios file's own description under the story heading still names the old text and no tool writes it (card 42c64a92b5d9)",
+          "state": "done"
+        },
+        {
+          "text": "README.md line: nothing left to decide (271b27cbc agrees with the 2026-12-05 definition)",
+          "state": "done"
+        },
+        {
+          "text": "Heavy specs: left for the lead's single run once every robot is done",
+          "state": "pending"
+        },
+        {
+          "text": "E2E specs: left for the lead's single run once every robot is done",
+          "state": "pending"
+        },
+        {
+          "text": "[decision required] Off-map story_tests folders: move each folder and relink through the map tools, or keep them where the map links them? Delete read-classes-in-class-boxes and integrate-practice-content-editor-apps-in-chat-bar, replaced on 2026-12-06?",
+          "state": "pending"
+        }
+      ],
+      "robot": "Bolt"
+    },
+    {
+      "id": "bca93a8c401e",
+      "text": "Make a repin fast: each runtime build links its apps' npm packages from one shared store instead of installing 1.6 GB again, and the old builds are removed after the server has switched, never before",
+      "steps": [
+        {
+          "text": "Each pin links its apps' node_modules and built pages from ~/.cdd/packages/<fingerprint> with a directory junction; npm runs only for a fingerprint not kept yet (9676fc380)",
+          "state": "done"
+        },
+        {
+          "text": "Old builds are removed in a detached process, so the switch never waits on deleting files (9676fc380)",
+          "state": "done"
+        },
+        {
+          "text": "Checked: deleting a build removes only its junctions, never the shared packages",
+          "state": "done"
+        },
+        {
+          "text": "This machine is dev mode: stable serves the main checkout as it is on disk (--serve-from-checkout); vanilla installs keep copying and pinning",
+          "state": "done"
+        },
+        {
+          "text": "Time the first vanilla pin that links instead of installing",
+          "state": "in_progress"
+        }
+      ],
+      "robot": "Robot 14"
+    },
+    {
+      "id": "d383a1b874a4",
+      "text": "[defect] A graph refresh of the story map alone drops every increment the thin slice beside it holds: the Story UI then shows only Unassigned until the thin slice is read again",
+      "steps": [
+        {
+          "text": "Failing spec: refresh story-map.md alone, the increments stay",
+          "state": "pending"
+        },
+        {
+          "text": "Fix: a map refresh reads the thin slice beside it, or keeps its increment nodes",
+          "state": "pending"
+        },
+        {
+          "text": "Specs, push, restart",
+          "state": "pending"
+        }
+      ],
+      "robot": "Rivet"
+    },
+    {
+      "id": "62f77399b489",
+      "text": "Saving architecture on the base node: every edit saves to the graph's JSON at once. The change is then written to each format (markdown first) on a separate thread that never blocks the edit, using the existing markdown saving. When a format write fails for any reason, a message goes to the AI chat naming the operation, the format and the change to be made. The AI then updates the file under the template guidance, diagnoses the defect, fixes it and commits; it pushes when allowed, otherwise opens a PR. This runs behind the scenes. The story editor shows a red, yellow or green band at the top for the state of the format writes, and the thread also reports in the AI chat when needed.",
+      "steps": [
+        {
+          "text": "Design: JSON save as the edit's answer, a format-write queue on its own thread per base node, and the failure message to chat",
+          "state": "pending"
+        },
+        {
+          "text": "Move the existing markdown saves onto the format-write thread; the edit answers once JSON is saved",
+          "state": "pending"
+        },
+        {
+          "text": "Failure path: message to the AI chat with the operation, format and change; AI fixes, commits, then pushes or opens a PR",
+          "state": "pending"
+        },
+        {
+          "text": "Story editor band: red, yellow or green for the format writes",
+          "state": "pending"
+        },
+        {
+          "text": "Specs and a manual check in the Story UI",
+          "state": "pending"
+        }
+      ],
+      "robot": "Rivet"
+    },
+    {
+      "id": "99e2a9148168",
+      "text": "[decision required] Smarter robot creation in the prompt queue's instructions: group cards into robots by theme and shared code module, keep work that must run in order on one robot, and limit how many robots run at once so they don't contend for CPU, memory, files, the browser pane or the cdd server; base the rules on published best practice for running parallel agents",
+      "steps": [
+        {
+          "text": "Research best practice for parallel coding agents (file ownership per agent, ordered work on one agent, few agents at once)",
+          "state": "done"
+        },
+        {
+          "text": "Rewrite the robot rules in prompt-queue.ts: one code area per robot, ordered work on one robot, at most 4 at once, one user of each single resource, theme on every robot",
+          "state": "done"
+        },
+        {
+          "text": "Every open card on a robot: the note names each card on no robot as NO ROBOT; mod tests, 9899cbe54",
+          "state": "done"
+        },
+        {
+          "text": "/queue sends the robot rules by default: sub-agent mode on by default and on when the queue is switched on; robots run only unit specs, the lead runs every tier at the end (52aee0aa0, 237/237)",
+          "state": "done"
+        },
+        {
+          "text": "Reload the plugin once no robot is running (a reload ends the robots), so the chat reads the new rules",
+          "state": "pending"
+        }
+      ],
+      "robot": "Gears"
+    },
+    {
+      "id": "59c729cfa5b6",
+      "text": "[decision required] Graph: an example cell that links another table's example (example-cells-link-the-examples-they-name) becomes an edge the explorer follows; an epic's shared examples file (pml-web choose_lines.examples.md) is read into the graph so its examples have paths; and Examples rows ending in an id comment still read as example nodes (from Quill's report on 61ad1a496db4)",
+      "steps": [
+        {
+          "text": "Id comments: fixed by migrating, not by reading marks again: scripts/drop_identity_marks.py (6b3ccd94c). pml-web's chat runs the script on its own tests folder",
+          "state": "done"
+        },
+        {
+          "text": "[decision required] An epic's shared examples file (story_tests/{epic}/examples/{epic}.examples.md) is not read. Decide: (a) let an epic hold examples and read that file, a schema and reader change; or (b) move the shared tables into the stories that own them",
+          "state": "pending"
+        },
+        {
+          "text": "Cell links to another table's example become refersTo edges (example -> example), saved as example_links on each markdown example (6b3ccd94c). The explorer following refersTo is Sparky's canvas work",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs of the changes pass; committed --only and pushed; cdd.restart run (graph reading changed)",
+          "state": "done"
+        }
+      ],
+      "robot": "Quill"
+    },
+    {
+      "id": "134cb016f524",
+      "text": "[defect] story.edit_description writes only the story map: the description under the story's heading in its scenarios file keeps the old text, and no tool writes it (from Bolt on 284c0590fdb1)",
+      "steps": [
+        {
+          "text": "Failing spec: story.edit_description changes the description under the story heading in its scenarios file too",
+          "state": "pending"
+        },
+        {
+          "text": "Fix: the edit writes the story's description lines in each scenarios file that holds the story",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs, commit --only, push, cdd.restart",
+          "state": "pending"
+        },
+        {
+          "text": "Fix List Every File In Session Folders' scenarios file description with the tool",
+          "state": "pending"
+        }
+      ],
+      "robot": "Rivet"
+    },
+    {
+      "id": "812815165717",
+      "text": "[defect] Story UI scenarios are slow: the first open of a story's scenarios took about 10 s and saving an example cell about 15 s (from Bolt's walk on 3fd6ba259e91)",
+      "robot": "Rivet"
+    },
+    {
+      "id": "fc39ceadffbe",
+      "text": "[decision required] Story UI examples: controls to add an example line, add a field, and reorder example lines (from Bolt's walk on 3fd6ba259e91)",
+      "steps": [
+        {
+          "text": "Survey: example.edit_field, example.rename, example.remove exist; example.move_before exists but Scenario.holding refuses every example move",
+          "state": "done"
+        },
+        {
+          "text": "[decision required] Missing tools on the Stories model (Rivet's files): scenario.new_example, scenario.new_example_field, and example moves within one table. Who writes them: Pixel or Rivet?",
+          "state": "pending"
+        },
+        {
+          "text": "Page controls once the tools exist: + line under the table, + field in the header, drag to reorder lines; client specs first",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs, commit --only, push, cdd.restart, app.open; check by hand on a throwaway project",
+          "state": "pending"
+        }
+      ],
+      "robot": "Pixel"
+    },
+    {
+      "id": "5c0b80f87b18",
+      "text": "[defect] Prompt queue band: a card's steps sit indented to the right of its number, so they take the whole band and can't be read; place them directly under the card's number, full width",
+      "steps": [
+        {
+          "text": "Find the band code that draws a card's number and its steps",
+          "state": "in_progress"
+        },
+        {
+          "text": "Failing mod test: steps sit under the number, full width",
+          "state": "pending"
+        },
+        {
+          "text": "Fix the layout, run the chat-ui mod tests",
+          "state": "pending"
+        },
+        {
+          "text": "commit --only, push; reload only when no robot runs",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Side task: Delete this chat's queue (archive copy kept) (6 steps)",
+          "state": "pending"
+        }
+      ],
+      "is_done": false
+    }
+  ],
+  "handoffs": [
+    "handoff-20261208T190404.md"
+  ],
+  "is_on": true,
+  "themes": {
+    "Rivet": "Story map saving and the graph: edits, freshness, refresh, saving architecture",
+    "Pixel": "Story UI views: lanes, scrolling, cards, messages, comments",
+    "Bolt": "Story UI e2e tests and graph-fixes leftovers",
+    "Robot 14": "Runtime pins: fast repin from a shared package store",
+    "Gears": "Prompt queue mod: robot rules and the queue band",
+    "Quill": "Stories guidance and templates: scenarios and examples"
+  }
+}
