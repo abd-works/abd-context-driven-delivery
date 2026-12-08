@@ -33,6 +33,7 @@ from harness.graph.saved_graph import GraphChanges, GraphDocument, SavedGraph
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
 
 if TYPE_CHECKING:
+    from harness.graph.edge import Edge
     from harness.graph.graph import Graph, Node
     from harness.guidance.guidance import PracticeGuidance
 
@@ -605,7 +606,7 @@ class GraphBuild:
         lost: list[Node] = []
         for practice in opened:
             edges = practice.reading.in_graph.edge_index.drop(lambda edge: id(edge.parent) in dropped or id(edge.child) in dropped)
-            if any(edge.kind != LINKS for edge in edges):
+            if any(edge.kind != LINKS and not self._made_by_a_later_reader(practice, edge, dropped) for edge in edges):
                 changed.add(practice)
             lost.extend(end for edge in edges for end in (edge.parent, edge.child) if id(end) not in dropped and end.practice is not None)
         for end in lost:
@@ -613,6 +614,13 @@ class GraphBuild:
             if holder is not None:
                 holder.reading.in_graph.loading.lost_edge(end)
         return changed
+
+    def _made_by_a_later_reader(self, practice: PracticeGuidance, edge: Edge, dropped: set[int]) -> bool:
+        """Whether edge, one of practice's that a refresh dropped, was made by the practice of its dropped end, which
+        reads after practice: a practice links its nodes to those of the practices it reads after, which are read by
+        then, as Stories links an epic to the modules its steps reach, so that practice, read again, makes it again."""
+        ends = [end for end in (edge.parent, edge.child) if id(end) in dropped and end.practice is not None and end.practice is not practice]
+        return bool(ends) and all(type(practice) in end.practice.reading.reads_after for end in ends)
 
     def _read_again(self, files: list[Path], changed: set[PracticeGuidance]) -> list[PracticeGuidance]:
         """The open practices a refresh of files reads again, in reading order: each whose reading made what the refresh

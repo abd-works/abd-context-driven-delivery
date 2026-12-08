@@ -219,6 +219,18 @@ with describe("a refresh of the files an action wrote, on a graph that holds the
             self.graph.reads.refresh([str(self.folder / ".context" / "story-map.md")], apart=False)
             expect(self.read).to(equal(["stories", "ux"]))
 
+    # Issue #165: Stories links each epic to the modules its steps reach, an edge Clean Engineering's module holds, so a
+    # refresh of the map dropped it and read all of Clean Engineering's code again, though Stories makes the edge again.
+    with context("that names a story map whose epic a Clean Engineering module is used by"):
+        with it("reads again the practices that read the map and those that read after them, never Clean Engineering's code"):
+            stories = self.graph.practices.held["stories"].reading.in_graph
+            clean = self.graph.practices.held["clean_engineering"].reading.in_graph
+            epic = stories.add_file("Epic", ".context/story-map.md", "Shop")
+            module = clean.add_file("Module", "src", "src")
+            self.graph.edges.relate("usedBy", module, epic)
+            self.graph.reads.refresh([str(self.folder / ".context" / "story-map.md")], apart=False)
+            expect(self.read).to(equal(["stories", "ux"]))
+
     with context("that names a code file"):
         with it("reads again Clean Engineering and every practice that reads after it"):
             self.graph.reads.refresh([str(self.folder / "src" / "cart.py")], apart=False)
