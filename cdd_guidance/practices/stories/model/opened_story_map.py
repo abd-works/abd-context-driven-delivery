@@ -165,18 +165,12 @@ class OpenedStoryMap:
         return Format(self._stories.formats.reading(self._path))
 
     @property
-    def drawings_beside(self) -> list[Path]:
-        """The draw.io drawing beside the file, when one is on disk: the format that keeps where a person placed each
-        cell, by the cell's id, the path of the part it draws."""
-        drawing = self._path.with_suffix(".drawio")
-        return [drawing] if drawing != self._path and drawing.is_file() else []
-
-    @property
     def files_shown(self) -> list[Path]:
-        """The files the nodes this map shows are read from at its own level: the file, the drawing beside it, and the
-        thin slice beside a story map, whose increments it shows. A story's scenarios are read from files of their own,
-        checked only when a view shows them."""
-        return [self._path, *self.drawings_beside, *map_files_beside(self._path)]
+        """The files the nodes this map shows are read from at its own level: the file and the thin slice beside a story
+        map, whose increments it shows. Each format is a graph of its own, so a draw.io file beside a markdown map is
+        another graph's, never checked for this one; a story's scenarios are read from files of their own, checked only
+        when a view shows them."""
+        return [self._path, *map_files_beside(self._path)]
 
     @property
     def keeps_increments(self) -> bool:
@@ -377,8 +371,7 @@ class OpenedStoryMap:
 
     def _nodes_written_on_own_lines(self, part: StoryNode) -> list[Node]:
         """The knowledge graph's nodes at part's path, when every one is written only in its own file, a markdown file,
-        and the drawings of that file beside it, which an edit on its own lines draws again (``_draw_beside``); none
-        otherwise."""
+        or the draw.io file beside it, which is another graph's and which the edit leaves as it is; none otherwise."""
         if self.refusal or not part.read_path or self.own_format != Format("markdown"):
             return []
         nodes = self._graph_nodes(part)
@@ -422,9 +415,7 @@ class OpenedStoryMap:
         return all(wrote)
 
     def _taken_in_graph(self, edit: LinesEdit, paths: list[Path], written: FilesWritten) -> bool:
-        """Draw the drawings chosen beside the file again, noting each in written, and have the knowledge graph take the
-        edit's change on its nodes; whether it could."""
-        self._draw_beside(written)
+        """Have the knowledge graph take the edit's change on its nodes; whether it could."""
         in_graph = MovedInGraph(self._stories.reading.in_graph, self._file_in_graph)
         return self._session.session_graph.changed_in_place([*paths, *written.paths], lambda: edit.change(in_graph))
 
@@ -438,11 +429,6 @@ class OpenedStoryMap:
         path = Path(self._stories.reading.in_graph.source_root) / node.source.file
         kind = OutlineNodeLines if is_story_map_file(path) else ScenarioNodeLines
         return kind(node, self._session.graph.file_texts)
-
-    def _draw_beside(self, written: FilesWritten) -> None:
-        """Draw the map edited in each format chosen beside the file but its own; nothing when none is chosen."""
-        if any(Format(chosen) != self.own_format for chosen in self.fidelity.session_output.chosen_formats):
-            self._drawn(self._as_read(self._story_map), NodeChanges(self._parts_shown, self._story_map), written)
 
     def _read_saved(self, written: FilesWritten, changes: NodeChanges, holding: list[OpenedStoryMap]) -> None:
         """Have the session's knowledge graph hold the files a save wrote, each of holding refused unless it reads them
@@ -751,7 +737,7 @@ class OpenedStoryMap:
             return self._story_map
 
     def _write_slice(self, taken: StoryMap) -> None:
-        """Write the thin slice of taken, merged into it as it is now, draw the drawings beside the file again, and have
+        """Write the thin slice of taken, merged into it as it is now, and have
         the knowledge graph read them; put back what was written when the map read then does not hold the map edited."""
         changes = NodeChanges(self._parts_shown, self._story_map)
         changes.made_on_increments(self._story_map)
@@ -759,7 +745,6 @@ class OpenedStoryMap:
         written = FilesWritten()
         try:
             written.save(path, Format("markdown"), Rendered(Format("markdown"), self._slice_merged(path, taken.slicing.text(taken.increments))), as_read=True)
-            self._drawn(taken, changes, written)
             self._session.session_graph.read_again(written.paths)
             self._refuse_unless_read_back()
         except StoryMapEditRefused:
@@ -983,14 +968,14 @@ class OpenedStoryMap:
         return self._stories.story_files(self._session.checkout.root)
 
     def _written(self, edited: StoryMap, changes: NodeChanges, written: FilesWritten) -> None:
-        """Write edited, the map this file holds once edited, to the file and the formats chosen beside it, and the
+        """Write edited, the map this file holds once edited, to the file alone, never to another format's file, which is
+        another graph's, and the
         increments of a story map to its thin slice, each through the Render action's write path (*RenderedFile*),
         which keeps what only the file held. The map's own file is written as the map its format reads the file as
         says it once edited (*StoryMapAsRead*), so each part the edit left alone keeps the lines it was read with; when
         the edit renamed or removed a node, the file is written as that map alone, since a line only the file held is
         then the node's old line, which nothing marks as the node's any more, and the lines the edit changed merged into the file when it does
-        not read back exactly as its format writes it (*MergedLineEdits*). A drawing beside it that names a part otherwise than
-        the map shown, edited in the drawing alone, is never drawn over."""
+        not read back exactly as its format writes it (*MergedLineEdits*)."""
         # The map as read imports the story map's module, which imports this one.
         from cdd_guidance.practices.stories.model.story_map_as_read import StoryMapAsRead
 
@@ -1003,7 +988,6 @@ class OpenedStoryMap:
             sliced = taken.slicing.text(taken.increments)
             if sliced != taken.slicing.text_as_read and (taken.increments or taken.slicing.path.is_file()):
                 written.save(taken.slicing.path, Format("markdown"), Rendered(Format("markdown"), self._slice_merged(taken.slicing.path, sliced)), as_read=True)
-        self._drawn(taken, changes, written)
 
     def _as_read(self, edited: StoryMap) -> StoryMap:
         """edited, as the map its format reads the file as says it once edited (*StoryMapAsRead*)."""
@@ -1011,20 +995,6 @@ class OpenedStoryMap:
         from cdd_guidance.practices.stories.model.story_map_as_read import StoryMapAsRead
 
         return StoryMapAsRead(self._stories.reading.maps_as_read.of(self._path, self._session.checkout.root)).take(edited)
-
-    def _drawn(self, taken: StoryMap, changes: NodeChanges, written: FilesWritten) -> None:
-        """Draw taken, the map edited as read, in each format chosen beside the file but its own, such as its drawio
-        drawing; a drawing that names a part otherwise than the map shown, edited in the drawing alone, is never drawn
-        over."""
-        for chosen in self.fidelity.session_output.chosen_formats:
-            format = Format(chosen)
-            path = self._path.with_suffix(format.extension)
-            if format == self.own_format:
-                continue
-            self._refuse_drawn_otherwise(path, format)
-            rendered = self._rendered(format, taken, path)
-            if isinstance(rendered.content, str) and rendered.content:
-                written.save(path, format, rendered)
 
     def _own_text(self, before: str, own: str, changes: NodeChanges) -> str:
         """The file's text once the edit is written: own, the map as its format writes it once edited, when the file
@@ -1043,19 +1013,6 @@ class OpenedStoryMap:
         self._refuse_lost_headings(text, written)
         return written
 
-    def _refuse_drawn_otherwise(self, path: Path, format: Format) -> None:
-        """Refuse the save when the drawing at path names an epic or story otherwise than the map shown from this file, at
-        the same place in map order, as its path is its place: a person renamed it in the drawing alone, and drawing the map over it would lose that edit. The person renders
-        the drawing back to markdown first, which takes the drawing's edits."""
-        if format.group != "diagram" or not path.is_file():
-            return
-        drawn = self._stories.formats.parse(format, path.read_text(encoding="utf-8"))
-        named = _headed_names(drawn)
-        if len(named) != len(self._names_shown):
-            return
-        otherwise = [f"{shown} as {name}" for (_, name), (_, shown) in zip(named, self._names_shown) if name != shown]
-        if otherwise:
-            raise StoryMapEditRefused(self._story_map, "save", f"{path.name} names {', '.join(otherwise)}: render the drawing back to markdown first, which takes its edits, then repeat the edit")
 
     def _refuse_lost_headings(self, text: str, written: str) -> None:
         """Refuse the edit when written, the file as the save would write it, holds fewer epic and story headings than

@@ -517,21 +517,19 @@ with description("a story map edited through its tools") as self:
 
 
 
-    # (S) Person --> Refactor Story UI App To Web Domain Access: an edit is saved and rendered to the chosen formats.
-    with context("whose story-map fidelity has markdown and drawio chosen"):
+    # Each format is a graph of its own: an edit on the markdown map writes the markdown alone.
+    with context("with a draw.io file beside it, which is another format's graph"):
         with before.all:
             self.project = StoryMapProject.fresh()
-            self.project.choose("drawio", True)
+            self.drawn = '<mxfile><diagram name="Story Map"></diagram></mxfile>'
+            self.project.drawio.write_text(self.drawn, encoding="utf-8")
             self.renamed = self.project.call("story.rename", **self.project.named("Open Kanban Side Panel From Chat Bar"), name="Open Board Side Panel From Chat Bar")
 
         with it("should name the story in story-map.md"):
             expect(self.project.map.read_text(encoding="utf-8")).to(contain("Open Board Side Panel From Chat Bar"))
 
-        with it("should name the story in story-map.drawio"):
-            expect(self.project.drawio.read_text(encoding="utf-8")).to(contain("Open Board Side Panel From Chat Bar"))
-
-        with it("should write no JSON story map"):
-            expect(sorted(path.name for path in (self.project.root / ".context").iterdir())).to(equal(["story-map.drawio", "story-map.md"]))
+        with it("should leave story-map.drawio as it was"):
+            expect(self.project.drawio.read_text(encoding="utf-8")).to(equal(self.drawn))
 
         with it("should answer the story map as its file now holds it"):
             expect(self.project.story_names(self.renamed)).to(contain("Open Board Side Panel From Chat Bar"))
@@ -551,25 +549,6 @@ with description("a story map edited through its tools") as self:
 
         with it("should write the description under the story's heading in story-map.md"):
             expect(self.project.text(MAP_FILE)).to(contain("Open Kanban Side Panel From Chat Bar\n\nThe board opens beside the chat.\n"))
-
-    # A format turned off in the Story UI is left out of the next save.
-    with context("whose drawio is turned off"):
-        with before.all:
-            self.project = StoryMapProject.fresh()
-            self.project.choose("drawio", True)
-            self.project.call("story.rename", **self.project.named("Trace Story Through Artifacts"), name="Trace Story Across Artifacts")
-            self.drawn = self.project.drawio.read_text(encoding="utf-8")
-            self.chosen = self.project.choose("drawio", False)
-            self.project.call("epic.new_story", **self.project.named("Integrate Practice Content Editor Apps In Chat Bar"), name="Open Graph Side Panel From Board")
-
-        with it("should keep only markdown chosen for the story map"):
-            expect(self.chosen["chosen_formats"]).to(equal(["markdown"]))
-
-        with it("should add the new story to story-map.md"):
-            expect(self.project.map.read_text(encoding="utf-8")).to(contain("Open Graph Side Panel From Board"))
-
-        with it("should leave story-map.drawio as it was"):
-            expect(self.project.drawio.read_text(encoding="utf-8")).to(equal(self.drawn))
 
     # The Story UI shows an edit the agent made through the tools: the next read takes the file as it is.
     with context("renamed by the agent through the story map's tools"):
@@ -1911,22 +1890,6 @@ with description("a story map edited through its tools") as self:
 
         with it("should rename the story inside its link"):
             expect(self.project.text(MAP_FILE)).to(contain("--> [Follow Story Through Artifacts](../docs/trace.md)\n"))
-
-    # Scout-2 (da5f776ccd61): a rename made in the drawing alone is never drawn over by a save from the markdown.
-    with context("whose drawing renamed a story by hand, saved from its markdown"):
-        with before.all:
-            self.project = StoryMapProject.fresh()
-            self.project.choose("drawio", True)
-            self.project.call("story.rename", **self.project.named("Trace Story Through Artifacts"), name="Trace Story Across Artifacts")
-            self.project.drawio.write_text(self.project.drawio.read_text(encoding="utf-8").replace("Open Kanban Side Panel From Chat Bar", "Open Board Side Panel From Chat Bar"), encoding="utf-8")
-            self.drawn = self.project.drawio.read_text(encoding="utf-8")
-            self.renaming = _failure(lambda: self.project.call("story.rename", **self.project.named("Trace Story Across Artifacts"), name="Trace Story Through Artifacts"))
-
-        with it("should refuse the save, naming the story the drawing names otherwise and saying to render the drawing back first"):
-            expect(lambda: _again(self.renaming)).to(raise_error(StoryMapEditRefused, contain("story-map.drawio names Open Kanban Side Panel From Chat Bar as Open Board Side Panel From Chat Bar: render the drawing back to markdown")))
-
-        with it("should leave the drawing as the person left it"):
-            expect(self.project.drawio.read_text(encoding="utf-8")).to(equal(self.drawn))
 
     # Scout-8 (ab8e96e3bb77): renaming a story on a map with a scenarios file beside it changes only its heading,
     # every time.

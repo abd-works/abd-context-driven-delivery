@@ -74,7 +74,9 @@ class StoriesReadAgain:
         story file holds has. Every other story keeps the parts the graph holds, which the map's stories take again. None
         when a map is gone or written in a format no Stories format reads, the graph holds no story or epic read from
         any of them, or a story file read with them gives an epic or story of its own. A map's drawing, which an edit
-        draws again beside the markdown it was drawn from, holds no node of its own and is read with that markdown."""
+        draws again beside the markdown it was drawn from, holds no node of its own and is read with that markdown, even
+        when the drawing alone changed."""
+        maps = sorted({*maps, *(self._markdown_beside_drawio(path) for path in maps)} - {None})
         if any(not long_path(path).is_file() or self._reading.practice.formats.reading(path) is None for path in maps):
             return None
         if not any(self._held_from(path) for path in maps):
@@ -91,6 +93,14 @@ class StoriesReadAgain:
             return None
         slices = {path.parent / name for path in maps for name in THIN_SLICING_FILES if (path.parent / name).is_file()}
         return sorted({*(Path(path).resolve() for path in maps), *slices, *(self._root / file for file in read)})
+
+    def _markdown_beside_drawio(self, path: Path) -> Path | None:
+        """The story map in markdown beside the draw.io file at path, under the same name; none for a file
+        that is no draw.io file, or one with no markdown beside it."""
+        if path.suffix != ".drawio":
+            return None
+        markdown = path.with_suffix(".md")
+        return markdown if long_path(markdown).is_file() else None
 
     def _held_from(self, path: Path) -> list["Node"]:
         """The epics, sub-epics and stories the graph read from the story map at path."""

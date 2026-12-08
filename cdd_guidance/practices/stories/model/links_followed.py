@@ -20,8 +20,6 @@ if TYPE_CHECKING:
 
 # A link's target, as every format writes a link to a node: ``](#`` and the node's path, then ``)``.
 _LINK_TARGET = re.compile(r"\]\(#(?P<path>[^)\s#]+)\)")
-# A cell of a drawing beside the story map, named by the path of the part it draws: ``id="`` and the path, then ``"``.
-_CELL_ID = re.compile(r'(?P<before>\bid=")(?P<path>[^"]+)(?P<after>")')
 # The edge from a step to the example it observes, which the step's file writes as a link to the example's path.
 _OBSERVES = "observes"
 
@@ -100,38 +98,13 @@ class LinksFollowed:
             return save()
         moved = self.moves()
         files = self._files_linking(moved)
-        # opened_story_map imports this module, so its refusal is imported where a refused save is caught.
-        from cdd_guidance.practices.stories.model.opened_story_map import StoryMapEditRefused
-
-        held = self._cells_followed(moved)
-        try:
-            saved = save()
-        except StoryMapEditRefused:
-            for drawing, text in held.items():
-                drawing.write_text(text, encoding="utf-8")
-            raise
+        saved = save()
         rewritten = [path for path in files if self._rewritten(path, moved)]
         if moved:
             self._session.idea_file.follow_story_links(lambda path: _followed(path, moved))
         if rewritten:
             self._session.session_graph.read_again(rewritten)
         return saved
-
-    def _cells_followed(self, moved: Dict[str, str]) -> Dict[Path, str]:
-        """Rename each cell of each drawing beside the map that draws a part the edit moved, or a part under one, to its
-        new path, before the save draws the map again over the drawing: a cell's id is the path of the part it draws, so
-        the card a person placed keeps its place under the part's new name. Answers what each drawing it changed held
-        before, for a refused save to put back."""
-        held: Dict[Path, str] = {}
-        if not moved:
-            return held
-        for drawing in self._story_map.opened.drawings_beside:
-            text = drawing.read_text(encoding="utf-8")
-            followed = _CELL_ID.sub(lambda cell: f"{cell.group('before')}{_followed(cell.group('path'), moved)}{cell.group('after')}", text)
-            if followed != text:
-                held[drawing] = text
-                drawing.write_text(followed, encoding="utf-8")
-        return held
 
     def _files_linking(self, moved: Dict[str, str]) -> List[Path]:
         """Each file another practice read a node from that links a node at a path in moved, or under one: a practice
