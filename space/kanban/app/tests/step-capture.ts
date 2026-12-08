@@ -36,9 +36,10 @@ const stepsTaken = new Map<string, number>()
 
 /**
  * Run one Given, When or Then of the current test: `text` is the step as the scenario writes it. After the body, pass
- * or fail, the settled page is photographed and the step's row is written; a failing body still fails the test.
+ * or fail, the settled page is photographed and the step's row is written; a failing body still fails the test. What the
+ * body answers, such as the question a Delete asked, is not kept.
  */
-export async function step(page: Page, text: string, body: () => Promise<void> | void): Promise<void> {
+export async function step(page: Page, text: string, body: () => Promise<unknown> | void): Promise<void> {
   const info = test.info()
   const place = placeOf(info.file, new Error().stack ?? '')
   const number = (stepsTaken.get(info.testId) ?? 0) + 1

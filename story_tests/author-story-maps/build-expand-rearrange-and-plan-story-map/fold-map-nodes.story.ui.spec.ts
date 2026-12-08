@@ -10,7 +10,7 @@ import { cpSync, readdirSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { expect, fixtureRoot, resetSessions, seedActive, step, test, writeInto } from '../../../space/kanban/app/tests/story-ui'
+import { expect, fixtureRoot, resetSessions, seedActive, step, storyCard, test, writeInto } from '../../../space/kanban/app/tests/story-ui'
 import type { Page } from '../../../space/kanban/app/tests/story-ui'
 
 const MAP_FILE = '.context/story-map.md'
@@ -40,7 +40,6 @@ const STORY_MAP = `# (E) Shop For Books
 ### (S) Shopper --> Print Receipt
 `
 
-const storyCard = (page: Page, name: string) => page.locator('.story-card').filter({ has: page.locator('.story-name-input', { hasText: new RegExp(`^${name}$`) }) })
 const foldButton = (page: Page, label: string) => page.getByRole('button', { name: label, exact: true })
 
 async function openStoryUi(page: Page): Promise<void> {

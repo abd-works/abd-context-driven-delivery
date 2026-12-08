@@ -9,11 +9,11 @@
  * the graph, or that loads a map the graph is still reading, is refused, and only a run of the whole stack shows it.
  * Nothing here intercepts a request.
  */
-import { cpSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { cpSync, readdirSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { expect, fixtureRoot, resetSessions, seedActive, step, test, writeInto } from '../../../space/kanban/app/tests/story-ui'
+import { expect, fixtureRoot, fixtureText, resetSessions, seedActive, step, storyCard, test, writeInto } from '../../../space/kanban/app/tests/story-ui'
 import type { Locator, Page } from '../../../space/kanban/app/tests/story-ui'
 
 const MAP_FILE = '.context/story-map.md'
@@ -84,20 +84,18 @@ const THIN_SLICE = `# Thin slicing
 - *Enter Card Details*
 `
 
-const fileText = (file: string) => readFileSync(join(fixtureRoot, file), 'utf-8')
 // The epics, sub-epics or stories the story map file holds, in the order it writes them, each by its name.
-const headed = (marker: string) => [...fileText(MAP_FILE).matchAll(new RegExp(`^#+ \\(${marker}\\)(?: \\w+ -->)? (.+?)(?: <!--.*)?$`, 'gm'))].map(found => found[1].trim())
+const headed = (marker: string) => [...fixtureText(MAP_FILE).matchAll(new RegExp(`^#+ \\(${marker}\\)(?: \\w+ -->)? (.+?)(?: <!--.*)?$`, 'gm'))].map(found => found[1].trim())
 const storiesInFile = () => headed('S')
 const epicsInFile = () => headed('E')
 // The stories an increment of the thin slice delivers, by name.
 const deliveredBy = (increment: string) => {
-  const section = fileText(THIN_SLICE_FILE).split(/^### /m).find(part => part.startsWith(`Increment ${increment}`)) ?? ''
+  const section = fixtureText(THIN_SLICE_FILE).split(/^### /m).find(part => part.startsWith(`Increment ${increment}`)) ?? ''
   return [...section.matchAll(/^- \*(.+?)\*/gm)].map(found => found[1])
 }
 
 // A story's name is written in its card; an epic's, a sub-epic's and an increment's are in a name field, whose value
 // the page sets, so they are found by what each field holds.
-const storyCard = (page: Page, name: string) => page.locator('.story-card').filter({ has: page.locator('.story-name-input', { hasText: new RegExp(`^${name}$`) }) }).first()
 async function named(page: Page, selector: string, name: string): Promise<Locator> {
   const values = await page.locator(selector).evaluateAll(found => found.map(each => (each.querySelector('input, textarea') as HTMLInputElement | HTMLTextAreaElement | null)?.value ?? ''))
   expect(values).toContain(name)
@@ -200,7 +198,7 @@ test.describe('Rearrange Map Nodes By Dragging', () => {
     await step(page, 'Given the Story Designer has the bookshop story map open in the Story UI', () => openStoryUi(page))
     // The other edit is written while the Story Designer holds the card over its place, so no read of the page's shows it.
     await step(page, 'When another edit adds Gift Wrap Order to the story map file while the Story Designer drags Filter Books before Search Books', () => drag(page, storyCard(page, 'Filter Books'), storyCard(page, 'Search Books'), () => {
-      writeInto(join(fixtureRoot, MAP_FILE), `${fileText(MAP_FILE)}\n### (S) Shopper --> Gift Wrap Order\n`)
+      writeInto(join(fixtureRoot, MAP_FILE), `${fixtureText(MAP_FILE)}\n### (S) Shopper --> Gift Wrap Order\n`)
     }))
     await step(page, 'Then the story map file holds Filter Books before Search Books', async () => {
       await expect.poll(() => storiesInFile().slice(0, 3), { timeout: SAVED_MILLISECONDS }).toEqual(['Filter Books', 'Search Books', 'View Book'])
@@ -243,7 +241,7 @@ const LONGEST_WINDOWS_PATH = 259
 // The sub-epics of the real map, top down, each with its stories in the order the file writes them.
 function subEpicsInFile(): { name: string; stories: string[] }[] {
   const found: { name: string; stories: string[] }[] = []
-  for (const line of fileText(MAP_FILE).split(/\r?\n/)) {
+  for (const line of fixtureText(MAP_FILE).split(/\r?\n/)) {
     const subEpic = /^## \(E\) (.+?)(?: <!--.*)?$/.exec(line)
     const story = /^### \(S\) (?:.*? --> )?(.+?)(?: <!--.*)?$/.exec(line)
     if (subEpic) found.push({ name: subEpic[1].trim(), stories: [] })

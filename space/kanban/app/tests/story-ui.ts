@@ -5,6 +5,7 @@
  */
 
 
+import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { expect, test, type Locator, type Page } from '@playwright/test'
@@ -90,3 +91,63 @@ export const openFilesOf = (page: Page, ticket: string) => card(page, ticket).ge
 
 // A ticket's violations report, opened from its card.
 export const openReportOf = (page: Page, ticket: string) => card(page, ticket).locator('.card-violations').click()
+
+// The Story UI's story map file in the fixture project, and the longest its first show may take: the first show reads the
+// whole working copy into the session's graph.
+export const STORY_MAP_FILE = '.context/story-map.md'
+export const THIN_SLICE_FILE = '.context/thin-slice.md'
+export const STORY_UI_OPENED_MILLISECONDS = 60_000
+
+// A file of the fixture project as it is on disk now.
+export const fixtureText = (file: string): string => readFileSync(join(fixtureRoot, file), 'utf-8')
+
+// A file's lines without its blank lines.
+export const contentLines = (text: string): string[] => text.split(/\r?\n/).filter(line => line.trim())
+
+// The Story UI opened on the fixture project's story map, once the story card named shown is drawn.
+export async function openStoryUi(page: Page, shown: string, timeout = STORY_UI_OPENED_MILLISECONDS): Promise<void> {
+  await page.goto(`/story-map?project=${encodeURIComponent(fixtureRoot)}&file=${encodeURIComponent(STORY_MAP_FILE)}`)
+  await expect(storyCard(page, shown)).toBeVisible({ timeout })
+}
+
+// A story's card, found by the name it shows.
+export const storyCard = (page: Page, name: string): Locator => page.locator('.story-card').filter({ has: page.locator('.story-name-input', { hasText: new RegExp(`^${name}$`) }) }).first()
+
+// An epic's or a sub-epic's lane, found by the name its field holds, whose value the page sets.
+export async function laneNamed(page: Page, kind: 'epic' | 'sub-epic', name: string): Promise<Locator> {
+  const selector = `.${kind}-lane`
+  const values = await page.locator(selector).evaluateAll(found => found.map(each => (each.querySelector('textarea.node-label') as HTMLTextAreaElement | null)?.value ?? ''))
+  expect(values).toContain(name)
+  return page.locator(selector).nth(values.indexOf(name))
+}
+
+// An add asks for the new node's name: press the add button titled title on node, type name, and press Enter.
+export async function addNamed(page: Page, node: Locator, title: string, name: string): Promise<void> {
+  await node.getByTitle(title, { exact: true }).first().click()
+  const asked = page.getByRole('dialog', { name: `${title} dialog` })
+  await asked.getByRole('textbox').fill(name)
+  await asked.getByRole('textbox').press('Enter')
+}
+
+// Delete asks whether the person is sure: press the node's Delete titled title, and answer its question with answer.
+export async function pressDelete(page: Page, node: Locator, title: string, answer: 'Delete' | 'Cancel' = 'Delete'): Promise<string> {
+  await node.getByTitle(title, { exact: true }).first().click()
+  const asked = page.getByRole('dialog', { name: `${title} dialog` })
+  await expect(asked).toBeVisible({ timeout: 10_000 })
+  const question = (await asked.textContent()) ?? ''
+  await asked.getByRole('button', { name: answer }).click()
+  return question
+}
+
+// A name typed over a node's name field: double-clicked as a person does, where the name lets the pointer through to its
+// card or lane until focused, its whole text replaced by typed, then Enter.
+export async function typeOverName(page: Page, field: Locator, typed: string): Promise<void> {
+  await field.dblclick({ force: true })
+  await page.keyboard.press('ControlOrMeta+a')
+  if (typed) await page.keyboard.type(typed)
+  else await page.keyboard.press('Delete')
+  await page.keyboard.press('Enter')
+}
+
+// The failed saves the Story UI shows.
+export const failureShown = (page: Page): Locator => page.locator('.edit-failure')
