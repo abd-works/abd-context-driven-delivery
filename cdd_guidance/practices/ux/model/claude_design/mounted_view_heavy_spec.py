@@ -117,7 +117,7 @@ vm.runInContext(fs.readFileSync(BUNDLE, 'utf8'), window);
 const moves = [];
 // The explorer's go, which refuses a story it holds no path for, as goToStory does.
 const go = (story) => { if (!story.includes('/')) throw new Error(`the story explorer holds no story at the path "${story}"`); moves.push(story); };
-const mounted = window.Paradise.CanvasMount({ view: 'OrderScreen', bound: { order: { plan: 'Ace' } }, position: {}, go });
+const mounted = window.Paradise.CanvasMount({ view: 'OrderScreen', bound: { order: { plan: 'Ace' } }, position: {}, example: { plan: 'Data Freedom' }, go });
 (async () => {
   const order = await (await vm.runInContext('__canvasFetch', window)('/api/order')).json();
   const refused = await vm.runInContext('__canvasFetch', window)('/api/order/cancel', { method: 'POST', body: '{}' });
@@ -127,7 +127,7 @@ const mounted = window.Paradise.CanvasMount({ view: 'OrderScreen', bound: { orde
   vm.runInContext('__canvasLocation', window).assign('/log-in');
   const unknown = window.Paradise.CanvasMount({ view: 'NoSuchScreen', bound: { order: { plan: 'Ace' } } });
   const waiting = window.Paradise.CanvasMount({ view: 'OrderScreen', bound: {}, repositories: {} });
-  console.log(JSON.stringify({ mountedType: mounted.type.name, mountedBound: mounted.props.bound, order,
+  console.log(JSON.stringify({ mountedType: mounted.type.name, mountedBound: mounted.props.bound, mountedExample: mounted.props.example, order,
     refused: [refused.status, await refused.json()], missing: missing.status, moves, errors, unknown: unknown.props.children,
     waiting: [typeof waiting.type === 'string' ? waiting.type : waiting.type.name, waiting.props.children] }));
 })();
@@ -249,6 +249,9 @@ with description("a production view mounted on the canvas, for real") as self:
     with context("running on the canvas"):
         with it("should mount the project's view by name with the objects the scenario bound"):
             expect((self.run["mountedType"], self.run["mountedBound"])).to(equal(("OrderScreen", {"order": {"plan": "Ace"}})))
+
+        with it("should hand the view the values of the outline row the explorer picked, so it starts from them"):
+            expect(self.run["mountedExample"]).to(equal({"plan": "Data Freedom"}))
 
         with it("should answer the view's request from the bound objects through the project's canvas route"):
             expect(self.run["order"]).to(equal({"plan": "Ace"}))

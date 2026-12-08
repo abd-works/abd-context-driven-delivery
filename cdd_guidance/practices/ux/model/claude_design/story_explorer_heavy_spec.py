@@ -159,7 +159,7 @@ def _outline_steps(*calls: list, rows: bool = True) -> dict:
     listed = _rows_of(_INVALID, "Enter Invalid credentials: missing email", "Enter Invalid credentials: password missing letters") if rows else "[]"
     run = _RUN.replace("const explorer = new Component();", f"globalThis.CanvasFixtures = {{ scenarios: () => {listed} }};\nconst explorer = new Component();").replace(
         "console.log(JSON.stringify({ step: shown.stepText, index: shown.stepIndex }));",
-        "console.log(JSON.stringify({ steps: shown.rows.filter((row) => /^(Given|Then)/.test(row.label || '')).map((row) => row.label), step: shown.stepText }));")
+        "console.log(JSON.stringify({ steps: shown.rows.filter((row) => /^(Given|Then)/.test(row.label || '')).map((row) => row.label), step: shown.stepText, example: shown.example }));")
     files = GraphCanvas.of(_outline_map(), UxMap.create()).files()
     code = re.search(r'<script type="text/x-dc"[^>]*>([\s\S]*?)</script>', files["project/screens/explorer.dc.html"]).group(1)
     answer = subprocess.run(["node", "-e", run, json.dumps(list(calls))], input=code, capture_output=True, text=True, check=True)
@@ -330,9 +330,15 @@ with description("a story explorer that a screen moves") as self:
     with context("whose outline has a row picked"):
         with it("should show the picked row's values in the steps, as its Examples table gives them"):
             shown = _outline_steps([_CREDENTIALS, _INVALID, 1])
-            expect(shown).to(equal({"steps": ["Given the Customer has entered password missing letters\nWhen the Customer registers the credentials\nThen the password rule message is shown"], "step": "Given the Customer has entered password missing letters\nWhen the Customer registers the credentials\nThen the password rule message is shown"}))
+            expect({"steps": shown["steps"], "step": shown["step"]}).to(equal({"steps": ["Given the Customer has entered password missing letters\nWhen the Customer registers the credentials\nThen the password rule message is shown"], "step": "Given the Customer has entered password missing letters\nWhen the Customer registers the credentials\nThen the password rule message is shown"}))
+
+        with it("should hand the screen the picked row's values, as its Examples table gives them, so the screen starts from them"):
+            expect(_outline_steps([_CREDENTIALS, _INVALID, 1])["example"]).to(equal({"message": "password rule"}))
 
     with context("whose outline has no row to pick"):
+        with it("should hand the screen no values"):
+            expect(_outline_steps([_CREDENTIALS, _INVALID], rows=False)["example"]).to(equal({}))
+
         with it("should show the outline's placeholders"):
             shown = _outline_steps([_CREDENTIALS, _INVALID], rows=False)
             expect(shown["step"]).to(equal("Given the Customer has entered {example}\nWhen the Customer registers the credentials\nThen the {message} message is shown"))

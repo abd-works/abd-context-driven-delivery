@@ -37,7 +37,7 @@ with description("a story's prototype screen") as self:
 
     with context("inside the story explorer"):
         with it("should declare story, scenario, step, stepIndex, stepKind and go"):
-            expect(ScreenArtboard(self.html).declared_props).to(equal({"story", "storyId", "scenario", "scenarioId", "row", "step", "stepIndex", "stepKind", "go", "$preview"}))
+            expect(ScreenArtboard(self.html).declared_props).to(equal({"story", "storyId", "scenario", "scenarioId", "row", "example", "step", "stepIndex", "stepKind", "go", "$preview"}))
 
         with it("should open on no scenario until the explorer or its fixture bar picks one, so it names none by its name"):
             expect(self.script).to(contain("return (shown && shown.name) || '';"))
@@ -52,8 +52,11 @@ with description("a story's prototype screen") as self:
         with it("should hand the markup each bound object under its own name"):
             expect(self.script).to(contain("...(st.bound || {}),"))
 
+        with it("should hand the markup the values of the outline row the explorer picked, so the screen starts from them"):
+            expect(self.script).to(contain("example: this.props.example || {},"))
+
         with it("should hand the markup every bound object at once, the repositories, and the explorer's go"):
-            expect(self.script).to(contain(r"bound: st.bound || {}," + "\n" + "repositories: st.repositories || {}," + "\n" + "go: this.props.go || null,"))
+            expect(self.script).to(contain(r"bound: st.bound || {}," + "\n" + "repositories: st.repositories || {}," + "\n" + "example: this.props.example || {}," + "\n" + "go: this.props.go || null,"))
 
         with it("should load the fixtures bundle after its own stylesheets"):
             expect(self.html).to(contain('<link rel="stylesheet" href="../styles/app.css">\n<script src="../fixtures/canvas-fixtures.js"></script>'))

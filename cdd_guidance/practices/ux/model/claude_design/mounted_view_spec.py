@@ -31,10 +31,10 @@ with description("a story's screen mounting a production view") as self:
         with it("should mount the project's view by name through the bundle's CanvasMount"):
             expect(self.html).to(contain('<x-import component-from-global-scope="Paradise.CanvasMount" view="PlanCatalogScreen"'))
 
-        with it("should hand the view every object the scenario bound, the repositories, the position and the explorer's go"):
+        with it("should hand the view every object the scenario bound, the repositories, the position, the picked outline row's values and the explorer's go"):
             mount = re.search(r"<x-import[^>]*>", self.html).group(0)
-            given = re.findall(r'(bound|repositories|position|go)="\{\{ (\w+) \}\}"', mount)
-            expect(given).to(equal([("bound", "bound"), ("repositories", "repositories"), ("position", "position"), ("go", "go")]))
+            given = re.findall(r'(bound|repositories|position|example|go)="\{\{ (\w+) \}\}"', mount)
+            expect(given).to(equal([("bound", "bound"), ("repositories", "repositories"), ("position", "position"), ("example", "example"), ("go", "go")]))
 
         with it("should draw it inside the screen's frame, which the scoped stylesheet answers to"):
             expect(self.html).to(contain('<div class="canvas-screen" style="box-sizing: border-box; width: 390px;'))

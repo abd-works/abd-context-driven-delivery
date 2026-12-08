@@ -188,10 +188,11 @@ FRAME_STYLE = ("box-sizing: border-box; width: {width}px; min-height: {height}px
 
 
 # What the markup reads: each object the scenario bound under its own name, all of them as `bound`, the repositories its
-# Givens filled, the explorer's go, the step group's position, and the press that moves the explorer on.
+# Givens filled, the values of the outline row the explorer picked (`example`, by the Examples table's columns), the explorer's go, the step group's position, and the press that moves the explorer on.
 _VALS = """...(st.bound || {}),
 bound: st.bound || {},
 repositories: st.repositories || {},
+example: this.props.example || {},
 go: this.props.go || null,
 position: this.shownPosition(),
 advance: (event) => this.advance(event)"""

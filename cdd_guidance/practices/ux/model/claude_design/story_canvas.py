@@ -505,7 +505,7 @@ class ClaudeDesignStoryMap(DiagramStoryMap):
             hint, style = (f"{size[0]}px,{size[1]}px", "display: block; width: 100%") if size else \
                 ("1280px,900px", "display: block; width: 100%; min-height: 100%")
             lines.append(f'<sc-if value="{{{{live.{Name(name).camel}}}}}" hint-placeholder-val="{{{{ false }}}}">'
-                         f'<dc-import name="{name}" story="{{{{storyName}}}}" story-id="{{{{storyId}}}}" scenario="{{{{scenarioName}}}}" scenario-id="{{{{scenarioId}}}}" row="{{{{row}}}}" go="{{{{goToStory}}}}" step="{{{{stepText}}}}" step-index="{{{{stepIndex}}}}" step-kind="{{{{stepKind}}}}" hint-size="{hint}" style="{style}"></dc-import></sc-if>')
+                         f'<dc-import name="{name}" story="{{{{storyName}}}}" story-id="{{{{storyId}}}}" scenario="{{{{scenarioName}}}}" scenario-id="{{{{scenarioId}}}}" row="{{{{row}}}}" example="{{{{example}}}}" go="{{{{goToStory}}}}" step="{{{{stepText}}}}" step-index="{{{{stepIndex}}}}" step-kind="{{{{stepKind}}}}" hint-size="{hint}" style="{style}"></dc-import></sc-if>')
         return lines
 
     def _screen_sizes(self) -> Dict[str, tuple]:

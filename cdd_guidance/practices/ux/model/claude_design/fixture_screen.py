@@ -308,7 +308,7 @@ class FixtureScreen:
     def _component(self) -> str:
         """The screen's script: the bar's shared methods, the screen's own, and the values it renders."""
         own_methods, vals, width, height = self.own_methods, self.vals, self.width, self.height
-        return f'''<script type="text/x-dc" data-dc-script data-props='{{"story":{{"editor":null}},"scenario":{{"editor":null}},"step":{{"editor":null}},"stepIndex":{{"editor":null}},"stepKind":{{"editor":null}},"storyId":{{"editor":null}},"scenarioId":{{"editor":null}},"row":{{"editor":null}},"go":{{"editor":null}},"$preview":{{"width":{width},"height":{height}}}}}'>
+        return f'''<script type="text/x-dc" data-dc-script data-props='{{"story":{{"editor":null}},"scenario":{{"editor":null}},"step":{{"editor":null}},"stepIndex":{{"editor":null}},"stepKind":{{"editor":null}},"storyId":{{"editor":null}},"scenarioId":{{"editor":null}},"row":{{"editor":null}},"example":{{"editor":null}},"go":{{"editor":null}},"$preview":{{"width":{width},"height":{height}}}}}'>
 class Component extends DCLogic {{
 {_methods(self.source)}{own_methods}renderVals() {{
 const st = this.state || {{}};

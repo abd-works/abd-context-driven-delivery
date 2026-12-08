@@ -186,6 +186,10 @@ with description("a Claude Design story map") as self:
         with it("hands each screen the selected step, so the screen can play it"):
             expect(self.files["project/screens/explorer.dc.html"]).to(contain('step="{{stepText}}"'))
 
+        with it("hands each screen the values of the outline row the reader picked, so the screen starts from them"):
+            explorer = self.files["project/screens/explorer.dc.html"]
+            expect((explorer.count('example="{{example}}"'), explorer.count("example: valuesOf(st.g, played) || {},"))).to(equal((1, 1)))
+
         with it("hands each screen the position of the selected step group, so a scenario with several actions shows each outcome"):
             expect(self.files["project/screens/explorer.dc.html"]).to(contain('step-index="{{stepIndex}}"'))
 

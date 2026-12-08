@@ -672,6 +672,9 @@ scenarioName: scen.b ? (S[st.g].c.map((sc, ci) => (sc.b ? null : (exampleOf(st.g
 // story's first scenario, as scenarioName names it.
 scenarioId: (S[st.g].c[played] || scen).a || '',
 row: rowOf(st.g, played),
+// The values of the outline row on show, by the Examples table's columns, so the screen starts from them; none for a
+// scenario that is no outline.
+example: valuesOf(st.g, played) || {},
 stepText: scen.b ? step.x : filled(step.x, valuesOf(st.g, st.c)),
 stepIndex: scen.t[st.t] ? st.t : 0,
 stepKind: scen.b ? '' : (step.k || ''),
