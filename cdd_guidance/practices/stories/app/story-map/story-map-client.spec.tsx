@@ -1961,6 +1961,108 @@ describe('a node added on the page that is still saving', () => {
   })
 })
 
+// Card d6710c605cfc: pressing an add puts the new epic's, sub-epic's or story's card where the add places it, at once,
+// its name field focused to type into. Nothing is sent until Enter adds it with the name typed; Escape drops it.
+describe('a node added on the page and named in place', () => {
+  const FIRST_STORY = 'Open Story UI Side Panel From Chat Bar'
+  const opened = async (posted: Posted[] = []) => {
+    vi.stubGlobal('fetch', serverAnswering({ '/show': CHECKOUT_FLOW, '/new-story': CHECKOUT_FLOW, '/new-epic': CHECKOUT_FLOW, '/move-before': CHECKOUT_FLOW }, posted))
+    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    await screen.findAllByText(FIRST_STORY)
+    return posted
+  }
+  const storyCardOf = (name: string) => screen.getByText(name).closest('.story-card') as HTMLElement
+  const laneOf = (name: string, lane: string) => screen.getAllByDisplayValue(name).map(field => field.closest(lane)).find(found => found !== null) as HTMLElement
+  const pressAddStory = () => fireEvent.click(within(storyCardOf(FIRST_STORY)).getByTitle('Add Story'))
+  const newNameField = (kind: string) => screen.getByRole('textbox', { name: `Name of the new ${kind}` })
+  const typedAnd = (kind: string, typed: string, key: string) => {
+    const field = newNameField(kind)
+    fireEvent.change(field, { target: { value: typed } })
+    fireEvent.keyDown(field, { key })
+  }
+  const saved = (posted: Posted[]) => posted.filter(each => !each.path.endsWith('/show'))
+
+  it('should put the new story card after the card it was added from, at once', async () => {
+    await opened()
+    pressAddStory()
+    const cards = [...document.querySelectorAll('.story-card')]
+    expect(cards.indexOf(newNameField('story').closest('.story-card')!)).toBe(1)
+  })
+
+  it("should focus the new story's name field, ready to type", async () => {
+    await opened()
+    pressAddStory()
+    expect(document.activeElement).toBe(newNameField('story'))
+  })
+
+  it('should open no dialog to the side', async () => {
+    await opened()
+    pressAddStory()
+    expect(screen.queryByRole('dialog')).toBeNull()
+  })
+
+  it('should send nothing until the name is saved', async () => {
+    const posted = await opened()
+    pressAddStory()
+    fireEvent.change(newNameField('story'), { target: { value: 'Read Reviews' } })
+    expect(saved(posted)).toEqual([])
+  })
+
+  it("should add the story with the name typed through its sub-epic's own tool on Enter", async () => {
+    const posted = await opened()
+    pressAddStory()
+    typedAnd('story', 'Read Reviews', 'Enter')
+    await waitFor(() => expect(saved(posted)[0]).toEqual({ path: toolPath('epic', SUB_EPIC, 'new-story'), body: { name: 'Read Reviews' } }))
+  })
+
+  it('should add it under the name a new story takes when Enter is pressed with nothing typed', async () => {
+    const posted = await opened()
+    pressAddStory()
+    typedAnd('story', '', 'Enter')
+    await waitFor(() => expect(saved(posted)[0]).toEqual({ path: toolPath('epic', SUB_EPIC, 'new-story'), body: { name: 'New Story' } }))
+  })
+
+  it('should drop the new card on Escape', async () => {
+    await opened()
+    pressAddStory()
+    typedAnd('story', 'Read Reviews', 'Escape')
+    expect([screen.queryByRole('textbox', { name: 'Name of the new story' }), document.querySelectorAll('.story-card').length]).toEqual([null, 2])
+  })
+
+  it('should send nothing once Escape drops it', async () => {
+    const posted = await opened()
+    pressAddStory()
+    typedAnd('story', 'Read Reviews', 'Escape')
+    expect(saved(posted)).toEqual([])
+  })
+
+  it("should put the new epic's lane in place with its name field focused", async () => {
+    await opened()
+    fireEvent.click(within(laneOf('Move Work Forward From Chat Bar', '.epic-lane')).getByTitle('Add Epic'))
+    expect([document.activeElement, newNameField('epic').closest('.epic-lane') !== null]).toEqual([newNameField('epic'), true])
+  })
+
+  it("should add the epic with the name typed through the story map's own tool on Enter", async () => {
+    const posted = await opened()
+    fireEvent.click(within(laneOf('Move Work Forward From Chat Bar', '.epic-lane')).getByTitle('Add Epic'))
+    typedAnd('epic', 'Sell Gift Cards', 'Enter')
+    await waitFor(() => expect(saved(posted)[0]).toEqual({ path: `/api/story-map/${encodeURIComponent(FILE)}/new-epic`, body: { name: 'Sell Gift Cards' } }))
+  })
+
+  it("should put the new sub-epic's lane in place with its name field focused", async () => {
+    await opened()
+    fireEvent.click(within(laneOf('Integrate Practice Content Editor Apps In Chat Bar', '.sub-epic-lane')).getByTitle('Add SubEpic'))
+    expect([document.activeElement, newNameField('sub-epic').closest('.sub-epic-lane') !== null]).toEqual([newNameField('sub-epic'), true])
+  })
+
+  it("should add the sub-epic with the name typed through its epic's own tool on Enter", async () => {
+    const posted = await opened()
+    fireEvent.click(within(laneOf('Integrate Practice Content Editor Apps In Chat Bar', '.sub-epic-lane')).getByTitle('Add SubEpic'))
+    typedAnd('sub-epic', 'Pause Ticket Sessions', 'Enter')
+    await waitFor(() => expect(saved(posted)[0]).toEqual({ path: toolPath('epic', 'ep-epic01', 'new-epic'), body: { name: 'Pause Ticket Sessions' } }))
+  })
+})
+
 // A scenario or an increment deleted is taken off the page while its save runs, as an epic, sub-epic or story is.
 describe('a scenario or an increment deleted on the page that is still saving', () => {
   it('should take the scenario off its story at once', () => {
@@ -2125,9 +2227,9 @@ describe('a sub-epic holding sub-epics on the page', () => {
     const laneElement = (name: string) => screen.getByDisplayValue(name).closest('.sub-epic-lane') as HTMLElement
     const added = async (posted: Posted[], lane: string, title: string) => {
       fireEvent.click(within(laneElement(lane)).getByTitle(title))
-      const asked = screen.getByRole('dialog', { name: `${title} dialog` })
-      fireEvent.change(within(asked).getByPlaceholderText('SubEpic title (optional)'), { target: { value: 'Pause Ticket Sessions' } })
-      fireEvent.click(within(asked).getByRole('button', { name: 'Add' }))
+      const field = screen.getByRole('textbox', { name: 'Name of the new sub-epic' })
+      fireEvent.change(field, { target: { value: 'Pause Ticket Sessions' } })
+      fireEvent.keyDown(field, { key: 'Enter' })
       await waitFor(() => expect(posted.some(each => each.path.endsWith('/new-epic'))).toBe(true))
       return posted.find(each => each.path.endsWith('/new-epic'))
     }

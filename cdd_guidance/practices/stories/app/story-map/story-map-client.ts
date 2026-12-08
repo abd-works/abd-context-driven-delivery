@@ -3,7 +3,7 @@ import { EpicClientGenerated } from '@cdd/practices/stories/model/epic'
 import { StoryMapClientGenerated, type StoryMapData } from '@cdd/practices/stories/model/story-map'
 import { FidelitySessionOutputClientGenerated } from '@cdd/space/session/practices/fidelity-session-output'
 
-import { EpicOnPage, IncrementOnPage, addedBefore, addedIn, shownAdding, type Adding, type Answer, type StoryNodeOnPage } from './story-map-nodes'
+import { BEING_NAMED, EpicOnPage, IncrementOnPage, addedBefore, addedIn, shownAdding, type Adding, type Answer, type StoryNodeOnPage } from './story-map-nodes'
 import { added as addedTo, type ShownEdit } from './story-map-shown-edits'
 
 type Edit = Promise<StoryMapData | null>
@@ -31,6 +31,11 @@ export class StoryMapClient extends StoryMapClientGenerated {
   // The path the file gave each node added, by the path the page showed it with while its add saved, so an
   // edit shown on it then is shown on the node the answered map holds.
   private readonly savedAs = new Map<string, string>()
+  // The new node the person is naming, shown where its add puts it with nothing sent yet: the edit that places it, and
+  // the add that sends it under the name typed. One at a time; a second add pressed takes its place.
+  private beingNamed: { shown: ShownEdit; add: (name: string) => Answer } | null = null
+  // While an add is begun, what it would add is kept here rather than sent.
+  private keptUnsent: ((added: Omit<Adding, 'read_path'>) => void) | null = null
 
   // Whether an edit's save on the node at path is still running.
   isSaving(path: string): boolean {
@@ -79,6 +84,10 @@ export class StoryMapClient extends StoryMapClientGenerated {
   // page's own until the map answered names the one its file gives it; an edit made on it before then waits for the
   // answer and goes out under the path its file gave it.
   async added(added: Omit<Adding, 'read_path'>, save: () => Answer): Answer {
+    if (this.keptUnsent) {
+      this.keptUnsent(added)
+      return null
+    }
     const shown: Adding = { ...added, read_path: `adding-${++this.addedSoFar}` }
     const shownBefore = this.toJSON()
     let identified: (saved: string | null) => void = () => {}
@@ -89,6 +98,41 @@ export class StoryMapClient extends StoryMapClientGenerated {
       if (saved) this.savedAs.set(shown.read_path, saved)
       identified(saved)
     })
+  }
+
+  // An add pressed on the page: the new node is shown at once where add puts it, under the path BEING_NAMED, its name
+  // still to be typed, and nothing is sent until finishAdd names it. add is the node's own add, given the name typed.
+  beginAdd(add: (name: string) => Answer): void {
+    let adding: Omit<Adding, 'read_path'> | null = null
+    this.keptUnsent = added => { adding = added }
+    try {
+      void add('')
+    } finally {
+      this.keptUnsent = null
+    }
+    if (!adding) return
+    const shown: Adding = { ...(adding as Omit<Adding, 'read_path'>), read_path: BEING_NAMED }
+    this.beingNamed = { shown: addedTo(shownAdding(shown, this.file), shown.parent, shown.before), add }
+    this.drawnAgain()
+  }
+
+  // The new node named: its add is sent with the name typed, and shown as every add is while it saves.
+  finishAdd(name: string): Answer {
+    const named = this.beingNamed
+    this.beingNamed = null
+    this.made = null
+    return named ? named.add(name) : Promise.resolve(null)
+  }
+
+  // The new node dropped before it was named: it leaves the page, and nothing was sent.
+  cancelAdd(): void {
+    this.beingNamed = null
+    this.drawnAgain()
+  }
+
+  private drawnAgain(): void {
+    this.made = null
+    this.changed(this.toJSON())
   }
 
   // The story map of the session open in the project: the page with no file to open follows it, so a ticket activated
@@ -154,7 +198,8 @@ export class StoryMapClient extends StoryMapClientGenerated {
   private nodes(): { epics: EpicOnPage[]; increments: IncrementOnPage[] } {
     const state = this.toJSON()
     if (this.made?.state !== state) {
-      const shown = this.shownEdits.reduce((map, edit) => edit(map, this.saved), state)
+      const edits = this.beingNamed ? [...this.shownEdits, this.beingNamed.shown] : this.shownEdits
+      const shown = edits.reduce((map, edit) => edit(map, this.saved), state)
       this.made = { state, epics: shown.epics.map(epic => EpicOnPage.of(this, epic)), increments: shown.increments.map(increment => new IncrementOnPage(this, increment)) }
     }
     return this.made

@@ -42,6 +42,9 @@ interface NodeTools {
 // story carrying parent (the map's top for null) and ahead of the node carrying before, else last, and the path the page shows it with.
 export type Adding = { parent: string | null; kind: 'epic' | 'story' | 'scenario' | 'increment'; name: string; before?: string; read_path: string }
 
+// The path the page shows a new node with while the person types its name, before its add is sent.
+export const BEING_NAMED = 'being-named'
+
 // The node an add shows while its save runs, as the data a saved node of its kind is sent with, carrying the path
 // the page shows it with.
 export function shownAdding(added: Adding, file: string): StoryMapData['epics'][number] | StoryData | ScenarioData | IncrementData {
@@ -105,6 +108,26 @@ export abstract class StoryNodeOnPage<Tools extends NodeTools = NodeTools> {
   // The node's path, which a view keys the node by.
   get id(): string {
     return this.sentNode.read_path
+  }
+
+  // Whether this is the new node the person is still naming, which nothing has been sent for yet.
+  get isBeingNamed(): boolean {
+    return this.id === BEING_NAMED
+  }
+
+  // An add pressed on this node's card: the new node is shown in place to be named (StoryMapClient.beginAdd).
+  beginAdd(add: (name: string) => Answer): void {
+    this.map.beginAdd(add)
+  }
+
+  // The new node this is, named and sent.
+  finishAdd(name: string): Answer {
+    return this.map.finishAdd(name)
+  }
+
+  // The new node this is, dropped unnamed.
+  cancelAdd(): void {
+    this.map.cancelAdd()
   }
 
   // What the node's tools name it by.

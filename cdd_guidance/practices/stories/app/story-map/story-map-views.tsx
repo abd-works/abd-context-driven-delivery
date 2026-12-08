@@ -1333,13 +1333,13 @@ export function StoryHierarchyView({
 
       {/* ── Row 1: Epic lanes ─────────────────────────────────────────── */}
       {epics.length === 0
-        ? <AddNodePopoverButton
+        ? <AddNodeButton
             className="add-root-btn"
             title="Add Epic"
             buttonLabel="+ Epic"
-            placeholder="Epic title (optional)"
             style={{ gridRow: ROW_EPICS, gridColumn: 1 }}
-            onAdd={(name) => edit(() => map.addEpic(named(name, NEW_NAMES.epic)))}
+            from={map}
+            adds={(name) => map.addEpic(named(name, NEW_NAMES.epic))}
           />
         : epics.map((epic, epicIdx) => {
             // An epic the layout does not place, as one moving under another epic until its save answers, draws nothing.
@@ -1380,12 +1380,11 @@ export function StoryHierarchyView({
               style={{ gridRow: ROW_SUB_EPICS, gridColumn: `${epicAt.start} / span ${epicAt.span}`, alignSelf: 'stretch' }}
               {...makeDropLastZone(() => acceptsInside(epic), epic.id, dragVisuals)}
             >
-              <AddNodePopoverButton
+              <AddNodeButton
                 className="node-btn plus-btn row-lead-plus"
                 title="Add SubEpic"
-                buttonLabel="+"
-                placeholder="SubEpic title (optional)"
-                onAdd={(name) => edit(() => epic.newSubEpic(named(name, NEW_NAMES.subEpic), epic.epics[0]))}
+                from={epic}
+                adds={(name) => epic.newSubEpic(named(name, NEW_NAMES.subEpic), epic.epics[0])}
               />
             </div>,
           ] : [];
@@ -1462,12 +1461,11 @@ export function StoryHierarchyView({
                 style={{ gridRow: ROW_SPINE, gridColumn: `${subAt.start} / span ${subAt.span}`, alignSelf: 'stretch' }}
                 {...makeDropLastZone(() => dragKindRef.current === 'story', sub.id, dragVisuals)}
               >
-                <AddNodePopoverButton
+                <AddNodeButton
                   className="node-btn plus-btn row-lead-plus"
                   title="Add Story"
-                  buttonLabel="+"
-                  placeholder="Story title (optional)"
-                  onAdd={(name) => edit(() => sub.newStory(named(name, NEW_NAMES.story)))}
+                  from={sub}
+                  adds={(name) => sub.newStory(named(name, NEW_NAMES.story))}
                 />
               </div>,
             ];
@@ -1602,13 +1600,12 @@ function EpicLane({ lane, kind, laneClass, style, dragHandlers, onAddAfter, onAd
     >
       <div className="type-label-row">
         <div className="type-label-left">
-          {onAddAtHead && (
-            <AddNodePopoverButton
+          {onAddAtHead && !lane.isBeingNamed && (
+            <AddNodeButton
               className="node-btn plus-btn row-lead-plus"
               title={`${names.add} at beginning`}
-              buttonLabel="+"
-              placeholder={names.placeholder}
-              onAdd={(name) => edit(() => onAddAtHead(named(name, newName)))}
+              from={lane}
+              adds={(name) => onAddAtHead(named(name, newName))}
             />
           )}
           <span
@@ -1621,21 +1618,22 @@ function EpicLane({ lane, kind, laneClass, style, dragHandlers, onAddAfter, onAd
             ⠿
           </span>
           <span className="type-label type-label-epic-subepic">{names.label}</span>
-          <span className="node-actions">
+          {!lane.isBeingNamed && <span className="node-actions">
             <FoldButton kind={kind} name={lane.name} isFolded={folded.has(lane.id)} onToggle={() => toggleFold(lane.id)} glyphs={SIDEWAYS} />
             <button className="node-btn" title="Expand descendants" onClick={(e) => { e.stopPropagation(); onExpand(lane.id, opened.map((story) => story.id)); }}>↕</button>
-            <AddNodePopoverButton
+            <AddNodeButton
               className="node-btn plus-btn"
               title={names.add}
-              buttonLabel="+"
-              placeholder={names.placeholder}
-              onAdd={(name) => edit(() => onAddAfter(named(name, newName)))}
+              from={lane}
+              adds={(name) => onAddAfter(named(name, newName))}
             />
             <RemoveNodeButton title={names.remove} node={lane} edit={edit} />
-          </span>
+          </span>}
         </div>
       </div>
-      <NodeNameInput node={lane} edit={edit} className="node-label" />
+      {lane.isBeingNamed
+        ? <NewNodeNameField node={lane} kind={kind} placeholder={names.placeholder} edit={edit} className="node-label" />
+        : <NodeNameInput node={lane} edit={edit} className="node-label" />}
       {folded.has(lane.id) && <span className="folded-holds">{lane.holds}</span>}
       {!isEpicsOwnStories && expandedNodeIds.has(lane.id) && (
         <DescriptionEditor key={lane.description} node={lane} edit={edit} />
@@ -1761,11 +1759,28 @@ interface StoryCardProps {
 
 function StoryCard(props: StoryCardProps) {
   const { story, isExpanded, dragHandlers, dropIndicatorClass = '' } = props;
+  if (story.isBeingNamed) return <NewStoryCard story={story} edit={props.edit} />;
   return (
     <div className={`story-card${isExpanded ? ' expanded' : ''}${story.isSaving ? ' saving-delivery' : ''}${dropIndicatorClass}`} title={story.isSaving ? 'Saving the move between increments…' : undefined} {...dragHandlers}>
       <StoryCardHeader {...props} />
       {/* Expansion panel — always visible when expanded, regardless of Show Scenarios toggle */}
       {isExpanded && <StoryExpansionPanel {...props} />}
+    </div>
+  );
+}
+
+// A new story's card, where its add put it, holding only the field its name is typed into until it is named.
+function NewStoryCard({ story, edit }: Pick<StoryCardProps, 'story' | 'edit'>) {
+  return (
+    <div className="story-card being-named">
+      <div className="story-card-header">
+        <div className="type-label-row">
+          <div className="type-label-center">
+            <span className="type-label">STORY</span>
+          </div>
+        </div>
+        <NewNodeNameField node={story} kind="story" placeholder="Story title (optional)" edit={edit} className="story-name-input" />
+      </div>
     </div>
   );
 }
@@ -1780,7 +1795,7 @@ function StoryCardHeader({ story, row, isFirst, isExpanded, onNodeClick, onExpan
       <div className="type-label-row">
         <div className="type-label-left">
           {isFirst && (
-            <AddNodePopoverButton className="node-btn plus-btn row-lead-plus" title="Add Story at beginning" buttonLabel="+" placeholder="Story title (optional)" onAdd={(name) => edit(() => row.newStory(named(name, NEW_NAMES.story), row.stories[0]))} />
+            <AddNodeButton className="node-btn plus-btn row-lead-plus" title="Add Story at beginning" from={row} adds={(name) => row.newStory(named(name, NEW_NAMES.story), row.stories[0])} />
           )}
           <span className="drag-handle" aria-hidden="true" draggable={storyDraggable} onDragStart={(e) => { e.stopPropagation(); storyOnDragStart(e); }} onDragEnd={() => { storyOnDragEnd(); }}>
             ⠿
@@ -1794,7 +1809,7 @@ function StoryCardHeader({ story, row, isFirst, isExpanded, onNodeClick, onExpan
             <button className="expand-btn" title="Expand story" onClick={(e) => { e.stopPropagation(); onExpand(story.id, []); }}>
               {isExpanded ? '▲' : '▼'}
             </button>
-            <AddNodePopoverButton className="node-btn plus-btn" title="Add Story" buttonLabel="+" placeholder="Story title (optional)" onAdd={(name) => edit(() => row.newStory(named(name, NEW_NAMES.story), following))} />
+            <AddNodeButton className="node-btn plus-btn" title="Add Story" from={row} adds={(name) => row.newStory(named(name, NEW_NAMES.story), following)} />
             <RemoveNodeButton title="Delete Story" node={story} edit={edit} />
           </span>
         </div>
@@ -1853,73 +1868,68 @@ function StoryExpansionPanel({ story, edit, onOpenFile }: StoryCardProps) {
   );
 }
 
-function AddNodePopoverButton({
+// An add: the new node's card shows at once where the add puts it, its name field focused to type into
+// (NewNodeNameField), and nothing is sent until the person names it. adds is the node's own add, given the name typed.
+function AddNodeButton({
   className,
   title,
-  buttonLabel,
-  placeholder,
+  buttonLabel = '+',
   style,
-  onAdd,
+  from,
+  adds,
 }: {
   className: string;
   title: string;
-  buttonLabel: string;
-  placeholder: string;
+  buttonLabel?: string;
   style?: React.CSSProperties;
-  onAdd: (name?: string) => void;
+  from: { beginAdd(add: (name: string) => Answer): void };
+  adds: (name: string) => Answer;
 }) {
-  const [open, setOpen] = useState(false);
-  const [name, setName] = useState('');
-
-  const submit = () => {
-    const trimmed = name.trim();
-    onAdd(trimmed.length > 0 ? trimmed : undefined);
-    setName('');
-    setOpen(false);
-  };
-
   return (
-    <span
-      className="add-node-popover"
+    <button
+      className={className}
+      title={title}
       style={style}
-      onClick={(e) => e.stopPropagation()}
+      onClick={(e) => { e.stopPropagation(); from.beginAdd(adds); }}
       onDoubleClick={(e) => e.stopPropagation()}
     >
-      <button
-        className={className}
-        title={title}
-        onClick={(e) => {
-          e.stopPropagation();
-          setOpen((v) => !v);
-        }}
-      >
-        {buttonLabel}
-      </button>
-      {open && (
-        <span className="add-node-popover-card" role="dialog" aria-label={`${title} dialog`}>
-          <input
-            className="add-node-popover-input"
-            autoFocus
-            placeholder={placeholder}
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter') {
-                e.preventDefault();
-                submit();
-              }
-              if (e.key === 'Escape') {
-                e.preventDefault();
-                setName('');
-                setOpen(false);
-              }
-            }}
-          />
-          <button className="save-inline-btn" type="button" onClick={submit}>Add</button>
-          <button className="cancel-inline-btn" type="button" onClick={() => { setName(''); setOpen(false); }}>Cancel</button>
-        </span>
-      )}
-    </span>
+      {buttonLabel}
+    </button>
+  );
+}
+
+// The name field of a new node, on its card where the add put it, focused as it shows. Enter adds the node with the
+// name typed, or the name a new node of its kind takes when nothing is typed; Escape drops it. Leaving the field adds it
+// when a name was typed and drops it when none was, so a stray click away never leaves a card nobody named.
+function NewNodeNameField({ node, kind, placeholder, edit, className }: { node: StoryNodeOnPage; kind: string; placeholder: string; edit: Edit; className: string }) {
+  const [typed, setTyped] = useState('');
+  const settled = useRef(false);
+  const finish = (name: string) => {
+    if (settled.current) return;
+    settled.current = true;
+    edit(() => node.finishAdd(name.trim()));
+  };
+  const cancel = () => {
+    if (settled.current) return;
+    settled.current = true;
+    node.cancelAdd();
+  };
+  return (
+    <input
+      className={`${className} new-node-name`}
+      aria-label={`Name of the new ${kind}`}
+      autoFocus
+      placeholder={placeholder}
+      value={typed}
+      onClick={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => e.stopPropagation()}
+      onChange={(e) => setTyped(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter') { e.preventDefault(); e.stopPropagation(); finish(typed); }
+        if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); cancel(); }
+      }}
+      onBlur={() => (typed.trim() ? finish(typed) : cancel())}
+    />
   );
 }
 

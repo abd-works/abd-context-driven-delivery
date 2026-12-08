@@ -9,7 +9,7 @@ import { chmodSync, cpSync, rmSync } from 'node:fs'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { addNamed, contentLines, expect, failureShown, fixtureRoot, fixtureText, laneNamed, openStoryUi, pressDelete, resetSessions, seedActive, step, STORY_MAP_FILE as MAP_FILE, storyCard, test, THIN_SLICE_FILE, typeOverName, writeInto } from '../../../space/kanban/app/tests/story-ui'
+import { addNamed, contentLines, expect, failureShown, fixtureRoot, fixtureText, laneNamed, newNodeNameField, openStoryUi, pressDelete, resetSessions, seedActive, step, STORY_MAP_FILE as MAP_FILE, storyCard, test, THIN_SLICE_FILE, typeOverName, writeInto } from '../../../space/kanban/app/tests/story-ui'
 import type { Locator, Page } from '../../../space/kanban/app/tests/story-ui'
 
 // The longest an add, a rename or a delete may take to reach the file and the page.
@@ -214,9 +214,8 @@ test.describe('Add, Remove And Rename Map Nodes', () => {
     await step(page, 'Given the Story Designer has the bookshop story map open in the Story UI', () => openBookshop(page))
     await step(page, 'When the Story Designer starts adding a story after View Book, then cancels', async () => {
       await storyCard(page, 'View Book').getByTitle('Add Story', { exact: true }).click()
-      const asked = page.getByRole('dialog', { name: 'Add Story dialog' })
-      await asked.getByRole('textbox').fill('Read Reviews')
-      await asked.getByRole('button', { name: 'Cancel' }).click()
+      await newNodeNameField(page).fill('Read Reviews')
+      await newNodeNameField(page).press('Escape')
     })
     await step(page, 'Then the Story UI shows no Read Reviews', async () => {
       await page.waitForTimeout(NOTHING_SENT_MILLISECONDS)

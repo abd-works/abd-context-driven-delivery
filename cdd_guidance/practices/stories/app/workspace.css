@@ -993,16 +993,18 @@ body {
   right: auto;
 }
 
-.add-node-popover-input {
-  border: 1px solid var(--border);
+/* A new node's name field, on its card where the add put it: outlined, so the person sees where to type its name. */
+.new-node-name,
+.new-node-name.story-name-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 0;
+  border: 1px solid var(--accent-soft);
   border-radius: var(--radius-sm);
   padding: 3px 6px;
-  min-width: 24ch;
-  max-width: 48ch;
-  font-family: var(--font-sans);
-  font-size: var(--text-sm);
-  color: var(--text);
   background: var(--surface);
+  pointer-events: auto;
+  cursor: text;
 }
 /* ── 13. Inline save controls ────────────────────────────── */
 .inline-controls {

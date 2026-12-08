@@ -124,9 +124,14 @@ export async function laneNamed(page: Page, kind: 'epic' | 'sub-epic', name: str
 // An add asks for the new node's name: press the add button titled title on node, type name, and press Enter.
 export async function addNamed(page: Page, node: Locator, title: string, name: string): Promise<void> {
   await node.getByTitle(title, { exact: true }).first().click()
-  const asked = page.getByRole('dialog', { name: `${title} dialog` })
-  await asked.getByRole('textbox').fill(name)
-  await asked.getByRole('textbox').press('Enter')
+  const field = newNodeNameField(page)
+  await field.fill(name)
+  await field.press('Enter')
+}
+
+// The name field of the node an add put on the map, in place and focused, which Enter names and Escape drops.
+export function newNodeNameField(page: Page): Locator {
+  return page.getByRole('textbox', { name: /^Name of the new / })
 }
 
 // Delete asks whether the person is sure: press the node's Delete titled title, and answer its question with answer.
