@@ -51,7 +51,7 @@ with description("a fixture-driven screen") as self:
 
     with context("with its fixture bar"):
         with it("should mark the bar as the canvas's control, so the walk never reads its scenario names as the screen's text"):
-            expect(self.html).to(contain(f'<div {CANVAS_CONTROL} style="position: absolute;'))
+            expect(self.html).to(contain(f'<div {CANVAS_CONTROL} style="display: flex;'))
 
     with context("inside the story explorer"):
         with it("should link Edit to the screen's own artboard"):
