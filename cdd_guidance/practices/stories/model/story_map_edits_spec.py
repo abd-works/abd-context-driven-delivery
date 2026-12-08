@@ -1534,6 +1534,50 @@ with description("a story map edited through its tools") as self:
             with it("should answer the map with the new sub-epic last under its epic"):
                 expect(_part_named(self.shown, "Move Work Forward From Chat Bar")["epics"][-1]["name"]).to(equal("Close Editor Apps"))
 
+        # Card 81081705c5d7: in the Story UI, an epic added under a sub-epic that holds stories, as its child, stayed on
+        # Saving forever.
+        with context("with a sub-epic added to a sub-epic that holds stories"):
+            with before.all:
+                self.project = _snapshot_project()
+                with patch.object(GraphReads, "refresh") as self.refreshed:
+                    self.adding = _failure(lambda: setattr(self, "shown", self.project.call("epic.new_epic", **self.project.named("Register Agent Toolsets"), name="Register Toolset Packages")))
+
+            with it("should save the new sub-epic"):
+                _again(self.adding)
+
+            with it("should read no file again, taking the sub-epic on the graph in place"):
+                expect(self.refreshed.called).to(be_false)
+
+            with it("should answer the map with the new sub-epic under the sub-epic"):
+                expect([each["name"] for each in _part_named(self.shown, "Register Agent Toolsets")["epics"]]).to(equal(["Register Toolset Packages"]))
+
+            with it("should keep the sub-epic's stories under it"):
+                expect([each["name"] for each in _part_named(self.shown, "Register Agent Toolsets")["stories"]]).to(have_length(5))
+
+
+        # Card 81081705c5d7: the Story UI adds a sub-epic at the head of its epic's row by adding it last, then moving it
+        # before the first sub-epic.
+        with context("with a sub-epic added to an epic, then moved before its first sub-epic"):
+            with before.all:
+                self.project = _snapshot_project()
+                epic = self.project.named("Move Work Forward From Chat Bar")
+                first = _part_named(self.project.call("story-map.show", file=MAP_FILE), "Move Work Forward From Chat Bar")["epics"][0]
+                with patch.object(GraphReads, "refresh") as self.refreshed:
+                    def added_first() -> None:
+                        shown = self.project.call("epic.new_epic", **epic, name="Close Editor Apps")
+                        added = _part_named(shown, "Move Work Forward From Chat Bar")["epics"][-1]
+                        self.shown = self.project.call("epic.move_before", **_subject(added), other=_subject(first))
+                    self.adding = _failure(added_first)
+
+            with it("should save the move"):
+                _again(self.adding)
+
+            with it("should answer the map with the new sub-epic first under its epic"):
+                expect(_part_named(self.shown, "Move Work Forward From Chat Bar")["epics"][0]["name"]).to(equal("Close Editor Apps"))
+
+            with it("should read no file again"):
+                expect(self.refreshed.called).to(be_false)
+
         with context("with an epic added to the map"):
             with before.all:
                 self.project = _snapshot_project()

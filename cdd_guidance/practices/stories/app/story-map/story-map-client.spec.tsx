@@ -2216,6 +2216,37 @@ describe('a node added on the page and named in place', () => {
   })
 })
 
+// Card 81081705c5d7: a sub-epic added under an epic, as its child, at the head of its row is added last, then moved
+// before the first sub-epic; the page stayed on saving forever.
+describe('a sub-epic added at the head of its epic\'s row', () => {
+  const ADDED_SUB_EPIC = 'move-work-forward-from-chat-bar/pause-ticket-sessions'
+  const added = { ...node(ADDED_SUB_EPIC, 'Pause Ticket Sessions', 'Epic'), epics: [], stories: [] }
+  const epicWith = (subEpics: StoryMapData['epics']): StoryMapData => ({ ...CHECKOUT_FLOW, epics: [{ ...CHECKOUT_FLOW.epics[0]!, epics: subEpics }] })
+  const ADDED_LAST = epicWith([CHECKOUT_FLOW.epics[0]!.epics[0]!, added])
+  const ADDED_FIRST = epicWith([added, CHECKOUT_FLOW.epics[0]!.epics[0]!])
+  const addedFirst = async (posted: Posted[]) => {
+    vi.stubGlobal('fetch', serverAnswering({ '/show': CHECKOUT_FLOW, '/new-epic': ADDED_LAST, '/move-before': ADDED_FIRST }, posted))
+    render(<StoryMapWorkspaceView file={FILE} failures={new StoryMapFailures('', apiSending())} />)
+    await screen.findAllByText('Open Story UI Side Panel From Chat Bar')
+    const lane = screen.getAllByDisplayValue('Integrate Practice Content Editor Apps In Chat Bar').map(field => field.closest('.sub-epic-lane')).find(found => found !== null) as HTMLElement
+    fireEvent.click(within(lane).getByTitle('Add SubEpic at beginning'))
+    const field = screen.getByRole('textbox', { name: 'Name of the new sub-epic' })
+    fireEvent.change(field, { target: { value: 'Pause Ticket Sessions' } })
+    fireEvent.keyDown(field, { key: 'Enter' })
+  }
+
+  it('should add it under the epic, then move it before the first sub-epic', async () => {
+    const posted: Posted[] = []
+    await addedFirst(posted)
+    await waitFor(() => expect(posted.filter(each => !each.path.endsWith('/show')).map(each => each.path)).toEqual([toolPath('epic', 'ep-epic01', 'new-epic'), toolPath('epic', ADDED_SUB_EPIC, 'move-before')]))
+  })
+
+  it('should show it saved once the move answers', async () => {
+    await addedFirst([])
+    await waitFor(() => expect(screen.getByText(/saved in/)).toBeTruthy())
+  })
+})
+
 // A scenario or an increment deleted is taken off the page while its save runs, as an epic, sub-epic or story is.
 describe('a scenario or an increment deleted on the page that is still saving', () => {
   it('should take the scenario off its story at once', () => {
