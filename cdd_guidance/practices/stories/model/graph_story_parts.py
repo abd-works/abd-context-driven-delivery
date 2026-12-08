@@ -7,6 +7,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING, Dict, List, Optional, Tuple, TypeVar
 
 from cdd_guidance.practices.source_code.call_graph import CallGraph
+from cdd_guidance.practices.stories.model.example_links import written_by
 from cdd_guidance.practices.stories.model.story_map import Background, Example, Scenario, Step, StepType, Story, StoryNode
 
 if TYPE_CHECKING:
@@ -79,7 +80,7 @@ class GraphStoryParts:  # id:cl-i7l1l3
 
     def _step(self, step_class: type, node: Node, order: int) -> Step:
         phase = self.tree.step_phase(node)
-        step = self.made(step_class(self.tree.step_text(node), StepType(phase) if phase else None, order), node)
+        step = self.made(step_class(_text_as_written(node, self.tree.step_text(node)), StepType(phase) if phase else None, order), node)
         step.keyword = str(node.facts.get("keyword") or "")
         step.call_graph = CallGraph().read(str(node.facts.get("realization") or ""))
         chained = self.tree.stories.graph.edges.from_parent("ands", node)
@@ -90,3 +91,9 @@ class GraphStoryParts:  # id:cl-i7l1l3
         """The example row node is, holding the row it saved, which is the row its table writes (``Example.row``): a
         column of it names the example, so its table writes it again as it was saved."""
         return self.made(Example(node.name, dict(node.facts.get("row") or {})), node)
+
+
+def _text_as_written(step: "Node", words: str) -> str:
+    """A step's words with the links they carry (``written_by``), as a Step's text holds them; words, the step's own
+    words after its keyword, when the step saved no linked text."""
+    return written_by(step) if step.get_fact("written_text") else words

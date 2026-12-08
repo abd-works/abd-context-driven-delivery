@@ -541,6 +541,16 @@ class ClaudeDesignStoryMap(DiagramStoryMap):  # id:cl-fmwk92
         return screens.copy_of(ux_map) if ux_map is not None else screens
 
 
+# An example's name linked in a step, `[three panes on](#arrange-panes/.../three-panes-on)`, which the step's sentence
+# names as a value: quoted, so "the pane layout ‘three panes on’ has the File Explorer off" still reads as a
+# sentence; single quotes, since a value in double quotes is one the screen walk looks for on the screen.
+_EXAMPLE_NAME = re.compile(r"\[(?P<name>[^\]\n]+)\]\(#[^)\s#]+\)")
+
+
+def _examples_quoted(text: str) -> str:
+    return _EXAMPLE_NAME.sub(lambda found: "‘" + found.group("name") + "’", text)
+
+
 class _StepGroup:
     """The steps the explorer lists as one group, being gathered: each step, its line in plain words (an And or But set
     in), its phase, the realization each realized step's call graph gives, under its line, and the images of the screen
@@ -554,7 +564,7 @@ class _StepGroup:
         self.images: List[str] = []
 
     def take(self, step: Step, phase: str) -> None:
-        line = f"{step.keyword} {plain_words(step.text)}"
+        line = f"{step.keyword} {plain_words(_examples_quoted(step.text))}"
         self.steps.append(step)
         self.lines.append(("    " if step.keyword in ("And", "But") else "") + line)
         self.phases.append(phase)

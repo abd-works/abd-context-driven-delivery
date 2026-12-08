@@ -91,40 +91,40 @@
 <div class="cx-sub" style="padding-left: 24px">Choose Panes To Show</div>
 <div class="cx-story cx-on">Toggle Pane On Or Off</div>
 <div class="cx-scenario">Turn a pane on from the panel</div>
-<div class="cx-steps">Given the pane layout three panes on has the File Explorer off
+<div class="cx-steps">Given the pane layout ‘three panes on’ has the File Explorer off
 When the Person turns the File Explorer&#x27;s switch on in the guidance panel
 Then the File Explorer shows at the end of the row, the other panes giving it an equal share
     And it is on when the guidance page opens next time</div>
 <div class="cx-scenario">Turn a pane off from its title</div>
-<div class="cx-steps">Given the pane layout three panes on has the Story UI on, between the board and the Knowledge Graph app
+<div class="cx-steps">Given the pane layout ‘three panes on’ has the Story UI on, between the board and the Knowledge Graph app
 When the Person turns the Story UI off from its own title
 Then the Story UI leaves the row and its switch in the guidance panel is off
     And the board and the Knowledge Graph app share the row</div>
 <div class="cx-story cx-on">Turn On Practice With Its Pane</div>
 <div class="cx-scenario">Turn on Stories with a pane that shows it</div>
-<div class="cx-steps">Given the session Stories disabled saved Stories disabled, and the pane layout every pane off has every pane off
+<div class="cx-steps">Given the session ‘Stories disabled’ saved Stories disabled, and the pane layout ‘every pane off’ has every pane off
 When the Person turns the ${pane} on in the guidance panel
 Then the ${pane} shows
     And ${practice} is enabled and on in the guidance panel</div>
 <div class="cx-scenario">Turn on no practice with a pane that shows every practice</div>
-<div class="cx-steps">Given the session Stories disabled saved Stories disabled, and the pane layout every pane off has every pane off
+<div class="cx-steps">Given the session ‘Stories disabled’ saved Stories disabled, and the pane layout ‘every pane off’ has every pane off
 When the Person turns the File Explorer on
 Then the File Explorer shows
     But Stories stays disabled</div>
 <div class="cx-story cx-on">Notify Panes Of Change</div>
 <div class="cx-scenario">Tell every pane when a filter changes</div>
-<div class="cx-steps">Given the pane layout board and graph has the board and the Knowledge Graph app on, and the session filtered to Discovery shows only Discovery work
+<div class="cx-steps">Given the pane layout ‘board and graph’ has the board and the Knowledge Graph app on, and the session ‘filtered to Discovery’ shows only Discovery work
 When the Person turns the Specification stage on in the guidance panel
 Then the board and the Knowledge Graph app are each told once that the filter changed
     And each shows Discovery and Specification work, the two stages now on
     But nothing else passes between the panes</div>
 <div class="cx-scenario">Tell the following panes when the parent selects</div>
-<div class="cx-steps">Given the pane layout graph leads the board has the Knowledge Graph app as the parent and the board following it
+<div class="cx-steps">Given the pane layout ‘graph leads the board’ has the Knowledge Graph app as the parent and the board following it
 When the Person selects the story Toggle Formats in the Knowledge Graph app
 Then the board is told once that the selection changed
     And it marks the ticket graph-fixes, whose scope holds Toggle Formats</div>
 <div class="cx-scenario">Tell every pane when the graph is edited</div>
-<div class="cx-steps">Given the pane layout three panes on has the board, the Story UI and the Knowledge Graph app on, and the Story UI and the Knowledge Graph app show the story Toggle Formats
+<div class="cx-steps">Given the pane layout ‘three panes on’ has the board, the Story UI and the Knowledge Graph app on, and the Story UI and the Knowledge Graph app show the story Toggle Formats
 When the story Toggle Formats is renamed Choose Formats To Show in the story map
 Then the board, the Story UI and the Knowledge Graph app are each told once that the graph changed
     And the Story UI and the Knowledge Graph app show Choose Formats To Show</div>

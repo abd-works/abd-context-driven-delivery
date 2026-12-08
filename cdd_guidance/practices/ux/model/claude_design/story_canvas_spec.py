@@ -318,6 +318,16 @@ with description("a Claude Design story map") as self:
             expect(self.explorer).not_to(contain("++Atlas++"))
             expect(self.explorer).not_to(contain("**Line 1**"))
 
+    with context("rendered from a step that links an example by its name"):
+        with before.each:
+            story_map = _story_map()
+            scenario = story_map.epics[0].epics[0].stories[0].scenarios[0]
+            scenario.steps.append(Step("the [cart](../cart.md) [two books](#sell-books/fill-cart/two-books) holds two lines", StepType.THEN, 3))
+            self.explorer = GraphCanvas.of(story_map, _ux_map(_catalog_screen())).files()["project/screens/explorer.dc.html"]
+
+        with it("quotes the example's name, so the step still reads as a sentence"):
+            expect(self.explorer).to(contain("Then the cart ‘two books’ holds two lines"))
+
     with context("drawn from a knowledge graph whose steps link their domain terms to the domain model"):
         with before.all:
             self.project = LinkedTermsProject()
