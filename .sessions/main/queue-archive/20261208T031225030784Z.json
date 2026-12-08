@@ -1,0 +1,25 @@
+{
+  "chat": "f29ceb88-8ef8-4727-935f-0f040bbb6cac",
+  "taken_off": "2026-12-08T03:12:25.030784+00:00",
+  "prompts": [
+    {
+      "id": "e96ba9fc353d",
+      "text": "Release 1.3.0: run the e2e and heavy tiers on merged main until both pass on one commit",
+      "steps": [
+        {
+          "text": "Run the e2e tier through harness.release.test_runs",
+          "state": "pending"
+        },
+        {
+          "text": "Run the heavy tier through harness.release.test_runs",
+          "state": "pending"
+        },
+        {
+          "text": "Fix each failure, commit, push, rerun until both pass on the same commit",
+          "state": "pending"
+        }
+      ],
+      "robot": "Sparky"
+    }
+  ]
+}

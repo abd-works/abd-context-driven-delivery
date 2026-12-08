@@ -1,0 +1,33 @@
+{
+  "chat": "f29ceb88-8ef8-4727-935f-0f040bbb6cac",
+  "taken_off": "2026-12-08T03:12:16.629936+00:00",
+  "prompts": [
+    {
+      "id": "ba7b86fc4177",
+      "text": "Release 1.3.0: regression run with a screen capture of every screen that can be captured, accepted by the person",
+      "steps": [
+        {
+          "text": "Rerun each fixed defect's steps on merged main in a sandbox",
+          "state": "pending"
+        },
+        {
+          "text": "Capture every screen through Playwright: board, Files app, Graph app, story explorer and class boxes, design canvas, whiteboards and draw.io views",
+          "state": "pending"
+        },
+        {
+          "text": "Rerun Wren's projects and Sable's canvas render through MCP",
+          "state": "pending"
+        },
+        {
+          "text": "Write the regression report with the tier results and the screen captures",
+          "state": "pending"
+        },
+        {
+          "text": "The person accepts the regression run",
+          "state": "pending"
+        }
+      ],
+      "robot": "Sparky"
+    }
+  ]
+}

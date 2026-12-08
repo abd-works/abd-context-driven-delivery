@@ -107,6 +107,12 @@ class FakeFilesServer implements CddApi {
     return this.selection()
   }
 
+  // The session's wait running out with nothing changed, as it does after GUIDANCE_WAIT_SECONDS: every waiting read
+  // answers the selection as it was, at the same version.
+  waitRunsOut(): void {
+    this.waiting.splice(0).forEach(answer => answer())
+  }
+
   private after(version: number): Promise<GuidanceSelectionData> {
     if (this.version > version) return Promise.resolve(this.selection())
     return new Promise(resolve => this.waiting.push(() => resolve(this.selection())))
@@ -284,6 +290,18 @@ describe('Select Guidance In Files App', () => {
         await settled()
         stop()
         expect(page.state.guidance?.practices.map(practice => `${practice.key}:${practice.is_selected}`)).toEqual(['stories:true', 'ddd:false'])
+      })
+    })
+
+    describe('that has the session wait run out with the selection unchanged', () => {
+      it('should list no file again', async () => {
+        const server = discovery()
+        const { stop } = await following(server)
+        const listed = server.posted('/fidelity-files').length
+        server.waitRunsOut()
+        await settled()
+        stop()
+        expect(server.posted('/fidelity-files').length).toBe(listed)
       })
     })
 

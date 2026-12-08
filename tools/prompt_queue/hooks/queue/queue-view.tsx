@@ -65,9 +65,9 @@ const ADD_COLUMNS = 3
 /** The columns kept before a card's text for its task button, 3/3 or +, so every card's text starts in one place. */
 const TASK_BUTTON_COLUMNS = 6
 
-/** The columns every step keeps before its text for the step pointer's ▲ and ▼, empty where the pointer is not, so no
- * step's text moves when the pointer does. */
-const POINTER_COLUMNS = 11
+/** Where a step's text starts under its card: the task button's column, the gap after it, and the card's border and
+ * padding, so the steps read straight under the goal's title at the queue's full width. */
+const STEP_INDENT_COLUMNS = TASK_BUTTON_COLUMNS + 3
 
 /** A space the desktop never collapses: a label of ordinary spaces shrinks to nothing, so its button takes no press. */
 const NO_BREAK_SPACE = ' '
@@ -229,12 +229,17 @@ function CardsView($: EngineInterface, e: AbovePromptEvent, state: QueueState, p
   )
 }
 
-/** The pointer's column before a step's text: its ▲ and ▼ where the step pointer is, else the same room empty, so no
- * step's text moves. A card's pointer lies over the card's left end instead, as its buttons lie over its right end. */
-function PointerColumnView($: EngineInterface, e: AbovePromptEvent, arrows: ReturnType<typeof PointerArrowsView> | null) {
+/** The step pointer's ▲ and ▼, lying over the left end of the step it stands on, as a card's pointer lies over the card,
+ * so they take no room from the step's text. */
+function PointerOverlayView($: EngineInterface, e: AbovePromptEvent, arrows: ReturnType<typeof PointerArrowsView> | null) {
   const { Box } = $.ui.resolve(e)
+  if (!arrows) return null
 
-  return <Box width={POINTER_COLUMNS} flexShrink={0} flexDirection="row" justifyContent="flex-end" alignItems="center">{arrows}</Box>
+  return (
+    <Box position="relative" width={0} height={0} flexShrink={0} alignSelf="center">
+      <Box position="absolute" top={0} bottom={0} left={0} flexDirection="row" alignItems="center">{arrows}</Box>
+    </Box>
+  )
 }
 
 /** The pointer's ▲ and ▼ on a solid grey bar, shown while the pointer is over its card or step, as ↵ ✎ ↑ ↓ ✕ are. */
@@ -464,12 +469,12 @@ function StepsView($: EngineInterface, e: AbovePromptEvent, prompt: QueuedPrompt
   const isFolding = pointer >= FOLD_DONE_STEPS_FROM
 
   return (
-    <Box key={`steps-of-${prompt.id}`} flexDirection="column" paddingLeft={TASK_BUTTON_COLUMNS + 1}>
+    <Box key={`steps-of-${prompt.id}`} flexDirection="column" paddingLeft={STEP_INDENT_COLUMNS}>
       {isFolding && DoneStepsLineView($, e, prompt, pointer, isDoneShown)}
       {steps.map((step, index) => (isFolding && !isDoneShown && index < pointer ? null : StepView($, e, prompt, step, index,
         index === pointer ? PointerArrowsView($, e, `step-pointer-up-${prompt.id}`, `step-pointer-down-${prompt.id}`, up, down) : null)))}
       <Box flexDirection="row" gap={1}>
-        {PointerColumnView($, e, pointer === steps.length ? PointerArrowsView($, e, `step-pointer-up-${prompt.id}`, '', up) : null)}
+        {PointerOverlayView($, e, pointer === steps.length ? PointerArrowsView($, e, `step-pointer-up-${prompt.id}`, '', up) : null)}
         {TipView(elements, `add-step-${prompt.id}`, 'Add task', 'from the draft in the prompt box', <Button key={`add-step-${prompt.id}`} label="+" onPress={() => addStep($, prompt)} />)}
       </Box>
     </Box>
@@ -484,7 +489,6 @@ function DoneStepsLineView($: EngineInterface, e: AbovePromptEvent, prompt: Queu
 
   return (
     <Box key={`done-steps-row-${prompt.id}`} flexDirection="row" gap={1}>
-      {PointerColumnView($, e, null)}
       {TipView(elements, `done-steps-${prompt.id}`, isShown ? 'Fold' : 'Show', isShown ? 'folds the finished tasks into this line' : 'shows the finished tasks',
         <Button key={`done-steps-${prompt.id}`} label={label} onPress={() => toggleDoneSteps($, prompt.id)} />)}
     </Box>
@@ -500,7 +504,7 @@ function StepView($: EngineInterface, e: AbovePromptEvent, prompt: QueuedPrompt,
 
   return (
     <Box key={`step-row-${prompt.id}-${number}`} flexDirection="row" justifyContent="space-between" alignItems="center" gap={1}>
-      {PointerColumnView($, e, pointer)}
+      {PointerOverlayView($, e, pointer)}
       <Box flexGrow={1} flexShrink={1} minWidth={0}>
         <Text key={`step-${prompt.id}-${number}`} wrap="wrap" dimColor={step.state === 'done'}
           color={step.state === 'in_progress' ? LOOK.accent : undefined}>

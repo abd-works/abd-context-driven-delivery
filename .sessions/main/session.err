@@ -8147,3 +8147,26 @@ Traceback (most recent call last):
     raise StoryLinkWithoutTarget(kind, shown)
 cdd_guidance.practices.ux.model.story_link.StoryLinkWithoutTarget: The story link '[Display Plans](tests/.context/story-map.md#s-customer----display-plans)' names no path: write it as a markdown link to the story's path, [key](#epic/story)
 
+2026-12-08T03:12:18Z prompt-queue.set_steps PromptNotQueued: no prompt '3d951cce1657' is on the queue of chat f29ceb88-8ef8-4727-935f-0f040bbb6cac, which holds a507a5bc81e2, e96ba9fc353d, 90fc34b00dad; 3d951cce1657 was taken off the queue at 2026-12-08T03:12:17.986208+00:00
+Traceback (most recent call last):
+  File "C:\Users\jeffa\.cdd\runtime-1c77b1108ad2\harness\mcp\mcp_server.py", line 937, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-1c77b1108ad2\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-1c77b1108ad2\harness\agent_tools\agent_tools.py", line 1058, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-1c77b1108ad2\harness\agent_tools\agent_tools.py", line 887, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-1c77b1108ad2\tools\prompt_queue\prompt_queue.py", line 863, in set_steps
+    return self._changing(prompt, lambda found: found.plan(steps))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-1c77b1108ad2\tools\prompt_queue\prompt_queue.py", line 939, in _changing
+    change(self._found(held, prompt))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\.cdd\runtime-1c77b1108ad2\tools\prompt_queue\prompt_queue.py", line 1049, in _found
+    raise PromptNotQueued(prompt, self._chat, [item.id for item in held], self._taken_off(prompt))
+tools.prompt_queue.prompt_queue.PromptNotQueued: no prompt '3d951cce1657' is on the queue of chat f29ceb88-8ef8-4727-935f-0f040bbb6cac, which holds a507a5bc81e2, e96ba9fc353d, 90fc34b00dad; 3d951cce1657 was taken off the queue at 2026-12-08T03:12:17.986208+00:00

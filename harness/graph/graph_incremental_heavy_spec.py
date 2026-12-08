@@ -143,7 +143,7 @@ _RENAME_PYTHON_OPERATION_STEPS_INVOKE = _Edit(_SLICE, "rename an operation a sto
                                               "    def load(self, force: bool, apart: bool)", "    def load_all(self, force: bool, apart: bool)")
 _CHANGE_SLICE_SCENARIO_FILE = _Edit(_SLICE, "change a story's scenario file",
                                     "story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md",
-                                    "*Then* the file bar is 420 pixels wide", "*Then* the file bar is 420 pixels wide and its folders stay open")
+                                    "*Then* the file bar lists *order.py* alone", "*Then* the file bar lists *order.py* and nothing else")
 _CHANGE_STORY_MAP = _Edit(_SLICE, "change an epic's description in the story map", ".context/story-map.md",
                           "None of it is built yet:", "Nothing of it is built yet:")
 _CHANGE_PYTHON_SPEC = _Edit(_SLICE, "change a Python spec", "harness/graph/file_lines_spec.py",

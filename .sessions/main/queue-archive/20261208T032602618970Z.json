@@ -1,0 +1,29 @@
+{
+  "chat": "f29ceb88-8ef8-4727-935f-0f040bbb6cac",
+  "taken_off": "2026-12-08T03:26:02.618970+00:00",
+  "prompts": [
+    {
+      "id": "7a636f3b2d9d",
+      "text": "this is a test dont do anything",
+      "steps": [
+        {
+          "text": "Run the 11 affected heavy specs one at a time, timing every example",
+          "state": "done"
+        },
+        {
+          "text": "Run graph_incremental again with its edit pointed at a line that still exists",
+          "state": "in_progress"
+        },
+        {
+          "text": "Analyse where the slow ones spend their time (session_graph 159 s first)",
+          "state": "in_progress"
+        },
+        {
+          "text": "Report results and proposed fixes, and ask before fixing",
+          "state": "pending"
+        }
+      ],
+      "is_done": true
+    }
+  ]
+}

@@ -1,0 +1,29 @@
+{
+  "chat": "f29ceb88-8ef8-4727-935f-0f040bbb6cac",
+  "taken_off": "2026-12-08T03:32:57.098489+00:00",
+  "prompts": [
+    {
+      "id": "9d22880350c7",
+      "text": "Queue panel: show a card's steps directly under its goal title, full width and left-aligned, so they can be read",
+      "steps": [
+        {
+          "text": "Find where the queue panel lays out a card's steps",
+          "state": "done"
+        },
+        {
+          "text": "Move the steps under the title at full width",
+          "state": "done"
+        },
+        {
+          "text": "Run the panel's tests (234 pass); on screen once the lane serves 2ab4dac83",
+          "state": "in_progress"
+        },
+        {
+          "text": "Commit and push",
+          "state": "done"
+        }
+      ],
+      "is_done": true
+    }
+  ]
+}

@@ -1,0 +1,13 @@
+{
+  "is_on": true,
+  "prompts": [],
+  "themes": {
+    "Widget": "front door",
+    "Cog": "launcher",
+    "Zap": "versioned builds",
+    "Bolt": "live chats, mailboxes",
+    "Pixel": "connectivity lead",
+    "Sparky": "release 1.3.0",
+    "Gizmo": "thin slice drawing"
+  }
+}

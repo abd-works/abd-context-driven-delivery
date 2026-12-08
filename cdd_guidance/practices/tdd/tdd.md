@@ -99,6 +99,21 @@ Starting Python and importing a spec's modules costs close to a second for each 
 
 Only an example that is still slow, or that exists to prove the real resource, moves to the heavy spec under the same described subject, keeping its stubbed twin in unit.
 
+### Make heavy and e2e tests fast
+
+A heavy or e2e spec is allowed a real resource, not unlimited time: a heavy spec file runs within 30 s and an e2e spec file within 60 s. Past that the heavy tier stops being run every hour and the e2e tier stops being run before each release, and a break waits for whoever runs them next. Measure the same way as a unit file, with every example's time logged and the slow files profiled, but read the setup first: in a heavy file the time is almost never in its examples. When this repository's heavy specs were timed, one file's 37 examples took 0.6 s of its 15 s, and the rest was building its graphs before the first example.
+
+Look, in order, for:
+
+1. **Setup built more often than the examples need it.** A spec that builds a whole copy of the project for each of 18 edits, or a fresh project for each context, pays for every build before any example runs. Build one copy in `before.all` and give the examples that change it a cheap copy or a reset, as for a unit fixture.
+2. **A load bigger than its assertion needs.** A spec that writes 400 files of ten classes each to check that a view answers within a second spent 159 s building the graph. Size the load to what the example proves: the smallest load at which the slow path would show.
+3. **A real wait the spec cannot shorten.** A save that waits for two quiet seconds costs those seconds in every example that waits for it. Give the code the wait as a value the spec can set short, and wait on the event the code raises, never on a sleep longer than the wait.
+4. **A connection opened for every request.** A client that opens a new connection for each call leaves each port waiting after it closes; under a spec's load Windows ran out of ports and every call failed with "All connection attempts failed". Keep connections open between requests, in the code, since the real server pays the same cost.
+5. **A server, browser, or agent started per example.** Start one per file and share it, unless the example is about starting it.
+6. **Slow production code.** A view that scanned the whole working copy for changed files on every call was called hundreds of times by one spec. Fix the code, as for a unit test.
+
+A heavy spec reads and edits only files it made or copied, never lines of the live repository's own files: a spec that edited a scenario line of a real story test failed every example the day that story was reworded.
+
 ### Cadence
 
 Stay off the person's thread. In the foreground run only what proves the change just made; every larger run (the whole unit tier, heavy, e2e) goes to a sub-task or background process, and its result is reported when it comes back.
@@ -183,7 +198,13 @@ Whenever you create, alter, or delete acceptance tests or BDD specs. Follow thes
 - **`spec-cheap-to-import`** — A spec file imports only what its examples use, and small behaviours of one subject share a file, because each file costs a Python start and its imports, close to a second, before its first example runs.
 - **`no-wait-in-unit-test`** — A unit test never sleeps or polls; time, retries, and timeouts come from a fake clock.
 - **`noise-is-fixed-in-the-harness`** — A screen that changes between e2e runs only by timing, animation, or a value the system mints is made deterministic in the harness (a fixed clock, a fixed value, a settled page), never accepted as noise, because accepted noise hides the next real change behind it.
-- **`budget-never-raised`** — The 100 ms, 2 s, and 25 s budgets are never raised to make a slow test pass; the test gets fast or moves tier.
+- **`heavy-file-within-30-seconds`** — A heavy spec file runs within 30 s, its setup included, because a heavy tier that takes too long to run every hour is run less often and its breaks wait longer.
+- **`e2e-file-within-60-seconds`** — An e2e spec file runs within 60 s, its server and browser start included, because a slow e2e tier is skipped before a release.
+- **`heavy-load-sized-to-its-assertion`** — A heavy example's load, such as files written or nodes built, is the smallest at which the behaviour it proves would show, because a load sized past its assertion costs its build on every run and proves nothing more.
+- **`real-wait-set-short-by-the-spec`** — A wait the code makes, such as a quiet time before a save or a retry delay, is a value the heavy or e2e spec sets short, and the spec waits on the event the code raises, never a fixed sleep, because a spec that waits out the real time pays it in every example.
+- **`one-server-per-file`** — A heavy or e2e file starts its server, browser, or agent once and shares it with its examples, unless the example proves the start itself, because a start per example multiplies the file's time by its examples.
+- **`heavy-spec-edits-its-own-files`** — A heavy spec edits only files it made or copied into its own throwaway project, never a line of the live repository's own files, because a spec that edits a real file fails the day that file is reworded.
+- **`budget-never-raised`** — The 100 ms, 2 s, 25 s, 30 s, and 60 s budgets are never raised to make a slow test pass; the test gets fast or moves tier.
 
 **Stubs and heavy coverage**
 - **`stubbed-boundary-has-heavy-coverage`** — Every boundary a unit spec stubs is run for real by a heavy or e2e example with the same `should` sentence under the same subject. A stub with none is unchecked and drifts from the real thing. The graph lists a unit spec that puts a stand-in somewhere (a mock, a patch, a spy, or a class named as a fake, a stub or a mock) while no heavy or e2e spec has any of its `should` sentences under its subject. Read each: the graph cannot tell whether the stand-in sits at an architecture boundary, and a heavy example worded another way covers it unseen. {{decided.stubbed_boundary_has_heavy_coverage}}
@@ -271,6 +292,16 @@ The last verification of a release runs the unit tier slowly and carefully, so t
 4. **Fix each one, one file at a time,** and run that file alone again to see it within budget before taking the next. Fixing several files before timing them again leaves you unable to tell which change helped and which made things worse.
 5. **Run the whole tier once with `scripts/test.ps1`** and record its wall time. The check is finished only when no file is over 2 s, no example is over 100 ms, and the tier is within 25 s.
 
+### Heavy and e2e tier speed, one spec at a time
+
+Hardening times the heavy and e2e tiers the same way, so they stay fast enough to run on their cadence.
+
+1. **Run every heavy and e2e spec file alone, one at a time, with every example's time logged,** on a machine no other chat is running specs on, and record each file's total and the sum of its examples. Run each in its own throwaway `CDD_HOME`, as `scripts/test.ps1` does.
+2. **Rank the files longest first,** and set each file's total against the sum of its examples, so setup and start-up time is seen apart from the examples.
+3. **Find the cause of every heavy file over 30 s and every e2e file over 60 s,** from the causes listed in Make heavy and e2e tests fast, profiling the file rather than guessing. Write the cause beside the file in the ranking.
+4. **Fix each one, one file at a time,** and run it alone again within its budget before taking the next.
+5. **Run each tier once with `scripts/test.ps1`** and record its wall time.
+
 ### Rules
 
 ```yaml
@@ -278,7 +309,7 @@ alwaysApply: false
 globs: "**/exploratory-testing/**,**/e2e-test-results/**,**/.pycache/spec-seconds.json,scripts/test.ps1"
 ```
 
-Whenever you harden a release for production, by exploratory testing, a regression run, or a unit tier speed check. Follow these rules.
+Whenever you harden a release for production, by exploratory testing, a regression run, or a speed check of the unit, heavy, or e2e tier. Follow these rules.
 
 **Exploratory testing**
 - **`themes-confirmed-by-the-person`** — Every theme in `exploratory-testing/coverage-themes.md` carries its evidence and was confirmed or added by the person before any robot started, because robots sent to themes nobody agreed to test the wrong risks.
@@ -300,3 +331,8 @@ Whenever you harden a release for production, by exploratory testing, a regressi
 - **`every-over-budget-file-root-caused`** — Every unit file over 2 s and every example over 100 ms in that ranking has its cause written beside it, found by profiling, not guessed, because a slow test fixed without its cause comes back slow in the next file written the same way.
 - **`one-file-fixed-at-a-time`** — Each slow file is fixed and run alone again, within its budget, before the next file is changed, so every change is known to have helped.
 - **`hardening-ends-with-the-tier-within-budget`** — Hardening is not finished while any unit file is over 2 s, any example over 100 ms, or the whole tier, run once with `scripts/test.ps1` after the fixes, over 25 s; its wall time is recorded. A release that leaves the tier slow hands the next release a tier nobody runs after each change.
+
+**Heavy and e2e tier speed**
+- **`every-heavy-and-e2e-file-timed-alone`** — Before a release, every heavy and e2e spec file is run on its own, one at a time, with every example's time logged, and the files are ranked longest first, because a file's setup and start-up never show in its examples' times.
+- **`every-slow-heavy-or-e2e-file-root-caused`** — Every heavy file over 30 s and every e2e file over 60 s in that ranking has its cause written beside it, found by profiling, not guessed.
+- **`hardening-ends-with-heavy-and-e2e-within-budget`** — Hardening is not finished while any heavy file is over 30 s or any e2e file over 60 s; each tier's wall time, run once with `scripts/test.ps1` after the fixes, is recorded.
