@@ -279,7 +279,7 @@ class GraphReads:
         other files stay as the manifest kept them, so the next current naming no practice finds them changed and reads
         them. The whole working copy is still read again when what the graph was read from changed."""
         graph = self._graph
-        if self.changing.is_held_elsewhere and self._holds_whole_read():
+        if self.changing.is_held_elsewhere and self.holds_whole_read:
             report_progress("Reading the graph as last held, while another call changes it")
             return None
         with self.changing:
@@ -302,7 +302,8 @@ class GraphReads:
             self._read_changed(check, apart)
             return None
 
-    def _holds_whole_read(self) -> bool:
+    @property
+    def holds_whole_read(self) -> bool:
         """Whether the graph holds the whole working copy as some current read it, with the manifest of that read and
         no failed refresh since; never while the whole working copy is read again, which opens every practice empty
         before it reads, so a call reading it then would find none of its nodes."""
@@ -393,14 +394,14 @@ class GraphReads:
     def _changed_unsaved(self) -> None:
         """The graph changed and its file does not hold the change: write it once the changes stop, or before the file
         is read (``saving``), when the graph holds the whole working copy as read, as a restarted server trusts."""
-        if self._holds_whole_read():
+        if self.holds_whole_read:
             self.saving.add()
 
     def save_whole(self) -> None:
         """Write the graph to its JSON file with its manifest when it holds the whole working copy as read, and nothing
         when it holds less, or may hold half a failed refresh: a restarted server trusts what the file holds."""
         with self.changing:
-            if self._holds_whole_read():
+            if self.holds_whole_read:
                 self._graph.save_json()
 
     def refresh(self, paths: list[str], apart: bool, checks: bool = True) -> GraphLoaded:

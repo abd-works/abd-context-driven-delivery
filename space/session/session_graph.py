@@ -214,10 +214,19 @@ class SessionGraph:
             self._session.log.by(call.request.chat if call is not None else None).failure(failure, tool="session graph warm")
             raise
 
-    def _waited_for_warming(self) -> None:
-        """Wait for the warm read running on its own thread, unless this is that thread."""
+    @property
+    def syncing(self) -> bool:
+        """Whether the warm read is still reading the files changed since the graph was saved, while views answer from
+        the graph as saved, so a view can say the graph is still syncing."""
         warming = self._warming
-        if warming is None or warming is threading.current_thread():
+        return warming is not None and warming.is_alive()
+
+    def _waited_for_warming(self) -> None:
+        """Wait for the warm read running on its own thread, unless this is that thread or the graph already holds the
+        whole working copy as saved: a view then answers from it at once, as ``GraphReads.current`` reads a graph as
+        last held while another call changes it, and the warm read's changed files reach the next read."""
+        warming = self._warming
+        if warming is None or warming is threading.current_thread() or self.graph.reads.holds_whole_read:
             return
         with THREAD_WAITS.waiting():
             warming.join()
