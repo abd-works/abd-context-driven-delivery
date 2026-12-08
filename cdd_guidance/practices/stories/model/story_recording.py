@@ -248,6 +248,17 @@ class StoryRecording:  # id:cl-fzu4qz
         for increment in self.story_map.increments:
             increment.record(self, self._in_graph.root)
 
+    def write_stories_read_again(self) -> None:
+        """Write only the stories whose parts a refresh dropped, each onto the story node the graph already holds and
+        under the epic that node already sits under: a refresh of story tests and scenarios files drops every part of
+        the stories they write, so those stories hold no part, while every other story keeps its scenarios,
+        backgrounds and examples, and its node, as the graph read them. Epics and increments stay as they are."""
+        for story in [*self.story_map.descendants.stories(), *self.story_map.unplaced_stories]:
+            held = self._in_graph.node(self._own_id(story, f"stories:Story:{file_of(story)}:{story.name}"))
+            if held is None or self.graph.edges.direct_children(held):
+                continue
+            story.record(self, self.graph.edges.direct_parent(held))
+
     def announce(self, story: "Story") -> None:
         self.story_at += 1
         if self.on_node is not None:

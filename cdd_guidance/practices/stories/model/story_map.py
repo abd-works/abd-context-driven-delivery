@@ -1780,6 +1780,12 @@ class StoryMap(StoryNode, FormatAdapter):  # id:cl-b3746t
         with self.batch_schema_sync():
             StoryRecording(self, practice, on_node).write()
 
+    def record_stories_read_again(self, practice: "PracticeGuidance") -> None:
+        """Write onto practice only the stories of this map whose parts a refresh dropped, each onto the story node the
+        graph holds (``StoryRecording.write_stories_read_again``)."""
+        with self.batch_schema_sync():
+            StoryRecording(self, practice, None).write_stories_read_again()
+
     def record_increments(self, practice: "PracticeGuidance", node_of: Callable[["StoryNode"], Optional["Node"]]) -> None:
         """Write only this map's increments onto practice, each delivering the story nodes the graph already holds for
         its stories (node_of), as a read of the thin slice alone does."""

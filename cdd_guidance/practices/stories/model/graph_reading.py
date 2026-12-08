@@ -31,6 +31,7 @@ from cdd_guidance.practices.stories.model.story_node_types import StoryNodeTypes
 from cdd_guidance.practices.stories.model.holder_invokes import HolderInvokes
 from cdd_guidance.practices.stories.model.realization_links import RealizationLinks
 from cdd_guidance.practices.stories.model.relinked_steps import RelinkedSteps
+from cdd_guidance.practices.stories.model.stories_read_again import StoriesReadAgain
 from cdd_guidance.practices.stories.model.step_lines import StepLines, is_markdown
 from cdd_guidance.practices.stories.model.term_links import ModelHeadings, TermLinks
 from cdd_guidance.practices.stories.model.test_runs import TEST_RUN_TYPES, TestRuns
@@ -183,6 +184,9 @@ class StoriesReading(PracticeReading):  # id:cl-b84syu
         held = self._files_held()
         if not any(path in held or self._is_story_file(path) for path in files) or self._increments_alone(files, held):
             return []
+        alone = StoriesReadAgain(self).files_with(files)
+        if alone is not None:
+            return alone
         maps = {path for path in files if is_story_map_file(path)} | {found for found in map(self._map_beside, files) if found is not None}
         return sorted(held.union(maps, *(self._story_files_of(path) for path in maps)))
 
@@ -268,7 +272,10 @@ class StoriesReading(PracticeReading):  # id:cl-b84syu
         self._realization_headings = None
         story_map = self._story_map()
         report_progress("stories · record")
-        story_map.record(self.practice, on_node=lambda detail: report_progress(f"stories · record · {detail}"))
+        if StoriesReadAgain(self).reads_stories_alone(self.scope.named or []):
+            story_map.record_stories_read_again(self.practice)
+        else:
+            story_map.record(self.practice, on_node=lambda detail: report_progress(f"stories · record · {detail}"))
         self._link_background_givens()
         ExampleObservations(self.story_tree).link()
         clean = self.object_model
