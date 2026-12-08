@@ -133,6 +133,34 @@ class CardPlaces:
             oclass.node_place = self._places.get(oclass.line or 0)
 
 
+class PathPlaces:
+    """The place each class card of one drawing was given by its node in the knowledge graph, by the card's path: what
+    a render's worker process is handed with the drawing, which it reads in the drawing's format, so each class it reads
+    takes the place held for its path, never for its name alone or where it is drawn."""
+
+    def __init__(self, places: dict[str, LinkTarget]) -> None:
+        self._places = dict(places)
+
+    @classmethod
+    def of(cls, cards: Iterable[tuple[OoadClass, str]]) -> "PathPlaces":
+        """The places cards carry, each class by its path."""
+        return cls({path: oclass.node_place for oclass, path in cards if path and oclass.node_place is not None})
+
+    @classmethod
+    def from_text(cls, text: str) -> "PathPlaces":
+        return cls({path: LinkTarget.from_record(place) for path, place in json.loads(text).items()})
+
+    @property
+    def text(self) -> str:
+        return json.dumps({path: place.record() for path, place in self._places.items()})
+
+    def give(self, cards: Iterable[tuple[OoadClass, str]]) -> None:
+        """Give each class of cards, read from the drawing, the place held for its path; a class at a path that holds
+        none carries no place."""
+        for oclass, path in cards:
+            oclass.node_place = self._places.get(path) if path else None
+
+
 class IdentityPlaces:
     """The place each class card of one drawing was given by its node in the knowledge graph, by the identity the card
     was drawn with: what a render's worker process is handed with the drawing, which it reads in the drawing's format,

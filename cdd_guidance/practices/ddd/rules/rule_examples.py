@@ -13,7 +13,7 @@ from __future__ import annotations
 from functools import partial
 from pathlib import Path
 
-from harness.graph.rule_fixture import RuleFixture, RulePair, SchemaRuleRun
+from harness.graph.rule_fixture import RuleFixture, SchemaRuleRun
 
 from cdd_guidance.practices.clean_engineering.rules.rule_examples import FIXTURE_FOLDER, source_suffix
 from cdd_guidance.practices.ddd.ddd import Ddd
@@ -82,37 +82,8 @@ def _has_both_sides(slug: str) -> bool:
     return (_EXAMPLES / slug / "faulty" / "faultyAsset.py").is_file() and (_EXAMPLES / slug / "repaired" / "repairedAsset.py").is_file()
 
 
-# A domain model whose second aggregate carries the identity given, the first aggregate's (000002) when copied.
-_IDENTIFIED_MODEL = (
-    "# Shop\n"
-    "\n"
-    "## Ordering | Sales <!-- id:bo-000001 -->\n"
-    "\n"
-    "Takes orders.\n"
-    "\n"
-    "### Order <!-- id:ag-000002 -->\n"
-    "\n"
-    "Keeps its lines priced.\n"
-    "\n"
-    "### Invoice <!-- id:ag-{invoice} -->\n"
-    "\n"
-    "Bills a placed order.\n"
-)
-
-
-def assert_formats_share_identity_pair() -> None:
-    """formats-share-identity flags an aggregate that carries another aggregate's identity, which a copied heading
-    makes, and passes a model whose aggregates each carry their own."""
-    RulePair(
-        BY_SLUG["formats-share-identity"],
-        RuleFixture(Ddd, {".context/domain-model.md": _IDENTIFIED_MODEL.format(invoice="000002")}),
-        RuleFixture(Ddd, {".context/domain-model.md": _IDENTIFIED_MODEL.format(invoice="000003")}),
-    ).check()
-
-
 # What proves each rule flags its failing asset and passes its repaired one, for the spec every practice shares: a
 # rule has a pair once its example folder holds a faulty and a repaired asset, or it is written above.
 EXAMPLE_PAIRS = {
     **{slug: partial(assert_ddd_example_pair, slug) for slug in BY_SLUG if _has_both_sides(slug)},
-    "formats-share-identity": assert_formats_share_identity_pair,
 }

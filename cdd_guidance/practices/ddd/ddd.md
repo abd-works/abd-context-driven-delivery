@@ -60,7 +60,6 @@ Use these rules when defining domain logic in code, a model, or language.
 - **`vocabulary-traces-to-domain-source`** — Trace every term back to domain experts or an upstream artifact. Invent a word and each layer keeps its own glossary.
 - **`read-all-source-context-in-full`** — Before locking a context boundary or aggregate, read every referenced segment, sketch, grill-answer, and handoff in full. Titles and indexes show words, not mechanics; a boundary drawn from headings alone misses coupling that shows up only in the prose.
 - **`do-not-invent-concepts`** — Only model contexts, aggregates, and types the source describes or the user explicitly asks for. Invented contexts and DTO-shaped nouns become code nobody asked for and integrations nobody planned.
-- **`formats-share-identity`** — Keep each node's identity as every format writes it: the `<!-- id:bo-4k2p9x -->` mark on a bounded context's or aggregate's heading, and the identity each drawing or JSON format writes for it. Copy a line without its identity, and carry a rename into every format the node is written in, because the graph knows a node read from two formats as one node only by that identity; a copied identity makes two nodes claim to be one, and a rename made in one format only reads as two names for one node. {{decided.formats_share_identity}}
 
 ---
 

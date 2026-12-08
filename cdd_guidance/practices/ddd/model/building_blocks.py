@@ -9,7 +9,6 @@ its stereotypes, its members, and the invariants it lists. Each format writes th
 from __future__ import annotations
 
 from harness.graph.model_node import ModelNode
-from harness.markdown.identity_mark import IdentityMark
 from harness.markdown.markdown import heading_anchor
 
 from cdd_guidance.practices.clean_engineering.model import Module, OoadClass
@@ -98,21 +97,16 @@ class DomainClass(DomainNode, OoadClass):  # id:cl-dxokjl
 
     @staticmethod
     def from_heading(heading: str) -> "DomainClass":
-        """An empty card for `Name <<Stereotype>> …`, carrying the identity the heading's mark names
-        (``<!-- id:cl-c4rt01 -->``)."""
-        mark = IdentityMark(heading)
-        card = DomainClass.named(plain_class_name(mark.words), marks_in(mark.words))
-        card.identity = mark.identity
-        return card
+        """An empty card for `Name <<Stereotype>> …`."""
+        return DomainClass.named(plain_class_name(heading), marks_in(heading))
 
     @staticmethod
     def from_code(oclass: OoadClass) -> "DomainClass":
         """The card a class read from code or a class drawing is: the building block its DDD stereotypes, or its name,
-        make it, holding the class's own members, without its constructor, its identity, its intent, and the place its
+        make it, holding the class's own members, without its constructor, its intent, and the place its
         node gives it."""
         card = DomainClass.named(oclass.name, TacticalClass(oclass).building_block_stereotypes)
         card.sequential_order = oclass.sequential_order
-        card.identity = oclass.identity
         card.intent = oclass.intent
         card.node_place = oclass.node_place
         card.properties = list(oclass.properties)
