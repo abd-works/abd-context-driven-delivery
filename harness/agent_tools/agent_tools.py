@@ -662,7 +662,9 @@ class AgentToolSet(AgentToolSetOrigin):
     def _published_tools(self) -> dict[str, AgentTool]:
         merged: dict[str, AgentTool] = {}
         merged.update(self._instruction_members)
-        merged.update(self.operations)  # @agent_tool wins same name — MCP must invoke, not only expand
+        # Read apart from ``operations``, which a domain class made a toolset, such as a model class holding its own
+        # operations, names for itself. An @agent_tool wins the same name: MCP must invoke it, not only expand it.
+        merged.update(self._operation_members)
         for name, tool in self._discover_enlisted_members().items():
             merged.setdefault(name, tool)
         merged.update(self._discover_collection_tools())
@@ -717,14 +719,14 @@ class AgentToolSet(AgentToolSetOrigin):
         return ToolsetMembers.of(type(self))
 
     @property
-    def operation_type(self) -> type[AgentOperation]:
+    def agent_operation_type(self) -> type[AgentOperation]:
         """The kind of tool each ``@agent_tool`` of this toolset is published as; a toolset whose tools log their calls
         another way, such as a guidance action, names its own."""
         return AgentOperation
 
     def _discover_operations(self) -> dict[str, AgentOperation]:
         return {
-            name: self.operation_type(name=name, callable=self._operation_callable(name, member), toolset=self)
+            name: self.agent_operation_type(name=name, callable=self._operation_callable(name, member), toolset=self)
             for name, member in self._members.annotated if AgentToolAnnotation.annotates(member)
         }
 

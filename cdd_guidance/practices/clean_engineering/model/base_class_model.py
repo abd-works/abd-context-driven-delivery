@@ -3,13 +3,15 @@
 from __future__ import annotations
 
 from pathlib import Path
-from typing import Iterable, List, Optional
+from typing import TYPE_CHECKING, Iterable, List, Optional
 
+from harness.agent_tools import agent_toolset
 from harness.graph.model_node import ModelChildren
 from harness.graph.same_places import SamePlaces, tree_places
 from harness.graph.graph import Graph
 from harness.guidance.link_target import LinkTarget
 from harness.guidance.practice_formats import FormatAdapter
+from harness.markdown.format import Format
 
 from cdd_guidance.practices.source_code import CodeBody
 from cdd_guidance.practices.clean_engineering.model.concept import Concept
@@ -21,6 +23,10 @@ from cdd_guidance.practices.clean_engineering.model.property import Property
 from cdd_guidance.practices.source_code import ClassReference, ScriptImports
 from cdd_guidance.practices.clean_engineering.model.source_facts import CONSTRUCTOR_NAMES, ClassSourceFacts
 from cdd_guidance.practices.clean_engineering.model.type_refs import domain_type_names
+
+if TYPE_CHECKING:
+    from harness.graph.graph import Node
+    from harness.guidance.guidance import PracticeGuidance
 
 
 _EXAMPLE_EXTENSION_PREFIXES = ("Fake", "Isolated", "Production")
@@ -95,6 +101,7 @@ def companion_interface_name(class_name: str, known_names: Iterable[str]) -> str
     return None
 
 
+@agent_toolset
 class OoadClass(OoadNode):
     _semantic_type_name = "OoadClass"
     # The kinds of member this class holds; a format's class names its own, which spell their lines in that format.
@@ -125,6 +132,12 @@ class OoadClass(OoadNode):
         self._concepts = ModelChildren(self, "concepts")
         # The names member_names last answered, with the names of its operations and of its properties it joined.
         self._member_names: tuple[frozenset[str], frozenset[str], frozenset[str]] | None = None
+
+    @classmethod
+    def from_graph_node(cls, node: "Node", practice: "PracticeGuidance") -> "OoadClass":
+        """The class of the format node's file is written in, such as a markdown card's, standing on node."""
+        written_by = practice.format_adapters[Format.from_extension(Path(node.source.file).suffix).name].module_type.class_type
+        return written_by(node.name, 1).standing_on(node)
 
     def _start_declaration(self) -> None:
         """What the class's declaration says, empty until its parser or a translation fills it."""

@@ -44,6 +44,7 @@ from cdd_guidance.practices.clean_engineering.model.base_class_model import (
     Module,
     OoadClass,
 )
+from cdd_guidance.practices.clean_engineering.model.ooad_node import OwnLinesNotWritten
 from cdd_guidance.practices.clean_engineering.model.markdown.class_card import REPOSITORY_IN_ROOT, ClassCard
 from cdd_guidance.practices.clean_engineering.model.module_context_files import ModuleMeta, listed_terms
 from cdd_guidance.practices.source_code import split_top_level
@@ -52,6 +53,7 @@ from harness.markdown.markdown import heading_anchor
 
 if TYPE_CHECKING:
     from harness.graph.graph import Graph
+    from harness.graph.node_lines import NodeLines
     from harness.guidance.link_target import LinkTarget
 
 
@@ -141,6 +143,16 @@ class MarkdownOoadClass(OoadClass):
             lines.extend(ClassCard([], writes_constructor=self._writes_constructor).lines_of(self))
         lines.append("")
         return "\n".join(lines)
+
+    def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
+        """Write name in place of the class's name in its heading, which writes the name first, its marks, bases, note
+        and any comment after it left as they were, and every other line of the card as it was. A class written in a
+        block inside its root's card, or whose heading does not write its name, is not renamed (*OwnLinesNotWritten*)."""
+        written = lines.text[0]
+        named = re.compile(rf"(?<!\w){re.escape(self.name)}(?!\w)")
+        if self._in_root or not written.startswith("#") or named.search(written) is None:
+            raise OwnLinesNotWritten(self, "rename")
+        lines.first_written_over(named.sub(lambda _found: name, written, count=1))
 
     def heading(self, known_names: List[str]) -> ClassHeading:
         """The class's heading: its stereotypes, then the bases its declaration names."""

@@ -782,7 +782,7 @@ class GuidanceAction:
         return self.session.graph
 
     @property
-    def operation_type(self) -> type[AgentOperation]:
+    def agent_operation_type(self) -> type[AgentOperation]:
         """Each ``@agent_tool`` of an action logs its call as the action, such as ``render``."""
         return GuidanceAgentOperation
 

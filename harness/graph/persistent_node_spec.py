@@ -163,7 +163,13 @@ with shared_context("a persistent node of a practice"):
         with it("should keep the change waiting for that format"):
             expect(self.graph.changes.behind("drawio")).to(equal(1))
 
-    with context("whose change a synch replays, its practice not yet finding its nodes again"):
+
+
+with shared_context("a persistent node of a practice not yet finding its nodes again"):
+    with before.each:
+        self.node, self.graph, self.outcome = _edited_node(*PRACTICE_NODES[self.practice])
+
+    with context("whose change a synch replays"):
         with it("should refuse to replay it, naming the change"):
             change = self.node.change("rename", {"name": "Basket"})
             expect(lambda: type(self.node).replayed_at(change, None)).to(raise_error(NodeNotReplayable))
@@ -191,6 +197,9 @@ with description("a persistent node of each practice"):
         with included_context("a persistent node of a practice"):
             pass
 
+        with included_context("a persistent node of a practice not yet finding its nodes again"):
+            pass
+
     with context("of bdd"):
         with before.each:
             self.practice = "bdd"
@@ -198,9 +207,15 @@ with description("a persistent node of each practice"):
         with included_context("a persistent node of a practice"):
             pass
 
+        with included_context("a persistent node of a practice not yet finding its nodes again"):
+            pass
+
     with context("of source code"):
         with before.each:
             self.practice = "source code"
 
         with included_context("a persistent node of a practice"):
+            pass
+
+        with included_context("a persistent node of a practice not yet finding its nodes again"):
             pass

@@ -38,13 +38,18 @@ class NodeLines:
     def renamed(self, old: str, new: str) -> bool:
         """Write new in place of old in its first line, such as a markdown heading, the last place the line writes it
         every link around it kept; whether the line wrote old, and so was written."""
-        start, _ = self._span
         heading = self.text[0]
         at = heading.rfind(old)
         if at < 0:
             return False
-        self._replace(start, start, [heading[:at] + new + heading[at + len(old):]])
+        self.first_written_over(heading[:at] + new + heading[at + len(old):])
         return True
+
+    def first_written_over(self, line: str) -> None:
+        """Write line in place of its first line, such as a heading a format writes again with a new name, every other
+        line as it was."""
+        start, _ = self._span
+        self._replace(start, start, [line])
 
     def write_over(self, lines: list[str]) -> None:
         """Write lines in place of its own, every line after them moved by as many as lines adds or takes out."""
