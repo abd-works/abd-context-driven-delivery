@@ -1151,6 +1151,432 @@ Observed: `PromptNotify.on_pre_tool_use` on `preToolUse` (`tools/prompt_notify/p
 
 Observed, turned off: `PromptLog` hooks `beforeSubmitPrompt`, `beforeReadFile`, `preToolUse`, `subagentStart` and `afterAgentResponse` to record what Cursor sends the model; `@Hooks(disabled=True)` keeps it from installing today (`tools/prompt_log/prompt_log.py`).
 
+# (E) Interact With Generated Content Using Guidance Panel
+
+The CDD UIs open together as panes of one page, with the guidance panel as its own pane across the top (`space/guidance_panel`, *GuidancePanel*), part of no other UI: the CDD Kanban, the Story UI, the File Explorer, the Content Viewer, the Knowledge Graph app and the Story Explorer, which works with the mockup canvas and later with the working site, each a pane below it, housed in its own app (2026-12-07, "the panel is its own pane across the top of the UI not part of KG"; "the other UIs are not separate browser windows, they are panes, housed in different apps; we don't need windows or tabs"). It replaces the head each app draws for itself today (2026-12-07).
+
+The panel gathers the operations every UI shared, each written once: choosing the session, filtering every open pane by stage, fidelity, practice, pattern, format and rules, sending work to a chat, showing and fixing errors, and turning the other panes on and off. A choice made in the panel updates what every open pane shows: a change notifies each pane, which reads the state again from CDD, so nothing is sent between panes but the notice (2026-12-07, "messaging across should be a simple notify on change").
+
+## (E) Work In A Session
+
+### (S) Person --> Switch Session
+
+Requested (2026-12-07, "change, select ... like the chat ui does").
+
+Replaces [Switch Session](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-and-hand-off-session/choose_and_hand_off_session_story.test.md#story-switch-session), [Open Session](../story_tests/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md#story-open-session); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Display Session Branch And Worktree
+
+Requested (2026-12-07, "displays session, branch, work tree"): the panel names the open session, its branch and its worktree, as the Files app's head does today (`abd-cdd-graph-fixes · graph-fixes · C:\dev\abd-cdd-graph-fixes`).
+
+Replaces [Display Session Card](../story_tests/move-work-forward-from-chat-bar/see-work-in-chat-bar/see_work_in_chat_bar_story.test.md#story-display-session-card); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Create Session
+
+Requested (2026-12-07, "create also like the chat ui does").
+
+Replaces Create New Session; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Add Ticket
+
+Requested (2026-12-07, the chat bar's + Ticket).
+
+Replaces Add Backlog Item From Chat Bar; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> List Session Files
+
+### (E) Choose And Hand Off Session
+
+#### (S) Person --> Restrict Actions To Active Session
+
+Requested (2026-12-07, the chat bar's Active session only).
+
+Replaces [Restrict Actions To Active Session](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-and-hand-off-session/choose_and_hand_off_session_story.test.md#story-restrict-actions-to-active-session); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+#### (S) Person --> Hand Off Session
+
+Replaces Write Session Handoff, [Display Latest Session Handoff](../story_tests/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md#story-display-latest-session-handoff), [Write Ticket Handoff](../story_tests/move-work-forward-on-session-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md#story-write-ticket-handoff); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (E) Sync Session Branch With Git
+
+#### (S) Person --> Commit Work
+
+Requested (2026-11-10, "add feature to backlog widget in chat ui --> have add feature to backlog button and buttons for common repo actions eg push, pull, commit"): a Commit button commits the active session's changes (`WorkingTree.commit`, `repo.working_tree`, in `space/repo/repo.py`).
+
+#### (S) Person --> [Push Work](../space/repo/session_to_main_spec.py)
+
+Observed (2026-11-14): the ⤴ icon, first of the session buttons, calls `repo.push_work` (`Repo.push_work`) for the folder the chat works in: the checkout commits its work on its branch and pushes the branch; nothing is merged. Was Requested (2026-11-10): a Push button pushes the active session's branch.
+
+#### (S) Person --> [Push Session To Main](../space/repo/session_to_main_heavy_spec.py)
+
+Observed (2026-11-14): the ⇪ icon after ⤴, "push & merge to origin/main", asks "Push <session> and merge it to origin/main?", and yes calls `repo.push_to_main` (`Repo.push_to_main`) for the folder the chat works in, whichever repository holds it: the checkout commits its work on its branch and pushes the branch, the main clone merges that branch into the repository's default branch (`Branch.merge_into_default`; `Repo.default_branch` is the branch origin's HEAD names, else main or master), pushes it, and goes back to the branch it had. On main itself it commits and pushes main. The version is not raised; `/version` does that when the person chooses. `repo.merge_to_main` does the same without pushing, for an agent; the chat bar has no button for it (2026-11-14: "we only need the other button").
+
+#### (S) Person --> Pull Latest
+
+Requested (2026-11-10, "add feature to backlog widget in chat ui --> have add feature to backlog button and buttons for common repo actions eg push, pull, commit"): a Pull button pulls the latest commits into the active session's checkout (`Repo.pull` in `space/repo/repo.py`).
+
+## (E) Filter All UIs By Stage And Fidelity
+
+### (S) Person --> Toggle Stages
+
+Requested (2026-12-07, "toggle stages (select multiple if desired)"): one stage or several at once.
+
+Replaces [Display Stage Strip](../story_tests/move-work-forward-from-chat-bar/see-work-in-chat-bar/see_work_in_chat_bar_story.test.md#story-display-stage-strip), Display Stage Fidelities; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Toggle Fidelities
+
+Replaces Select Fidelity, Select Several Fidelities; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Show Only Chosen Stages And Fidelities In Every Open UI
+
+Replaces the per-app filters (2026-12-06): Filter Files By Format In Files App, Toggle Practice In Files App, Keep Chat Bar Practices In Sync, Show Stages In Files App And Chat Bar, Filter Graph Like The File List, Filter Graph By Node Type And Connector In Files App, and the Graph App filters Filter By Practice, Filter By Node Type, Filter By Connector, Select All Or No Filter Choices.
+
+## (E) Filter All UIs By Practice And Pattern
+
+### (S) Person --> Toggle Practices And Patterns
+
+Requested (2026-12-07, "toggle practices ... but patterns need to be included"): the patterns, such as LERN and MERN, toggle beside the practices.
+
+Replaces [Choose Session Practices](../story_tests/move-work-forward-from-chat-bar/choose-session-practices-and-overlays-in-chat-bar/choose_session_practices_and_overlays_in_chat_bar_story.test.md#story-choose-session-practices), [List Available Patterns](../story_tests/move-work-forward-from-chat-bar/choose-session-practices-and-overlays-in-chat-bar/choose_session_practices_and_overlays_in_chat_bar_story.test.md#story-list-available-patterns), [Choose Ticket Practices](../story_tests/move-work-forward-on-session-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-choose-ticket-practices), [Select Pattern Overlays For Session](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/deliver_work_with_overlays_story.test.md#story-select-pattern-overlays-for-session), [Apply Pattern Overlays In Files App](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-practice-and-pattern/toggle-practices-and-patterns/toggle_practices_and_patterns_story.test.md#story-toggle-practices-and-patterns), Select Guidance On The Session; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Show Only Chosen Practices And Patterns In Every Open UI
+
+## (E) Filter All UIs By Format
+
+### (S) Person --> Toggle Formats
+
+Requested (2026-12-07, "toggle formats (only multiple allowed for file explorer)"): the File Explorer takes several formats at once; every other window takes one.
+
+Replaces Choose Format, [Choose Action And Formats](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/generate_fidelity_outputs_on_board_story.test.md#story-choose-action-and-formats), Pick Whiteboard Format Chip; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Chat Bar --> [Keep Chosen Formats Across Actions](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-format/filter_all_uis_by_format_story.test.md#story-keep-chosen-formats-across-actions)
+
+Requested (2026-11-06, "have format saved across actions in fidelity"): the formats picked for a fidelity stay picked when the person switches between generate, render, sketch, iterate, document and fix, so each action writes the same formats without picking them again. Built (2026-11-23): the formats picked for a fidelity are saved on its session (`guidance_selection.py` `select`), and the chat bar and the board show those same chips for every action (`format-choices-client.ts`). Generate, iterate, sketch, render and document each take them (`@on_stage(..., TAKES_FORMATS)`), so every one of their commands names the same `format=` (`GuidanceSelection.commands_on`; `session_spec.py` "should name the same chosen formats for sketch, iterate and document as for generate", `action_catalogue_spec.py`). Fix is not an action on a fidelity's stage, so it has no command of its own to name formats in; validate reads the files in the formats they already have.
+
+### (S) Person --> Show Only Chosen Formats In Every Open UI
+
+## (E) Filter All UIs By Rules And Violations
+
+### (S) Person --> Toggle Rules And Violations
+
+Requested (2026-12-07, "display rules and violations toggle"): the Files app's Rules and Cross-file switches, in every window.
+
+Replaces Browse Files Without Reading Rules, [Filter Callouts Like The Graph](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/toggle_rules_and_violations_story.test.md#story-toggle-rules-and-violations); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Count Violations
+
+Replaces [Count Session Violations From Live Graph](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/count-violations/count_violations_story.test.md#story-count-violations), [Count Fidelity Violations From Live Graph](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/count-violations/count_violations_story.test.md#story-count-violations), [Display Violations Band](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate_fidelity_outputs_on_board_story.test.md#story-display-violations-band); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Open Violations Window
+
+Requested (2026-12-07, "show violations pane"): opens the violations window of Review Violations In A Violations Window.
+
+Replaces Open Validation Report From Violation Count; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+## (E) Comment On Any Window
+
+Comments are a global function: a comment goes on any node, edge or part of any open window and is sent to the chat (2026-12-06).
+
+### (S) Person --> [Add Comment To Node Or Edge In Any Window](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-add-comment-to-node-or-edge-in-any-window)
+
+Was Add Comment To File Selection; replaces Comment On A Story Card and Comment On A Story In Story UI (2026-12-06).
+
+Increment Decoupled And Synchronized UIs (Add Comment To Node Or Edge In Any UI): extends this from a file selection to a node, an edge or any other part of any UI.
+
+Observed (2026-11-14): select lines, right-click, Add comment; Enter adds the comment and sends it, Add keeps it unsent; a marker shows beside the selection's first line (`comment-box-view.tsx`, `file-comments.add`). The menu opened from the keyboard (Shift+F10); a right-click from the browser tool closed it at once, not yet checked by hand.
+
+### (S) Person --> [Edit And Delete Comment On Node Or Edge](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-edit-and-delete-comment-on-node-or-edge)
+
+Increment Decoupled And Synchronized UIs (Edit Comment On Node Or Edge, Delete Comment On Node Or Edge): extends this from a file selection to a node, an edge or any other part of any UI.
+
+Observed (2026-11-14): a press on the marker opens the comment under its lines with its state; Save keeps an edited comment, not sent again; Delete removes it.
+
+### (S) Person --> [Send Comments To Chat As Draft](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-send-comments-to-chat-as-draft)
+
+Increment Decoupled And Synchronized UIs (Send Comments To Chat As Draft): extends this from a file selection to a node, an edge or any other part of any UI.
+
+Observed (2026-11-14): a sent comment lands in the prompt box of the chat that opened the page, with its file, lines and session (`file-comments.send`, a fill); Send all open comments sends every comment not yet sent in one message.
+
+### (S) Chat --> [Mark Comment Processed](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-mark-comment-processed)
+
+Built: a sent comment is processed once the chat's turn that worked on it has ended; the page reads the open file again every two seconds while a comment on it is sent (`SENT_REFRESH_MILLISECONDS`).
+
+### (S) Person --> [Clear Processed Comments](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-clear-processed-comments)
+
+Built: Clear processed removes the processed comments and keeps the ones not sent or still sent. Not walked: no comment was processed on 2026-11-14.
+
+### (S) Files App --> [Show Changed File After Comment](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-show-changed-file-after-comment)
+
+Built: when a comment on the open file is processed, the page shows the file as the chat changed it.
+
+### (S) Files App --> [Show AI Changes As Diff](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-show-ai-changes-as-diff)
+
+Intended: the page marks what the chat changed in the file, as VS Code and Cursor do (`SessionFile.changes`); the board's panel draws it, the Files app does not yet.
+
+## (E) Drive Child Windows From A Parent
+
+The person names one pane as the parent; navigating the parent navigates or filters every child pane, whatever kind it is (2026-12-06). The guidance panel holds the controls: each pane's parent button and sync switch, and Sync all (2026-12-07, "panel needs active pane, parent type button to control sync, as well as sync all panes").
+
+### (S) Person --> Enable Or Disable Synchronization Across UIs
+
+Each pane's sync switch in the panel: on, the pane follows the parent; off, it keeps what it shows.
+
+### (S) Person --> Select Parent UI To Drive Synchronization
+
+The parent button on a pane in the panel makes it the parent; the parent is marked, and only one pane is the parent at a time.
+
+Replaces the board and chat bar driving other apps (2026-12-06): Follow Chat Bar Selection In Files App, Filter Graph To Ticket Scope, Filter Graph To Ticket Practices, Show Board's Active Ticket In Graph, Load Session Folders In Graph, Follow Last Activated Session, Show Board's Active Ticket In Story UI.
+
+### (S) Person --> Sync All Panes With Parent
+
+Sync all in the panel turns sync on for every open pane at once, so each follows the parent.
+
+### (S) Person --> Filter Node Children To Edges From Selected Node In Explorer UI
+
+### (S) Person --> Filter Other Practice Node Children To Items Linked To Parent UI Selected Node
+
+### (S) Person --> Sync And Filter Across Stories UX And Clean Engineering Practice Views
+
+## (E) Send Work To Chat
+
+### (S) Person --> Choose Chat For Messages
+
+Requested (2026-12-07, the chat bar's Chat picker): the chat every message, fix and comment from any window goes to.
+
+### (S) Person --> Send To Chat Directly Or To Prompt First
+
+Requested (2026-12-07, "send chat messages to user first (same as toggle fixes)"): with Send fixes directly off, every message a window sends to the chat, a fix or not, waits in the chat's prompt for the person to edit and send; on, it is sent. Today the switch is the repository's one setting in the Files app's head and the CDD Kanban's, and covers fixes and comments only (`space/session/fix_sending.py` *FixSending*).
+
+Replaces Fill Prompt With Fidelity Action, [Send Tile Action To Chat](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/generate_fidelity_outputs_on_board_story.test.md#story-send-tile-action-to-chat); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> [Add File Or Selection To Chat Context](../story_tests/interact-with-generated-content-using-guidance-panel/send-work-to-chat/send_work_to_chat_story.test.md#story-add-file-or-selection-to-chat-context)
+
+Requested (2026-11-15, "on right click of file we also need an add to context option; same with selected text in file viewer; adds to chat context like Claude functionality does in file viewer"). Intended: Add to context, in the right-click menu of a file in the file bar and, beside Add comment, of lines selected in the source view, attaches the file by its path from the session's root, or the path, line range and selected text, to the chat that opened the Files app. As Claude's own file viewer does, it goes with the chat's next prompt rather than being sent on its own. One mechanic, so a file and a selection are two scenarios of this story.
+
+Built (2026-11-15): Add to context on a file's or folder's right-click menu in the file bar, and beside Add comment on the source view's right-click menu for selected lines, calls `session.add_to_chat_context` (`Session.add_to_chat_context`), which queues a fill for the chat that opened the Files app: `@path ` for a whole file, the path, the range and each line quoted (`Range.context`) for a selection. A chat not connected refuses it, and the page says so in a toast.
+
+## (E) Show And Fix Errors
+
+### (S) Person --> Display Error In Every UI
+
+Requested (2026-12-07, "common logic for error display and fix / send to chat / chat auto fixes (sub package / errors)"): an error in any window shows the same way, with Fix and Send to chat, and is fixed by the chat on its own when Send fixes directly is on.
+
+Replaces Copy Load Failure For Agent; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Send Error To Chat To Fix
+
+Replaces [Send Failure To Be Fixed](../story_tests/interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/send_error_to_chat_to_fix_story.test.md#story-send-error-to-chat-to-fix), [Debug A Failure From Chat Bar](../story_tests/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md#story-debug-a-failure-from-chat-bar), Report Refused Story Map Edit To Chat; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Fix Error Automatically In Chat
+
+## (E) Open UIs And Keep CDD Running
+
+### (S) Person --> Open Any UI
+
+Requested (2026-12-07, "displays all UIs"): the panel offers every window, as the chat bar's Graph button and the Files app's practice buttons do.
+
+Replaces Open Board From Chat, [Open App From Health Panel](../story_tests/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/check_cdd_server_and_apps_in_chat_bar_story.test.md#story-open-app-from-health-panel), Open Editor App From App Status Row, [Open App On The Chat's Session And Lane](../story_tests/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/check_cdd_server_and_apps_in_chat_bar_story.test.md#story-open-app-on-the-chats-session-and-lane), [Open Story UI On Ticket Scope](../story_tests/interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/open_any_ui_story.test.md#story-open-any-ui), Open Stories File In Story UI Editor, [Invoke Story Explorer In Session Context](../story_tests/interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/open_any_ui_story.test.md#story-open-any-ui), [Invoke Claude Design Story Explorer From Chat Bar](../story_tests/move-work-forward-from-chat-bar/integrate-practice-content-editor-apps-in-chat-bar/integrate_practice_content_editor_apps_in_chat_bar_story.test.md#story-invoke-claude-design-story-explorer-from-chat-bar); their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Reconnect And Restart CDD
+
+Replaces [Reconnect CDD Server](../story_tests/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/check_cdd_server_and_apps_in_chat_bar_story.test.md#story-reconnect-cdd-server), Restart Parts From Chat Bar, Reconnect CDD Server From Board, Reload Everything With One Button; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+### (S) Person --> Update CDD
+
+Requested (2026-12-07, the chat bar's Update).
+
+Replaces Update CDD From Chat Bar, Display CDD Version Badge; their scenarios move here, with the panel's details as scenarios (2026-12-07).
+
+## (E) Arrange Panes
+
+Every UI is a pane under the guidance panel; the person chooses which panes show and lays them out (2026-12-07).
+
+### (E) Show Every UI As A Pane
+
+Each UI is a pane below the guidance panel, housed in its own app and drawn without its own top bar, the session picker and filters each app shows when it is opened on its own (2026-12-07). The chat bar stays in Claude Code and shows the panel's choices in its own bar.
+
+#### (S) Person --> Put Guidance Panel On Chat Bar
+
+#### (S) Person --> Show Board As Pane
+
+#### (S) Person --> Show Story UI As Pane
+
+#### (S) Person --> Show File Explorer And Content Viewer As Panes
+
+#### (S) Person --> Show Story Explorer As Pane
+
+The Story Explorer is a pane as well as a page of the rendered design canvas: one wrapper, the *StoryExplorerWindow*, puts it under the panel and keeps it in step with the other panes, and the canvas draws the same explorer (2026-12-07, "the mockup needs a component to wrap the syncing and orchestration with other views so the story explorer is also a UI, not a rendered design canvas").
+
+#### (S) Person --> Show KG App As Pane
+
+#### (S:technical) Guidance Panel --> Refactor Every Window Head Onto The Guidance Panel
+
+Requested (2026-12-07, "a reskin and integration of board/story UI, file explorer top panels; applicable to ALL UIs"): the CDD Kanban, the Story UI, the File Explorer and the Story Explorer drop their heads, and the guidance panel above them draws what they drew, its components shaped like the generated type-safe classes over the Python they call (cdd-architecture pattern), in the same package folders.
+
+#### (S:technical) Guidance Panel --> Refactor Error Display And Fixes Into One Errors Package
+
+Requested (2026-12-07, "common logic for error display and fix / send to chat / chat auto fixes (sub package / errors)"): one package of the guidance panel shows an error, sends its fix and lets the chat fix it on its own, for every pane (`tools/error_display`).
+
+### (E) Lay Out Panes Under Guidance Panel
+
+Requested (2026-12-07): "all panes show up below top panel one after the other left to right"; "panes can be sized, changed in order and be on top of each other by dragging or a button, whatever is easier".
+
+#### (S) Person --> Show Guidance Panel Across The Top
+
+The panel is its own pane, the full width of the page above every other pane, and part of no other UI.
+
+#### (S) Person --> Show Panes Left To Right
+
+Every pane that is on shows below the panel, one after the other from left to right, sharing the width.
+
+#### (S) Person --> Resize Pane
+
+Dragging the edge between two panes widens one and narrows the other.
+
+#### (S) Person --> Reorder Panes
+
+Dragging a pane by its title, or its move buttons, puts it before or after another.
+
+#### (S) Person --> Stack Panes
+
+Dropping a pane on another, or its stack button, puts the two in one place, one above the other, each with its own title and buttons; unstacking puts it back beside the other.
+
+### (E) Choose Panes To Show
+
+Requested (2026-12-07): "the panel needs the ability to toggle any other window on or off; think how to align with selected practices where it makes sense"; "messaging across should be a simple notify on change".
+
+#### (S) Person --> Toggle Pane On Or Off
+
+The panel lists every pane; turning one on shows it in the row below, and turning it off takes it out.
+
+#### (S) Person --> Turn On Practice With Its Pane
+
+Turning a pane on turns on the practice it shows: the Story UI and the Story Explorer turn Stories on (2026-12-07, "if you activate Story UI or Story Explorer then the Stories practice also turns on"). The board, the File Explorer, the Content Viewer and the Knowledge Graph app show every practice and turn none on.
+
+#### (S:system) Guidance Panel --> Notify Panes Of Change
+
+Three changes reach the panes: a filter chosen in the panel, a selection in the parent pane, and an edit to the knowledge graph. Each open pane is told once that one of them changed and reads again what it shows from CDD; nothing but the notice passes between panes (2026-12-07, "the only changes we care about are filtering and selecting and edits to the graph").
+
+# (E) Interact With Knowledge Graph Using UI Components
+
+## (E) Explore Content With Practice Explorer
+
+A person opens a window of each kind: a practice window, a file window or a knowledge graph window. Clicking an edge link in any window opens a new window on the node at the other end (2026-12-06).
+
+### (S) Person --> Render Practice Graph In Practice Explorer
+
+Replaces the Graph App and Files App trees (2026-12-06): Expand Practice Tree, Follow Relationships Under Node, Expand Practice Tree In Files App, Follow Relationships Under Node In Files App, Switch Files App To Graph View, Read Story Map Into Stories Tree.
+
+### (S) Person --> Link To Other Nodes In Open Practice Explorer
+
+Replaces the class boxes and the app-specific links (2026-12-06): the Read Classes In Class Boxes stories, Trace Story Through Artifacts, Follow Links From A Context To Its Models, Follow Story Steps To Code, Open Story Test Lines From Graph Nodes.
+
+### (S) Person --> Display Node In Practice Explorer From Explorer Selection
+
+Replaces See Node Edges And Facts (2026-12-06).
+
+### (S) Person --> Open Node Source
+
+Observed: selecting a node shows its file, lines and text in a read-only editor, numbered from the file's own lines (`graph.py` `Graph.source`, `SourceView.tsx`, `app.test.tsx` "should number a step from its line in the file", `app_smoke_spec.py` "with an operation opened").
+
+### (S) Person --> [Open Several Files From Graph Nodes](../story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/explore_content_with_practice_explorer_story.test.md#story-open-several-files-from-graph-nodes)
+
+Requested (2026-11-15, "except for you're now selecting file(s), eg more than one file opens"): selecting a node in the graph view opens its file in the source view; selecting nodes in more than one file opens each of those files, where the Files app opens one file today and the Graph app shows one node's source.
+
+Built (2026-11-15), not walked: selecting a node opens its file at its lines (`Session.graph_node_ranges`); a node no file's lines hold, such as a package that is a folder or a practice's root, opens each listed file below it, spanning the lines its nodes cover there ("module would show multiple files"); Ctrl, Cmd or Shift with the press selects it beside the others, and each other file opens below the first (`FilesPage.showNodes`).
+
+Changed (2026-11-16): each open file collapses to its name and expands on its own, with Collapse all and Expand all above several (`OpenFiles`).
+
+## (E) Review Violations In A Violations Window
+
+The violations report is a window of its own: it lists the violations of what the parent shows and follows the global filter; every other window only marks the nodes that fail (2026-12-06).
+
+### (E) Read Violations In The Violations Window
+
+#### (S) Person --> [Open Validation Report](../story_tests/interact-with-knowledge-graph-using-ui-components/review-violations-in-a-violations-window/read-violations-in-the-violations-window/read_violations_in_the_violations_window_story.test.md#story-open-validation-report)
+
+Observed: `fidelity-progress.report` opens the latest report in a side panel.
+
+#### (S) Board App --> Display Report Without Header Noise
+
+Observed (checked 2026-11-10; commits 93eb442e7, e502c9963): the raw report text shows only when the report has no saved graph and no rules could be read from it; otherwise the panel opens on the rules (`report-panel-view.tsx:48-61`). Was: Intended (`.sessions/_backlog/review-work-in-board-files.md` "kill weird MD area at top of violation report"): the report panel opens on the findings, without the markdown block that sits above them today.
+
+#### (S) Board App --> Display Report Errors In Code Fences
+
+Observed (checked 2026-11-10): each violation that names a file and line shows a block of source lines headed by its location, with the failing line marked (`report-rule-view.tsx:10-43`, `harness/graph/violation.py:128-164`); a violation with no file and line shows only its message. Was: Intended (`.sessions/_backlog/review-work-in-board-files.md` "violation report not showing code fences for errors"): each error's content shows in a code fence.
+
+#### (S) Person --> Open Violation In Source
+
+Replaces Open Violation In Files App Source (2026-12-06).
+
+Observed: selecting a violating rule opens the node's source with a banner naming the rule and message and highlights the lines the hit names (`SourceView.tsx`, `graph/graph-selection.ts` `selectionForRule`, `app.test.tsx` "should show the violation banner, highlight the source").
+
+#### (S) Person --> Copy Correct Prompt
+
+Observed: the Correct button copies a prompt holding the node, file and lines, rule, code excerpt and violation, asking for a test-driven fix (`source/violation-prompt.ts`, `app.test.tsx` "should build a Correct prompt with the rule, excerpt, and violation message").
+
+### (E) Act On Violations In The Violations Window
+
+#### (S) Person --> [Fix Report Violations](../story_tests/interact-with-knowledge-graph-using-ui-components/review-violations-in-a-violations-window/act-on-violations-in-the-violations-window/act_on_violations_in_the_violations_window_story.test.md#story-fix-report-violations)
+
+Observed: Fix sends the chat the rule, the error at its file and line, and the content that failed; Fix all sends every violation of the rule in one message.
+
+#### (S) Person --> [Accept Report Violation](../story_tests/interact-with-knowledge-graph-using-ui-components/review-violations-in-a-violations-window/act-on-violations-in-the-violations-window/act_on_violations_in_the_violations_window_story.test.md#story-accept-report-violation)
+
+Requested (2026-11-21, "we need a way to accept violations so we dont see them again if we click accept; a simple violations accepted json which match acceptances to node id; ignore these exact same on subsequent passes"). Built (2026-11-21): Accept beside Fix and False on the board's report keeps the acceptance in the project's `.context/violations-accepted.json` by the violation's rule, the id of its node and its message (`space/session/validation/accepted_violations.py` *AcceptedViolations*); that violation is left out of every later report, count and validation while it stays the same, and Take back shows it again. The Files app and the Graph app still mark an accepted violation.
+
+#### (S) Person --> [Comment On Report Violation](../story_tests/interact-with-knowledge-graph-using-ui-components/review-violations-in-a-violations-window/act-on-violations-in-the-violations-window/act_on_violations_in_the_violations_window_story.test.md#story-comment-on-report-violation)
+
+Requested (2026-12-01; corrected the same day to work as the Files app does): a right-click on a violation of the board's report offers Add comment, which sends the person's comment to the chat with the violation and its context: the rule, the fidelity, the report, the file and line with the content that failed, and the session. The comment box is the one the Files app comments on lines with (shared from `harness/chat/app/comment-box/`), and the comment is kept in the ticket's session with the file comments (`file-comments.add_about`), so it is sent, queued, edited and cleared as they are.
+
+## (E) Mark Failing Nodes In Every Window
+
+### (S) Person --> See Rules Under Node
+
+Replaces See Rules Under Node In Files App; Show Only Violations, Filter Violations By Rule and Show Only Violating Nodes In Files App are the global filter (2026-12-06).
+
+Observed: each node has a rules entry listing its passing, violating and prompt rules, and a violating node is marked in the tree (`graph.py` `Node.rule_category`, `GraphView.tsx`, `app.test.tsx` "should show a passing rule and a violating rule under the operation").
+
+### (S) Person --> Hover Violating Rule For Message
+
+Observed: hovering a violating rule shows its violation messages (`GraphView.tsx` `violationHint`, `app.test.tsx` "should expose the violation message when hovering a violating rule").
+
+## (E) Edit Nodes In Practice Windows
+
+### (S) Person --> Edit Node In Practice Explorer
+
+### (S) Person --> Edit Stories Graph In Practice Explorer
+
+### (S) Person --> Edit Story Map In Practice Explorer
+
+### (S) Person --> Edit DDD Node In Practice Explorer
+
+### (S) Person --> Edit UX Node In Practice Explorer
+
+### (S) Person --> Edit Clean Engineering Graph In Practice Explorer
+
+### (S) Person --> Edit BDD Node In Practice Explorer
+
+## (E) Decouple UIs
+
+### (S:technical) Files App --> Refactor File Explorer To Be Independent And Synchronized
+
+### (S:technical) Files App --> Refactor Content Viewer To Be Independent And Synchronized
+
+### (S:technical) Graph App --> Refactor KG App To Be Independent And Synchronized
+
+### (S:technical) Files App --> Refactor File Explorer To Use Practice Model Shaped UI Components
+
+### (S:technical) Files App --> Refactor Content Viewer To Use Practice Model Shaped UI Components
+
+### (S:technical) Graph App --> Refactor KG App To Use Practice Model Shaped UI Components
+
+Replaces Render Node With Its Kind Component (2026-12-06).
+
+### (S:technical) Board App --> Deploy Knowledge Graph App With Board State
+
+### (S:technical) Board App --> Refactor Kanban Board To Web Domain Access
+
 # (E) Map Work Into Knowledge Graph
 
 This epic holds the Graph app's stories; its own map, harness/graph/.context/story-map.md, was folded in here on 2026-11-16. Its evidence lines name the app's files.
@@ -1515,432 +1941,6 @@ Observed: the graph a validation checked is saved beside its report under the sa
 ### (S) Session Board --> Count Graph Hits From Report
 
 Observed: the session board reads the graph saved beside a validation report and counts its rule hits, so a fidelity with graph-rule violations still needs Validate (`space/kanban/report.py` `ReportFile.report`, `validate_fidelity_story.test.py` "Count Validate done only with no graph-rule violations").
-
-# (E) Interact With Knowledge Graph Using UI Components
-
-## (E) Explore Content With Practice Explorer
-
-A person opens a window of each kind: a practice window, a file window or a knowledge graph window. Clicking an edge link in any window opens a new window on the node at the other end (2026-12-06).
-
-### (S) Person --> Render Practice Graph In Practice Explorer
-
-Replaces the Graph App and Files App trees (2026-12-06): Expand Practice Tree, Follow Relationships Under Node, Expand Practice Tree In Files App, Follow Relationships Under Node In Files App, Switch Files App To Graph View, Read Story Map Into Stories Tree.
-
-### (S) Person --> Link To Other Nodes In Open Practice Explorer
-
-Replaces the class boxes and the app-specific links (2026-12-06): the Read Classes In Class Boxes stories, Trace Story Through Artifacts, Follow Links From A Context To Its Models, Follow Story Steps To Code, Open Story Test Lines From Graph Nodes.
-
-### (S) Person --> Display Node In Practice Explorer From Explorer Selection
-
-Replaces See Node Edges And Facts (2026-12-06).
-
-### (S) Person --> Open Node Source
-
-Observed: selecting a node shows its file, lines and text in a read-only editor, numbered from the file's own lines (`graph.py` `Graph.source`, `SourceView.tsx`, `app.test.tsx` "should number a step from its line in the file", `app_smoke_spec.py` "with an operation opened").
-
-### (S) Person --> [Open Several Files From Graph Nodes](../story_tests/interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/explore_content_with_practice_explorer_story.test.md#story-open-several-files-from-graph-nodes)
-
-Requested (2026-11-15, "except for you're now selecting file(s), eg more than one file opens"): selecting a node in the graph view opens its file in the source view; selecting nodes in more than one file opens each of those files, where the Files app opens one file today and the Graph app shows one node's source.
-
-Built (2026-11-15), not walked: selecting a node opens its file at its lines (`Session.graph_node_ranges`); a node no file's lines hold, such as a package that is a folder or a practice's root, opens each listed file below it, spanning the lines its nodes cover there ("module would show multiple files"); Ctrl, Cmd or Shift with the press selects it beside the others, and each other file opens below the first (`FilesPage.showNodes`).
-
-Changed (2026-11-16): each open file collapses to its name and expands on its own, with Collapse all and Expand all above several (`OpenFiles`).
-
-## (E) Review Violations In A Violations Window
-
-The violations report is a window of its own: it lists the violations of what the parent shows and follows the global filter; every other window only marks the nodes that fail (2026-12-06).
-
-### (E) Read Violations In The Violations Window
-
-#### (S) Person --> [Open Validation Report](../story_tests/interact-with-knowledge-graph-using-ui-components/review-violations-in-a-violations-window/read-violations-in-the-violations-window/read_violations_in_the_violations_window_story.test.md#story-open-validation-report)
-
-Observed: `fidelity-progress.report` opens the latest report in a side panel.
-
-#### (S) Board App --> Display Report Without Header Noise
-
-Observed (checked 2026-11-10; commits 93eb442e7, e502c9963): the raw report text shows only when the report has no saved graph and no rules could be read from it; otherwise the panel opens on the rules (`report-panel-view.tsx:48-61`). Was: Intended (`.sessions/_backlog/review-work-in-board-files.md` "kill weird MD area at top of violation report"): the report panel opens on the findings, without the markdown block that sits above them today.
-
-#### (S) Board App --> Display Report Errors In Code Fences
-
-Observed (checked 2026-11-10): each violation that names a file and line shows a block of source lines headed by its location, with the failing line marked (`report-rule-view.tsx:10-43`, `harness/graph/violation.py:128-164`); a violation with no file and line shows only its message. Was: Intended (`.sessions/_backlog/review-work-in-board-files.md` "violation report not showing code fences for errors"): each error's content shows in a code fence.
-
-#### (S) Person --> Open Violation In Source
-
-Replaces Open Violation In Files App Source (2026-12-06).
-
-Observed: selecting a violating rule opens the node's source with a banner naming the rule and message and highlights the lines the hit names (`SourceView.tsx`, `graph/graph-selection.ts` `selectionForRule`, `app.test.tsx` "should show the violation banner, highlight the source").
-
-#### (S) Person --> Copy Correct Prompt
-
-Observed: the Correct button copies a prompt holding the node, file and lines, rule, code excerpt and violation, asking for a test-driven fix (`source/violation-prompt.ts`, `app.test.tsx` "should build a Correct prompt with the rule, excerpt, and violation message").
-
-### (E) Act On Violations In The Violations Window
-
-#### (S) Person --> [Fix Report Violations](../story_tests/interact-with-knowledge-graph-using-ui-components/review-violations-in-a-violations-window/act-on-violations-in-the-violations-window/act_on_violations_in_the_violations_window_story.test.md#story-fix-report-violations)
-
-Observed: Fix sends the chat the rule, the error at its file and line, and the content that failed; Fix all sends every violation of the rule in one message.
-
-#### (S) Person --> [Accept Report Violation](../story_tests/interact-with-knowledge-graph-using-ui-components/review-violations-in-a-violations-window/act-on-violations-in-the-violations-window/act_on_violations_in_the_violations_window_story.test.md#story-accept-report-violation)
-
-Requested (2026-11-21, "we need a way to accept violations so we dont see them again if we click accept; a simple violations accepted json which match acceptances to node id; ignore these exact same on subsequent passes"). Built (2026-11-21): Accept beside Fix and False on the board's report keeps the acceptance in the project's `.context/violations-accepted.json` by the violation's rule, the id of its node and its message (`space/session/validation/accepted_violations.py` *AcceptedViolations*); that violation is left out of every later report, count and validation while it stays the same, and Take back shows it again. The Files app and the Graph app still mark an accepted violation.
-
-#### (S) Person --> [Comment On Report Violation](../story_tests/interact-with-knowledge-graph-using-ui-components/review-violations-in-a-violations-window/act-on-violations-in-the-violations-window/act_on_violations_in_the_violations_window_story.test.md#story-comment-on-report-violation)
-
-Requested (2026-12-01; corrected the same day to work as the Files app does): a right-click on a violation of the board's report offers Add comment, which sends the person's comment to the chat with the violation and its context: the rule, the fidelity, the report, the file and line with the content that failed, and the session. The comment box is the one the Files app comments on lines with (shared from `harness/chat/app/comment-box/`), and the comment is kept in the ticket's session with the file comments (`file-comments.add_about`), so it is sent, queued, edited and cleared as they are.
-
-## (E) Mark Failing Nodes In Every Window
-
-### (S) Person --> See Rules Under Node
-
-Replaces See Rules Under Node In Files App; Show Only Violations, Filter Violations By Rule and Show Only Violating Nodes In Files App are the global filter (2026-12-06).
-
-Observed: each node has a rules entry listing its passing, violating and prompt rules, and a violating node is marked in the tree (`graph.py` `Node.rule_category`, `GraphView.tsx`, `app.test.tsx` "should show a passing rule and a violating rule under the operation").
-
-### (S) Person --> Hover Violating Rule For Message
-
-Observed: hovering a violating rule shows its violation messages (`GraphView.tsx` `violationHint`, `app.test.tsx` "should expose the violation message when hovering a violating rule").
-
-## (E) Edit Nodes In Practice Windows
-
-### (S) Person --> Edit Node In Practice Explorer
-
-### (S) Person --> Edit Stories Graph In Practice Explorer
-
-### (S) Person --> Edit Story Map In Practice Explorer
-
-### (S) Person --> Edit DDD Node In Practice Explorer
-
-### (S) Person --> Edit UX Node In Practice Explorer
-
-### (S) Person --> Edit Clean Engineering Graph In Practice Explorer
-
-### (S) Person --> Edit BDD Node In Practice Explorer
-
-## (E) Decouple UIs
-
-### (S:technical) Files App --> Refactor File Explorer To Be Independent And Synchronized
-
-### (S:technical) Files App --> Refactor Content Viewer To Be Independent And Synchronized
-
-### (S:technical) Graph App --> Refactor KG App To Be Independent And Synchronized
-
-### (S:technical) Files App --> Refactor File Explorer To Use Practice Model Shaped UI Components
-
-### (S:technical) Files App --> Refactor Content Viewer To Use Practice Model Shaped UI Components
-
-### (S:technical) Graph App --> Refactor KG App To Use Practice Model Shaped UI Components
-
-Replaces Render Node With Its Kind Component (2026-12-06).
-
-### (S:technical) Board App --> Deploy Knowledge Graph App With Board State
-
-### (S:technical) Board App --> Refactor Kanban Board To Web Domain Access
-
-# (E) Interact With Generated Content Using Guidance Panel
-
-The CDD UIs open together as panes of one page, with the guidance panel as its own pane across the top (`space/guidance_panel`, *GuidancePanel*), part of no other UI: the CDD Kanban, the Story UI, the File Explorer, the Content Viewer, the Knowledge Graph app and the Story Explorer, which works with the mockup canvas and later with the working site, each a pane below it, housed in its own app (2026-12-07, "the panel is its own pane across the top of the UI not part of KG"; "the other UIs are not separate browser windows, they are panes, housed in different apps; we don't need windows or tabs"). It replaces the head each app draws for itself today (2026-12-07).
-
-The panel gathers the operations every UI shared, each written once: choosing the session, filtering every open pane by stage, fidelity, practice, pattern, format and rules, sending work to a chat, showing and fixing errors, and turning the other panes on and off. A choice made in the panel updates what every open pane shows: a change notifies each pane, which reads the state again from CDD, so nothing is sent between panes but the notice (2026-12-07, "messaging across should be a simple notify on change").
-
-## (E) Work In A Session
-
-### (S) Person --> List Session Files
-
-### (E) Choose And Hand Off Session
-
-#### (S) Person --> Display Session Branch And Worktree
-
-Requested (2026-12-07, "displays session, branch, work tree"): the panel names the open session, its branch and its worktree, as the Files app's head does today (`abd-cdd-graph-fixes · graph-fixes · C:\dev\abd-cdd-graph-fixes`).
-
-Replaces [Display Session Card](../story_tests/move-work-forward-from-chat-bar/see-work-in-chat-bar/see_work_in_chat_bar_story.test.md#story-display-session-card); their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-#### (S) Person --> Switch Session
-
-Requested (2026-12-07, "change, select ... like the chat ui does").
-
-Replaces [Switch Session](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-and-hand-off-session/choose_and_hand_off_session_story.test.md#story-switch-session), [Open Session](../story_tests/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md#story-open-session); their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-#### (S) Person --> Create Session
-
-Requested (2026-12-07, "create also like the chat ui does").
-
-Replaces Create New Session; their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-#### (S) Person --> Add Ticket
-
-Requested (2026-12-07, the chat bar's + Ticket).
-
-Replaces Add Backlog Item From Chat Bar; their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-#### (S) Person --> Restrict Actions To Active Session
-
-Requested (2026-12-07, the chat bar's Active session only).
-
-Replaces [Restrict Actions To Active Session](../story_tests/interact-with-generated-content-using-guidance-panel/work-in-a-session/choose-and-hand-off-session/choose_and_hand_off_session_story.test.md#story-restrict-actions-to-active-session); their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-#### (S) Person --> Hand Off Session
-
-Replaces Write Session Handoff, [Display Latest Session Handoff](../story_tests/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md#story-display-latest-session-handoff), [Write Ticket Handoff](../story_tests/move-work-forward-on-session-board/steer-ticket-sessions/close-and-hand-off-ticket-sessions/close_and_hand_off_ticket_sessions_story.test.md#story-write-ticket-handoff); their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-### (E) Sync Session Branch With Git
-
-#### (S) Person --> Commit Work
-
-Requested (2026-11-10, "add feature to backlog widget in chat ui --> have add feature to backlog button and buttons for common repo actions eg push, pull, commit"): a Commit button commits the active session's changes (`WorkingTree.commit`, `repo.working_tree`, in `space/repo/repo.py`).
-
-#### (S) Person --> [Push Work](../space/repo/session_to_main_spec.py)
-
-Observed (2026-11-14): the ⤴ icon, first of the session buttons, calls `repo.push_work` (`Repo.push_work`) for the folder the chat works in: the checkout commits its work on its branch and pushes the branch; nothing is merged. Was Requested (2026-11-10): a Push button pushes the active session's branch.
-
-#### (S) Person --> [Push Session To Main](../space/repo/session_to_main_heavy_spec.py)
-
-Observed (2026-11-14): the ⇪ icon after ⤴, "push & merge to origin/main", asks "Push <session> and merge it to origin/main?", and yes calls `repo.push_to_main` (`Repo.push_to_main`) for the folder the chat works in, whichever repository holds it: the checkout commits its work on its branch and pushes the branch, the main clone merges that branch into the repository's default branch (`Branch.merge_into_default`; `Repo.default_branch` is the branch origin's HEAD names, else main or master), pushes it, and goes back to the branch it had. On main itself it commits and pushes main. The version is not raised; `/version` does that when the person chooses. `repo.merge_to_main` does the same without pushing, for an agent; the chat bar has no button for it (2026-11-14: "we only need the other button").
-
-#### (S) Person --> Pull Latest
-
-Requested (2026-11-10, "add feature to backlog widget in chat ui --> have add feature to backlog button and buttons for common repo actions eg push, pull, commit"): a Pull button pulls the latest commits into the active session's checkout (`Repo.pull` in `space/repo/repo.py`).
-
-## (E) Filter All UIs By Stage And Fidelity
-
-### (S) Person --> Toggle Stages
-
-Requested (2026-12-07, "toggle stages (select multiple if desired)"): one stage or several at once.
-
-Replaces [Display Stage Strip](../story_tests/move-work-forward-from-chat-bar/see-work-in-chat-bar/see_work_in_chat_bar_story.test.md#story-display-stage-strip), Display Stage Fidelities; their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-### (S) Person --> Toggle Fidelities
-
-Replaces Select Fidelity, Select Several Fidelities; their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-### (S) Person --> Show Only Chosen Stages And Fidelities In Every Open UI
-
-Replaces the per-app filters (2026-12-06): Filter Files By Format In Files App, Toggle Practice In Files App, Keep Chat Bar Practices In Sync, Show Stages In Files App And Chat Bar, Filter Graph Like The File List, Filter Graph By Node Type And Connector In Files App, and the Graph App filters Filter By Practice, Filter By Node Type, Filter By Connector, Select All Or No Filter Choices.
-
-## (E) Filter All UIs By Practice And Pattern
-
-### (S) Person --> Toggle Practices And Patterns
-
-Requested (2026-12-07, "toggle practices ... but patterns need to be included"): the patterns, such as LERN and MERN, toggle beside the practices.
-
-Replaces [Choose Session Practices](../story_tests/move-work-forward-from-chat-bar/choose-session-practices-and-overlays-in-chat-bar/choose_session_practices_and_overlays_in_chat_bar_story.test.md#story-choose-session-practices), [List Available Patterns](../story_tests/move-work-forward-from-chat-bar/choose-session-practices-and-overlays-in-chat-bar/choose_session_practices_and_overlays_in_chat_bar_story.test.md#story-list-available-patterns), [Choose Ticket Practices](../story_tests/move-work-forward-on-session-board/guide-work-through-practices-on-board/guide_work_through_practices_on_board_story.test.md#story-choose-ticket-practices), [Select Pattern Overlays For Session](../story_tests/deliver-work-with-context-guidance/deliver-work-with-overlays/deliver_work_with_overlays_story.test.md#story-select-pattern-overlays-for-session), [Apply Pattern Overlays In Files App](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-practice-and-pattern/toggle-practices-and-patterns/toggle_practices_and_patterns_story.test.md#story-toggle-practices-and-patterns), Select Guidance On The Session; their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-### (S) Person --> Show Only Chosen Practices And Patterns In Every Open UI
-
-## (E) Filter All UIs By Format
-
-### (S) Person --> Toggle Formats
-
-Requested (2026-12-07, "toggle formats (only multiple allowed for file explorer)"): the File Explorer takes several formats at once; every other window takes one.
-
-Replaces Choose Format, [Choose Action And Formats](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/generate_fidelity_outputs_on_board_story.test.md#story-choose-action-and-formats), Pick Whiteboard Format Chip; their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-### (S) Chat Bar --> [Keep Chosen Formats Across Actions](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-format/filter_all_uis_by_format_story.test.md#story-keep-chosen-formats-across-actions)
-
-Requested (2026-11-06, "have format saved across actions in fidelity"): the formats picked for a fidelity stay picked when the person switches between generate, render, sketch, iterate, document and fix, so each action writes the same formats without picking them again. Built (2026-11-23): the formats picked for a fidelity are saved on its session (`guidance_selection.py` `select`), and the chat bar and the board show those same chips for every action (`format-choices-client.ts`). Generate, iterate, sketch, render and document each take them (`@on_stage(..., TAKES_FORMATS)`), so every one of their commands names the same `format=` (`GuidanceSelection.commands_on`; `session_spec.py` "should name the same chosen formats for sketch, iterate and document as for generate", `action_catalogue_spec.py`). Fix is not an action on a fidelity's stage, so it has no command of its own to name formats in; validate reads the files in the formats they already have.
-
-### (S) Person --> Show Only Chosen Formats In Every Open UI
-
-## (E) Filter All UIs By Rules And Violations
-
-### (S) Person --> Toggle Rules And Violations
-
-Requested (2026-12-07, "display rules and violations toggle"): the Files app's Rules and Cross-file switches, in every window.
-
-Replaces Browse Files Without Reading Rules, [Filter Callouts Like The Graph](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/toggle-rules-and-violations/toggle_rules_and_violations_story.test.md#story-toggle-rules-and-violations); their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-### (S) Person --> Count Violations
-
-Replaces [Count Session Violations From Live Graph](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/count-violations/count_violations_story.test.md#story-count-violations), [Count Fidelity Violations From Live Graph](../story_tests/interact-with-generated-content-using-guidance-panel/filter-all-uis-by-rules-and-violations/count-violations/count_violations_story.test.md#story-count-violations), [Display Violations Band](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/validate-fidelity-outputs-on-board/validate_fidelity_outputs_on_board_story.test.md#story-display-violations-band); their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-### (S) Person --> Open Violations Window
-
-Requested (2026-12-07, "show violations pane"): opens the violations window of Review Violations In A Violations Window.
-
-Replaces Open Validation Report From Violation Count; their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-## (E) Comment On Any Window
-
-Comments are a global function: a comment goes on any node, edge or part of any open window and is sent to the chat (2026-12-06).
-
-### (S) Person --> [Add Comment To Node Or Edge In Any Window](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-add-comment-to-node-or-edge-in-any-window)
-
-Was Add Comment To File Selection; replaces Comment On A Story Card and Comment On A Story In Story UI (2026-12-06).
-
-Increment Decoupled And Synchronized UIs (Add Comment To Node Or Edge In Any UI): extends this from a file selection to a node, an edge or any other part of any UI.
-
-Observed (2026-11-14): select lines, right-click, Add comment; Enter adds the comment and sends it, Add keeps it unsent; a marker shows beside the selection's first line (`comment-box-view.tsx`, `file-comments.add`). The menu opened from the keyboard (Shift+F10); a right-click from the browser tool closed it at once, not yet checked by hand.
-
-### (S) Person --> [Edit And Delete Comment On Node Or Edge](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-edit-and-delete-comment-on-node-or-edge)
-
-Increment Decoupled And Synchronized UIs (Edit Comment On Node Or Edge, Delete Comment On Node Or Edge): extends this from a file selection to a node, an edge or any other part of any UI.
-
-Observed (2026-11-14): a press on the marker opens the comment under its lines with its state; Save keeps an edited comment, not sent again; Delete removes it.
-
-### (S) Person --> [Send Comments To Chat As Draft](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-send-comments-to-chat-as-draft)
-
-Increment Decoupled And Synchronized UIs (Send Comments To Chat As Draft): extends this from a file selection to a node, an edge or any other part of any UI.
-
-Observed (2026-11-14): a sent comment lands in the prompt box of the chat that opened the page, with its file, lines and session (`file-comments.send`, a fill); Send all open comments sends every comment not yet sent in one message.
-
-### (S) Chat --> [Mark Comment Processed](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-mark-comment-processed)
-
-Built: a sent comment is processed once the chat's turn that worked on it has ended; the page reads the open file again every two seconds while a comment on it is sent (`SENT_REFRESH_MILLISECONDS`).
-
-### (S) Person --> [Clear Processed Comments](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-clear-processed-comments)
-
-Built: Clear processed removes the processed comments and keeps the ones not sent or still sent. Not walked: no comment was processed on 2026-11-14.
-
-### (S) Files App --> [Show Changed File After Comment](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-show-changed-file-after-comment)
-
-Built: when a comment on the open file is processed, the page shows the file as the chat changed it.
-
-### (S) Files App --> [Show AI Changes As Diff](../story_tests/interact-with-knowledge-graph-using-ui-components/comment-on-any-window/comment_on_any_window_story.test.md#story-show-ai-changes-as-diff)
-
-Intended: the page marks what the chat changed in the file, as VS Code and Cursor do (`SessionFile.changes`); the board's panel draws it, the Files app does not yet.
-
-## (E) Drive Child Windows From A Parent
-
-The person names one pane as the parent; navigating the parent navigates or filters every child pane, whatever kind it is (2026-12-06). The guidance panel holds the controls: each pane's parent button and sync switch, and Sync all (2026-12-07, "panel needs active pane, parent type button to control sync, as well as sync all panes").
-
-### (S) Person --> Enable Or Disable Synchronization Across UIs
-
-Each pane's sync switch in the panel: on, the pane follows the parent; off, it keeps what it shows.
-
-### (S) Person --> Select Parent UI To Drive Synchronization
-
-The parent button on a pane in the panel makes it the parent; the parent is marked, and only one pane is the parent at a time.
-
-Replaces the board and chat bar driving other apps (2026-12-06): Follow Chat Bar Selection In Files App, Filter Graph To Ticket Scope, Filter Graph To Ticket Practices, Show Board's Active Ticket In Graph, Load Session Folders In Graph, Follow Last Activated Session, Show Board's Active Ticket In Story UI.
-
-### (S) Person --> Sync All Panes With Parent
-
-Sync all in the panel turns sync on for every open pane at once, so each follows the parent.
-
-### (S) Person --> Filter Node Children To Edges From Selected Node In Explorer UI
-
-### (S) Person --> Filter Other Practice Node Children To Items Linked To Parent UI Selected Node
-
-### (S) Person --> Sync And Filter Across Stories UX And Clean Engineering Practice Views
-
-## (E) Send Work To Chat
-
-### (S) Person --> Choose Chat For Messages
-
-Requested (2026-12-07, the chat bar's Chat picker): the chat every message, fix and comment from any window goes to.
-
-### (S) Person --> Send To Chat Directly Or To Prompt First
-
-Requested (2026-12-07, "send chat messages to user first (same as toggle fixes)"): with Send fixes directly off, every message a window sends to the chat, a fix or not, waits in the chat's prompt for the person to edit and send; on, it is sent. Today the switch is the repository's one setting in the Files app's head and the CDD Kanban's, and covers fixes and comments only (`space/session/fix_sending.py` *FixSending*).
-
-Replaces Fill Prompt With Fidelity Action, [Send Tile Action To Chat](../story_tests/move-work-forward-on-session-board/work-fidelity-outputs-on-board/generate-fidelity-outputs-on-board/generate_fidelity_outputs_on_board_story.test.md#story-send-tile-action-to-chat); their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-### (S) Person --> [Add File Or Selection To Chat Context](../story_tests/interact-with-generated-content-using-guidance-panel/send-work-to-chat/send_work_to_chat_story.test.md#story-add-file-or-selection-to-chat-context)
-
-Requested (2026-11-15, "on right click of file we also need an add to context option; same with selected text in file viewer; adds to chat context like Claude functionality does in file viewer"). Intended: Add to context, in the right-click menu of a file in the file bar and, beside Add comment, of lines selected in the source view, attaches the file by its path from the session's root, or the path, line range and selected text, to the chat that opened the Files app. As Claude's own file viewer does, it goes with the chat's next prompt rather than being sent on its own. One mechanic, so a file and a selection are two scenarios of this story.
-
-Built (2026-11-15): Add to context on a file's or folder's right-click menu in the file bar, and beside Add comment on the source view's right-click menu for selected lines, calls `session.add_to_chat_context` (`Session.add_to_chat_context`), which queues a fill for the chat that opened the Files app: `@path ` for a whole file, the path, the range and each line quoted (`Range.context`) for a selection. A chat not connected refuses it, and the page says so in a toast.
-
-## (E) Show And Fix Errors
-
-### (S) Person --> Display Error In Every UI
-
-Requested (2026-12-07, "common logic for error display and fix / send to chat / chat auto fixes (sub package / errors)"): an error in any window shows the same way, with Fix and Send to chat, and is fixed by the chat on its own when Send fixes directly is on.
-
-Replaces Copy Load Failure For Agent; their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-### (S) Person --> Send Error To Chat To Fix
-
-Replaces [Send Failure To Be Fixed](../story_tests/interact-with-generated-content-using-guidance-panel/show-and-fix-errors/send-error-to-chat-to-fix/send_error_to_chat_to_fix_story.test.md#story-send-error-to-chat-to-fix), [Debug A Failure From Chat Bar](../story_tests/move-work-forward-from-chat-bar/steer-sessions/steer_sessions_story.test.md#story-debug-a-failure-from-chat-bar), Report Refused Story Map Edit To Chat; their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-### (S) Person --> Fix Error Automatically In Chat
-
-## (E) Open UIs And Keep CDD Running
-
-### (S) Person --> Open Any UI
-
-Requested (2026-12-07, "displays all UIs"): the panel offers every window, as the chat bar's Graph button and the Files app's practice buttons do.
-
-Replaces Open Board From Chat, [Open App From Health Panel](../story_tests/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/check_cdd_server_and_apps_in_chat_bar_story.test.md#story-open-app-from-health-panel), Open Editor App From App Status Row, [Open App On The Chat's Session And Lane](../story_tests/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/check_cdd_server_and_apps_in_chat_bar_story.test.md#story-open-app-on-the-chats-session-and-lane), [Open Story UI On Ticket Scope](../story_tests/interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/open_any_ui_story.test.md#story-open-any-ui), Open Stories File In Story UI Editor, [Invoke Story Explorer In Session Context](../story_tests/interact-with-generated-content-using-guidance-panel/open-uis-and-keep-cdd-running/open-any-ui/open_any_ui_story.test.md#story-open-any-ui), [Invoke Claude Design Story Explorer From Chat Bar](../story_tests/move-work-forward-from-chat-bar/integrate-practice-content-editor-apps-in-chat-bar/integrate_practice_content_editor_apps_in_chat_bar_story.test.md#story-invoke-claude-design-story-explorer-from-chat-bar); their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-### (S) Person --> Reconnect And Restart CDD
-
-Replaces [Reconnect CDD Server](../story_tests/move-work-forward-from-chat-bar/check-cdd-server-health-in-chat-bar/check-cdd-server-and-apps-in-chat-bar/check_cdd_server_and_apps_in_chat_bar_story.test.md#story-reconnect-cdd-server), Restart Parts From Chat Bar, Reconnect CDD Server From Board, Reload Everything With One Button; their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-### (S) Person --> Update CDD
-
-Requested (2026-12-07, the chat bar's Update).
-
-Replaces Update CDD From Chat Bar, Display CDD Version Badge; their scenarios move here, with the panel's details as scenarios (2026-12-07).
-
-## (E) Arrange Panes
-
-Every UI is a pane under the guidance panel; the person chooses which panes show and lays them out (2026-12-07).
-
-### (E) Show Every UI As A Pane
-
-Each UI is a pane below the guidance panel, housed in its own app and drawn without its own top bar, the session picker and filters each app shows when it is opened on its own (2026-12-07). The chat bar stays in Claude Code and shows the panel's choices in its own bar.
-
-#### (S) Person --> Put Guidance Panel On Chat Bar
-
-#### (S) Person --> Show Board As Pane
-
-#### (S) Person --> Show Story UI As Pane
-
-#### (S) Person --> Show File Explorer And Content Viewer As Panes
-
-#### (S) Person --> Show Story Explorer As Pane
-
-The Story Explorer is a pane as well as a page of the rendered design canvas: one wrapper, the *StoryExplorerWindow*, puts it under the panel and keeps it in step with the other panes, and the canvas draws the same explorer (2026-12-07, "the mockup needs a component to wrap the syncing and orchestration with other views so the story explorer is also a UI, not a rendered design canvas").
-
-#### (S) Person --> Show KG App As Pane
-
-#### (S:technical) Guidance Panel --> Refactor Every Window Head Onto The Guidance Panel
-
-Requested (2026-12-07, "a reskin and integration of board/story UI, file explorer top panels; applicable to ALL UIs"): the CDD Kanban, the Story UI, the File Explorer and the Story Explorer drop their heads, and the guidance panel above them draws what they drew, its components shaped like the generated type-safe classes over the Python they call (cdd-architecture pattern), in the same package folders.
-
-#### (S:technical) Guidance Panel --> Refactor Error Display And Fixes Into One Errors Package
-
-Requested (2026-12-07, "common logic for error display and fix / send to chat / chat auto fixes (sub package / errors)"): one package of the guidance panel shows an error, sends its fix and lets the chat fix it on its own, for every pane (`tools/error_display`).
-
-### (E) Lay Out Panes Under Guidance Panel
-
-Requested (2026-12-07): "all panes show up below top panel one after the other left to right"; "panes can be sized, changed in order and be on top of each other by dragging or a button, whatever is easier".
-
-#### (S) Person --> Show Guidance Panel Across The Top
-
-The panel is its own pane, the full width of the page above every other pane, and part of no other UI.
-
-#### (S) Person --> Show Panes Left To Right
-
-Every pane that is on shows below the panel, one after the other from left to right, sharing the width.
-
-#### (S) Person --> Resize Pane
-
-Dragging the edge between two panes widens one and narrows the other.
-
-#### (S) Person --> Reorder Panes
-
-Dragging a pane by its title, or its move buttons, puts it before or after another.
-
-#### (S) Person --> Stack Panes
-
-Dropping a pane on another, or its stack button, puts the two in one place, one above the other, each with its own title and buttons; unstacking puts it back beside the other.
-
-### (E) Choose Panes To Show
-
-Requested (2026-12-07): "the panel needs the ability to toggle any other window on or off; think how to align with selected practices where it makes sense"; "messaging across should be a simple notify on change".
-
-#### (S) Person --> Toggle Pane On Or Off
-
-The panel lists every pane; turning one on shows it in the row below, and turning it off takes it out.
-
-#### (S) Person --> Turn On Practice With Its Pane
-
-Turning a pane on turns on the practice it shows: the Story UI and the Story Explorer turn Stories on (2026-12-07, "if you activate Story UI or Story Explorer then the Stories practice also turns on"). The board, the File Explorer, the Content Viewer and the Knowledge Graph app show every practice and turn none on.
-
-#### (S:system) Guidance Panel --> Notify Panes Of Change
-
-Three changes reach the panes: a filter chosen in the panel, a selection in the parent pane, and an edit to the knowledge graph. Each open pane is told once that one of them changed and reads again what it shows from CDD; nothing but the notice passes between panes (2026-12-07, "the only changes we care about are filtering and selecting and edits to the graph").
 
 # (E) Review Generated Work In File Windows
 
