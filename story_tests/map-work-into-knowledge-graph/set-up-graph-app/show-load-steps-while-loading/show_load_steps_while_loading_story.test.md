@@ -1,0 +1,62 @@
+---
+fidelity: [specification]
+artifact: [story-scenarios]
+format: md
+section: body
+---
+
+### Domain terms
+
+- ++graph view++ — the Files app's file bar showing the practice trees of the session's graph, holding only the nodes of the files the file list would show.
+- ++practice tree++ — one practice's nodes in the graph view, nested as the Graph app nests them, each practice collapsed until opened.
+- ++relationship group++ — the nodes a node relates to by one kind of edge, such as the operations an operation invokes, shown as a child of the node.
+- ++overlay++ — a pattern such as LERN laid over the session's practices, adding its own nodes and rules; the session holds the overlays chosen (`ticket.choose_overlays`).
+- ++load step++ — the step the session's graph is on while it loads, as the Graph app shows it (`graph/query-progress.ts`).
+- ++member++ — a class, operation or property the session's graph holds, with its text, from which the source view opens a call in place, in its own file or another.
+
+> In steps: ++example++ names a row of a table below.
+
+> The example ++another project++ is the Files app opened on a project other than the CDD checkout, its server started for the CDD checkout, as [review_files_in_files_app_story.test.md](../../../interact-with-generated-content-using-guidance-panel/work-in-a-session/list-session-files/list_session_files_story.test.md#example-another-project) names it.
+
+> Evidence: every scenario here is Intended (requested 2026-11-15), except Expand Practice Tree In Files App, Show Graph Load Steps In Files App's load step scenario and Open Calls Across Files In Files App, Built on the file-manager branch on 2026-11-15, not walked, and held by `harness/files_app/app/files/files-graph.spec.ts` (the page) and `story_tests/review-generated-work-in-file-viewer/explore-graph-in-files-app/explore-graph-in-files-app.story.shared.py` replayed by its `.story.domain.spec.py` and `.story.server.spec.py` (the session's answers). Each brings in a Graph app story that is Observed in the Graph app (`.context/story-map.md`, Explore Graph In Graph App and Filter Graph In Graph App); the Files app has no graph view yet.
+
+## Examples
+
+### checkout-flow nodes
+
+| node | type | practice | file |
+| --- | --- | --- | --- |
+| ++Ticket++ | class | Clean Engineering | space/kanban/ticket.py |
+| ++Ticket.activate++ | operation | Clean Engineering | space/kanban/ticket.py |
+| ++Ticket.close++ | operation | Clean Engineering | space/kanban/ticket.py |
+| ++Ticket.delete++ | operation | Clean Engineering | space/kanban/ticket.py |
+| ++Board.reread++ | operation | Clean Engineering | space/kanban/board.py |
+| ++Delete Ticket++ | story | Stories | .context/story-map.md |
+
+### checkout-flow relationships
+
+| from | relationship | to |
+| --- | --- | --- |
+| ++Ticket.delete++ | invokes | ++Board.reread++ |
+
+### checkout-flow overlays
+
+| overlay | adds |
+| --- | --- |
+| ++LERN++ | its tier rules on each TypeScript node root, such as the Domain tier on Ticket in ticket.ts; LERN is constrained to TypeScript, so it adds nothing to a Python class such as Ticket in ticket.py (decided 2026-11-16 by the person) |
+
+## Story: Show Load Steps While Loading
+
+### Evidence
+
+| Source | Note |
+|--------|------|
+| user request, 2026-11-15 | "we basically ingest all of the stories and functionality that the Graph application can do" |
+| Graph app, Show Load Steps While Loading, Copy Load Failure For Agent (Observed) | `graph/query-progress.ts`, `server.ts` `diagnosis` |
+
+#### Scenario: The graph view shows the step the load is on
+
+*Given* checkout-flow's graph is not loaded yet  
+*When* the Person switches the file bar to the graph view  
+*Then* the graph view shows the load step the cdd server reports and how long it has run  
+  *And* shows the practice trees once the load ends
