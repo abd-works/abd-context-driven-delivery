@@ -57,7 +57,7 @@ Every UI is a pane of the guidance page: the panel is its own pane across the to
 
 *Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, at the Specification stage, with Stories and Clean Engineering enabled and UX, DDD and BDD disabled
-*And* in that session's [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [three panes on](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/three-panes-on), the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on
+*And* the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on
 *And* the Story UI is on
 *And* the Knowledge Graph app is on
 *And* the File Explorer is off
@@ -76,7 +76,7 @@ Every UI is a pane of the guidance page: the panel is its own pane across the to
 
 *Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, at the Specification stage, with Stories and Clean Engineering enabled and UX, DDD and BDD disabled
-*And* in that session's [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [every pane off](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/every-pane-off), every pane is off
+*And* every pane is off
 *When* the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)
 *Then* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) spans the top of the page with the selected repo abd-cdd, its open session graph-fixes, its stage Specification, Stories and Clean Engineering enabled, and UX, DDD and BDD disabled
 *And* it shows the switches of all six panes off
@@ -90,7 +90,7 @@ Every UI is a pane of the guidance page: the panel is its own pane across the to
 
 *Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, with Stories and Clean Engineering on
-*And* in that session's [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [three panes on](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/three-panes-on), the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on, first
+*And* the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on, first
 *And* the Story UI is on, second
 *And* the Knowledge Graph app is on, third
 *When* the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)
@@ -102,7 +102,7 @@ Every UI is a pane of the guidance page: the panel is its own pane across the to
 
 *Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, with Stories and Clean Engineering on
-*And* in that session's [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [Story UI off](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/story-ui-off), the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on, at 0.4 of the row
+*And* the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on, at 0.4 of the row
 *And* the Knowledge Graph app is on, at 0.3 of the row
 *And* the Story UI is off
 *When* the Person opens the [guidance page](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepage)
@@ -116,7 +116,7 @@ Every UI is a pane of the guidance page: the panel is its own pane across the to
 
 *Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, with Stories and Clean Engineering on
-*And* in that session's [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [board and graph halves](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/board-and-graph-halves), the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on, at half the row
+*And* the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on, at half the row
 *And* the Knowledge Graph app is on, at half the row
 *And* every other pane is off
 *When* the Person resizes the board [pane](../../../../harness/panes/.context/panes-model.md#pane) to 0.6 of the row
@@ -128,7 +128,7 @@ Every UI is a pane of the guidance page: the panel is its own pane across the to
 
 *Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, with Stories and Clean Engineering on
-*And* in that session's [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [board and graph halves](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/board-and-graph-halves), the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on, at half the row
+*And* the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on, at half the row
 *And* the Knowledge Graph app is on, at half the row
 *And* every other pane is off
 *When* the Person resizes the board [pane](../../../../harness/panes/.context/panes-model.md#pane) to 0.95 of the row
@@ -142,7 +142,7 @@ Every UI is a pane of the guidance page: the panel is its own pane across the to
 
 *Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, with Stories and Clean Engineering on
-*And* in that session's [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [three panes on](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/three-panes-on), the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on, first
+*And* the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on, first
 *And* the Story UI is on, second
 *And* the Knowledge Graph app is on, third
 *When* the Person moves the Knowledge Graph app [pane](../../../../harness/panes/.context/panes-model.md#pane) before the board
@@ -153,7 +153,7 @@ Every UI is a pane of the guidance page: the panel is its own pane across the to
 
 *Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, with Stories and Clean Engineering on
-*And* in that session's [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [three panes on](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/three-panes-on), the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on, first
+*And* the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on, first
 *And* the Story UI is on, second
 *And* the Knowledge Graph app is on, third
 *When* the Person moves the board [pane](../../../../harness/panes/.context/panes-model.md#pane) one place to the right, after the Story UI
@@ -167,7 +167,7 @@ Every UI is a pane of the guidance page: the panel is its own pane across the to
 
 *Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, with Stories and Clean Engineering on
-*And* in that session's [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [explorer and viewer side by side](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/explorer-and-viewer-side-by-side), the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on
+*And* the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on
 *And* the File Explorer is on, at 0.2 of the row
 *And* the Content Viewer is on, beside the File Explorer, at 0.2 of the row
 *When* the Person stacks the Content Viewer [pane](../../../../harness/panes/.context/panes-model.md#pane) on the File Explorer
@@ -179,7 +179,7 @@ Every UI is a pane of the guidance page: the panel is its own pane across the to
 
 *Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/graph-fixes) is open, with Stories and Clean Engineering on
-*And* in that session's [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [viewer stacked on explorer](#interact-with-generated-content-using-guidance-panel/arrange-panes/lay-out-panes-under-guidance-panel/show-guidance-panel-across-the-top/viewer-stacked-on-explorer), the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on
+*And* the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on
 *And* the File Explorer is on
 *And* the Content Viewer is on, stacked below the File Explorer, the two sharing a place 0.4 of the row wide
 *When* the Person puts the Content Viewer [pane](../../../../harness/panes/.context/panes-model.md#pane) back beside the other panes, stacked on none

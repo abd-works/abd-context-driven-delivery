@@ -56,7 +56,7 @@ The person names one pane as the parent; the panes that follow it show what is s
 
 *Given* the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/graph-fixes) is open, with Stories and Clean Engineering on
-*And* in that session's [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [board leads](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/board-leads), the board [pane](../../../harness/panes/.context/panes-model.md#pane) is on
+*And* the board [pane](../../../harness/panes/.context/panes-model.md#pane) is on
 *And* the Story UI is on
 *And* the Knowledge Graph app is on
 *And* the board is the parent
@@ -101,7 +101,7 @@ The person names one pane as the parent; the panes that follow it show what is s
 
 *Given* the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/graph-fixes) is open, with Stories and Clean Engineering on
-*And* in that session's [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [graph leads the explorer](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/graph-leads-the-explorer), the Knowledge Graph app [pane](../../../harness/panes/.context/panes-model.md#pane) is on, showing the story Toggle Stages
+*And* the Knowledge Graph app [pane](../../../harness/panes/.context/panes-model.md#pane) is on, showing the story Toggle Stages
 *And* the Story Explorer is on, showing the story Toggle Stages
 *And* the Knowledge Graph app is the parent
 *And* the Story Explorer is synchronized with it
@@ -116,7 +116,7 @@ The person names one pane as the parent; the panes that follow it show what is s
 
 *Given* the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/graph-fixes) is open, with Stories and Clean Engineering on
-*And* in that session's [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [explorer not following](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/explorer-not-following), the Knowledge Graph app [pane](../../../harness/panes/.context/panes-model.md#pane) is on, showing the story Toggle Formats
+*And* the Knowledge Graph app [pane](../../../harness/panes/.context/panes-model.md#pane) is on, showing the story Toggle Formats
 *And* the Story Explorer is on, showing the story Toggle Stages
 *And* the Knowledge Graph app is the parent
 *And* the Story Explorer is not synchronized
@@ -132,7 +132,7 @@ The person names one pane as the parent; the panes that follow it show what is s
 
 *Given* the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/graph-fixes) is open, with Stories and Clean Engineering on
-*And* in that session's [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [graph leads alone](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/graph-leads-alone), the board [pane](../../../harness/panes/.context/panes-model.md#pane) is on
+*And* the board [pane](../../../harness/panes/.context/panes-model.md#pane) is on
 *And* the Story UI is on
 *And* the Knowledge Graph app is on, showing the story Toggle Formats
 *And* the Knowledge Graph app is the parent
@@ -148,7 +148,7 @@ The person names one pane as the parent; the panes that follow it show what is s
 
 *Given* the [guidance panel](../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/graph-fixes) is open, with Stories and Clean Engineering on
-*And* in that session's [pane layout](../../../harness/panes/.context/panes-model.md#panelayout) [no parent](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/no-parent), the board [pane](../../../harness/panes/.context/panes-model.md#pane) is on
+*And* the board [pane](../../../harness/panes/.context/panes-model.md#pane) is on
 *And* the Story UI is on
 *And* the Knowledge Graph app is on
 *And* no pane is the parent

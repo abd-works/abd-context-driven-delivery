@@ -58,7 +58,7 @@ The panel turns each pane on or off, by hand or with the practices it shows, and
 
 *Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/graph-fixes) is open, with Stories and Clean Engineering on
-*And* in that session's [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [three panes on](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/three-panes-on), the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on
+*And* the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on
 *And* the Story UI is on
 *And* the Knowledge Graph app is on
 *And* the File Explorer is off
@@ -71,7 +71,7 @@ The panel turns each pane on or off, by hand or with the practices it shows, and
 
 *Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/graph-fixes) is open, with Stories and Clean Engineering on
-*And* in that session's [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [three panes on](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/three-panes-on), the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on, first
+*And* the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on, first
 *And* the Story UI is on, second
 *And* the Knowledge Graph app is on, third
 *When* the Person turns the Story UI [pane](../../../../harness/panes/.context/panes-model.md#pane) off from its own title
@@ -86,7 +86,7 @@ The panel turns each pane on or off, by hand or with the practices it shows, and
 
 *Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [Stories disabled](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/stories-disabled) is open, with Stories disabled
-*And* in that session's [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [every pane off](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/every-pane-off), every pane is off
+*And* every pane is off
 *When* the Person turns the Story UI [pane](../../../../harness/panes/.context/panes-model.md#pane) on in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)
 *Then* the Story UI shows, alone in the row
 *And* the [session](../../../../space/session/.context/session-model.md#session) enables Stories and turns it on, as the Stories button in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) shows
@@ -96,7 +96,7 @@ The panel turns each pane on or off, by hand or with the practices it shows, and
 
 *Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [Stories disabled](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/stories-disabled) is open, with Stories disabled
-*And* in that session's [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [every pane off](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/every-pane-off), every pane is off
+*And* every pane is off
 *When* the Person turns the Story Explorer [pane](../../../../harness/panes/.context/panes-model.md#pane) on in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)
 *Then* the Story Explorer shows, alone in the row
 *And* the [session](../../../../space/session/.context/session-model.md#session) enables Stories and turns it on, as the Stories button in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) shows
@@ -106,7 +106,7 @@ The panel turns each pane on or off, by hand or with the practices it shows, and
 
 *Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [Stories disabled](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/stories-disabled) is open, with Stories disabled
-*And* in that session's [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [every pane off](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/every-pane-off), every pane is off
+*And* every pane is off
 *When* the Person turns the File Explorer [pane](../../../../harness/panes/.context/panes-model.md#pane) on in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel)
 *Then* the File Explorer shows, alone in the row
 *But* the [session](../../../../space/session/.context/session-model.md#session) keeps Stories disabled, as the Stories button in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) shows, because the File Explorer shows every practice
@@ -121,7 +121,7 @@ Three changes reach the panes: a filter, a selection, and an edit to the graph.
 
 *Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [filtered to Discovery](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/filtered-to-discovery) is open, showing only Discovery work, with Stories and Clean Engineering on
-*And* in that session's [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [board and graph](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/board-and-graph), the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on
+*And* the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on
 *And* the Knowledge Graph app is on
 *When* the Person turns the Specification stage on in the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel), changing the [session](../../../../space/session/.context/session-model.md#session)'s filter
 *Then* the [session](../../../../space/session/.context/session-model.md#session) tells the board and the Knowledge Graph app once each that its filter changed
@@ -133,7 +133,7 @@ Three changes reach the panes: a filter, a selection, and an edit to the graph.
 
 *Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/graph-fixes) is open, with Stories and Clean Engineering on
-*And* in that session's [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [graph leads the board](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/graph-leads-the-board), the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on
+*And* the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on
 *And* the Knowledge Graph app is on
 *And* the Knowledge Graph app is the parent
 *And* the board is synchronized with it
@@ -146,7 +146,7 @@ Three changes reach the panes: a filter, a selection, and an edit to the graph.
 
 *Given* the [guidance panel](../../../../space/guidance_panel/.context/guidance-panel-model.md#guidancepanel) is open on the [repo](../../../../space/repo/.context/repo-model.md#repo) abd-cdd
 *And* that repo's [session](../../../../space/session/.context/session-model.md#session) [graph-fixes](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/graph-fixes) is open, with Stories and Clean Engineering on
-*And* in that session's [pane layout](../../../../harness/panes/.context/panes-model.md#panelayout) [three panes on](#interact-with-generated-content-using-guidance-panel/arrange-panes/choose-panes-to-show/toggle-pane-on-or-off/three-panes-on), the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on
+*And* the board [pane](../../../../harness/panes/.context/panes-model.md#pane) is on
 *And* the Story UI is on, showing the story Toggle Formats
 *And* the Knowledge Graph app is on, showing the story Toggle Formats
 *When* the Person renames the story Toggle Formats to Choose Formats To Show in the story map
