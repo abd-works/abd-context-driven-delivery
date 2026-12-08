@@ -15,7 +15,7 @@ class StoryMapAsRead:
     """*StoryMapAsRead* is the map a file was read as (``read``), in the classes of the file's format, whose parts hold
     the lines they were read with: a scenarios document's lines, an outline's lines, a thin slice's increments. ``take``
     makes it say what an edited map says, the map the knowledge graph built of the same file and the Story UI or an
-    agent then edited: each part of the edited map is matched to the part read as it, by identity, else by name, else
+    agent then edited: each part of the edited map is matched to the part read as it, by name, else
     by its place among parts the edit renamed; a matched part takes what the edited one says and keeps its read lines,
     a part with no match is copied into the format's classes, and a part read that the edited map no longer holds is
     dropped. Rendering the map then writes each part the edit did not change as it was read."""
@@ -58,12 +58,8 @@ class StoryMapAsRead:
         return made
 
     def _match(self, part: StoryNode, free: List[StoryNode], place: int, held: Sequence[StoryNode], edited: Sequence[StoryNode]) -> Optional[StoryNode]:
-        """The free part read as part: the one carrying its identity, else its name, else the one at its place whose own
-        name the edited parts no longer hold, as a part renamed is."""
-        if part.identity:
-            found = next((each for each in free if each.identity == part.identity), None)
-            if found is not None:
-                return found
+        """The free part read as part: the one of its name, else the one at its place whose own name the edited parts
+        no longer hold, as a part renamed is."""
         said = _said(part)
         found = next((each for each in free if _said(each) == said), None)
         if found is not None:
@@ -100,7 +96,7 @@ class StoryMapAsRead:
         self._examples(read.examples, edited.examples)
 
     def _step(self, read: Step, edited: Step) -> None:
-        read.identity, read.sequential_order = edited.identity, edited.sequential_order
+        read.sequential_order = edited.sequential_order
         if (read.keyword, read.text) != (edited.keyword, edited.text):
             read.name, read.text, read.keyword = edited.name, edited.text, edited.keyword
         read.ands = self._parts(read.ands, edited.ands, lambda part: type(read).copy_of(part), self._step)
@@ -111,7 +107,7 @@ class StoryMapAsRead:
         read.stories = [self._stories.get(id(story), story) for story in edited.stories]
 
     def _node(self, read: StoryNode, edited: StoryNode) -> None:
-        read.name, read.identity, read.description_text = edited.name, edited.identity, edited.description_text
+        read.name, read.description_text = edited.name, edited.description_text
 
     def _declared_examples(self, read: Examples, edited: Examples) -> None:
         """read, the example rows a map or an epic declares, such as a scenarios file's ``## Examples`` tables, holding
@@ -134,7 +130,6 @@ class StoryMapAsRead:
                 read[example.name] = example
 
     def _example(self, read: Example, edited: Example) -> None:
-        read.identity = edited.identity
         if read.name != edited.name:
             read.scope.examples.rename(read, edited.name)
         if read.row != edited.row and isinstance(edited.value, dict):

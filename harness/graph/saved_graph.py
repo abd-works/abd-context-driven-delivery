@@ -34,8 +34,8 @@ WRITTEN_IN_FACT = "written_in"
 # The shape this code writes. A saved graph of any other shape is read as no saved graph, so the next load replaces it.
 # Shape 6 names the story map's class StoryMap, where shape 5 named it StoryModel; shape 7 keeps each edge's facts, such
 # as how a class reaches the class it depends on, which a graph saved in shape 6 lacks; shape 8 may keep the manifest of
-# what the graph was made from (``GraphManifest``) beside its practices. A node's identity is an optional key of
-# shape 8: a graph saved without it reads as nodes with no identity.
+# what the graph was made from (``GraphManifest``) beside its practices. A node is named by its path, so an
+# ``identity`` key an older graph.json still writes on a node is not read.
 SAVED_SHAPE_VERSION = 8
 
 # What a node knows about itself beyond its place, by name, as a graph's parser read it and ``graph.json`` keeps it.
@@ -51,9 +51,6 @@ class NodeIdentity(TypedDict):
     node_id: str
     name: str
     type: str
-    identity: NotRequired[str]
-    """The id a node was once given beside its path; empty for every node read now, since no format writes one and
-    a node is named by its path."""
 
 
 class NodeRecord(NodeIdentity):
@@ -159,7 +156,6 @@ class SavedNode:
         self.node_id = str(record["node_id"])
         self.name = str(record["name"])
         self.type = str(record["type"])
-        self.identity = str(record.get("identity") or "")
         self.practice = str(record["practice"])
         self.file = str(record.get("file") or "")
         self.line = int(record.get("line") or 1)
@@ -193,7 +189,6 @@ class SavedNode:
             "node_id": node.node_id,
             "name": node.name,
             "type": node.type,
-            "identity": node.identity,
             "practice": node.practice.key,
             "file": source.file,
             "line": source.start_line,
@@ -208,7 +203,6 @@ class SavedNode:
             "node_id": self.node_id,
             "name": self.name,
             "type": self.type,
-            "identity": self.identity,
             "practice": self.practice,
             "file": self.file,
             "line": self.line,

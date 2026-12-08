@@ -218,7 +218,7 @@ with description("a graph made current before it is read"):
         with before.each:
             self.graph, self.build = _read_whole(self.folder, _CODE_AND_STORIES)
             (self.folder / ".context").mkdir()
-            _write(self.folder, ".context/story-map.md", "# Sell Items <!-- id:ep-sell01 -->\n\n## Sell Item <!-- id:st-sell01 -->\n")
+            _write(self.folder, ".context/story-map.md", "# Sell Items\n\n## Sell Item\n")
             self.graph.load_json(self.folder, None, ["stories"])
 
         with it("should keep the story map in its manifest as it is now"):

@@ -27,7 +27,6 @@ from cdd_guidance.practices.stories.model.markdown.scenario_parts import (
 )
 from cdd_guidance.practices.stories.model.story_map_files import StoryMapFiles, source_at
 from cdd_guidance.practices.stories.model.story_map import Background, Scenario, StepType
-from harness.markdown.identity_mark import IdentityMark
 
 HEADING_PATTERN = re.compile(r"^(#{1,6})\s+(.+)$")
 SCENARIO_HEADING = re.compile(r"^#+\s+Scenario(?:\s+Outline)?(?:\s+\d+)?\s*[:\-]?\s*(.+?)\s*$", re.IGNORECASE)
@@ -140,10 +139,8 @@ class ScenarioFileReading:
     def read(self) -> List[StorySection]:
         """The story sections of the file, each holding the scenarios read under it."""
         for number, raw in enumerate(self.lines, start=1):
-            # A file written before nodes were named by path ends a line with an identity mark, which is read and kept
-            # without it.
-            self.number, self.raw = number, IdentityMark(raw).words
-            self.kept = IdentityMark(self.kept_lines[number - 1] if number - 1 < len(self.kept_lines) else raw).unmarked
+            self.number, self.raw = number, raw.removesuffix("\n")
+            self.kept = self.kept_lines[number - 1] if number - 1 < len(self.kept_lines) else raw
             self._take_note()
             self._read_line()
         self._close_scenario()

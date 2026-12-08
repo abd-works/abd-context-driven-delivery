@@ -131,8 +131,7 @@ class ModelChildren(_RecordedList):
 
     def reconcile(self, sources: Iterable[ModelNode], load: Callable[[ModelNode], ModelNode]) -> None:
         """Become sources, in their order, keeping the children already held: each source is translated into the child
-        carrying its identity; else, where either carries none, the one at the same place in
-        the list, never the one of the same name. A source no child matches is loaded as a new child, and a child no source matches is dropped. Keeping the
+        at the same place in the list, never the one of the same name. A source no child matches is loaded as a new child, and a child no source matches is dropped. Keeping the
         matched child keeps what only this format knows about it, such as a card's position on a diagram."""
         consumed: set[int] = set()
         reconciled = []
@@ -147,13 +146,10 @@ class ModelChildren(_RecordedList):
         self.refill(reconciled)
 
     def _match(self, source: ModelNode, place: int, consumed: set[int]) -> ModelNode | None:
-        """The child carrying source's identity; else the child at place in this list, source's place among the
-        sources, when the two do not both carry an identity."""
-        carrying = next((child for child in self if id(child) not in consumed and source.identity and child.identity == source.identity), None)
-        if carrying is not None:
-            return carrying
+        """The child at place in this list, source's place among the sources; none when no child is there or it is
+        already matched."""
         at = self[place] if place < len(self) else None
-        return at if at is not None and id(at) not in consumed and not (at.identity and source.identity) else None
+        return at if at is not None and id(at) not in consumed else None
 
 
 class ModelReferences(_RecordedList):

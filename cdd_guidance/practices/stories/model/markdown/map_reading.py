@@ -12,7 +12,6 @@ from typing import TYPE_CHECKING, List, Optional
 
 from harness.graph.same_places import SamePlaces, tree_places
 from harness.guidance.rewritten_lines import RewrittenLines
-from harness.markdown.identity_mark import IdentityMark
 
 
 from cdd_guidance.practices.stories.model.markdown.links import LINK, unlink
@@ -85,9 +84,8 @@ class MapReading:
         return self.story_map
 
     def _take(self, number: int, line: str) -> None:
-        """Read line, the line at number, as written (line) and without the identity mark a file written before nodes
-        were named by path ends it with (raw)."""
-        self.number, self.line, self.raw = number, line, IdentityMark(line).words
+        """Read line, the line at number, as written (line) and without its line ending (raw)."""
+        self.number, self.line, self.raw = number, line, line.removesuffix("\n")
         return self.story_map
 
     def _read_line(self) -> None:
@@ -259,14 +257,14 @@ class OutlineLines:
         under = self.lines if node.description_text == self.description else described(node.description_text)
         if heading is None:
             return under
-        if unlink(IdentityMark(self.heading).words).strip() == heading:
-            return [IdentityMark(self.heading).unmarked, *under]
+        if unlink(self.heading).strip() == heading:
+            return [self.heading, *under]
         return [self._linked(heading), *under]
 
     def _linked(self, heading: str) -> str:
         """heading with the link the heading read carried around its name, when it carried one and heading says the
         same words around it: a renamed story keeps its link to its scenarios file."""
-        read = IdentityMark(self.heading).words.strip()
+        read = self.heading.strip()
         links = list(LINK.finditer(read))
         if len(links) != 1:
             return heading

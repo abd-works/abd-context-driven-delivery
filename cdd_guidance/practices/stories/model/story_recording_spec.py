@@ -64,7 +64,7 @@ with description("a merged story map whose two maps each hold a story a story te
         model = StoryMap()
         for order, file in enumerate(["story-map.md", "story-map.drawio"], start=1):
             story = Story("Submit Order")
-            story.source, story.identity = Source(file, 1, 1), "st-sbmord"
+            story.source = Source(file, 1, 1)
             # The markdown and the drawio of one map each hold the epic, so the story sits at one path in both.
             epic = Epic("Place Orders", order)
             epic.stories.append(story)

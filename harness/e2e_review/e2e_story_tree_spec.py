@@ -15,7 +15,7 @@ _MAP = ("# (E) Sell Books\n## (E) Take Orders\n"
         "### (S) Customer --> Gift Order\n### (S) Customer --> Return Order\n")
 _SCENARIOS_FILE = "story_tests/sell-books/take-orders/take_orders_story.test.md"
 _SCENARIOS = ("# Sub-epic: Take Orders\n\n## Story: Gift Order\n\n#### Scenario: Gift an order\n\n"
-              "*Given* a Customer <!-- id:gi-000005 -->\n*When* the Customer gifts it <!-- id:wh-000006 -->\n*Then* it ships <!-- id:th-000007 -->\n")
+              "*Given* a Customer\n*When* the Customer gifts it\n*Then* it ships\n")
 _UI_SPEC_FILE = "story_tests/sell-books/take-orders/take-orders.story.ui.spec.ts"
 _UI_SPEC = """import { step, test } from './story-ui'
 

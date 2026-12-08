@@ -7,7 +7,6 @@ integrate_practice_content_editor_apps_in_chat_bar_story.test.md)."""
 
 import difflib
 import json
-import re
 import shutil
 from functools import cached_property
 from unittest.mock import patch
@@ -172,9 +171,8 @@ def _laid_out(text: str) -> str:
 
 
 def _changed(before: str, after: str) -> tuple[list[str], list[str]]:
-    """The lines before had that after has not, and the lines after has that before had not, each read without the
-    identity mark a file written before nodes were named by their paths may still carry."""
-    diff = list(difflib.unified_diff(_unmarked(before).splitlines(), _unmarked(after).splitlines(), lineterm="", n=0))
+    """The lines before had that after has not, and the lines after has that before had not."""
+    diff = list(difflib.unified_diff(before.splitlines(), after.splitlines(), lineterm="", n=0))
     removed = [line[1:] for line in diff if line.startswith("-") and not line.startswith("---")]
     added = [line[1:] for line in diff if line.startswith("+") and not line.startswith("+++")]
     return removed, added
@@ -340,11 +338,6 @@ def _named_examples_project() -> tuple[StoryMapProject, dict]:
     project.write(NAMED_EXAMPLES_FILE, NAMED_EXAMPLES)
     shown = project.call("story-map.show", file=NAMED_EXAMPLES_FILE)
     return project, project.story_at(shown, "Open Story UI Side Panel From Chat Bar")["scenarios"][0]
-
-
-def _unmarked(text: str) -> str:
-    """text with every identity mark taken off its lines."""
-    return re.sub(r" <!-- id:\S+ -->", "", text)
 
 
 # The paths of the spaced map's top epic and the sub-epic under it that holds its stories.
@@ -879,7 +872,7 @@ with description("a story map edited through its tools") as self:
                 self.added = self.project.call("increment.add_story", **self.project.named("Edit Story Maps In Story UI"), story=self.story_ui_story)
 
             with it("should write the increment after the last one in thin-slice.md"):
-                expect(_unmarked(self.project.text(THIN_SLICE_FILE))).to(contain("### Increment 3: Edit Story Maps In Story UI\n\n**Stories in this increment:**\n\n- *Open Story UI Side Panel From Chat Bar*\n"))
+                expect(self.project.text(THIN_SLICE_FILE)).to(contain("### Increment 3: Edit Story Maps In Story UI\n\n**Stories in this increment:**\n\n- *Open Story UI Side Panel From Chat Bar*\n"))
 
             with it("should take the story off the increment that delivered it"):
                 expect(self.added["increments"][1]["stories"]).not_to(contain(self.story_ui_story))
@@ -948,10 +941,10 @@ with description("a story map edited through its tools") as self:
                 expect([increment["name"] for increment in self.moved["increments"]]).to(equal(["Built Today", "Maybe Later", "Integrate Practice Content Editor Apps"]))
 
             with it("should write the increment's lines before the other's in thin-slice.md"):
-                expect(_unmarked(self.project.text(THIN_SLICE_FILE))).to(contain("### Increment 1: Maybe Later\n\n**Stories in this increment:**\n\n- *Trace Story Through Artifacts*\n\n### Increment 2: Integrate Practice Content Editor Apps\n"))
+                expect(self.project.text(THIN_SLICE_FILE)).to(contain("### Increment 1: Maybe Later\n\n**Stories in this increment:**\n\n- *Trace Story Through Artifacts*\n\n### Increment 2: Integrate Practice Content Editor Apps\n"))
 
             with it("should number each increment's heading in order"):
-                expect([line for line in _unmarked(self.project.text(THIN_SLICE_FILE)).splitlines() if line.startswith("### ")]).to(equal(["### Increment 0: Built Today", "### Increment 1: Maybe Later", "### Increment 2: Integrate Practice Content Editor Apps"]))
+                expect([line for line in self.project.text(THIN_SLICE_FILE).splitlines() if line.startswith("### ")]).to(equal(["### Increment 0: Built Today", "### Increment 1: Maybe Later", "### Increment 2: Integrate Practice Content Editor Apps"]))
 
             with it("should leave story-map.md as it was written"):
                 expect(self.project.text(MAP_FILE)).to(equal(self.written))
@@ -1543,10 +1536,10 @@ with description("a story map edited through its tools") as self:
                 expect(self.read_again.call_count).to(equal(0))
 
         # Card bab4be63da38: the graph finds the node an edit changes by its path, the names of the nodes above it and its
-        # own, so a map whose files carry no identity marks writes only the lines the edit changes, as a marked map does.
-        with context("with a story renamed on a map whose file carries no identity marks"):
+        # own, so a rename writes only the lines the edit changes.
+        with context("with a story renamed on the hand-written map"):
             with before.all:
-                self.project = StoryMapProject.fresh(_laid_out(re.sub(r" <!-- id:[^>]*-->", "", HAND_WRITTEN_MAP)))
+                self.project = StoryMapProject.fresh(_laid_out(HAND_WRITTEN_MAP))
                 self.unmarked = self.project.text(MAP_FILE)
                 with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
                     self.renaming = _failure(lambda: self.project.call("story.rename", **self.project.named("Open Kanban Side Panel From Chat Bar"), name="Open Kanban Beside The Chat"))
@@ -1554,7 +1547,7 @@ with description("a story map edited through its tools") as self:
             with it("should save the rename"):
                 _again(self.renaming)
 
-            with it("should change only the story's heading, writing no identity mark"):
+            with it("should change only the story's heading"):
                 expect(_changed(self.unmarked, self.project.text(MAP_FILE))).to(equal((
                     ["### (S) Person --> Open Kanban Side Panel From Chat Bar"], ["### (S) Person --> Open Kanban Beside The Chat"],
                 )))
@@ -1594,7 +1587,7 @@ with description("a story map edited through its tools") as self:
 
             with it("should change only the story's heading on the map"):
                 removed, added = _changed(self.project.written, self.project.text(MAP_FILE))
-                expect(([re.sub(r" <!-- id:\S+ -->", "", line) for line in removed], [re.sub(r" <!-- id:\S+ -->", "", line) for line in added])).to(equal((["#### (S) Person --> Open Story UI Side Panel From Chat Bar"], ["#### (S) Person --> Open Story UI Beside The Chat"])))
+                expect((removed, added)).to(equal((["#### (S) Person --> Open Story UI Side Panel From Chat Bar"], ["#### (S) Person --> Open Story UI Beside The Chat"])))
 
 
             with it("should change only the story's line in the thin slice"):
@@ -1602,7 +1595,7 @@ with description("a story map edited through its tools") as self:
 
             with it("should change only the story's heading in its scenarios file"):
                 removed, added = _changed(self.scenarios, self.project.text(SNAPSHOT_SCENARIO_FILE))
-                expect(([re.sub(r" <!-- id:\S+ -->", "", line) for line in removed], [re.sub(r" <!-- id:\S+ -->", "", line) for line in added])).to(equal((["## Story: Open Story UI Side Panel From Chat Bar"], ["## Story: Open Story UI Beside The Chat"])))
+                expect((removed, added)).to(equal((["## Story: Open Story UI Side Panel From Chat Bar"], ["## Story: Open Story UI Beside The Chat"])))
 
             with it("should answer the map with the story renamed"):
                 expect(self.project.story_at(self.shown, "Open Story UI Beside The Chat")["read_path"].rsplit("/", 1)[-1]).to(equal("open-story-ui-beside-the-chat"))
@@ -1624,14 +1617,14 @@ with description("a story map edited through its tools") as self:
 
             with it("should change only the sub-epic's heading on the map"):
                 removed, added = _changed(self.project.written, self.project.text(MAP_FILE))
-                expect(([re.sub(r" <!-- id:\S+ -->", "", line) for line in removed], [re.sub(r" <!-- id:\S+ -->", "", line) for line in added])).to(equal((["### (E) Integrate Practice Content Editor Apps In Chat Bar"], ["### (E) Open Editor Apps In Chat Bar"])))
+                expect((removed, added)).to(equal((["### (E) Integrate Practice Content Editor Apps In Chat Bar"], ["### (E) Open Editor Apps In Chat Bar"])))
 
             with it("should move the sub-epic's scenarios file to the folder and name of its new path"):
                 expect(((self.project.root / SNAPSHOT_SCENARIO_FILE).exists(), (self.project.root / RENAMED_SCENARIO_FILE).exists())).to(equal((False, True)))
 
             with it("should change only the sub-epic's heading in its scenarios file"):
                 removed, added = _changed(self.scenarios, self.project.text(RENAMED_SCENARIO_FILE))
-                expect(([re.sub(r" <!-- id:\S+ -->", "", line) for line in removed], [re.sub(r" <!-- id:\S+ -->", "", line) for line in added])).to(equal((["# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar"], ["# Sub-epic: Open Editor Apps In Chat Bar"])))
+                expect((removed, added)).to(equal((["# Sub-epic: Integrate Practice Content Editor Apps In Chat Bar"], ["# Sub-epic: Open Editor Apps In Chat Bar"])))
 
             with it("should answer the map with the sub-epic renamed"):
                 expect(_part_named(self.shown, "Open Editor Apps In Chat Bar")["read_path"].rsplit("/", 1)[-1]).to(equal("open-editor-apps-in-chat-bar"))
@@ -1650,7 +1643,7 @@ with description("a story map edited through its tools") as self:
 
             with it("should change only the epic's heading on the map"):
                 removed, added = _changed(self.project.written, self.project.text(MAP_FILE))
-                expect(([re.sub(r" <!-- id:\S+ -->", "", line) for line in removed], [re.sub(r" <!-- id:\S+ -->", "", line) for line in added])).to(equal((["# (E) Move Work Forward From Chat Bar"], ["# (E) Advance Work From Chat Bar"])))
+                expect((removed, added)).to(equal((["# (E) Move Work Forward From Chat Bar"], ["# (E) Advance Work From Chat Bar"])))
 
             with it("should answer the map with the epic renamed"):
                 expect(_part_named(self.shown, "Advance Work From Chat Bar")["read_path"]).to(equal("advance-work-from-chat-bar"))
@@ -1681,7 +1674,7 @@ with description("a story map edited through its tools") as self:
             with it("should rename the story below at its own heading"):
                 _again(self.renaming)
                 removed, added = _changed(self.described_text, self.project.text(MAP_FILE))
-                expect(([re.sub(r" <!-- id:\S+ -->", "", line) for line in removed], [re.sub(r" <!-- id:\S+ -->", "", line) for line in added])).to(equal((["#### (S) Person --> Open Story UI Side Panel From Chat Bar"], ["#### (S) Person --> Open Story UI Beside The Chat"])))
+                expect((removed, added)).to(equal((["#### (S) Person --> Open Story UI Side Panel From Chat Bar"], ["#### (S) Person --> Open Story UI Beside The Chat"])))
 
         # An increment's description is written in the thin slice: only the lines under its heading there change, and
         # the graph takes it, moving the lines of every increment below, so the next edit there is written at the right

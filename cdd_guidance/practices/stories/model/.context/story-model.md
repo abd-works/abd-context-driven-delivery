@@ -455,7 +455,7 @@ How markdown writes one node's lines, which its *ModelNode* edits write through 
 
 ----
 + written_lines(): list[str]
-	// MarkdownEpic, MarkdownStory, MarkdownScenario: its heading at the level its place gives it, its name and identity mark, then the description under it
+	// MarkdownEpic, MarkdownStory, MarkdownScenario: its heading at the level its place gives it, its name, then the description under it
 	// MarkdownStep: its one step line, keyword and text
 	// a move writes the node's block with each heading raised or lowered to its new level; a removal takes the block out
 

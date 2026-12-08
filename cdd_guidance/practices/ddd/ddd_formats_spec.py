@@ -72,4 +72,4 @@ with description("DDD's formats") as self:
             self.held = reading.domain_documents.of(_DOCUMENT)
 
         with it("should leave the map the reading holds as the document wrote it"):
-            expect([part.identity for part in [*self.held.map.every_context, *self.held.map.every_aggregate]]).to(equal(["", ""]))
+            expect([part.name for part in [*self.held.map.every_context, *self.held.map.every_aggregate]]).to(equal(["Sales", "Cart"]))

@@ -6,7 +6,7 @@ format: md
 
 Shared with every story of Choose Lines: [domain terms and examples](../examples/choose_lines.examples.md).
 
-# Story: Apply Voucher <!-- id:st-omcl6m -->
+# Story: Apply Voucher
 
 #### Scenario Outline: Apply a voucher to one line
 

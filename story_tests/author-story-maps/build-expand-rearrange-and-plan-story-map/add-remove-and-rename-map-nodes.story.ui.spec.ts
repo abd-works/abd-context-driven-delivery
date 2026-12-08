@@ -87,8 +87,8 @@ const fileText = (file: string) => readFileSync(join(fixtureRoot, file), 'utf-8'
 // The epics, sub-epics or stories the story map file holds, in the order it writes them, each by its name.
 const headed = (marker: string) => [...fileText(MAP_FILE).matchAll(new RegExp(`^#+ \\(${marker}\\)(?: \\w+ -->)? (.+?)(?: <!--.*)?$`, 'gm'))].map(found => found[1].trim())
 const storiesInFile = () => headed('S')
-// A file's lines with no identity marks, which the first edit writes on every node shown without one, and no blank lines.
-const unmarked = (text: string) => text.split(/\r?\n/).map(line => line.replace(/\s*<!-- id:\S+ -->\s*$/, '')).filter(line => line.trim())
+// A file's lines without its blank lines.
+const contentLines = (text: string) => text.split(/\r?\n/).filter(line => line.trim())
 const epicsInFile = () => headed('E')
 
 const storyCard = (page: Page, name: string) => page.locator('.story-card').filter({ has: page.locator('.story-name-input', { hasText: new RegExp(`^${name}$`) }) }).first()
@@ -143,7 +143,7 @@ test.describe('Add, Remove And Rename Map Nodes', () => {
     await step(page, 'Then the story map file no longer holds View Book nor Empty Cart', async () => {
       await expect.poll(storiesInFile, { timeout: SAVED_MILLISECONDS }).toEqual(['Search Books', 'Add Book To Wishlist', 'Share Wishlist', 'Add Book To Cart', 'Enter Card Details', 'Print Receipt'])
     })
-    await step(page, 'And the story map file keeps every other line as it was', () => expect(unmarked(fileText(MAP_FILE))).toEqual(unmarked(STORY_MAP.replace('### (S) Shopper --> View Book\n\n', '').replace('### (S) Shopper --> Empty Cart\n\n', ''))))
+    await step(page, 'And the story map file keeps every other line as it was', () => expect(contentLines(fileText(MAP_FILE))).toEqual(contentLines(STORY_MAP.replace('### (S) Shopper --> View Book\n\n', '').replace('### (S) Shopper --> Empty Cart\n\n', ''))))
     await step(page, 'And the Story UI no longer shows Empty Cart', () => expect(storyCard(page, 'Empty Cart')).toHaveCount(0, { timeout: SAVED_MILLISECONDS }))
     await step(page, 'And the Story UI shows no failed save', () => expect(failureShown(page)).toHaveCount(0))
   })
@@ -155,7 +155,7 @@ test.describe('Add, Remove And Rename Map Nodes', () => {
       await page.waitForTimeout(2_500)
       await expect(storyCard(page, 'View Book')).toBeVisible()
     })
-    await step(page, 'And the story map file is as it was', () => expect(unmarked(fileText(MAP_FILE))).toEqual(unmarked(STORY_MAP)))
+    await step(page, 'And the story map file is as it was', () => expect(contentLines(fileText(MAP_FILE))).toEqual(contentLines(STORY_MAP)))
   })
 
   test('A delete the story map file refuses', async ({ page }) => {
@@ -182,7 +182,7 @@ test.describe('Add, Remove And Rename Map Nodes', () => {
     await step(page, 'And the story map file no longer holds View Book', async () => {
       await expect.poll(storiesInFile, { timeout: SAVED_MILLISECONDS }).not.toContain('View Book')
     })
-    await step(page, 'And the scenarios file keeps every line it held', () => expect(unmarked(fileText(SCENARIOS_FILE))).toEqual(unmarked(SCENARIOS)))
+    await step(page, 'And the scenarios file keeps every line it held', () => expect(contentLines(fileText(SCENARIOS_FILE))).toEqual(contentLines(SCENARIOS)))
     await step(page, 'And the Story UI shows no failed save', () => expect(failureShown(page)).toHaveCount(0))
   })
 
@@ -240,7 +240,7 @@ test.describe('Add, Remove And Rename Map Nodes', () => {
       await page.goto(`/story-map?project=${encodeURIComponent(fixtureRoot)}&file=${encodeURIComponent(MAP_FILE)}`)
       await expect(storyCard(page, deleted)).toBeVisible({ timeout: REAL_OPENED_MILLISECONDS })
     })
-    const before = unmarked(fileText(MAP_FILE))
+    const before = contentLines(fileText(MAP_FILE))
     await step(page, `When the Story Designer deletes ${deleted}, sure of it`, () => pressDelete(page, storyCard(page, deleted), 'Delete Story'))
     // The save takes seconds on a map this size; the page takes the story off as the yes is clicked.
     await step(page, `Then the Story UI no longer shows ${deleted}, at once`, () => expect(storyCard(page, deleted)).toHaveCount(0, { timeout: AT_ONCE_MILLISECONDS }))
@@ -253,7 +253,7 @@ test.describe('Add, Remove And Rename Map Nodes', () => {
     })
     await step(page, `And the Story UI no longer shows ${next}`, () => expect(storyCard(page, next)).toHaveCount(0, { timeout: SAVED_MILLISECONDS }))
     await step(page, 'And the story map file keeps every other line as it was', () => {
-      const after = unmarked(fileText(MAP_FILE))
+      const after = contentLines(fileText(MAP_FILE))
       expect(before.filter(line => !after.includes(line)).every(line => line.includes(deleted) || line.includes(next) || !/^#/.test(line))).toBe(true)
       expect(after.filter(line => !before.includes(line))).toEqual([])
     })

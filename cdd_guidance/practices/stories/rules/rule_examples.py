@@ -54,16 +54,12 @@ _TAKE_ORDERS_MAP = (
     "# (E) Sell Books\n## (E) Take Orders\n"
     "### (S) Customer --> Place Order\n### (S) Customer --> Cancel Order\n"
 )
-# The identity each story of the Take Orders map carries, which a scenarios file or story test of the story carries too.
-_TAKE_ORDERS_IDENTITIES = {"Place Order": "st-plcord", "Cancel Order": "st-cnlord"}
 _SCENARIOS_FILE = "story_tests/sell-books/take-orders/take_orders_story.test.md"
 
 
 def _scenarios(story: str, *scenarios: str) -> dict[str, str]:
-    """The Take Orders map with a scenarios file that heads the given scenarios with story, carrying the identity the
-    map gives story when the map holds it."""
-    identity = _TAKE_ORDERS_IDENTITIES.get(story)
-    heading = f"## Story: {story} <!-- id:{identity} -->" if identity else f"## Story: {story}"
+    """The Take Orders map with a scenarios file that heads the given scenarios with story."""
+    heading = f"## Story: {story}"
     return {"story-map.md": _TAKE_ORDERS_MAP, _SCENARIOS_FILE: f"# Sub-epic: Take Orders\n\n{heading}\n\n" + "\n".join(scenarios)}
 
 

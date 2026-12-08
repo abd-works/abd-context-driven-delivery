@@ -15,7 +15,7 @@ import filterChoices from './filter-choices.json';
 // A node's source as graph.source answers it, from a fixture that names the node's place beside what the answer adds.
 type SourceFixture = { node_id: string; name: string; type: string; file: string; start_line: number; end_line: number; owner: string; text: string; files: string[]; heading_folds: HeadingFoldData[]; members: NodeSourceData[]; reaches: ReachedOnData[] };
 function sourced({ node_id, name, type, file, start_line, end_line, ...answer }: SourceFixture): NodeSourceData {
-  return { node: { node_id, name, type, type_label: type, identity: '', practice: '', source: { file, start_line, end_line } }, ...answer };
+  return { node: { node_id, name, type, type_label: type, practice: '', source: { file, start_line, end_line } }, ...answer };
 }
 
 const foldMarks = vi.hoisted(() => ({
@@ -1430,12 +1430,12 @@ function sent(entry: Entry, parent = ''): unknown {
   const { type, name, node_id, children, rules, edge, children_left_out } = entry;
   const placedBy = edge ? { kind: edge, display: 'grouped', parent, child: node_id, facts: {} } : null;
   const sentRules = (rules ?? []).map((rule) => ({ violations: [], ...rule }));
-  return { node: { node_id, name, type, type_label: TYPE_LABELS[type] ?? type, identity: '', practice: '', source: null }, label: name, children: children.map((child) => sent(child, node_id)), rules: sentRules, rule_texts: {}, metrics: [], edge: placedBy, children_left_out: children_left_out ?? 0 };
+  return { node: { node_id, name, type, type_label: TYPE_LABELS[type] ?? type, practice: '', source: null }, label: name, children: children.map((child) => sent(child, node_id)), rules: sentRules, rule_texts: {}, metrics: [], edge: placedBy, children_left_out: children_left_out ?? 0 };
 }
 
 // A node as the graph sends it, at its place in a file.
 function graphNode({ file, start_line, end_line, ...named }: { node_id: string; name: string; type: string; file: string; start_line: number; end_line: number }) {
-  return { ...named, identity: '', practice: '', source: { file, start_line, end_line } };
+  return { ...named, practice: '', source: { file, start_line, end_line } };
 }
 
 function closed(entry: Entry): Entry {

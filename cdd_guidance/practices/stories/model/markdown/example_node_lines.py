@@ -7,7 +7,6 @@ import re
 from typing import TYPE_CHECKING
 
 from harness.graph.node_lines import NodeLines
-from harness.markdown.identity_mark import IdentityMark
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.story_map import Example
@@ -53,10 +52,10 @@ class ExampleNodeLines(NodeLines):
         if not row:
             return False
         held = self._stripped[row - 1]
-        mark = held[len(IdentityMark(held).words.rstrip()):]
-        written = dict(zip(self._header(row), _cells(IdentityMark(held).words)))
+        trailing = held[len(held.rstrip()):]
+        written = dict(zip(self._header(row), _cells(held)))
         written.update({column: value.replace("|", "/") for column, value in example.row.items() if column in written})
-        self._replace(row, row, ["| " + " | ".join(written.values()) + " |" + mark])
+        self._replace(row, row, ["| " + " | ".join(written.values()) + " |" + trailing])
         return True
 
     def _header(self, row: int) -> list[str]:
@@ -65,7 +64,7 @@ class ExampleNodeLines(NodeLines):
         top = row
         while top > 1 and lines[top - 2].lstrip().startswith("|"):
             top -= 1
-        return _cells(IdentityMark(lines[top - 1]).words)
+        return _cells(lines[top - 1])
 
 
 def _level(line: str) -> int:

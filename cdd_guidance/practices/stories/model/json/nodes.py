@@ -81,7 +81,7 @@ def _example_records(examples: Examples) -> List[Dict[str, Any]]:
     ]
 
 
-def _identified(payload: Dict[str, Any], node: StoryNode) -> Dict[str, Any]:
+def _described(payload: Dict[str, Any], node: StoryNode) -> Dict[str, Any]:
     """payload after what every node of the map is written with: its type, and its description."""
     return {"type": node.semantic_type(), **payload, "description_text": node.description_text}
 
@@ -120,7 +120,7 @@ class JsonStep(Step):
                 payload[key] = list(value)
         if self.actor:
             payload["actor"] = self.actor
-        return _identified(payload, self)
+        return _described(payload, self)
 
     @classmethod
     def from_record(cls, record: Dict[str, Any], order: int) -> "JsonStep":
@@ -148,7 +148,7 @@ class JsonBackground(Background):
     def as_record(self) -> Dict[str, Any]:
         payload: Dict[str, Any] = {"name": self.name, "steps": [step.as_record() for step in self.steps]}
         payload["examples"] = _example_records(self.examples)
-        return _identified(payload, self)
+        return _described(payload, self)
 
     @classmethod
     def from_record(cls, record: Dict[str, Any], order: int) -> "JsonBackground":
@@ -186,7 +186,7 @@ class JsonIncrement(Increment):
             payload["decision_prompt"] = self.decision_prompt
         if self.slicing_notes:
             payload["slicing_notes"] = self.slicing_notes
-        return _identified(payload, self)
+        return _described(payload, self)
 
     @classmethod
     def from_record(cls, record: Dict[str, Any], story_map: "StoryMap") -> "JsonIncrement":
@@ -218,7 +218,7 @@ class JsonScenario(Scenario):
         }
         payload["examples"] = _example_records(self.examples)
         payload["backgrounds"] = [background.as_record() for background in self.backgrounds]
-        return _identified(payload, self)
+        return _described(payload, self)
 
     @classmethod
     def from_record(cls, record: Dict[str, Any]) -> "JsonScenario":
@@ -249,7 +249,7 @@ class JsonStory(Story):
             "notes": self.notes,
             "front_matter": self.front_matter,
         }
-        return _with_links(_identified(payload, self), self.node_links)
+        return _with_links(_described(payload, self), self.node_links)
 
     @classmethod
     def from_record(cls, record: Dict[str, Any]) -> "JsonStory":
@@ -285,7 +285,7 @@ class JsonEpic(Epic):
         if self.estimate:
             payload["estimate"] = self.estimate
         payload["examples"] = _example_records(self.examples)
-        return _with_links(_identified(payload, self), self.node_links)
+        return _with_links(_described(payload, self), self.node_links)
 
     @classmethod
     def from_record(cls, record: Dict[str, Any]) -> "JsonEpic":

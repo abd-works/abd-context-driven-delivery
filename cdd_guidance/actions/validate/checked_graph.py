@@ -145,32 +145,7 @@ class CheckedGraph:
         written_in_paths = self._nodes_written_in_paths(keys)
         found = [violation for violation in found if violation.is_reported_for(self._built_from, self._judge_all) or violation.node_id in written_in_paths]
         found = self._on_session_stories(found)
-        return self._once_per_identity(self._in_one_format(found))
-
-    def _once_per_identity(self, found: list[Violation]) -> list[Violation]:
-        """Each rule's finding once for each node, however many formats the node is read from: nodes that carry one
-        identity are one node, such as a scenario its markdown writes and its story test writes again, so a finding both
-        repeat is reported once, at the first found in the checked format's files, else the first found. Two findings of
-        one rule on one node that say different things, such as two relationships its schema requires, are each
-        reported."""
-        identities = self._identities()
-        first_checked = sorted(found, key=lambda violation: violation.location not in self._checked_files)
-        seen: set[tuple[str, str, str, str]] = set()
-        kept: set[int] = set()
-        for violation in first_checked:
-            carried = identities.get(violation.node_id, "")
-            key = (violation.practice, violation.rule, carried, violation.message)
-            if carried and key in seen:
-                continue
-            seen.add(key)
-            kept.add(id(violation))
-        return [violation for violation in found if id(violation) in kept]
-
-    def _identities(self) -> dict[str, str]:
-        """The identity of each node of the checked graph that carries one, by its node id."""
-        if self._checked is None:
-            return {}
-        return {node.node_id: node.identity for practice in self._checked.practices.values() for node in practice.nodes if node.identity}
+        return self._in_one_format(found)
 
     def _in_one_format(self, found: list[Violation]) -> list[Violation]:
         """The violations of one format: those in the files of a format the call does not check are dropped only when

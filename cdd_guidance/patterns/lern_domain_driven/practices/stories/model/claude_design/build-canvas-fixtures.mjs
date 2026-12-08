@@ -5,8 +5,8 @@
 // Vitest becomes a no-op in the normal bundle: shared stories import `expect` for their Thens, which it never runs.
 // With --test, vitest becomes canvas-expect.mjs beside this script, a real expect, and the bundle, CanvasTests, runs the
 // Thens with test(story, scenario); the real expect and chai add about half again to the bundle, so only it carries them.
-// Each shared story file loads as identified-stories.json beside the entry holds it, with each scenario call that carries
-// an identity written as scenario.identified(...), so the story runtime registers the call by its identity.
+// Each shared story file loads as stories-by-path.json beside the entry holds it, with each story and scenario call
+// written as shareStory.atPath(...) and scenario.atPath(...), so the story runtime registers the call by its path.
 import { build } from 'esbuild';
 import { existsSync, readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -14,8 +14,8 @@ import { fileURLToPath } from 'node:url';
 
 const [entry, outfile, mode] = process.argv.slice(2);
 const testBuild = mode === '--test';
-const IDENTIFIED_FILE = path.join(path.dirname(path.resolve(entry)), 'identified-stories.json');
-const IDENTIFIED = existsSync(IDENTIFIED_FILE) ? JSON.parse(readFileSync(IDENTIFIED_FILE, 'utf8')) : {};
+const PLACED_FILE = path.join(path.dirname(path.resolve(entry)), 'stories-by-path.json');
+const PLACED = existsSync(PLACED_FILE) ? JSON.parse(readFileSync(PLACED_FILE, 'utf8')) : {};
 // The key a source is kept under: its whole path, in lower case on Windows, as Python's os.path.normcase writes it.
 const sourceKey = (file) => (process.platform === 'win32' ? path.resolve(file).toLowerCase() : path.resolve(file));
 const REAL_EXPECT = fileURLToPath(new URL('./canvas-expect.mjs', import.meta.url));
@@ -35,11 +35,11 @@ export const beforeAll = () => {};
 export const afterAll = () => {};
 `;
 
-const identifiedStories = {
-  name: 'canvas-identified-stories',
+const storiesByPath = {
+  name: 'canvas-stories-by-path',
   setup(builder) {
     builder.onLoad({ filter: /\.story\.shared\.ts$/ }, (args) => {
-      const contents = IDENTIFIED[sourceKey(args.path)];
+      const contents = PLACED[sourceKey(args.path)];
       return contents === undefined ? undefined : { contents, loader: 'ts' };
     });
   },
@@ -79,6 +79,6 @@ await build({
   jsx: 'automatic',
   loader: { '.css': 'empty', '.svg': 'dataurl', '.png': 'dataurl' },
   define: { 'process.env.NODE_ENV': '"production"', __CANVAS_TEST_BUILD__: String(testBuild) },
-  plugins: [identifiedStories, browserOnly],
+  plugins: [storiesByPath, browserOnly],
   logLevel: 'warning',
 });

@@ -6,7 +6,7 @@ format: md
 
 Shared with every story of Choose Lines: [domain terms and examples](../examples/choose_lines.examples.md).
 
-# Story: Add Line To Cart <!-- id:st-ncsy2v -->
+# Story: Add Line To Cart
 
 #### Scenario: Add the first line
 

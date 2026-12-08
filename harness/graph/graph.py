@@ -336,7 +336,6 @@ class Node:
     _node_id_data = attribute_data("node_id", str)
     _name_data = attribute_data("name", str)
     _type_data = attribute_data("type", str)
-    _identity_data = attribute_data("identity", str)
     _source_data = attribute_data("source", Optional[Source])
 
     def __init__(self, practice: PracticeGuidance, identity: NodeIdentity, source: Source) -> None:
@@ -347,7 +346,6 @@ class Node:
         # under (``path``); none once a change to the node or a node above it forgot it (``forget_paths``).
         self._kept_path: tuple[int, PracticeSchema, str] | None = None
         self.name = identity["name"]
-        self.identity = identity.get("identity", "")
         self.source = source
         self.stage = ""
         self.data: NodeFacts = {}
@@ -1584,10 +1582,9 @@ class PracticeRestore:
         if node is None:
             node = Node(part.practice, kept.record, Source.from_root(part.source_root, kept.location))
             part.hold(node)
-        elif node.type != kept.type or node.identity != kept.identity:
+        elif node.type != kept.type:
             part.release(node)
             node.type = kept.type
-            node.identity = kept.identity
             part.hold(node)
         node.name = kept.name
         node.source = Source.from_root(part.source_root, kept.location)

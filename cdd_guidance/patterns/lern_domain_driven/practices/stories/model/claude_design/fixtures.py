@@ -5,8 +5,8 @@ paths: every in-memory repository is emptied and the scenario's Givens run throu
 screen draws what the story set up. The bundle knows each story and scenario by its path on the story map, which the
 shared story file's folders under ``story_tests`` and the call's name give (``story_path_in``), read with the Stories
 practice's TypeScript story reader, never by matching its name against another story's: the build hands the bundle each
-shared story file with each story call written as ``shareStory.identified(path)(…)`` and each scenario call as
-``scenario.identified(path, outline)(…)``, so the story runtime registers the call by its path.
+shared story file with each story call written as ``shareStory.atPath(path)(…)`` and each scenario call as
+``scenario.atPath(path, outline)(…)``, so the story runtime registers the call by its path.
 """
 
 from __future__ import annotations
@@ -47,8 +47,8 @@ class LernCanvasFixtures:
     seed_pastes_module = "test-utils/seed-overlay/seed-pastes"
     # The test build, beside the screens' bundle, by the name the story explorer's Test button loads it by.
     tests_bundle = PurePosixPath(ClaudeDesignStoryMap.tests_script).name
-    # Each shared story file with its identified scenario calls, beside the entry, which the bundle loads in its place.
-    identified_file = "identified-stories.json"
+    # Each shared story file with its calls written at their paths, beside the entry, which the bundle loads in its place.
+    placed_file = "stories-by-path.json"
 
     def __init__(self, workspace: str | Path, story_test_folder: str | None = None, resettables: Iterable[str] = ()) -> None:
         """*resettables*: ``module#export`` names (module relative to the workspace, without .ts) of other test state
@@ -89,18 +89,18 @@ class LernCanvasFixtures:
         found = {path for calls in self._calls().values() for path, _ in calls.stories.values()}
         return [path for path in story_paths if path in found]
 
-    def identified_sources(self) -> Dict[Path, str]:
-        """Each shared story file's text with each story call written as ``shareStory.identified('<path>')(`` and each
-        scenario call as ``scenario.identified('<path>', <outline>)(``, so the story runtime registers each call by the
+    def placed_sources(self) -> Dict[Path, str]:
+        """Each shared story file's text with each story call written as ``shareStory.atPath('<path>')(`` and each
+        scenario call as ``scenario.atPath('<path>', <outline>)(``, so the story runtime registers each call by the
         path of the node it writes; outline is true for a call the reader reads as an outline, which runs once for each
         of its rows. A file outside ``story_tests``, whose folders name no epic, is left as it is written."""
         sources: Dict[Path, str] = {}
         for file, calls in self._calls().items():
             lines = file.read_text(encoding="utf-8").split("\n")
             for index, (path, _) in calls.stories.items():
-                lines[index] = _STORY_CALL.sub(f"shareStory.identified('{path}')(", lines[index], count=1)
+                lines[index] = _STORY_CALL.sub(f"shareStory.atPath('{path}')(", lines[index], count=1)
             for index, (path, outline) in calls.scenarios.items():
-                lines[index] = _SCENARIO_CALL.sub(f"scenario.identified('{path}', {'true' if outline else 'false'})(", lines[index], count=1)
+                lines[index] = _SCENARIO_CALL.sub(f"scenario.atPath('{path}', {'true' if outline else 'false'})(", lines[index], count=1)
             sources[file] = "\n".join(lines)
         return sources
 
@@ -138,8 +138,8 @@ class LernCanvasFixtures:
         work.mkdir(parents=True, exist_ok=True)
         entry = work / "canvas-fixtures.ts"
         entry.write_text(self.entry(story_paths), encoding="utf-8")
-        identified = {os.path.normcase(str(path.resolve())): text for path, text in self.identified_sources().items()}
-        (work / self.identified_file).write_text(json.dumps(identified, ensure_ascii=False), encoding="utf-8")
+        placed = {os.path.normcase(str(path.resolve())): text for path, text in self.placed_sources().items()}
+        (work / self.placed_file).write_text(json.dumps(placed, ensure_ascii=False), encoding="utf-8")
         for source in (_BUILD_SCRIPT, _REAL_EXPECT):
             shutil.copyfile(source, work / source.name)
         out = Path(out_file).resolve()

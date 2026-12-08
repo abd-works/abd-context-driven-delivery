@@ -267,23 +267,18 @@ class AlignmentResult:
 
 
 class GraphDifference:
-    """The nodes and edges one graph reading holds and another lacks, each named as a person reads it, and the nodes
-    both hold under one identity that the other calls by another name."""
+    """The nodes and edges one graph reading holds and another lacks, each named as a person reads it."""
 
-    def __init__(self, nodes: Iterable[tuple[str, str]], edges: Iterable[tuple[str, str, str]], renamed: Iterable[tuple[str, str, str]] = ()) -> None:
+    def __init__(self, nodes: Iterable[tuple[str, str]], edges: Iterable[tuple[str, str, str]]) -> None:
         self._nodes = list(nodes)
         self._edges = set(edges)
-        # (type, name, the name the reading that lacks it calls it by) for each node renamed in one of the two.
-        self._renamed = list(renamed)
 
     def __bool__(self) -> bool:
-        return bool(self._nodes or self._edges or self._renamed)
+        return bool(self._nodes or self._edges)
 
     @property
     def node_names(self) -> list[str]:
-        named = [f"{type} '{name}'" for type, name in self._nodes]
-        renamed = [f"{type} '{name}' (renamed from '{was}')" for type, name, was in self._renamed]
-        return sorted([*named, *renamed])
+        return sorted(f"{type} '{name}'" for type, name in self._nodes)
 
     @property
     def edge_names(self) -> list[str]:
@@ -299,15 +294,13 @@ class GraphDifference:
 
 class GraphReading:
     """What the knowledge graph reads from one document: its nodes and the edges between them. Two readings are compared
-    node by node by the identity each format carries for a node, so a rename is one renamed node and two nodes of one name
-    stay two; a node that carries no identity yet is matched by its type and name. An edge is the same edge when it
+    node by node by each node's type and name, so a rename in one format reads as one node missing and one more. An edge is the same edge when it
     joins the same two nodes by the same kind, never by the lines or ids a format gives them."""
 
     def __init__(self, practice: SavedPractice) -> None:
         # A markdown document's File node describes the file, not the model its formats each hold, so it is left out.
         held = [node for node in practice.nodes if node.type != FILE_NODE_TYPE]
         self._nodes = {node.node_id: node for node in held}
-        self._by_identity = {node.identity: node.node_id for node in held if node.identity}
         self._by_label: dict[tuple[str, str], list[str]] = {}
         for node in held:
             self._by_label.setdefault((node.type, node.name), []).append(node.node_id)
@@ -320,28 +313,21 @@ class GraphReading:
         return not self._nodes
 
     def lacking_from(self, other: GraphReading) -> GraphDifference:
-        """What other holds that this reading lacks: its nodes this reading holds no match for, its nodes this reading
-        calls by another name, and its edges between nodes this reading does not join the same way."""
+        """What other holds that this reading lacks: its nodes this reading holds no match for, and its edges between
+        nodes this reading does not join the same way."""
         matched = {node_id: self._match(node) for node_id, node in other._nodes.items()}
         missing = [(node.type, node.name) for node_id, node in other._nodes.items() if matched[node_id] is None]
-        renamed = [
-            (node.type, node.name, self._nodes[matched[node_id]].name) for node_id, node in other._nodes.items()
-            if matched[node_id] is not None and self._nodes[matched[node_id]].name != node.name
-        ]
         edges = {
             (kind, other._label(parent), other._label(child)) for kind, parent, child in other._edges
             if (kind, matched[parent], matched[child]) not in self._edge_keys
         }
-        return GraphDifference(missing, edges, renamed)
+        return GraphDifference(missing, edges)
 
     def _match(self, node: SavedNode) -> str | None:
-        """The id of this reading's node that is node: the one carrying its identity, else one of its type and name
-        that carries no identity of another; none when this reading holds no such node."""
-        if node.identity and node.identity in self._by_identity:
-            return self._by_identity[node.identity]
+        """The id of this reading's node that is node: the first of its type and name; none when this reading holds no
+        such node."""
         same = self._by_label.get((node.type, node.name), [])
-        unclaimed = [node_id for node_id in same if not node.identity or not self._nodes[node_id].identity]
-        return unclaimed[0] if unclaimed else None
+        return same[0] if same else None
 
     def _label(self, node_id: str) -> str:
         node = self._nodes[node_id]

@@ -20,17 +20,8 @@ STORY_MAP = ".context/story-map.md"
 DRAWING = ".context/story-map.drawio"
 
 
-def _node(node_id: str, type: str, name: str, line: int = 1, end_line: int = 1, identity: str = "") -> SavedNode:
-    return SavedNode({"node_id": node_id, "name": name, "type": type, "identity": identity, "practice": "stories", "file": STORY_MAP, "line": line, "end_line": end_line, "stage": "", "facts": {}})
-
-
-def _identified_reading(stories: list[tuple[str, str]], ids: str = "") -> GraphReading:
-    """The reading of a story map holding the sub-epic Review Cart, identity sb-000001, and stories, each as its name
-    and identity, its node ids led by ids."""
-    nodes = [_node(f"{ids}review-cart", "SubEpic", "Review Cart", identity="sb-000001")]
-    nodes += [_node(f"{ids}{order}", "Story", name, identity=identity) for order, (name, identity) in enumerate(stories)]
-    edges = [Edge.from_record({"parent": f"{ids}review-cart", "child": f"{ids}{order}", "kind": "decomposedInto", "order": 1, "display": "direct"}) for order in range(len(stories))]
-    return GraphReading(SavedPractice.from_fields("stories", "", {}, nodes, edges, []))
+def _node(node_id: str, type: str, name: str, line: int = 1, end_line: int = 1) -> SavedNode:
+    return SavedNode({"node_id": node_id, "name": name, "type": type, "practice": "stories", "file": STORY_MAP, "line": line, "end_line": end_line, "stage": "", "facts": {}})
 
 
 def _reading(stories: list[str], ids: str = "") -> GraphReading:
@@ -55,25 +46,10 @@ with description("the graph's reading of one document") as self:
                 lacks = _reading(["Change Quantity"]).lacking_from(_reading(["Change Quantity", "Remove Cart Line"]))
                 expect(lacks.edge_names).to(equal(["SubEpic 'Review Cart' decomposedInto Story 'Remove Cart Line'"]))
 
-    with context("whose nodes carry identities"):
-        with context("and a story renamed in the other format"):
-            with before.all:
-                self.lacks = _identified_reading([("Remove Cart Line", "st-000002")]).lacking_from(_identified_reading([("Take Item Out", "st-000002")], "drawio-"))
-
-            with it("should name the story as renamed, not as one missing and one more"):
-                expect(self.lacks.node_names).to(equal(["Story 'Take Item Out' (renamed from 'Remove Cart Line')"]))
-
-            with it("should lack no edge, since the edge joins the same two nodes"):
-                expect(self.lacks.edge_names).to(equal([]))
-
-        with context("and two stories of one name in the other format"):
-            with it("should lack the second story, which carries an identity of its own"):
-                lacks = _identified_reading([("Pay", "st-000002")]).lacking_from(_identified_reading([("Pay", "st-000002"), ("Pay", "st-000003")]))
-                expect(lacks.node_names).to(equal(["Story 'Pay'"]))
-
-        with context("and the same story in a format that carries no identity yet"):
-            with it("should match the story by its type and name"):
-                expect(bool(_reading(["Remove Cart Line"]).lacking_from(_identified_reading([("Remove Cart Line", "st-000002")])))).to(be_false)
+        with context("that holds a story renamed"):
+            with it("should lack the story by its new name"):
+                lacks = _reading(["Remove Cart Line"]).lacking_from(_reading(["Take Item Out"], "drawio-"))
+                expect(lacks.node_names).to(equal(["Story 'Take Item Out'"]))
 
     with context("compared with a markdown reading that holds the File node of its document"):
         with it("should lack neither the File node nor the nodes it holds, which describe the file, not the model"):

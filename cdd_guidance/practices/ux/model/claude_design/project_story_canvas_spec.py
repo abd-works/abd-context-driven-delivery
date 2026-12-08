@@ -619,8 +619,6 @@ with description("a project's story canvas whose ux.json is the UX map's slice o
 
 _ORDERS_ACE = 'the **Customer** orders the "Ace" plan'
 _PICKS_ACE = 'the **Customer** picks the "Ace" plan'
-# The scenarios with the step the map shows carrying an identity, which it keeps when it is reworded.
-_IDENTIFIED_SCENARIOS = PLACED_SCENARIOS.replace(_ORDERS_ACE, f"{_ORDERS_ACE} <!-- id:wh-k2p9x5 -->", 1)
 
 
 with description("a project's story canvas whose ux.json links steps reworded, or of a story deleted, since it was written") as self:
@@ -630,7 +628,7 @@ with description("a project's story canvas whose ux.json links steps reworded, o
         self.root = Path(tempfile.mkdtemp(prefix="cdd-story-reworded-")).resolve()
         scenarios = "tests/story_tests/place-order/order-plan/order_plan_story.test.md"
         write(self.root, "tests/.context/story-map.md", STORY_MAP)
-        write(self.root, scenarios, _IDENTIFIED_SCENARIOS)
+        write(self.root, scenarios, PLACED_SCENARIOS)
         write(self.root, "ux/ux.json", json.dumps(PLACED_UX_MAP, indent=2))
         nested = graph_of(self.root)
         sliced = UxGraphSlice(nested).of_file("ux.json")
@@ -638,10 +636,10 @@ with description("a project's story canvas whose ux.json links steps reworded, o
         self.old = next(edge["child"] for edge in edges if edge["kind"] == "showsSteps" and ":When:" in edge["child"] and "orders two plans" in edge["child"])
         old_edge = next(edge for edge in edges if edge["child"] == self.old)
         self.gone = self.old.replace("place-order/order-plan/order_plan_story.test.md", "place-order/gone/gone_story.test.md")
-        # A link to a step of a story deleted since, whose step carried no identity another step carries.
+        # A link to a step of a story deleted since.
         edges.append(dict(old_edge, child=self.gone, facts={key: fact for key, fact in old_edge.get("facts", {}).items() if key != "step_path"}))
         write(self.root, "ux/ux.json", json.dumps(sliced, indent=2) + "\n")
-        write(self.root, scenarios, _IDENTIFIED_SCENARIOS.replace(_ORDERS_ACE, _PICKS_ACE, 1))
+        write(self.root, scenarios, PLACED_SCENARIOS.replace(_ORDERS_ACE, _PICKS_ACE, 1))
         graph = graph_of(self.root)
         self.new = next(node.node_id for node in graph.practices.named("stories").reading.in_graph.nodes() if node.name == "when " + _PICKS_ACE)
         canvas = project_canvas(self.root, graph, RecordedFixtures())
@@ -651,7 +649,7 @@ with description("a project's story canvas whose ux.json links steps reworded, o
     with after.all:
         shutil.rmtree(self.root, ignore_errors=True)
 
-    with it("should write ux.json back with the reworded step's link under its new id, matched by the identity it carries"):
+    with it("should write ux.json back with the reworded step's link under its new id, matched by its path"):
         children = [edge["child"] for edge in self.written["practices"]["ux"]["edges"] if edge["kind"] == "showsSteps"]
         expect((self.new in children, self.old in children, self.gone in children)).to(equal((True, False, False)))
 
@@ -671,7 +669,7 @@ with description("a project's story canvas whose ux.json links steps reworded, o
                                   f"  - Writing ux.json keeps 12 of the 13 links it holds: 1 dropped, its story's file deleted: {gone_file}."]))
 
 
-# A scenario only a story test in Python writes, carrying no identity comment: its step still has a path, the story's
+# A scenario only a story test in Python writes: its step has a path, the story's
 # path, the scenario's kebab name and the step's place, so the link to it is written by that path.
 _CODE_ONLY_STORY_TEST = '''from story_test import given, scenario, story, when
 

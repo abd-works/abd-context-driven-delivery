@@ -25,14 +25,14 @@ _STORY_FILE = "story_tests/sell-books/browse-book-list/browse_book_list_story.te
 _GONE_FILE = "story_tests/sell-books/gone/gone_story.test.md"
 _SCENARIOS = (
     "# Story: Browse Book List\n\n#### Scenario: List every book\n\n"
-    "*Given* a Customer\n*When* the Customer opens the book list\n*Then* every book is listed <!-- id:th-k2p9x4 -->\n"
+    "*Given* a Customer\n*When* the Customer opens the book list\n*Then* every book is listed\n"
 )
 # The When reworded in its place; a When written after it, at the Then's place, which moves the Then down a place; the
 # Then reworded.
 _REWORDED = (
     "# Story: Browse Book List\n\n#### Scenario: List every book\n\n"
     "*Given* a Customer\n*When* the Customer opens the shelf\n*When* the Customer sorts the books by title\n"
-    "*Then* all the books are listed <!-- id:th-k2p9x4 -->\n"
+    "*Then* all the books are listed\n"
 )
 _KEY = "Browse Book List › List every book › "
 _BROWSE_PATH = "sell-books/browse-book-list"

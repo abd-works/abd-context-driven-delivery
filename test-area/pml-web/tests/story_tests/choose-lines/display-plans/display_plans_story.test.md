@@ -6,7 +6,7 @@ format: md
 
 Shared with every story of Choose Lines: [domain terms and examples](../examples/choose_lines.examples.md).
 
-# Story: Display Plans <!-- id:st-skheqf -->
+# Story: Display Plans
 
 #### Scenario: See the plan catalog
 

@@ -15,7 +15,7 @@ from cdd_guidance.practices.stories.model.story_map import Epic, StoryNode
 from cdd_guidance.practices.stories.model.markdown.map_reading import _DOCUMENT_SECTION, _OUTLINE_EPIC_PATTERN, _OUTLINE_ESTIMATE_PATTERN, _OUTLINE_STORY_PATTERN
 
 
-# A story heading's marks and kind, the actor it points from when it names one, and its name with its identity mark.
+# A story heading's marks and kind, the actor it points from when it names one, and its name.
 _STORY_HEADING_PARTS = re.compile(r"^(?P<mark>\s*(?:#{1,6}\s+)?\(S(?::\w+)?\)\s+)(?:(?:.*?)\s*-->\s*)?(?P<name>.+)$")
 # The levels a heading of marks stands at; an outline written as indented lines stands below them all.
 _MARKED_LEVELS = 6
