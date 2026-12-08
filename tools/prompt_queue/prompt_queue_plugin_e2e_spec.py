@@ -110,7 +110,8 @@ class HeadlessChat:
         self._allowed_tools = allowed_tools
         self._process: subprocess.Popen | None = None
         self._lines: queue.Queue[str] = queue.Queue()
-        # Each tool the agent called, with its input, so a failing example can say what the chat did.
+        # Each tool the agent called, with its input, and each reply it wrote, in order, so a failing example can say
+        # what the chat did.
         self.calls: list[str] = []
 
     def queue_work(self, texts: list[str], done: int = 0) -> list[dict]:
@@ -203,12 +204,20 @@ class HeadlessChat:
             return
         if _calls_a_tool(event):
             self.calls += [f'{block["name"]} {json.dumps(block.get("input"))[:200]}' for block in event["message"]["content"] if block.get("type") == "tool_use"]
+        elif _says_something(event):
+            self.calls += [f'said: {block["text"][:300]}' for block in event["message"]["content"] if block.get("type") == "text"]
 
 
 def _calls_a_tool(event: dict) -> bool:
     """Whether a line of the chat's output is the agent calling a tool, so its turn is still working."""
     content = event.get("message", {}).get("content") if event.get("type") == "assistant" else None
     return isinstance(content, list) and any(block.get("type") == "tool_use" for block in content)
+
+
+def _says_something(event: dict) -> bool:
+    """Whether a line of the chat's output is the agent writing a reply."""
+    content = event.get("message", {}).get("content") if event.get("type") == "assistant" else None
+    return isinstance(content, list) and any(block.get("type") == "text" for block in content)
 
 
 def _runs_a_command(event: dict) -> bool:
@@ -229,6 +238,18 @@ def placed(before: list[dict], after: list[dict]) -> list[str]:
     """The titles the queue shows after that it did not show before: the cards and steps the chat put on it."""
     shown = set(entries(before))
     return [title for title in entries(after) if title not in shown]
+
+
+class TitlesTheChatPlaced(list):
+    """Titles the chat put on the queue, compared as a plain list, that show every tool the chat called when an example
+    fails, so a red run says what the chat did instead of queuing the work."""
+
+    def __init__(self, titles: list[str], calls: list[str]) -> None:
+        super().__init__(titles)
+        self._calls = list(calls)
+
+    def __repr__(self) -> str:
+        return f"{list.__repr__(self)}, after the chat called:\n" + "\n".join(f"  {call}" for call in self._calls)
 
 
 def _holds_viewer_state(title: str) -> bool:
@@ -284,7 +305,7 @@ with description("a chat's prompt queue as the prompt-queue plugin keeps it in a
                         self.worked = self.chat.prompts()
 
                     with it("should put the work on the queue"):
-                        expect([title for title in placed(self.answered, self.worked) if "flush" in title.lower()]).not_to(equal([]))
+                        expect(TitlesTheChatPlaced([title for title in placed(self.answered, self.worked) if "flush" in title.lower()], self.chat.calls)).not_to(equal([]))
 
                     with it("should keep the viewer's state out of every title"):
                         expect([title for title in entries(self.worked) if _holds_viewer_state(title)]).to(equal([]))
@@ -306,10 +327,10 @@ with description("a chat's prompt queue as the prompt-queue plugin keeps it in a
                 self.placed = [title for title in placed(self.start, self.chat.prompts()) if "ping" not in title.lower()]
 
             with it("should put the work request on the queue"):
-                expect([title for title in self.placed if "flush" in title.lower()]).not_to(equal([]))
+                expect(TitlesTheChatPlaced([title for title in self.placed if "flush" in title.lower()], self.chat.calls)).not_to(equal([]))
 
             with it("should put nothing else on the queue"):
-                expect([title for title in self.placed if "flush" not in title.lower()]).to(equal([]))
+                expect(TitlesTheChatPlaced([title for title in self.placed if "flush" not in title.lower()], self.chat.calls)).to(equal([]))
 
             with it("should keep the viewer's state out of every title"):
                 expect([title for title in entries(self.chat.prompts()) if _holds_viewer_state(title)]).to(equal([]))

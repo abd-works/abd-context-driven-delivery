@@ -820,7 +820,7 @@ export async function queueContext($: EngineInterface, sentId: string = ''): Pro
   }
   const words = await queueInstructions($)
   const queued = words.of('Queue', standingWords(words))
-  const instructions = (await read($, isPlanSeen)) ? queued : `${queued}\n${words.of('Keep steps yourself')}`
+  const instructions = (await read($, isPlanSeen)) ? queued : `${queued} ${words.of('Keep steps yourself')}`
   return [instructions, '', ...prompts.map((prompt, place) => `${place + 1}. [${prompt.id}] ${prompt.text}${attachedNote(prompt)}`), ...unplannedNote(words, prompts)].join('\n')
 }
 
