@@ -42,6 +42,15 @@ THIN_SLICING_FILES = ("thin-slicing.md", "thin-slice.md", "thin-slices.md", "inc
 NEW_THIN_SLICE_FILE = "thin-slice.md"
 
 
+def map_files_beside(story_map: Path) -> list[Path]:
+    """The thin slice beside the story map at story_map, when it is a story map and one is on disk: the file its
+    increments are read from."""
+    if not is_story_map_file(story_map):
+        return []
+    found = StoryMapFiles(story_map.parent).thin_slicing()
+    return [found] if found is not None else []
+
+
 def is_story_map_file(path: Path | str) -> bool:
     """A story map is a markdown or drawio file named story-map (or story_map), alone or after a prefix."""
     path = Path(path)

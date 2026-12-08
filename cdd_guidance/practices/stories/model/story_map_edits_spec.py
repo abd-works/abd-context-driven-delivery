@@ -1158,7 +1158,10 @@ with description("a story map edited through its tools") as self:
     with context("whose story has an acceptance-test file in the session"):
         with before.all:
             self.project = StoryMapProject.fresh()
+            # The map checks only the files of the nodes it shows at its own level, so the story test, a story's own
+            # file, is read as the tool that writes it reads it back.
             self.project.write(STORY_TEST_FILE, STORY_TEST)
+            ToolCall({}, self.project.root).session.session_graph.read_again([self.project.root / STORY_TEST_FILE])
             self.shown = self.project.call("story-map.show", file=MAP_FILE)
             self.loaded = StoryMap.load(MAP_FILE, call=ToolCall({}, self.project.root))
 

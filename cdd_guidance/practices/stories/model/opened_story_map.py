@@ -21,7 +21,7 @@ from cdd_guidance.practices.stories.model.links_followed import LinksFollowed
 from cdd_guidance.practices.stories.model.merged_line_edits import MergedLineEdits
 from cdd_guidance.practices.stories.model.moved_in_graph import MovedInGraph
 from cdd_guidance.practices.stories.model.node_line_edits import NodeLineEdits
-from cdd_guidance.practices.stories.model.story_map_files import CONTEXT_FOLDER, STORY_FILE_SUFFIXES, STORY_TESTS_FOLDER, THIN_SLICING_FILES, StoryMapFiles, is_story_map_file
+from cdd_guidance.practices.stories.model.story_map_files import CONTEXT_FOLDER, STORY_FILE_SUFFIXES, STORY_TESTS_FOLDER, THIN_SLICING_FILES, StoryMapFiles, is_story_map_file, map_files_beside
 
 if TYPE_CHECKING:
     from harness.graph.graph import Node
@@ -170,6 +170,13 @@ class OpenedStoryMap:
         cell, by the cell's id, the path of the part it draws."""
         drawing = self._path.with_suffix(".drawio")
         return [drawing] if drawing != self._path and drawing.is_file() else []
+
+    @property
+    def files_shown(self) -> list[Path]:
+        """The files the nodes this map shows are read from at its own level: the file, the drawing beside it, and the
+        thin slice beside a story map, whose increments it shows. A story's scenarios are read from files of their own,
+        checked only when a view shows them."""
+        return [self._path, *self.drawings_beside, *map_files_beside(self._path)]
 
     @property
     def keeps_increments(self) -> bool:
@@ -932,7 +939,7 @@ class OpenedStoryMap:
         every story file and the code its tests reach, in a worker that took the whole graph back, and held each move
         for minutes. It is shown while no other call is saving the file (``MAP_FILE_EDITS``)."""
         with self._edits:
-            self._session.session_graph.current_of(self._stories.key)
+            self._session.session_graph.current_of(self._stories.key, self.files_shown)
             return self._shown_as_held()
 
     def _shown_as_held(self) -> StoryMap:

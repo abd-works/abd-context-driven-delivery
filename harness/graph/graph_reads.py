@@ -160,7 +160,7 @@ class GraphReads:
                 graph.scope = LoadScope(folder)
                 graph.manifest = saved.manifest
 
-    def load_saved(self, folder: Path, apart: bool, practices: list[str] | None = None) -> GraphRebuilt | None:
+    def load_saved(self, folder: Path, apart: bool, practices: list[str] | None = None, files: list[Path] | None = None) -> GraphRebuilt | None:
         """Hold the graph saved in its JSON file for folder, unless the graph is open on folder already, then read again
         only the files changed since it was written (``current``), of practices alone when named; why the whole working
         copy was read instead, when the file cannot be used. A graph open on folder is made current as ``current`` makes
@@ -168,7 +168,7 @@ class GraphReads:
         opened = self._graph.scope.folder
         if opened is None or opened.resolve() != folder.resolve():
             self.open_saved(folder)
-        return self.current(apart, practices)
+        return self.current(apart, practices, files)
 
     def load(self, force: bool, apart: bool) -> GraphLoaded:
         """Read each chosen practice from its root, with the graph's overlays: from the saved graph when it holds every
@@ -263,7 +263,7 @@ class GraphReads:
             return False
         return graph.scope.named == scope.named and self._roots_read.hold(scope.named or [], graph.build.revision)
 
-    def current(self, apart: bool, practices: list[str] | None = None) -> GraphRebuilt | None:
+    def current(self, apart: bool, practices: list[str] | None = None, files: list[Path] | None = None) -> GraphRebuilt | None:
         """Make the graph hold every practice it holds read from its folder as the working copy is now, before it is
         read (CDR 0005 §3-§5): hash the files a full read reads and compare them with the graph's manifest, or the saved
         graph's when the graph holds none, then read again only the files changed, added, or removed, in one refresh
@@ -293,7 +293,7 @@ class GraphReads:
             report_progress("Checking the files the graph was read from")
             rebuilt = self._stale_because or self._hold_manifest(sources.key)
             if rebuilt is None and practices is not None:
-                rebuilt = self._read_changed_of(practices, sources, apart)
+                rebuilt = self._read_changed_of(practices, sources, apart, files)
                 if rebuilt is None:
                     return None
             check = None if rebuilt is not None else graph.manifest.check(sources.key, sources.files)
@@ -350,7 +350,7 @@ class GraphReads:
         manifest = check.manifest if check is not None and check.manifest is not None else GraphManifest.made(folder, sources.key, sources.files)
         self._read_whole(rebuilt, apart, manifest)
 
-    def _read_changed_of(self, practices: list[str], sources: GraphSources, apart: bool) -> GraphRebuilt | None:
+    def _read_changed_of(self, practices: list[str], sources: GraphSources, apart: bool, files: list[Path] | None = None) -> GraphRebuilt | None:
         """Read again the files the practices keyed practices read that changed since the manifest kept them, hashed
         before the read, running no rules on them, since a view of those practices shows no violations; why the whole graph is read again instead, when it was read from other practices, roots or
         overlays. The manifest keeps every other file as it was, and keeps those read, a file added since it was made
@@ -361,8 +361,12 @@ class GraphReads:
         if reasons:
             return GraphRebuilt.from_reasons(reasons)
         project = graph.manifest.project
-        listed = sources.files_of(practices)
-        changed = [*graph.manifest.file_key.changed_among(listed), *graph.manifest.file_key.gone_outside(listed)]
+        if files is not None:
+            # A view checks only the files of the nodes it shows, as the Story UI shows the map's epics and stories.
+            changed = graph.manifest.file_key.changed_among(files)
+        else:
+            listed = sources.files_of(practices)
+            changed = [*graph.manifest.file_key.changed_among(listed), *graph.manifest.file_key.gone_outside(listed)]
         read = sources.read_by(practices, [project / name for name in changed])
         if read:
             kept = graph.manifest.read_with_added(read)

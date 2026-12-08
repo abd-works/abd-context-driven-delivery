@@ -180,12 +180,13 @@ class SessionGraph:
         at the chat whose call read it, so a rebuild is never silent, and answer why."""
         return self._made_current(call, None)
 
-    def current_of(self, practice_key: str, call: ToolCall | None = None) -> GraphRebuilt | None:
-        """Make the session's graph hold the files of the practice keyed practice_key as they are now, as a view drawing
-        that practice alone needs, such as the Story UI: only its changed files are read again, never the code a repin
-        brought, which the next *current* reads. The whole graph is read again only when it cannot be trusted, logged
-        as *current* logs it."""
-        return self._made_current(call, [practice_key])
+    def current_of(self, practice_key: str, files: list[Path], call: ToolCall | None = None) -> GraphRebuilt | None:
+        """Make the session's graph hold files, the files of the nodes a view of the practice keyed practice_key shows,
+        as they are now: only those of them changed since the graph was saved are read again, never another file of the
+        practice or of another practice, so the Story UI showing the map's epics and stories checks the map and its thin
+        slice alone, and a node a person expands checks its own files when its view asks for them. The whole graph is
+        read again only when it cannot be trusted, logged as *current* logs it."""
+        return self._made_current(call, [practice_key], files)
 
     def warm(self, call: ToolCall | None = None) -> None:
         """Start making the session's graph current (``current``) on a thread of its own, as a chat opens the session,
@@ -228,9 +229,9 @@ class SessionGraph:
         with THREAD_WAITS.waiting():
             warming.join()
 
-    def _made_current(self, call: ToolCall | None, practices: list[str] | None) -> GraphRebuilt | None:
+    def _made_current(self, call: ToolCall | None, practices: list[str] | None, files: list[Path] | None = None) -> GraphRebuilt | None:
         self._waited_for_warming()
-        rebuilt = self.graph.load_json(self._session.work_root, call, practices)
+        rebuilt = self.graph.load_json(self._session.work_root, call, practices, files)
         if rebuilt is not None:
             self._session.log.by(call.request.chat if call is not None else None).graph_rebuilt(rebuilt)
         return rebuilt

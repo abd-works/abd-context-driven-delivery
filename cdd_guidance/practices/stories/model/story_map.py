@@ -1721,7 +1721,6 @@ class StoryMap(StoryNode, FormatAdapter):
 
         def made() -> tuple[StoryMap, Path]:
             stories = session.graph.practices.of(cls.practice_class)
-            session.session_graph.current_of(stories.key)
             written = stories.fidelities.entries["story_map"].session_output.written.files()
             there = [entry.path for format in ("markdown", "drawio") for entry in written.get(format, []) if (session.checkout.root / entry.path).is_file()]
             if not there:
