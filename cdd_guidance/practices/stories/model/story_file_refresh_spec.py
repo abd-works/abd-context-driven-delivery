@@ -144,7 +144,7 @@ with description("a Bookshop working copy whose story files are refreshed after 
 
     with context("that renames a story with no story files in the story map"):
         with before.all:
-            self.refreshed = _Refreshed(self.project, _STORY_MAP, "Customer --> Filter Books <!--", "Customer --> Filter Books By Price <!--")
+            self.refreshed = _Refreshed(self.project, _STORY_MAP, "Customer --> Filter Books\n", "Customer --> Filter Books By Price\n")
 
         with it("should keep the nodes of every story file as they were"):
             expect(_kept_apart_from(self.refreshed.stories_before, self.refreshed.stories_after, _NO_FOLDER)).to(equal([]))
@@ -157,7 +157,7 @@ with description("a Bookshop working copy whose story files are refreshed after 
 
     with context("that adds a story to the story map"):
         with before.all:
-            self.refreshed = _Refreshed(self.project, _STORY_MAP, "Track Shipment <!-- id:st-bipnp0 -->\n", "Track Shipment <!-- id:st-bipnp0 -->\n## (S) Customer --> Return Order\n")
+            self.refreshed = _Refreshed(self.project, _STORY_MAP, "Track Shipment\n", "Track Shipment\n## (S) Customer --> Return Order\n")
 
         with it("should keep the nodes of every story file as they were"):
             expect(_kept_apart_from(self.refreshed.stories_before, self.refreshed.stories_after, _NO_FOLDER)).to(equal([]))
@@ -170,7 +170,7 @@ with description("a Bookshop working copy whose story files are refreshed after 
 
     with context("that removes a story from the story map"):
         with before.all:
-            self.refreshed = _Refreshed(self.project, _STORY_MAP, "### (S) Customer --> Remove Cart Line <!-- id:st-gpewyq -->\n", "")
+            self.refreshed = _Refreshed(self.project, _STORY_MAP, "### (S) Customer --> Remove Cart Line\n", "")
 
         with it("should keep the nodes of every story file as they were"):
             expect(_kept_apart_from(self.refreshed.stories_before, self.refreshed.stories_after, _NO_FOLDER)).to(equal([]))
@@ -183,7 +183,7 @@ with description("a Bookshop working copy whose story files are refreshed after 
 
     with context("that renames a story whose story test names it in the story map"):
         with before.all:
-            self.refreshed = _Refreshed(self.project, _STORY_MAP, "Shop Clerk --> Pack Order <!--", "Shop Clerk --> Pack Parcel <!--")
+            self.refreshed = _Refreshed(self.project, _STORY_MAP, "Shop Clerk --> Pack Order\n", "Shop Clerk --> Pack Parcel\n")
 
         with it("should keep the nodes of every other story as they were"):
             expect(_kept_apart_from(self.refreshed.stories_before, self.refreshed.stories_after, _FULFIL_ORDER)).to(equal([]))
@@ -197,11 +197,11 @@ with description("a Bookshop working copy whose story files are refreshed after 
 
     with context("that moves a story with story tests to another sub-epic in the story map"):
         with before.all:
-            moved = "### (S) Customer --> View Order Confirmation <!-- id:st-rx1ob4 -->\n"
+            moved = "### (S) Customer --> View Order Confirmation\n"
             path = self.project.root / _STORY_MAP
             # Taken out of Confirm Order before the refresh, so the refresh reads the move as one edit.
             path.write_text(path.read_text(encoding="utf-8").replace(moved, ""), encoding="utf-8")
-            self.refreshed = _Refreshed(self.project, _STORY_MAP, "Authorize Payment <!-- id:st-f0yqqa -->\n", "Authorize Payment <!-- id:st-f0yqqa -->\n" + moved)
+            self.refreshed = _Refreshed(self.project, _STORY_MAP, "Authorize Payment\n", "Authorize Payment\n" + moved)
 
         with it("should keep the nodes of every other story as they were"):
             expect(_kept_apart_from(self.refreshed.stories_before, self.refreshed.stories_after, _CHECK_OUT)).to(equal([]))
