@@ -253,6 +253,8 @@ class CodeIndex:
         self._reading = reading
         self._classes: dict[str, list[Node]] | None = None
         self._members: dict[str, list[Node]] | None = None
+        # The member each class declares under each name, by its name, file and class, made from the members.
+        self._declared: dict[tuple[str, str, str], Node] | None = None
         # The classes each production file imports, by its path, as its folder kept them.
         self._imports: dict[str, list[ClassReference]] | None = None
         self._files: dict[str, CodeFile] = {}
@@ -265,6 +267,7 @@ class CodeIndex:
         """Drop the index, so the next question after a read indexes what the read added."""
         self._classes = None
         self._members = None
+        self._declared = None
         self._imports = None
         self._files = {}
         self._extended_by = None
@@ -384,6 +387,25 @@ class CodeIndex:
             members = [*in_graph.nodes("Operation"), *in_graph.nodes("Property")]
             self._members = self._indexed(sorted(members, key=lambda node: not self._is_code(node)))
         return self._members.get(name, [])
+
+    def member_declared(self, holder: Node, name: str) -> Node | None:
+        """The member called name that holder itself declares, an operation before a property; never a setter. Found by
+        its name, its file and its class in one lookup: a refresh links every call the code makes, and looking among
+        every member of a common name, such as every `__init__`, for each call took minutes (#157)."""
+        if self._declared is None:
+            self._declared = self._declared_members()
+        return self._declared.get((name, holder.source.file, holder.name))
+
+    def _declared_members(self) -> dict[tuple[str, str, str], Node]:
+        """The first member that is no setter under each name, file and owning class, in the order members_named
+        answers them."""
+        self.members_named("")
+        declared: dict[tuple[str, str, str], Node] = {}
+        for name, members in (self._members or {}).items():
+            for member in members:
+                if not member.get_fact("is_setter"):
+                    declared.setdefault((name, member.source.file, member.get_fact("owner")), member)
+        return declared
 
     def _class_index(self) -> dict[str, list[Node]]:
         """The classes by name, the code's before those a model document describes, then in the order of their ids."""
