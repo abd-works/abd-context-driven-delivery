@@ -102,22 +102,21 @@ with description("a story map read into the graph with a scenarios file beside i
 
 
 _ADD_BOOK = "story_tests/fill-cart/add-books/add_book_to_cart_story.test.md"
-_CHANGE_QUANTITY = "story_tests/fill-cart/add-books/change_cart_line_quantity_story.test.md"
 
 
-with description("a story map read into the graph with two scenarios files, each with a Background of its own") as self:
+with description("a story map read into the graph with two scenarios files, one with a Background and one without") as self:
     with before.all:
         self.project = BookshopProject((".context/story-map.md", "story_tests/fill-cart"), ("stories",))
         self.backgrounds = self.project.stories.nodes("Background")
 
-    with it("should hold one Background for each scenarios file, in the file that writes it"):
-        expect([node.source.file for node in self.backgrounds]).to(equal([_ADD_BOOK, _CHANGE_QUANTITY]))
+    with it("should hold one Background, in the scenarios file that writes it"):
+        expect([node.source.file for node in self.backgrounds]).to(equal([_ADD_BOOK]))
 
     with it("should place the Background where its steps begin, since its reader names no line for its heading"):
         expect(self.backgrounds[0].source.start_line).to(equal(37))
 
-    with it("should give each Background only to the story whose scenarios file writes it"):
-        expect([parent for parent, _child in self.project.edges("background")]).to(equal(["stories:Story:.context/story-map.md:Add Book To Cart", "stories:Story:.context/story-map.md:Change Cart Line Quantity"]))
+    with it("should give the Background only to the story whose scenarios file writes it"):
+        expect([parent for parent, _child in self.project.edges("background")]).to(equal(["stories:Story:.context/story-map.md:Add Book To Cart"]))
 
     with it("should give the Background its Given step"):
         given = [edge.child for edge in self.project.graph.edges.from_parent("given", self.backgrounds[0])]

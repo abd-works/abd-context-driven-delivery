@@ -176,13 +176,9 @@ then:
 background:
   fidelity: scenarios
   is: given
-  # Named by its name, not by its place as the steps it is a kind of: a Background's examples sit at <story>/background/<example>.
-  named_by: name
   given: [given]
   belongsTo: [story | scenario]
-  scopes?: [example]
   where:
-    - scopes the examples its given steps own
     - present only when more than one scenario shares the state
 
 example:

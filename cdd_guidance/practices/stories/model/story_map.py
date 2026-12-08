@@ -373,8 +373,9 @@ class Example(StoryNode):  # id:cl-s6hap2
 
     def record(self, recording: StoryRecording, holder: "Node", lines: "Source", kind: str = "examples") -> None:
         """Add this example to the graph under holder, at holder's lines, by a direct edge of kind: under the scenario
-        or story whose own Examples table holds its row (``examples``), or under the Background that ``scopes`` it, as the
-        Stories schema places an example, so its path is holder's path and its own name. An example two scenarios of
+        or story whose own Examples table holds its row (``examples``), as the Stories schema places an example, so its
+        path is holder's path and its own name: a story's examples belong to the story, whether or not a Background
+        names them. An example two scenarios of
         one file share is one node. A row of an outline's own Examples table is that outline's alone, so two outlines of
         one file that each name a row `example-1` keep a node each, with its own cells."""
         own_row = self.scope is holder and bool(holder.get_fact("is_outline"))
@@ -383,8 +384,8 @@ class Example(StoryNode):  # id:cl-s6hap2
         recording.graph.edges.link(kind, holder, node)
 
     def record_used_by(self, recording: StoryRecording, scenario: "Node", lines: "Source") -> None:
-        """Relate scenario to this example, which a Background scopes and scenario uses (``examples``), without hanging
-        the example under it: the Background it is placed under names its path."""
+        """Relate scenario to this example, which its story holds and scenario uses (``examples``), without hanging the
+        example under it: the story it is placed under names its path."""
         node = self._recorded_node(recording, f"stories:Example:{lines.file}:{self.name}", lines)
         recording.graph.edges.relate("examples", scenario, node)
 
@@ -918,7 +919,8 @@ class Background(CodeHeld):  # id:cl-ezaf3x
         return self.name or "background"
 
     def record(self, recording: StoryRecording, file: str, parent: "Node") -> None:
-        """Add this background under parent, its story's node, then its steps and the examples it scopes."""
+        """Add this background under parent, its story's node, then its steps. The examples its table holds are its
+        story's, recorded under the story (``Story.record``)."""
         lines = recording.background_span(self, file)
         recording.place(self, lines)
         self.load_map_facts()
@@ -926,8 +928,6 @@ class Background(CodeHeld):  # id:cl-ezaf3x
         recording.graph.edges.link("background", parent, node)
         for step in self.steps:
             step.record(recording, file, node)
-        for example in self.examples.values():
-            example.record(recording, node, lines, "scopes")
 
 
 class StepType(str, Enum):  # id:cl-3ksxht
@@ -1295,19 +1295,17 @@ class Story(CodeHeld):  # id:cl-ul6mzu
             recording.graph.edges.link("decomposedInto", parent, node)
         # A Background with no step is the place a reader keeps for one, not a Background anybody wrote.
         own = [background for background in self.backgrounds if background.steps]
-        for background in own:
-            background.record(recording, file, node)
+        held, held_in = own, file
         if not own:
             # The shared Background is read from the scenarios file, which may not be the story map the story is in.
-            for background in self._shared_backgrounds():
-                scenarios_file = file_of(self.scenarios[0]) or file
-                if background.steps:
-                    background.record(recording, scenarios_file, node)
-                else:
-                    # The story's own Examples table, under no Background anybody wrote: its examples hang under the story.
-                    lines = recording.background_span(background, scenarios_file)
-                    for example in background.examples.values():
-                        example.record(recording, node, lines)
+            held, held_in = self._shared_backgrounds(), file_of(self.scenarios[0]) or file if self.scenarios else file
+        for background in held:
+            if background.steps:
+                background.record(recording, held_in, node)
+            # The story's own Examples table, whether or not a Background names them: its examples belong to the story.
+            lines = recording.background_span(background, held_in)
+            for example in background.examples.values():
+                example.record(recording, node, lines)
         for scenario in self.scenarios:
             scenario.record(recording, self, node)
 

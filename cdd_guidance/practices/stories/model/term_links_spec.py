@@ -91,7 +91,7 @@ with description("a step that links a domain term to its heading in the domain m
 
     with context("that writes an example's name straight after a linked term, without linking the name"):
         with before.all:
-            self.unlinked = BookshopWorkingCopy(("stories", "ddd"), rewritten={_ADD_BOOK: ("++[Tiny Tales](#fill-cart/add-books/add-book-to-cart/background/tiny-tales)++", "++Tiny Tales++")})
+            self.unlinked = BookshopWorkingCopy(("stories", "ddd"), rewritten={_ADD_BOOK: ("++[Tiny Tales](#fill-cart/add-books/add-book-to-cart/tiny-tales)++", "++Tiny Tales++")})
 
         with it("should have that example demonstrate no class"):
             tiny_tales = self.unlinked.node_named("Example", "Tiny Tales", _ADD_BOOK)[0]

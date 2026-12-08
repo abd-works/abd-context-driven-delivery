@@ -298,7 +298,8 @@ async function seedOrder(page, orderNumber) {
 }
 """
 
-_PACK_ORDER_MARKDOWN = """---
+_PACK_ORDER_MARKDOWN = """\
+---
 fidelity: [scenarios]
 artifact: [story-scenarios]
 format: md
@@ -306,39 +307,33 @@ format: md
 
 ## Story: Pack Order
 
-### Behaviors
+### Examples
 
-#### Scenario: Pack a paid order
-
-*Given* the Shop keeps [Order](../.context/domain-model.md#order-aggregate-root-entity) [paid order](#fulfil-order/pack-orders/pack-order/pack-a-paid-order/paid-order)
-*When* the Shop Clerk packs the Order
-*Then* the [Order](../.context/domain-model.md#order-aggregate-root-entity) [paid order](#fulfil-order/pack-orders/pack-order/pack-a-paid-order/paid-order) has status packed
-
-#### Examples
-
-##### order
+#### order
 
 | order | example | number | paid |
 | --- | --- | --- | --- |
 | order | paid order | 1001 | yes |
+| order | unpaid order | 1002 | no |
+
+### Behaviors
+
+#### Scenario: Pack a paid order
+
+*Given* the Shop keeps [Order](../.context/domain-model.md#order-aggregate-root-entity) [paid order](#fulfil-order/pack-orders/pack-order/paid-order)
+*When* the Shop Clerk packs the Order
+*Then* the [Order](../.context/domain-model.md#order-aggregate-root-entity) [paid order](#fulfil-order/pack-orders/pack-order/paid-order) has status packed
 
 #### Scenario: Refuse to pack an unpaid order
 
-*Given* the Shop keeps [Order](../.context/domain-model.md#order-aggregate-root-entity) [unpaid order](#fulfil-order/pack-orders/pack-order/refuse-to-pack-an-unpaid-order/unpaid-order)
+*Given* the Shop keeps [Order](../.context/domain-model.md#order-aggregate-root-entity) [unpaid order](#fulfil-order/pack-orders/pack-order/unpaid-order)
 *When* the Shop Clerk packs the Order
 *Then* the Shop refuses with "order 1002 is not paid"
-  *And* the [Order](../.context/domain-model.md#order-aggregate-root-entity) [unpaid order](#fulfil-order/pack-orders/pack-order/refuse-to-pack-an-unpaid-order/unpaid-order) keeps status submitted
-
-#### Examples
-
-##### order
-
-| order | example | number | paid |
-| --- | --- | --- | --- |
-| order | unpaid order | 1002 | no |
+  *And* the [Order](../.context/domain-model.md#order-aggregate-root-entity) [unpaid order](#fulfil-order/pack-orders/pack-order/unpaid-order) keeps status submitted
 """
 
-_CANCEL_ORDER_MARKDOWN = """---
+_CANCEL_ORDER_MARKDOWN = """\
+---
 fidelity: [scenarios]
 artifact: [story-scenarios]
 format: md
@@ -346,21 +341,21 @@ format: md
 
 ## Story: Cancel Order
 
-### Behaviors
+### Examples
 
-#### Scenario: Cancel a paid order
-
-*Given* the Shop keeps [Order](../.context/domain-model.md#order-aggregate-root-entity) [paid order](#fulfil-order/pack-orders/cancel-order/cancel-a-paid-order/paid-order)
-*When* the Shop Clerk cancels the Order
-*Then* the [Order](../.context/domain-model.md#order-aggregate-root-entity) [paid order](#fulfil-order/pack-orders/cancel-order/cancel-a-paid-order/paid-order) has status cancelled
-
-#### Examples
-
-##### order
+#### order
 
 | order | example | number | paid |
 | --- | --- | --- | --- |
 | order | paid order | 1001 | yes |
+
+### Behaviors
+
+#### Scenario: Cancel a paid order
+
+*Given* the Shop keeps [Order](../.context/domain-model.md#order-aggregate-root-entity) [paid order](#fulfil-order/pack-orders/cancel-order/paid-order)
+*When* the Shop Clerk cancels the Order
+*Then* the [Order](../.context/domain-model.md#order-aggregate-root-entity) [paid order](#fulfil-order/pack-orders/cancel-order/paid-order) has status cancelled
 """
 
 _SUB_EPIC = f"{TESTS_ROOT}/fulfil-order/pack-orders"

@@ -34,14 +34,14 @@ See the [story map](../../../.context/story-map.md#s-customer----add-book-to-car
 
 ### Background
 
-*Given* the Bookshop sells ++[Book](../../../.context/domain-model.md#book-aggregate-root-entity)++ ++[Tiny Tales](#fill-cart/add-books/add-book-to-cart/background/tiny-tales)++  
-  *And* the Customer has ++[Cart](../../../.context/domain-model.md#cart-aggregate-root-entity)++ ++[empty cart](#fill-cart/add-books/add-book-to-cart/background/empty-cart)++
+*Given* the Bookshop sells ++[Book](../../../.context/domain-model.md#book-aggregate-root-entity)++ ++[Tiny Tales](#fill-cart/add-books/add-book-to-cart/tiny-tales)++  
+  *And* the Customer has ++[Cart](../../../.context/domain-model.md#cart-aggregate-root-entity)++ ++[empty cart](#fill-cart/add-books/add-book-to-cart/empty-cart)++
 
 ### Behaviors
 
 #### Scenario: Add a book in stock
 
-*When* the Customer adds ++[Book](../../../.context/domain-model.md#book-aggregate-root-entity)++ ++[Tiny Tales](#fill-cart/add-books/add-book-to-cart/background/tiny-tales)++ to the ++[Cart](../../../.context/domain-model.md#cart-aggregate-root-entity)++
+*When* the Customer adds ++[Book](../../../.context/domain-model.md#book-aggregate-root-entity)++ ++[Tiny Tales](#fill-cart/add-books/add-book-to-cart/tiny-tales)++ to the ++[Cart](../../../.context/domain-model.md#cart-aggregate-root-entity)++
 
 ```realization
 Cart.addBook(book, 1)
@@ -54,7 +54,7 @@ Cart.addBook(book, 1)
 
 #### Scenario: Refuse a book out of stock
 
-*Given* the Bookshop sells ++[Book](../../../.context/domain-model.md#book-aggregate-root-entity)++ ++[Grand Atlas](#fill-cart/add-books/add-book-to-cart/background/grand-atlas)++ with no stock  
-*When* the Customer adds ++[Book](../../../.context/domain-model.md#book-aggregate-root-entity)++ ++[Grand Atlas](#fill-cart/add-books/add-book-to-cart/background/grand-atlas)++ to the ++[Cart](../../../.context/domain-model.md#cart-aggregate-root-entity)++  
-*Then* the Bookshop refuses ++[Book](../../../.context/domain-model.md#book-aggregate-root-entity)++ ++[Grand Atlas](#fill-cart/add-books/add-book-to-cart/background/grand-atlas)++ as out of stock  
+*Given* the Bookshop sells ++[Book](../../../.context/domain-model.md#book-aggregate-root-entity)++ ++[Grand Atlas](#fill-cart/add-books/add-book-to-cart/grand-atlas)++ with no stock  
+*When* the Customer adds ++[Book](../../../.context/domain-model.md#book-aggregate-root-entity)++ ++[Grand Atlas](#fill-cart/add-books/add-book-to-cart/grand-atlas)++ to the ++[Cart](../../../.context/domain-model.md#cart-aggregate-root-entity)++  
+*Then* the Bookshop refuses ++[Book](../../../.context/domain-model.md#book-aggregate-root-entity)++ ++[Grand Atlas](#fill-cart/add-books/add-book-to-cart/grand-atlas)++ as out of stock  
   *But* no ++[Cart Line](../../../.context/domain-model.md#cartline-entity)++ is added

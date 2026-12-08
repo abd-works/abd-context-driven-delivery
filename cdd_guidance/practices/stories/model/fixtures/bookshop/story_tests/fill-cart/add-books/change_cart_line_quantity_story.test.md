@@ -23,14 +23,11 @@ A Customer may want more than one copy of a Book.
 | --- | --- | --- | --- |
 | cart | cart with Tiny Tales | 1 x Tiny Tales | 5 |
 
-### Background
-
-*Given* the Customer has ++[Cart](../../../.context/domain-model.md#cart-aggregate-root-entity)++ ++[cart with Tiny Tales](#fill-cart/add-books/change-cart-line-quantity/background/cart-with-tiny-tales)++
-
 ### Behaviors
 
 #### Scenario Outline: Cart total follows the quantity
 
+*Given* the Customer has ++[Cart](../../../.context/domain-model.md#cart-aggregate-root-entity)++ ++[cart with Tiny Tales](#fill-cart/add-books/change-cart-line-quantity/cart-with-tiny-tales)++  
 *When* the Customer changes the ++[Cart Line](../../../.context/domain-model.md#cartline-entity)++ of Tiny Tales to <quantity> copies  
 *Then* the Cart total is <total>
 
@@ -44,6 +41,7 @@ A Customer may want more than one copy of a Book.
 
 #### Scenario: Remove the line at quantity zero
 
+*Given* the Customer has ++[Cart](../../../.context/domain-model.md#cart-aggregate-root-entity)++ ++[cart with Tiny Tales](#fill-cart/add-books/change-cart-line-quantity/cart-with-tiny-tales)++  
 *When* the Customer changes the ++[Cart Line](../../../.context/domain-model.md#cartline-entity)++ of Tiny Tales to 0 copies  
 *Then* the ++[Cart](../../../.context/domain-model.md#cart-aggregate-root-entity)++ holds no ++[Cart Line](../../../.context/domain-model.md#cartline-entity)++  
   *And* the Cart total is *0*

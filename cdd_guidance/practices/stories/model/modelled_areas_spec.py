@@ -16,7 +16,7 @@ _THEN_RULE = "then-observes-an-example"
 # A Then of the add-book story that links Grand Atlas by its identity straight after its link to the Book, as it is
 # written, and as it would read with the example's name left unlinked.
 _REFUSE_GRAND_ATLAS = "then the Bookshop refuses ++Book++ ++Grand Atlas++ as out of stock"
-_REFUSE_LINKED = f"*Then* the Bookshop refuses ++{_BOOK_LINK}++ ++[Grand Atlas](#fill-cart/add-books/add-book-to-cart/background/grand-atlas)++ as out of stock"
+_REFUSE_LINKED = f"*Then* the Bookshop refuses ++{_BOOK_LINK}++ ++[Grand Atlas](#fill-cart/add-books/add-book-to-cart/grand-atlas)++ as out of stock"
 _REFUSE_NAME_UNLINKED = f"*Then* the Bookshop refuses ++{_BOOK_LINK}++ ++Grand Atlas++ as out of stock"
 _SELL_GRAND_ATLAS = "given the Bookshop sells ++Book++ ++Grand Atlas++ with no stock"
 _NO_EXAMPLE_NAMED = (
