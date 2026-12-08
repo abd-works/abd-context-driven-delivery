@@ -876,10 +876,10 @@ class OpenedStoryMap:
 
     def _map_file_of(self, file: Path) -> Path | None:
         """The Stories markdown file that writes file: itself for a markdown file, the story map of the drawing or
-        thin slice beside it; none for any other file."""
-        if file.name in THIN_SLICING_FILES:
-            return StoryMapFiles(file.parent).nearest()
+        thin slice beside it, a thin slice's own drawing beside it included; none for any other file."""
         markdown = file.with_suffix(".md")
+        if markdown.name in THIN_SLICING_FILES:
+            return StoryMapFiles(file.parent).nearest()
         return markdown if markdown.is_file() and file.suffix in (".md", ".drawio") else None
 
     def _shown_with(self, changes: NodeChanges) -> StoryMap:

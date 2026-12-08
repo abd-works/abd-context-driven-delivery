@@ -27,6 +27,7 @@ import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with 
 from cdd_guidance.practices.stories.model.opened_story_map import OpenedStoryMap, StoryMapChangedSinceShown, StoryMapEditRefused  # noqa: E402
 from cdd_guidance.practices.stories.model.story_map import StoryMap, StoryNodeNotFound  # noqa: E402
 from cdd_guidance.practices.stories.stories import Stories  # noqa: E402
+from space.session import Sessions  # noqa: E402
 from space.session.practices.practice_session_output import FormatNotOfferedError  # noqa: E402
 from space.session.session_graph import SessionGraph  # noqa: E402
 from harness.guidance.practice_formats import RenderRequest  # noqa: E402
@@ -996,6 +997,25 @@ with description("a story map edited through its tools") as self:
 
             with it("should change only its heading in thin-slice.md"):
                 expect(_changed(THIN_SLICE, self.project.text(THIN_SLICE_FILE))).to(equal((
+                    ["### Increment 2: Maybe Later"],
+                    ["### Increment 2: Later"],
+                )))
+
+        # Seen on main, 2026-12-08: an increment renamed in the Story UI was refused as rewriting thin-slice.md beyond the
+        # edit, since the thin slice's own drawing beside it was taken for a second story map holding the increment.
+        with context("with an increment renamed in a thin slice drawn beside it"):
+            with before.all:
+                self.project = _sliced_project()
+                drawing = self.project.root / ".context" / "thin-slice.drawio"
+                stories = Stories(fidelity="story_map")
+                stories.work_in(Sessions(self.project.root).named("checkout-flow").practice("stories"))
+                drawing.write_text(stories.fidelities.current.render_files("drawio", [str(self.project.root / THIN_SLICE_FILE)], "markdown").content, encoding="utf-8")
+                self.project.refreshed([drawing, self.project.root / THIN_SLICE_FILE])
+                self.by_hand = self.project.text(THIN_SLICE_FILE)
+                self.project.call("increment.rename", **self.project.named("Maybe Later"), name="Later")
+
+            with it("should change only its heading in thin-slice.md"):
+                expect(_changed(self.by_hand, self.project.text(THIN_SLICE_FILE))).to(equal((
                     ["### Increment 2: Maybe Later"],
                     ["### Increment 2: Later"],
                 )))
