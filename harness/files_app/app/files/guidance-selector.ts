@@ -70,9 +70,10 @@ export class GuidanceSelector {
     }
   }
 
-  // An answer older than the version drawn is one a press has already moved past.
+  // An answer older than the version drawn is one a press has already moved past, and one at the version drawn is the
+  // session's wait running out with nothing changed: listing the files again for it would blank the list every time.
   private async accept(answer: GuidanceSelectionData): Promise<void> {
-    if (answer.version < this.drawnVersion) return
+    if (answer.version <= this.drawnVersion) return
     this.drawnVersion = answer.version
     this.draw(answer)
     await this.page.showSelected()
