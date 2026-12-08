@@ -11,7 +11,7 @@ from cdd_guidance.actions.render.render_result import AnsweredContent, RenderRes
 from cdd_guidance.actions.render.source_files import SourceFiles
 from harness.guidance_actions import GuidanceArg, GuidanceAction, WorkedGuidance
 from harness.guidance.declared_outputs import DeclaredOutputs, RenderPlacement
-from harness.guidance.guidance import FidelityGuidance
+from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
 from harness.guidance.practice_formats import Rendered, RenderRequest
 from harness.guidance.action_catalogue import CONVERTS, TAKES_FORMATS, on_stage
 from harness.installation.published_links import ArtifactAddress
@@ -309,18 +309,21 @@ class Render(GuidanceAction):
 
     def _placed_whiteboards(self) -> list[Path]:
         """The whiteboard files the session's knowledge graph placed at a fidelity of one of its practices."""
-        placements = [(practice, self.session.session_graph.placement(practice.key)) for practice in self.work.practice_set()]
-        placed = (file for practice, placement in placements if placement is not None for fidelity in practice.fidelities for file in placement.placed_at(fidelity.name))
+        placed = (file for practice in self._practices_in_graph() for file in practice.files)
         return [file for file in placed if file.suffix == Whiteboard.SUFFIX]
+
+    def _practices_in_graph(self) -> list[PracticeGuidance]:
+        """The session's practices its knowledge graph holds, the graph made first when no call has made it yet."""
+        held = self.session.session_graph.graph.practices.held
+        return [practice for practice in self.work.practice_set() if practice.key in held]
 
     def _fidelity_drawing(self, relative: str):
         """The fidelity of the session's practices that writes the file at relative as its whiteboard: the one the
         session's knowledge graph placed it at, with what it draws, else one whose declared whiteboard path names it;
         none when neither does."""
         file = self.session.work_root / relative
-        for practice in self.work.practice_set():
-            placement = self.session.session_graph.placement(practice.key)
-            placed = placement.fidelity_of(file) if placement is not None else ""
+        for practice in self._practices_in_graph():
+            placed = practice.files.fidelity_of(file)
             if placed:
                 return next((fidelity for fidelity in practice.fidelities if fidelity.name == placed), None)
         fidelities = (fidelity for practice in self.work.practice_set() for fidelity in practice.fidelities)

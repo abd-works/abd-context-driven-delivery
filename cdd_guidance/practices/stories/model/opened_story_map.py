@@ -138,8 +138,7 @@ class OpenedStoryMap:
     @property
     def _placed_at(self) -> str:
         """The fidelity the session's knowledge graph placed the file at; empty when it placed it at none."""
-        placement = self._session.session_graph.placement(self._stories.key)
-        return placement.fidelity_of(self._path) if placement is not None else ""
+        return self._stories.files.fidelity_of(self._path)
 
     def _lists(self, fidelity: FidelityGuidance) -> bool:
         """Whether the session lists the file among the fidelity's files, which are paths from the project."""

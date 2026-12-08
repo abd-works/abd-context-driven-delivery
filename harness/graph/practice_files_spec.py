@@ -1,9 +1,12 @@
-"""The files a practice's fidelity is written in, as the knowledge graph answers them from the nodes it read: each file is
-written at the highest fidelity a node read from it shows, the fidelity its reading recorded on the node, else the one
-that creates the node's type. No folder is searched and no declared pattern is matched: a file belongs to a fidelity
-because of what the graph read from it."""
+"""The files a practice is written in, and those each of its fidelities is written in, as the knowledge graph answers
+them from the nodes it read (``practice.files``, ``practice.fidelities[name].files``): each file is written at the
+highest fidelity a node read from it shows, the fidelity its reading recorded on the node, else the one that creates the
+node's type. No folder is searched and no declared pattern is matched: a file belongs to a fidelity because of what the
+graph read from it."""
 
-from expects import be, contain, equal, expect
+from pathlib import Path
+
+from expects import be, equal, expect
 from mamba import before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
@@ -57,13 +60,32 @@ with story("Place Order"):
             expect(order.lines).to(have_len(1))
 '''
 
+class _Named:
+    """The files a fixture's practice answers, each named from the fixture's folder, as a reader compares them."""
+
+    def __init__(self, fixture: RuleFixture) -> None:
+        self._fixture = fixture
+        self._practice = fixture.practice
+
+    def of(self, fidelity: str) -> list[str]:
+        """The files the fidelity answers, each named from the fixture's folder."""
+        return [self._from_root(file) for file in self._practice.fidelities[fidelity].files]
+
+    def fidelity_of(self, file: str) -> str:
+        """The fidelity the practice answers for file, named from the fixture's folder."""
+        return self._practice.files.fidelity_of(self._fixture.root / file)
+
+    def _from_root(self, file: Path) -> str:
+        return file.relative_to(self._fixture.root).as_posix()
+
+
 with description("the files a practice's fidelity is written in, as the graph read them") as self:
     with before.all:
         self.fixture = RuleFixture(
             CleanEngineering,
             {".context/order-model.md": _MODEL_DOCUMENT, "src/basket.py": _WITHOUT_BODIES, "src/shelf.py": _WITH_A_BODY, "notes/readme.txt": "Nothing to read.\n"},
         )
-        self.files = self.fixture.practice.reading.fidelity_files
+        self.files = _Named(self.fixture)
 
     with context("with a model document and code whose classes have no bodies"):
         with it("should hold both at the model fidelity"):
@@ -80,13 +102,6 @@ with description("the files a practice's fidelity is written in, as the graph re
         with it("should answer no fidelity for it"):
             expect(self.files.fidelity_of("notes/readme.txt")).to(equal(""))
 
-    with context("that asks for the nodes of one fidelity"):
-        with it("should answer the nodes read from the files written at it"):
-            expect([node.name for node in self.files.nodes_of("code") if node.type == "OoadClass"]).to(contain("Shelf"))
-
-        with it("should leave out the nodes of files written at another fidelity"):
-            expect([node.name for node in self.files.nodes_of("code") if node.type == "OoadClass"]).to(equal(["Shelf"]))
-
     # A story's recorded fidelity is how far its work has come in other files, so it never moves the story map's own file.
     with context("with a story map whose story has scenarios in a markdown file and a story test with bodies"):
         with before.all:
@@ -95,7 +110,7 @@ with description("the files a practice's fidelity is written in, as the graph re
                 "story_tests/sell-books/take-orders/take_orders_story.test.md": _SCENARIOS,
                 "story_tests/sell-books/take-orders/place_order_story.test.py": _STORY_TEST,
             }
-            self.stories = RuleFixture(Stories, files).practice.reading.fidelity_files
+            self.stories = _Named(RuleFixture(Stories, files))
 
         with it("should hold the story map at the story map fidelity"):
             expect(self.stories.of("story_map")).to(equal([".context/story-map.md"]))
@@ -118,7 +133,7 @@ with description("the files a practice's fidelity is written in, as the graph re
                 ".context/thin-slice.drawio": "<mxfile/>",
                 ".context/thin-slice.whiteboard": "{}",
             }
-            self.drawn = RuleFixture(Stories, files).practice.reading.fidelity_files
+            self.drawn = _Named(RuleFixture(Stories, files))
 
         with it("should hold the map, the thin slice and every drawing of them at the story map fidelity"):
             expect(self.drawn.of("story_map")).to(equal([
@@ -130,7 +145,7 @@ with description("the files a practice's fidelity is written in, as the graph re
     with context("with a class a model document describes and code with a body declares"):
         with before.all:
             files = {".context/shelf-model.md": "# Shelf model\n\n## Module: src\n\n**Shelf**\n- count: Number\n- stock(book)\n", "src/shelf.py": _WITH_A_BODY}
-            self.both = RuleFixture(CleanEngineering, files).practice.reading.fidelity_files
+            self.both = _Named(RuleFixture(CleanEngineering, files))
 
         with it("should hold the model document at the model fidelity"):
             expect(self.both.fidelity_of(".context/shelf-model.md")).to(equal("model"))
@@ -142,7 +157,7 @@ with description("the files a practice's fidelity is written in, as the graph re
     with context("with a module whose folder holds its card"):
         with before.all:
             files = {"orders/.context/module-context.md": "# orders\n\nTakes orders.\n", "orders/order.py": _WITHOUT_BODIES}
-            self.modules = RuleFixture(CleanEngineering, files).practice.reading.fidelity_files
+            self.modules = _Named(RuleFixture(CleanEngineering, files))
 
         with it("should hold the card at the modules fidelity"):
             expect(self.modules.fidelity_of("orders/.context/module-context.md")).to(equal("modules"))
@@ -162,7 +177,7 @@ with description("the files a practice's fidelity is written in, as the graph re
             }
             # The fixture is kept, since its folder holds the drawings and goes when it does.
             self.drawn_fixture = RuleFixture(CleanEngineering, files)
-            self.drawn = self.drawn_fixture.practice.reading.fidelity_files
+            self.drawn = _Named(self.drawn_fixture)
 
         with it("should hold the drawings of the modules at the modules fidelity"):
             expect(self.drawn.of("modules")).to(equal([".context/modules.drawio", ".context/modules.whiteboard", "orders", "orders/.context/module-context.md"]))
@@ -174,7 +189,7 @@ with description("the files a practice's fidelity is written in, as the graph re
     with context("with a domain model and a bounded-context map that both head one bounded context"):
         with before.all:
             files = {"shop/.context/domain-model.md": _DOMAIN_MODEL, "shop/.context/bounded-context-map.md": _CONTEXT_MAP}
-            self.domain = RuleFixture(Ddd, files).practice.reading.fidelity_files
+            self.domain = _Named(RuleFixture(Ddd, files))
 
         with it("should hold the bounded-context map at the bounded context fidelity"):
             expect(self.domain.fidelity_of("shop/.context/bounded-context-map.md")).to(equal("bounded_context"))
@@ -193,7 +208,7 @@ with description("the files a practice's fidelity is written in, as the graph re
             }
             # The fixture is kept, since its folder holds the drawings and goes when it does.
             self.drawn_domain_fixture = RuleFixture(Ddd, files)
-            self.drawn_domain = self.drawn_domain_fixture.practice.reading.fidelity_files
+            self.drawn_domain = _Named(self.drawn_domain_fixture)
 
         with it("should hold the drawings of the bounded-context map at the bounded context fidelity"):
             drawings = ["shop/.context/bounded-context-map.drawio", "shop/.context/bounded-context-map.whiteboard"]
@@ -215,7 +230,7 @@ with description("the files a practice's fidelity is written in, as the graph re
             }
             # The fixture is kept, since its folder holds the realizations and goes when it does.
             self.realized_fixture = RuleFixture(Bdd, files)
-            self.realized = self.realized_fixture.practice.reading.fidelity_files
+            self.realized = _Named(self.realized_fixture)
 
         with it("should hold the realization at the realization fidelity"):
             expect(self.realized.fidelity_of("basket/.context/basket-bdd-realization.md")).to(equal("realization"))
@@ -240,7 +255,7 @@ with description("the files a practice's fidelity is written in, as the graph re
             }
             # The fixture is kept, since its folder holds the realizations and goes when it does.
             self.scenario_fixture = RuleFixture(Stories, files)
-            self.scenario_files = self.scenario_fixture.practice.reading.fidelity_files
+            self.scenario_files = _Named(self.scenario_fixture)
 
         with it("should hold the realization at the scenarios fidelity"):
             expect(self.scenario_files.fidelity_of(".context/take-orders-scenario-realization.md")).to(equal("scenarios"))
@@ -259,12 +274,19 @@ with description("the files a practice's fidelity is written in, as the graph re
     # working copy, and every list of files a page asks for reads it; so it is kept until the graph's nodes change.
     with context("asked again while the graph's nodes are unchanged"):
         with it("should answer the files it worked out before"):
-            reading = self.fixture.practice.reading
-            expect(reading.fidelity_files).to(be(reading.fidelity_files))
+            practice = self.fixture.practice
+            expect(practice.files).to(be(practice.files))
 
     with context("asked again after the graph's nodes changed"):
         with it("should work the files out again"):
-            reading = self.fixture.practice.reading
-            before_the_change = reading.fidelity_files
-            reading.graph.paths.held()
-            expect(reading.fidelity_files).not_to(be(before_the_change))
+            practice = self.fixture.practice
+            before_the_change = practice.files
+            practice.reading.graph.paths.held()
+            expect(practice.files).not_to(be(before_the_change))
+
+    with context("of a practice no graph holds"):
+        with it("should answer no files"):
+            expect(list(Stories().files)).to(equal([]))
+
+        with it("should answer no files for each of its fidelities"):
+            expect(Stories().fidelities["story_map"].files).to(equal([]))

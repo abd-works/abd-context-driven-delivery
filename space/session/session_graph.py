@@ -18,8 +18,6 @@ from harness.graph.node_filter import FilterRequest
 from harness.graph.saved_graph import GRAPH_FILE_NAME, SavedGraph, SavedPractice
 from harness.guidance.guidance import PracticeGuidance
 from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE
-from harness.process.answer_reads import HeldForAnswer
-from space.session.graph_placement import GraphPlacement
 
 # How long a session's graph is kept once nothing asks for it: a server holds every session it works in while it
 # runs, and each graph held keeps its nodes in the server and a copy in its worker process.
@@ -126,8 +124,6 @@ class SessionGraph:
         # The graph a viewer reads one file into on its own, and the practices it was made with.
         self._alone: tuple[list[str], DocumentGraph] | None = None
         self._alone_lock = threading.Lock()
-        # Where the graph placed each practice's files, held for the answer it was worked out in.
-        self._placements: dict[str, HeldForAnswer[GraphPlacement]] = {}
         # The thread making the graph current as the session opened (``warm``), while it runs.
         self._warming: threading.Thread | None = None
 
@@ -150,7 +146,6 @@ class SessionGraph:
             if graph is None or now - self._asked_at < IDLE_GRAPH_SECONDS:
                 return
             self._graph = None
-            self._placements = {}
         graph.reads.put_off.stop()
         graph.reads.saving.wait_until_saved()
         graph.build.stop_worker()
@@ -177,24 +172,6 @@ class SessionGraph:
         if session.overlays:
             graph.overlays = session.overlays
         return graph
-
-    def placement(self, practice_key: str) -> GraphPlacement | None:
-        """Where the graph, as it is held, placed the files of the practice with practice_key (*GraphPlacement*), worked
-        out once for each answer the session gives, since a page asks it of every fidelity; none for a practice the
-        graph does not hold. The graph is never read for it: a file the graph has not read is placed at no fidelity."""
-        graph = self.graph
-        if practice_key not in graph.practices.held:
-            return None
-        practice = graph.practices.named(practice_key)
-        with self._practices.lock:
-            held = self._placements.setdefault(practice_key, HeldForAnswer[GraphPlacement]())
-        return held.get(self._session.answer, lambda: GraphPlacement(graph, practice))
-
-    def place_again(self) -> None:
-        """Work out again where the graph places each practice's files when next asked, though the answer that asked
-        before is still being given: a refresh within it has read files again, which may now be placed elsewhere."""
-        with self._practices.lock:
-            self._placements = {}
 
     def current(self, call: ToolCall | None = None) -> GraphRebuilt | None:
         """Make the session's graph hold its working copy as it is now before it is read (``Graph.load_json``): held from
@@ -293,7 +270,6 @@ class SessionGraph:
         for."""
         with self._practices.lock:
             graph, self._graph = self._graph, None
-            self._placements = {}
         if graph is not None:
             graph.build.stop_worker()
 

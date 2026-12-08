@@ -6,8 +6,8 @@ import importlib
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-from harness.graph.fidelity_files import FidelityFiles
 from harness.graph.load_scope import LoadScope, lies_under
+from harness.graph.practice_files import PracticeFiles
 from harness.graph.practice_node_types import NODE_TYPE_TABLES, PracticeNodeTypes
 from harness.graph.saved_graph import GRAPH_FILE_NAME
 from harness.graph.skipped_folders import CONTEXT_FOLDER, scanned_files
@@ -64,7 +64,7 @@ class PracticeReading:
     """Node types that also carry the rules the schema gives other types, such as every story node's rules on a story."""
 
     places_files_by_content: bool = False
-    """Whether a file this reading placed at a fidelity (``fidelity_files``) is that fidelity's whatever the paths the
+    """Whether a file this reading placed at a fidelity (``files``) is that fidelity's whatever the paths the
     fidelity declares call it, and no other fidelity's: what a UX map file holds, not its name, says whether it is
     information architecture or a mockup. Otherwise a placed file is listed only where a declared path names it."""
 
@@ -84,8 +84,8 @@ class PracticeReading:
         # *PracticeNodes*: its root node, its nodes, and its edges); none until a graph holds the practice.
         self.graph: Graph | None = None
         self.in_graph: PracticeNodes | None = None
-        # The fidelity files last worked out, with the revision of the graph's nodes they were worked out at.
-        self._fidelity_files: tuple[int | None, FidelityFiles] | None = None
+        # The practice's files last worked out, with the revision of the graph's nodes they were worked out at.
+        self._files: tuple[int | None, PracticeFiles] | None = None
 
     def held_in(self, graph: Graph, nodes: PracticeNodes) -> None:
         """Be read in graph, where nodes, the practice's part of it, holds the practice's nodes and edges."""
@@ -93,17 +93,18 @@ class PracticeReading:
         self.in_graph = nodes
 
     @property
-    def fidelity_files(self) -> FidelityFiles:
+    def files(self) -> PracticeFiles:
         """The files this practice's nodes were read from, each at the fidelity it is written at, as the graph holds them
-        now: which files belong to a fidelity comes from what the graph read from them. Worked out from every node of the
-        practice, which takes seconds on a large working copy, so the answer is kept until the graph's nodes or their
-        paths change (``HeldPaths.revision``) and every list of files a page asks for in between reads it at once."""
+        now (*PracticeFiles*), which the practice answers as ``practice.files``: which files belong to a fidelity comes
+        from what the graph read from them. Worked out from every node of the practice, which takes seconds on a large
+        working copy, so the answer is kept until the graph's nodes or their paths change (``HeldPaths.revision``) and
+        every list of files a page asks for in between reads it at once."""
         revision = self.graph.paths.revision if self.graph is not None else None
-        kept = self._fidelity_files
+        kept = self._files
         if kept is not None and kept[0] == revision:
             return kept[1]
-        files = FidelityFiles(self)
-        self._fidelity_files = (revision, files)
+        files = PracticeFiles(self)
+        self._files = (revision, files)
         return files
 
     def holds_none_of_its_model(self, file: Path) -> bool:

@@ -362,7 +362,7 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         if self._placed is not None:
             return self._placed
         root = Path(self.in_graph.source_root) if self.in_graph is not None and self.in_graph.source_root else None
-        placed = {(root / file).resolve() for file in self.fidelity_files.placed} if root is not None else set()
+        placed = {file.resolve() for file in self.files} if root is not None else set()
         if self._settled:
             self._placed = placed
         return placed

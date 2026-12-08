@@ -125,7 +125,6 @@ class ChangedArtifact:
         apart = self._call is not None and self._call.request.answers_a_chat
         named = self._session.session_files.written_from_root(path)
         self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
-        self._session.session_graph.place_again()
 
     def _files_at(self, path: Path) -> list[Path]:
         """The file path names, or every file in the folder it names."""

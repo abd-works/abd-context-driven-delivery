@@ -57,6 +57,7 @@ OWN_INSTRUCTIONS = "instructions"
 
 if TYPE_CHECKING:
     from harness.graph.pattern_overlays import GraphOverlay
+    from harness.graph.practice_files import PracticeFiles
     from harness.guidance.practice_supplement import PracticeSupplement
     from harness.hooks.hook_server import HookPayload
 
@@ -645,6 +646,13 @@ class PracticeGuidance(Guidance):
     def fidelities(self) -> GuidanceCollection:
         """Fidelity children from the Fidelities section."""
 
+    @property
+    def files(self) -> PracticeFiles:
+        """The files the knowledge graph that holds the practice read its nodes from, each at the fidelity it is written
+        at, as paths in the checkout (*PracticeFiles*): kept by the practice's reading until the graph's nodes change, so
+        asking again costs nothing. None placed before a graph holds the practice."""
+        return self.reading.files
+
     @cached_property
     def node_tools(self) -> PracticeNodeTools:
         """The tools that change this practice's model one node at a time, for each fidelity, read from the annotations
@@ -877,6 +885,14 @@ class FidelityGuidance(Guidance):
         """Only a fidelity its practice holds is served; one made apart from any practice has no practice to reach it
         through."""
         return self.practice_guidance is not None
+
+    @property
+    def files(self) -> list[Path]:
+        """The files written at this fidelity, as the knowledge graph that holds its practice placed them from the nodes
+        it read there (``PracticeGuidance.files``), each a path in the checkout, sorted; none for a fidelity of no
+        practice."""
+        practice = self.practice_guidance
+        return practice.files.at(self.name) if practice is not None else []
 
     @property
     def practice_guidance(self) -> PracticeGuidance | None:
