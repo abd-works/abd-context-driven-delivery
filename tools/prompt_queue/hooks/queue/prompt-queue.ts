@@ -923,7 +923,8 @@ export async function queueSentPrompt($: EngineInterface, text: string): Promise
   const goals = (await heldQueue($)).prompts.filter(prompt => !prompt.is_done && prompt.id !== editing)
   const working = await interruptedPrompt($)
   const robots = (await read($, isSubAgentMode)) ? robotsOf(goals, await read($, tasks)) : []
-  return { id: '', note: [sentNoteOf(await $.session.id(), working?.id, goals), ...robotsNoteOf(robots, goals)].join('\n') }
+  const themes = (await heldQueue($)).themes ?? {}
+  return { id: '', note: [sentNoteOf(await $.session.id(), working?.id, goals), ...robotsNoteOf(robots, goals, themes)].join('\n') }
 }
 
 /** The goal a message the person sends is most likely about: the one last worked, if it is on the queue, while a turn
@@ -958,7 +959,7 @@ function goalLineOf(goal: QueuedPrompt): string {
 
 /** In sub-agent mode, what the agent reads beside a new message: each robot's queue, and that the agent decides whether
  * to do the message itself, make it a task of a robot's item, or give it to a robot as a new item. */
-function robotsNoteOf(robots: SubAgentTask[], goals: QueuedPrompt[]): string[] {
+function robotsNoteOf(robots: SubAgentTask[], goals: QueuedPrompt[], themes: Record<string, string>): string[] {
   if (robots.length === 0) {
     return []
   }
@@ -967,14 +968,35 @@ function robotsNoteOf(robots: SubAgentTask[], goals: QueuedPrompt[]): string[] {
     'or give it to a robot as a new item: prompt-queue.add, then prompt-queue.assign with the robot\'s name, so it stands in that robot\'s queue alone. Take it off this goal when it goes elsewhere,',
     "then call prompt-queue.show and check each card stands once, in the robot's queue you meant.",
     "Give every card you add its steps with prompt-queue.set_steps as you add it, so the queue shows the plan before anyone starts: five major steps at most, with a goal that needs more split into several cards.",
-    "Give one robot for each card that can run on its own, so independent work runs at the same time: never stack independent cards on one robot because robots are already running.",
-    "Work that waits on a robot's result goes to that robot, after the card it waits on, and only work that needs the result of that card or changes the same files goes there, so no robot waits on another or hands its result over.",
+    ...ROBOT_GROUPING_RULES,
     "In everything you write about the work, to the person or to a robot, name each card by its card id and robot name, such as Bolt [b], so each piece of work can be found on the queue.",
     CHECK_ROBOT_ALIVE,
     TEST_ONLY_WHAT_CHANGED,
     "A robot works only the words this chat sends it, and says when it finished: send it new work with SendMessage to its robot name. The robots' queues:",
-    ...robots.map((robot, place) => `${agentNameOf(robot, place)}: ${robotPromptsOf(goals, robot, place).map(goal => `[${goal.id}] ${goal.text.slice(0, GOAL_TITLE_COLUMNS)}`).join('; ')}`),
+    ...robots.map((robot, place) => `${agentNameOf(robot, place)} (${themeLineOf(themes, agentNameOf(robot, place))}): ${robotPromptsOf(goals, robot, place).map(goal => `[${goal.id}] ${goal.text.slice(0, GOAL_TITLE_COLUMNS)}`).join('; ')}`),
+    ...unassignedNoteOf(robots, goals),
   ]
+}
+
+/** The open cards no robot holds, named so the chat gives each one to the robot that owns its code area at once: in
+ * sub-agent mode a card on no robot is worked by nobody. */
+function unassignedNoteOf(robots: SubAgentTask[], goals: QueuedPrompt[]): string[] {
+  const held = new Set(robots.flatMap((robot, place) => robotPromptsOf(goals, robot, place).map(goal => goal.id)))
+  const unassigned = goals.filter(goal => !held.has(goal.id))
+  if (unassigned.length === 0) {
+    return []
+  }
+  return [
+    'NO ROBOT: these cards are on no robot, so nobody works them. Before you answer, give each one with prompt-queue.assign to the robot that owns its code area, or to a new robot given its theme with prompt-queue.set_theme:',
+    ...unassigned.map(goalLineOf),
+  ]
+}
+
+/** A robot's theme as the note shows it, or, for a robot with none, the call that gives it one now, so no robot runs
+ * without its code area named on the queue band. */
+function themeLineOf(themes: Record<string, string>, name: string): string {
+  const theme = Object.entries(themes).find(([robot]) => isSameRobot(robot, name))?.[1]?.trim()
+  return theme ? `theme: ${theme}` : 'NO THEME: give it one now with prompt-queue.set_theme, its code area in a few words'
 }
 
 /** A robot's items as they stand on the queue, in queue order: the cards given to it, and any card given to no robot
@@ -1524,12 +1546,27 @@ const PLANNING_INSTRUCTIONS =
   'should send, in the order they should run, each one a self-contained instruction a new turn can act on. ' +
   'Answer with only a JSON array of strings.'
 
+/** How many robots run at once: each runs specs, builds and a browser on one machine beside one cdd server, and past
+ * this they slow each other down more than they add. */
+export const MOST_ROBOTS_AT_ONCE = 4
+
+/** How cards are grouped into robots, as published practice for parallel coding agents has it: one robot owns each
+ * code area, work that must happen in order stays on one robot, and only a few robots run at once. */
+export const ROBOT_GROUPING_RULES = [
+  'Give each robot one code area, a module or a group of files no other robot edits, such as story map saving, the Story UI views, or the story explorer: every card that changes that area goes to that robot, in order, because two robots in one area overwrite each other\'s uncommitted changes and repeat each other\'s investigation.',
+  "Put work that must happen in order on one robot, after the card it waits on: a fix and the test of it, a change and the work that builds on it, so no robot waits on another or hands its result over.",
+  `Run at most ${MOST_ROBOTS_AT_ONCE} robots at once. Every robot runs specs, builds, the server and a browser on this one machine, so past that they compete for processor and memory and each one goes slower. Before starting a robot, give its card to a robot already in that code area; start a new robot only for a code area no robot owns, and only while fewer than ${MOST_ROBOTS_AT_ONCE} run.`,
+  'Let one robot at a time use each thing there is only one of: the cdd server restart, the browser pane, a heavy or e2e run, a shared spec file. Name in the brief which robot owns each one, and tell the others to leave it alone or ask this chat.',
+  'Give every robot its theme with prompt-queue.set_theme in the same message that starts it or gives it its first card: its code area in a few words, so the queue band shows what each robot owns and the next card finds its robot.',
+  'Group cards by the code they change, not by the words in their titles: two cards about the Story UI that change the saving code belong to the saving robot. Read the files each card touches before assigning it.',
+]
+
 const GROUPING_INSTRUCTIONS =
-  'You are given a JSON array of prompts a person queued for a coding agent. Group them into tasks that ' +
-  'independent sub-agents run at the same time. Each prompt is a task of its own, so independent work runs side by ' +
-  "side. Put two prompts in one task, kept in their order, only when one needs another prompt's result, such as reporting " +
-  'on a test run or building on a change, or when both change the same files, so no sub-agent waits on another or ' +
-  'hands its result over. Never join prompts only because they are about the same subject. Answer with only a JSON array of ' +
+  'You are given a JSON array of prompts a person queued for a coding agent. Group them into tasks that sub-agents run ' +
+  `at the same time, at most ${MOST_ROBOTS_AT_ONCE} tasks. Each task owns one code area, such as one module or one ` +
+  'group of files, and holds every prompt that changes that area, kept in their order, so no two sub-agents edit the ' +
+  "same files. Put a prompt in the same task as another when it needs that prompt's result, such as testing or building " +
+  'on a change. Group by the code a prompt changes, not by the words of its title. Answer with only a JSON array of ' +
   '{"description": "<3 to 5 words>", "prompts": ["<prompt>", ...]}, using every prompt exactly once.'
 
 /** Keeps the queue's latest failure, what failed with the reason it gave and what the queue was doing, for CDD's shared

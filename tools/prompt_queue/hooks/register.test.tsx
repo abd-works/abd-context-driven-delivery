@@ -1595,9 +1595,9 @@ const GROUPED = [
 
 /** A queue in sub-agent mode whose prompts are grouped into GROUPED tasks, every robot's queue opened: each card carries
  * its robot's name, as the queue keeps it. */
-function groupedQueue(on: TestOn, tasks: { prompts: string[]; name: string }[] = GROUPED) {
+function groupedQueue(on: TestOn, tasks: { prompts: string[]; name: string }[] = GROUPED, queued = QUEUED) {
   const robotOf = (text: string) => tasks.find(task => task.prompts.includes(text))?.name
-  const seeded = seedQueue(on, true, '', QUEUED.map(prompt => ({ ...prompt, ...(robotOf(prompt.text) ? { robot: robotOf(prompt.text) } : {}) })))
+  const seeded = seedQueue(on, true, '', queued.map(prompt => ({ ...prompt, ...(robotOf(prompt.text) ? { robot: robotOf(prompt.text) } : {}) })))
   seeded.stored.isSubAgentMode = { value: true, version: 1 }
   seeded.stored.tasks = { value: tasks, version: 1 }
   seeded.stored.expandedAgents = { value: tasks.map((_, place) => place), version: 1 }
@@ -1713,7 +1713,7 @@ test('grouping asks the model for a robot of its own for each prompt that can ru
   await ui.press({ key: 'queue-sub-agents' })
   await ui.unmount()
 
-  expect(systems[0]).toContain('Each prompt is a task of its own')
+  expect(systems[0]).toContain('Each task owns one code area')
 })
 
 test("grouping the queue closes every robot's queue, leaving only the list of robots", async ($, on) => {
@@ -2331,13 +2331,13 @@ test("in sub-agent mode the note on a new message shows the robots' queues and l
 
   await $.prompt.submit({ text: 'also run the heavy tier', wait: false, origin: { kind: 'composer' } })
 
-  expect(carried.join()).toContain('Bolt: [b] Run the unit tier')
+  expect(carried.join()).toContain('): [b] Run the unit tier')
   expect(carried.join()).toContain('prompt-queue.assign')
   expect(carried.join()).toContain('do it yourself')
 })
 
 // Asked 2026-11-26: six independent cards were put on three robots, so half the work waited on the other half.
-test("in sub-agent mode the note gives each independent card a robot of its own, named by its card id, with its steps set", async ($, on) => {
+test("in sub-agent mode the note gives each code area one robot, keeps ordered work on one robot, caps the robots running, and names cards by id", async ($, on) => {
   const seeded = groupedQueue(on)
   seeded.stored.askedAbout = { value: 'a', version: 1 }
   const carried: string[] = []
@@ -2349,8 +2349,25 @@ test("in sub-agent mode the note gives each independent card a robot of its own,
   await $.prompt.submit({ text: 'also run the heavy tier', wait: false, origin: { kind: 'composer' } })
 
   const note = carried.join()
-  expect(['one robot for each card that can run on its own', 'needs the result of', 'card id and robot name', 'every card you add']
-    .map(words => note.includes(words))).toEqual([true, true, true, true])
+  expect(['Give each robot one code area', 'must happen in order on one robot', 'Run at most 4 robots at once', 'one robot at a time use each thing', 'Give every robot its theme', 'NO THEME: give it one now', 'card id and robot name', 'every card you add']
+    .map(words => note.includes(words))).toEqual([true, true, true, true, true, true, true, true])
+})
+
+// Asked 2026-12-08: two cards sat on no robot in sub-agent mode, so nobody worked them until the person saw it.
+test("in sub-agent mode the note names each open card on no robot as NO ROBOT, to be assigned before answering", async ($, on) => {
+  const seeded = groupedQueue(on, GROUPED, [...QUEUED, { id: 'c', text: 'Fix the queue band' }])
+  seeded.stored.askedAbout = { value: 'a', version: 1 }
+  const carried: string[] = []
+  on('prompt.submit', (_, e) => {
+    carried.push(...(e.context ?? []))
+    return { text: e.text }
+  })
+
+  await $.prompt.submit({ text: 'also run the heavy tier', wait: false, origin: { kind: 'composer' } })
+
+  const note = carried.join()
+  const unassigned = note.slice(note.indexOf('NO ROBOT:')).split(String.fromCharCode(10)).slice(1)
+  expect(unassigned).toEqual(['- [c] Fix the queue band'])
 })
 
 test("a card queued for a robot by name shows in that robot's queue", async ($, on) => {
@@ -2829,7 +2846,7 @@ test("in sub-agent mode the note on a new message says work that waits on a robo
 
   await $.prompt.submit({ text: 'write the heavy results into the report', wait: false, origin: { kind: 'composer' } })
 
-  expect(carried.join()).toContain("waits on a robot's result goes to that robot")
+  expect(carried.join()).toContain('Put work that must happen in order on one robot')
 })
 
 test('grouping asks for work that waits on another prompt\'s result to go to the same robot, so no robot waits on another', async ($, on) => {
@@ -2844,7 +2861,7 @@ test('grouping asks for work that waits on another prompt\'s result to go to the
   await ui.press({ key: 'queue-sub-agents' })
   await ui.unmount()
 
-  expect(systems[0]).toContain("needs another prompt's result")
+  expect(systems[0]).toContain("when it needs that prompt's result")
 })
 
 
