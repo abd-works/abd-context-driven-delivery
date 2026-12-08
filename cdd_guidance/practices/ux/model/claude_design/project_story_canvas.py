@@ -9,7 +9,7 @@ format.
    or is not a JSON object, and with *UxMapDrawsNoScreen*, naming what the map lacks, when it draws no screen;
 2. takes the working version of the UX root's design canvas (``CanvasVersions.working()``), the latest while it is
    unpublished, else a new one copied from it, or the latest itself when ``versions.json`` keeps one canvas
-   (``"keep_one": true``);
+   (``"keep_one": true``); a render asked for a new version (``new_version``) starts the next one whatever the latest is;
 3. builds the active pattern's fixtures bundle into ``project/fixtures/canvas-fixtures.js``, and stops with
    *FixturesNotBuilt*, rendering nothing, when it cannot be built (``stop-when-fixtures-fail``);
 4. copies the files each screen's markup source names (*ScreenFiles*: a ported canvas's component and the scripts
@@ -260,6 +260,9 @@ class ProjectStoryCanvas:
     scope: str = ""
     theme: str = ""
     walk_type: type = field(default=StoryCanvasWalk)
+    # Start the next version for this render, beside the latest, even when versions.json keeps one canvas, so the live
+    # one stays as people see it and the new one is published as a new canvas.
+    new_version: bool = False
     _story_graphs: Dict[str, StoryCanvasGraph] = field(default_factory=dict, init=False, repr=False)
 
     def __post_init__(self) -> None:
@@ -321,7 +324,7 @@ class ProjectStoryCanvas:
         read as rendered and walked."""
         versions = CanvasVersions.in_practice_root(self.ux_root, self.scope)
         latest = versions.latest
-        version = versions.working()
+        version = versions.start_next() if self.new_version else versions.working()
         project = version.folder / "project"
         try:
             self._build_fixtures(story_paths, project / FIXTURES_FILE)

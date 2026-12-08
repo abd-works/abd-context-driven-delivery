@@ -1,5 +1,6 @@
 """BDD spec for Ux generator - fidelity defaults, transform, ensure_javascript."""
 
+import inspect
 import shutil
 import sys
 import tempfile
@@ -288,6 +289,9 @@ with description("the UX practice's render_story_canvas on MCP"):
 
     with it("should name no project's own folder in what it tells the agent"):
         expect(Ux.render_story_canvas.__doc__).not_to(contain("C:/dev"))
+
+    with it("should take new_version, off unless asked, to render a new version beside the live canvas"):
+        expect(inspect.signature(Ux.render_story_canvas).parameters["new_version"].default).to(equal(False))
 
     # The server serves a Ux of its own that no session works in; each call works on the Ux of the call's session.
     with context("served to a call"):

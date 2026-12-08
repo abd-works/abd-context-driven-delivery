@@ -3,6 +3,7 @@ read from the project's roots, the fixtures bundle built, each story's prototype
 map, the canvas rendered into the working version with each story's and scenario's place in its scenario file, and the
 walk written beside it; and a stop, with nothing rendered, when the fixtures cannot be built."""
 
+import dataclasses
 import io
 import json
 import shutil
@@ -410,6 +411,20 @@ with description("a project's story canvas rendered in one call") as self:
                 expect(self.again.changed).to(equal(["screens/order-plan.dc.html"]))
                 expect(self.again.summary()).to(contain("Publish the 1 file(s) that changed since the last publish"))
                 expect(self.again.summary()).to(contain("  - project/screens/order-plan.dc.html"))
+
+        with context("rendered again as a new version, beside the live one"):
+            with before.each:
+                self.rendered.version.publish_at("https://claude.ai/artifact/one", NoMisses())
+                self.beside = dataclasses.replace(project_canvas(self.root, self.graph, RecordedFixtures()), new_version=True).render({"order-plan": order_screen()})
+
+            with it("should render into the next version"):
+                expect(self.beside.version.folder).to(equal(self.root / "ux" / "design-canvas" / "version-2"))
+
+            with it("should keep the live version and its link as they were"):
+                expect(json.loads((self.root / "ux" / "design-canvas" / "versions.json").read_text(encoding="utf-8"))["version-1"]["link"]).to(equal("https://claude.ai/artifact/one"))
+
+            with it("should say to publish it as a new canvas, not at the live one's link"):
+                expect(self.beside.summary()).not_to(contain("https://claude.ai/artifact/one"))
 
     with context("whose scenarios file was written again, its story's heading moved down, after the graph read it"):
         with before.each:

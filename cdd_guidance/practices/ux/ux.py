@@ -237,13 +237,15 @@ class Ux(PracticeGuidance):
     @long_call
     @mcp
     @agent_tool
-    def render_story_canvas(self, call: ToolCall | None = None) -> str:
+    def render_story_canvas(self, new_version: bool = False, call: ToolCall | None = None) -> str:
         """Render the project's story canvas in the claude_design format: the story map of the session's knowledge graph,
         made current first, with the screens each story is shown on and the classes and examples its steps name, the UX
         map (ux.json) in the UX practice's root as the graph reads it, the fixtures bundle the session's stack pattern
         builds, the screens the UX map names (its theme, prototype screen and production views, and the view each screen
         mounts), the story map and the story explorer, then the walk of the screens (walk.md); no project script. Stops, rendering nothing and reading no graph, when the fixtures cannot be built. Returns where it
-        rendered and what the walk found missing."""
+        rendered and what the walk found missing.
+        new_version: true to render into the next version, beside the latest, even when versions.json keeps one canvas
+        (keep_one), so the live canvas stays as it is and the new version is published as a new canvas."""
         from cdd_guidance.practices.ux.model.claude_design.project_story_canvas import ProjectStoryCanvas
 
         if self.session is None:
@@ -254,7 +256,7 @@ class Ux(PracticeGuidance):
         self.session.session_graph.current(call)
         canvas = ProjectStoryCanvas(project_root=root, ux_root=Path(self._session_output.folder),
                                     stories_root=Path(self.session.practices["stories"].folder),
-                                    graph=self.session.graph, fixtures=fixtures)
+                                    graph=self.session.graph, fixtures=fixtures, new_version=new_version)
         return canvas.render().summary()
 
     @property
