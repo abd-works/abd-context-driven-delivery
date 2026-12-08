@@ -1,6 +1,6 @@
 {
   "name": "guidance page",
-  "scope": "[Arrange Panes](#interact-with-generated-content-using-guidance-panel/arrange-panes), [Drive Child Windows From A Parent](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent)",
+  "scope": "[Decoupled And Synchronized UIs](#increments/decoupled-and-synchronized-uis)",
   "story_references": [],
   "object_references": [],
   "context": {
@@ -412,7 +412,7 @@
         "[Select Parent UI To Drive Synchronization \u203a Make a pane the parent \u203a step 1](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/make-a-pane-the-parent/step-1)",
         "[Select Parent UI To Drive Synchronization \u203a Make a pane the parent \u203a step 5](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/make-a-pane-the-parent/step-3/step-2)",
         "[Select Parent UI To Drive Synchronization \u203a A following pane shows what the parent selected \u203a step 1](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/a-following-pane-shows-what-the-parent-selected/step-1)",
-        "[Select Parent UI To Drive Synchronization \u203a A following pane shows what the parent selected \u203a step 4](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/a-following-pane-shows-what-the-parent-selected/step-3/step-1)",
+        "[Select Parent UI To Drive Synchronization \u203a A following pane shows what the parent selected \u203a step 2](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/a-following-pane-shows-what-the-parent-selected/step-2)",
         "[Enable Or Disable Synchronization Across UIs \u203a Stop a pane following the parent \u203a step 1](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/stop-a-pane-following-the-parent/step-1)",
         "[Enable Or Disable Synchronization Across UIs \u203a Stop a pane following the parent \u203a step 4](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/stop-a-pane-following-the-parent/step-3)",
         "[Enable Or Disable Synchronization Across UIs \u203a Start a pane following the parent \u203a step 1](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/enable-or-disable-synchronization-across-uis/start-a-pane-following-the-parent/step-1)",
@@ -442,7 +442,7 @@
           }
         },
         {
-          "step": "[Select Parent UI To Drive Synchronization \u203a A following pane shows what the parent selected \u203a step 4](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/a-following-pane-shows-what-the-parent-selected/step-3/step-1)",
+          "step": "[Select Parent UI To Drive Synchronization \u203a A following pane shows what the parent selected \u203a step 2](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-parent-ui-to-drive-synchronization/a-following-pane-shows-what-the-parent-selected/step-2)",
           "state": {
             "act": "select-in-parent"
           }

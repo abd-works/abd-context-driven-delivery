@@ -42,8 +42,14 @@ button{font:inherit;cursor:pointer}
 <button type="button" onClick="{{toggle.toggle}}" style="{{toggle.style}}">{{toggle.mark}} {{toggle.title}}<span style="{{toggle.handStyle}}">{{toggle.hand}}</span></button>
 </sc-for>
 <span style="flex-grow: 1"></span>
+</div>
+<div style="display: flex; align-items: center; gap: 8px; flex-wrap: wrap">
+<span style="font-family: 'JetBrains Mono', monospace; font-size: 10px; letter-spacing: 0.08em; color: #9B9BA8">SYNC</span>
+<sc-for list="{{syncs}}" as="sync" hint-placeholder-count="3">
+<button type="button" onClick="{{sync.flip}}" onDoubleClick="{{sync.parent}}" title="{{sync.tip}}" style="{{sync.style}}">{{sync.mark}} {{sync.title}}</button>
+</sc-for>
+<span style="flex-grow: 1"></span>
 <sc-if value="{{hasParent}}" hint-placeholder-val="{{true}}">
-<span style="color: #9B9BA8">parent</span><span style="font-weight: 600; color: #E5531A">◆ {{parentTitle}}</span>
 <button type="button" onClick="{{syncAll}}" style="color: #0B0B0B; background: #E5531A; border: 1px solid #E5531A; border-radius: 3px; padding: 2px 8px; font-weight: 700">⇄ Sync all</button>
 </sc-if>
 </div>
@@ -68,7 +74,6 @@ button{font:inherit;cursor:pointer}
 <div style="{{pane.titleStyle}}">
 <span style="{{pane.dotStyle}}"></span>
 <span style="font-weight: 600; flex-grow: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis">{{pane.title}}</span>
-<button type="button" title="{{pane.linkTip}}" onClick="{{pane.link}}" onDoubleClick="{{pane.makeParent}}" style="{{pane.linkStyle}}">{{pane.linkLabel}}</button>
 <button type="button" title="Stack on the pane before it, or put it back beside the others" onClick="{{pane.stack}}" style="{{pane.buttonStyle}}">⧉</button>
 <button type="button" title="Move left" onClick="{{pane.left}}" style="{{pane.buttonStyle}}">◀</button>
 <button type="button" title="Move right" onClick="{{pane.right}}" style="{{pane.buttonStyle}}">▶</button>
@@ -142,12 +147,12 @@ function sessionHeld(s, session) {
   Object.keys(stages).forEach(name => { stages[name] = name === session.stage; });
   return { practices, stages };
 }
-// An outline row that names a parent and a child: those two on side by side, the child following, both on Toggle Formats
+// An outline row that names a parent and a child: those two on side by side, the child following the parent
 function followingRow(s, example) {
   const parent = kindOf(example.parent), child = kindOf(example.child);
   if (!parent || !child) return {};
   const panes = order(s.panes.map(p => Object.assign({}, p, { on: p.kind === parent || p.kind === child, stackedOn: null, width: 0.5, parent: p.kind === parent, synced: p.kind === child })), [parent, child]);
-  return { selection: 'Toggle Formats', panes, choices: ['Toggle Formats', said(example.selected)] };
+  return { panes };
 }
 // The When of each scenario, by the act its step group names
 const ACTS = {
@@ -166,56 +171,12 @@ const ACTS = {
   'stack-viewer-on-explorer': s => ({ panes: set(set(s.panes, 'content', { stackedOn: 'files', width: 0.4 }), 'files', { width: 0.4 }) }),
   'unstack-viewer': s => ({ panes: set(set(s.panes, 'content', { stackedOn: null, width: 0.2 }), 'files', { width: 0.2 }) }),
   'add-specification-stage': s => ({ stages: Object.assign({}, s.stages, { Specification: true }), why: 'the filter changed' }),
-  'select-in-parent': (s, example) => ({ selection: example.selected ? said(example.selected) : 'Toggle Formats', why: 'the selection changed', toldOnly: s.panes.filter(p => p.synced && !p.parent).map(p => p.kind) }),
-  'rename-in-graph': () => ({ renamed: true, why: 'the graph changed' }),
+  'select-in-parent': (s, example) => ({ selection: said(example.selected || ''), followerShows: said(example.shown || ''), why: 'the selection changed', toldOnly: s.panes.filter(p => p.synced && !p.parent).map(p => p.kind) }),
+  'rename-in-graph': () => ({ why: 'the graph changed' }),
   'make-graph-parent': s => ({ panes: s.panes.map(p => Object.assign({}, p, { parent: p.kind === 'kg' })) }),
-  'stop-explorer-following': s => ({ selection: 'Toggle Formats', panes: set(s.panes, 'explorer', { synced: false, shown: 'Toggle Stages' }) }),
+  'stop-explorer-following': s => ({ panes: set(s.panes, 'explorer', { synced: false }) }),
   'start-explorer-following': s => ({ panes: set(s.panes, 'explorer', { synced: true }) }),
   'sync-all': s => ({ panes: s.panes.map(p => Object.assign({}, p, { synced: p.on && !p.parent })) }),
-};
-// What each pane shows for a story the session's selection holds: two canned examples, read from .context/story-map.md
-const STORIES = ['Toggle Stages', 'Toggle Formats'];
-const CONTENT = {
-  'Toggle Stages': {
-    board: ['ticket graph-fixes · Discovery', '▸ Toggle Stages is in its scope', 'next: clean-engineering-modules'],
-    'story-ui': ['Filter All UIs By Stage And Fidelity', '▸ Toggle Stages', '   Toggle Fidelities', '   Show Only Chosen Stages And Fidelities In Every Open UI'],
-    kg: ['story Toggle Stages · st-d34dn6', '← in epic Filter All UIs By Stage And Fidelity', '→ replaces Display Stage Strip', '→ replaces Display Stage Fidelities'],
-    files: ['.context/', '   ▸ story-map.md · line 1759', '   thin-slice.md', 'story_tests/'],
-    content: ['.context/story-map.md · line 1759', '### (S) Person --> Toggle Stages', 'Requested (2026-12-07, "toggle stages (select multiple if desired)"): one stage or several at once.'],
-    explorer: ['Filter All UIs By Stage And Fidelity', '▸ Toggle Stages', '   no scenarios yet'],
-  },
-  'Toggle Formats': {
-    board: ['ticket graph-fixes · Discovery', '▸ Toggle Formats is in its scope', 'next: clean-engineering-modules'],
-    'story-ui': ['Filter All UIs By Format', '▸ Toggle Formats', '   Keep Chosen Formats Across Actions', '   Show Only Chosen Formats In Every Open UI'],
-    kg: ['story Toggle Formats · st-5f55wl', '← in epic Filter All UIs By Format', '→ replaces Choose Format', '→ replaces Choose Action And Formats'],
-    files: ['.context/', '   ▸ story-map.md · line 1785', '   thin-slice.md', 'story_tests/'],
-    content: ['.context/story-map.md · line 1785', '### (S) Person --> Toggle Formats', 'Requested (2026-12-07, "toggle formats (only multiple allowed for file explorer)"): the File Explorer takes several formats at once; every other window takes one.'],
-    explorer: ['Filter All UIs By Format', '▸ Toggle Formats', '   Keep Chosen Formats Across Actions · 2 scenarios'],
-  },
-};
-const MOCKUP = {
-  'Toggle Stages': ['Guidance page · panel', 'stage: ◉ Discovery ◉ Specification ○ Implementation', 'the screen that shows Toggle Stages'],
-  'Toggle Formats': ['Guidance page · panel', 'format: ◉ markdown ○ drawio ○ json', 'the screen that shows Toggle Formats'],
-};
-CONTENT['Toggle Stages'].mockup = MOCKUP['Toggle Stages'];
-CONTENT['Toggle Formats'].mockup = MOCKUP['Toggle Formats'];
-CONTENT['the story Toggle Formats'] = CONTENT['Toggle Formats'];
-CONTENT['the story Toggle Stages'] = CONTENT['Toggle Stages'];
-CONTENT['the class GuidancePanel'] = {
-  kg: ['class GuidancePanel · cl-gp3n8q', '← in module space/guidance_panel', '→ holds the guidance selection', '→ is drawn by GuidancePanelView'],
-  content: ['space/guidance_panel/.context/guidance-panel-model.md', '## GuidancePanel', 'The GuidancePanel is the view model of the panel’s pane, made with the generated client of each domain object at the top of the panel.'],
-};
-CONTENT['the file .context/story-map.md'] = {
-  files: ['.context/', '   ▸ story-map.md', '   thin-slice.md', 'story_tests/'],
-  content: ['.context/story-map.md · line 16', '# Story Map — Context-Driven Delivery Framework', '# (E) Build Guideline', '## (E) Define Guideline Content'],
-};
-CONTENT['the scenario Turn a pane on from the panel'] = {
-  explorer: ['Choose Panes To Show', '▸ Toggle Pane On Or Off', '   ▾ Turn a pane on from the panel', '      Given the pane layout three panes on has the File Explorer off'],
-  mockup: ['Guidance page · as the scenario starts', 'on: board 0.4 · Story UI 0.3 · Knowledge Graph app 0.3', 'off: File Explorer, Content Viewer, Story Explorer'],
-};
-CONTENT['the step “the session’s selection holds the story Toggle Formats”'] = {
-  explorer: ['A following pane shows what the parent selected', "▸ Then the session's selection holds the story Toggle Formats", '   names the class Session'],
-  content: ['space/session/.context/session-model.md', '## Session', 'One named piece of work in a project, its record kept in the main clone’s .sessions/{name}/.'],
 };
 class Component extends DCLogic {
   constructor(props) {
@@ -224,7 +185,8 @@ class Component extends DCLogic {
       version: 41,
       stages: { Discovery: false, Specification: true, Implementation: false, Hardening: false },
       notice: '',
-      selection: 'Toggle Stages',
+      selection: '',
+      followerShows: '',
       practices: { Stories: true, UX: false, 'Clean Engineering': true, DDD: false, BDD: false },
       sendsDirectly: false,
       chat: 0,
@@ -232,7 +194,7 @@ class Component extends DCLogic {
       panes: [
         { kind: 'board', title: 'Board', app: 'kanban app · every practice', practices: [], on: true, byHand: false, width: 0.4, stackedOn: null, parent: false, synced: false, changed: 0 },
         { kind: 'story-ui', title: 'Story UI', app: 'story ui app · Stories', practices: ['Stories'], on: true, byHand: false, width: 0.3, stackedOn: null, parent: false, synced: true, changed: 0 },
-        { kind: 'kg', title: 'Knowledge Graph', app: 'kg app · every practice', practices: [], on: true, byHand: false, width: 0.3, stackedOn: null, parent: true, synced: false, changed: 0 },
+        { kind: 'kg', title: 'Knowledge Graph app', app: 'kg app · every practice', practices: [], on: true, byHand: false, width: 0.3, stackedOn: null, parent: true, synced: false, changed: 0 },
         { kind: 'files', title: 'File Explorer', app: 'files app · every practice', practices: [], on: false, byHand: false, width: 0.2, stackedOn: null, parent: false, synced: false, changed: 0 },
         { kind: 'content', title: 'Content Viewer', app: 'files app · every practice', practices: [], on: false, byHand: false, width: 0.2, stackedOn: null, parent: false, synced: false, changed: 0 },
         { kind: 'mockup', title: 'Mockup', app: 'design canvas · UX', practices: ['UX'], on: false, byHand: false, width: 0.3, stackedOn: null, parent: false, synced: true, changed: 0 },
@@ -339,14 +301,6 @@ class Component extends DCLogic {
     const give = Math.max(-(a.width - min), Math.min(by * total, b.width - min));
     this.changed({ panes: panes.map(p => p.kind === kind ? { ...p, width: a.width + give } : p.kind === nextKind ? { ...p, width: b.width - give } : p) }, 'pane resized');
   }
-  select(label, fromKind) {
-    const pane = this.state.panes.find(p => p.kind === fromKind);
-    if (!pane.parent) return;
-    // Session.select: only the panes following the parent are told
-    const panes = this.state.panes.map(p => (p.on && p.synced && !p.parent ? { ...p, told: 'the selection changed' } : p));
-    this.setState({ selection: label, panes, notice: 'the selection changed · the following panes told once' });
-  }
-
   renderVals() {
     const s = this.state;
     const colors = { Stories: '#4F8EF7', UX: '#C77DFF', 'Clean Engineering': '#5BD08A', DDD: '#F2C14E', BDD: '#FF6A6A' };
@@ -356,41 +310,24 @@ class Component extends DCLogic {
     const visible = s.panes.filter(p => p.on && !p.stackedOn);
     const total = visible.reduce((t, p) => t + p.width, 0) || 1;
     const parent = s.panes.find(p => p.on && p.parent);
+    const followers = parent ? s.panes.filter(p => p.on && p.synced && !p.parent) : [];
     const paneVals = p => {
       const follows = p.synced && parent && !p.parent;
-      const shown = p.parent || follows ? s.selection : (p.shown || 'Toggle Stages');
       const line = 'text-align: left; border: 0; border-radius: 3px; padding: 1px 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; ';
       return {
         title: p.title,
-        app: p.app + (p.parent ? ' · parent' : follows ? ' · follows ' + parent.title : ' · on its own'),
+        app: p.app + (p.parent ? ' · parent' + (followers.length ? ', followed by ' + followers.map(f => 'the ' + f.title).join(' and ') : '') : follows ? ' · follows the ' + parent.title : ' · on its own'),
         style: 'flex: 1 1 0; display: flex; flex-direction: column; min-height: 0; background: #111113; border-radius: 4px; ' + (p.parent ? 'border: 2px solid #E5531A;' : 'border: 1px solid #2A2A2A;'),
         titleStyle: 'flex-shrink: 0; display: flex; align-items: center; gap: 4px; padding: 4px 6px; border-bottom: 1px solid #2A2A2A; cursor: grab; background: #16161A;',
         dotStyle: 'width: 8px; height: 8px; border-radius: 50%; background: ' + paneColor(p) + ';',
-        parentStyle: btn + (p.parent ? 'color: #0B0B0B; background: #E5531A; border-color: #E5531A; font-weight: 700;' : ''),
-        canSync: !p.parent,
-        syncLabel: p.synced ? '⇄ sync on' : '⇄ sync off',
-        syncStyle: btn + (p.synced ? 'color: #5BD08A; border-color: #5BD08A;' : 'color: #6B6B78;'),
         buttonStyle: btn,
-        makeParent: () => (p.parent ? null : this.makeParent(p.kind)),
-        // one button: a double-click makes the pane the parent; a click on the parent makes it follow again,
-        // and a click on any other pane turns its sync on or off
-        link: () => (p.parent
-          ? this.update(p.kind, { parent: false, synced: true }, p.title + ' follows again')
-          : this.update(p.kind, { synced: !p.synced, shown: p.synced ? s.selection : p.shown }, p.title + ' sync ' + (p.synced ? 'off' : 'on'))),
-        linkLabel: p.parent ? '◆ parent' : p.synced ? '⇄ sync on' : '⇄ sync off',
-        linkTip: p.parent ? 'Parent: click to make it follow again' : (p.synced ? 'Follows the parent' : 'Keeps what it shows') + ': click to turn sync ' + (p.synced ? 'off' : 'on') + ', double-click to make it the parent',
-        linkStyle: btn + (p.parent ? 'color: #0B0B0B; background: #E5531A; border-color: #E5531A; font-weight: 700;' : p.synced ? 'color: #5BD08A; border-color: #5BD08A;' : 'color: #6B6B78;'),
         stack: () => this.stack(p.kind),
         left: () => this.move(p.kind, -1),
         right: () => this.move(p.kind, 1),
         close: () => this.turn(p.kind),
-        items: (p.parent
-          ? (s.choices || STORIES).map(label => ({ label: (label === shown ? '● ' : '○ ') + 'select ' + (s.renamed && label === 'Toggle Formats' ? 'Choose Formats To Show' : label), pick: () => this.select(label, p.kind),
-              style: line + 'cursor: pointer; background: ' + (label === shown ? 'rgba(229,83,26,0.22)' : '#1B1B20') + '; color: #E8E8ED; border: 1px solid ' + (label === shown ? '#E5531A' : '#2A2A2A') + ';' }))
-          : []).concat(((CONTENT[shown] || {})[p.kind] || [p.title + ' · ' + shown]).map((text, i) => ({
-            label: s.renamed ? text.replace('Toggle Formats', 'Choose Formats To Show') : text, pick: () => null,
-            style: line + 'background: ' + (text.indexOf('▸') >= 0 || (p.kind === 'kg' && i === 0) ? 'rgba(229,83,26,0.12)' : 'transparent') + '; color: ' + (i === 0 ? '#E8E8ED' : '#9B9BA8') + ';' + (i === 0 ? ' font-weight: 600;' : ''),
-          }))),
+        // What the scenario's row holds and nothing else: the parent what was selected, a follower what it shows
+        items: [p.parent ? s.selection : follows ? s.followerShows : ''].filter(Boolean).map(text => ({ label: text, pick: () => null,
+          style: line + 'background: ' + (p.parent ? 'rgba(229,83,26,0.12)' : 'transparent') + '; color: #E8E8ED;' })),
         changed: p.told ? 'told once: ' + p.told + ' · read again' : 'not told of a change',
         changedStyle: 'font-family: JetBrains Mono, monospace; font-size: 10px; color: ' + (p.told ? '#5BD08A' : '#6B6B78') + ';',
       };
@@ -441,8 +378,18 @@ class Component extends DCLogic {
       chatName: ['graph-fixes', 'story-editor-and-practice-editing-tools', 'cdd-main-desktop'][s.chat],
       nextChat: () => this.setState({ chat: (this.state.chat + 1) % 3 }),
       flipSend: () => this.setState({ sendsDirectly: !this.state.sendsDirectly }),
+      // One sync button for each pane on: a click turns its following on or off (a click on the parent makes it
+      // follow again); a double-click makes it the parent, or stops it being the parent
+      syncs: s.panes.filter(p => p.on).map(p => ({
+        title: p.title, mark: p.parent ? '◆' : p.synced ? '⇄' : '○',
+        flip: () => (p.parent
+          ? this.update(p.kind, { parent: false, synced: true }, p.title + ' follows again')
+          : this.update(p.kind, { synced: !p.synced }, p.title + ' sync ' + (p.synced ? 'off' : 'on'))),
+        parent: () => this.makeParent(p.kind),
+        tip: (p.parent ? 'Parent' : p.synced ? 'Follows the parent' : 'Keeps what it shows') + ': click to turn sync ' + (p.synced ? 'off' : 'on') + ', double-click to ' + (p.parent ? 'stop it being the parent' : 'make it the parent'),
+        style: chip + (p.parent ? 'color: #0B0B0B; background: #E5531A; border: 1px solid #E5531A; font-weight: 700;' : p.synced ? 'color: #5BD08A; background: transparent; border: 1px solid #5BD08A;' : 'color: #6B6B78; background: transparent; border: 1px solid #2A2A2A;'),
+      })),
       hasParent: !!parent,
-      parentTitle: parent ? parent.title : '',
       syncAll: () => this.syncAll(),
       noPane: visible.length === 0,
       columns,
