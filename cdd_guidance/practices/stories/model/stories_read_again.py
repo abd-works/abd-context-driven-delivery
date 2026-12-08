@@ -9,6 +9,8 @@ from __future__ import annotations
 from pathlib import Path
 from typing import TYPE_CHECKING, Iterable
 
+from cdd_guidance.practices.stories.model.markdown.nodes import MarkdownScenario
+from cdd_guidance.practices.stories.model.markdown.scenario_file import ScenarioFileReading
 from cdd_guidance.practices.stories.model.story_map import CODE_FILE_FACT, HEADED_IN_FACT
 from cdd_guidance.practices.stories.model.story_map_files import STORY_GRAPH_FILE, THIN_SLICING_FILES, is_story_map_file
 
@@ -81,16 +83,16 @@ class StoriesReadAgain:
         return found
 
     def _story_names_in(self, files: list[Path], story_files: "ProjectStoryFiles") -> set[str]:
-        """The name of every story files write, each read by the format that reads it: a story test in code by its
-        story type, a scenarios file in markdown as a story map of its own."""
+        """The name of every story files write, each read as a whole read reads it: a story test in code by its story
+        type, a scenarios file in markdown by its story sections, which the story map those stories are on takes."""
         names: set[str] = set()
         for path in files:
+            text = path.read_text(encoding="utf-8")
             reader = story_files.reader_of(path)
             if reader is not None:
-                names.update(story.name for story in reader.story_file(self._relative(path), path.read_text(encoding="utf-8"), story_files.project).stories)
+                names.update(story.name for story in reader.story_file(self._relative(path), text, story_files.project).stories)
                 continue
-            read = self._reading.practice.formats.for_file(path).read_file(path, story_files.project, None)
-            names.update(story.name for story in [*read.descendants.stories(), *read.unplaced_stories])
+            names.update(section.name for section in ScenarioFileReading(text, self._relative(path), MarkdownScenario).read())
         return names
 
     def _parts_by_story(self) -> dict[int, tuple["Node", set[str]]]:
