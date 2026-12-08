@@ -61,6 +61,8 @@ class ProgressCache:
         self._saving: threading.Timer | None = None
         # How long the write waits for the read that works the answers out; a spec that reads once waits less.
         self._save_seconds = save_seconds
+        # Set once the board lets go of the cache, whose folder may be removed or made again for another session.
+        self._let_go = False
 
     def of(self, fidelity: str) -> FidelityAnswers:
         """The answers kept about fidelity, by its slug, such as stories-story-map."""
@@ -77,8 +79,17 @@ class ProgressCache:
             self._read().setdefault(fidelity, {})[question] = answer
             self._save_soon()
 
+    def let_go(self) -> None:
+        """Write nothing more: a write waiting to run is called off, so none lands in the folder after it is removed,
+        or in a folder of the same name made since for another session."""
+        with self._lock:
+            self._let_go = True
+            if self._saving is not None:
+                self._saving.cancel()
+                self._saving = None
+
     def _save_soon(self) -> None:
-        if self._file is None or self._saving is not None:
+        if self._file is None or self._saving is not None or self._let_go:
             return
         self._saving = threading.Timer(self._save_seconds, self._save)
         self._saving.daemon = True
@@ -87,7 +98,8 @@ class ProgressCache:
     def _save(self) -> None:
         with self._lock:
             self._saving = None
-            self._write(dict(self._read()))
+            if not self._let_go:
+                self._write(dict(self._read()))
 
     def _read(self) -> KeptAnswers:
         if self._held is None:
@@ -150,6 +162,17 @@ class HeldProgressCaches:
             if held is None or held.folder != folder:
                 held = self._held[session] = ProgressCache(folder)
             return held
+
+    def forget_under(self, folder: Path) -> None:
+        """Let go of the progress cache of every session whose work folder is inside folder, such as a spec's project
+        about to be removed or put back as it was made, calling off the writes each has waiting."""
+        top = folder.resolve()
+        with self._lock:
+            forgotten = [(session, cache) for session, cache in self._held.items() if cache.folder is not None and cache.folder.resolve().is_relative_to(top)]
+            for session, _ in forgotten:
+                del self._held[session]
+        for _, cache in forgotten:
+            cache.let_go()
 
 
 # The board's progress caches in this process, one for each session it reads.

@@ -51,8 +51,10 @@ from space.kanban.board_tools_examples import CHECKED_GRAPH, DISCOVERY_DONE, JUD
 from space.session.spec_support.throwaway_project import OPEN_PROJECTS
 
 
-# A context whose examples only look at what its tools answered reads them once, in a ``before.all``, on a project of
-# its own (``ProjectTools.answer_of``), built as the context's ``before.each`` would build it.
+# Every example works in the file's one shared project, put back to its empty sessions folder first
+# (``ProjectTools.fresh``). A context whose examples only look at what its tools answered reads them once, in a
+# ``before.all``, on that project put back (``ProjectTools.answer_of``), built as the context's ``before.each`` would
+# build it.
 def pet_visits(project: ProjectTools) -> None:
     """A ticket done in Discovery and a backlog item."""
     project.ticket("pet-visits", *DISCOVERY_DONE, title="Pet visits")
@@ -217,11 +219,14 @@ def moves(project: ProjectTools, *directions: str) -> list[dict]:
 
 with description("the board tools") as self:
     with before.each:
-        self.project = ProjectTools()
+        self.project = ProjectTools.fresh()
 
     with after.each:
         OPEN_PROJECTS.close_all()
         patch.stopall()
+
+    with after.all:
+        ProjectTools.close_shared()
 
     # (E) See Work On Session Board
     with context("with a project whose sessions folder holds a ticket and a backlog item"):
@@ -835,7 +840,7 @@ with description("the board tools") as self:
                         project.call("fidelity-progress.help", ticket="pet-visits", fidelity="stories-story-map")
                     return helps, made.call_count
 
-                self.helps, self.made = ProjectTools.answer_of(helped)
+                self.helps, self.made = ProjectTools.answer_of_new(helped)
 
             with it("should make the skill install its catalog pages are named with once"):
                 expect(self.made).to(equal(1))
@@ -1842,6 +1847,9 @@ with description("a card tool's answer") as self:
     with after.each:
         OPEN_PROJECTS.close_all()
         patch.stopall()
+
+    with after.all:
+        ProjectTools.close_shared()
 
     with before.all:
         self.answers = {tool: card_answer(calls) for tool, calls in CARD_TOOL_CALLS.items()}

@@ -85,3 +85,10 @@ with description("a session's progress cache"):
             held.of("ddd-model").answer(HAS_OUTPUT, "one line", self.files_found)
             held.of("ddd-model").answer(HAS_OUTPUT, "one line", self.files_found)
             expect(self.files_found.times).to(equal(1))
+
+    with context("that is let go before its write runs"):
+        with it("should write nothing to its folder, which may be removed or made again for another session"):
+            self.cache.of("stories-story-map").answer(HAS_OUTPUT, "two lines", self.files_found)
+            self.cache.let_go()
+            time.sleep(_SAVE_SECONDS * 4)
+            expect((self.folder / PROGRESS_CACHE_FILE).exists()).to(equal(False))

@@ -144,6 +144,8 @@ _RENAME_PYTHON_OPERATION_STEPS_INVOKE = _Edit(_SLICE, "rename an operation a sto
 _CHANGE_SLICE_SCENARIO_FILE = _Edit(_SLICE, "change a story's scenario file",
                                     "story_tests/review-generated-work-in-file-viewer/review-files-in-files-app/review_files_in_files_app_story.test.md",
                                     "*Then* the file bar is 420 pixels wide", "*Then* the file bar is 420 pixels wide and its folders stay open")
+_CHANGE_STORY_MAP = _Edit(_SLICE, "change an epic's description in the story map", ".context/story-map.md",
+                          "None of it is built yet:", "Nothing of it is built yet:")
 _CHANGE_PYTHON_SPEC = _Edit(_SLICE, "change a Python spec", "harness/graph/file_lines_spec.py",
                             'with it("should close where the file closes it now in a later build"):',
                             'with it("should close where the file closes the call now in a later build"):')
@@ -155,7 +157,7 @@ _EDITS = (
     _CHANGE_TYPESCRIPT_CLASS, _RENAME_TYPESCRIPT_OPERATION_STEPS_INVOKE, _ADD_TYPESCRIPT_FILE, _DELETE_TYPESCRIPT_FILE,
     _RENAME_TYPESCRIPT_FILE, _CHANGE_BOUNDED_CONTEXT_HEADING, _CHANGE_SAMPLE_SCENARIO_FILE, _CHANGE_OBSERVED_EXAMPLES,
     _CHANGE_PYTHON_CLASS, _ADD_PYTHON_FILE, _DELETE_PYTHON_FILE, _RENAME_PYTHON_FILE, _CHANGE_MODEL_HEADING_CODE_LINKS_TO,
-    _RENAME_PYTHON_OPERATION_STEPS_INVOKE, _CHANGE_SLICE_SCENARIO_FILE, _CHANGE_PYTHON_SPEC, _RENAME_DRAWIO_SCREEN,
+    _RENAME_PYTHON_OPERATION_STEPS_INVOKE, _CHANGE_SLICE_SCENARIO_FILE, _CHANGE_STORY_MAP, _CHANGE_PYTHON_SPEC, _RENAME_DRAWIO_SCREEN,
 )
 
 
@@ -210,6 +212,9 @@ with description("a graph refreshed with the files an edit changed"):
 
         with it("should hold what a fresh build holds after a story's scenario file changes"):
             expect(_CHANGE_SLICE_SCENARIO_FILE.found).to(equal({}))
+
+        with it("should hold what a fresh build holds after an epic's description changes in the story map"):
+            expect(_CHANGE_STORY_MAP.found).to(equal({}))
 
         with it("should hold what a fresh build holds after a Python spec changes"):
             expect(_CHANGE_PYTHON_SPEC.found).to(equal({}))

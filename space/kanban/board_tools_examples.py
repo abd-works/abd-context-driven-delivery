@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import time
 from collections.abc import Callable
 from pathlib import Path
@@ -18,13 +19,16 @@ RepositoryToolsets(Path(__file__).resolve().parents[2]).ensure_import_path()
 
 from harness.installation.data_class import data_of  # noqa: E402
 from space.kanban.session_board_examples import saved_graph, saved_practice  # noqa: E402
+from space.kanban.progress_cache import PROGRESS_CACHES  # noqa: E402
 from space.kanban.story_test import progress_in  # noqa: E402
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest  # noqa: E402
 from harness.apps.app import AppServer  # noqa: E402
 from harness.graph.put_off_reads import PutOffReads  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
+from space.session.files.working_copy_files import WORKING_COPY_FILES  # noqa: E402
 from space.session.sessions import SERVED_SESSIONS  # noqa: E402
-from space.session.spec_support.throwaway_project import ThrowawayProject
+from space.session.spec_support.throwaway_project import OPEN_PROJECTS, ThrowawayProject  # noqa: E402
+from space.work_state import WorkState  # noqa: E402
 
 T = TypeVar("T")
 
@@ -142,6 +146,29 @@ class ProjectTools:
             cls._started.start([ToolsetReference.parsed(text) for text in TOOLSETS])
         return cls._started
 
+    # The one project a spec file's examples share: made once, and put back to the files it was made with for each.
+    _shared: ProjectTools | None = None
+
+    @classmethod
+    def fresh(cls) -> ProjectTools:
+        """The file's shared project, holding only its empty sessions and git folders: making a project for each
+        example, and building again the sessions and practices a first board read of a new project builds, took most
+        of a board spec's time. ``close_shared`` in an ``after.all`` removes it."""
+        if cls._shared is None:
+            cls._shared = cls()
+            # An ``after.each``'s ``OPEN_PROJECTS.close_all()`` closes each example's own projects, not the shared one.
+            OPEN_PROJECTS.closed(cls._shared._project)
+        else:
+            cls._shared.put_back()
+        return cls._shared
+
+    @classmethod
+    def close_shared(cls) -> None:
+        """Remove the file's shared project, when its examples are done with it."""
+        if cls._shared is not None:
+            cls._shared.close()
+            cls._shared = None
+
     def __init__(self) -> None:
         self._project = ThrowawayProject()
         self.root = self._project.root
@@ -168,10 +195,38 @@ class ProjectTools:
                 pass  # already stopped by ``patch.stopall``
         self._project.close()
 
+    def put_back(self) -> None:
+        """Put the project back as it was made, with empty sessions and git folders and no session open in it, and its
+        patches started again, since an ``after.each``'s ``patch.stopall`` stopped them. The progress caches this
+        process holds for it are let go first, so no write one left waiting lands in the next example's sessions, and
+        every file listing is made again, since an example writes its files without telling the server. The sessions
+        held for it stay held, as the cdd server keeps them while tickets come and go: each reads its files again on
+        the next answer."""
+        PROGRESS_CACHES.forget_under(self.root)
+        for each in self.root.iterdir():
+            if each.is_dir():
+                shutil.rmtree(each)
+            else:
+                each.unlink()
+        self.sessions.mkdir()
+        (self.root / ".git").mkdir()
+        WorkState(self.root).session = ""
+        os.environ["CDD_PROJECT"] = str(self.root)
+        WORKING_COPY_FILES.changed()
+        for each in self._patches:
+            each.stop()
+            each.start()
+
     @classmethod
     def answer_of(cls, build: Callable[[ProjectTools], T]) -> T:
-        """What build answers on a project of its own, made and removed at once: a ``before.all`` reads the board once
-        for every example of a context that only looks at what came back."""
+        """What build answers on the file's shared project, put back first: a ``before.all`` reads the board once for
+        every example of a context that only looks at what came back."""
+        return build(cls.fresh())
+
+    @classmethod
+    def answer_of_new(cls, build: Callable[[ProjectTools], T]) -> T:
+        """What build answers on a new project of its own, made and removed at once, for a context that counts what the
+        first calls in a project build."""
         project = cls()
         try:
             return build(project)
