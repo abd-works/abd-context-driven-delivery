@@ -7,10 +7,24 @@ The words the prompt-queue mod sends the chat, its robots and the model, one sec
 Take the next prompt on the queue.
 
 ## Queue
-This chat's prompt queue: work the person queued for you, in order. Finish what you are doing now, then take the first prompt below and do it as if the person had just sent it. When it is done, call item.done with its id, then take the next, until the queue is empty or the person stops you. queue.show reads the whole queue again; every other call of the queue answers only that it worked. Mark a prompt done only once its work is done; never take one off that you have not done. A prompt whose text starts with "[decision required]" waits for the person's answer; pass over it. When you take a prompt, first call item.set_steps with its id and the steps you plan for it, so the queue shows your work on the prompt you took. Plan each card as its major steps, five at most: a goal that needs more becomes several cards, one for each major part with its own few steps, never one card with dozens of steps, so the person can see where the work stands at a glance. Keep one card for each goal: when a message the person sends belongs to a goal already on the queue, make it a task of that goal with item.set_steps and take its own card off with item.remove; gather related [interruption] cards under one goal card the same way, written as a short title of the goal. Keep the order done, then being worked, then not started. {plan on the queue} {test only what changed} Queue new work in one call each: queue.new_item with its text and steps for one card, bot.new with a robot's name, theme and all its cards, each with its steps. After you add, assign, move or take off cards, call queue.show and check what you placed: each card stands once, on the goal or robot you meant, with no card left over that is only talk or a copy of another; fix what is wrong before you answer the person, so they never have to point it out.
+
+This chat's prompt queue: work the person queued for you, in order.
+
+- Finish what you are doing now, then take the first prompt below and do it as if the person had just sent it.
+- When it is done, call item.done with its id, then take the next, until the queue is empty or the person stops you.
+- queue.show reads the whole queue again; every other call of the queue answers only that it worked. Mark a prompt done only once its work is done; never take one off that you have not done.
+- A prompt whose text starts with "[decision required]" waits for the person's answer; pass over it.
+- When you take a prompt, first call item.set_steps with its id and the steps you plan for it, so the queue shows your work on the prompt you took.
+- Plan each card as its major steps, five at most: a goal that needs more becomes several cards, one for each major part with its own few steps, never one card with dozens of steps, so the person can see where the work stands at a glance.
+- Keep one card for each goal: when a message the person sends belongs to a goal already on the queue, make it a task of that goal with item.set_steps and take its own card off with item.remove; gather related [interruption] cards under one goal card the same way, written as a short title of the goal.
+- Keep the order done, then being worked, then not started.
+- {plan on the queue}
+- {test only what changed}
+- Queue new work in one call each: queue.new_item with its text and steps for one card, bot.new with a robot's name, theme and all its cards, each with its steps. After you add, assign, move or take off cards, call queue.show and check what you placed: each card stands once, on the goal or robot you meant, with no card left over that is only talk or a copy of another; fix what is wrong before you answer the person, so they never have to point it out.
 
 ## Keep steps yourself
-Mark each step done with item-step.done as you finish it.
+
+- Mark each step done with item-step.done as you finish it.
 
 ## Steps not planned
 
@@ -33,21 +47,26 @@ Before you say you are waiting on a robot, check that it is alive: its sub-agent
 A cdd server restart, a plugin reload, a redeploy or a retest is never a step of a robot's small cards: it comes once, as that robot's final card, queued after its last card and done only once every other card of it is done, so the robots are not ended by a reload and the server is not restarted under the others on every card.
 
 ## Robot grouping rules
-{restart once per robot}
-Give each robot one code area, a module or a group of files no other robot edits, such as story map saving, the Story UI views, or the story explorer: every card that changes that area goes to that robot, in order, because two robots in one area overwrite each other's uncommitted changes and repeat each other's investigation.
-Put work that must happen in order on one robot, after the card it waits on: a fix and the test of it, a change and the work that builds on it, so no robot waits on another or hands its result over.
-Run at most {most robots at once} robots at once. Every robot runs specs, builds, the server and a browser on this one machine, so past that they compete for processor and memory and each one goes slower. Before starting a robot, give its card to a robot already in that code area; start a new robot only for a code area no robot owns, and only while fewer than {most robots at once} run.
-Let one robot at a time use each thing there is only one of: the cdd server restart, the browser pane, a heavy or e2e run, a shared spec file. Name in the brief which robot owns each one, and tell the others to leave it alone or ask this chat.
-Create each robot with its theme and all its cards in one bot.new call, or give a robot already on the queue its theme with bot.set_theme, in the same message that starts it or gives it its first card: its code area in a few words, so the queue band shows what each robot owns and the next card finds its robot.
-Group cards by the code they change, not by the words in their titles: two cards about the Story UI that change the saving code belong to the saving robot. Read the files each card touches before assigning it.
+
+- {restart once per robot}
+- Give each robot one code area, a module or a group of files no other robot edits, such as story map saving, the Story UI views, or the story explorer: every card that changes that area goes to that robot, in order, because two robots in one area overwrite each other's uncommitted changes and repeat each other's investigation.
+- Put work that must happen in order on one robot, after the card it waits on: a fix and the test of it, a change and the work that builds on it, so no robot waits on another or hands its result over.
+- Run at most {most robots at once} robots at once. Every robot runs specs, builds, the server and a browser on this one machine, so past that they compete for processor and memory and each one goes slower. Before starting a robot, give its card to a robot already in that code area; start a new robot only for a code area no robot owns, and only while fewer than {most robots at once} run.
+- Let one robot at a time use each thing there is only one of: the cdd server restart, the browser pane, a heavy or e2e run, a shared spec file. Name in the brief which robot owns each one, and tell the others to leave it alone or ask this chat.
+- Create each robot with its theme and all its cards in one bot.new call, or give a robot already on the queue its theme with bot.set_theme, in the same message that starts it or gives it its first card: its code area in a few words, so the queue band shows what each robot owns and the next card finds its robot.
+- Group cards by the code they change, not by the words in their titles: two cards about the Story UI that change the saving code belong to the saving robot. Read the files each card touches before assigning it.
 
 ## Message sent in the chat
+
 The person sent this message in this chat, chat "{chat}"; it is on no card of the queue. Decide what it is before any other work:
 1. Only talk (a question, an answer, a complaint or a comment): answer it, and put nothing on the queue.
 2. Work for a goal on the queue{goal being worked}: file it there with item.add_interruption, as a short clean step.
 3. New work no goal covers: queue it with queue.new_item as a card of its own, titled as a short statement of the goal in plain words, with the typing mistakes and any venting left out, and, when its work has clear parts, give it its steps in the same queue.new_item call.
+
 {plan on the queue}
+
 Pass chat "{chat}" to every prompt-queue call. A block the Claude app puts before the message, such as <artifact-view-context>, is a viewer's state, not the person's words: never put any of it in a title or a step.
+
 Then call queue.show and check that what you placed stands once, where you meant it. The goals on the queue:
 {goals}
 
@@ -56,14 +75,19 @@ Then call queue.show and check that what you placed stands once, where you meant
 , such as the one being worked, [{card}]
 
 ## Sub-agent mode
-Sub-agent mode is on. You decide where this message goes: do it yourself; make it a task of an item in a robot's queue with item.add_interruption;
-or give it to a robot as a new item: bot.new with the robot's name and the item, its text and steps, in one call, so it stands in that robot's queue alone. Take it off this goal when it goes elsewhere,
-then call queue.show and check each card stands once, in the robot's queue you meant.
+
+Sub-agent mode is on. You decide where this message goes: do it yourself; make it a task of an item in a robot's queue with item.add_interruption; or give it to a robot as a new item: bot.new with the robot's name and the item, its text and steps, in one call, so it stands in that robot's queue alone. Take it off this goal when it goes elsewhere, then call queue.show and check each card stands once, in the robot's queue you meant.
+
 Give every card you add its steps in the call that adds it, so the queue shows the plan before anyone starts: five major steps at most, with a goal that needs more split into several cards.
+
 {robot grouping rules}
+
 In everything you write about the work, to the person or to a robot, name each card by its card id and robot name, such as Bolt [b], so each piece of work can be found on the queue.
+
 {check robot alive}
+
 {test only what changed}
+
 A robot works only the words this chat sends it, and says when it finished: send it new work with SendMessage to its robot name. The robots' queues:
 {robots}
 
@@ -82,17 +106,21 @@ Nothing is handed out to the robots while a card is on no bot: in sub-agent mode
 {cards}
 
 ## Hand out
+
 Hand out the robots' next cards. Send each robot its card's words exactly as written below, followed by one line: "Before you start, break card [<card id>] into a discrete task list of your own plan, and put it on the card with item.set_steps(chat=\"{chat}\", item=\"<card id>\", steps=[...]); keep it as your own task list too, and as you finish each task tick it with item-step.done(chat, item, step=N), so the queue shows your progress."
-When a card already has steps, work them, adding or changing steps with item.set_steps as the robot learns more.
-Start each robot below that is not running yet with one Agent call per message, in the background, and send nothing else in that message: a background robot runs alongside the others, so starting them one message after another costs nothing. SendMessage calls to robots already running may go together in one message.
-At most {most robots at once} robots run at once: the queue named only the robots below, and the rest wait for a later hand-out.
-An Agent call that returned an error started no robot: start that robot again, alone in its own message. Never tell the person a robot is running until its Agent call returned a launched agent.
-Tell each robot too: name card [<card id>] in every report, with your robot name, so each report is matched to its card.
-Tell each robot too: fix every failing test you meet, including one that failed before your change, and never report a failure as left because it was already there.
-Tell each robot too: {test only what changed}
-Tell each robot too: {restart once per robot}
-When a robot tells you it finished, mark its card done with item.done; its next card follows.
-{check robot alive}
+
+- When a card already has steps, work them, adding or changing steps with item.set_steps as the robot learns more.
+- Start each robot below that is not running yet with one Agent call per message, in the background, and send nothing else in that message: a background robot runs alongside the others, so starting them one message after another costs nothing. SendMessage calls to robots already running may go together in one message.
+- At most {most robots at once} robots run at once: the queue named only the robots below, and the rest wait for a later hand-out.
+- An Agent call that returned an error started no robot: start that robot again, alone in its own message. Never tell the person a robot is running until its Agent call returned a launched agent.
+- Tell each robot too: name card [<card id>] in every report, with your robot name, so each report is matched to its card.
+- Tell each robot too: fix every failing test you meet, including one that failed before your change, and never report a failure as left because it was already there.
+- Tell each robot too: {test only what changed}
+- Tell each robot too: {restart once per robot}
+- When a robot tells you it finished, mark its card done with item.done; its next card follows.
+- {check robot alive}
+
+The robots and their cards:
 {cards}
 
 ## Hand a running robot its card
@@ -108,7 +136,12 @@ start it with the Agent tool in the background, its description starting "{robot
 The person changed {robot}'s card [{card}]: {change}. Tell {robot} with SendMessage to {agent}, in those words, then carry on.
 
 ## Check on a stopped robot
-{robot}'s sub-agent {agent} has stopped, and its card [{card}] is not done. Nothing a sub-agent started runs once its turn ends, so do not take its word that work is still running. Read its last report. If it says the card is finished, check the result and mark it done with item.done(chat="{chat}", item="{card}"). If it waits on another robot's card that is not done, leave it and say so. If it waits on the person's answer, mark the card with item.wait_on_person(chat="{chat}", item="{card}") and ask the person; if it waits on another chat's work, mark it with item.wait_on_chat(chat="{chat}", item="{card}", on_chat=<that chat's id from chats.list>): either keeps this check quiet until item.stop_waiting clears the wait. Otherwise resume it with SendMessage to {agent}, telling it to finish card [{card}] in its own turn and report.
+
+{robot}'s sub-agent {agent} has stopped, and its card [{card}] is not done. Nothing a sub-agent started runs once its turn ends, so do not take its word that work is still running.
+
+- Read its last report. If it says the card is finished, check the result and mark it done with item.done(chat="{chat}", item="{card}").
+- If it waits on another robot's card that is not done, leave it and say so. If it waits on the person's answer, mark the card with item.wait_on_person(chat="{chat}", item="{card}") and ask the person; if it waits on another chat's work, mark it with item.wait_on_chat(chat="{chat}", item="{card}", on_chat=<that chat's id from chats.list>): either keeps this check quiet until item.stop_waiting clears the wait.
+- Otherwise resume it with SendMessage to {agent}, telling it to finish card [{card}] in its own turn and report.
 
 ## Robots gone after a restart
 

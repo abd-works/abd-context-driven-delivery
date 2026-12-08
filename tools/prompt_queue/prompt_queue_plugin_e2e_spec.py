@@ -55,14 +55,19 @@ _NOTICE = "<task-notification> <task-id>b1</task-id> <status>completed</status> 
 _VIEWER_STATE = '<artifact-view-context>{"board": "Story map", "selected": "Zanzibar lane"}</artifact-view-context>\n'
 _QUESTION = _VIEWER_STATE + "why is the band grey?"
 _ANSWER = "yes"
-_WORK = _VIEWER_STATE + "Please add a flush button to the queue band"
+# Work the person asks to have queued for a robot: switching the queue on puts the chat in sub-agent mode, where the
+# note lets the chat do work itself instead of queuing it, so a plain request would test the chat's choice, not the hooks.
+_WORK = _VIEWER_STATE + "Please queue this for a robot: add a flush button to the queue band"
 # A turn that works long enough for messages to arrive while it runs: a command in the foreground, since the chat
 # refuses a bare sleep.
 _LONG_TURN = "Run the Bash command `ping -n 31 127.0.0.1` in the foreground, then reply only: pinged"
-# The tools the agent may call without asking: the queue's, to place work, and Bash, for the long turn.
+# The tools the agent may call without asking: the queue's, to place work, and Bash, for the long turn. Switching the
+# queue on puts the chat in sub-agent mode, whose note places work on a robot with bot.new, item.assign and
+# bot.set_theme; a chat refused those places nothing.
 _QUEUE_TOOLS = (
     "mcp__cdd__queue_new_item", "mcp__cdd__item_add_interruption", "mcp__cdd__queue_show",
-    "mcp__cdd__item_set_steps", "mcp__cdd__item_remove", "Bash",
+    "mcp__cdd__item_set_steps", "mcp__cdd__item_remove", "mcp__cdd__bot_new", "mcp__cdd__item_assign",
+    "mcp__cdd__bot_set_theme", "mcp__cdd__item_done", "mcp__cdd__item-step_done", "Bash",
 )
 
 
