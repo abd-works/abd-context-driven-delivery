@@ -300,9 +300,14 @@ class DddReading(HoldsProjectTestCode, PracticeReading):  # id:cl-wsawf5
     def holds_none_of_its_model(self, file: Path) -> bool:
         """Whether file is code Clean Engineering read classes from in which DDD found no building block: the graph read
         it, so whether it is DDD's is the graph's to say."""
-        read = self._read_files()
-        resolved = Path(file).resolve()
-        return resolved in read[0] and resolved not in read[1]
+        code, own = self._read_files()
+        if not code:
+            return False
+        named = Path(file)
+        # A path that is already one of the files read is its own resolved path, so the disk is asked only for the rest:
+        # a listing asks this of each of thousands of files.
+        resolved = named if named in code else named.resolve()
+        return resolved in code and resolved not in own
 
     def claims_among(self, files: list[Path]) -> list[Path]:
         """The files among files that are DDD's, as the knowledge graph reads them: a file DDD read a node from, such

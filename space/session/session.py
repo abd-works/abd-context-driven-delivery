@@ -410,7 +410,7 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
         # The root of the checkout it was last placed in, whose ``.context/config.json`` names the folder each practice
         # writes in and the formats each fidelity is chosen in by default, read again when the session moves to another.
         self._checkout_root: Path = sessions.root
-        self.context_config = ContextConfig(self._checkout_root)
+        self.context_config = ContextConfig(self._checkout_root, sessions.answers)
         self._workpath: Path | None = None
         self._record_folder = record_folder
         self._work_folder: Path | None = None
@@ -472,7 +472,7 @@ class Session(SessionFileTools, SessionExplorer, SessionGuidanceTools, SessionTe
         root = worktree.root if worktree is not None else self._sessions.root
         if root != self._checkout_root:
             self._checkout_root = root
-            self.context_config = ContextConfig(root)
+            self.context_config = ContextConfig(root, self._sessions.answers)
         is_own = worktree is not None and worktree.root.resolve() != self.repo.main_clone.root.resolve()
         self.work_folder = worktree.root / SESSIONS_FOLDER / self.name if is_own else self.record_folder
         workpath = self._chosen_workpath(root)

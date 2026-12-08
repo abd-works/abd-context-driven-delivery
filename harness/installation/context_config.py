@@ -5,6 +5,7 @@ from pathlib import Path
 from typing import Any, Mapping
 
 from harness.installation.json_file import HeldJsonFile, JsonFile, JsonFileUnreadable
+from harness.process.answer_reads import AnswersGiven
 
 CONTEXT_FOLDER = ".context"
 CONFIG_NAME = "config.json"
@@ -37,11 +38,13 @@ class ContextConfig:  # id:cl-3i5aos
     """One project's ``.context/config.json``: the guidelines it uses, and the folder each practice writes in. Names are matched without regard to case or to ``-`` against ``_``, so
     ``mern-domain-driven`` and ``mern_domain_driven`` name one guideline."""
 
-    def __init__(self, root: Path | str) -> None:
+    def __init__(self, root: Path | str, answers: AnswersGiven | None = None) -> None:
+        """answers are those of the reader that holds this configuration, such as a session's sessions: while one is
+        being given, the file is checked for a change once for it."""
         self.root = Path(root).resolve()
         self._file = JsonFile(self.root / CONTEXT_FOLDER / CONFIG_NAME, MalformedContextConfigError)
         # Every practice's folder is asked of it on every board read, so it is read again only once the file changes.
-        self._held = HeldJsonFile(self._file)
+        self._held = HeldJsonFile(self._file, answers)
 
     @property
     def path(self) -> Path:

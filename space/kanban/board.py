@@ -264,7 +264,7 @@ class Board:  # id:cl-3pb444
     def active(self) -> Ticket | None:
         """The ticket of the session the board's chat has open, main's own ticket while main is. Sent by its name, since
         its column sends it whole; `board.overview` sends it whole to a reader that draws only the active session."""
-        return self.placement.ticket(self.sessions.opened.name_for(self.chat))
+        return self.placement.ticket(self.reads.active_name)
 
     def column(self, name: str) -> Column:
         found = next((column for column in self._columns if column.name == name), None)
@@ -495,6 +495,12 @@ class BoardReads:  # id:cl-xrrdtr
     @cached_property
     def chats(self) -> list[Chat]:
         return Chats.load().list()
+
+    @cached_property
+    def active_name(self) -> str:
+        """The name of the session the board's chat has open, main's while main is: asked once per board read, since
+        every ticket asks whether it is the active one."""
+        return self._board.sessions.opened.name_for(self._board.chat)
 
     @cached_property
     def _chats_by_open_session(self) -> dict[str, Chat]:

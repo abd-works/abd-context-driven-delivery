@@ -21,6 +21,8 @@ class SessionPaths:
         self._session = session
         # Each path text this session has resolved, with the folder it resolved to.
         self._resolved_paths: dict[str, Path] = {}
+        # The answer the session is giving, and whether each path asked in it is a file.
+        self._files_seen: tuple[int, dict[Path, bool]] | None = None
 
     def resolved(self, path: Path) -> Path:
         """path resolved, once for each path text: a board read asks the same few folders thousands of times, and on
@@ -30,6 +32,20 @@ class SessionPaths:
         if held is None:
             held = self._resolved_paths[named] = path.resolve()
         return held
+
+    def is_file(self, path: Path) -> bool:
+        """Whether path is a file, asked of the disk once for each answer the session gives: one board answer asks it
+        of the same few roots for every fidelity of every ticket. A session that gives no answer asks every time."""
+        answer = self._session.answer
+        if answer is None:
+            return path.is_file()
+        seen = self._files_seen
+        if seen is None or seen[0] != answer:
+            seen = self._files_seen = (answer, {})
+        found = seen[1].get(path)
+        if found is None:
+            found = seen[1][path] = path.is_file()
+        return found
 
     def folder_under_root(self, relative: str) -> Path:
         """The folder relative names under the session's root, such as a practice's chosen root, resolved."""

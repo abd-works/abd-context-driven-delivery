@@ -210,6 +210,9 @@ class SessionLog:  # id:cl-k7b5o5
         # The rules a hook gave the agent since the last line, which the next line names. The file it keeps them in is
         # shared with the hook server, so it is read on each ask.
         self.injected_rules = InjectedRules(self)
+        # The answer the session was giving when session.log was last read, the file read, and its lines: one board
+        # answer asks a ticket's log for its progress, its moves, its marks, and its last activity.
+        self._held_entries: tuple[int, Path | None, list[LogLine]] | None = None
 
     @property
     def session(self) -> Session:
@@ -229,8 +232,17 @@ class SessionLog:  # id:cl-k7b5o5
 
     @property
     def entries(self) -> list[LogLine]:
-        """Every line of session.log, oldest first; none before anything is logged."""
-        return [LogLine.read(line) for line in self._lines() if line.strip()]
+        """Every line of session.log, oldest first; none before anything is logged. Read once for each answer the
+        session gives and again after this process writes a line; a session that gives no answer reads it every time."""
+        answer = self._session.answer
+        path = self.path
+        held = self._held_entries
+        if answer is not None and held is not None and held[0] == answer and held[1] == path:
+            return list(held[2])
+        read = [LogLine.read(line) for line in self._lines() if line.strip()]
+        if answer is not None:
+            self._held_entries = (answer, path, read)
+        return list(read)
 
     def latest(self, *verbs: str, stage: str = "") -> LogLine | None:
         """The latest line recording one of verbs, such as a ticket's latest move; with stage, the latest of them that
@@ -264,6 +276,7 @@ class SessionLog:  # id:cl-k7b5o5
         self._append(line.written)
 
     def _append(self, line: str) -> None:
+        self._held_entries = None
         with self.path.open("a", encoding="utf-8") as handle:
             handle.write(f"{LogTimestamp.now()} {line}\n")
 

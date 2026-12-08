@@ -10,6 +10,7 @@ from expects import be_a, contain, equal, expect, raise_error
 from mamba import after, before, context, description, it
 
 from harness.installation.json_file import HeldJsonFile, JsonFile, JsonFileBusy, JsonFileUnreadable
+from harness.process.answer_reads import ServedAnswers
 
 os_replace = os.replace
 
@@ -170,3 +171,48 @@ with description("a JSON file held between reads"):
         with it("should read as empty"):
             self.path.unlink()
             expect(self.held.read()).to(equal({}))
+
+
+class _Answers:
+    """The answers a reader gives, as a session's sessions count them: the one being given, none while it gives none."""
+
+    def __init__(self) -> None:
+        self.current: int | None = 1
+
+
+with description("a JSON file held for the answer its reader gives"):
+    with before.each:
+        self.folder = Path(tempfile.mkdtemp(prefix="cdd-held-json-"))
+        self.path = self.folder / "config.json"
+        JsonFile(self.path).write({"practice_folders": {"stories": "docs"}})
+        self.answers = _Answers()
+        self.held = HeldJsonFile(JsonFile(self.path), self.answers)
+        self.held.read()
+
+    with after.each:
+        shutil.rmtree(self.folder, ignore_errors=True)
+
+    with context("that another process writes over while one answer is given"):
+        with it("should read what the answer first read, checking the file once for it"):
+            JsonFile(self.path).write({"practice_folders": {"stories": "elsewhere"}})
+            expect(self.held.read()).to(equal({"practice_folders": {"stories": "docs"}}))
+
+        with it("should read what the other process wrote in the next answer"):
+            JsonFile(self.path).write({"practice_folders": {"stories": "elsewhere"}})
+            self.answers.current = 2
+            expect(self.held.read()).to(equal({"practice_folders": {"stories": "elsewhere"}}))
+
+    with context("that another holder of the same file writes while the process gives an answer"):
+        with it("should read what that holder wrote, the write beginning a new answer"):
+            served = ServedAnswers()
+            served.begin()
+            held = HeldJsonFile(JsonFile(self.path), served)
+            held.read()
+            HeldJsonFile(JsonFile(self.path), served).write({"practice_folders": {"stories": "written"}})
+            expect(held.read()).to(equal({"practice_folders": {"stories": "written"}}))
+
+    with context("whose reader gives no answer"):
+        with it("should check the file on every read"):
+            self.answers.current = None
+            JsonFile(self.path).write({"practice_folders": {"stories": "elsewhere"}})
+            expect(self.held.read()).to(equal({"practice_folders": {"stories": "elsewhere"}}))

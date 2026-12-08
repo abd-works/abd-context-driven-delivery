@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import itertools
 import threading
-from typing import Callable, Generic, TypeVar
+from typing import Callable, Generic, Protocol, TypeVar
 
 _Value = TypeVar("_Value")
 
@@ -34,6 +34,14 @@ class AnswerReads:
 
 # The one count of answers in this process: every session it serves reads against it.
 ANSWER_READS = AnswerReads()
+
+
+class AnswersGiven(Protocol):
+    """The answers some reader of files gives, such as *ServedAnswers*: the one being given, which what it reads is held
+    for; none while it gives none, and it reads on every ask."""
+
+    @property
+    def current(self) -> int | None: ...
 
 
 class ServedAnswers:  # id:cl-2fkmmi

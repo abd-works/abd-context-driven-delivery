@@ -34,6 +34,9 @@ class Format(str):  # id:cl-962nzc
     }
     # The groups a fidelity writes in every format of at once: a diagram is both a draw.io file and a Claude Whiteboard
     # board, so a person picks the diagram, never one of them. In any other group a person picks one of its formats.
+    # The group of each format in one, the first group that lists it: every fidelity's chips and listings ask it of
+    # every format they hold.
+    _GROUP_OF: dict[str, str] = {member: group for group, members in reversed(GROUPS.items()) for member in members}
     WRITTEN_TOGETHER = frozenset({"diagram"})
     # The order a fidelity's files are shown in, by group: prose first, then the code, then the diagrams drawn from them,
     # then the canvas played from them.
@@ -72,14 +75,14 @@ class Format(str):  # id:cl-962nzc
     @property
     def group(self) -> str:
         """The group a person picks this format by, `code` for `python`; a format in no group is a group of its own."""
-        return next((group for group, members in self.GROUPS.items() if self.name in members), self.name)
+        return self._GROUP_OF.get(self.name, self.name)
 
     @property
     def is_offered(self) -> bool:
         """Whether a person picks this format, by a group of ``GROUPS``. A fidelity output named for what it holds rather
         than how it is written, such as the story map's ``thin_slice`` or the scenarios' ``realization``, names files its
         fidelity writes, never a format a chip or a toggle offers."""
-        return any(self.name in members for members in self.GROUPS.values())
+        return self.name in self._GROUP_OF
 
     @property
     def is_written_with_its_group(self) -> bool:
