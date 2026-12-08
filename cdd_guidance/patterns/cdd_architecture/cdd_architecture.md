@@ -491,7 +491,8 @@ These four rules hold for every practice, so they are written once here and chec
 
 ### Practice folder layout
 
-- **`domain-folder-layout`** — One folder per practice. The `.py` module lives **inside** that folder (e.g. `practices/agent_bdd/agent_bdd.py`, `patterns/cdd_architecture/_examples/car_chronicle/car_chronicle.py`). Same folder holds `{domain-slug}.md`, `_examples/examples.md`, optional `templates/` (artifact templates), optional `model/{format}/`, optional `scanners/`. Repair fixtures: `_examples/<descriptive-folder>/faultyAsset` and `repairedAsset`.
+- **`domain-folder-layout`** — One folder per practice. The `.py` module lives **inside** that folder (e.g. `practices/agent_bdd/agent_bdd.py`, `patterns/cdd_architecture/_examples/car_chronicle/car_chronicle.py`). Same folder holds `{domain-slug}.md`, `_examples/examples.md`, optional `templates/` (artifact templates), optional `model/{format}/`, optional `ui/{ui}/`, optional `scanners/`. Repair fixtures: `_examples/<descriptive-folder>/faultyAsset` and `repairedAsset`.
+- **`ui-beside-the-model`** — Put a practice's user interfaces in `ui/`, a peer of `model/`, one folder for each UI, such as `stories/ui/story_editor/` and `stories/ui/story_explorer/`. Each UI folder holds that UI's application, its composition root, and its view of each node the UI shows, written by hand and kept. A UI owned by another module, such as the Knowledge Graph app in `harness/graph`, gets a folder in each practice that holds only the practice's views of its nodes for that UI, such as `stories/ui/knowledge_graph/`. `model/` stays the model and its formats' adapters, so a reader finds a format beside its parse and render and a UI beside the views it draws.
 
 ### Scaffold vs patch
 
