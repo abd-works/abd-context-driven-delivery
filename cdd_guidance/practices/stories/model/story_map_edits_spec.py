@@ -451,6 +451,38 @@ with description("a story map edited through its tools") as self:
             with it("should show the same story map without building the graph again"):
                 expect(self.again["file"]).to(equal(MAP_FILE))
 
+        # Seen 2026-12-08: each of those opens still checked every file the graph read for a change, some 10,000 on this
+        # repository, a second of the server's time every two seconds, so a move made in the Story UI waited behind them.
+        with context("opened again at once with nothing changed since"):
+            with before.all:
+                with patch.object(SessionGraph, "current_of", side_effect=AssertionError("every file the graph read was checked again")):
+                    self.at_once = self.read_only.project.call("story-map.open_in_session")
+
+            with it("should show the same story map without checking the files the graph read"):
+                expect(self.at_once["epics"]).to(equal(self.opened["epics"]))
+
+    with context("opened on the session open in the project, then opened again"):
+        with before.all:
+            self.project = StoryMapProject.fresh()
+            self.first = self.project.call("story-map.open_in_session")
+            self.epic = self.first["epics"][0]["name"]
+
+        with context("after its file was changed by hand"):
+            with before.all:
+                self.project.write(MAP_FILE, self.project.text(MAP_FILE).replace(self.epic, "Pay By Hand", 1))
+                self.again = self.project.call("story-map.open_in_session")
+
+            with it("should show the map as the file holds it now"):
+                expect(self.again["epics"][0]["name"]).to(equal("Pay By Hand"))
+
+        with context("after an edit through its tools"):
+            with before.all:
+                self.project.call("story-map.new_epic", file=MAP_FILE, name="Pay Later")
+                self.again = self.project.call("story-map.open_in_session")
+
+            with it("should show the edit"):
+                expect([epic["name"] for epic in self.again["epics"]]).to(contain("Pay Later"))
+
     with context("opened on the session open in a project whose story map lies where its fidelity declares none"):
         with before.all:
             project = StoryMapProject.fresh()
