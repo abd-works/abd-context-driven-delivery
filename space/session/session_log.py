@@ -88,6 +88,11 @@ class LogLine:
         self.chat = chat
         self.time = time
 
+    def __setattr__(self, name: str, value: object) -> None:
+        # A part set again changes the line's words, so the words kept for ``names`` are worked out again.
+        super().__setattr__(name, value)
+        self.__dict__.pop("_named_words", None)
+
     @classmethod
     def read(cls, text: str) -> LogLine:
         """The line as the log holds it, ``<time> <verb> <words...>``: its time, its verb, and the rest of its words."""
@@ -127,9 +132,20 @@ class LogLine:
 
     def names(self, fidelity: FidelityGuidance) -> bool:
         """Whether this line names fidelity and its practice, by its key or, in an older validate line, its class."""
+        words = self._named_words
+        if fidelity.name not in words:
+            return False
         practice = fidelity.practice_guidance
-        words = set(self.words)
-        return fidelity.name in words and bool({practice.key, type(practice).__name__} & words)
+        return bool({practice.key, type(practice).__name__} & words)
+
+    @property
+    def _named_words(self) -> frozenset[str]:
+        """The line's words as a set, kept once worked out: a board read asks every line of a ticket's log about each
+        of some 200 fidelities, and writing the line out again for each took seconds."""
+        kept = self.__dict__.get("_named_words")
+        if kept is None:
+            kept = self.__dict__["_named_words"] = frozenset(self.words)
+        return kept
 
 
 class Loop:
