@@ -1231,9 +1231,9 @@ def heading_path(described: BoundedContext | Aggregate) -> tuple[str, ...]:
 def _module_folder(document: "_DomainDocument", context: BoundedContext) -> str | None:
     """The folder of the code the module line of a context heading names, from the practice's root, read from the
     folder the document describes; none for a context that names no module."""
-    if not context.module_name:
+    if not context.notes.module_name:
         return None
-    return posixpath.normpath(posixpath.join(folder_of(folder_of(document.relative)), context.module_name.strip("/")))
+    return posixpath.normpath(posixpath.join(folder_of(folder_of(document.relative)), context.notes.module_name.strip("/")))
 
 
 def _card_relations(card: OoadClass) -> str:

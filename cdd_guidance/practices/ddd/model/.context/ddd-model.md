@@ -75,13 +75,8 @@ bounded_context_map = MarkdownBoundedContextMap().parse(text)
 	// the lines in .context/bounded-context.md, so the graph node spans that file
 + module_path: str
 	// each enclosing context's label, joined by `/`
-+ notes: list[str]
-	// why the context exists, as a sketch or a document notes it above its aggregates
-+ module_name: str
-+ module_notes: list[str]
-	// the Clean Engineering module the context is built as, with its seam and constraint
-+ group_notes: dict[str, list[str]]
-	// the notes under each heading that groups aggregates
++ notes: ContextNotes
+	// composition — what a sketch or a document notes on the context above its aggregates
 ----
 + append_context(context: BoundedContext): None
 + append_aggregate(aggregate: Aggregate): None
@@ -90,6 +85,26 @@ bounded_context_map = MarkdownBoundedContextMap().parse(text)
 + load_context_folder(folder: Path): None
 	// the name is the title of .context/bounded-context.md, else the folder's name; its mappings are that file's `Local → Remote` lines
 + mappings: list[ContextMapping]
+
+## ContextNotes
+
+What a sketch or a document notes on a bounded context above its aggregates.
+
++ ContextNotes()
+------
++ on_context: list[str]
+	// why the context exists and what it must not do
++ module_name: str
++ on_module: list[str]
+	// the Clean Engineering module the context is built as, with its seam and constraint
++ on_group: dict[str, list[str]]
+	// the notes under each heading that groups aggregates
+----
++ keep(text: str, group: str | None): None
+	// to the group it sits under, else the module, else the context
++ take_from(earlier: ContextNotes): None
+	// keeps the notes it has and takes earlier's where it has none
++ of_group(group: str): list[str]
 
 ## Aggregate : Module
 
@@ -156,8 +171,6 @@ bounded_context_map = MarkdownBoundedContextMap().parse(text)
 + Integration()
 + Integration.from_aggregate(target: Aggregate): Integration
 	// an arc to target, named by its context and its own name
-+ Integration.read_arcs(lines: list[str]): list[Integration]
-	// each `- target` line opens an arc and the `key: value` lines under it fill it
 + Integration.targeting(text: str): Integration
 	// the arc to `→ Context · Aggregate · Entity (by Identity)`, or to one class alone: the one reading of the `·` text
 + Integration.kept_by(dependency: Relationship): Integration | None
@@ -400,6 +413,8 @@ An aggregate's own lines, as markdown writes them under its `###` heading and a 
 	-> Aggregate.take_root_card
 + integration_lines(): list[str]
 	// the arcs under `Integrations:`, the root's events under `emits events:`, the events it reacts to under `consumes events:`
+- _read_arcs(lines: list[str]): list[Integration]
+	// each `- target` line under `Integrations:` opens an arc (Integration.targeting) and the `key: value` lines under it fill it
 
 ## SketchDddModel : BoundedContextMap
 

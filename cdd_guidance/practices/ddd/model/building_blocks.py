@@ -121,7 +121,7 @@ class DomainClass(DomainNode, OoadClass):
     @property
     def is_root(self) -> bool:
         """True when the card is marked <<Aggregate Root>>, or its aggregate made it its root."""
-        return self._made_root or self.tactical.kind() == "EntityRoot"
+        return self._made_root or self._building_block() == "EntityRoot"
 
     @is_root.setter
     def is_root(self, value: bool) -> None:
@@ -129,7 +129,11 @@ class DomainClass(DomainNode, OoadClass):
 
     @property
     def is_repository(self) -> bool:
-        return self.tactical.kind() == "Repository"
+        return self._building_block() == "Repository"
+
+    def _building_block(self) -> str | None:
+        """The building block the stereotypes its heading writes name: the same reading as its *TacticalClass*."""
+        return kind_named_by(self.stereotypes)
 
     @property
     def heading(self) -> str:

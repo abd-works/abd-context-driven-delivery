@@ -79,8 +79,19 @@ class AggregateLines:
         end = index + 1
         while end < len(lines) and (not lines[end].strip() or _indent(lines[end]) > heading_indent):
             end += 1
-        self._aggregate.integrations.extend(Integration.read_arcs(lines[index + 1:end]))
+        self._aggregate.integrations.extend(self._read_arcs(lines[index + 1:end]))
         return end
+
+    def _read_arcs(self, lines: list[str]) -> list[Integration]:
+        """The arcs the lines under `Integrations:` write: each `- target` line opens one, and the `key: value` lines
+        under it fill it."""
+        arcs: list[Integration] = []
+        for line in (raw.strip() for raw in lines):
+            if line.startswith("- "):
+                arcs.append(Integration.targeting(line[2:]))
+            elif arcs and ":" in line:
+                arcs[-1].read_field(line)
+        return arcs
 
     def integration_lines(self) -> list[str]:
         """The aggregate's arcs, the events its root emits, and the events it reacts to, under `Integrations:`,
