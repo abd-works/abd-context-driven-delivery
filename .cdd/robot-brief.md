@@ -1,31 +1,56 @@
 # Project robot instructions
 
-What every robot working in this repository (abd-context-driven-delivery) follows.
+What every robot working in this repository (abd-context-driven-delivery, the CDD framework itself) follows: where to read before you change anything, how a feature is built here, the architecture every change must keep, and the constraints that are checked.
 
-## Where things go
+CDD is built with CDD (the *bootstrap* principle in `.context/principles.md`): a new feature goes through the same practices, patterns and tests it ships, so the framework's own story map, models and story tests stay a true account of the code.
 
-- `harness/` imports nothing from `space/`, `tools/` or `cdd_guidance/`; those register with the framework instead: the framework must change and be tested without the code built on it.
-- Never edit the installed copies (`.claude/`, `.cursor/`, `.github/` installs, `.mcp.json`): change the source in `cdd_guidance/`, `harness/` or `tools/` and the lead reinstalls, because the next install overwrites any hand edit.
-- Read the module's own `.context/` (module-context.md, its model, its cdr/ decisions) before changing it: its seams and constraints are written there, not in the code.
-- Every story test lives in its story's folder, `story_tests/<epic>/<sub-epic>/`, mirroring the story map: the folder alone joins the test to its story.
-- Change stories, scenarios and models through their CDD node tools, not by hand: a hand edit skips the graph and its other formats.
+## Read before you change anything
 
-## How the code is written
+- **`AGENTS.md`** at the root: the repository's layout, which module imports which, where context and tests live, and the test tiers.
+- **`.context/module-context.md`**, then the module's own **`<module>/.context/module-context.md`**: each module's purpose, its public seam, its one-way dependencies and its constraints. A change that crosses a seam not listed there is a design change: ask the lead first.
+- **The module's domain model, `<module>/.context/*-model.md`** (such as `harness/graph/.context/graph-model.md`, `tools/.context/tools-model.md`): the classes and terms the code uses. Use its terms in code, specs and reports, and change the model in the same commit when you add, rename or remove a class or a public operation, so the model never describes code that is gone.
+- **The module's decisions, `<module>/.context/cdr/`**: why the code is shaped the way it is. Do not undo a decision recorded there; raise it with the lead.
+- **`.context/principles.md`**: bootstrap, singular focus (one capability does one thing), domain locality (everything about a concept in its own folder, never split by layer), and context as code verified by tests.
+- **`.context/story-map.md`** and **`.context/thin-slice.md`**: where the feature's story sits and which increment it belongs to; **`catalog/workflow.md`** and **`.context/cdd-approach.md`** for how practices, actions and fidelities compose.
+- **The pattern for the code you touch:** `cdd_guidance/patterns/cdd_architecture/cdd_architecture.md` for a practice, the knowledge graph, a format, or anything reaching the domain from outside Python; `cdd_guidance/patterns/cdd_claude_mod/cdd_claude_mod.md` for a Claude Code mod (the queue band, the chat bar, the Files app). Their rules are checked, and most review findings here come from them.
+- **The coding and testing rules:** `.claude/rules/practices/clean-engineering/clean-engineering-code.md` and the TDD supplement, `cdd_guidance/practices/tdd/tdd.md`.
 
-- Give every operation the band or another chat calls over MCP the `@mcp` mark as well as `@agent_tool`, on an `@agent_toolset` class: without it the server never serves the tool, and unit specs, which call the class directly, still pass.
-- Keep domain decisions in Python and let a Claude Code mod only draw and send: a rule written in the band cannot be tested by the Python specs or reached by other chats.
-- When you rename or reshape a public name, delete the old one and change every caller in the same commit: no alias, wrapper or fallback, so two names never mean one thing.
-- Join graph nodes only through the links and path identities the source wrote, never by matching names or text: a rename then breaks the join without a sign.
-- Write guidance, docstrings and messages in plain English, naming the real thing; the banned words in `.claude/rules/writing-guidelines.md` stay out.
+## How a feature is built here
+
+- **Story first, then scenarios, then tests, then code.** Find or add the feature's story on the story map through the story map's node tools; write its scenarios in its story's `*_story.test.md` under `story_tests/<epic>/<sub-epic>/`; then the story test beside it, failing; then the code. The scenarios and story tests are how the person checks the feature, and a feature with no story is invisible on the map.
+- **Say which flow each boundary is in before writing code** (the TDD rule `flow-chosen-before-code`). *Flow A*, a boundary crossed for the first time (a new seam, process, server, tier or external system): run it for real end to end, error cases included, then capture it in a heavy or e2e spec, and only then write the stubbed unit specs. *Flow B*, a known area a heavy or e2e spec already covers: write the unit spec, see it fail for the right reason, then the code. Stubs written before a real run fake a boundary nobody has seen work.
+- **Plain specs (`*_spec.py`, `*.spec.ts`) live beside the code they test; story tests live in `story_tests/`, at their story's path.**
+- **Keep the context true in the same commit:** the module's `module-context.md` when a seam or dependency changes, its model document when a class changes, a `cdr/` record when you make a decision the next robot must not undo.
+
+## The architecture every change keeps
+
+- **The layers run one way.** Inside `harness/`, each module depends only on those listed before it in `.context/module-context.md`. `harness/`, `space/` and `tools/` form the lower layer; `cdd_guidance/` sits on top and nothing below imports it. Code above reaches the framework by registering with it (`PRACTICE_CATALOGUE.register`, `ACTION_CATALOGUE.register`, `REGISTERED_PATTERNS.register`, `SESSION_OPENING.open_with`, `HOOK_TOASTS.show_with`), never by the framework importing it, so the framework changes and is tested on its own.
+- **A practice is one folder:** `{practice}.md` (Overview, Guidance, Shared rules, Fidelities), a thin `{practice}.py` subclassing `PracticeGuidance`, `model/schema.yaml`, its *PracticeReading* in `model/graph_reading.py`, and an adapter per format under `model/{format}/` that parses and renders it. An action runs on a practice by being passed the practice (`generate` with `guidance: stories`), never by living on it.
+- **The model wraps the knowledge graph.** A practice's model stands on the graph's own nodes; every change is a node edit, the shared edits on the base `ModelNode` and the practice's type-safe ones on its node classes; and a node writes only its own lines, rendered through its format's adapter (`PersistentNode.rendered`). Never parse a practice's file a second time outside its reading, and never write a model file's text directly, or the graph and the other formats fall out of step.
+- **Views read the session's graph,** through the practices' readings; a view that opens files itself shows an old copy after an edit.
+- **The domain lives in Python.** Every rule and decision is on a Python domain class and published as a tool: `@agent_tool` and `@mcp` on an `@agent_toolset` class. A mod, client or page only draws what the tool answers and calls the operation; it keeps no copy of the state and decides nothing, because a rule written there cannot be tested by the Python specs or reached by another chat.
+- **Generated code is never written by hand.** The installer writes the IDE installs, each object's adapter and generated client, and the base views; change the Python and reinstall.
+- **Each format is a separate editable source** (markdown, drawio, whiteboard, code) sharing each node's path identity. Render one onto another by that identity; a render onto an existing file keeps every line it does not own.
+
+## Constraints that are checked
+
+- **No legacy after a refactor, and no fallback.** A rename or reshape deletes the old name and changes every caller in one commit, specs and generated files included; never "the new way, else the old one while it exists".
+- **Unused code is deleted,** once every way it can be reached is checked: imports, MCP tool names, strings, the installer and the mods.
+- **One node edit shows and writes every format within one second,** and a graph refresh reads only the files whose modification time changed. Work on node edits carries a performance spec, because a whole-file read or render for one node has cost a hundred seconds.
+- **Test speed budgets are never raised:** a unit example under 100 ms, a unit file under 2 s; a heavy file under 30 s; an e2e file under 60 s. A slow example is split: the real crossing moves to a heavy spec, and the unit example fakes that boundary.
+- **Errors are never swallowed:** a domain exception carries what failed and on what, and unreadable input is refused by name.
+- **The clean engineering code limits** (small operations, few parameters, classes that share their data, intention-revealing names) are checked by `validate` on code; read their names in the code rules file above before writing a class.
+- **Write in plain English, naming the real thing,** in code, guidance, docstrings, commit messages and reports; the banned words in `.claude/rules/writing-guidelines.md` stay out, and every metric is spelled out in full.
 
 ## How the tests run
 
-- Specs are Mamba: `describe` a domain subject, nest `with` states, one outcome per `it`.
-- Run a spec with a throwaway CDD home and UTF-8: `PYTHONUTF8=1 CDD_HOME=$(mktemp -d) .venv/Scripts/python.exe -m mamba.cli <spec>`. Without UTF-8 the spec's own text reads wrongly on Windows.
+- Specs are Mamba: `describe` a domain subject, nest `with` states (never `when`), one outcome per `it`, ordered as a usage story.
+- Run a spec with a throwaway CDD home and UTF-8: `PYTHONUTF8=1 CDD_HOME=$(mktemp -d) .venv/Scripts/python.exe -m mamba.cli <spec>`. Without UTF-8 the spec's own text reads wrongly on Windows; without its own CDD home it reads the running server's.
 - Run a story test through `story_test` (`PYTHONPATH=cdd_guidance/practices/stories/templates/py ... -m story_test <file>`), never plain Mamba, which stops on its `from __future__` import.
-- A unit example runs under 100 ms: fake the boundary it crosses (git, a socket, a process) and move the real crossing to a `*_heavy_spec.py`, or a unit tier that slow stops being run.
-- Test a Claude Code mod with `claude.exe plugin test <folder>` and `plugin validate`; claude.exe is not on PATH, find it under the Claude app's claude-code folder.
+- Test a Claude Code mod with `claude.exe plugin test <folder>` and `plugin validate`; claude.exe is not on PATH, find it under the Claude app's `claude-code` folder.
+- `scripts/test.ps1 -Suite unit | heavy | e2e` runs a whole tier; that is the lead's to run, once every robot is done.
 
-## Hands off
+## Serving and hands off
 
-- Leave `C:\dev\paradise-mobile\pml-web` alone.
+- The cdd server serves this checkout from disk: a Python change goes live with `cdd.restart`, a mod change with a plugin reload, both the lead's. Never repin a lane.
+- Leave `C:\dev\paradise-mobile\pml-web` alone, and leave the MERN and oss_portal patterns out of your work.
