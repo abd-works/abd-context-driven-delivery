@@ -5,7 +5,7 @@ than its parts under each other, such as the Stories practice's steps and exampl
 from __future__ import annotations
 
 from pathlib import Path
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any, Protocol
 
 from harness.graph.file_lines import long_path
 from harness.graph.node_names import NodeNames
@@ -20,6 +20,19 @@ _FILE_HOLDS = "holds"
 # The fact a markdown file's File node keeps the lines of each of its headings in.
 _SECTIONS_FACT = "sections"
 _CHILD_COUNT_FACT = "child_count"
+
+
+class PartsAsRead(Protocol):
+    """*PartsAsRead* is one file of a practice as it reads now, by itself, once an edit put a new node's lines in it:
+    the part its read writes at a path on the knowledge graph, and that part recorded under a node of the graph as a
+    read of the file records it. A practice's reading makes it (``PracticeReading.parts_as_read``), so *MovedInGraph*
+    takes an addition without reading every file linked with the file again."""
+
+    def part_at(self, path: str) -> Any | None:
+        """The part the file writes at path on the knowledge graph; none when it writes none there."""
+
+    def recorded(self, part: Any, parent: Node) -> None:
+        """Record part, a part of the file as it now reads, under parent, a node of the graph, as a read records it."""
 
 
 class MovedInGraph:
@@ -76,6 +89,34 @@ class MovedInGraph:
             self._count_children_of(parent)
         self._tree_placed_again()
         return True
+
+    def added(self, path: str, parent: str | None) -> bool:
+        """Make the addition of the node at path under the node at path parent (``_parent_node``), the practice's root
+        when none, as its lines were put in (*NodeLines*), which moved every line the graph names in the file after them
+        down: the part the file as it now reads writes at path, recorded under its parent as a read records it
+        (*PartsAsRead*, from the practice's reading), put among the nodes the file holds where its heading is, its
+        parent's count of children counted again and the file's heading sections read again. Whether the practice reads
+        additions, the graph held the parent, held no node at path read from this file, and the file writes the node,
+        and so took the addition."""
+        parts = self._nodes.root.practice.reading.parts_as_read(self._file)
+        if parts is None or self._read_here(path) is not None:
+            return False
+        made = parts.part_at(path)
+        parent_node = self._parent_node(parts, made, parent) if made is not None else None
+        if parent_node is None:
+            return False
+        parts.recorded(made, parent_node)
+        node = self._read_here(path)
+        if node is None:
+            return False
+        self._place_among_held(node)
+        self._count_children_of(parent_node)
+        self._tree_placed_again()
+        return True
+
+    def _parent_node(self, parts: PartsAsRead, made: Any, parent: str | None) -> Node | None:
+        """The node made goes under: the node at path parent read from this file, the practice's root when none."""
+        return self._nodes.root if parent is None else self._read_here(parent)
 
     def _drop(self, dropped: set[int]) -> None:
         """Drop the nodes whose ids are in dropped from the graph, with every edge of any practice to or from one."""

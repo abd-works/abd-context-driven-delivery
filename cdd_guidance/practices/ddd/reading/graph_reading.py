@@ -265,6 +265,11 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         """The folder the practice reads its bounded contexts and aggregates from."""
         return Path(self.in_graph.source_root)
 
+    def parts_as_read(self, file: str) -> "DomainModelAsRead":
+        """file, a domain model document, as it reads now, once an edit put a new aggregate's lines in it
+        (*DomainModelAsRead*)."""
+        return DomainModelAsRead(self, file)
+
     @cached_property
     def domain_documents(self) -> "DomainDocuments":
         """The documents that describe the domain, as the last read read them, by path from the root."""
@@ -1019,6 +1024,13 @@ class _DescribedDomain:
             self._read_integrations(document)
             self._read_events(document)
 
+    def aggregate_added(self, document: _DomainDocument, described: Aggregate, context: Node) -> Node:
+        """The aggregate described, just put in document under context's heading, read under context as a read of the
+        whole document reads it (``_read_aggregate``)."""
+        self._context_nodes[id(described.parent)] = context
+        self._keys.hold(document, described, heading_path(described))
+        return self._read_aggregate(document, described)
+
     def _context_of(self, document: _DomainDocument, described: Aggregate) -> Node:
         """The bounded context an aggregate no context's file links sits under: the one whose heading the aggregate's
         section sits under in its document, unless that context's file links its aggregates, which then leaves this one
@@ -1223,6 +1235,24 @@ class _DescribedDomain:
             aggregate = self._aggregates.get(self._keys.of(consumer))
             if aggregate is not None:
                 self._edges.relate("consumers", node, aggregate)
+
+
+class DomainModelAsRead:
+    """*DomainModelAsRead* are the *PartsAsRead* of a domain model document: the aggregate it now heads at a path, read
+    from the document as it is on disk now, and that aggregate recorded under its bounded context as a read of the
+    document records it (*_DescribedDomain* ``aggregate_added``)."""
+
+    def __init__(self, reading: DddReading, relative: str) -> None:
+        # The document is read from disk, so a batch of edits holding its writes writes them first.
+        reading.graph.file_texts.write_held()
+        self._document = _DomainDocument(relative, (reading.root / relative).read_text(encoding="utf-8"))
+        self._domain = _DescribedDomain(reading, _ContextFolders(), _LinkedAggregates())
+
+    def part_at(self, path: str) -> Aggregate | None:
+        return next((each for each in self._document.map.every_aggregate if "/".join(heading_path(each)) == path), None)
+
+    def recorded(self, part: Aggregate, parent: Node) -> None:
+        self._domain.aggregate_added(self._document, part, parent)
 
 
 class _HeadingKeys:

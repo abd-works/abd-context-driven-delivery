@@ -324,6 +324,40 @@ class PersistentNode(ModelNode):
             MovedInGraph(node.practice.reading.in_graph, node.source.file).fact_given(node, self.description_fact, " ".join(description.split()))
         return self
 
+    def put_under(self, lines: list[str], path: str) -> Node:
+        """Put lines, the own lines of a new node as its format renders them, after this node's heading, the lines under
+        it and every node headed under it (*HeadingNodeLines* ``put_after_with_under``), and have the knowledge graph
+        take the node at path under this one as the file now reads (``_taken_in``); answer the graph's new node. A
+        practice's node class declares the tool, such as a bounded context's new aggregate, and renders its lines."""
+        node = self._graph_node
+        heading = self._own_heading_lines("add")
+        return self._taken_in(lambda: heading.put_after_with_under(lines), path, node.path)
+
+    def put_after(self, lines: list[str], path: str) -> Node:
+        """Put lines, the own lines of a new node as its format renders them, after this node's lines and every node
+        headed under it, beside it (*HeadingNodeLines* ``put_after``), and have the knowledge graph take the node at
+        path under this node's parent as the file now reads (``_taken_in``); answer the graph's new node. A parent that
+        is the practice's root is the root; a parent read from another file, such as a folder, is refused
+        (*OwnLinesNotWritten*), before any line is written."""
+        node = self._graph_node
+        heading = self._own_heading_lines("add")
+        in_graph = node.practice.reading.in_graph
+        parent = in_graph.edge_index.direct_parent(node)
+        if parent is not in_graph.root and (parent is None or parent.source is None or parent.source.file != node.source.file):
+            raise OwnLinesNotWritten(self, "add")
+        return self._taken_in(lambda: heading.put_after(lines), path, None if parent is in_graph.root else parent.path)
+
+    def _taken_in(self, put: Callable[[], None], path: str, parent: str | None) -> Node:
+        """Put the new node's lines in (put), and have the knowledge graph take the node at path under the node at path
+        parent, the root when none (*MovedInGraph* ``added``); the graph's new node. A file whose read gives no node at
+        path refuses it (*OwnLinesNotWritten*)."""
+        node = self._graph_node
+        in_graph = node.practice.reading.in_graph
+        put()
+        if not MovedInGraph(in_graph, node.source.file).added(path, parent):
+            raise OwnLinesNotWritten(self, "add")
+        return next(each for each in in_graph.nodes_at_path(path) if each.source is not None and each.source.file == node.source.file)
+
     # The fact a read of its file keeps the paragraphs under its heading in; none when the read keeps none.
     description_fact = ""
 
@@ -351,9 +385,9 @@ class PersistentNode(ModelNode):
         """Write change in this node's own lines in format, a format other than its own file's; whether it could. A
         drawing draws the node as a cell, which a rename renames (*DrawnCells*); a code file writes its name in the
         shapes its kind declares (*NamedLines*). Code keeps no order of a model's headings, so a move has nothing to
-        write there, nor does a description, which no code writes, nor a removal of a node no code writes. Every other
-        edit is written only once a format's node class says how."""
-        if Format(format).is_code and change.operation in ("move_before", "edit_description", "remove"):
+        write there, nor does a description, which no code writes, nor a removal of a node no code writes, nor an addition, a
+        node no code declares yet. Every other edit is written only once a format's node class says how."""
+        if Format(format).is_code and (change.operation in ("move_before", "edit_description", "remove") or change.operation.startswith("new_")):
             return change.operation != "remove" or not self.code_files_in(format)
         if change.operation != "rename":
             return False
@@ -660,7 +694,10 @@ class PersistentNode(ModelNode):
         log, format = self.persisted_on.changes, self.lines_format
         # Its own file holds every change made, so each fidelity of the node passes it, whether format is on for it.
         own = self.fidelity_formats_of(format)
-        if self._behind_in(own, logged):
+        # Only a format chosen for a fidelity keeps its place in the log; one chosen for none passes nothing it is not
+        # written, so it holds no edit back.
+        chosen = self.fidelity_formats_on(format)
+        if self._behind_in(chosen, logged):
             return self._waiting(logged, f"{format} has not written an earlier change of {self.change_file}, which waits in the change log, so change {logged.position} ({logged.operation} on {logged.node_path}) waits behind it", replaying)
         try:
             answer = made()

@@ -13,6 +13,7 @@ import os
 from pathlib import Path
 
 from harness.agent_tools.progress import report_progress
+from harness.annotations.name import Name
 from harness.graph.documents_read import DocumentsRead
 from harness.graph.graph import Node
 from harness.guidance.guidance import PracticeGuidance
@@ -35,7 +36,7 @@ from cdd_guidance.practices.clean_engineering.reading.relinked_files import Reli
 from cdd_guidance.practices.clean_engineering.reading.statement_links import StatementLinks
 from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES
 from cdd_guidance.practices.clean_engineering.reading.code_file import CREATED_IN_THE_CONSTRUCTOR, CREATED_ON_EACH_CALL, CodeFile, CodeSpan, MemberAnswers
-from cdd_guidance.practices.clean_engineering.reading.code_read import CARD_FACT, PRODUCTION_FACT, CodeRead
+from cdd_guidance.practices.clean_engineering.reading.code_read import CARD_FACT, PRODUCTION_FACT, ClassNodes, CodeRead, DescribedClasses
 from cdd_guidance.practices.clean_engineering.model.module_context_files import CARD_NAME
 from cdd_guidance.practices.clean_engineering.measures.read_facts import DESCRIBED_FACT
 from cdd_guidance.practices.clean_engineering.reading.compared_facts import ComparedFacts
@@ -93,6 +94,11 @@ class GraphReading(HoldsProjectTestCode, PracticeReading):
         self._drawn: DrawnDocuments | None = None
         # The class model each drawing beside a model document holds, made for the folder the graph reads from.
         self._drawings: DrawingsRead | None = None
+
+    def parts_as_read(self, file: str) -> "ClassModelAsRead":
+        """file, a class model document, as it reads now, once an edit put a new class's card in it
+        (*ClassModelAsRead*)."""
+        return ClassModelAsRead(self, file)
 
     @property
     def chosen_tools(self) -> ChosenTools:
@@ -425,6 +431,27 @@ class CodeIndex:
         return found
 
 
+class ClassModelAsRead:
+    """*ClassModelAsRead* are the *PartsAsRead* of a class model document: the class whose card it now writes at a path,
+    read from the document as it is on disk now, and that class recorded under its folder, or the practice's root, as
+    a read of the document records a class no code declares yet (*DescribedClasses* ``add_described``)."""
+
+    def __init__(self, reading: GraphReading, relative: str) -> None:
+        # The document is read from disk, so a batch of edits holding its writes writes them first.
+        reading.graph.file_texts.write_held()
+        self._relative = relative
+        model = reading.model_documents.model_described_by((Path(reading.in_graph.source_root) / relative).read_text(encoding="utf-8"))
+        self._classes = [oclass for module in model.modules for oclass in module.classes]
+        self._described = DescribedClasses(reading, ClassNodes(reading))
+
+    def part_at(self, path: str) -> OoadClass | None:
+        """The class whose card the document writes at path: its name's kebab case ends the path, as a read places it."""
+        return next((oclass for oclass in self._classes if Name(oclass.name).kebab == path.rsplit("/", 1)[-1]), None)
+
+    def recorded(self, part: OoadClass, parent: Node) -> None:
+        self._described.add_described(self._relative, parent, part)
+
+
 class ModelDocuments:
     """The class models the practice's model documents describe, ``{folder}/.context/*-model.md``, by each document's
     path from the source root; a document another practice reads in a format of its own, such as DDD's domain model,
@@ -461,7 +488,7 @@ class ModelDocuments:
         """Read the model document at file, relative from the source root, each class at its card's lines."""
         self._documents_read.read(relative, file)
         text = self._text_of(file)
-        self._models[relative] = CardLines(text).place_every_class(self._model_described_by(text))
+        self._models[relative] = self.model_described_by(text)
 
     def described_now(self) -> list[tuple[str, OoadClass]]:
         """Each class the documents the last read read describe, with its document's path from the source root, in the
@@ -475,9 +502,10 @@ class ModelDocuments:
         """The text of one model document, as it is on disk now."""
         return file.read_text(encoding="utf-8")
 
-    def _model_described_by(self, text: str) -> CleanEngineeringModel:
-        """The class model a document's text describes, read in the practice's model document format."""
-        return self._format().parse(text)
+    def model_described_by(self, text: str) -> CleanEngineeringModel:
+        """The class model a document's text describes, read in the practice's model document format, each class at its
+        card's lines."""
+        return CardLines(text).place_every_class(self._format().parse(text))
 
     def model_of(self, relative: str) -> CleanEngineeringModel | None:
         """The class model the document at relative, its path from the source root, describes, as the graph's read

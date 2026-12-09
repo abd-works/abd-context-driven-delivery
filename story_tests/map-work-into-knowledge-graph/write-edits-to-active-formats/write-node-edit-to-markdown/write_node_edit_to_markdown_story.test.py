@@ -39,6 +39,7 @@ TOOLSETS = (
     "cdd_guidance.practices.stories.model.story_map:Story",
     "cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass",
     "cdd_guidance.practices.ddd.model.nodes:Aggregate",
+    "cdd_guidance.practices.ddd.model.nodes:BoundedContext",
     "cdd_guidance.practices.bdd.model.bdd_model:BddModel",
     "cdd_guidance.practices.bdd.model.nodes:Context",
     "cdd_guidance.practices.ux.model.nodes:Screen",
@@ -316,6 +317,74 @@ with story("Write Node Edit To Markdown"):
             held = self.project.nodes_held()
             expect(held).to(equal(self.project.nodes_read_again()))
         with and_("the markdown format has passed the description edit in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("Each practice adds a node with its own lines in its markdown file | Clean Engineering | class ChangeLog | class ChangeJournal | just after it | harness/graph/.context/change-log-persistence-model.md | the card of ChangeJournal, its description under it, between the cards of ChangeLog and NodeChange"):
+        with given("the markdown format is active for the Clean Engineering practice"):
+            self.project = MarkdownProject(CLASS_MODEL, CLASS_MODEL_TEXT, "clean_engineering", "model")
+        with and_("harness/graph/.context/change-log-persistence-model.md holds the class ChangeLog"):
+            pass
+        with when("the Agent adds the class ChangeJournal just after it through the class ChangeLog's node tool"):
+            # Agent -> ooad-class.new_class_after -> PersistentNode.persist(change) -> PersistentNode.put_after -> HeadingNodeLines.put_after
+            #   -> MovedInGraph.added -> PracticeReading.parts_as_read -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("ooad-class.new_class_after", file=CLASS_MODEL, read_path="change-log", name="ChangeJournal", description="Where each change waits.")
+        with then("harness/graph/.context/change-log-persistence-model.md holds the card of ChangeJournal, its description under it, between the cards of ChangeLog and NodeChange, every other line as it was"):
+            expect(self.project.written).to(equal(CLASS_MODEL_TEXT.replace("## NodeChange", "## ChangeJournal\n\nWhere each change waits.\n\n## NodeChange")))
+        with and_("the knowledge graph holds the nodes of harness/graph/.context/change-log-persistence-model.md as a read of the file does now"):
+            held = self.project.nodes_held()
+            expect(held).to(equal(self.project.nodes_read_again()))
+        with and_("the markdown format has passed the addition in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("Each practice adds a node with its own lines in its markdown file | Clean Engineering | class NodeChange | class FailedWrite | just after it, the last card of the file | harness/graph/.context/change-log-persistence-model.md | the card of FailedWrite at the end of the file"):
+        with given("the markdown format is active for the Clean Engineering practice"):
+            self.project = MarkdownProject(CLASS_MODEL, CLASS_MODEL_TEXT, "clean_engineering", "model")
+        with and_("harness/graph/.context/change-log-persistence-model.md holds the class NodeChange"):
+            pass
+        with when("the Agent adds the class FailedWrite just after it, the last card of the file through the class NodeChange's node tool"):
+            # Agent -> ooad-class.new_class_after -> PersistentNode.persist(change) -> PersistentNode.put_after -> HeadingNodeLines.put_after
+            #   -> MovedInGraph.added -> PracticeReading.parts_as_read -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("ooad-class.new_class_after", file=CLASS_MODEL, read_path="node-change", name="FailedWrite")
+        with then("harness/graph/.context/change-log-persistence-model.md holds the card of FailedWrite at the end of the file, every other line as it was"):
+            expect(self.project.written).to(equal(CLASS_MODEL_TEXT + "\n## FailedWrite\n"))
+        with and_("the knowledge graph holds the nodes of harness/graph/.context/change-log-persistence-model.md as a read of the file does now"):
+            held = self.project.nodes_held()
+            expect(held).to(equal(self.project.nodes_read_again()))
+        with and_("the markdown format has passed the addition in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("Each practice adds a node with its own lines in its markdown file | DDD | bounded context Ordering | aggregate Payment | after its aggregates | .context/domain-model.md | the heading of Payment, its description under it, after Order and before Catalog"):
+        with given("the markdown format is active for the DDD practice"):
+            self.project = MarkdownProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, "ddd", "model")
+        with and_(".context/domain-model.md holds the bounded context Ordering"):
+            pass
+        with when("the Agent adds the aggregate Payment after its aggregates through the bounded context Ordering's node tool"):
+            # Agent -> bounded-context.new_aggregate -> PersistentNode.persist(change) -> PersistentNode.put_under -> HeadingNodeLines.put_after_with_under
+            #   -> MovedInGraph.added -> PracticeReading.parts_as_read -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("bounded-context.new_aggregate", file=DOMAIN_MODEL, read_path="ordering", name="Payment", description="Taking the money for an order.")
+        with then(".context/domain-model.md holds the heading of Payment, its description under it, after Order and before Catalog, every other line as it was"):
+            expect(self.project.written).to(equal(DOMAIN_MODEL_TEXT.replace("## Catalog | custom", "### Payment\n\nTaking the money for an order.\n\n## Catalog | custom")))
+        with and_("the knowledge graph holds the nodes of .context/domain-model.md as a read of the file does now"):
+            held = self.project.nodes_held()
+            expect(held).to(equal(self.project.nodes_read_again()))
+        with and_("the markdown format has passed the addition in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("Each practice adds a node with its own lines in its markdown file | DDD | bounded context Catalog | aggregate Shelf | after its aggregates, at the end of the file | .context/domain-model.md | the heading of Shelf at the end of the file, Catalog holding it"):
+        with given("the markdown format is active for the DDD practice"):
+            self.project = MarkdownProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, "ddd", "model")
+        with and_(".context/domain-model.md holds the bounded context Catalog"):
+            pass
+        with when("the Agent adds the aggregate Shelf after its aggregates, at the end of the file through the bounded context Catalog's node tool"):
+            # Agent -> bounded-context.new_aggregate -> PersistentNode.persist(change) -> PersistentNode.put_under -> HeadingNodeLines.put_after_with_under
+            #   -> MovedInGraph.added -> PracticeReading.parts_as_read -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("bounded-context.new_aggregate", file=DOMAIN_MODEL, read_path="catalog", name="Shelf")
+        with then(".context/domain-model.md holds the heading of Shelf at the end of the file, Catalog holding it, every other line as it was"):
+            expect(self.project.written).to(equal(DOMAIN_MODEL_TEXT + "\n### Shelf\n"))
+        with and_("the knowledge graph holds the nodes of .context/domain-model.md as a read of the file does now"):
+            held = self.project.nodes_held()
+            expect(held).to(equal(self.project.nodes_read_again()))
+        with and_("the markdown format has passed the addition in the Change Log"):
             expect(self.project.markdown_passed).to(equal(self.project.last_change))
 
     with scenario("A practice that cannot write markdown yet fails loudly and keeps the change"):

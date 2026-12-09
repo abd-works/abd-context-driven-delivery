@@ -1,5 +1,5 @@
 """A single node edit answers the person within a second: one rename of a class, an aggregate, a spec and a screen, an
-aggregate's description edited, an aggregate moved and removed,
+aggregate's description edited, an aggregate moved and removed, a class added after another,
 made through the cdd server's own node tools as a chat calls them, and one story rename and one step edit made as the
 Story editor calls them, on a throwaway project holding this repository's story map and its scenarios, with markdown,
 drawio, whiteboard and code active. The session's graph is current before the edit, as it is once the session is open
@@ -63,6 +63,9 @@ _SESSION_FILE = f".sessions/{_SESSION}/session.json"
 # alone, so a move puts Payment before Book and a removal takes it out.
 _DOMAIN_MODEL_TEXT = DOMAIN_MODEL_TEXT + "\n### Payment\n\nTaking the money for a book.\n\n#### Payment <<Aggregate Root>> <<Entity>>\n\n+ amount: int\n"
 _CHANGE_LOG = f".sessions/{_SESSION}/change-log.jsonl"
+# A class model of classes no code declares yet, each read from its card alone, after one of which a class is added.
+_LEDGER_MODEL = "ledger/.context/ledger-model.md"
+_LEDGER_MODEL_TEXT = "# Ledger Model\n\n## Ledger\n\nEvery entry, in order.\n\n## Entry\n\nOne amount moved.\n"
 # The longest a restarted server's start may take to warm the session's graph before the spec gives up on it.
 _WARM_SECONDS = 120
 _TOOLSETS = (
@@ -106,7 +109,7 @@ class _SizedProject:
             shutil.copyfile(long_path(source), target)
         files = {
             CLASS_MODEL: CLASS_MODEL_TEXT, CLASS_CODE: CLASS_CODE_TEXT, CLASS_USER: CLASS_USER_TEXT, DOMAIN_MODEL: _DOMAIN_MODEL_TEXT,
-            AGGREGATE_CODE: AGGREGATE_CODE_TEXT, BOUNDED_CONTEXT: "# Ordering\n", BDD_REALIZATION: BDD_REALIZATION_TEXT,
+            AGGREGATE_CODE: AGGREGATE_CODE_TEXT, BOUNDED_CONTEXT: "# Ordering\n", _LEDGER_MODEL: _LEDGER_MODEL_TEXT, BDD_REALIZATION: BDD_REALIZATION_TEXT,
             BDD_SPEC_CODE: BDD_SPEC_CODE_TEXT, UX_MAP: UX_MAP_TEXT, SCREEN_AGGREGATE: SCREEN_AGGREGATE_TEXT, SCREEN_VIEW: SCREEN_VIEW_TEXT,
             CLASS_MODEL.replace(".md", ".drawio"): _drawn(CleanEngineering, CLASS_MODEL_TEXT, "drawio"),
             CLASS_MODEL.replace(".md", ".whiteboard"): _drawn(CleanEngineering, CLASS_MODEL_TEXT, "whiteboard"),
@@ -311,6 +314,11 @@ def _aggregate_described() -> _Renamed:
 
 
 @functools.cache
+def _class_added() -> _Renamed:
+    return _project().renamed("ooad-class.new_class_after", file=_LEDGER_MODEL, read_path="ledger", name="Account", description="Where entries are kept.")
+
+
+@functools.cache
 def _screen_renamed() -> _Renamed:
     return _project().renamed("screen.rename", file=UX_MAP, read_path="ordering/catalog", name="Story Map")
 
@@ -385,6 +393,16 @@ with description("a single node edit, made from a chat's node tool on a project 
 
         with it("writes the removal in the change log"):
             expect(_aggregate_removed().logged).to(equal(["remove"]))
+
+    with context("a class added after another"):
+        with it("answers within a second"):
+            expect(_class_added().seconds).to(be_below(_ANSWER_BUDGET_SECONDS))
+
+        with it("answers with the added class"):
+            expect(_class_added().answer).to(contain("Account"))
+
+        with it("writes the addition in the change log"):
+            expect(_class_added().logged).to(equal(["new_class_after"]))
 
 with description("a single node edit, made from the Story editor on a project the size of this repository's story map with markdown, drawio, whiteboard and code active") as self:
     with context("a story renamed"):

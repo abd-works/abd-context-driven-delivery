@@ -8,6 +8,7 @@ from typing import Any, Iterable, List, Optional
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.graph.persistent_node import persisted
 from harness.mcp.mcp_annotations import mcp
+from harness.annotations.name import Name
 from harness.graph.model_node import ModelChildren
 from harness.graph.same_places import SamePlaces, tree_places
 from harness.graph.graph import Graph
@@ -130,6 +131,20 @@ class OoadClass(OoadNode):
         """Write description as the paragraphs under this class's heading in its markdown file, every other line as it
         was, and answer it (``PersistentNode.described``)."""
         return self.described(description)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def new_class_after(self, name: str, description: str = "") -> OoadClass:
+        """Add a class called name, with description as its intent, just after this class's card in its markdown file,
+        under the same parent, its card at the level of this one's as the markdown format writes a card
+        (``MarkdownOoadClass.card_beside``), and answer it (``PersistentNode.put_after``)."""
+        node = self._graph_node
+        markdown = type(self).kind_written_by(node.practice.formats.adapter_class("markdown"))
+        card = markdown(name, 1, intent=description.strip()).card_beside(self._own_heading_lines("add").text[0])
+        parent = node.practice.reading.in_graph.edge_index.direct_parent(node)
+        return self.put_after(card, "/".join(each for each in (parent.path if parent is not None else "", Name(name).kebab) if each))
+
     # The kinds of member this class holds; a format's class names its own, which spell their lines in that format.
     property_type: type = Property
     operation_type: type = Operation

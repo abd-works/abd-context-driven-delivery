@@ -736,7 +736,7 @@ class OpenedStoryMap:
             lines.heading_put_after(added, lines.level + (0 if is_sibling else 1), is_sibling or is_epic)
             return True
 
-        return self._save_on_own_lines(LinesEdit(added, nodes, put, lambda in_graph: in_graph.added(added.read_path, under, self._stories)))
+        return self._save_on_own_lines(LinesEdit(added, nodes, put, lambda in_graph: in_graph.added(added.read_path, under)))
 
     def _path_under(self, parent: str, added: StoryNode) -> str:
         """The path the knowledge graph will hold added at once its lines are put in under the node at path parent: the

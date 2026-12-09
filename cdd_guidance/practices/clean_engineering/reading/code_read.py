@@ -237,9 +237,14 @@ class DescribedClasses:
             if code is not None:
                 self._joins.join(relative, code, oclass)
                 continue
-            self._classes.add(relative, folders.get(folder, self._in_graph.root), oclass)
-            oclass.set_fact(DESCRIBED_FACT, True)
-            oclass.set_fact(PRODUCTION_FACT, True)
+            self.add_described(relative, folders.get(folder, self._in_graph.root), oclass)
+
+    def add_described(self, relative: str, folder: "Node", oclass: OoadClass) -> None:
+        """Add oclass, a class the document at relative describes and no code declares yet, under folder, the folder its
+        document describes or the practice's root, at its card, keeping that only a document declares it."""
+        self._classes.add(relative, folder, oclass)
+        oclass.set_fact(DESCRIBED_FACT, True)
+        oclass.set_fact(PRODUCTION_FACT, True)
 
     def _code_of(self, folder: str, card: OoadClass) -> "Node | None":
         """The class of the code at card's path, folder and the kebab case of its name; none when no class of the code is

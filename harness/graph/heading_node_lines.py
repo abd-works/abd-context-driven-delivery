@@ -63,6 +63,28 @@ class HeadingNodeLines(NodeLines):
         ending = [""] * (len(under) - len(without_blank_end(under)))
         self.write_over([heading, *paragraph, *(["", *rest] if rest else ending)])
 
+    def put_after_with_under(self, lines: list[str]) -> None:
+        """Put in lines, the own lines of a node just added under this one, after its heading, the lines under it and
+        every node headed under it, parted from them by a blank line; the blank lines that ended them stay after the new
+        lines, so this node and each node holding it ends on the new lines and the file ends as it did."""
+        start, end = self._span_with_under
+        own_end = start + len(without_blank_end(self._stripped[start:end]))
+        put = ["", *without_blank_end(lines)]
+        # With no blank line after its lines, the nodes ending with them, it and each node holding it, end on the new
+        # lines only once told, since a line put in after a node's last moves no end.
+        holders = [] if own_end < end else [each for each in self._in_graph.nodes() if each.source is not None and each.source.file == self._file and each.source.start_line <= start and each.source.end_line == own_end]
+        self._replace(own_end + 1, own_end, put)
+        for each in holders:
+            each.source.end_line = own_end + len(put)
+
+    def put_after(self, lines: list[str]) -> None:
+        """Put in lines, the own lines of a node just added beside this one, after its heading, the lines under it, every
+        node headed under it and the blank lines that end them, then a blank line before the next heading; after a
+        blank line when they end the file."""
+        end = self._span_with_under[1]
+        own = without_blank_end(lines)
+        self._replace(end + 1, end, ["", *own] if self._stripped[end - 1].strip() else [*own, ""])
+
     def taken_out_with_under(self) -> None:
         """Take out its heading, the lines under it and every epic or story under it (``_span_with_under``); the last
         node of the file takes the blank lines above it with it, so the file ends as it did."""

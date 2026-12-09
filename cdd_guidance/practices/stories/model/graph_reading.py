@@ -23,6 +23,7 @@ from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
 from cdd_guidance.practices.clean_engineering.model import CONSTRUCTOR_NAMES
 from cdd_guidance.practices.clean_engineering.reading.code_file import CodeSpan, SpanReach
 from cdd_guidance.practices.stories.model.maps_as_read import MapsAsRead
+from cdd_guidance.practices.stories.model.moved_in_graph import FileAsItReads, StoryPartsAsRead
 from cdd_guidance.practices.stories.model.markdown.thin_slice import ThinSlice
 from cdd_guidance.practices.stories.model.example_links import ExampleReferences
 from cdd_guidance.practices.stories.model.modelled_areas import ExampleObservations, ModelledAreas
@@ -88,6 +89,11 @@ class StoriesReading(PracticeReading):
     types = StoryNodeTypes()
     # The scenario realizations beside the files one read read, looked for once for each read.
     _realizations: RealizationDocuments | None = None
+
+    def parts_as_read(self, file: str) -> StoryPartsAsRead:
+        """file, a Stories file, as it reads now, once an edit put a new epic or story's lines in it
+        (*StoryPartsAsRead*)."""
+        return StoryPartsAsRead(FileAsItReads(self.in_graph, file), self.practice)
     # The model's headings the realizations link, by the file each node was read from, built once for each read: each
     # build resolves every node's file on disk, so building it for each scenario held the server for seconds.
     _realization_headings: ModelHeadings | None = None

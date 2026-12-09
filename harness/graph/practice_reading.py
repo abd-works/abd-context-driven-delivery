@@ -17,6 +17,7 @@ from harness.guidance.practice_catalogue import PRACTICE_CATALOGUE, PracticeCata
 if TYPE_CHECKING:
     from harness.graph.graph import Graph, Node, PracticeNodes
     from harness.graph.location import Location
+    from harness.graph.moved_in_graph import PartsAsRead
     from harness.graph.node_metric import NodeMetric
     from harness.graph.practice_rule import PracticeGraphRule
 
@@ -91,6 +92,13 @@ class PracticeReading:
         """Be read in graph, where nodes, the practice's part of it, holds the practice's nodes and edges."""
         self.graph = graph
         self.in_graph = nodes
+
+    def parts_as_read(self, file: str) -> PartsAsRead | None:
+        """file, a file of the practice's from its root, as it reads now, once an edit put a new node's lines in it: the
+        part it writes at a path, and that part recorded under a node of the graph as a read of the file records it
+        (*PartsAsRead*), so the graph takes the addition without reading the file again (*MovedInGraph* ``added``);
+        none for a practice whose nodes no edit adds yet."""
+        return None
 
     @property
     def files(self) -> PracticeFiles:

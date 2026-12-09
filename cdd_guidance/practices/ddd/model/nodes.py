@@ -634,6 +634,7 @@ class ContextFile:
         return next((index for index, line in enumerate(self._lines) if _CONTEXT_ARROW.match(line.strip())), len(self._lines))
 
 
+@agent_toolset
 class BoundedContext(DomainNode, Module):
     """A module of aggregates. A nested context is a context whose parent is a context."""
 
@@ -666,6 +667,20 @@ class BoundedContext(DomainNode, Module):
         self.module_notes: list[str] = []
         # The notes under each heading that groups aggregates, by that heading.
         self.group_notes: dict[str, list[str]] = {}
+
+    @mcp
+    @agent_tool
+    @persisted
+    def new_aggregate(self, name: str, description: str = "") -> Aggregate:
+        """Add an aggregate called name, keeping description true, after this context's aggregates and every context
+        under it in its markdown domain model, its `###` heading and description as the markdown format writes an
+        aggregate (*AggregateSection*), and answer it (``PersistentNode.put_under``)."""
+        # The markdown format's module imports this one.
+        from cdd_guidance.practices.ddd.model.markdown.nodes import AggregateSection
+
+        added = Aggregate(name, 1)
+        added.description = description.strip()
+        return self.put_under(AggregateSection(added).lines(), f"{self.graph_path}/{Name(name).kebab}")
 
     @property
     def label(self) -> str:

@@ -197,6 +197,13 @@ class MarkdownOoadClass(OoadClass):
             return f"**{self.name}** «Repository»\n{body}\n"
         return f"{'#' * level} {self.heading([]).card_text()}\n{body}\n"
 
+    def card_beside(self, sibling_heading: str) -> List[str]:
+        """Its card's lines as a new card just after the card headed sibling_heading writes it: at that heading's level,
+        naming the class in bold only when that heading does, so the cards of one document read alike."""
+        heading = sibling_heading.strip()
+        self._card_heading = ClassHeading(self.name, bold="**" in heading)
+        return self.render_card(len(heading) - len(heading.lstrip("#"))).splitlines()
+
     @classmethod
     def read_card(cls, heading: ClassHeading, body: str, sequential_order: int) -> "MarkdownOoadClass":
         """The class a card shows: named and marked by its heading, filled from its body."""

@@ -125,6 +125,27 @@ class FileAsItReads:
         return rows[place] if place < len(rows) else None
 
 
+class StoryPartsAsRead:
+    """*StoryPartsAsRead* are the *PartsAsRead* of a Stories file: the story map the file as it now reads makes
+    (*FileAsItReads*), its part at a path, and that part recorded under a node as a read records it (*StoryRecording*)."""
+
+    def __init__(self, as_read: FileAsItReads, practice: PracticeGuidance) -> None:
+        self._as_read = as_read
+        self._practice = practice
+
+    @cached_property
+    def read(self) -> StoryMap:
+        """The file read as it is now, by itself, once."""
+        return self._as_read.story_map()
+
+    def part_at(self, path: str) -> StoryNode | None:
+        return self._as_read.part_at(self.read, path)
+
+    def recorded(self, part: StoryNode, parent: Node) -> None:
+        with self.read.batch_schema_sync():
+            part.record(StoryRecording(self.read, self._practice, None), parent)
+
+
 class StoryMovedInGraph(MovedInGraph):
     """*StoryMovedInGraph* is the *MovedInGraph* of a Stories file: besides a move, a removal and a rename, it records
     an addition read from the file as it now reads (*FileAsItReads*), a scenario's steps read again, an example's row,
@@ -137,32 +158,6 @@ class StoryMovedInGraph(MovedInGraph):
     def __init__(self, nodes: PracticeNodes, file: str) -> None:
         super().__init__(nodes, file)
         self._as_read = FileAsItReads(nodes, file)
-
-    def added(self, path: str, parent: str | None, practice: PracticeGuidance) -> bool:
-        """Make the addition of the node at path under the node at path parent (``_parent_node``), the map's root when
-        none, as its lines were put in (*NodeLines*), which moved every line the graph names in the file after them down:
-        the node read from the file as it is now and recorded under its parent as a read records it (*StoryRecording*),
-        put among the nodes the file holds where its heading is, its parent's count of children counted again and the
-        file's heading sections read again. Whether the graph held the parent, read from this file, held no node at
-        path read from it, and the file writes the node, and so took the addition."""
-        if self._read_here(path) is not None:
-            return False
-        read = self._as_read.story_map()
-        made = self._as_read.part_at(read, path)
-        if made is None:
-            return False
-        parent_node = self._parent_node(read, made, parent)
-        if parent_node is None:
-            return False
-        with read.batch_schema_sync():
-            made.record(StoryRecording(read, practice, None), parent_node)
-        node = self._read_here(path)
-        if node is None:
-            return False
-        self._place_among_held(node)
-        self._count_children_of(parent_node)
-        self._tree_placed_again()
-        return True
 
     def scenario_added(self, path: str, story: str, practice: PracticeGuidance) -> bool:
         """Make the addition of the scenario at path to the story at path story, as its heading was put in: the scenario
@@ -394,11 +389,11 @@ class StoryMovedInGraph(MovedInGraph):
         """Give node description: on the parsed part it is, or among its facts for a node a saved graph made."""
         self.fact_given(node, _DESCRIPTION_FACT, description)
 
-    def _parent_node(self, read: StoryMap, made: StoryNode, parent: str | None) -> Node | None:
+    def _parent_node(self, parts: StoryPartsAsRead, made: StoryNode, parent: str | None) -> Node | None:
         """The node made goes under: the one the node written just before it among its siblings is under, since a
         sub-epic whose stories are read from a scenarios file is recorded as the node of that file's folder; else the
         node at path parent read from this file, or the map's root for an epic."""
-        holder = self._as_read.part_at(read, parent) if parent is not None else read
+        holder = self._as_read.part_at(parts.read, parent) if parent is not None else parts.read
         if holder is None:
             return None
         siblings = holder.holding(made)
@@ -406,5 +401,5 @@ class StoryMovedInGraph(MovedInGraph):
         previous = self._read_here(self._as_read.path_of(siblings[place - 1])) if place else None
         if previous is not None:
             return self._nodes.edge_index.direct_parent(previous)
-        return self._nodes.root if parent is None else self._read_here(parent)
+        return super()._parent_node(parts, made, parent)
 
