@@ -29,6 +29,7 @@ import {
   cancelEdit,
   EDIT_BOX,
   movePointerUp,
+  cardBeforePointer,
   movePointerDown,
   moveStepPointerUp,
   moveStepPointerDown,
@@ -242,8 +243,8 @@ export function doneLeftOutLine(count: number): string {
 }
 
 /** A stack of the queue's cards, each with its steps open under it when they are opened. A card keeps its place in the
- * whole queue, so its ↑ and ↓ move it there. The current card is the first not done, or the last when every card is
- * done, whose ▲ then opens it again. */
+ * whole queue, so its ↑ and ↓ move it there. The current card is the first waiting to be done, or the last when none
+ * waits; its ▲ shows only while the card just before the pointer is done, and opens that card again. */
 function CardsView($: EngineInterface, e: AbovePromptEvent, state: QueueState, prompts: QueuedPrompt[]) {
   const { Box } = $.ui.resolve(e)
   const all = state.queue.prompts
@@ -251,7 +252,7 @@ function CardsView($: EngineInterface, e: AbovePromptEvent, state: QueueState, p
   const isAllDone = pointer === prompts.length
   const current = isAllDone ? prompts.length - 1 : pointer
   const arrowsOf = (prompt: QueuedPrompt) =>
-    PointerArrowsView($, e, `pointer-up-${prompt.id}`, isAllDone ? '' : `pointer-down-${prompt.id}`, () => movePointerUp($, prompts), () => movePointerDown($, prompts))
+    PointerArrowsView($, e, cardBeforePointer(prompts) ? `pointer-up-${prompt.id}` : '', isAllDone ? '' : `pointer-down-${prompt.id}`, () => movePointerUp($, prompts), () => movePointerDown($, prompts))
 
   return (
     <Box flexDirection="column" rowGap="sm" width="100%">

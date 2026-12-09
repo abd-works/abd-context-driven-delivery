@@ -1117,6 +1117,30 @@ test("▲ on the pointer opens the done card above it again, so it runs again", 
   expect(seeded.prompts[0]!.is_done).toBe(false)
 })
 
+// Card a7376c8bc7d8: seen live, ▲ reopened a done card far above the pointer, past cards waiting on a decision, and
+// pressed again reopened another, each with its steps set back to not started.
+const DONE_THEN_DECISION = [
+  { id: 'a', text: 'Write the scenarios', is_done: true },
+  { id: 'b', text: '[decision required] Merge to main now?' },
+  { id: 'c', text: 'Run the unit tier' },
+] as Prompt[]
+
+test("the pointer shows no ▲ when the card just before it is not done, so ▲ never reaches past it to a card further up", async ($, on) => {
+  seedQueue(on, true, '', DONE_THEN_DECISION)
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const up = await ui.find({ type: 'Button', key: 'pointer-up-c' })
+  await ui.unmount()
+
+  expect(Boolean(up)).toBe(false)
+})
+
+test("▲ on the pointer opens only the card just before it, leaving every card above that done", async ($, on) => {
+  const seeded = await pressedQueue($, on, [{ id: 'a', text: 'Write the scenarios', is_done: true }, { id: 'b', text: 'Write the steps', is_done: true }, { id: 'c', text: 'Run the unit tier' }], ['pointer-up-c'])
+
+  expect(seeded.prompts.map(prompt => Boolean(prompt.is_done))).toEqual([true, false, false])
+})
+
 test('▼ on the pointer marks its card done, so play moves past it', async ($, on) => {
   const seeded = await pressedQueue($, on, ONE_DONE.map(prompt => ({ ...prompt })), ['pointer-down-b'])
 
@@ -1274,7 +1298,7 @@ test("in sub-agent mode each robot's queue has its own pointer", async ($, on) =
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
 
-  expect([Boolean(await ui.find({ type: 'Button', key: 'pointer-up-a' })), Boolean(await ui.find({ type: 'Button', key: 'pointer-up-b' }))]).toEqual([true, true])
+  expect([Boolean(await ui.find({ type: 'Button', key: 'pointer-down-a' })), Boolean(await ui.find({ type: 'Button', key: 'pointer-down-b' }))]).toEqual([true, true])
   await ui.unmount()
 })
 

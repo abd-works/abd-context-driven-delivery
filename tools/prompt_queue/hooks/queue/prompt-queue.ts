@@ -1748,9 +1748,16 @@ export function pointerOf(prompts: QueuedPrompt[]): number {
   return next === -1 ? prompts.length : next
 }
 
-/** ▲ on the pointer: the nearest done card above it opens again, its steps not started, so play runs it again. */
+/** The card ▲ on the pointer opens again: the card shown just before the pointer, when it is done; none otherwise, so
+ * ▲ never reaches past a card waiting on a decision or another chat to a done card further up. */
+export function cardBeforePointer(prompts: QueuedPrompt[]): QueuedPrompt | undefined {
+  const before = prompts[pointerOf(prompts) - 1]
+  return before?.is_done ? before : undefined
+}
+
+/** ▲ on the pointer: the done card just before it opens again, its steps not started, so play runs it again. */
 export async function movePointerUp($: EngineInterface, prompts: QueuedPrompt[]): Promise<void> {
-  const above = prompts.slice(0, pointerOf(prompts)).filter(prompt => prompt.is_done).at(-1)
+  const above = cardBeforePointer(prompts)
   if (!above) {
     return
   }
