@@ -3403,8 +3403,7 @@ test("a press on a themed robot opens its cards, and a second press closes them"
   expect(opened).toEqual([[0], []])
 })
 
-// The see-through press lies over the robot's picture alone, its label only blanks as wide as the picture, and the
-// robot's name is a press of its own, labelled with the name.
+// The robot's press is labelled only with blanks, and the robot's name is a press of its own, labelled with the name.
 test("a robot's press covers the robot, its name a press of its own", async ($, on) => {
   groupedQueue(on)
 
