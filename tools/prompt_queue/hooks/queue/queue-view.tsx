@@ -47,6 +47,7 @@ import {
 } from './prompt-queue'
 import type { InPlaceEdit, PromptStep, QueuedPrompt, SubAgentTask } from '../../types'
 import { progressOf } from './plan-steps'
+import { StepToolView } from './step-tool-view'
 import {
   ADD_SVG,
   FLUSH_SVG,
@@ -600,7 +601,7 @@ function DoneStepsLineView($: EngineInterface, e: AbovePromptEvent, prompt: Queu
   )
 }
 
-/** One task under its card: its mark and text, and, with the pointer on it, the card's own buttons for it: ↵ to do it
+/** One task under its card: its mark and text, the CDD tool it names beside the text, and, with the pointer on it, the card's own buttons for it: ↵ to do it
  * now, ✎ to change it, ↑ ↓ to move it and ✕ to take it off. */
 function StepView($: EngineInterface, e: AbovePromptEvent, state: QueueState, prompt: QueuedPrompt, step: PromptStep, index: number, pointer: ReturnType<typeof PointerArrowsView> | null) {
   const elements = $.ui.resolve(e)
@@ -628,6 +629,7 @@ function StepView($: EngineInterface, e: AbovePromptEvent, state: QueueState, pr
                   {step.text}
                 </Text>
               </Box>
+              {StepToolView(elements, `step-tool-${prompt.id}-${number}`, step.tool, step.state === 'done')}
             </Box>
           </Box>}
       {!isEditing && isPersons && TipView(elements, `review-step-${prompt.id}-${number}`, 'Reviewed', 'ticks your review done, so the agent goes on',

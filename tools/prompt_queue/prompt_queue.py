@@ -23,6 +23,7 @@ from harness.installation.data_class import data_field, identity, language_adapt
 from harness.installation.json_file import JsonFile, JsonFileUnreadable
 from harness.mcp.mcp_annotations import mcp
 from space.session.handoffs import Handoff, Handoffs
+from tools.prompt_queue.step_tool import StepTool
 from space.session.open_sessions import OpenSessions
 from space.session.session import Session
 
@@ -206,6 +207,17 @@ class PromptStep(TypedDict):
     state: StepState
 
 
+class ShownStep(PromptStep, total=False):
+    """A step as the band reads it: its text and state, and the CDD tool its text names, when it names one."""
+
+    tool: dict
+
+
+def _shown(step: PromptStep) -> ShownStep:
+    tool = StepTool.named_in(step["text"])
+    return {**step, "tool": tool.data} if tool is not None else ShownStep(**step)
+
+
 class WaitingDecision(TypedDict):
     """A decision waiting on the person: the item it is on, the number from 1 of its human step, or 0 for an item asking
     a decision itself, and its question, the text after its mark."""
@@ -312,6 +324,12 @@ class ItemSteps:
     def listed(self) -> list[PromptStep]:
         """The steps, in order, each its text and its state."""
         return [{"text": step["text"], "state": step["state"]} for step in self._steps]
+
+    @property
+    def shown(self) -> list[ShownStep]:
+        """The steps as the band reads them: each its text and its state, and, for a step naming a CDD tool, that
+        tool (*StepTool*), which the queue's file never keeps."""
+        return [_shown(step) for step in self.listed]
 
     @property
     def pointer(self) -> int:
@@ -484,9 +502,9 @@ class Item:
 
     @property
     @data_field(key="steps")
-    def listed_steps(self) -> list[PromptStep]:
-        """The steps planned for it, in order; none until the agent plans them."""
-        return self.steps.listed
+    def listed_steps(self) -> list[ShownStep]:
+        """The steps planned for it, in order, each with the CDD tool it names; none until the agent plans them."""
+        return self.steps.shown
 
     @property
     @data_field

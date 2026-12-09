@@ -45,7 +45,7 @@ const CHATS = [
   { id: 'chat-2', name: 'Release fixes', is_busy: true, folder: 'C:/work' },
 ]
 
-type Step = { text: string; state: 'pending' | 'in_progress' | 'done' }
+type Step = { text: string; state: 'pending' | 'in_progress' | 'done'; tool?: { action: string; fidelity: string; format: string; stage: string; practice: string; colour: string } }
 type Prompt = { id: string; text: string; steps?: Step[]; attachments?: string[]; is_done?: boolean; robot?: string; waits_on_chat?: string }
 
 /** A prompt as the cdd server answers it: with whether it waits to be done (neither done, asking a decision, nor waiting
@@ -4117,4 +4117,36 @@ test('no no-answer message comes once the queue is switched off', async ($, on) 
   await unawaitedWorkSettled()
 
   expect(submitted).toEqual([])
+})
+
+// Card 07f62a08d709: a task step naming a CDD tool shows it beside its text with the chat bar's marks.
+const SCENARIOS_TOOL = { action: 'generate', fidelity: 'stories-scenarios', format: 'markdown', stage: 'specification', practice: 'Stories', colour: '#6BCB77' }
+
+/** The open line of step 1 of a card whose one step is step, as the band draws it. */
+async function stepLineOf($: TestEngine, on: TestOn, step: Step) {
+  const seeded = seedQueue(on, true, '', [{ id: 'a', text: 'Write the scenarios', steps: [step] }] as Prompt[])
+  seeded.stored.openSteps = { value: ['a'], version: 1 }
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const line = await ui.find({ type: 'Box', key: 'step-tool-a-1' })
+  const row = await ui.find({ type: 'Box', key: 'step-row-a-1' })
+  await ui.unmount()
+  return { line, row }
+}
+
+test('a task naming a CDD tool shows its stage, practice chip, action and format beside its text', async ($, on) => {
+  const { line } = await stepLineOf($, on, { text: 'Scenarios: generate stories-scenarios in markdown', state: 'pending', tool: SCENARIOS_TOOL })
+
+  expect(line?.text.replace(/\s+/g, '')).toBe('▤Stories▶M↓')
+})
+
+test("a task's practice chip is drawn in the practice's colour", async ($, on) => {
+  const { line } = await stepLineOf($, on, { text: 'Scenarios: generate stories-scenarios in markdown', state: 'pending', tool: SCENARIOS_TOOL })
+
+  expect(JSON.stringify(line)).toContain('#6BCB77')
+})
+
+test('a task naming no CDD tool shows its text only', async ($, on) => {
+  const { line, row } = await stepLineOf($, on, { text: 'Run the unit specs and push', state: 'pending' })
+
+  expect([line, row?.text.includes('Run the unit specs and push')]).toEqual([undefined, true])
 })

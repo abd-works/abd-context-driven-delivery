@@ -10,8 +10,13 @@ export type QueuedPrompt = { id: string; text: string; steps?: PromptStep[]; att
 /** Where a step of a queued prompt stands, as prompt-queue's tools answer it. */
 export type StepState = 'pending' | 'in_progress' | 'done'
 
-/** One thing the agent planned for a queued prompt: its text and where it stands. */
-export type PromptStep = { text: string; state: StepState }
+/** The CDD tool a step's text names, as StepTool in tools/prompt_queue/step_tool.py reads it: its action, its fidelity's
+ * slug, its format, the stage that fidelity is in, and its practice's short name and colour. */
+export type StepTool = { action: string; fidelity: string; format: string; stage: string; practice: string; colour: string }
+
+/** One thing the agent planned for a queued prompt: its text and where it stands; tool: the CDD tool its text names,
+ * which the cdd server adds and the queue's file never keeps. */
+export type PromptStep = { text: string; state: StepState; tool?: StepTool }
 
 /** is_on: whether the person switched the queue on for the chat; off, the mod leaves the chat alone. */
 /** done_left_out: how many older done prompts the answer left out; it brings only the latest done prompts, without their steps or files. */
