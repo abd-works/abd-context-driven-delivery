@@ -22,7 +22,7 @@ from space.session.spec_support.throwaway_project import ThrowawayProject  # noq
 from story_test import and_, given, scenario, story, then, when  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from node_edit_examples import AGGREGATE_CODE, AGGREGATE_CODE_TEXT, BDD_REALIZATION, BDD_REALIZATION_TEXT, BDD_SPEC_CODE, BDD_SPEC_CODE_TEXT, BOUNDED_CONTEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, CLASS_CODE, CLASS_CODE_TEXT, CLASS_MEMBERS_MODEL_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_TS_CODE, CLASS_TS_CODE_TEXT, CLASS_USER, CLASS_USER_TEXT, STORY_MAP, STORY_MAP_TEXT, SCREEN_AGGREGATE, SCREEN_AGGREGATE_TEXT, SCREEN_VIEW, SCREEN_VIEW_TEXT, STORY_TEST, STORY_TEST_TEXT, UX_MAP, UX_MAP_TEXT  # noqa: E402
+from node_edit_examples import AGGREGATE_CODE, AGGREGATE_CODE_TEXT, BDD_REALIZATION, BDD_REALIZATION_TEXT, BDD_REALIZATION_TWO_CONTEXTS_TEXT, BDD_SPEC_CODE, BDD_SPEC_CODE_TEXT, BOUNDED_CONTEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, CLASS_CODE, CLASS_CODE_TEXT, CLASS_MEMBERS_MODEL_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_TS_CODE, CLASS_TS_CODE_TEXT, CLASS_USER, CLASS_USER_TEXT, STORY_MAP, STORY_MAP_TEXT, SCREEN_AGGREGATE, SCREEN_AGGREGATE_TEXT, SCREEN_VIEW, SCREEN_VIEW_TEXT, STORY_TEST, STORY_TEST_TEXT, UX_MAP, UX_MAP_TEXT  # noqa: E402
 
 # Epic: Map Work Into Knowledge Graph
 # Sub-epic: Write Edits To Active Formats
@@ -119,6 +119,24 @@ class CodeProject:
         ToolCall({}, self.root).session.graph.reads.refresh([str(self.root / file)], apart=False, checks=False)
         return self.nodes_held_in(file)
 
+    def nodes_placed_in(self, file: str) -> list[tuple]:
+        """The kind, name, path, children and every place of each node the session's knowledge graph places in file,
+        its own file's or another format's, as one node written in a realization and in code is placed in both."""
+        graph = ToolCall({}, self.root).session.graph
+        held = []
+        for practice in graph.practices.opened.values():
+            nodes = practice.reading.in_graph
+            for node in nodes.nodes():
+                places = sorted((at.file, at.line, at.end_line) for at in node.places.values()) if node.source is not None and node.type != "File" else []
+                if any(at[0] == file for at in places):
+                    held.append((node.type, node.name, node.path, places, [child.name for child in nodes.edge_index.direct_children(node)]))
+        return sorted(held, key=str)
+
+    def nodes_placed_read_again_in(self, file: str) -> list[tuple]:
+        """The nodes the graph places in file once it reads every file again (``nodes_placed_in``)."""
+        ToolCall({}, self.root).session.graph.reads.refresh([str(self.root / each) for each in self.files], apart=False, checks=False)
+        return self.nodes_placed_in(file)
+
     def passed(self, format: str) -> int:
         return ToolCall({}, self.root).session.graph.changes.lowest_position_of(format)
 
@@ -139,6 +157,9 @@ WITHDRAWN_BLOCK = """    with describe("that an edit is withdrawn"):
         with it("should drop the change"):
             pass
 """
+# The two contexts of the spec change log as its realization draws them, by their paths under the realization's title.
+REALIZED_APPENDED = "change-log/the-change-log-a-graph-keeps-its-edits-in/that-an-edit-is-appended"
+REALIZED_WITHDRAWN = "change-log/the-change-log-a-graph-keeps-its-edits-in/that-an-edit-is-withdrawn"
 # The spec change log with both its contexts, the second after a blank line.
 SPEC_TWO_CONTEXTS_TEXT = f"{BDD_SPEC_CODE_TEXT}\n{WITHDRAWN_BLOCK}"
 
@@ -519,6 +540,96 @@ with story("Write Node Edit To Code"):
         with and_("the knowledge graph holds the nodes of harness/graph/change_log_spec.py as a read of the file does now"):
             held = self.project.nodes_held_in(BDD_SPEC_CODE)
             expect(held).to(equal(self.project.nodes_read_again_in(BDD_SPEC_CODE)))
+        with and_("the python format has passed the edit in the Change Log"):
+            expect(self.project.passed("python")).to(equal(self.project.last_change))
+
+    with scenario("A block edit of a realization is written into the code spec it draws by rendering the block that holds the change through the code format's adapter | renames to that an edit is added | context that an edit is appended | with describe(\"that an edit is added\"): in place of its heading"):
+        with given("the markdown format is active for the BDD practice's realization, and python for its development"):
+            self.project = CodeProject({BDD_REALIZATION: BDD_REALIZATION_TWO_CONTEXTS_TEXT, BDD_SPEC_CODE: SPEC_TWO_CONTEXTS_TEXT}, "bdd", {"realization": "markdown", "development": "python"})
+        with and_(".context/change-log-bdd-realization.md draws the spec of harness/graph/change_log_spec.py, both holding the contexts that an edit is appended and that an edit is withdrawn"):
+            pass
+        with when("the Agent renames to that an edit is added the context that an edit is appended through its node tool, naming it by the realization"):
+            # Agent -> node tool -> PersistentNode.persist(change) -> PersistentNode.rendered (markdown)
+            #   -> PersistentNode.write_in("python", change) -> BehaviorNode.lines_written_in -> HoldsBlocks.written_in
+            #   -> PersistentNode._span_rendered -> HoldsBlocks.lines_read_again -> ChangeLog.passed("python")
+            self.project.call_from_chat("context.rename", file=BDD_REALIZATION, read_path=REALIZED_APPENDED, name="that an edit is added")
+        with then("harness/graph/change_log_spec.py holds with describe(\"that an edit is added\"): in place of its heading, every other line as it was, as the python format's adapter renders the edited block"):
+            expect((self.project.root / BDD_SPEC_CODE).read_text(encoding="utf-8")).to(equal(SPEC_TWO_CONTEXTS_TEXT.replace('with describe("that an edit is appended"):', 'with describe("that an edit is added"):')))
+        with and_("the knowledge graph places each node of both files as a read of both files does now"):
+            placed = self.project.nodes_placed_in(BDD_SPEC_CODE)
+            expect(placed).to(equal(self.project.nodes_placed_read_again_in(BDD_SPEC_CODE)))
+        with and_("the python format has passed the edit in the Change Log"):
+            expect(self.project.passed("python")).to(equal(self.project.last_change))
+
+    with scenario("A block edit of a realization is written into the code spec it draws by rendering the block that holds the change through the code format's adapter | moves before the context that an edit is appended | context that an edit is withdrawn | the context that an edit is withdrawn first"):
+        with given("the markdown format is active for the BDD practice's realization, and python for its development"):
+            self.project = CodeProject({BDD_REALIZATION: BDD_REALIZATION_TWO_CONTEXTS_TEXT, BDD_SPEC_CODE: SPEC_TWO_CONTEXTS_TEXT}, "bdd", {"realization": "markdown", "development": "python"})
+        with and_(".context/change-log-bdd-realization.md draws the spec of harness/graph/change_log_spec.py, both holding the contexts that an edit is appended and that an edit is withdrawn"):
+            pass
+        with when("the Agent moves the context that an edit is withdrawn before the context that an edit is appended through its node tool, naming it by the realization"):
+            # Agent -> node tool -> PersistentNode.persist(change) -> PersistentNode.rendered (markdown)
+            #   -> PersistentNode.write_in("python", change) -> BehaviorNode.lines_written_in -> HoldsBlocks.written_in
+            #   -> PersistentNode._span_rendered -> HoldsBlocks.lines_read_again -> ChangeLog.passed("python")
+            self.project.call_from_chat("context.move_before", file=BDD_REALIZATION, read_path=REALIZED_WITHDRAWN, other={"file": BDD_REALIZATION, "read_path": REALIZED_APPENDED})
+        with then("harness/graph/change_log_spec.py holds the context that an edit is withdrawn first, every other line as it was, as the python format's adapter renders the edited block"):
+            expect((self.project.root / BDD_SPEC_CODE).read_text(encoding="utf-8")).to(equal(SPEC_TWO_CONTEXTS_TEXT.replace(f"{APPENDED_BLOCK}\n{WITHDRAWN_BLOCK}", f"{WITHDRAWN_BLOCK}\n{APPENDED_BLOCK}")))
+        with and_("the knowledge graph places each node of both files as a read of both files does now"):
+            placed = self.project.nodes_placed_in(BDD_SPEC_CODE)
+            expect(placed).to(equal(self.project.nodes_placed_read_again_in(BDD_SPEC_CODE)))
+        with and_("the python format has passed the edit in the Change Log"):
+            expect(self.project.passed("python")).to(equal(self.project.last_change))
+
+    with scenario("A block edit of a realization is written into the code spec it draws by rendering the block that holds the change through the code format's adapter | removes | context that an edit is withdrawn | no context that an edit is withdrawn"):
+        with given("the markdown format is active for the BDD practice's realization, and python for its development"):
+            self.project = CodeProject({BDD_REALIZATION: BDD_REALIZATION_TWO_CONTEXTS_TEXT, BDD_SPEC_CODE: SPEC_TWO_CONTEXTS_TEXT}, "bdd", {"realization": "markdown", "development": "python"})
+        with and_(".context/change-log-bdd-realization.md draws the spec of harness/graph/change_log_spec.py, both holding the contexts that an edit is appended and that an edit is withdrawn"):
+            pass
+        with when("the Agent removes the context that an edit is withdrawn through its node tool, naming it by the realization"):
+            # Agent -> node tool -> PersistentNode.persist(change) -> PersistentNode.rendered (markdown)
+            #   -> PersistentNode.write_in("python", change) -> BehaviorNode.lines_written_in -> HoldsBlocks.written_in
+            #   -> PersistentNode._span_rendered -> HoldsBlocks.lines_read_again -> ChangeLog.passed("python")
+            self.project.call_from_chat("context.remove", file=BDD_REALIZATION, read_path=REALIZED_WITHDRAWN)
+        with then("harness/graph/change_log_spec.py holds no context that an edit is withdrawn, every other line as it was, as the python format's adapter renders the edited block"):
+            expect((self.project.root / BDD_SPEC_CODE).read_text(encoding="utf-8")).to(equal(SPEC_TWO_CONTEXTS_TEXT.replace(f"\n{WITHDRAWN_BLOCK}", "")))
+        with and_("the knowledge graph places each node of both files as a read of both files does now"):
+            placed = self.project.nodes_placed_in(BDD_SPEC_CODE)
+            expect(placed).to(equal(self.project.nodes_placed_read_again_in(BDD_SPEC_CODE)))
+        with and_("the python format has passed the edit in the Change Log"):
+            expect(self.project.passed("python")).to(equal(self.project.last_change))
+
+    with scenario("A block edit of a realization is written into the code spec it draws by rendering the block that holds the change through the code format's adapter | adds the context that the log is full to | context that an edit is appended | with context(\"that the log is full\"): and pass after its it"):
+        with given("the markdown format is active for the BDD practice's realization, and python for its development"):
+            self.project = CodeProject({BDD_REALIZATION: BDD_REALIZATION_TWO_CONTEXTS_TEXT, BDD_SPEC_CODE: SPEC_TWO_CONTEXTS_TEXT}, "bdd", {"realization": "markdown", "development": "python"})
+        with and_(".context/change-log-bdd-realization.md draws the spec of harness/graph/change_log_spec.py, both holding the contexts that an edit is appended and that an edit is withdrawn"):
+            pass
+        with when("the Agent adds the context that the log is full to the context that an edit is appended through its node tool, naming it by the realization"):
+            # Agent -> node tool -> PersistentNode.persist(change) -> PersistentNode.rendered (markdown)
+            #   -> PersistentNode.write_in("python", change) -> BehaviorNode.lines_written_in -> HoldsBlocks.written_in
+            #   -> PersistentNode._span_rendered -> HoldsBlocks.lines_read_again -> ChangeLog.passed("python")
+            self.project.call_from_chat("context.new_context", file=BDD_REALIZATION, read_path=REALIZED_APPENDED, name="that the log is full")
+        with then("harness/graph/change_log_spec.py holds with context(\"that the log is full\"): and pass after its it, every other line as it was, as the python format's adapter renders the edited block"):
+            expect((self.project.root / BDD_SPEC_CODE).read_text(encoding="utf-8")).to(equal(SPEC_TWO_CONTEXTS_TEXT.replace(APPENDED_BLOCK, APPENDED_BLOCK + '\n        with context("that the log is full"):\n            pass\n')))
+        with and_("the knowledge graph places each node of both files as a read of both files does now"):
+            placed = self.project.nodes_placed_in(BDD_SPEC_CODE)
+            expect(placed).to(equal(self.project.nodes_placed_read_again_in(BDD_SPEC_CODE)))
+        with and_("the python format has passed the edit in the Change Log"):
+            expect(self.project.passed("python")).to(equal(self.project.last_change))
+
+    with scenario("A block edit of a realization is written into the code spec it draws by rendering the block that holds the change through the code format's adapter | adds the it should flush the change to | context that an edit is appended | with it(\"should flush the change\"): and its signature marker after its it"):
+        with given("the markdown format is active for the BDD practice's realization, and python for its development"):
+            self.project = CodeProject({BDD_REALIZATION: BDD_REALIZATION_TWO_CONTEXTS_TEXT, BDD_SPEC_CODE: SPEC_TWO_CONTEXTS_TEXT}, "bdd", {"realization": "markdown", "development": "python"})
+        with and_(".context/change-log-bdd-realization.md draws the spec of harness/graph/change_log_spec.py, both holding the contexts that an edit is appended and that an edit is withdrawn"):
+            pass
+        with when("the Agent adds the it should flush the change to the context that an edit is appended through its node tool, naming it by the realization"):
+            # Agent -> node tool -> PersistentNode.persist(change) -> PersistentNode.rendered (markdown)
+            #   -> PersistentNode.write_in("python", change) -> BehaviorNode.lines_written_in -> HoldsBlocks.written_in
+            #   -> PersistentNode._span_rendered -> HoldsBlocks.lines_read_again -> ChangeLog.passed("python")
+            self.project.call_from_chat("context.new_observation", file=BDD_REALIZATION, read_path=REALIZED_APPENDED, name="should flush the change")
+        with then("harness/graph/change_log_spec.py holds with it(\"should flush the change\"): and its signature marker after its it, every other line as it was, as the python format's adapter renders the edited block"):
+            expect((self.project.root / BDD_SPEC_CODE).read_text(encoding="utf-8")).to(equal(SPEC_TWO_CONTEXTS_TEXT.replace(APPENDED_BLOCK, APPENDED_BLOCK + '\n        with it("should flush the change"):\n            pass  # BDD: SIGNATURE\n')))
+        with and_("the knowledge graph places each node of both files as a read of both files does now"):
+            placed = self.project.nodes_placed_in(BDD_SPEC_CODE)
+            expect(placed).to(equal(self.project.nodes_placed_read_again_in(BDD_SPEC_CODE)))
         with and_("the python format has passed the edit in the Change Log"):
             expect(self.project.passed("python")).to(equal(self.project.last_change))
 
