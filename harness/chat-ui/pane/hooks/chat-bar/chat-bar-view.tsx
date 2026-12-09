@@ -75,9 +75,10 @@ function PracticeTipView($: EngineInterface, { Box, Button, Text }: ElementTable
   )
 }
 
-// Every stage button is this many columns wide, its icon centred: the desktop draws a stage icon wider than the one column
-// a glyph is measured at, so a box sized to its icon came out a different width for each.
-const STAGE_BUTTON_COLUMNS = 4
+// Every stage button is this many columns wide, the width the desktop draws a stage icon at, so the orange behind a shown
+// stage covers its icon and no more: the icon is drawn wider than the one column a glyph is measured at, so a box sized
+// to its icon came out a different width for each.
+const STAGE_BUTTON_COLUMNS = 2
 
 // A button for each stage, its icon filled orange while the stage is shown, its name above it on hover. A press shows
 // that stage's fidelities beside those already shown, or no longer, here and in a page the chat opened, such as the Files
