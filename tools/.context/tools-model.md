@@ -145,7 +145,7 @@ The items one chat has queued, in the order they will be done, kept in a file in
 + next: Item | None
 	// the first item that waits (Item.is_waiting), where the queue's pointer stands
 + waiting_decisions: list[WaitingDecision]
-	// every decision waiting on the person, in queue order: each [human review] step not done on an open item, and each open item asking a decision ([decision required]) that has no such step; each {item, step (0 for the item itself), question}; the band lists them in one place
+	// every decision waiting on the person, in queue order: each [human review] step not done on an open item, and each open item asking a decision ([decision required]) that has no such step and does not wait at a human step; each {item, step (0 for the item itself), question}; the band lists them in one place. A [review summary] step is a human step the person ticks, but asks nothing, so it is never listed
 ----
 + load(chat: str, call: ToolCall): Queue
 	// another chat the chats folder keeps no folder for raises ChatNotKnown
