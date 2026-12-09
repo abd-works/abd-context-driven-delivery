@@ -487,3 +487,28 @@ Card 5d3b1742f9a3. The band's list of decisions waiting holds only questions the
 *Given* the queue holds Write the scenarios (a) whose step 2 is [review summary] No problems found and whose step 3 is [human review] Merge to main now?
 *When* the person opens the queue
 *Then* the band lists 1 decision waiting: card 1 step 3 Merge to main now?
+
+## Under (E) Build Prompt Queue (Gears)
+
+### (S) Person --> Answer Decision From Band
+
+Card 9b57004e070d. Each decision in the band's list of decisions waiting has an answer press: it opens a text box on a line of its own under the question, as wide as the chat, and Enter sends the typed answer to this chat, the lead, naming the card, the step and the question it answers, so the person answers without copying the question into the chat bar. An answer of only spaces sends nothing, and Escape or the cancel button closes the box sending nothing. Every text box the band opens, for a card, a step, a new task, a robot's topic, a robot's name or an answer, is drawn as wide as the chat: a robot's topic and name boxes open on a line of their own under the robot's line, since on the robot's line they had only the room its name and count left, and wrapped a theme onto many short lines.
+
+#### Scenario: Answer a decision
+
+*Given* the queue holds Write the scenarios (a) whose step 2 is [human review] Merge to main now?
+*When* the person presses the answer press of card 1 step 2, types Yes, merge it and presses Enter
+*Then* the chat is sent the answer Yes, merge it to card [a] step 2 Merge to main now?
+*And* the answer box closes
+
+#### Scenario: An empty answer sends nothing
+
+*Given* the queue holds Write the scenarios (a) whose step 2 is [human review] Merge to main now?
+*When* the person opens the answer box of card 1 step 2 and presses Enter with only spaces in it
+*Then* nothing is sent to the chat
+
+#### Scenario: A robot's topic box is as wide as the chat
+
+*Given* Gears has the topic The band's view
+*When* the person presses Gears's topic
+*Then* its text box opens on a line of its own under Gears's line, as wide as the chat
