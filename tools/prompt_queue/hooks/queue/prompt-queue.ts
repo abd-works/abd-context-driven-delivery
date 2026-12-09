@@ -1539,6 +1539,7 @@ export async function sendTasksToSubAgents($: EngineInterface): Promise<void> {
     return
   }
   await update($, askedToAssign, () => '')
+  await keepLeadsCard($, decided)
   const words = await queueInstructions($)
   const leadsOwn = decided.lead ? words.of('Send a card now', { card: decided.lead.id, text: decided.lead.text }) : ''
   if (decided.cards.length === 0) {
@@ -1549,6 +1550,21 @@ export async function sendTasksToSubAgents($: EngineInterface): Promise<void> {
   const handOut = handOutOf(words, decided.cards, await read($, robotAgents), await $.session.id(), `${$.plugin.root}/${ROBOT_BRIEF_FILE}`)
   $.prompt.submit({ text: leadsOwn ? `${handOut}\n\nThen your own card: ${leadsOwn}` : handOut, asUser: true })
     .catch(thrown => showFailure($, `Not sent: ${reasonOf(thrown)}`, 'Playing the queue in sub-agent mode, asking this chat to hand out the robots\' cards'))
+}
+
+/** The lead's own card is handed once, as a robot's is: the card this chat is now asked to take is kept as the lead's
+ * handed card, so queue.hand_out names the lead working while it still holds it and a turn ending asks it nothing again;
+ * once the lead no longer holds it, done or waiting on the person, it is forgotten, so the card is asked for again when
+ * it waits to be done once more. */
+async function keepLeadsCard($: EngineInterface, decided: HandOut): Promise<void> {
+  if (decided.lead) {
+    const card = decided.lead.id
+    await update($, sentCards, cards => ({ ...cards, [LEAD_ROBOT]: card }))
+    return
+  }
+  if (!decided.working.some(bot => isSameRobot(bot, LEAD_ROBOT))) {
+    await update($, sentCards, ({ [LEAD_ROBOT]: _, ...others }) => others)
+  }
 }
 
 /** This chat is told to give every open card on no bot a bot before any hand-out, once for the same cards, so a turn
@@ -1801,12 +1817,33 @@ export async function moveStepPointerUp($: EngineInterface, prompt: QueuedPrompt
  * human_steps say which, it is the person's tick of their review, which the agent's item-step.on is refused. */
 export async function moveStepPointerDown($: EngineInterface, prompt: QueuedPrompt): Promise<void> {
   const pointed = (prompt.step_pointer ?? 0) + 1
-  await changeStepsBy($, prompt, () => isHumanStep(prompt, pointed) ? itemStepReviewDone($, prompt.id, pointed) : itemStepOn($, prompt.id))
+  if (!isHumanStep(prompt, pointed)) {
+    await changeStepsBy($, prompt, () => itemStepOn($, prompt.id))
+    return
+  }
+  await reviewStepDone($, prompt, pointed - 1)
 }
 
 /** ✓ beside a human step: the person has looked or decided, so it is done and the agent goes on. */
 export async function reviewStepDone($: EngineInterface, prompt: QueuedPrompt, index: number): Promise<void> {
   await changeStepsBy($, prompt, () => itemStepReviewDone($, prompt.id, index + 1))
+  await goOnAfterTick($, prompt)
+}
+
+/** The person's tick may make a card that waited on them work to do again, and with no card left to work the queue sent
+ * nothing, so nothing would start it: playing in sub-agent mode, with this chat in no turn, the queue hands out again.
+ * The lead's card ticked is forgotten as handed, so the lead is asked for it again. A robot whose sub-agent runs was
+ * told of its steps already, and the turn that tells it hands out as it ends. */
+async function goOnAfterTick($: EngineInterface, card: QueuedPrompt): Promise<void> {
+  const robot = card.robot ?? ''
+  if (isSameRobot(robot, LEAD_ROBOT)) {
+    await update($, sentCards, ({ [LEAD_ROBOT]: _, ...others }) => others)
+  }
+  const isRobotTold = robot !== '' && (await read($, robotAgents))[robot] !== undefined
+  if (isRobotTold || !(await read($, isPlaying)) || !(await isQueueOn($)) || !(await isSubAgentModeOn($)) || (await read($, isTurnRunning))) {
+    return
+  }
+  await sendNext($)
 }
 
 /** The copy button beside a waiting decision: its question goes to the clipboard of the surface pressed, since the

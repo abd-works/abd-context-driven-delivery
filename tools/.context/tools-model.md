@@ -191,7 +191,7 @@ The items one chat has queued, in the order they will be done, kept in a file in
 + take_up_handoff(handoff: Handoff): int
 	// registered through OpenSessions.on_session_opened: once per handoff, loads the queue it kept exactly (bots, themes, cards, steps, states, is_on) when it holds a card not done, archiving the queue replaced; answers the cards not done loaded, 0 when none, and the handoff's next steps are queued instead
 + hand_out(handed: dict[str, str]): dict
-	// what the lead hands out in sub-agent mode: {unassigned, working, cards, lead}; no card while an open item is on no bot; else each bot's next_item, at most MOST_ROBOTS_AT_ONCE (4) robots running, a bot still working the card it was handed counted and passed over; lead is the first card of the bot lead that waits, which no robot is handed
+	// what the lead hands out in sub-agent mode: {unassigned, working, cards, lead}; no card while an open item is on no bot; else each bot's next_item, at most MOST_ROBOTS_AT_ONCE (4) robots running, a bot still working the card it was handed counted and passed over; lead is the first card of the bot lead that waits, which no robot is handed, handed once as a robot's card is: while handed names it for lead and it is still the lead's card to work, lead is none and working names lead, counted against none of the 4
 + ask_full_run(tiers: list[str]): dict
 	// the person's full-run request from the band: queues a card on the bot lead asking for the whole of each tier named (unit, heavy, e2e, in that order), {"ok": true, "id": ...}; no tier, or a tier none of those, raises FullRunTiersUnknown
 + send_to_chat(items: list[str], to_chat: str): dict
@@ -305,7 +305,7 @@ One piece of work on a chat's queue, drawn as a card. Its tools change it on its
 + robot: str
 + waits_on_chat: str
 + is_waiting: bool
-	// neither done, nor asking a decision ([decision required]), nor waiting at a [review summary] step for the person's tick (ItemSteps.is_at_review_summary), nor waiting on another chat; so the queue's pointer, the hand-out and the check on a stopped robot pass a card at its summary over
+	// neither done, nor asking a decision ([decision required]), nor waiting on the person by its steps (ItemSteps.waits_on_person) whatever its text now says, nor waiting on another chat; so the queue's pointer, the hand-out and the check on a stopped robot pass over a card at a human step or with a review summary not ticked
 + waiting_decisions: list[WaitingDecision]
 	// while open: each [human review] step not ticked, with its question; with none, and not waiting at a human step, itself when it asks a decision, as step 0; a [review summary] step is never one
 + run_outcome: str
@@ -418,8 +418,10 @@ The steps planned for one item, numbered from 1, and their pointer, the first st
 + decision_steps_not_done: list[tuple[int, str]]
 	// each [human review] step not ticked: its number and its question, the text after the mark; a [review summary] step asks nothing and is left out
 + is_at_human_step: bool
-+ is_at_review_summary: bool
-	// the pointer stands on a [review summary] step: the work waits on the person's tick, but asks nothing
++ awaits_review_tick: bool
+	// a [review summary] step is not ticked: the work waits on the person's tick, but asks nothing; added only once the robot called its card done, so a step the robot left unticked before it is no work to do
++ waits_on_person: bool
+	// the pointer stands on a human step, or a [review summary] step is not ticked
 + are_all_done: bool
 	// there are steps and every one is done
 ----
@@ -468,8 +470,6 @@ The CDD tool a step's text names, written `<action> <practice>-<fidelity> in <fo
 	// none for text naming no action of the action catalogue before a fidelity slug, or a fidelity no registered practice has
 ---<<looks action up in>>--> ActionCatalogue
 ---<<looks fidelity up in>>--> PracticeCatalogue
-
-## PromptStep
 
 ## RobotBrief
 
@@ -526,6 +526,8 @@ An edit of a level that is kept nowhere, such as the session level while the cha
 ------
 + level: str
 ----
+
+## PromptStep
 
 One step of an item, as the queue's file and set_steps hold it: its text and where it stands. A step has no behaviour of its own: its item's ItemSteps change it, and ItemStep is the tool that names one.
 

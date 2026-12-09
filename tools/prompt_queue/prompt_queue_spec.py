@@ -624,6 +624,66 @@ with describe(Queue):
             self.queue.item(self.goal).add_step("[human review] Merge to main now?")
             expect(self.queue.waiting_decisions).to(equal([{"item": self.goal, "step": 3, "question": "Merge to main now?"}]))
 
+    with context("that no card is left to work"):
+        with before.each:
+            self.goal = self.queue.prompts[0].id
+            self.queue.item(self.queue.prompts[1].id).done()
+
+        with context("with the lead's card at a question step its rewritten text no longer marks"):
+            with before.each:
+                self.queue.item(self.goal).assign("lead")
+                self.queue.item(self.goal).set_steps([{"text": "Find why worktrees fail", "state": "done"}, {"text": "[human review] How does a robot reach its worktree?", "state": "pending"}, {"text": "Write the scenarios", "state": "pending"}])
+                self.queue.item(self.goal).edit("Not now: robot worktrees")
+
+            with it("leaves the card waiting on the person, read from the step its pointer stands on"):
+                expect([self.queue.prompts[0].text, self.queue.prompts[0].is_waiting]).to(equal(["Not now: robot worktrees", False]))
+
+            with it("hands the lead nothing"):
+                expect(self.queue.hand_out({})["lead"]).to(equal(None))
+
+            with it("hands the lead its card once the person ticks the question"):
+                self.queue.item(self.goal).step(2).review_done()
+                expect(self.queue.hand_out({})["lead"]["id"]).to(equal(self.goal))
+
+        with context("with a robot's card done but a step it never ticked, then a reviewer's summary"):
+            with before.each:
+                self.queue.item(self.goal).assign("Atlas")
+                self.queue.item(self.goal).set_steps([{"text": "Fix the model", "state": "done"}, {"text": "Commit and push", "state": "pending"}])
+                self.queue.item(self.goal).done()
+                self.queue.item(self.goal).add_step("[review summary] No problems found")
+
+            with it("leaves the card waiting on the person's tick of the summary"):
+                expect(self.queue.prompts[0].is_waiting).to(equal(False))
+
+            with it("never hands the card to its bot, so its stopped robot is not checked on"):
+                expect(self.queue.hand_out({})["cards"]).to(equal([]))
+
+            with it("puts no decision mark on the card when the lead marks it waiting on the person"):
+                self.queue.item(self.goal).wait_on_person()
+                expect(self.queue.prompts[0].text).to(equal("Write the scenarios"))
+
+            with it("waits to be done again once the person ticks the summary"):
+                self.queue.item(self.goal).step(3).review_done()
+                expect(self.queue.prompts[0].is_waiting).to(equal(True))
+
+        with context("with the lead's card sent to the lead"):
+            with before.each:
+                self.queue.item(self.goal).assign("lead")
+
+            with it("hands the lead nothing while it still holds that card, naming the lead as working"):
+                expect(self.queue.hand_out({"lead": self.goal})).to(equal({"unassigned": [], "working": ["lead"], "cards": [], "lead": None}))
+
+            with it("hands the lead its next card once that card is done"):
+                made = self.queue.new_item("Reinstall")["id"]
+                self.queue.item(made).assign("lead")
+                self.queue.item(self.goal).done()
+                expect(self.queue.hand_out({"lead": self.goal})["lead"]["id"]).to(equal(made))
+
+            with it("counts the lead against none of the robots running at once"):
+                for name in ["Cog", "Zap", "Gizmo", "Pixel"]:
+                    self.queue.new_bot(name, "", [{"text": f"{name}'s card"}])
+                expect([card["bot"] for card in self.queue.hand_out({"lead": self.goal})["cards"]]).to(equal(["Cog", "Zap", "Gizmo", "Pixel"]))
+
     with context("that the person asks the lead for a full run from the band"):
         with it("queues a card on the lead asking for the whole of each tier named, in tier order"):
             self.queue.ask_full_run(["e2e", "unit", "heavy"])

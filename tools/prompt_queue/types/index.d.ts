@@ -1,8 +1,8 @@
 /** One prompt waiting in the queue, for the agent to do as if the person typed it, as prompt-queue's tools answer it. */
 /** is_done: its work is done; it stays in its place, drawn dim, until the queue is cleared. robot: the sub-agent it is given to.
  * waits_on_chat: the id of another chat whose work it waits on; a card waiting on the person asks a decision instead.
- * is_waiting: it waits to be done, neither done, asking a decision, waiting at a [review summary] step for the person's
- * tick (which puts no decision mark on it), nor waiting on another chat, so the queue's pointer
+ * is_waiting: it waits to be done, neither done, asking a decision, waiting on the person by its steps (its pointer on a
+ * human step, or a [review summary] not ticked, whatever its text says), nor waiting on another chat, so the queue's pointer
  * may stand on it and a robot stopped with it not done is checked on.
  * step_pointer: the place, from 0, of its first step not done, where its steps' pointer stands.
  * human_steps: the number, from 1, of each human step, whose text starts with [human review] or [review summary]: the person's to tick. */

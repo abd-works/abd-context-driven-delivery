@@ -48,13 +48,17 @@ const CHATS = [
 type Step = { text: string; state: 'pending' | 'in_progress' | 'done'; tool?: { action: string; fidelity: string; format: string; stage: string; practice: string; colour: string; words: string } }
 type Prompt = { id: string; text: string; steps?: Step[]; attachments?: string[]; is_done?: boolean; robot?: string; waits_on_chat?: string }
 
-/** A prompt as the cdd server answers it: with whether it waits to be done (neither done, asking a decision, nor waiting
- * on another chat) and where its steps' pointer stands, as tools/prompt_queue's QueuedPrompt sends them. */
+/** A prompt as the cdd server answers it: with whether it waits to be done (neither done, asking a decision, waiting on
+ * the person by its steps, as ItemSteps.waits_on_person reads them, nor waiting on another chat) and where its steps'
+ * pointer stands, as tools/prompt_queue's QueuedPrompt sends them. */
 function answered(prompt: Prompt) {
   const steps = prompt.steps ?? []
   const pointer = steps.findIndex(step => step.state !== 'done')
   const human_steps = steps.flatMap((step, place) => step.text.startsWith('[human review]') ? [place + 1] : [])
-  return { ...prompt, is_waiting: !prompt.is_done && !prompt.text.startsWith('[decision required]') && !prompt.waits_on_chat, step_pointer: pointer === -1 ? steps.length : pointer, human_steps }
+  const isAtHumanStep = pointer !== -1 && /^\[(human review|review summary)\]/.test(steps[pointer]!.text)
+  const awaitsReviewTick = steps.some(step => step.text.startsWith('[review summary]') && step.state !== 'done')
+  const is_waiting = !prompt.is_done && !prompt.text.startsWith('[decision required]') && !isAtHumanStep && !awaitsReviewTick && !prompt.waits_on_chat
+  return { ...prompt, is_waiting, step_pointer: pointer === -1 ? steps.length : pointer, human_steps }
 }
 
 /** The decisions a card waits on the person for, as Queue.waiting_decisions answers them: each human step not ticked on
@@ -116,7 +120,8 @@ function promptQueueTools(prompts: Prompt[]) {
     // As Queue.show: the queue in brief, one line for each open card.
     'queue.show': () => prompts.filter(prompt => !prompt.is_done).map(prompt => `[${prompt.id}] ${prompt.text}`).join('\n'),
     // As Queue.hand_out decides: no card while an open card is on no bot; else each bot's first card that waits, at
-    // most four robots running, a bot still working the card it was handed counted and passed over.
+    // most four robots running, a bot still working the card it was handed counted and passed over; the lead's own
+    // card handed once, as a robot's is, the lead still holding it named working and counted against none of the four.
     'queue.hand_out': args => {
       const handed = Object.fromEntries(Object.entries(args.handed as Record<string, string>).map(([robot, card]) => [robot.toLowerCase(), card]))
       const unassigned = prompts.filter(prompt => !prompt.is_done && !prompt.robot).map(({ id, text }) => ({ id, text }))
@@ -126,7 +131,9 @@ function promptQueueTools(prompts: Prompt[]) {
       const working = bots.filter(bot => next(bot) !== undefined && next(bot)!.id === handed[bot.toLowerCase()])
       const free = bots.filter(bot => !working.includes(bot) && next(bot) !== undefined)
       const room = unassigned.length ? 0 : Math.max(0, 4 - working.length)
-      return { unassigned, working, cards: free.slice(0, room).map(bot => ({ bot, id: next(bot)!.id, text: next(bot)!.text })), lead: lead ? { id: lead.id, text: lead.text } : null }
+      const isLeadWorking = lead !== undefined && lead.id === handed.lead
+      const cards = free.slice(0, room).map(bot => ({ bot, id: next(bot)!.id, text: next(bot)!.text }))
+      return { unassigned, working: isLeadWorking ? [...working, 'lead'] : working, cards, lead: lead && !isLeadWorking ? { id: lead.id, text: lead.text } : null }
     },
     'queue.switch_on': () => {
       switched.isOn = true
@@ -4538,6 +4545,62 @@ test('renaming a robot with no sub-agent asks this chat nothing', async ($, on) 
   await ui.input({ key: EDIT_BOX, text: 'Cogs' })
   await ui.unmount()
   await unawaitedWorkSettled()
+
+  expect(asked).toEqual([])
+})
+
+// Card 9bf1c8620ee0: with no card left to work, the queue sent the chat Take prompt for the lead's deferred card at every
+// turn's end. The lead is asked to take its own card once, as a robot is handed its card once, and the person's tick of
+// a step starts the queue again.
+const LEADS_CARD = [{ id: 'l', text: 'Fix a typo in the brief', robot: 'lead' }] as Prompt[]
+
+test("the lead asked to take its own card is remembered as holding it", async ($, on) => {
+  const { seeded } = await handOut($, on, LEADS_CARD)
+
+  expect((seeded.stored.sentCards as { value: Record<string, string> }).value).toEqual({ lead: 'l' })
+})
+
+test("a turn ending while the lead still holds its own card asks the lead nothing again", async ($, on) => {
+  const { asked } = await handOut($, on, LEADS_CARD, { lead: 'l' })
+
+  expect(asked).toEqual([])
+})
+
+test("the lead's card is forgotten once the lead no longer holds it, so it is asked again when it waits again", async ($, on) => {
+  const { seeded } = await handOut($, on, [{ ...LEADS_CARD[0]!, is_done: true }], { lead: 'l' })
+
+  expect((seeded.stored.sentCards as { value: Record<string, string> }).value).toEqual({})
+})
+
+/** The person ticks step 1, a question, of the lead's card while this chat is in no turn, with the queue in sub-agent
+ * mode playing or not: what this chat was then asked. */
+async function tickedLeadsQuestion($: TestEngine, on: TestOn, isPlaying: boolean) {
+  const questioned = [{ ...LEADS_CARD[0]!, steps: [{ text: '[human review] Defer it?', state: 'in_progress' }, { text: 'Fix the brief', state: 'pending' }] }] as Prompt[]
+  const seeded = seedQueue(on, true, '', questioned)
+  seeded.setSubAgentMode(true)
+  seeded.stored.openSteps = { value: ['l'], version: 1 }
+  seeded.stored.isPlaying = { value: isPlaying, version: 1 }
+  seeded.stored.sentCards = { value: { lead: 'l' }, version: 1 }
+  const asked: string[] = []
+  on('prompt.submit', (_, e) => {
+    asked.push(e.text)
+    return { text: e.text }
+  })
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'decision-review-l-1' })
+  await ui.unmount()
+  await unawaitedWorkSettled()
+  return asked
+}
+
+test("the person's tick of a question on the lead's card starts the queue again, asking the lead to take it", async ($, on) => {
+  const asked = await tickedLeadsQuestion($, on, true)
+
+  expect(asked.map(text => text.startsWith('Take prompt [l] on the queue now'))).toEqual([true])
+})
+
+test("the person's tick asks nothing while the queue is not playing", async ($, on) => {
+  const asked = await tickedLeadsQuestion($, on, false)
 
   expect(asked).toEqual([])
 })

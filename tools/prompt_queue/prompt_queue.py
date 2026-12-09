@@ -363,9 +363,17 @@ class ItemSteps:
         return self.pointer + 1 in self.human_steps
 
     @property
-    def is_at_review_summary(self) -> bool:
-        """Whether the pointer stands on a [review summary] step: the work waits on the person's tick, but asks nothing."""
-        return self.pointer < len(self._steps) and self._steps[self.pointer]["text"].startswith(REVIEW_SUMMARY_MARK)
+    def awaits_review_tick(self) -> bool:
+        """Whether a [review summary] step is not ticked: the work waits on the person's tick, but asks nothing. A
+        reviewer adds the summary only once the robot has called its card done, so a step the robot left unticked before
+        it does not make the card work to do again."""
+        return any(step["text"].startswith(REVIEW_SUMMARY_MARK) and step["state"] != "done" for step in self._steps)
+
+    @property
+    def waits_on_person(self) -> bool:
+        """Whether the work waits on the person, read from the steps themselves: the pointer stands on a human step, or
+        a [review summary] step is not ticked."""
+        return self.is_at_human_step or self.awaits_review_tick
 
     @property
     def are_all_done(self) -> bool:
@@ -559,7 +567,7 @@ class Item:
         their step; waiting on another chat; or stopped with the card not done."""
         if self.is_done:
             return "done"
-        if self._text.startswith(DECISION_MARK) or self.steps.is_at_human_step:
+        if self._text.startswith(DECISION_MARK) or self.steps.waits_on_person:
             return "waiting on the person"
         if self._waits_on_chat:
             return "waiting on another chat"
@@ -588,10 +596,10 @@ class Item:
     @data_field
     def is_waiting(self) -> bool:
         """Whether it waits to be done: not done, asking no decision of the person, which an item whose text starts
-        with [decision required] does, waiting at no [review summary] step for the person's tick, and waiting on no
-        other chat. The queue's pointer stands on the first item that waits, and a bot's stopped sub-agent is checked on
-        only for an item that waits to be done."""
-        return (not self.is_done and not self._text.startswith(DECISION_MARK) and not self.steps.is_at_review_summary
+        with [decision required] does, waiting on the person by its steps (its pointer on a human step, or a [review
+        summary] not ticked), whatever its text now says, and waiting on no other chat. The queue's pointer stands on
+        the first item that waits, and a bot's stopped sub-agent is checked on only for an item that waits to be done."""
+        return (not self.is_done and not self._text.startswith(DECISION_MARK) and not self.steps.waits_on_person
                 and not self._waits_on_chat)
 
     @property
@@ -649,7 +657,7 @@ class Item:
     @mcp
     @agent_tool
     def wait_on_person(self) -> dict:
-        """Mark this item waiting on the person's answer, such as their yes: its text starts with [decision required], so the queue's pointer passes over it and a bot whose sub-agent stopped on it is not checked on, until stop_waiting clears the wait. It waits on no other chat. An item waiting at a [review summary] step gets no mark: it waits on the person's tick already and asks nothing, so it is never listed as a decision. Answers only that it worked."""
+        """Mark this item waiting on the person's answer, such as their yes: its text starts with [decision required], so the queue's pointer passes over it and a bot whose sub-agent stopped on it is not checked on, until stop_waiting clears the wait. It waits on no other chat. An item with a [review summary] step not ticked gets no mark: it waits on the person's tick already and asks nothing, so it is never listed as a decision. Answers only that it worked."""
         return self._held_queue.change(self._id, Item._wait_on_person)
 
     @mcp
@@ -719,7 +727,7 @@ class Item:
 
     def _wait_on_person(self) -> None:
         self._waits_on_chat = ""
-        if not self._text.startswith(DECISION_MARK) and not self.steps.is_at_review_summary:
+        if not self._text.startswith(DECISION_MARK) and not self.steps.awaits_review_tick:
             self._text = f"{DECISION_MARK} {self._text}"
 
     def _wait_on_chat(self, chat: str) -> None:
@@ -1530,8 +1538,8 @@ class Queue:
     @mcp
     @agent_tool
     def hand_out(self, handed: dict[str, str]) -> dict:
-        """Answer what the lead hands out next in sub-agent mode, where every card belongs to a bot. handed is the card each robot was last handed, its id by the robot's name. While any open card is on no bot, unassigned lists each, id and text, and no card is handed out: the lead gives each one a bot by its code area first. Otherwise cards lists the bots to send work to, in queue order, each with its card to work (its first card that waits to be done: never a done card, one asking the person a decision, or one waiting on another chat), at most 4 robots running at once: working lists the bots still working the card they were handed, which count against the 4 and are handed nothing. A bot with no card waiting is not started. A card given to the bot lead is the lead's own small card: lead names the lead's first such card that waits, id and text, which no robot is handed, and none while it has none. Changes nothing."""
-        lead = Bot(self, LEAD_ROBOT).next_item
+        """Answer what the lead hands out next in sub-agent mode, where every card belongs to a bot. handed is the card each robot was last handed, its id by the robot's name. While any open card is on no bot, unassigned lists each, id and text, and no card is handed out: the lead gives each one a bot by its code area first. Otherwise cards lists the bots to send work to, in queue order, each with its card to work (its first card that waits to be done: never a done card, one waiting on the person, or one waiting on another chat), at most 4 robots running at once: working lists the bots still working the card they were handed, which count against the 4 and are handed nothing. A bot with no card waiting is not started. A card given to the bot lead is the lead's own small card: lead names the lead's first such card that waits, id and text, which no robot is handed, and none while it has none. The lead is handed its card once, as a robot is: while handed names that card for lead and it is still the lead's card to work, lead is none and working names lead, which counts against none of the 4. Changes nothing."""
+        lead = Bot(self, LEAD_ROBOT)
         bots = [bot for bot in self.bots if not bot.is_lead]
         unassigned = [{"id": item.id, "text": item.text} for item in self.items if not item.is_done]
         handed_to = {robot.casefold(): card for robot, card in handed.items()}
@@ -1539,7 +1547,12 @@ class Queue:
         free = [bot for bot in bots if bot not in working and bot.next_item is not None]
         room = 0 if unassigned else max(0, MOST_ROBOTS_AT_ONCE - len(working))
         cards = [{"bot": bot.name, "id": bot.next_item.id, "text": bot.next_item.text} for bot in free[:room]]
-        return {"unassigned": unassigned, "working": [bot.name for bot in working], "cards": cards, "lead": {"id": lead.id, "text": lead.text} if lead else None}
+        is_lead_working = lead.is_working(handed_to.get(LEAD_ROBOT, ""))
+        return {"unassigned": unassigned, "working": [bot.name for bot in working] + ([lead.name] if is_lead_working else []), "cards": cards, "lead": self._lead_card(lead, is_lead_working)}
+
+    def _lead_card(self, lead: Bot, is_working: bool) -> dict | None:
+        card = None if is_working else lead.next_item
+        return {"id": card.id, "text": card.text} if card else None
 
     @mcp
     @agent_tool
