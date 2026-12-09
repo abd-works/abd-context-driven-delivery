@@ -53,14 +53,26 @@ class ChatPointer:
     of transcript lines, such as ``1-40``, that the line covers. A chat the server cannot name is written ``no-chat``.
     """
 
-    def __init__(self, chat_id: str, transcript: Path | None = None, lines: str | None = "") -> None:
+    def __init__(self, chat_id: str, transcript: Path | None = None, lines: str | None = "", *, missing: Path | None = None, is_found_later: bool = False) -> None:
         """lines is the range of transcript lines the pointer covers; ``None`` for every line of the transcript so far,
-        counted the first time they are asked for."""
+        counted the first time they are asked for. A pointer found later looks its transcript up by chat_id the first
+        time it is read, naming missing when none is there: the server names the chat of every call, a chip press and
+        a chat's check-in every second among them, and most of them never read it."""
         self.id = chat_id
-        self.transcript = Path(transcript) if transcript is not None else None
-        # A pointer to every line so far counts them only when asked: a transcript can be tens of megabytes, and the
-        # server names the chat of every call, a chat's check-in every second among them, but writes few log lines.
+        self._transcript = Path(transcript) if transcript is not None else None
+        self._missing = missing
+        self._is_found = not is_found_later
+        # A pointer to every line so far counts them only when asked: a transcript can be tens of megabytes, but few
+        # calls write a log line.
         self._lines = lines
+
+    @property
+    def transcript(self) -> Path | None:
+        """The chat's transcript; none, or the missing path it was given, when none is found."""
+        if not self._is_found:
+            self._is_found = True
+            self._transcript = _ClaudeProjects().transcript_of(self.id) or self._missing
+        return self._transcript
 
     @property
     def lines(self) -> str:
@@ -92,8 +104,7 @@ class ChatPointer:
         if not chat_id and not transcript:
             return None, sent.remaining
         if not transcript:
-            found = cls.from_claude_chat(chat_id)
-            transcript = str(found.transcript) if found is not None else "unknown"
+            return cls(chat_id, None, (lines or "").strip() or None, missing=Path("unknown"), is_found_later=True), sent.remaining
         return cls.of(chat_id or "unknown", transcript, lines), sent.remaining
 
     @classmethod
@@ -110,7 +121,7 @@ class ChatPointer:
         cleaned = (chat_id or "").strip()
         if not _CHAT_ID.fullmatch(cleaned) or cleaned in _NOT_A_CHAT:
             return None
-        return cls.from_claude_chat(cleaned) or cls(cleaned)
+        return cls(cleaned, is_found_later=True)
 
     @classmethod
     def from_claude_session(cls, chat_id: str) -> ChatPointer | None:

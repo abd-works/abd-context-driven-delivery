@@ -55,6 +55,14 @@ with description("a chat pointer"):
             with it("should hand the tool only its own arguments"):
                 expect(self.arguments).to(equal({"path": "cart.py"}))
 
+        with context("whose transcript is written after the call arrived and before anything reads its chat"):
+            with it("should name the chat's transcript, looked up only when read"):
+                chat, _ = ChatPointer.taken_from({"conversation_id": CHAT_ID})
+                transcript = self.config / "projects" / "C--dev-later" / f"{CHAT_ID}.jsonl"
+                transcript.parent.mkdir(parents=True)
+                transcript.write_text('{"type": "user"}\n', encoding="utf-8")
+                expect(chat.transcript).to(equal(transcript))
+
         with context("with no transcript by that name"):
             with it("should name no transcript"):
                 chat, _ = ChatPointer.taken_from({"conversation_id": CHAT_ID})
