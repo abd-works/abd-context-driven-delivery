@@ -10,7 +10,7 @@ from typing import Callable, Iterable, List, Optional, Tuple, Union
 from cdd_guidance.practices.source_code import CallGraph
 from cdd_guidance.practices.source_code import CODE_LANGUAGES, JAVASCRIPT, PYTHON, TYPESCRIPT, BraceCall, CodeBody, CodeLanguage, InsideLines, WrittenBlock
 from harness.graph.graph import Graph
-from harness.graph.persistent_node import OwnLinesNotWritten
+from harness.graph.node_lines import NodeLines
 
 from cdd_guidance.practices.bdd.model.spec_reshape import SpecReshape
 from harness.guidance.practice_formats import Reshaped, Written
@@ -35,16 +35,6 @@ ParentBlock = Union[BddModel, Description, Context]
 # The name of the describe a nested block is read inside when it is read standing alone (``block_read``), which no
 # render writes.
 _HELD_ALONE = "a block read alone"
-
-
-def _phrase_renamed(text: str, old: str, new: str) -> str:
-    """text with the first place it writes old as a whole phrase, in any case, written with new, in lower case where
-    text writes old in lower case."""
-    found = re.search(rf"(?<![\w$]){re.escape(old)}(?![\w$])", text, re.IGNORECASE)
-    if found is None:
-        return text
-    written = new.lower() if found.group(0).islower() else new
-    return text[:found.start()] + written + text[found.end():]
 
 
 def _blank_top(lead: List[str]) -> List[str]:
@@ -123,15 +113,9 @@ class CodeBddModel(BddModel):
         self.check_readable(text)
         return self.parse_code(text)
 
-    def renamed_in_read(self, read: BddModel, name: str) -> None:
-        """Call read, this spec as its language's adapter read it from its code, name: its first top describe that
-        writes the spec's old name as a whole phrase writes name there in the case it writes it, as
-        `describe('a comment box')` writes the spec Comment Box. A spec whose top describes do not write the old name is
-        not renamed (*OwnLinesNotWritten*)."""
-        top = next((each for each in read.descriptions if _phrase_renamed(each.name, self.name, name) != each.name), None)
-        if top is None:
-            raise OwnLinesNotWritten(self, "rename")
-        top.name = _phrase_renamed(top.name, self.name, name)
+    def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
+        """Write nothing: code names a spec by its file, which a rename does not move, and writes its top describe's new
+        name as that describe's own rename (``BddModel.rename``)."""
 
     def spec_read(self, lines: List[str]) -> "CodeBddModel":
         """The spec lines write, read by a model of this language made for it alone, which renders it again."""

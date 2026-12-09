@@ -402,7 +402,7 @@ with story("Write Node Edit To Code"):
         with and_("the code format has passed the rename in the Change Log"):
             expect(self.project.passed("python")).to(equal(self.project.last_change))
         with and_("the realization's title names the new name"):
-            expect(self.project.lines_changed(BDD_REALIZATION)).to(equal([("# BDD Realization — change log", "# BDD Realization — Change Journal")]))
+            expect(self.project.lines_changed(BDD_REALIZATION)).to(equal([("# BDD Realization — change log", "# BDD Realization — Change Journal"), ("### the change log a graph keeps its edits in", "### the change journal a graph keeps its edits in")]))
 
     with scenario("Each practice writes its node's edit on the node's own lines in its code file | UX | screen Story Map | cdd_guidance/practices/stories/app/story-map/story-map.tsx"):
         with given("the code format is active for the UX practice"):
@@ -732,16 +732,15 @@ with story("Write Node Edit To Code"):
 
     with scenario("A practice that cannot write code yet fails loudly and keeps the change"):
         with given("the code format is active for a practice whose nodes cannot yet write their code lines"):
-            # BDD: the spec's top describe in code does not write the spec's name, so python cannot write the rename.
-            unnamed = BDD_SPEC_CODE_TEXT.replace("the change log a graph keeps its edits in", "a graph's edit history")
-            self.project = CodeProject({BDD_REALIZATION: BDD_REALIZATION_TEXT, BDD_SPEC_CODE: unnamed}, "bdd", {"realization": "markdown", "development": "python"})
+            # BDD: the realization draws a context its code spec does not hold yet, so python cannot write its move.
+            self.project = CodeProject({BDD_REALIZATION: BDD_REALIZATION_TWO_CONTEXTS_TEXT, BDD_SPEC_CODE: BDD_SPEC_CODE_TEXT}, "bdd", {"realization": "markdown", "development": "python"})
             self.failures = FailuresTold()
-        with when("the Agent renames one of its nodes"):
-            # Agent -> aggregate.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("python", change)
-            #   -> PersistentNode.lines_written_in -> False -> WriteFailuresTold.failed(FailedWrite)
-            self.project.call_from_chat("spec.rename", file=BDD_REALIZATION, read_path="change-log", name="Change Journal")
-        with then("the chat is sent a Failed Write naming the rename, the code format and the file"):
-            expect([told for told in self.failures.told if told.startswith("python could not write change 1 (rename on change-log) to .context/change-log-bdd-realization.md")]).not_to(be_empty)
-        with and_("the Change Log keeps the rename until the code format passes it"):
+        with when("the Agent moves one of its nodes"):
+            # Agent -> context.move_before -> PersistentNode.persist(change) -> PersistentNode.write_in("python", change)
+            #   -> BehaviorNode.lines_written_in -> HoldsBlocks.written_in -> OwnLinesNotWritten -> WriteFailuresTold.failed(FailedWrite)
+            self.project.call_from_chat("context.move_before", file=BDD_REALIZATION, read_path=REALIZED_WITHDRAWN, other={"file": BDD_REALIZATION, "read_path": REALIZED_APPENDED})
+        with then("the chat is sent a Failed Write naming the move, the code format and the file"):
+            expect([told for told in self.failures.told if told.startswith(f"python could not write change 1 (move_before on {REALIZED_WITHDRAWN}) to .context/change-log-bdd-realization.md")]).not_to(be_empty)
+        with and_("the Change Log keeps the move until the code format passes it"):
             expect((self.project.passed("python"), self.project.last_change)).to(equal((0, 1)))
             logging.getLogger("harness.graph.write_failures").removeHandler(self.failures)
