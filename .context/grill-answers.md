@@ -32,3 +32,11 @@ Pane.open_nodes with open and close operations: each pane remembers its own expa
 
 The Knowledge Graph Explorer draws each node with the generated whole view at the root of its practice's client/ (StoryViewGenerated from stories/client/), else ModelNodeViewGenerated; there are no hand-kept practice graph views and no client/knowledge_graph folders (the person, 2026-12-08). How the explorer finds a node type's view is still open, marked ? in the sketch.
 
+### Increment 3: Session.selection is the parent's node and the path to it
+
+Session.selection holds the node a person is on and the path taken to reach it: practice -> node -> edge -> node, the edge crossing practices or not. Only the parent pane sets it; it does not matter which pane clicked. A pane with sync off ignores it; a synced pane, another pane the parent, selects the node of its own practice on the path and opens it with all its children, and with filter to parent on shows only that node (the person, 2026-12-08).
+
+### Increment 3: a following pane takes the deepest node of its practice, else clears
+
+When several nodes on the parent's selection path are of a synced pane's practice, the pane follows the deepest, the last on the path. When none is, the pane selects nothing and closes every open node, so no connection is shown where none exists (the person, 2026-12-08).
+

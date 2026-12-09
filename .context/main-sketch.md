@@ -57,8 +57,24 @@
 ##### SessionClientGenerated : Session
 
 ```
-// existing: name, branch, worktree, version, selection; after, select, handoffSession
-// the session linking every pane follows: the version it reads again on, the selection a parent made
+// existing: name, branch, worktree, version; after, handoffSession
+// the session linking every pane follows: the version it reads again on, the selection the parent made
+selection                                 // SelectionPath: the node selected and the path taken to it (the person, 2026-12-08)
+select path
+   // called only by the parent pane's view; it does not matter which pane clicked, only what the parent's selected node is
+   // moves the version, so every pane reads again on Session.after
+// ? replaces the panel model's selection: string[] and select(node_ids)
+```
+
+##### SelectionPath
+
+```
+// ? new value: the node a person is on and the path taken to reach it, from a practice
+// practice -> node -> edge -> node, as in stories -> Add Book To Cart -> realized by -> Cart
+// or practice -> node -> cross-practice edge -> node, as in stories -> Add Book To Cart -> shown on -> Cart screen (ux)
+steps                                     // the practice, then each node and the edge taken to the next
+node                                      // the last node: the one selected
+nodes of practice                         // the nodes on the path that are of one practice
 ```
 
 ##### SessionsView
@@ -76,8 +92,8 @@
 ##### SessionSelectionView
 
 ```
-// ? — the part of a pane that says its selection to the Session and follows the parent's while synced
-// composed into each explorer's view, not a base it extends
+// ? — the part of a pane's view that, in the parent pane, says the node selected and its path to the Session (SessionClientGenerated.select)
+// composed into each explorer's view, not a base it extends; what a following pane shows is decided on its Pane, in Python
 ```
 
 #### repo/
@@ -213,7 +229,19 @@
 open_nodes                                // the nodes this pane's tree shows open
 ? open node
 ? close node
-// a parent's selection still opens the path to the selected node in the panes that follow it
+is_parent, is_synced                      // existing in the panes model: make_parent, sync
+? filters_to_parent                       // whether a synced pane shows only the parent's selected node, expanded
+? filter to parent on
+// Following the parent (the person, 2026-12-08)
+? follow selection                        // the Session's selection, read again on Session.after
+   // not synced: ignores it
+   // the parent: sets it, never follows it (SessionSelectionView -> Session.select)
+   // synced, another pane the parent: when the selected node, or a node on its path, is of this pane's practice, selects it and opens it with all its children
+   //    when more than one node on the path is of this pane's practice: the deepest, the last on the path (the person, 2026-12-08)
+   //    a pane of every practice (Knowledge Graph, File Explorer, Content Viewer) takes the selected node itself
+   //    filters_to_parent on: shows only that node, opened with all its children
+   //    no node on the path of its practice: selects nothing and closes every open node, so no link is shown where none exists (the person, 2026-12-08)
+selected                                  // the node this pane shows selected
 ```
 
 #### graph/
@@ -256,12 +284,6 @@ toggle show rules
 trees                                     // existing: the trees of every practice, filtered by filter and the GuidanceSelection
 // the selected node stays on the Session (Session.select), not here
 // each set or toggle moves the Session's version, so every pane reads again on Session.after
-```
-
-##### LinkedNodes
-
-```
-// ? — the nodes linked to a given node, followed on the graph's edges, never by name; a child pane shows only these for the parent's selected node
 ```
 
 ##### KnowledgeGraphApp <<application>>
@@ -675,4 +697,95 @@ when the Knowledge Graph Explorer draws the tree
                  ? found by its node type through the views the Stories practice registered
 then "Add Book To Cart" shows its generated fields and controls
     and a node of no practice class shows ModelNodeViewGenerated
+```
+
+### Drive Child Windows From A Parent
+
+##### Person --> Sync All Panes With Parent
+
+```
+given the Story Explorer is the parent
+    and the Class Explorer and the Knowledge Graph Explorer are on
+```
+
+###### the parent sets the session's selection to the node and the path to it
+
+```
+given the person is in the Story Explorer, the parent
+when the person selects the story "Add Book To Cart" under the epic "Sell Books"
+    realization: sessionClient.select(path)                     // by SessionSelectionView in the parent's view
+                   -> session.select                           // MCP: session.select
+                   -> Session.select(SelectionPath(stories -> Sell Books -> Add Book To Cart))
+                        -> session.version moves
+then the session's selection is "Add Book To Cart" with its path stories, Sell Books, Add Book To Cart
+```
+
+###### a pane with sync off ignores the selection
+
+```
+given the Class Explorer's sync is off
+    and the Class Explorer shows the class Till selected
+when the parent selects the story "Add Book To Cart"
+    realization: Session.after -> paneClient.follow() -> Pane.follow(session.selection)   // not synced: changes nothing
+then the Class Explorer still shows Till selected
+```
+
+##### Person --> Filter Other Practice Node Children To Items Linked To Parent UI Selected Node
+
+###### a synced pane selects and opens the node of its practice on the parent's path
+
+```
+given the Class Explorer is synced
+    and the parent's selection is stories -> Add Book To Cart -> realized by -> Cart
+when the panes read the session again
+    realization: Pane.follow(session.selection)
+                   -> SelectionPath.nodes_of_practice("clean_engineering")    // [Cart]
+                   -> Pane.selected = Cart, Pane.open_nodes += Cart and all its children
+then the Class Explorer shows the class Cart selected and opened, with all its operations and properties
+```
+
+###### with filter to parent on, a synced pane shows only that node
+
+```
+given the Class Explorer is synced and filters to the parent
+    and the parent's selection is stories -> Add Book To Cart -> realized by -> Cart
+when the panes read the session again
+then the Class Explorer shows only the class Cart, opened with all its children
+    and no other class
+```
+
+###### a pane of every practice takes the selected node itself
+
+```
+given the Knowledge Graph Explorer is synced
+    and the parent's selection is stories -> Add Book To Cart -> realized by -> Cart
+when the panes read the session again
+then the Knowledge Graph Explorer shows the class Cart selected and opened with all its children
+```
+
+###### a pane follows the deepest node of its practice on the path
+
+```
+given the Class Explorer is synced
+    and the parent's selection is stories -> Add Book To Cart -> realized by -> Cart -> calls -> Till
+when the panes read the session again
+    realization: Pane.follow(session.selection)
+                   -> SelectionPath.nodes_of_practice("clean_engineering")    // [Cart, Till]
+                   -> the last of them: Till
+then the Class Explorer shows the class Till selected and opened
+    and not Cart
+```
+
+###### a pane with no node of its practice on the path selects nothing and closes
+
+```
+given the Class Explorer is synced
+    and the Class Explorer shows the class Till selected and opened
+    and the parent's selection is stories -> Sell Books -> Add Book To Cart, which reaches no class
+when the panes read the session again
+    realization: Pane.follow(session.selection)
+                   -> SelectionPath.nodes_of_practice("clean_engineering")    // []
+                   -> Pane.selected = none, Pane.open_nodes = none
+then the Class Explorer shows no class selected
+    and every node it had open is closed
 ```
