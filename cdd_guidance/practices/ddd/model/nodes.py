@@ -216,6 +216,14 @@ class Aggregate(DomainNode, Module):
         """Take this aggregate and every node headed under it out of its markdown file and off the knowledge graph, and
         answer it (``PersistentNode.removed``)."""
         return self.removed()
+
+    @mcp
+    @agent_tool
+    @persisted
+    def edit_description(self, description: str) -> Aggregate:
+        """Write description as the paragraphs under this aggregate's heading in its markdown file, every other line as it
+        was, and answer it (``PersistentNode.described``)."""
+        return self.described(description)
     _belongs = {
         ("Entity", "Aggregate"),
         ("ValueObject", "Aggregate"),

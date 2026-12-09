@@ -1,5 +1,5 @@
 """A single node edit answers the person within a second: one rename of a class, an aggregate, a spec and a screen, an
-aggregate moved and removed,
+aggregate's description edited, an aggregate moved and removed,
 made through the cdd server's own node tools as a chat calls them, and one story rename and one step edit made as the
 Story editor calls them, on a throwaway project holding this repository's story map and its scenarios, with markdown,
 drawio, whiteboard and code active. The session's graph is current before the edit, as it is once the session is open
@@ -306,6 +306,11 @@ def _aggregate_removed() -> _Renamed:
 
 
 @functools.cache
+def _aggregate_described() -> _Renamed:
+    return _project().renamed("aggregate.edit_description", file=DOMAIN_MODEL, read_path="book", description="A book keeps one price at a time.")
+
+
+@functools.cache
 def _screen_renamed() -> _Renamed:
     return _project().renamed("screen.rename", file=UX_MAP, read_path="ordering/catalog", name="Story Map")
 
@@ -350,6 +355,16 @@ with description("a single node edit, made from a chat's node tool on a project 
 
         with it("writes the rename in the change log"):
             expect(_screen_renamed().logged).to(equal(["rename"]))
+
+    with context("an aggregate's description edited"):
+        with it("answers within a second"):
+            expect(_aggregate_described().seconds).to(be_below(_ANSWER_BUDGET_SECONDS))
+
+        with it("answers with the described aggregate"):
+            expect(_aggregate_described().answer).to(contain("Book"))
+
+        with it("writes the description edit in the change log"):
+            expect(_aggregate_described().logged).to(equal(["edit_description"]))
 
     with context("an aggregate moved before another"):
         with it("answers within a second"):

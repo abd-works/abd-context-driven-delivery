@@ -82,12 +82,12 @@ class MarkdownProject:
 
     def nodes_held(self) -> list[tuple]:
         """Each node the session's knowledge graph holds read from the file, by its kind, name, path and lines, with the
-        names of its children in order."""
+        names of its children in order and its description."""
         graph = ToolCall({}, self.root).session.graph
         held = []
         for practice in graph.practices.opened.values():
             nodes = practice.reading.in_graph
-            held.extend((node.type, node.name, node.path, node.source.start_line, node.source.end_line, [child.name for child in nodes.edge_index.direct_children(node)]) for node in nodes.nodes() if node.source is not None and node.source.file == self.file)
+            held.extend((node.type, node.name, node.path, node.source.start_line, node.source.end_line, [child.name for child in nodes.edge_index.direct_children(node)], node.get_fact("description")) for node in nodes.nodes() if node.source is not None and node.source.file == self.file)
         return sorted(held, key=str)
 
     def nodes_read_again(self) -> list[tuple]:
@@ -282,6 +282,40 @@ with story("Write Node Edit To Markdown"):
             held = self.project.nodes_held()
             expect(held).to(equal(self.project.nodes_read_again()))
         with and_("the markdown format has passed the removes in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("Each practice writes its node's description under the node's heading in its markdown file | Clean Engineering | class ChangeLog | harness/graph/.context/change-log-persistence-model.md"):
+        with given("the markdown format is active for the Clean Engineering practice"):
+            self.project = MarkdownProject(CLASS_MODEL, CLASS_MODEL_TEXT, "clean_engineering", "model")
+        with and_("harness/graph/.context/change-log-persistence-model.md holds the class ChangeLog under its heading, its description just under it"):
+            pass
+        with when("the Agent edits the description of the class ChangeLog through its node tool"):
+            # Agent -> ooad-class.edit_description -> PersistentNode.persist(change) -> PersistentNode.described
+            #   -> HeadingNodeLines.described -> the practice reads the file again -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("ooad-class.edit_description", file=CLASS_MODEL, read_path="change-log", description="Every edit the session made, in order.")
+        with then("harness/graph/.context/change-log-persistence-model.md holds the new description under the class ChangeLog's heading, every other line as it was"):
+            expect(self.project.lines_changed()).to(equal([("The session's record of every edit, see [ChangeLog](#changelog).", "Every edit the session made, in order.")]))
+        with and_("the knowledge graph holds the nodes of harness/graph/.context/change-log-persistence-model.md as a read of the file does now"):
+            held = self.project.nodes_held()
+            expect(held).to(equal(self.project.nodes_read_again()))
+        with and_("the markdown format has passed the description edit in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("Each practice writes its node's description under the node's heading in its markdown file | DDD | aggregate Order | .context/domain-model.md"):
+        with given("the markdown format is active for the DDD practice"):
+            self.project = MarkdownProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, "ddd", "model")
+        with and_(".context/domain-model.md holds the aggregate Order under its heading, its description just under it"):
+            pass
+        with when("the Agent edits the description of the aggregate Order through its node tool"):
+            # Agent -> aggregate.edit_description -> PersistentNode.persist(change) -> PersistentNode.described
+            #   -> HeadingNodeLines.described -> the practice reads the file again -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("aggregate.edit_description", file=DOMAIN_MODEL, read_path="ordering/order", description="An order keeps its lines and its total together.")
+        with then(".context/domain-model.md holds the new description under the aggregate Order's heading, every other line as it was"):
+            expect(self.project.lines_changed()).to(equal([("An order keeps its lines and its total in step.", "An order keeps its lines and its total together.")]))
+        with and_("the knowledge graph holds the nodes of .context/domain-model.md as a read of the file does now"):
+            held = self.project.nodes_held()
+            expect(held).to(equal(self.project.nodes_read_again()))
+        with and_("the markdown format has passed the description edit in the Change Log"):
             expect(self.project.markdown_passed).to(equal(self.project.last_change))
 
     with scenario("A practice that cannot write markdown yet fails loudly and keeps the change"):

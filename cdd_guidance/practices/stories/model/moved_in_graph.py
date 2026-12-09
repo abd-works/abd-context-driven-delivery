@@ -305,7 +305,7 @@ class StoryMovedInGraph(MovedInGraph):
             node.forget_rules()
             return
         for fact in ("row", "outline_row", "named_by_its_place"):
-            self._fact_given(node, fact, getattr(found, fact))
+            self.fact_given(node, fact, getattr(found, fact))
 
     def moved_under(self, moved: Node, parent: Node, node_id: str) -> bool:
         """Make the move of moved to be the last epic under parent, as its lines were moved: its edge from the epic it
@@ -392,7 +392,7 @@ class StoryMovedInGraph(MovedInGraph):
 
     def _describe(self, node: Node, description: str) -> None:
         """Give node description: on the parsed part it is, or among its facts for a node a saved graph made."""
-        self._fact_given(node, _DESCRIPTION_FACT, description)
+        self.fact_given(node, _DESCRIPTION_FACT, description)
 
     def _parent_node(self, read: StoryMap, made: StoryNode, parent: str | None) -> Node | None:
         """The node made goes under: the one the node written just before it among its siblings is under, since a

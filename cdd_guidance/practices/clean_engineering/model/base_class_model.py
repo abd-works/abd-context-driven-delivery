@@ -104,6 +104,8 @@ class OoadClass(OoadNode):
     _semantic_type_name = "OoadClass"
     # Code declares a class on the line that writes `class ChangeLog`, or a script's `interface ChangeLog`.
     code_shapes = ("class {name}", "interface {name}")
+    # A class card's paragraphs under its heading are its intent, which the graph keeps as its description.
+    description_fact = "description"
 
     @mcp
     @agent_tool
@@ -120,6 +122,14 @@ class OoadClass(OoadNode):
         """Take this class and every node headed under it out of its markdown file and off the knowledge graph, and
         answer it (``PersistentNode.removed``)."""
         return self.removed()
+
+    @mcp
+    @agent_tool
+    @persisted
+    def edit_description(self, description: str) -> OoadClass:
+        """Write description as the paragraphs under this class's heading in its markdown file, every other line as it
+        was, and answer it (``PersistentNode.described``)."""
+        return self.described(description)
     # The kinds of member this class holds; a format's class names its own, which spell their lines in that format.
     property_type: type = Property
     operation_type: type = Operation

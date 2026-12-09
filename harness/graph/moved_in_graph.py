@@ -142,7 +142,7 @@ class MovedInGraph:
             return None
         return held
 
-    def _fact_given(self, node: Node, fact: str, value: FactValue) -> None:
+    def fact_given(self, node: Node, fact: str, value: FactValue) -> None:
         """Give node value as fact: on the parsed part it is, or among its facts for a node a saved graph made."""
         if fact in node.graph_facts:
             setattr(node, fact, value)

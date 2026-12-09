@@ -84,3 +84,17 @@ with description("the lines a node headed in a markdown file is written on"):
             read = _lines_named(_read(self.root))
             kept = {(kind, name) for kind, name, _, _ in read}
             expect([named for named in _lines_named(self.graph) if named[:2] in kept]).to(equal(read))
+
+    with context("of a class given a new description"):
+        with before.each:
+            HeadingNodeLines(self.nodes["ChangeLog"], self.graph.file_texts).described("Every change, in order.")
+
+        with it("should write it in place of the paragraph under its heading, its members and the next class as they were"):
+            expect(self.path.read_text(encoding="utf-8")).to(equal(_MODEL.replace("The log of every change.", "Every change, in order.")))
+
+    with context("of a class given no description"):
+        with before.each:
+            HeadingNodeLines(self.nodes["ChangeLog"], self.graph.file_texts).described("")
+
+        with it("should take the paragraph under its heading out, one blank line left before its members"):
+            expect(self.path.read_text(encoding="utf-8")).to(equal(_MODEL.replace("The log of every change.\n\n", "")))

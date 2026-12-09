@@ -14,6 +14,8 @@ if TYPE_CHECKING:
 
 # A markdown heading: its marks, then its words.
 _HEADING = re.compile(r"^(?P<marks>#{1,6})\s+\S")
+# A line of prose, as a description under a heading is written: words, not a member, list, fence, table or emphasis.
+_PROSE = re.compile(r"^\s*[A-Za-z0-9`\[(\"']")
 # The levels a heading of marks stands at; an outline written as indented lines stands below them all.
 MARKED_LEVELS = 6
 
@@ -47,6 +49,19 @@ class HeadingNodeLines(NodeLines):
         while end < len(lines) and not self.heads_next(lines[end]):
             end += 1
         return start, end
+
+    def described(self, description: str) -> None:
+        """Write description as the paragraphs just under its heading, in place of the ones there, every line after them
+        as it was, such as a class card's members; no paragraph for an empty description."""
+        held = self.text
+        heading, under = held[0], held[1:]
+        at = 0
+        while at < len(under) and (not under[at].strip() or _PROSE.match(under[at])):
+            at += 1
+        rest = under[at:]
+        paragraph = ["", *description.strip().splitlines()] if description.strip() else []
+        ending = [""] * (len(under) - len(without_blank_end(under)))
+        self.write_over([heading, *paragraph, *(["", *rest] if rest else ending)])
 
     def taken_out_with_under(self) -> None:
         """Take out its heading, the lines under it and every epic or story under it (``_span_with_under``); the last

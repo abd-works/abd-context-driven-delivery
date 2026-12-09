@@ -314,6 +314,19 @@ class PersistentNode(ModelNode):
         MovedInGraph(node.practice.reading.in_graph, node.source.file).removed(node.path)
         return self
 
+    def described(self, description: str) -> PersistentNode:
+        """Write description as the paragraphs just under this node's heading, every other line as it was
+        (*HeadingNodeLines*), and give the knowledge graph's node the description a read of them gives it, in the fact
+        its kind keeps it in (``description_fact``, *MovedInGraph* ``fact_given``); answer the node. A practice's node class declares the tool."""
+        node = self._graph_node
+        self._own_heading_lines("edit_description").described(description)
+        if self.description_fact:
+            MovedInGraph(node.practice.reading.in_graph, node.source.file).fact_given(node, self.description_fact, " ".join(description.split()))
+        return self
+
+    # The fact a read of its file keeps the paragraphs under its heading in; none when the read keeps none.
+    description_fact = ""
+
     def _own_heading_lines(self, edit: str) -> HeadingNodeLines:
         """Its heading and the lines under it in the markdown file it was read from; a node written otherwise, such as a
         class written in a block inside its root's card or a node read from code, refuses edit (*OwnLinesNotWritten*)."""
@@ -338,10 +351,10 @@ class PersistentNode(ModelNode):
         """Write change in this node's own lines in format, a format other than its own file's; whether it could. A
         drawing draws the node as a cell, which a rename renames (*DrawnCells*); a code file writes its name in the
         shapes its kind declares (*NamedLines*). Code keeps no order of a model's headings, so a move has nothing to
-        write there, nor a removal of a node no code writes. Every other edit is written only once a format's node class
-        says how."""
-        if Format(format).is_code and change.operation in ("move_before", "remove"):
-            return change.operation == "move_before" or not self.code_files_in(format)
+        write there, nor does a description, which no code writes, nor a removal of a node no code writes. Every other
+        edit is written only once a format's node class says how."""
+        if Format(format).is_code and change.operation in ("move_before", "edit_description", "remove"):
+            return change.operation != "remove" or not self.code_files_in(format)
         if change.operation != "rename":
             return False
         if format in DRAWN_FORMATS:
