@@ -167,6 +167,10 @@ The items one chat has queued, in the order they will be done, kept in a file in
 + clear(): dict
 	// the lead's MCP tool alone, never a button: keeps a copy of the whole file in the archive, then empties the queue, every item, open or done, and every bot's theme
 + hand_off(): str
++ keep_with_handoff(handoff: Handoff): Path | None
+	// registered with Handoffs.on_written: saves the whole queue file beside the handoff as handoff-{timestamp}.prompt-queue.json; nothing for a queue with no card; the writing chat counts the handoff taken up
++ take_up_handoff(handoff: Handoff): int
+	// registered through OpenSessions.on_session_opened: once per handoff, loads the queue it kept exactly (bots, themes, cards, steps, states, is_on) when it holds a card not done, archiving the queue replaced; answers the cards not done loaded, 0 when none, and the handoff's next steps are queued instead
 + hand_out(handed: dict[str, str]): dict
 	// what the lead hands out in sub-agent mode: {unassigned, working, cards}; no card while an open item is on no bot; else each bot's next_item, at most MOST_ROBOTS_AT_ONCE (4) robots running, a bot still working the card it was handed counted and passed over
 + send_to_chat(items: list[str], to_chat: str): dict

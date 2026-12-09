@@ -193,6 +193,52 @@ with description("a session"):
             else:
                 os.environ["CDD_CHATS_FOLDER"] = self.chats_folder
 
+    # (S:system) Cdd Server --> Keep Queue Across Handoff
+    with context("that a chat writes a handoff while its prompt queue holds cards"):
+        with before.each:
+            self.repo = Path(tempfile.mkdtemp())
+            self.chats_folder = os.environ.get("CDD_CHATS_FOLDER")
+            os.environ["CDD_CHATS_FOLDER"] = str(self.repo / "chats")
+            work = self.repo / "work"
+            work.mkdir()
+            Sessions(self.repo).switch("alpha", work, create=True)
+            stamp = time.time_ns()
+            self.writer, self.next_chat = f"writer-{stamp}", f"next-{stamp}"
+            writing = Queue.of_chat(self.writer)
+            writing.new_bot("Spark", "Runs the tiers", [{"text": "Run the heavy tier", "steps": ["Run it", "Fix it"]}])
+            writing.new_item("Write the scenarios")
+            self.left = [prompt.record for prompt in writing.prompts]
+            writer_call = ToolCall.sent({}, self.repo, ToolRequest(ChatPointer.from_request(self.writer)))
+            self.handoff = Path(Sessions(self.repo).current().write_handoff(_HANDOFF_WITH_STEPS, call=writer_call))
+            self.next_call = ToolCall.sent({}, self.repo, ToolRequest(ChatPointer.from_request(self.next_chat)))
+
+        with it("should save the chat's queue beside the handoff without being asked"):
+            expect(self.handoff.with_name(self.handoff.stem + ".prompt-queue.json").is_file()).to(equal(True))
+
+        with it("should load that queue exactly into the queue of a chat that switches to the session"):
+            Sessions(self.repo).switch("alpha", call=self.next_call, create=True)
+            expect([prompt.record for prompt in Queue.of_chat(self.next_chat).prompts]).to(equal(self.left))
+
+        with it("should load each bot's theme with it"):
+            Sessions(self.repo).switch("alpha", call=self.next_call, create=True)
+            expect(Queue.of_chat(self.next_chat).themes).to(equal({"Spark": "Runs the tiers"}))
+
+        with it("should tell the chat the handoff's queue is loaded"):
+            expect(Sessions(self.repo).switch("alpha", call=self.next_call, create=True)).to(contain("Handoff queue loaded"))
+
+        with it("should queue the handoff's steps instead when every saved card is done"):
+            for prompt in Queue.of_chat(self.writer).prompts:
+                prompt.done()
+            Sessions(self.repo).current().handoffs.write(_HANDOFF_WITH_STEPS, self.writer)
+            Sessions(self.repo).switch("alpha", call=self.next_call, create=True)
+            expect([prompt.text for prompt in Queue.of_chat(self.next_chat).prompts]).to(equal(["Read the handoff", "Run the unit tier"]))
+
+        with after.each:
+            if self.chats_folder is None:
+                os.environ.pop("CDD_CHATS_FOLDER", None)
+            else:
+                os.environ["CDD_CHATS_FOLDER"] = self.chats_folder
+
     # A session record copied with its repository into a clone, as a person copies .sessions to a new checkout, can
     # keep the absolute workpath an older save wrote into the first checkout. The clone's session works in its own
     # checkout, at the same folder from its top, and saves that folder from the top (ryder-02).

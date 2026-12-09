@@ -290,15 +290,16 @@ class SessionLogTools:
     @mcp
     @skill
     @agent_tool
-    def write_handoff(self, content: str = "", paths: list[str] | str | None = None) -> str:
+    def write_handoff(self, content: str = "", paths: list[str] | str | None = None, call: ToolCall | None = None) -> str:
         """Write a handoff into this session's work folder, .sessions/{session}/handoff-{timestamp}.md in its ticket's worktree when it has one, else in the main checkout (.sessions/main/ for the main session).
+        The calling chat's prompt queue, when it holds cards, is saved beside it without being asked, as handoff-{timestamp}.prompt-queue.json, so a chat that opens this session takes the queue up exactly.
         Returns the absolute path of the written file.
         paths: a file, a list of files, or a folder. Pass paths. This action reads them locally. Do not pass the handoff body in content.
         content: in-process text. Leave this empty on an MCP call."""
         document = self.paths.document_named(content, paths)
         if not document.strip():
             return "Nothing written: draft the handoff to a file and pass its path in paths."
-        return str(self.handoffs.write(document))
+        return str(self.handoffs.write(document, call.chat_id if call is not None else ""))
 
     @mcp
     @skill
@@ -313,7 +314,7 @@ class SessionLogTools:
     @skill
     @agent_instructions
     def handoff_session(self, next_focus: str = "") -> str:
-        """Write a compact handoff for this session so the next agent can continue, then commit and push it. Tailor it to {{next_focus}} when provided. Pass the same session argument to every session tool this calls. The caller hands the sub-agent the conversation's outcome, open work, corrections and decisions in the prompt, since the sub-agent cannot read this chat. When the chat's prompt queue is switched on, the caller also passes the chat's id, so the handoff carries that queue and its robots."""
+        """Write a compact handoff for this session so the next agent can continue, then commit and push it. Tailor it to {{next_focus}} when provided. Pass the same session argument to every session tool this calls. The caller hands the sub-agent the conversation's outcome, open work, corrections and decisions in the prompt, since the sub-agent cannot read this chat. When the chat's prompt queue is switched on, the caller also passes the chat's id, so the handoff carries that queue and its robots. write_handoff saves the calling chat's queue beside the handoff by itself, and the chat that next opens this session loads it exactly while it holds a card not done."""
         """Step 1 - Read the handoff format once via read_handoff_format."""
         tools(self.read_handoff_format)
         """Step 2 - Draft the handoff markdown from what the caller passed in that format, tailored to {{next_focus}} when provided. When the chat's prompt queue is switched on, call queue.hand_off with chat set to that chat's id and paste the section it answers whole as the handoff's Prompt Queue section: it copies the queue file and gives each robot its own part, so the next chat rebuilds the whole queue in one queue.load_from_file call and restarts each robot exactly where it was left."""

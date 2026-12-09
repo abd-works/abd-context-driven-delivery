@@ -22,6 +22,7 @@ from harness.chat.chat import CHATS_FOLDER, Chat, ChatNotConnectedError
 from harness.installation.data_class import data_field, identity, language_adapter
 from harness.installation.json_file import JsonFile, JsonFileUnreadable
 from harness.mcp.mcp_annotations import mcp
+from space.session.handoffs import Handoff, Handoffs
 from space.session.open_sessions import OpenSessions
 from space.session.session import Session
 
@@ -37,6 +38,8 @@ ARCHIVE_FOLDER = "queue-archive"
 # How a copy of the whole queue file that clear keeps in the queue archive is named, before the time it was copied: it
 # holds the queue as it stood, not prompts taken off, so the lookup of when a prompt was taken off reads past it.
 WHOLE_FILE_COPY = "prompt-queue-"
+# What ends the name of the queue a handoff keeps beside it, such as handoff-20261208T101500.prompt-queue.json.
+HANDOFF_QUEUE_SUFFIX = ".prompt-queue.json"
 # What marks a step that came from a message the person sent: a correction or comment filed under the goal it belongs to.
 INTERRUPTION_MARK = "[interruption]"
 # The state the Claude app puts before a message the person sends while a board viewer is open: the viewer's live state
@@ -63,6 +66,15 @@ _HANDOFF_QUEUED_NOTE = (
     "queue.show lists them.\n\n"
 )
 
+# What a chat that opened a session is told once the queue its latest handoff kept is its queue again.
+_HANDOFF_QUEUE_LOADED_NOTE = (
+    "**Handoff queue loaded.** The prompt queue kept with {handoff} is this chat's queue again, exactly as it was left: "
+    "{count} cards not done, each bot with its name, theme, cards, steps and states; the queue it replaced is kept in "
+    "the chat's queue archive. Check it with queue.show, then start each robot as a sub-agent on its first card not "
+    "done, at the step it stands at, and work the cards given to no robot here; never send to an agent id of the chat "
+    "that wrote the handoff, since its agents ended with it.\n\n"
+)
+
 # The opening of a handoff's Prompt Queue section: the copy of the queue file it keeps, and how the next chat takes the
 # queue back up exactly where it was left, before each robot's part.
 _HANDOFF_SECTION = (
@@ -70,7 +82,9 @@ _HANDOFF_SECTION = (
     "This chat worked through its prompt queue with {robots} robots. The queue file as it was left is copied to "
     "`{copy}`; the cards below show what it holds.\n\n"
     "To pick the queue up exactly where it was left:\n"
-    "1. Build the whole queue again in one call: queue.load_from_file with path set to `{copy}`. It brings back every "
+    "1. Opening this session loads the queue the handoff kept beside it into your chat's queue by itself, and says "
+    "\"Handoff queue loaded\"; only when it did not, build the whole queue again in one call: queue.load_from_file with "
+    "path set to `{copy}`. It brings back every "
     "card, its robot, its steps in their states and each robot's theme.\n"
     "2. Switch your chat's queue on with queue.switch_on, then check it with queue.show.\n"
     "3. Start each robot as a sub-agent on its own cards, from its first card not done and the step it stands at: a "
@@ -1059,17 +1073,46 @@ class Queue:
     @agent_tool
     def load_from_file(self, path: str) -> dict:
         """Build this chat's whole prompt queue in one call from the file at path, whole path from the drive: a file queue.save_to_file, queue.clear or a handoff wrote, or a queue archive copy of items taken off a queue. Its items, their bots, steps and states, and its bots' themes replace the queue's; whether the queue is on is kept unless the file says. A copy of the queue it replaces is kept in the chat's queue archive first. A file that is not there, or that holds no queue, is refused and nothing changes. Answers only that it worked."""
-        saved = JsonFile(Path(path), QueueFileUnreadable)
-        if not saved.exists():
-            raise SavedQueueNotFound(Path(path))
-        held = saved.read()
-        cards = _checked_cards(held.get("prompts", []), lambda fault: QueueFileUnreadable(Path(path), ValueError(fault)))
+        loaded = self._saved_queue(Path(path))
         with self._file.held():
             self._copy_whole_file()
-            loaded = {"prompts": cards, _THEMES: dict(held.get(_THEMES, {}))}
-            on = {_IS_ON: held[_IS_ON]} if _IS_ON in held else {}
-            self._file.write({**self._file.read(), **loaded, **on})
+            self._file.write({**self._file.read(), **loaded})
         return _ok()
+
+    def keep_with_handoff(self, handoff: Handoff) -> Path | None:
+        """Save this queue whole beside handoff, as queue.save_to_file saves it, in the file whose name is the
+        handoff's with HANDOFF_QUEUE_SUFFIX, so the chat that next opens the handoff's session takes it up exactly; a
+        queue holding no card saves nothing. The handoff counts as taken up on this queue, so the chat that wrote it is
+        never given its own queue back. Answers the saved file; none when nothing was saved."""
+        with self._file.held():
+            held = self._file.read()
+            if not held.get("prompts"):
+                return None
+            saved = _queue_kept_with(handoff)
+            JsonFile(saved).write(held)
+            taken_up = held.get(_QUEUED_SOURCES, [])
+            if handoff.name not in taken_up:
+                self._file.write({**held, _QUEUED_SOURCES: [*taken_up, handoff.name]})
+        return saved
+
+    def take_up_handoff(self, handoff: Handoff) -> int:
+        """Build this queue again from the queue handoff kept beside it (keep_with_handoff), once, when that queue holds
+        a card not done: its items, their bots, steps and states, its bots' themes and whether it is on replace this
+        queue's, a copy of the queue replaced kept in the chat's queue archive first. A handoff that kept no queue, one
+        whose cards are all done, or one this chat took up already, loads nothing. Answers how many cards not done it
+        loaded; 0 when it loaded none."""
+        saved = _queue_kept_with(handoff)
+        if not saved.is_file():
+            return 0
+        loaded = self._saved_queue(saved)
+        still_to_do = [card for card in loaded["prompts"] if not Item(card, self).is_done]
+        with self._file.held():
+            held = self._file.read()
+            if not still_to_do or handoff.name in held.get(_QUEUED_SOURCES, []):
+                return 0
+            self._copy_whole_file()
+            self._file.write({**held, **loaded, _QUEUED_SOURCES: [*held.get(_QUEUED_SOURCES, []), handoff.name]})
+        return len(still_to_do)
 
     @mcp
     @agent_tool
@@ -1315,6 +1358,17 @@ class Queue:
         listed = [f"{card.handed_over(place, theme)}\n{_CARD_FIELD}stands at: {card.handed_off_state}" for place, card in cards]
         return "\n".join([heading, "", restart, "", *listed])
 
+    def _saved_queue(self, path: Path) -> dict:
+        """What the queue file at path gives a queue built from it: its items, its bots' themes, and whether it is on
+        when it says. A file that is not there, or that holds no queue, is refused."""
+        saved = JsonFile(path, QueueFileUnreadable)
+        if not saved.exists():
+            raise SavedQueueNotFound(path)
+        held = saved.read()
+        cards = _checked_cards(held.get("prompts", []), lambda fault: QueueFileUnreadable(path, ValueError(fault)))
+        on = {_IS_ON: held[_IS_ON]} if _IS_ON in held else {}
+        return {"prompts": cards, _THEMES: dict(held.get(_THEMES, {})), **on}
+
     def _copy_whole_file(self) -> Path:
         """Keeps a copy of the queue's file, every field it holds, in the chat's queue archive, named for when it was
         copied, and answers the copy; a second copy in the same second gets a number after the time rather than
@@ -1363,15 +1417,37 @@ def _chat_folder(chat: str) -> Path:
     return CHATS_FOLDER.path / chat
 
 
+def _queue_kept_with(handoff: Handoff) -> Path:
+    """The file the queue kept with handoff is saved in, beside it: handoff-{timestamp}.prompt-queue.json."""
+    return handoff.path.with_name(handoff.path.stem + HANDOFF_QUEUE_SUFFIX)
+
+
+def _keep_queue_with_handoff(handoff: Handoff, chat: str) -> None:
+    """Save the prompt queue of chat, which just wrote handoff, beside it; nothing for a handoff written from no chat,
+    or a chat that keeps no queue."""
+    if not chat:
+        return
+    queue = Queue.of_chat(chat)
+    if queue.is_kept:
+        queue.keep_with_handoff(handoff)
+
+
 def _queue_latest_handoff(session: Session, chat: str) -> str:
-    """Queue the next steps of the latest handoff of session, which chat just opened, on chat's prompt queue, once per
-    handoff, and say so; nothing for a call from no chat, or a session with no handoff."""
+    """Take up the latest handoff of session, which chat just opened, on chat's prompt queue, once per handoff, and say
+    so: the queue the handoff kept, exactly, when it holds a card not done; else the next steps of its Approach for Next
+    Agent. Nothing for a call from no chat, or a session with no handoff."""
     handoff = session.handoffs.latest
     if not chat or handoff is None:
         return ""
-    queued = Queue.of_chat(chat).queue_once(handoff.name, handoff.next_steps)
+    queue = Queue.of_chat(chat)
+    loaded = queue.take_up_handoff(handoff)
+    if loaded:
+        return _HANDOFF_QUEUE_LOADED_NOTE.format(count=loaded, handoff=handoff.name)
+    queued = queue.queue_once(handoff.name, handoff.next_steps)
     return _HANDOFF_QUEUED_NOTE.format(count=queued, handoff=handoff.name) if queued else ""
 
 
-# A chat that opens a session has its latest handoff's next steps lined up on its queue.
+# A handoff keeps the queue of the chat that wrote it, without being asked.
+Handoffs.on_written(_keep_queue_with_handoff)
+# A chat that opens a session takes up its latest handoff: the queue it kept, else its next steps.
 OpenSessions.on_session_opened(_queue_latest_handoff)

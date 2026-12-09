@@ -502,6 +502,69 @@ with describe(Queue):
         steps = ["Read this handoff", "Run the unit tier", "Fix what it finds"]
         expect([self.queue.queue_once("handoff-1.md", steps), self.queue.queue_once("handoff-1.md", steps)]).to(equal([3, 0]))
 
+    with context("that the chat writes a handoff, two bots working its queue"):
+        with before.each:
+            from space.session.handoffs import Handoff
+
+            first, second = (prompt.id for prompt in self.queue.prompts)
+            self.queue.switch_on()
+            self.queue.item(first).assign("Bolt")
+            self.queue.bot("Bolt").set_theme("Writes the scenarios")
+            self.queue.item(first).done()
+            self.queue.item(second).assign("Spark")
+            self.queue.item(second).set_steps([{"text": "Run the specs", "state": "done"}, {"text": "Fix the failures", "state": "in_progress"}])
+            self.session_folder = self.folder / ".sessions" / "alpha"
+            self.session_folder.mkdir(parents=True)
+            self.handoff = Handoff(self.session_folder / "handoff-20261208T101500.md")
+            self.handoff.path.write_text("# Handoff\n", encoding="utf-8")
+            self.before_handoff = json.loads((self.folder / "prompt-queue.json").read_text(encoding="utf-8"))
+            self.saved = self.queue.keep_with_handoff(self.handoff)
+            self.next_folder = self.folder / "next-chat"
+            self.next_queue = Queue("chat-2", self.next_folder / "prompt-queue.json")
+            self.next_queue.new_item("Read the handoff")
+
+        with it("saves the whole queue beside the handoff, named after it"):
+            expect([self.saved.name, json.loads(self.saved.read_text(encoding="utf-8"))]).to(equal(["handoff-20261208T101500.prompt-queue.json", self.before_handoff]))
+
+        with it("takes no card off the chat's own queue"):
+            expect([prompt.text for prompt in self.queue.prompts]).to(equal(["Write the scenarios", "Run the unit tier"]))
+
+        with it("never gives the chat that wrote the handoff its own queue back"):
+            expect(self.queue.take_up_handoff(self.handoff)).to(equal(0))
+
+        with it("loads the saved queue exactly into the next chat's queue: same bots, themes, cards, steps and states"):
+            self.next_queue.take_up_handoff(self.handoff)
+            expect([[prompt.record for prompt in self.next_queue.prompts], self.next_queue.themes, self.next_queue.is_on]).to(equal([[prompt.record for prompt in self.queue.prompts], self.queue.themes, True]))
+
+        with it("answers how many cards not done it loaded"):
+            expect(self.next_queue.take_up_handoff(self.handoff)).to(equal(1))
+
+        with it("keeps the next chat's replaced queue in its queue archive"):
+            self.next_queue.take_up_handoff(self.handoff)
+            copies = [json.loads(saved.read_text(encoding="utf-8")) for saved in (self.next_folder / "queue-archive").glob("prompt-queue-*.json")]
+            expect([[card["text"] for card in copy["prompts"]] for copy in copies]).to(equal([["Read the handoff"]]))
+
+        with it("loads it once, however often the next chat takes the handoff up"):
+            self.next_queue.take_up_handoff(self.handoff)
+            self.next_queue.item(self.next_queue.prompts[1].id).done()
+            expect([self.next_queue.take_up_handoff(self.handoff), self.next_queue.prompts[1].is_done]).to(equal([0, True]))
+
+        with it("queues none of the handoff's steps once its queue is loaded"):
+            self.next_queue.take_up_handoff(self.handoff)
+            expect(self.next_queue.queue_once(self.handoff.name, ["Read this handoff"])).to(equal(0))
+
+        with it("loads nothing from a saved queue whose cards are all done"):
+            self.queue.item(self.queue.prompts[1].id).done()
+            self.queue.keep_with_handoff(self.handoff)
+            expect([self.next_queue.take_up_handoff(self.handoff), [prompt.text for prompt in self.next_queue.prompts]]).to(equal([0, ["Read the handoff"]]))
+
+    with it("saves nothing beside a handoff while the queue holds no card"):
+        from space.session.handoffs import Handoff
+
+        empty = Queue("chat-3", self.folder / "empty" / "prompt-queue.json")
+        handoff = Handoff(self.folder / "handoff-20261208T101500.md")
+        expect([empty.keep_with_handoff(handoff), empty.take_up_handoff(handoff)]).to(equal([None, 0]))
+
     with it("keeps a card's text when it is edited to only spaces"):
         self.queue.item(self.queue.prompts[1].id).edit("   ")
         expect([prompt.text for prompt in self.queue.prompts]).to(equal(["Write the scenarios", "Run the unit tier"]))
