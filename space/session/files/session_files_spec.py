@@ -715,3 +715,30 @@ with description("session.all_files") as self:
 
             with it("should not ask DDD which files are its"):
                 expect(self.asked).to(equal([]))
+
+
+# The person's answer (2026-12-08): the viewer marks what is not committed, so a file being worked on, such as a sketch,
+# shows each changed line against the branch's last commit; a commit clears the marks for the next pass's changes.
+with description("a file of the session's branch, as the viewer shows its changes") as self:
+    with before.all:
+        self.tmp = tempfile.TemporaryDirectory()
+        project = Path(self.tmp.name).resolve()
+        (project / "src").mkdir()
+        (project / "src" / "cart.py").write_text(CART_TEXT, encoding="utf-8")
+        (project / "src" / "till.py").write_text(CART_TEXT, encoding="utf-8")
+        MockGit(project).make_clone()
+        (project / "src" / "cart.py").write_text(CHANGED_CART_TEXT, encoding="utf-8")
+        session = _working_in(project, project)
+        self.changed = [(change.kind, change.range.start_line, change.range.end_line, change.removed) for change in session.file("src/cart.py").changes]
+        self.unchanged = session.file("src/till.py").changes
+
+    with after.all:
+        self.tmp.cleanup()
+
+    with context("that changed since the branch last committed it"):
+        with it("should mark each changed line against the committed text, with the lines it replaced"):
+            expect(self.changed).to(equal([("changed", 2, 2, ["    items = []"])]))
+
+    with context("that is as the branch last committed it"):
+        with it("should mark no line"):
+            expect(self.unchanged).to(equal([]))

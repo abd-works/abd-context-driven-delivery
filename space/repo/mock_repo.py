@@ -145,6 +145,8 @@ class MockGit:
         self.lock = threading.RLock()
         self.origin = HeldOrigin(self)
         self.branches = HeldBranches(self)
+        # The content each committed file held, by the hash its branch keeps for it.
+        self.contents: dict[str, bytes] = {}
 
     # --- What a spec seeds -------------------------------------------------------------------------------------------
 
@@ -328,9 +330,18 @@ class MockWorkingTree(WorkingTree):
         with held.lock:
             tree = held.branches.trees.get(held.branch_of(self._repo.root), {})
             changed = {path: digest for folder in paths for path, digest in self._files(Path(folder)).items() if tree.get(path) != digest and (untracked or path in tree)}
+            for path in changed:
+                content = (self._repo.root / path).read_bytes()
+                held.contents[hashlib.sha1(content).hexdigest()] = content
             if changed:
                 held.branches.record_commit(held.branch_of(self._repo.root), changed, message)
         return self._repo.current_commit
+
+    def committed_text(self, path: str | Path) -> str | None:
+        held = self._repo.held
+        digest = held.branches.trees.get(held.branch_of(self._repo.root), {}).get(self._relative(path))
+        content = held.contents.get(digest) if digest is not None else None
+        return content.decode("utf-8") if content is not None else None
 
     def uncommitted(self, under: Path | None = None) -> list[str]:
         """The files in this checkout, or under a folder of it, whose content its branch has not committed, as paths

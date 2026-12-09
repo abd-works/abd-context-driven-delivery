@@ -251,13 +251,28 @@ class SessionFile:
     @property
     @data_field
     def changes(self) -> list[FileChange]:
-        """What the chat changed in this file for the processed comments on it: the file as it read when the first of
-        them was sent, against the file now. A change made by hand meanwhile is not told apart from the chat's; none
-        once the processed comments are cleared."""
+        """What changed in this file: while comments on it are processed, what the chat changed for them, the file as it
+        read when the first of them was sent against the file now, a change made by hand meanwhile not told apart from
+        the chat's; else what is not committed, the file as its branch last committed it against the file now. None for
+        a file its branch never committed or has not changed."""
         sent = next((comment.sent_text for comment in self.comments if comment.state == PROCESSED and comment.sent_text), None)
-        if sent is None:
+        before = sent if sent is not None else self._committed_text
+        if before is None:
             return []
-        before, now = sent.splitlines(), self.text.splitlines()
+        return self._changes_since(before)
+
+    @property
+    def _committed_text(self) -> str | None:
+        """The text the file's branch last committed, asked of git only for a file the branch changed: the changed
+        files are kept a moment for every page, so an unchanged file starts no git."""
+        checkout = self._session.checkout
+        path = Path(checkout.root) / self._path
+        if path.resolve() not in self._session.session_files.branch_changes.files():
+            return None
+        return checkout.repo.working_tree.committed_text(path)
+
+    def _changes_since(self, text: str) -> list[FileChange]:
+        before, now = text.splitlines(), self.text.splitlines()
         opcodes = SequenceMatcher(None, before, now, autojunk=False).get_opcodes()
         return [FileChange(_CHANGE_KINDS[tag], self._changed_lines(j1, j2), before[i1:i2]) for tag, i1, i2, j1, j2 in opcodes if tag != "equal"]
 

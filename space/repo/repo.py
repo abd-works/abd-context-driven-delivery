@@ -387,6 +387,14 @@ class WorkingTree:
         # A status entry is two status letters, a space, and the path.
         return [entry[3:] for entry in self._repo.git.listed(*args)]
 
+    def committed_text(self, path: str | Path) -> str | None:
+        """The text path holds in the last commit of the branch checked out here; none when that commit holds no such
+        file, such as a file not yet committed or one outside this checkout."""
+        try:
+            return self._repo.git.run("show", f"HEAD:{self._relative(path)}")
+        except RepoConnectError:
+            return None
+
     def _is_runtime_log(self, porcelain_line: str) -> bool:
         raw = porcelain_line[3:] if len(porcelain_line) >= 3 else porcelain_line
         name = raw.split(" -> ")[-1].replace("\\", "/").strip()
