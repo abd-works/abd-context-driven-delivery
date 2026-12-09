@@ -248,7 +248,7 @@ class OutlinedNode:
         if not lines:
             return None
         if is_outline(lines[:1]):
-            read = OutlineMapReading(adapter(), "").read_one(lines)
+            read = OutlineMapReading.read_one(adapter(), lines)
             if read is not None:
                 read.span_level = outline_level(lines[0])
             return read
