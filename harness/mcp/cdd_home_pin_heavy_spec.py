@@ -142,6 +142,8 @@ with description("a lane pinned to a commit, with markdown the person edited in 
         (self.checkout / GLOBAL_BRIEF).parent.mkdir(parents=True, exist_ok=True)
         (self.checkout / GLOBAL_BRIEF).write_text(self.shipped_brief, encoding="utf-8")
         (self.checkout / "instructions.md").write_text("as CDD ships them\n", encoding="utf-8")
+        (self.checkout / "helper.py").write_text("SHIPPED = True\n", encoding="utf-8")
+        (self.checkout / "untouched.md").write_text("as CDD ships it\n", encoding="utf-8")
         commit_all(self.checkout, "the global robot instructions and other instructions")
         self.home = CddHome(self.root / ".cdd")
         self.lane = served_checkout(self.home, self.checkout)
@@ -188,3 +190,24 @@ with description("a lane pinned to a commit, with markdown the person edited in 
 
         with it("should leave the person's edit in the build served before"):
             expect((self.served_before / "instructions.md").read_text(encoding="utf-8")).to(equal("as the person edited them\n"))
+
+    # Card 703a6e508e51: only markdown is carried, a file the person left alone is the new commit's, and a clash met by
+    # an update, the way an install brings a lane up to date, reaches the answer the install prints.
+    with context("with the person's edits to code and to instructions a later commit changed too, brought up to date"):
+        with before.all:
+            self.served_before = self.home.source
+            (self.served_before / "helper.py").write_text("EDITED = True\n", encoding="utf-8")
+            (self.served_before / "instructions.md").write_text("edited again by the person\n", encoding="utf-8")
+            (self.checkout / "instructions.md").write_text("as the commit after that ships them\n", encoding="utf-8")
+            (self.checkout / "untouched.md").write_text("as the later commit ships it\n", encoding="utf-8")
+            commit_all(self.checkout, "instructions and untouched notes changed by CDD")
+            self.answer = self.lane.served.update()
+
+        with it("should hold the code as the commit ships it, never the person's edit to it"):
+            expect((self.home.source / "helper.py").read_text(encoding="utf-8")).to(equal("SHIPPED = True\n"))
+
+        with it("should hold a file the person left alone as the new commit ships it"):
+            expect((self.home.source / "untouched.md").read_text(encoding="utf-8")).to(equal("as the later commit ships it\n"))
+
+        with it("should name the commit it pinned, then the clash, in the update's answer, which the install prints"):
+            expect(self.answer).to(contain("pinned ", "the new commit also changed instructions.md", str(self.served_before)))

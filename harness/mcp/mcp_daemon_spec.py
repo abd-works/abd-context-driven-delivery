@@ -8,13 +8,14 @@ import os
 import shutil
 import tempfile
 from pathlib import Path
+from types import SimpleNamespace
 
 from expects import equal, expect
 from mamba import after, before, context, description, it
 
 from harness.mcp.cdd_home import CddHome
 from harness.mcp.mcp_address import RESTART_WAIT_SECONDS, McpAddress
-from harness.mcp.mcp_daemon import McpDaemon, ServingProcess
+from harness.mcp.mcp_daemon import McpDaemon, ServedCheckout, ServingProcess
 from harness.mcp.mcp_daemon_doubles import BusyAddress, NoFrontDoor, PortStub, RecordingProcess, SilentAddress, StartedProcess
 
 PORT = 47999
@@ -112,3 +113,26 @@ with description("the cdd server process") as self:
 
             with it("should log that it ended, with its pid, its port and why"):
                 expect(_lines_logged(self.home)[-1]).to(equal(f"the cdd server, pid {os.getpid()}, on port {PORT} ended: its listener stopped"))
+
+
+# Card 703a6e508e51: an update of a pinned lane names the commit it pinned, with what the pin reported, such as an edit
+# that clashed with the commit, and the server's status after its restart, which the install prints. The home and the
+# server are doubles, so no build is made and no server restarts.
+with description("a pinned lane brought up to date") as self:
+    with before.each:
+        self.pinned = []
+        home = SimpleNamespace(CHECKOUT="checkout", mode="pinned", install=lambda checkout, script: None,
+                               serve_current=lambda checkout, keeps_edits: self.pinned.append(keeps_edits) or "abc123def456; the new commit also changed notes.md")
+        daemon = SimpleNamespace(home=home, restart=lambda: "restarted", status=lambda running: f"cdd server {running}")
+        self.served = ServedCheckout(daemon, SERVED)
+
+    with it("should answer the commit pinned, what the pin reported, then the server's status"):
+        expect(self.served.update()).to(equal("pinned abc123def456; the new commit also changed notes.md; cdd server restarted"))
+
+    with it("should keep the person's edits unless told otherwise"):
+        self.served.update()
+        expect(self.pinned).to(equal([True]))
+
+    with it("should pass on being told to replace them"):
+        self.served.update(keeps_edits=False)
+        expect(self.pinned).to(equal([False]))

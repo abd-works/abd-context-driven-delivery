@@ -34,6 +34,18 @@ class BuildNotChecked(Exception):
         self.folder = folder
 
 
+def edited_in(diff: str) -> list[str]:
+    """The paths ``git diff --name-only -z`` names, each ended by a NUL, so a path with spaces is read whole."""
+    return [path for path in diff.split("\0") if path]
+
+
+def _blobs_listed(listed: str) -> dict[str, str]:
+    """The blob of each path ``git ls-tree -z`` lists (``<mode> <type> <blob>``, a tab, then the path, each entry ended
+    by a NUL), by path; a path the commit does not hold is not listed."""
+    entries = [entry.split("\t", 1) for entry in listed.split("\0") if "\t" in entry]
+    return {path: header.split()[2] for header, path in entries}
+
+
 class KeptEdits:
     """The markdown files the person edited in the build a lane served, sorted for the build of a new commit: kept, when
     the new commit holds the file as the served build's commit shipped it, so the edit is copied over; a clash, when the
@@ -52,6 +64,17 @@ class KeptEdits:
         held = [path for path in edited if path in shipped_now]
         kept = [path for path in held if shipped_now[path] == shipped_before.get(path)]
         return cls(kept, [path for path in held if path not in kept], served)
+
+    @classmethod
+    def from_git(cls, diff: str, listed_before: str, listed_now: str, served: Path) -> KeptEdits:
+        """Sort the files git's diff of served names (``diff --name-only -z``) by the blobs ``ls-tree -z`` lists for
+        them in the served build's commit (listed_before) and the new commit (listed_now)."""
+        return cls.from_blobs(edited_in(diff), _blobs_listed(listed_before), _blobs_listed(listed_now), served)
+
+    def copy_into(self, build: Path) -> None:
+        """Copy each kept file from the build served before into build, over the version the commit ships."""
+        for path in self.kept:
+            shutil.copyfile(self._served / path, build / path)
 
     @property
     def clash_report(self) -> str:
@@ -117,20 +140,15 @@ class RuntimeBuild:
         or no build, keeps nothing."""
         if served.resolve() == self.folder.resolve() or not (served / ".git").exists():
             return KeptEdits.from_blobs([], {}, {}, served)
-        edited = [path for path in self._git(Git(served), "diff", "--name-only", "-z", "--", "*.md").split("\0") if path]
-        edits = KeptEdits.from_blobs(edited, self._blobs(Git(served), edited), self._blobs(Git(self.folder), edited), served)
-        for path in edits.kept:
-            shutil.copyfile(served / path, self.folder / path)
+        diff = self._git(Git(served), "diff", "--name-only", "-z", "--", "*.md")
+        edited = edited_in(diff)
+        edits = KeptEdits.from_git(diff, self._listed(Git(served), edited), self._listed(Git(self.folder), edited), served)
+        edits.copy_into(self.folder)
         return edits
 
-    def _blobs(self, git: Git, paths: list[str]) -> dict[str, str]:
-        """The blob each of paths is in the commit git's folder holds, by path; a path that commit does not hold is
-        left out."""
-        if not paths:
-            return {}
-        listed = self._git(git, "ls-tree", "-z", "HEAD", "--", *paths).split("\0")
-        entries = [entry.split("\t", 1) for entry in listed if "\t" in entry]
-        return {path: header.split()[2] for header, path in entries}
+    def _listed(self, git: Git, paths: list[str]) -> str:
+        """What ``ls-tree -z`` lists of paths in the commit git's folder holds; nothing for no paths."""
+        return self._git(git, "ls-tree", "-z", "HEAD", "--", *paths) if paths else ""
 
     def require_checked(self) -> None:
         """Refuse a build whose toolsets were never checked, before a lane serves it."""
