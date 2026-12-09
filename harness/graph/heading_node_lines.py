@@ -41,10 +41,8 @@ class HeadingNodeLines(NodeLines):
 
     @property
     def _span(self) -> tuple[int, int]:
-        if self._place is not None:
-            return super()._span
         lines = self._stripped
-        start = self._node.source.start_line
+        start = self._start
         end = start
         while end < len(lines) and not self.heads_next(lines[end]):
             end += 1
@@ -99,7 +97,7 @@ class HeadingNodeLines(NodeLines):
         move puts before another node."""
         lines = self._stripped
         start, end = self._span_with_under
-        target = other.source.start_line
+        target = self.start_of(other)
         heads = [self.level_of(lines[start - 1]), self.level_of(lines[target - 1])]
         if start <= target <= end or max(heads) > MARKED_LEVELS:
             return False
@@ -108,7 +106,7 @@ class HeadingNodeLines(NodeLines):
             # Its heading alone between blank lines, moved into a list of headings on the lines after each other: the
             # blank lines below it are taken out first, the one above it left to part what stood around it.
             self._replace(start + 1, end, [])
-            lines, end, target = self._stripped, start, other.source.start_line
+            lines, end, target = self._stripped, start, self.start_of(other)
         if (start > 1 and lines[start - 2].strip()) or (lines[end - 1].strip() and own == start):
             # Listed on the line after the node above it, or a heading alone on the line before the next: the blank
             # lines around it part a list from the nodes beside it, so they stay where they are and only its own lines
@@ -150,16 +148,28 @@ class HeadingNodeLines(NodeLines):
         return True
 
     @property
+    def _start(self) -> int:
+        """The line of its heading in its file: where the node is read from, or its place there when it is read from
+        another file, such as a class card whose class code declares."""
+        return self._place.line if self._place is not None else self._node.source.start_line
+
+    def start_of(self, other: Node) -> int:
+        """The line of other's heading in this file: where other is read from, or its place in this file."""
+        if other.source is not None and other.source.file == self._file:
+            return other.source.start_line
+        return next(place.line for place in other.places.values() if place.file == self._file)
+
+    @property
     def level(self) -> int:
         """How high its heading stands."""
-        return self.level_of(self._stripped[self._node.source.start_line - 1])
+        return self.level_of(self._stripped[self._start - 1])
 
     @property
     def _span_with_under(self) -> tuple[int, int]:
         """Its first and last lines with every epic or story under it: up to the next heading as high as its own, or
         the first of the document's own sections."""
         lines = self._stripped
-        start = self._node.source.start_line
+        start = self._start
         level = self.level_of(lines[start - 1])
         end = start
         while end < len(lines) and not self.ends_outline(lines[end]) and not (self.heads_next(lines[end]) and self.level_of(lines[end]) <= level):

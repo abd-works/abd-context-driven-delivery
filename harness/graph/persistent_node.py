@@ -301,7 +301,7 @@ class PersistentNode(ModelNode):
         node, before = self._graph_node, other._graph_node
         edges = node.practice.reading.in_graph.edge_index
         lines = self._own_heading_lines("move_before")
-        if before.source.file != node.source.file or edges.direct_parent(node) is not edges.direct_parent(before) or not lines.moved_before(before):
+        if not _written_in(before, self.change_file) or edges.direct_parent(node) is not edges.direct_parent(before) or not lines.moved_before(before):
             raise OwnLinesNotWritten(self, "move_before")
         MovedInGraph(node.practice.reading.in_graph, node.source.file).made(node.path, before.path)
         return self
@@ -343,7 +343,7 @@ class PersistentNode(ModelNode):
         heading = self._own_heading_lines("add")
         in_graph = node.practice.reading.in_graph
         parent = in_graph.edge_index.direct_parent(node)
-        if parent is not in_graph.root and (parent is None or parent.source is None or parent.source.file != node.source.file):
+        if parent is not in_graph.root and (parent is None or parent.source is None or parent.source.file != self.change_file):
             raise OwnLinesNotWritten(self, "add")
         return self._taken_in(lambda: heading.put_after(lines), path, None if parent is in_graph.root else parent.path)
 
@@ -354,20 +354,23 @@ class PersistentNode(ModelNode):
         node = self._graph_node
         in_graph = node.practice.reading.in_graph
         put()
-        if not MovedInGraph(in_graph, node.source.file).added(path, parent):
+        if not MovedInGraph(in_graph, self.change_file).added(path, parent):
             raise OwnLinesNotWritten(self, "add")
-        return next(each for each in in_graph.nodes_at_path(path) if each.source is not None and each.source.file == node.source.file)
+        return next(each for each in in_graph.nodes_at_path(path) if each.source is not None and each.source.file == self.change_file)
 
     # The fact a read of its file keeps the paragraphs under its heading in; none when the read keeps none.
     description_fact = ""
 
     def _own_heading_lines(self, edit: str) -> HeadingNodeLines:
-        """Its heading and the lines under it in the markdown file it was read from; a node written otherwise, such as a
-        class written in a block inside its root's card or a node read from code, refuses edit (*OwnLinesNotWritten*)."""
+        """Its heading and the lines under it in the markdown file its tools named it by: the file it was read from, or
+        its place in that file when it is read from another, such as the card of a class code declares, since a node is
+        one node by its path whichever formats write it. A node its tools named by a file of another format, or written
+        otherwise, such as a class written in a block inside its root's card, refuses edit (*OwnLinesNotWritten*)."""
         node = self._graph_node
-        if self.lines_format != "markdown" or self.change_file != node.source.file:
+        place = None if self.change_file == node.source.file else next((at for at in node.places.values() if at.file == self.change_file), None)
+        if self.lines_format != "markdown" or (place is None and self.change_file != node.source.file):
             raise OwnLinesNotWritten(self, edit)
-        lines = HeadingNodeLines(node, self.persisted_on.file_texts)
+        lines = HeadingNodeLines(node, self.persisted_on.file_texts, place)
         if lines.level > MARKED_LEVELS:
             raise OwnLinesNotWritten(self, edit)
         return lines
