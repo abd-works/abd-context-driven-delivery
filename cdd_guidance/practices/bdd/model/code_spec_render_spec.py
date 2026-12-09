@@ -38,6 +38,11 @@ with description("a cart"):
             expect(self.cart.items).to(equal(["apple"]))
 '''
 
+# The cart spec developed further: a comment above its first context, which belongs to that context.
+_COMMENTED_CART = _CART_PYTHON.replace(
+    '    with context("that has been created"):', '    # A cart nobody has added to.\n    with context("that has been created"):'
+)
+
 _CART_JAVASCRIPT = """\
 import { beforeEach, describe, expect, it } from "vitest";
 
@@ -300,6 +305,32 @@ with description("a spec rendered to code"):
         with it("should read an it standing alone with its body"):
             observation = PythonBddModel().block_read(self.lines[11:13])
             expect(observation.read_in.block_rendered(observation)).to(equal(self.lines[11:13]))
+
+    with context("that was developed, with a comment written above a context"):
+        with before.each:
+            self.spec = PythonBddModel().parse_code(_COMMENTED_CART)
+            self.spec.read_in = self.spec
+            self.cart = self.spec.descriptions[0]
+
+        with it("should read the comment as the context's, not the describe's setup"):
+            expect(self.cart.contexts[0].written.lead).to(equal(["", "    # A cart nobody has added to."]))
+
+        with it("should write the comment above the context once the context is moved after the other"):
+            created, added = self.cart.held_blocks()
+            self.cart.hold_blocks([added, created])
+            rendered = self.spec.block_rendered(self.spec)
+            at = rendered.index('    with context("that has been created"):')
+            expect(rendered[at - 1]).to(equal("    # A cart nobody has added to."))
+
+        with it("should take the comment out with the context"):
+            self.cart.hold_blocks(self.cart.held_blocks()[1:])
+            expect("    # A cart nobody has added to." in self.spec.block_rendered(self.spec)).to(equal(False))
+
+        with it("should keep every hook and body when a context is renamed"):
+            self.cart.contexts[1].name = "with one item added"
+            expect(self.spec.block_rendered(self.spec)).to(
+                equal(_COMMENTED_CART.replace("with an item added", "with one item added").splitlines())
+            )
 
     with context("that was read from a python spec that does not parse"):
         with it("should refuse to read it as an empty spec"):

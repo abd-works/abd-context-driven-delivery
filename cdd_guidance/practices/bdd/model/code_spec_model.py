@@ -240,11 +240,28 @@ class CodeBddModel(BddModel):
         """Read the lines inside one block: setup before the first child, each child with the lines above it,
         and return the lines after the last child. Blank lines right above the first child belong to it."""
         setup, leads, closing = InsideLines(self._lines, inside).split([(first, last) for first, last, _ in children])
+        if children:
+            setup, leads[0] = self._comment_above_first(setup, leads[0])
         node.setup = self._kept_lines.body("\n".join(setup))
         node.written.inside = setup
         for order, ((_first, _last, read), lead) in enumerate(zip(children, leads), 1):
             read(lead, order)
         return closing
+
+    def _comment_above_first(self, setup: List[str], lead: List[str]) -> Tuple[List[str], List[str]]:
+        """setup, and the lines above a block's first child, with the comment lines written right above that child, and
+        the blank lines above them, given to the child: a comment above a block is the block's, so it moves and is taken
+        out with it. A body kept in another language for translation, written as comments under its note, stays the
+        setup it is."""
+        at = len(setup)
+        while at and setup[at - 1].strip().startswith(self.language.line_comment):
+            at -= 1
+        notes = {self.language.translation_note(other) for other in CODE_LANGUAGES if other is not self.language}
+        if at == len(setup) or any(line.strip() in notes for line in setup[at:]):
+            return setup, lead
+        while at and not setup[at - 1].strip():
+            at -= 1
+        return setup[:at], setup[at:] + lead
 
     def _render_inside(self, node: Union[Description, Context], path: tuple, written: Optional[WrittenBlock]) -> List[str]:
         inner = self._indents(path)[1]
