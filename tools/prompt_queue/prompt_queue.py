@@ -363,6 +363,11 @@ class ItemSteps:
         return self.pointer + 1 in self.human_steps
 
     @property
+    def is_at_review_summary(self) -> bool:
+        """Whether the pointer stands on a [review summary] step: the work waits on the person's tick, but asks nothing."""
+        return self.pointer < len(self._steps) and self._steps[self.pointer]["text"].startswith(REVIEW_SUMMARY_MARK)
+
+    @property
     def are_all_done(self) -> bool:
         """Whether there are steps and every one of them is done."""
         return bool(self._steps) and all(step["state"] == "done" for step in self._steps)
@@ -564,7 +569,7 @@ class Item:
     def waiting_decisions(self) -> list[WaitingDecision]:
         """The decisions it waits on the person for, while it is open: each [human review] step not ticked, with its
         question; with none, itself when its text starts with [decision required], its question the text after the
-        mark, unless it waits at a human step, such as a [review summary], which put that mark on it and asks nothing."""
+        mark, unless it waits at a human step, whose own question, or none for a [review summary], is what it asks."""
         if self.is_done:
             return []
         steps = [WaitingDecision(item=self._id, step=number, question=question) for number, question in self.steps.decision_steps_not_done]
@@ -583,9 +588,11 @@ class Item:
     @data_field
     def is_waiting(self) -> bool:
         """Whether it waits to be done: not done, asking no decision of the person, which an item whose text starts
-        with [decision required] does, and waiting on no other chat. The queue's pointer stands on the first item that
-        waits, and a bot's stopped sub-agent is checked on only for an item that waits to be done."""
-        return not self.is_done and not self._text.startswith(DECISION_MARK) and not self._waits_on_chat
+        with [decision required] does, waiting at no [review summary] step for the person's tick, and waiting on no
+        other chat. The queue's pointer stands on the first item that waits, and a bot's stopped sub-agent is checked on
+        only for an item that waits to be done."""
+        return (not self.is_done and not self._text.startswith(DECISION_MARK) and not self.steps.is_at_review_summary
+                and not self._waits_on_chat)
 
     @property
     def brief(self) -> list[str]:
@@ -642,7 +649,7 @@ class Item:
     @mcp
     @agent_tool
     def wait_on_person(self) -> dict:
-        """Mark this item waiting on the person's answer, such as their yes: its text starts with [decision required], so the queue's pointer passes over it and a bot whose sub-agent stopped on it is not checked on, until stop_waiting clears the wait. It waits on no other chat. Answers only that it worked."""
+        """Mark this item waiting on the person's answer, such as their yes: its text starts with [decision required], so the queue's pointer passes over it and a bot whose sub-agent stopped on it is not checked on, until stop_waiting clears the wait. It waits on no other chat. An item waiting at a [review summary] step gets no mark: it waits on the person's tick already and asks nothing, so it is never listed as a decision. Answers only that it worked."""
         return self._held_queue.change(self._id, Item._wait_on_person)
 
     @mcp
@@ -712,7 +719,7 @@ class Item:
 
     def _wait_on_person(self) -> None:
         self._waits_on_chat = ""
-        if not self._text.startswith(DECISION_MARK):
+        if not self._text.startswith(DECISION_MARK) and not self.steps.is_at_review_summary:
             self._text = f"{DECISION_MARK} {self._text}"
 
     def _wait_on_chat(self, chat: str) -> None:
@@ -807,7 +814,7 @@ class Item:
             return "[done]"
         if self._waits_on_chat:
             return f"[waiting on chat {self._waits_on_chat}]"
-        if not self.is_waiting:
+        if self._text.startswith(DECISION_MARK):
             return DECISION_MARK
         steps = self.listed_steps
         place = next((number for number, step in enumerate(steps, start=1) if step["state"] != "done"), 0)

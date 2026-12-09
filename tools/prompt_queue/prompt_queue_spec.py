@@ -591,6 +591,32 @@ with describe(Queue):
         with it("leaves the card waiting on the person at its summary"):
             expect(self.queue.prompts[0].is_waiting).to(equal(False))
 
+        with it("puts no decision mark on the card, since a summary asks nothing"):
+            expect(self.queue.prompts[0].text).to(equal("Write the scenarios"))
+
+        with it("passes the queue's pointer over the card to the next that waits"):
+            expect(self.queue.next.text).to(equal("Run the unit tier"))
+
+        with it("never hands the card to its bot, so a stopped robot holding it is not checked on"):
+            self.queue.prompts[0].assign("Atlas")
+            expect(self.queue.hand_out({})["cards"]).to(equal([]))
+
+        with it("names the card at its summary when it is handed off, not as asking a decision"):
+            expect(self.queue.prompts[0].handed_off_state).to(equal("[step 2 of 2: [review summary] No problems found]"))
+
+        with it("puts no mark when the lead marks the card waiting on the person, since it waits already"):
+            self.queue.item(self.goal).wait_on_person()
+            expect([self.queue.prompts[0].text, self.queue.prompts[0].is_waiting]).to(equal(["Write the scenarios", False]))
+
+        with it("still passes over the card when the lead clears its wait, until the person ticks the summary"):
+            self.queue.item(self.goal).stop_waiting()
+            expect(self.queue.prompts[0].is_waiting).to(equal(False))
+
+        with it("waits to be done again once the person ticks the summary and work follows it"):
+            self.queue.item(self.goal).add_step("Render the map")
+            self.queue.item(self.goal).step(2).review_done()
+            expect([self.queue.prompts[0].text, self.queue.prompts[0].is_waiting]).to(equal(["Write the scenarios", True]))
+
         with it("lists no decision waiting for the summary or its card, since a summary asks nothing"):
             expect(self.queue.waiting_decisions).to(equal([]))
 
