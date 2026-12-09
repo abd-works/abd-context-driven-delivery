@@ -45,7 +45,7 @@ const CHATS = [
   { id: 'chat-2', name: 'Release fixes', is_busy: true, folder: 'C:/work' },
 ]
 
-type Step = { text: string; state: 'pending' | 'in_progress' | 'done'; tool?: { action: string; fidelity: string; format: string; stage: string; practice: string; colour: string } }
+type Step = { text: string; state: 'pending' | 'in_progress' | 'done'; tool?: { action: string; fidelity: string; format: string; stage: string; practice: string; colour: string; words: string } }
 type Prompt = { id: string; text: string; steps?: Step[]; attachments?: string[]; is_done?: boolean; robot?: string; waits_on_chat?: string }
 
 /** A prompt as the cdd server answers it: with whether it waits to be done (neither done, asking a decision, nor waiting
@@ -4410,16 +4410,35 @@ test("a long task's tool marks take one line: the practice is coloured words wit
   expect([badge?.props.alignSelf, JSON.stringify(line).includes('backgroundColor')]).toEqual(['flex-start', false])
 })
 
-test("the pointer over a task's tool marks reads the tool in words", async ($, on) => {
-  const { badge } = await stepLineOf($, on, { text: 'Scenarios: generate stories-scenarios in markdown', state: 'pending', tool: SCENARIOS_TOOL })
+/** What the band draws of an element, as the test kit's find answers it: its props, the props its hover sets, its children. */
+type Drawn = { props: Record<string, unknown>; hover?: Record<string, unknown>; children?: (Drawn | string)[] }
 
-  expect(badge?.text).toContain('Stories · specification · stories-scenarios · generate · markdown')
+/** The tip over a step's tool marks: the badge's one box laid over the marks, as the band draws it. */
+const tipOf = (badge: unknown): Drawn | undefined => ((badge as Drawn | undefined)?.children as Drawn[] | undefined)?.find(child => child.props?.position === 'absolute')
+
+/** The words a tip reads: the text of its one Text. */
+const wordsOf = (tip: Drawn | undefined) => ((tip?.children?.[0] as Drawn | undefined)?.children ?? []).join('')
+
+const SCENARIOS_WORDS = 'Stories · specification · stories-scenarios · generate · markdown'
+
+test("the pointer over a task's tool marks shows the tool in words, hidden until the pointer is on them", async ($, on) => {
+  const { badge } = await stepLineOf($, on, { text: 'Scenarios: generate stories-scenarios in markdown', state: 'pending', tool: SCENARIOS_TOOL })
+  const tip = tipOf(badge)
+
+  expect([wordsOf(tip), tip?.props.display, tip?.hover?.display]).toEqual([SCENARIOS_WORDS, 'none', 'flex'])
+})
+
+test("a task's tool tip lines up with the right edge of its marks, since the marks end the line and a tip on their left edge would run off the band", async ($, on) => {
+  const { badge } = await stepLineOf($, on, { text: 'Scenarios: generate stories-scenarios in markdown', state: 'pending', tool: SCENARIOS_TOOL })
+  const tip = tipOf(badge)
+
+  expect([tip?.props.right, tip?.props.left]).toEqual([0, undefined])
 })
 
 test('a task naming no CDD tool shows its text only', async ($, on) => {
-  const { line, row } = await stepLineOf($, on, { text: 'Run the unit specs and push', state: 'pending' })
+  const { line, badge, row } = await stepLineOf($, on, { text: 'Run the unit specs and push', state: 'pending' })
 
-  expect([line, row?.text.includes('Run the unit specs and push')]).toEqual([undefined, true])
+  expect([line, badge, tipOf(badge), row?.text.includes('Run the unit specs and push'), /specification|generate| · /.test(row?.text ?? '')]).toEqual([undefined, undefined, undefined, true, false])
 })
 
 // Card 5a575eb58918: a robot's name is edited in the band as its topic is.
