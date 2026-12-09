@@ -593,51 +593,87 @@ fields operations                          // existing overrides by name
 #### stories/client/story_editor/
 
 ```
-// the Story Editor (the Story UI): app/ and the node views; moves from stories/app
+// the Story Editor (the Story UI): app/ and the node views; moves from cdd_guidance/practices/stories/app (about 3,700 lines)
+// a refactor (the person, 2026-12-09): it works; what changes is that it stops keeping a model and state of its own in the page
+// today, against cdd_architecture:
+//   StoryMapClient extends StoryMapClientGenerated (story-map-client.ts) — never subclass a generated client
+//   EpicOnPage, StoryOnPage, ScenarioOnPage, StepOnPage, ExampleOnPage, IncrementOnPage (story-map-nodes.ts, 590 lines) — a second model of the map in the page, wrapping the generated clients
+//   StoryMapApi (story-map-api.ts) — its own call, retry and server-down handling beside the generated CddConnection
+//   shownEdits (story-map-shown-edits.ts) — edits drawn before the server answers, kept in the page
+//   useState and localStorage in story-map-views.tsx (2,466 lines): viewMode map|increment, showScenarios, scoped, expandedNodeIds, folded lanes, theme
+//   a card clicked sends the chat open_file (ChatClientGenerated.send), not a selection the other panes follow
+// dep -> stories/client (generated), harness/panes (Pane), space/session (Session, GuidanceSelection)
 ```
 
 ##### StoryEditorApp <<application>>
 
 ```
-// composition root: its server and entry page; makes the CddConnection, builds the generated clients (the StoryMap and its nodes, the Session), mounts StoryEditorView in its pane
-// existing as the Story UI: cdd_guidance/practices/stories/app (main.tsx, story-map-page.ts, story-map-routes.ts)
+// composition root: makes the CddConnection, builds the generated clients (StoryMap, its Pane, the Session, the Graph), mounts StoryEditorView in its pane
+// existing as the Story UI's main.tsx; StoryMapApi goes: calls, retries and "server down" are CddConnection's and the failure band's, as in every pane
 ```
 
 ##### StoryEditorView
 
 ```
-// given the StoryMap's client: the story map and its increments
+// given the StoryMap's client and its Pane's: the story map, down the epic tree (StoryMap -> Epic -> Story -> Scenario)
+// draws useStoryMap(client) — the generated client's state as the last call answered; no StoryMapClient subclass, no *OnPage nodes
+// what it shows, read from the domain:
+//   expanded cards and folded lanes        -> Pane.open_nodes (open node, close node); localStorage folds go
+//   scoped to the ticket                   -> the GuidanceSelection and Graph.filter, as every pane; the page's scoped toggle goes
+//   scenarios shown                        -> the guidance panel's stage filter: Specification selected shows scenarios, Discovery alone shows none; the page's toggle goes (the person, 2026-12-09)
+//   map or increments                      -> not a toggle: the increments are another view, IncrementTreeView, down the increment tree (the person, 2026-12-09)
+//   ? theme, story width, drag in progress -> stay in the page: how it is drawn, never what is shown, which no agent or other pane reads
+// a card clicked -> paneClient.select(path): as parent it moves the other panes; the File Explorer and Content Viewer open its file by following, so open_file to the chat goes
+// a card's edits -> its generated controls (StoryRenameGenerated, StoryChangeActorGenerated …) -> the node's tool, as today, without the page model
+// shownEdits goes (the person, 2026-12-09): with the saving issues fixed an edit answers fast, so the page draws what the call answers; a slow edit is fixed in its write, never hidden by a copy in the page
+```
+
+##### IncrementTreeView
+
+```
+// the Story Editor's second view: down the increment tree (thin slice -> Increment -> Story -> Scenario), drawn from the graph's increment tree, given the StoryMap's client and its Pane's
+// takes the increments half of story-map-views.tsx (IncrementLabel, the increment rows); the viewMode toggle goes
+// ? its own pane, or the Story Editor's second view switched in the pane — either way it follows and drives through Pane.select and Pane.follow
 ```
 
 ##### StoryEditorStoryView
 
 ```
-// a story card on the map — likewise Epic, Increment
+// a story card on the map, kept source, built from StoryViewGenerated's field and control parts — likewise EpicLaneView, IncrementLabelView, ScenarioView, StepView, ExampleView
+// takes from StoryCard, StoryCardHeader, StoryActorEditor, NodeNameInput, EpicLane, IncrementLabel in story-map-views.tsx
+// composes NodeCommentsView, so a card takes comments
 ```
 
 #### stories/client/story_explorer/
 
 ```
 // the Story Explorer: app/ and the node views
+// today: explorer.dc.html (713 lines) inside each published design canvas version, its tree baked in at render (ux story_canvas.py) and read back by CanvasExplorer
+//   its selection is the URL hash and localStorage (design-canvas.link:...), followed on storage events: a sync of its own beside Session.selection
+//   it draws class cards from window.CanvasGraph (classCards): these move to the Class Explorer
 ```
 
 ##### StoryExplorerApp <<application>>
 
 ```
-// composition root: its server and entry page; makes the CddConnection, builds the generated clients (the StoryMap, the Session), mounts StoryExplorerView beside the live screen in its pane
-// ? today the explorer is rendered into each design canvas version (ux model/claude_design/explorer.dc.html); as a pane it is an app of its own
+// composition root: makes the CddConnection, builds the generated clients (StoryMap, its Pane, the Session, the Graph), mounts StoryExplorerView in its pane
+// its own pane (the person, 2026-12-09): it links to the UX as any pane does, by parent and child sync — no screen drawn beside it; the UX Mockup pane follows it or drives it
+// the canvas's built-in explorer (explorer.dc.html) is dropped from the canvas once the UX Mockup pane drives the canvas
 ```
 
 ##### StoryExplorerView
 
 ```
-// given the StoryMap's client: the story hierarchy beside the live screen; draws no class boxes now
+// given the StoryMap's client and its Pane's: the story hierarchy (Pane.trees)
+// selection: paneClient.select(path) and Pane.follow — the hash and localStorage sync go
+// draws no class boxes: a step's term selects its class, and the Class Explorer, synced, opens it
 ```
 
 ##### StoryExplorerStoryView
 
 ```
-// a story in the story hierarchy — likewise Scenario, Step, Example
+// a story in the story hierarchy, kept source from StoryViewGenerated — likewise ScenarioView (with the screen it plays), StepView, ExampleView
+// composes NodeCommentsView
 ```
 
 #### stories/client/content_viewer/
@@ -683,16 +719,31 @@ fields operations                          // existing overrides by name
 // model/claude_design/: the design canvas
 ```
 
-##### StoryExplorerPaneView
+// the UX Mockup pane (the person, 2026-12-09): the design canvas joins the panes by parent and child sync, as any pane does
+// stories: Show The Design Canvas As A Pane, Move The Canvas To The Selected Node, Select The Node A Canvas Screen Shows
+
+##### UxMockupApp <<application>>
 
 ```
-// the canvas's story explorer as a pane, given the Session's client: moves to what another pane selected, and selects back
+// composition root: makes the CddConnection, builds the generated clients (its Pane, the Session, the Graph), mounts UxMockupView in its pane
+// ? the canvas is a claude.ai artifact, served apart from the cdd server: house it in the pane if it can be framed, else the pane opens it as its own window and syncs with it the same way
 ```
 
-##### DesignCanvasNavigation
+##### UxMockupView
 
 ```
-// ? the view that moves a person from a canvas screen to the node in another pane, and back
+// interprets in both directions between the panes' sync and the canvas's JavaScript:
+//   in:  Pane.follow -> the selected node (a story, scenario, step, screen or interaction, found by the UX graph's shownOn / shows / showsSteps edges)
+//        -> the call the canvas needs to show it, such as moving to the scenario's screen and playing to the step
+//   out: the canvas moved by a person, such as a screen opened or a step played -> the node it shows -> paneClient.select(path)
+// replaces the canvas's own hash and localStorage navigation (followHash in explorer.dc.html)
+```
+
+##### DesignCanvasSync
+
+```
+// ? better than a frame: the generated canvas carries this sync itself (story_canvas.py writes it into the canvas), so the canvas joins the panes with no extra pane around it
+// either way the canvas answers two calls, show node and node shown, and holds no selection of its own
 ```
 
 ## stories:
@@ -1149,4 +1200,107 @@ when the person sends it to the chat
     realization: commentsClient.send(anchor, chat) -> Comments.send -> NodeComment.prompt -> Chat
 then the chat reads the comment, then the story's practice, kind, name, file and lines
     and the comment is sent
+```
+
+### Story Editor And Story Explorer
+
+// refactor: the Story UI and the Story Explorer draw the generated clients and keep no model or state of their own (the person, 2026-12-09)
+
+##### Person --> Select A Story In The Story Editor
+
+###### a card selected moves the other panes, not the chat
+
+```
+given the Story Editor is the parent and the Content Viewer and Story Explorer are synced
+when the person selects the story card Add Book To Cart
+    realization: StoryEditorStoryView -> paneClient.select(path) -> Pane.select -> Session.select(SelectionPath(stories -> Sell Books -> Add Book To Cart))
+                 Session.after -> each synced pane: Pane.follow()
+then the Story Explorer selects the story and opens its scenarios
+    and the Content Viewer opens the story map at the story's line
+    and no open_file is sent to the chat
+```
+
+##### Person --> Keep Story Editor Folds On The Pane
+
+###### a folded lane stays folded in a reloaded pane and for the agent
+
+```
+given the epic Sell Books is open in the Story Editor
+when the person folds it
+    realization: paneClient.closeNode(path) -> Pane.close_node -> Pane.open_nodes
+then the lane shows folded
+    and a reloaded Story Editor shows it folded
+    and nothing is kept in localStorage
+```
+
+##### Person --> Edit A Story Card Through Its Node Tool
+
+###### a rename goes through the story's generated client
+
+```
+given the story card Add Book To Cart
+when the person renames it Add A Book To The Cart
+    realization: StoryRenameGenerated -> storyClient.rename(name) -> story.rename -> Story.rename -> PersistentNode -> ChangeLog
+                 useStory(storyClient) answers the renamed story
+then the card shows the new name
+    and the story map and its scenarios file hold it
+    and the page holds no StoryOnPage or StoryMapClient of its own
+```
+
+##### Person --> See Scenarios By The Stage Filter
+
+###### the Story Editor shows scenarios when Specification is selected
+
+```
+given the guidance panel has Discovery selected
+when the person selects the Specification stage too
+    realization: guidanceSelectionClient.toggle("specification") -> GuidanceSelection
+                 Session.after -> StoryEditorView -> paneClient.trees() -> Pane.trees -> Graph.trees by the GuidanceSelection
+then each story card lists its scenarios
+    and with Specification off again, no card lists them
+```
+
+##### Person --> Walk The Increment Tree
+
+###### the increments are their own view down the increment tree
+
+```
+given the thin slice holds Increment 3 with the story Add Book To Cart
+when the person opens the increment view
+    realization: IncrementTreeView -> paneClient.trees() -> Pane.trees -> the graph's increment tree
+then it shows Increment 3, its stories, and under them their scenarios while Specification is selected
+```
+
+##### Person --> Drive The Design Canvas From Another Pane
+
+###### the canvas moves to the screen of the scenario selected in the Story Explorer
+
+```
+given the Story Explorer is the parent and the UX Mockup pane is synced
+when the person selects the scenario Add One Book
+    realization: Session.after -> paneClient.follow() -> Pane.follow() -> Add One Book
+                 UxMockupView -> the scenario's screen by its shownOn edge -> the canvas's show call
+then the canvas shows the Cart screen, playing Add One Book
+```
+
+###### a screen opened on the canvas selects its node for the other panes
+
+```
+given the UX Mockup pane is the parent
+when the person opens the Checkout screen on the canvas
+    realization: the canvas's node shown -> UxMockupView -> paneClient.select(path) -> Pane.select -> Session.select
+then the Story Explorer selects the stories the Checkout screen shows
+```
+
+##### Person --> Follow The Parent In The Story Explorer
+
+###### the Story Explorer pane follows a selection made in the Knowledge Graph
+
+```
+given the Knowledge Graph is the parent and the Story Explorer is synced
+when the person selects the scenario Add One Book in the Knowledge Graph
+    realization: Session.after -> paneClient.follow() -> Pane.follow() -> the deepest Stories node on the path: Add One Book
+                 StoryExplorerView -> paneClient.trees() -> Pane.trees
+then the Story Explorer selects Add One Book, open with its steps
+    and shows the screen it plays beside it
 ```

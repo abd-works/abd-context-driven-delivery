@@ -68,3 +68,11 @@ SessionFile (space/session/files/session_file.py) becomes FileGeneratedFromGraph
 
 space/session/comments/ takes FileComments out of space/session/files as Comments (tools comments.*). The abstract Comment (text, state, sending to a chat) has three subtypes: LinesComment (today's FileComment, for files no practice reads), a new NodeComment on a graph node or edge found by its SelectionPath, and SubjectComment (violations, tickets). Any pane draws them through NodeCommentsView; whether CanvasComment shares the node lookup is open (the person, 2026-12-09).
 
+### Increment 3: the Story Editor and Story Explorer are refactors that drop their page models
+
+The Story UI (cdd_guidance/practices/stories/app) moves to stories/client/story_editor and drops StoryMapClient (a subclass of StoryMapClientGenerated), the *OnPage node model, StoryMapApi and its useState/localStorage view state, drawing use{Object} and Pane state instead; a card clicked selects through the Pane instead of sending the chat open_file. The Story Explorer leaves the canvas's explorer.dc.html as a pane reading the live graph, its hash/localStorage sync replaced by Session.selection and its class cards moved to the Class Explorer (the person, 2026-12-09).
+
+### Increment 3: increments, scenarios, edits shown, and the UX Mockup pane
+
+Increments are a second view down the increment tree, not a toggle. Whether scenarios show is the guidance panel's stage filter (Specification). shownEdits goes: once saving is fixed, an edit answers fast enough. The Story Explorer is its own pane, linked to the UX by parent and child sync. A UX Mockup pane frames the design canvas and translates sync to the canvas's JavaScript and back; better still, the generated canvas carries that sync itself. If the canvas can't be housed, it may need its own window (the person, 2026-12-09).
+
