@@ -61,6 +61,11 @@ class GraphOverlay:
         (``PracticeReading.candidate_files``), so a graph's manifest keys them; none for an overlay that reads none."""
         return []
 
+    def code_files_of(self, node: Node) -> list[str]:
+        """The code files, named from the graph's folder, this pattern says make up node, such as the view of a screen;
+        none for a node the pattern writes no code for."""
+        return []
+
     def adds_rules_to(self, node: Node) -> bool:
         """Whether node carries the rules this overlay adds: every node does, unless the pattern is constrained to a
         language, as LERN is to TypeScript."""

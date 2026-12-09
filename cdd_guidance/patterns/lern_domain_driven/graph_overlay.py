@@ -68,6 +68,16 @@ class LernOverlay(GraphOverlay):
         """LERN is constrained to TypeScript: a node read from code in another language carries none of its rules."""
         return node.file_language not in _OTHER_CODE_LANGUAGES
 
+    def code_files_of(self, node: Node) -> list[str]:
+        """The view a screen is made of: the view file LERN keeps at `<aggregate>/<screen-slug>.tsx`, by the slug the UX
+        map keeps for the screen, which a rename leaves as it is, as it leaves the file's name; none for any other
+        node."""
+        ddd = node.practice.reading.graph.practices.of(Ddd) if node.type == "Screen" else None
+        if ddd is None:
+            return []
+        slug = node.get_fact("slug", None) or node.path.rsplit("/", 1)[-1]
+        return sorted(view.source.file for view in ddd.reading.in_graph.nodes("View") if Path(view.source.file).stem == slug)
+
     def candidate_files(self, root: Path) -> list[Path]:
         """Every file a scan of the working copy at root lists: the overlay reads them all for the files of its tiers."""
         return scanned_files(Path(root).resolve())

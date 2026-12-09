@@ -68,6 +68,24 @@ with describe("the change log a graph keeps its edits in"):
             expect(ChangeLog().append(1)).to(equal(1))
 """
 
+SCREEN_VIEW = "ordering/catalog/catalog.tsx"
+# The view LERN makes the Catalog screen of, at `<aggregate>/<screen-slug>.tsx`, beside its aggregate's code.
+SCREEN_VIEW_TEXT = """import { CatalogClient } from './catalog-client'
+
+export function CatalogView({ client }: { client: CatalogClient }) {
+  return <ul>{client.name}</ul>
+}
+"""
+SCREEN_AGGREGATE = "ordering/catalog/catalog.ts"
+SCREEN_AGGREGATE_TEXT = """export class Catalog {
+  name = ''
+}
+
+export class CatalogRepository {
+  load(): Catalog { return new Catalog() }
+}
+"""
+
 UX_MAP = "ux/ux.json"
 # The ordering UX map, whose first screen, Catalog, the examples rename Story Map, writing its `"name"` line.
 UX_MAP_TEXT = (Path(__file__).resolve().parents[3] / "cdd_guidance/practices/ux/model/_examples/trip/ordering-ux-map.json").read_text(encoding="utf-8")

@@ -15,13 +15,14 @@ from harness.installation.repository_toolsets import RepositoryToolsets
 RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
+import cdd_guidance.patterns  # noqa: E402,F401 - registers the patterns a graph applies as overlays
 from harness.markdown.format import Format  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
 from story_test import and_, given, scenario, story, then, when  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from node_edit_examples import AGGREGATE_CODE, AGGREGATE_CODE_TEXT, BDD_REALIZATION, BDD_REALIZATION_TEXT, BDD_SPEC_CODE, BDD_SPEC_CODE_TEXT, BOUNDED_CONTEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, CLASS_CODE, CLASS_CODE_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_USER, CLASS_USER_TEXT, STORY_MAP, STORY_MAP_TEXT, STORY_TEST, STORY_TEST_TEXT, UX_MAP, UX_MAP_TEXT  # noqa: E402
+from node_edit_examples import AGGREGATE_CODE, AGGREGATE_CODE_TEXT, BDD_REALIZATION, BDD_REALIZATION_TEXT, BDD_SPEC_CODE, BDD_SPEC_CODE_TEXT, BOUNDED_CONTEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, CLASS_CODE, CLASS_CODE_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_USER, CLASS_USER_TEXT, STORY_MAP, STORY_MAP_TEXT, SCREEN_AGGREGATE, SCREEN_AGGREGATE_TEXT, SCREEN_VIEW, SCREEN_VIEW_TEXT, STORY_TEST, STORY_TEST_TEXT, UX_MAP, UX_MAP_TEXT  # noqa: E402
 
 # Epic: Map Work Into Knowledge Graph
 # Sub-epic: Write Edits To Active Formats
@@ -175,17 +176,46 @@ with story("Write Node Edit To Code"):
         with and_("the realization's title names the new name"):
             expect(self.project.lines_changed(BDD_REALIZATION)).to(equal([("# BDD Realization — change log", "# BDD Realization — Change Journal")]))
 
+    with scenario("Each practice writes its node's edit on the node's own lines in its code file | UX | screen Story Map | cdd_guidance/practices/stories/app/story-map/story-map.tsx"):
+        with given("the code format is active for the UX practice"):
+            self.project = CodeProject({UX_MAP: UX_MAP_TEXT, BOUNDED_CONTEXT: "# Ordering\n", SCREEN_AGGREGATE: SCREEN_AGGREGATE_TEXT, SCREEN_VIEW: SCREEN_VIEW_TEXT}, "ux", {"front_end_code": "typescript"})
+            # The pattern overlay in play names the code files a screen is made of; LERN makes it of its view.
+            self.project.call_from_chat("graph.set_overlays", overlays=["lern_domain_driven"])
+        with and_("ordering/catalog/catalog.tsx holds the screen Catalog on its own lines"):
+            pass
+        with when("the Agent renames the screen Catalog through its node tool"):
+            # Agent -> screen.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("typescript", change)
+            #   -> Screen.code_files_in -> LernOverlay.code_files_of -> NamedLines.renamed(Screen.code_shapes) -> ChangeLog.passed
+            self.project.call_from_chat("screen.rename", file=UX_MAP, read_path="ordering/catalog", name="Story Map")
+        with then("ordering/catalog/catalog.tsx holds the new name on the screen's own lines"):
+            expect(self.project.lines_changed(SCREEN_VIEW)).to(equal([("export function CatalogView({ client }: { client: CatalogClient }) {", "export function StoryMapView({ client }: { client: CatalogClient }) {")]))
+        with and_("every other line of ordering/catalog/catalog.tsx is as it was"):
+            expect(len((self.project.root / SCREEN_VIEW).read_text(encoding="utf-8").splitlines())).to(equal(len(SCREEN_VIEW_TEXT.splitlines())))
+        with and_("the code format has passed the rename in the Change Log"):
+            expect(self.project.passed("typescript")).to(equal(self.project.last_change))
+
+    with scenario("Each practice writes its node's edit on the node's own lines in its code file | UX | screen Story Map | with no pattern overlay"):
+        with given("the code format is active for the UX practice, and no pattern overlay is in play"):
+            self.project = CodeProject({UX_MAP: UX_MAP_TEXT, SCREEN_VIEW: SCREEN_VIEW_TEXT}, "ux", {"front_end_code": "typescript"})
+        with when("the Agent renames the screen Catalog through its node tool"):
+            self.project.call_from_chat("screen.rename", file=UX_MAP, read_path="ordering/catalog", name="Story Map")
+        with then("no code file changes, since UX writes no code of its own"):
+            expect(self.project.lines_changed(SCREEN_VIEW)).to(equal([]))
+        with and_("the code format has passed the rename in the Change Log, with nothing to write"):
+            expect(self.project.passed("typescript")).to(equal(self.project.last_change))
+
     with scenario("A practice that cannot write code yet fails loudly and keeps the change"):
         with given("the code format is active for a practice whose nodes cannot yet write their code lines"):
-            # UX: a screen declares no shape its code writes it in, and has no place in code.
-            self.project = CodeProject({UX_MAP: UX_MAP_TEXT}, "ux", {"front_end_code": "typescript"})
+            # BDD: the spec's top describe in code does not write the spec's name, so python cannot write the rename.
+            unnamed = BDD_SPEC_CODE_TEXT.replace("the change log a graph keeps its edits in", "a graph's edit history")
+            self.project = CodeProject({BDD_REALIZATION: BDD_REALIZATION_TEXT, BDD_SPEC_CODE: unnamed}, "bdd", {"realization": "markdown", "development": "python"})
             self.failures = FailuresTold()
         with when("the Agent renames one of its nodes"):
             # Agent -> aggregate.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("python", change)
             #   -> PersistentNode.lines_written_in -> False -> WriteFailuresTold.failed(FailedWrite)
-            self.project.call_from_chat("screen.rename", file=UX_MAP, read_path="ordering/catalog", name="Story Map")
+            self.project.call_from_chat("spec.rename", file=BDD_REALIZATION, read_path="change-log", name="Change Journal")
         with then("the chat is sent a Failed Write naming the rename, the code format and the file"):
-            expect([told for told in self.failures.told if told.startswith("typescript could not write change 1 (rename on ordering/catalog) to ux/ux.json")]).not_to(be_empty)
+            expect([told for told in self.failures.told if told.startswith("python could not write change 1 (rename on change-log) to .context/change-log-bdd-realization.md")]).not_to(be_empty)
         with and_("the Change Log keeps the rename until the code format passes it"):
-            expect((self.project.passed("typescript"), self.project.last_change)).to(equal((0, 1)))
+            expect((self.project.passed("python"), self.project.last_change)).to(equal((0, 1)))
             logging.getLogger("harness.graph.write_failures").removeHandler(self.failures)

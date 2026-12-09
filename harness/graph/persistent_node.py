@@ -293,8 +293,9 @@ class PersistentNode(ModelNode):
         as a spec's top describe (``_place_renamed``)."""
         if not self.code_shapes:
             return self._place_renamed(format, change)
-        NamedLines(self.persisted_on.file_texts).renamed(self.code_files_in(format), self.code_shapes, change.node_name, self.name)
-        self.references_renamed(format, change.node_name, self.name)
+        old, new = self.code_name_of(change.node_name), self.code_name_of(self.name)
+        NamedLines(self.persisted_on.file_texts).renamed(self.code_files_in(format), self.code_shapes, old, new)
+        self.references_renamed(format, old, new)
         return True
 
     def _place_renamed(self, format: str, change: NodeChange) -> bool:
@@ -317,6 +318,11 @@ class PersistentNode(ModelNode):
         format is a code format; the graph's edges to the node say which lines (``code_references_in``)."""
         if Format(format).is_code:
             NamedLines(self.persisted_on.file_texts).renamed_on(self.code_references_in(format), old, new)
+
+    def code_name_of(self, name: str) -> str:
+        """How code spells name, the node's name, in its shapes: as it is, unless its kind spells it otherwise, such as a
+        screen's view in Pascal case."""
+        return name
 
     def code_files_in(self, format: str) -> list[Path]:
         """The files of format that write this node: its own place in format, and the places in format of the nodes the

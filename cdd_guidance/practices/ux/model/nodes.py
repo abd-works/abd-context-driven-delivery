@@ -7,6 +7,7 @@ when a child is appended. Links from one screen to another hold the Screen itsel
 from __future__ import annotations
 
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Iterable, List, Mapping, Optional
 
 from harness.agent_tools import agent_toolset
@@ -14,6 +15,7 @@ from harness.annotations.name import Name
 from harness.graph.model_node import ModelChildren
 from harness.graph.graph import Graph, Node
 
+from cdd_guidance.practices.source_code import CODE_LANGUAGES
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 
 from .served import NavType, Served
@@ -315,10 +317,25 @@ class Screen(ServesStories):
         self.state: dict = {}
         self.regions = ModelChildren(self, "regions")
 
+    # The view a pattern makes a screen of exports it as `function {Name}View(`, its name in Pascal case.
+    code_shapes = ("function {name}View(",)
+
     @classmethod
     def kind_written_by(cls, adapter: Any) -> type:
         """The class a format's map writes its screens as, such as the JSON document's."""
         return adapter.screen_type
+
+    def code_name_of(self, name: str) -> str:
+        """The screen's name as its view spells it: in Pascal case, Story Map as StoryMap."""
+        return Name(name).title_pascal
+
+    def code_files_in(self, format: str) -> list[Path]:
+        """The files of format the pattern overlays the graph applies say make up the screen, such as its view under
+        LERN; none with no overlay, since UX writes no code of its own, so a rename has nothing to write there."""
+        suffixes = next((language.suffixes for language in CODE_LANGUAGES if language.name == format), ())
+        overlays = self.persisted_on.applied_patterns.graph_overlays
+        files = {file for overlay in overlays for file in overlay.code_files_of(self._graph_node) if Path(file).suffix in suffixes}
+        return sorted(self._source_root / file for file in files)
 
     @property
     def slug(self) -> str:
