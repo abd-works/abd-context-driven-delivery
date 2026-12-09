@@ -88,7 +88,7 @@ class LinkedProject:
 
     def step_text(self, path: str, shown) -> str:
         """The words of the step at path, as the knowledge graph of the map shown from a file holds it."""
-        return shown.opened._stories.reading.in_graph.node_at_path(path).get_fact("text")
+        return shown.opened._practice.reading.in_graph.node_at_path(path).get_fact("text")
 
 with description("a link from a UX map to a story map's node") as self:
     with description("that a Stories tool renames the story it names on the story map"):

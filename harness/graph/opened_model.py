@@ -1,0 +1,208 @@
+"""OpenedModel. The file a practice's model was opened from in a session, and how an edit of it is saved: on the own
+lines of the nodes the edit changes, in each file the knowledge graph read them from, with the graph taking the change
+on its nodes (*MovedInGraph*) rather than reading the files again."""
+
+from __future__ import annotations
+
+import threading
+from abc import ABC, abstractmethod
+from dataclasses import dataclass, field
+from pathlib import Path
+from typing import TYPE_CHECKING, Any, Callable, NoReturn
+
+from harness.graph.drawn_again import DrawnAgain
+from harness.graph.file_lines import long_path
+from harness.graph.file_texts import FileChangedOutside
+from harness.graph.location import Location
+from harness.graph.moved_in_graph import MovedInGraph
+from harness.graph.node_lines import NodeLines
+from harness.markdown.format import Format
+
+if TYPE_CHECKING:
+    from harness.graph.drawn_taken_out import DrawnTakenOut
+    from harness.graph.graph import Graph, Node
+    from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
+
+
+@dataclass(frozen=True)
+class LinesEdit:
+    """An edit written on the own lines of the nodes the graph holds of part: write writes it on each node's lines,
+    change has the knowledge graph take it on its nodes (*MovedInGraph*), and also, when given, is another file and what
+    writes the edit there, such as a thin slice's bullet naming a story renamed."""
+
+    part: Any
+    nodes: list[Node]
+    write: Callable[[NodeLines, Node], bool]
+    change: Callable[[MovedInGraph], bool]
+    also: tuple[Path, Callable[[], bool]] | None = None
+    # Each heading another markdown file writes one of the nodes under, such as a story's heading in its scenarios
+    # file, with that node, written as write writes the node's own lines.
+    headings: list[tuple[Node, Location]] = field(default_factory=list)
+
+
+class OpenedModel(ABC):
+    """*OpenedModel* is where one practice's model was opened in a session: the file, the session's practice that reads
+    and writes it, and the session whose knowledge graph holds the model a view and an agent edit. It owns the writes of
+    that file and of the drawings beside it.
+
+    An edit is saved on the own lines of the nodes it changes (*LinesEdit*), in this file and each other file the
+    knowledge graph reads them from, and the graph takes the change on its nodes (``moved_in_graph``); an edit no node's
+    lines write is refused (``_refused_off_own_lines``), every file left as it was. A practice opens its model as a
+    subclass, which says how its model is shown from the graph, how a node's lines are written in each of its files,
+    and why an edit is refused."""
+
+    # The edit of the knowledge graph's nodes a save makes once their lines are written; a practice whose reading
+    # records more than its parts under each other names its own.
+    moved_in_graph: type[MovedInGraph] = MovedInGraph
+
+    def __init__(self, path: Path, session: Any, practice: PracticeGuidance) -> None:
+        self._path = Path(path).resolve()
+        self._session = session
+        # The session's own practice, the one its graph holds, reads and writes the file.
+        self._practice = practice
+        # The model last shown, which the tools edit and a save writes; none until it is shown.
+        self._model: Any = None
+
+    @property
+    def graph(self) -> Graph:
+        """The session's knowledge graph, whose change log keeps every edit made on the model."""
+        return self._session.graph
+
+    @property
+    def _taking_turns(self) -> threading.RLock:
+        """The lock edits of the session's graph take turns by, from keeping a change to writing it, which a model is
+        shown under so it is never shown half written."""
+        return self._session.graph.changes.taking_turns
+
+    @property
+    def file(self) -> str:
+        """The file, as a path from the project."""
+        return self._session.paths.from_project(self._path)
+
+    @property
+    def path(self) -> Path:
+        """The file, as a path on disk."""
+        return self._path
+
+    @property
+    def fidelity(self) -> FidelityGuidance:
+        """The fidelity of the session's practice that declares the file. A session that moved the practice's root
+        (outputs.<practice>.root) puts the file under that root, so a fidelity whose files the session lists there
+        declares it too. A file the session's knowledge graph read the model from is at the fidelity the graph placed
+        it at, wherever it lies."""
+        # The graph's placement is worked out only when a fidelity's own declaration does not name the file first:
+        # working it out reads every node of the practice.
+        return next(fidelity for fidelity in self._practice.fidelities if fidelity.declared.includes(self.file) or self._lists(fidelity) or fidelity.name == self._placed_at)
+
+    @property
+    def _placed_at(self) -> str:
+        """The fidelity the session's knowledge graph placed the file at; empty when it placed it at none."""
+        return self._practice.files.fidelity_of(self._path)
+
+    def _lists(self, fidelity: FidelityGuidance) -> bool:
+        """Whether the session lists the file among the fidelity's files, which are paths from the project."""
+        return any(Path(entry.path).as_posix() == Path(self.file).as_posix() for entries in fidelity.session_output.written.files().values() for entry in entries)
+
+    @property
+    def own_format(self) -> Format:
+        """The format the file is written in, which reads its extension."""
+        return Format(self._practice.formats.reading(self._path))
+
+    @property
+    def refusal(self) -> str:
+        """Why an edit is not saved; empty when it is."""
+        return ""
+
+    @abstractmethod
+    def _refused_off_own_lines(self) -> NoReturn:
+        """Refuse an edit no file's own lines write yet, leaving every file as it was, by name."""
+
+    @abstractmethod
+    def _shown_as_held(self) -> Any:
+        """The model as the session's knowledge graph holds its file now, without making the graph current first: what
+        an edit just made on the graph reads back as, since the graph took the edit in place."""
+
+    def _lines_of(self, node: Node) -> NodeLines:
+        """The lines node is written on, as its file's format writes them."""
+        return NodeLines(node, self._session.graph.file_texts)
+
+    def _save_on_own_lines(self, edit: LinesEdit) -> Any:
+        """Write each of the edit's nodes' own lines (its write), and the lines its also writes in another file, such as
+        a thin slice's bullet naming a story renamed, and have the knowledge graph take its change on its nodes rather
+        than read the files again; answer the model edited, which the graph now holds, without reading the files back.
+        When a node's lines do not write the edit, or the graph cannot take it, every file is put back as it was and
+        the edit refused (``_refused_off_own_lines``)."""
+        edited, texts = self._model, self._session.graph.file_texts
+        with self._taking_turns:
+            self._refuse_changed_by_hand()
+            paths = self._paths_written(edit)
+            before = {path: "".join(texts.of(path)) for path in paths}
+            if self._written_on_lines(edit) and self._taken_in_graph(edit, paths):
+                # An edit of a batch but its last sends no answer, so the model is not built again for one: the model
+                # edited stands for it, and the next edit shows the model again from the graph.
+                return edited if self.graph.answers_put_off else self._shown_as_held()
+            for path, text in before.items():
+                texts.write(path, text.splitlines(keepends=True))
+            self._session.session_graph.read_again(paths)
+        self._model = edited
+        self._refused_off_own_lines()
+
+    def _paths_written(self, edit: LinesEdit) -> list[Path]:
+        """The files the edit writes: each of its nodes', and its other file."""
+        root = Path(self._practice.reading.in_graph.source_root)
+        return sorted({(root / node.source.file).resolve() for node in edit.nodes} | {(root / place.file).resolve() for _, place in edit.headings} | ({edit.also[0]} if edit.also is not None else set()))
+
+    def _written_on_lines(self, edit: LinesEdit) -> bool:
+        """Write the edit on each of its nodes' lines and in its other file; whether every one wrote it. Refused when a
+        file changed outside since it was kept."""
+        texts = self._session.graph.file_texts
+        wrote = [edit.write(self._lines_of(node), node) for node in edit.nodes] + [edit.write(NodeLines(node, texts, place), node) for node, place in edit.headings] + ([edit.also[1]()] if edit.also is not None else [])
+        return all(wrote)
+
+    def _taken_in_graph(self, edit: LinesEdit, paths: list[Path]) -> bool:
+        """Have the knowledge graph take the edit's change on its nodes; whether it could."""
+        in_graph = self.moved_in_graph(self._practice.reading.in_graph, self._file_in_graph)
+        return self._session.session_graph.changed_in_place(paths, lambda: edit.change(in_graph))
+
+    def _refuse_changed_by_hand(self) -> None:
+        """Refuse the edit when the file changed by hand since the knowledge graph read it (*FileChangedOutside*): the
+        model the edit was made on does not hold that change, so writing it would undo it. The node that persists the
+        edit tells the chat the hand edit, and the change waits in the log for graph.synch."""
+        manifest = self._session.graph.manifest
+        if manifest is not None and manifest.file_key.changed_since_read(self._path):
+            raise FileChangedOutside(self._path, [], long_path(self._path).read_text(encoding="utf-8").splitlines(keepends=True))
+
+    @property
+    def _file_in_graph(self) -> str:
+        """The file as the session's knowledge graph names it (``_named_in_graph``)."""
+        return self._named_in_graph(self._path)
+
+    def _named_in_graph(self, path: Path) -> str:
+        """path as the session's knowledge graph names a file: a path from the practice's source root."""
+        return path.relative_to(Path(self._practice.reading.in_graph.source_root).resolve()).as_posix()
+
+    def _nodes_read_here(self, part: Any) -> list[Node]:
+        """The knowledge graph's node at part's path read from this file, a markdown file; none otherwise."""
+        if self.refusal or not part.read_path or self.own_format != Format("markdown"):
+            return []
+        return [node for node in self._graph_nodes(part) if node.source is not None and node.source.file == self._file_in_graph]
+
+    def _graph_nodes(self, part: Any) -> list[Node]:
+        """The knowledge graph's nodes of part, one for each file it is written in: those at the path the model shown
+        read it at."""
+        return self._practice.reading.in_graph.nodes_at_path(part.read_path)
+
+    def draws_in(self, format: str) -> bool:
+        """Whether the session keeps a drawing of the file in format beside it."""
+        return long_path(self._drawing_in(format)).is_file()
+
+    def _drawn_over(self, drawing: Path, format: Format, drawn: object, taken_out: DrawnTakenOut | None = None) -> None:
+        """Draw drawn, the model the graph holds, over drawing in format through the practice's formats, keeping what
+        only the drawing held but for the cells of a node removed (taken_out)."""
+        DrawnAgain(self._session.graph.file_texts, drawing, format).drawn(self._practice.formats, drawn, taken_out)
+
+    def _drawing_in(self, format: str) -> Path:
+        """The drawing in format the session keeps beside the file: where the fidelity declaring the file places it
+        (``saved_beside``), else beside the file under its own name in format."""
+        placed = self.fidelity.session_output.written.saved_beside(self._path, format)
+        return placed if placed is not None else self._path.with_suffix(Format(format).extension)

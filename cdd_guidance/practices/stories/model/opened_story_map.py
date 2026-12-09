@@ -4,18 +4,15 @@ holding a node the edit changed is written, through the Render action's write pa
 from __future__ import annotations
 
 import re
-import threading
-from dataclasses import dataclass, field
 from pathlib import Path
 from typing import TYPE_CHECKING, Callable, NoReturn
 
 from harness.annotations.name import Name
 from harness.graph.file_lines import long_path
-from harness.graph.file_texts import FileChangedOutside
 from harness.graph.location import Location
-from harness.graph.drawn_again import DrawnAgain
 from harness.graph.drawn_board import DrawnBoard
 from harness.graph.node_lines import NodeLines
+from harness.graph.opened_model import LinesEdit, OpenedModel
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.guidance.practice_formats import Rendered
 from harness.markdown.format import Format
@@ -29,8 +26,7 @@ from cdd_guidance.practices.stories.model.story_map_files import CONTEXT_FOLDER,
 
 if TYPE_CHECKING:
     from harness.graph.change_log import NodeChange
-    from harness.graph.graph import Node
-    from harness.graph.graph import Graph
+    from harness.graph.graph import Graph, Node
     from harness.guidance.guidance import FidelityGuidance
     from space.session.session import Session
 
@@ -66,46 +62,26 @@ class StoryMapEditRefused(Exception):
         self.reason = reason
 
 
-@dataclass(frozen=True)
-class LinesEdit:
-    """An edit written on the own lines of the nodes the graph holds of part: write writes it on each node's lines,
-    change has the knowledge graph take it on its nodes (*MovedInGraph*), and also, when given, is another file and what
-    writes the edit there, such as a thin slice's bullet naming a story renamed."""
+class OpenedStoryMap(OpenedModel):
+    """*OpenedStoryMap* is where one story map was opened in a session (*OpenedModel*), whose knowledge graph builds the
+    map the Story UI and an agent edit (``shown``). An edit is saved on the own lines of the nodes it changes, as an
+    outline story map (*OutlineNodeLines*) or a scenarios document (*ScenarioNodeLines*) writes them, and the graph
+    takes the change on its nodes as the Stories practice records them (*StoryMovedInGraph*). It also writes the thin
+    slice beside the file and the links other practices' files make to a path an edit changed (*LinksFollowed*). The
+    drawings and story tests beside the file are written by the node's other formats (*StoryNode*
+    ``lines_written_in``). A story test in code, which is merged onto its story map, is opened to be read. ``refusal``
+    says why an edit is refused."""
 
-    part: StoryNode
-    nodes: list[Node]
-    write: Callable[[NodeLines, Node], bool]
-    change: Callable[[StoryMovedInGraph], bool]
-    also: tuple[Path, Callable[[], bool]] | None = None
-    # Each heading another markdown file writes one of the nodes under, such as a story's heading in its scenarios
-    # file, with that node, written as write writes the node's own lines.
-    headings: list[tuple[Node, Location]] = field(default_factory=list)
-
-
-class OpenedStoryMap:
-    """*OpenedStoryMap* is where one story map was opened in a session: the file, the session's Stories practice that
-    reads and writes it, and the session whose knowledge graph builds the map the Story UI and an agent edit
-    (``shown``). It owns the writes of that file and of the files rendered beside it.
-
-    An edit is saved on the own lines of the nodes it changes (*LinesEdit*), in this file and each other markdown file
-    the knowledge graph reads them from, and the graph takes the change on its nodes (*MovedInGraph*); an edit no
-    node's lines write is refused by name, every file left as it was. The drawings and story tests beside the file are
-    written by the node's other formats (*StoryNode* ``lines_written_in``). A story test in code, which is merged onto
-    its story map, is opened to be read. ``refusal`` says why an edit is refused."""
+    moved_in_graph = StoryMovedInGraph
 
     def __init__(self, path: Path, session: Session) -> None:
         # The story map's module imports this one, so the class whose practice reads the file is imported when opened.
         from cdd_guidance.practices.stories.model.story_map import StoryMap
 
-        self._path = Path(path).resolve()
+        super().__init__(path, session, session.graph.practices.of(StoryMap.practice_class))
         # Where the knowledge graph last read the file: a save that moves the file, as a rename of its sub-epic does,
         # finds the lines of its nodes where the graph read them.
         self._read_from = self._path
-        self._session = session
-        # The session's own Stories practice, the one its graph holds, reads and writes the file.
-        self._stories = session.graph.practices.of(StoryMap.practice_class)
-        # The map last shown, which the tools edit and a save writes; none until it is shown.
-        self._story_map: StoryMap | None = None
         # The last change of the session graph's change log when the map was last shown: an edit on it made after
         # another edit is made on the map shown again.
         self.shown_at = 0
@@ -121,52 +97,6 @@ class OpenedStoryMap:
         # Each epic and story of the map last shown, as its kind and name, in map order: a drawing beside the file that
         # names one otherwise at its place was edited in the drawing alone.
         self._names_shown: list[tuple[str, str]] = []
-
-    @property
-    def graph(self) -> Graph:
-        """The session's knowledge graph, whose change log keeps every edit made on the map."""
-        return self._session.graph
-
-    @property
-    def _taking_turns(self) -> threading.RLock:
-        """The lock edits of the session's graph take turns by, from keeping a change to writing it, which a map is shown
-        under so it is never shown half written."""
-        return self._session.graph.changes.taking_turns
-
-    @property
-    def file(self) -> str:
-        """The file, as a path from the project."""
-        return self._session.paths.from_project(self._path)
-
-    @property
-    def path(self) -> Path:
-        """The file, as a path on disk."""
-        return self._path
-
-    @property
-    def fidelity(self) -> FidelityGuidance:
-        """The fidelity of the session's Stories practice that declares the file: the story map for story-map.md,
-        scenarios for a scenario file, acceptance tests for a story test. A session that moved the practice's root
-        (outputs.<practice>.root) puts the file under that root, so a fidelity whose files the session lists there
-        declares it too. A file the session's knowledge graph read the map from is at the fidelity the graph placed it
-        at, wherever it lies."""
-        # The graph's placement is worked out only when a fidelity's own declaration does not name the file first, as
-        # the story map's names story-map.md: working it out reads every node of the practice.
-        return next(fidelity for fidelity in self._stories.fidelities if fidelity.declared.includes(self.file) or self._lists(fidelity) or fidelity.name == self._placed_at)
-
-    @property
-    def _placed_at(self) -> str:
-        """The fidelity the session's knowledge graph placed the file at; empty when it placed it at none."""
-        return self._stories.files.fidelity_of(self._path)
-
-    def _lists(self, fidelity: FidelityGuidance) -> bool:
-        """Whether the session lists the file among the fidelity's files, which are paths from the project."""
-        return any(Path(entry.path).as_posix() == Path(self.file).as_posix() for entries in fidelity.session_output.written.files().values() for entry in entries)
-
-    @property
-    def own_format(self) -> Format:
-        """The format the file is written in, which reads its extension."""
-        return Format(self._stories.formats.reading(self._path))
 
     @property
     def keeps_increments(self) -> bool:
@@ -185,7 +115,7 @@ class OpenedStoryMap:
         """Refuse an edit no file's own lines write yet, leaving every file as it was: an edit is written on the lines
         of the nodes it changes and nowhere else, so one they cannot take is refused by name rather than written by
         rendering the whole file."""
-        raise StoryMapEditRefused(self._story_map, "save", f"{self.file} cannot write this edit on its own lines yet")
+        raise StoryMapEditRefused(self._model, "save", f"{self.file} cannot write this edit on its own lines yet")
 
     def folders_moved(self, path: str, name: str) -> None:
         """Move the folder of story files the node at path, now called name, kept them in to the folder its new path
@@ -212,7 +142,7 @@ class OpenedStoryMap:
     def links_followed(self) -> LinksFollowed:
         """The paths of the map last shown, before an edit made on it, whose save rewrites each link from another
         practice's file to a path the edit changed (*LinksFollowed*)."""
-        return LinksFollowed(self._story_map, self._session)
+        return LinksFollowed(self._model, self._session)
 
     def save_renamed(self, part: StoryNode) -> StoryMap:
         """Save the rename of part, made on the map last shown, by writing its new name in the heading of each markdown
@@ -222,11 +152,11 @@ class OpenedStoryMap:
         holds it. The folder of story files its old path names moves once every format wrote the rename
         (``folders_moved``). Refused when the graph holds no node of its path in markdown, or an increment retires it."""
         nodes = self._nodes_in_markdown(part)
-        if not nodes or any(part in increment.retires for increment in self._story_map.increments):
+        if not nodes or any(part in increment.retires for increment in self._model.increments):
             self._refused_off_own_lines()
         old = nodes[0].name
-        delivered = any(part in increment.stories for increment in self._story_map.increments)
-        headings = [(node, place) for node in nodes for place in self._stories.reading.headings_of(node) if place.file.endswith(MARKDOWN_SUFFIX)]
+        delivered = any(part in increment.stories for increment in self._model.increments)
+        headings = [(node, place) for node in nodes for place in self._practice.reading.headings_of(node) if place.file.endswith(MARKDOWN_SUFFIX)]
         return self._save_on_own_lines(LinesEdit(part, nodes, lambda lines, node: lines.renamed(node.name, part.name), lambda in_graph: in_graph.renamed({part.read_path: part.name}), self._slice_renamed(old, part.name) if delivered else None, headings))
 
     def _nodes_in_markdown(self, part: StoryNode) -> list[Node]:
@@ -244,7 +174,7 @@ class OpenedStoryMap:
         # The markdown story map's module imports this one.
         from cdd_guidance.practices.stories.model.markdown.outline_node_lines import OutlineNodeLines
 
-        root = Path(self._stories.reading.in_graph.source_root)
+        root = Path(self._practice.reading.in_graph.source_root)
         nodes = [node for node in self._nodes_in_markdown(story) if is_story_map_file(root / node.source.file)]
         if not nodes:
             self._refused_off_own_lines()
@@ -328,7 +258,7 @@ class OpenedStoryMap:
     def _heading_lines(self, node: Node) -> Location:
         """The heading node is read at and the lines under it up to the next heading, such as the scenarios under a
         story's heading in its scenarios file, which its description is written among."""
-        lines = self._session.graph.file_texts.of(Path(self._stories.reading.in_graph.source_root, node.source.file).resolve())
+        lines = self._session.graph.file_texts.of(Path(self._practice.reading.in_graph.source_root, node.source.file).resolve())
         start = node.source.start_line
         end = next((at for at in range(start + 1, len(lines) + 1) if lines[at - 1].lstrip().startswith("#")), len(lines) + 1) - 1
         return Location(node.source.file, start, end)
@@ -336,7 +266,7 @@ class OpenedStoryMap:
     def _map_holding(self, part: StoryNode) -> OpenedStoryMap | None:
         """The story map the knowledge graph read part from, opened in the session; none when it read part from no
         story map."""
-        root = Path(self._stories.reading.in_graph.source_root)
+        root = Path(self._practice.reading.in_graph.source_root)
         held = [root / node.source.file for node in self._graph_nodes(part) if node.source is not None]
         return next((OpenedStoryMap(path, self._session) for path in held if is_story_map_file(path) and path.resolve() != self._path), None)
 
@@ -346,46 +276,6 @@ class OpenedStoryMap:
         holding.shown().part_with(part.read_path).edit_description(part.description_text)
         return self.shown()
 
-    def _save_on_own_lines(self, edit: LinesEdit) -> StoryMap:
-        """Write each of the edit's nodes' own lines (its write), and the lines its also writes in another file, such as
-        a thin slice's bullet naming a story renamed, draw the drawings chosen beside the file again, and have the
-        knowledge graph take its change on its nodes rather than read the files again; answer the map edited, which the
-        graph now holds, without reading the files back. When a node's lines do not write the edit, or the graph cannot
-        take it, every file is put back as it was and the edit refused (``_refused_off_own_lines``)."""
-        edited, texts = self._story_map, self._session.graph.file_texts
-        with self._taking_turns:
-            self._refuse_changed_by_hand()
-            paths = self._paths_written(edit)
-            before = {path: "".join(texts.of(path)) for path in paths}
-            written = FilesWritten()
-            if self._written_on_lines(edit) and self._taken_in_graph(edit, paths, written):
-                # An edit of a batch but its last sends no answer, so the map is not built again for one: the map
-                # edited stands for it, and the next edit shows the map again from the graph.
-                return edited if self.graph.answers_put_off else self._shown_as_held()
-            written.put_back()
-            for path, text in before.items():
-                texts.write(path, text.splitlines(keepends=True))
-            self._session.session_graph.read_again([*paths, *written.paths])
-        self._story_map = edited
-        self._refused_off_own_lines()
-
-    def _paths_written(self, edit: LinesEdit) -> list[Path]:
-        """The files the edit writes: each of its nodes', and its other file."""
-        root = Path(self._stories.reading.in_graph.source_root)
-        return sorted({(root / node.source.file).resolve() for node in edit.nodes} | {(root / place.file).resolve() for _, place in edit.headings} | ({edit.also[0]} if edit.also is not None else set()))
-
-    def _written_on_lines(self, edit: LinesEdit) -> bool:
-        """Write the edit on each of its nodes' lines and in its other file; whether every one wrote it. Refused when a
-        file changed outside since it was kept."""
-        texts = self._session.graph.file_texts
-        wrote = [edit.write(self._lines_of(node), node) for node in edit.nodes] + [edit.write(NodeLines(node, texts, place), node) for node, place in edit.headings] + ([edit.also[1]()] if edit.also is not None else [])
-        return all(wrote)
-
-    def _taken_in_graph(self, edit: LinesEdit, paths: list[Path], written: FilesWritten) -> bool:
-        """Have the knowledge graph take the edit's change on its nodes; whether it could."""
-        in_graph = StoryMovedInGraph(self._stories.reading.in_graph, self._file_in_graph)
-        return self._session.session_graph.changed_in_place([*paths, *written.paths], lambda: edit.change(in_graph))
-
     def _lines_of(self, node: Node) -> NodeLines:
         """The lines node is written on, as its file's format writes them: an outline story map's
         (*OutlineNodeLines*), else a scenarios document's (*ScenarioNodeLines*)."""
@@ -393,7 +283,7 @@ class OpenedStoryMap:
         from cdd_guidance.practices.stories.model.markdown.outline_node_lines import OutlineNodeLines
         from cdd_guidance.practices.stories.model.markdown.scenario_node_lines import ScenarioNodeLines
 
-        path = Path(self._stories.reading.in_graph.source_root) / node.source.file
+        path = Path(self._practice.reading.in_graph.source_root) / node.source.file
         kind = OutlineNodeLines if is_story_map_file(path) else ScenarioNodeLines
         return kind(node, self._session.graph.file_texts)
 
@@ -405,8 +295,8 @@ class OpenedStoryMap:
         written. Refused (``_refused_off_own_lines``) when this file is not a markdown outline or its graph holds no node
         of either read from it. An increment is moved in the thin slice beside the file (``_save_increment_moved``)."""
         if self.refusal:
-            raise StoryMapEditRefused(self._story_map, "save", self.refusal)
-        if any(moved is increment for increment in self._story_map.increments):
+            raise StoryMapEditRefused(self._model, "save", self.refusal)
+        if any(moved is increment for increment in self._model.increments):
             return self._save_increment_moved(moved, before)
         nodes, others = self._nodes_read_here(moved), self._nodes_read_here(before)
         if nodes and others and self._is_scenario_here(moved):
@@ -448,11 +338,11 @@ class OpenedStoryMap:
         scenario now holds them, each by the path it was held at."""
         scenario = step.parent
         order = [each.read_path for each in scenario.steps]
-        return self._save_on_own_lines(LinesEdit(step, [node], lambda lines, held: write() is None, lambda in_graph: in_graph.steps_read_in_order(scenario.read_path, order, self._stories)))
+        return self._save_on_own_lines(LinesEdit(step, [node], lambda lines, held: write() is None, lambda in_graph: in_graph.steps_read_in_order(scenario.read_path, order, self._practice)))
 
     def _step_lines(self, node: Node) -> NodeLines:
         """The line the step node opens with and the lines of the steps chained onto it, in its scenarios file."""
-        held = [edge.child for edge in self._stories.reading.in_graph.edge_index.from_parent("ands", node)]
+        held = [edge.child for edge in self._practice.reading.in_graph.edge_index.from_parent("ands", node)]
         last = max([node.source.start_line, *(each.source.end_line for each in held if each.source is not None)])
         return NodeLines(node, self._session.graph.file_texts, Location(node.source.file, node.source.start_line, last))
 
@@ -464,20 +354,11 @@ class OpenedStoryMap:
         takes; answer the map as it then holds it. Refused (``_refused_off_own_lines``) when this file is not a markdown
         outline or its graph holds no node of either read from it."""
         if self.refusal:
-            raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+            raise StoryMapEditRefused(self._model, "save", self.refusal)
         nodes, parents = self._nodes_read_here(moved), self._nodes_read_here(parent)
         if not nodes or not parents or not is_story_map_file(self._path):
             self._refused_off_own_lines()
         return self._save_on_own_lines(LinesEdit(moved, nodes, lambda lines, node: lines.moved_under(parents[0]), lambda in_graph: in_graph.moved_under(nodes[0], parents[0], moved.recorded_id)))
-
-    @property
-    def _file_in_graph(self) -> str:
-        """The file as the session's knowledge graph names it (``_named_in_graph``)."""
-        return self._named_in_graph(self._path)
-
-    def _named_in_graph(self, path: Path) -> str:
-        """path as the session's knowledge graph names a file: a path from the Stories practice's source root."""
-        return path.relative_to(Path(self._stories.reading.in_graph.source_root).resolve()).as_posix()
 
     def save_removed(self, removed: StoryNode) -> StoryMap:
         """Save the removal of removed, and every node under it, made on the map last shown, by taking out the lines it
@@ -490,7 +371,7 @@ class OpenedStoryMap:
         neither, or its graph holds no node of removed read from it. An increment is written in the thin slice
         alone (``save_sliced``)."""
         if self.refusal:
-            raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+            raise StoryMapEditRefused(self._model, "save", self.refusal)
         # The story map's module imports this one.
         from cdd_guidance.practices.stories.model.story_map import Example, Increment
 
@@ -513,16 +394,16 @@ class OpenedStoryMap:
         # The markdown story map's module imports this one.
         from cdd_guidance.practices.stories.model.markdown.example_node_lines import ExampleNodeLines
 
-        texts, file = self._session.graph.file_texts, Path(self._stories.reading.in_graph.source_root, node.source.file).resolve()
+        texts, file = self._session.graph.file_texts, Path(self._practice.reading.in_graph.source_root, node.source.file).resolve()
         return self._save_on_own_lines(LinesEdit(example, [], lambda lines, held: True, lambda in_graph: in_graph.removed(example.read_path), (file, lambda: ExampleNodeLines(node, texts).take_out() is None)))
 
     def _save_removed_from_map(self, removed: StoryNode, nodes: list[Node]) -> StoryMap:
         """Take out the lines removed and every node under it are written on in the story map, and each removed story's
         bullet out of the increments of the thin slice that delivered it; refused (``_refused_off_own_lines``) when the thin slice
         cannot be written."""
-        changes = NodeChanges(self._parts_shown, self._story_map)
-        delivered = [(story.name, increment) for increment in self._story_map.increments for story in increment.stories if story.read_path in changes.removed]
-        changes.made_on_increments(self._story_map)
+        changes = NodeChanges(self._parts_shown, self._model)
+        delivered = [(story.name, increment) for increment in self._model.increments for story in increment.stories if story.read_path in changes.removed]
+        changes.made_on_increments(self._model)
         also = self._slice_undelivered(delivered) if delivered else None
         if delivered and also is None:
             self._refused_off_own_lines()
@@ -532,7 +413,7 @@ class OpenedStoryMap:
     def fidelities(self) -> list[FidelityGuidance]:
         """The fidelities of the session's Stories practice, whose files write the parts of the map: the map, its
         scenarios, its story tests."""
-        return list(self._stories.fidelities)
+        return list(self._practice.fidelities)
 
     def files_under(self, part: StoryNode, suffixes: frozenset[str]) -> list[Path]:
         """The files with one of suffixes the knowledge graph read the nodes under part from, such as the story tests
@@ -540,7 +421,7 @@ class OpenedStoryMap:
         path its name now gives it under its parent, which a rename has just changed."""
         path = self._path_under(part.parent.read_path if part.parent is not None else "", part)
         found: set[str] = set()
-        pending, seen = list(self._stories.reading.in_graph.nodes_at_path(path)), set()
+        pending, seen = list(self._practice.reading.in_graph.nodes_at_path(path)), set()
         while pending:
             each = pending.pop()
             if id(each) in seen:
@@ -548,8 +429,8 @@ class OpenedStoryMap:
             seen.add(id(each))
             if each.source is not None and Path(each.source.file).suffix in suffixes:
                 found.add(each.source.file)
-            pending.extend(self._stories.reading.in_graph.graph.edges.direct_children(each))
-        root = Path(self._stories.reading.in_graph.source_root)
+            pending.extend(self._practice.reading.in_graph.graph.edges.direct_children(each))
+        root = Path(self._practice.reading.in_graph.source_root)
         return sorted(root / file for file in found)
 
     def story_test_blocks(self, path: str, format: str) -> list[StoryTestBlock]:
@@ -558,22 +439,22 @@ class OpenedStoryMap:
         # The story test's blocks import the writing of the story map's module, which imports this one.
         from cdd_guidance.practices.stories.model.story_test_blocks import StoryTestBlock
 
-        writing = self._stories.formats.adapter_class(format)().writing
+        writing = self._practice.formats.adapter_class(format)().writing
         texts = self._session.graph.file_texts
-        placed = [node for node in self._stories.reading.in_graph.nodes_at_path(path) if node.places.get(format) is not None and node.places[format].line]
+        placed = [node for node in self._practice.reading.in_graph.nodes_at_path(path) if node.places.get(format) is not None and node.places[format].line]
         return [StoryTestBlock(node, texts, format, writing) for node in placed]
 
     def scenario_blocks_under(self, path: str, format: str) -> list[StoryTestBlock]:
         """The block each scenario the knowledge graph holds directly under the story at path is written as in a story
         test of format, whether or not a scenarios file names the scenario, such as a scenario written only in code."""
-        scenarios = [node.path for node in self._stories.reading.in_graph.nodes("Scenario") if node.path.rpartition("/")[0] == path]
+        scenarios = [node.path for node in self._practice.reading.in_graph.nodes("Scenario") if node.path.rpartition("/")[0] == path]
         return [block for scenario in dict.fromkeys(scenarios) for block in self.story_test_blocks(scenario, format)]
 
     def held_on_map(self, part: StoryNode) -> Node | None:
         """The node the knowledge graph holds of part read from a story map, at the path part's name now gives it under
         its parent (``path_now``); none when the graph holds none there."""
-        root = Path(self._stories.reading.in_graph.source_root)
-        held = self._stories.reading.in_graph.nodes_at_path(self.path_now(part))
+        root = Path(self._practice.reading.in_graph.source_root)
+        held = self._practice.reading.in_graph.nodes_at_path(self.path_now(part))
         return next((node for node in held if node.source is not None and is_story_map_file(root / node.source.file)), None)
 
     def placed_in(self, part: StoryNode, format: str, place: Location) -> None:
@@ -585,9 +466,9 @@ class OpenedStoryMap:
     def _held_nodes(self, part: StoryNode) -> list[Node]:
         """The knowledge graph's nodes of part: those at the path it was read at, or for a part just added, which was
         read at none, the child at its place among its parent's children of its kind under each node of its parent."""
-        edges = self._stories.reading.in_graph.edge_index
+        edges = self._practice.reading.in_graph.edge_index
         if part.read_path:
-            return self._stories.reading.in_graph.nodes_at_path(part.read_path)
+            return self._practice.reading.in_graph.nodes_at_path(part.read_path)
         # The story map's module imports this one.
         from cdd_guidance.practices.stories.model.story_map import Scenario, Step
 
@@ -602,7 +483,7 @@ class OpenedStoryMap:
         line that opens the story's block, as the language's writing writes both (*StoryWriting* ``story_open``); the
         line is put in under those comments when the story had no actor, and taken out when it has none now. Whether
         every story test the knowledge graph read the nodes under story from opens its block so."""
-        writing = self._stories.formats.adapter_class(format)().writing
+        writing = self._practice.formats.adapter_class(format)().writing
         opening = writing.story_open(story)
         marked = writing.language.comment("Actor: ").strip()
         actor = [line for line in opening if line.strip().startswith(marked)]
@@ -618,7 +499,7 @@ class OpenedStoryMap:
         """Write path as text through the lines the knowledge graph keeps of the file (*NodeLines* ``rewrite_file`` on
         its File node), so the graph's nodes read from it below the change move with it."""
         texts = self._session.graph.file_texts
-        held = self._stories.reading.in_graph.file_node(self._named_in_graph(path))
+        held = self._practice.reading.in_graph.file_node(self._named_in_graph(path))
         if held is None:
             texts.write(path, text.splitlines(keepends=True))
             return
@@ -635,12 +516,8 @@ class OpenedStoryMap:
         node removed (taken_out), and the thin slice's drawing in format beside it when there is one, as its
         increments' lanes; each written through the text the graph keeps of it, so a drawing changed by hand is refused
         (*FileChangedOutside*)."""
-        self._drawn_over(self._drawing_in(format), Format(format), self._story_map, taken_out)
+        self._drawn_over(self._drawing_in(format), Format(format), self._model, taken_out)
         self.slice_drawn_again(format, taken_out)
-
-    def draws_in(self, format: str) -> bool:
-        """Whether the session keeps a drawing of the file in format beside it."""
-        return long_path(self._drawing_in(format)).is_file()
 
     def slice_drawn_again(self, format: str, taken_out: DrawnTakenOut | None = None) -> None:
         """Draw the increments of the map last shown again in format, a drawing, over the thin slice's drawing beside
@@ -650,7 +527,7 @@ class OpenedStoryMap:
 
         drawing = self._slice_drawing(format)
         if drawing is not None:
-            self._drawn_over(drawing, Format(format), ThinSlicedMap(self._story_map), taken_out)
+            self._drawn_over(drawing, Format(format), ThinSlicedMap(self._model), taken_out)
 
     def slice_renamed(self, part: StoryNode, change: NodeChange, format: str) -> None:
         """Rekey the lane cards of part, renamed by change, and of every story under it on the thin slice's board in
@@ -666,27 +543,6 @@ class OpenedStoryMap:
         drawing = path.with_suffix(Format(format).extension) if path is not None else None
         return drawing if drawing is not None and long_path(drawing).is_file() else None
 
-    def _drawn_over(self, drawing: Path, format: Format, drawn: object, taken_out: DrawnTakenOut | None = None) -> None:
-        # Handed as the model the graph drew, which a thin slice must be to be drawn as its increments' lanes.
-        DrawnAgain(self._session.graph.file_texts, drawing, format).drawn(self._stories.formats, drawn, taken_out)
-
-    def _drawing_in(self, format: str) -> Path:
-        """The drawing in format the session keeps beside the file: where the fidelity declaring the file places it
-        (``saved_beside``), else beside the file under its own name in format."""
-        placed = self.fidelity.session_output.written.saved_beside(self._path, format)
-        return placed if placed is not None else self._path.with_suffix(Format(format).extension)
-
-    def _nodes_read_here(self, part: StoryNode) -> list[Node]:
-        """The knowledge graph's node at part's path read from this file, a markdown file; none otherwise."""
-        if self.refusal or not part.read_path or self.own_format != Format("markdown"):
-            return []
-        return [node for node in self._graph_nodes(part) if node.source is not None and node.source.file == self._file_in_graph]
-
-    def _graph_nodes(self, part: StoryNode) -> list[Node]:
-        """The knowledge graph's nodes of part, one for each file it is written in: those at the path the map shown read
-        it at."""
-        return self._stories.reading.in_graph.nodes_at_path(part.read_path)
-
     def save_added(self, added: StoryNode, parent: StoryNode) -> StoryMap:
         """Save added, an epic, sub-epic or story the edit put under parent (the map itself for an epic), made on the map
         last shown, by putting in only its heading, through the lines of the node written just
@@ -697,8 +553,8 @@ class OpenedStoryMap:
         file, so neither is written. Refused (``_refused_off_own_lines``) when this file is not a markdown outline, or no
         node above it is read from this file, as for the first epic of a map."""
         if self.refusal:
-            raise StoryMapEditRefused(self._story_map, "save", self.refusal)
-        if added in self._story_map.increments:
+            raise StoryMapEditRefused(self._model, "save", self.refusal)
+        if added in self._model.increments:
             return self._save_increment_added(added)
         if self._is_scenario_here(added) or self._is_scenario_here(parent):
             return self._save_added_to_scenarios(added, parent)
@@ -717,11 +573,11 @@ class OpenedStoryMap:
         added.read_path = self._path_under(parent.read_path, added)
         siblings = parent.holding(added)
         place = next(at for at, each in enumerate(siblings) if each is added)
-        above = siblings[place - 1] if place else (None if parent is self._story_map else parent)
+        above = siblings[place - 1] if place else (None if parent is self._model else parent)
         nodes = self._nodes_read_here(above) if above is not None else []
         if not nodes or not is_story_map_file(self._path):
             self._refused_off_own_lines()
-        under = None if parent is self._story_map else parent.read_path
+        under = None if parent is self._model else parent.read_path
         is_sibling, is_epic = above is not parent, added in getattr(parent, "epics", [])
 
         def put(lines: OutlineNodeLines, node: Node) -> bool:
@@ -733,7 +589,7 @@ class OpenedStoryMap:
     def _path_under(self, parent: str, added: StoryNode) -> str:
         """The path the knowledge graph will hold added at once its lines are put in under the node at path parent: the
         kebab case of its name, in the folder the Stories schema names for its type (``path: increments``)."""
-        schema = self._stories.reading.in_graph.root.schema
+        schema = self._practice.reading.in_graph.root.schema
         folder = schema.declaring(added.recorded_type, "path") if schema is not None else None
         local = f"{folder.field('path')}/{Name(added.name).kebab}" if folder is not None else Name(added.name).kebab
         return "/".join(level for level in (parent, local) if level)
@@ -748,12 +604,12 @@ class OpenedStoryMap:
         from cdd_guidance.practices.stories.model.markdown.example_node_lines import ExampleNodeLines
 
         if self.refusal:
-            raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+            raise StoryMapEditRefused(self._model, "save", self.refusal)
         nodes = self._nodes_read_here(example) if not is_story_map_file(self._path) else []
         if len(nodes) != 1:
             self._refused_off_own_lines()
         texts = self._session.graph.file_texts
-        return self._save_on_own_lines(LinesEdit(example, [], lambda lines, node: True, lambda in_graph: in_graph.example_written(example.read_path), (Path(self._stories.reading.in_graph.source_root, nodes[0].source.file).resolve(), lambda: ExampleNodeLines(nodes[0], texts).row_written(example))))
+        return self._save_on_own_lines(LinesEdit(example, [], lambda lines, node: True, lambda in_graph: in_graph.example_written(example.read_path), (Path(self._practice.reading.in_graph.source_root, nodes[0].source.file).resolve(), lambda: ExampleNodeLines(nodes[0], texts).row_written(example))))
 
     def save_step_said(self, step: StoryNode) -> StoryMap:
         """Save what step now says, made on the map last shown, by writing its line in its scenario's lines in its
@@ -777,7 +633,7 @@ class OpenedStoryMap:
         from cdd_guidance.practices.stories.model.story_map import Scenario, Step
 
         if self.refusal:
-            raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+            raise StoryMapEditRefused(self._model, "save", self.refusal)
         top = _first_of_chain(step, Step)
         scenario = top.parent
         nodes = self._nodes_read_here(scenario) if isinstance(scenario, Scenario) and self._is_scenario_here(scenario) else []
@@ -785,7 +641,7 @@ class OpenedStoryMap:
             self._refused_off_own_lines()
         at = _place_among(step, [each for first in scenario.steps for each in (first, *first.ands)])
         place = _place_among(top, scenario.steps)
-        return self._save_on_own_lines(LinesEdit(step, nodes, lambda lines, node: write(lines, at), lambda in_graph: (in_graph.step_read_again if whole and step is top else in_graph.continuations_read_again)(scenario.read_path, place, self._stories)))
+        return self._save_on_own_lines(LinesEdit(step, nodes, lambda lines, node: write(lines, at), lambda in_graph: (in_graph.step_read_again if whole and step is top else in_graph.continuations_read_again)(scenario.read_path, place, self._practice)))
 
     def _save_added_to_scenarios(self, added: StoryNode, parent: StoryNode) -> StoryMap:
         """Save a scenario added to a story by putting in its heading after the story's scenario
@@ -797,11 +653,11 @@ class OpenedStoryMap:
         place = next(at for at, each in enumerate(siblings) if each is added)
         if self._is_scenario_here(parent):
             nodes = self._nodes_read_here(parent)
-            put, change = (lambda lines, node: lines.step_put_after_its_steps(added) is None), (lambda in_graph: in_graph.step_added(parent.read_path, place, self._stories))
+            put, change = (lambda lines, node: lines.step_put_after_its_steps(added) is None), (lambda in_graph: in_graph.step_added(parent.read_path, place, self._practice))
         else:
             added.read_path = self._path_under(parent.read_path, added)
             nodes = self._nodes_read_here(siblings[place - 1]) if place and parent.read_path else []
-            put, change = (lambda lines, node: lines.scenario_put_after(added) is None), (lambda in_graph: in_graph.scenario_added(added.read_path, parent.read_path, self._stories))
+            put, change = (lambda lines, node: lines.scenario_put_after(added) is None), (lambda in_graph: in_graph.scenario_added(added.read_path, parent.read_path, self._practice))
         if not nodes:
             self._refused_off_own_lines()
         return self._save_on_own_lines(LinesEdit(added, nodes, put, change))
@@ -856,22 +712,22 @@ class OpenedStoryMap:
         holds it. Refused, putting it back, when the map read then does not hold the map edited. Refused
         (``_refused_off_own_lines``) when the file keeps no thin slice."""
         if self.refusal:
-            raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+            raise StoryMapEditRefused(self._model, "save", self.refusal)
         with self._taking_turns:
             self._refuse_changed_by_hand()
             if not self.keeps_increments:
                 self._refused_off_own_lines()
-            taken = self._as_read(self._story_map)
+            taken = self._as_read(self._model)
             if taken.slicing is None:
                 self._refused_off_own_lines()
             self._write_slice(taken)
-            return self._story_map
+            return self._model
 
     def _write_slice(self, taken: StoryMap) -> None:
         """Write the thin slice of taken, merged into it as it is now, and have
         the knowledge graph read them; put back what was written when the map read then does not hold the map edited."""
-        changes = NodeChanges(self._parts_shown, self._story_map)
-        changes.made_on_increments(self._story_map)
+        changes = NodeChanges(self._parts_shown, self._model)
+        changes.made_on_increments(self._model)
         path = taken.slicing.path
         written = FilesWritten()
         try:
@@ -931,7 +787,7 @@ class OpenedStoryMap:
         # The thin slice's markdown imports the story map's module, which imports this one.
         from cdd_guidance.practices.stories.model.markdown.increment_node_lines import IncrementNodeLines
 
-        increments = self._story_map.increments
+        increments = self._model.increments
         nodes = self._increment_nodes(increments[-2]) if len(increments) > 1 and increments[-1] is added else []
         if not nodes:
             return self.save_sliced()
@@ -942,7 +798,7 @@ class OpenedStoryMap:
             IncrementNodeLines(nodes[0], texts).increment_put_after(added.name)
             return True
 
-        return self._save_on_own_lines(LinesEdit(added, [], lambda lines, node: True, lambda in_graph: in_graph.increment_added(added.read_path, slice_file, self._stories), (self._slice_path, put)))
+        return self._save_on_own_lines(LinesEdit(added, [], lambda lines, node: True, lambda in_graph: in_graph.increment_added(added.read_path, slice_file, self._practice), (self._slice_path, put)))
 
     def _save_increment_described(self, increment: StoryNode) -> StoryMap:
         """Save the description edit of increment by writing the lines between its heading and the label above its
@@ -964,7 +820,7 @@ class OpenedStoryMap:
         if path is None or self.refusal:
             return []
         file = self._named_in_graph(path)
-        return [node for node in self._stories.reading.in_graph.nodes() if node.source is not None and node.source.file == file and node.type == "Increment" and node.name == increment.name][:1]
+        return [node for node in self._practice.reading.in_graph.nodes() if node.source is not None and node.source.file == file and node.type == "Increment" and node.name == increment.name][:1]
 
     @property
     def _slice_path(self) -> Path | None:
@@ -978,22 +834,14 @@ class OpenedStoryMap:
         putting it back, when the map it then shows does not read back as edited. Refused (``_refused_off_own_lines``)
         when the file keeps no thin slice or the graph holds no node of the story or the increment."""
         if self.refusal:
-            raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+            raise StoryMapEditRefused(self._model, "save", self.refusal)
         slice_written = self._slice_written(edit)
         increments = self._increment_nodes(increment)
-        story_node = self._stories.reading.in_graph.node_at_path(story.read_path) if story.read_path else None
+        story_node = self._practice.reading.in_graph.node_at_path(story.read_path) if story.read_path else None
         if slice_written is None or not increments or story_node is None:
             self._refused_off_own_lines()
         delivers = any(each is story for each in increment.stories)
         return self._save_on_own_lines(LinesEdit(story, [], lambda lines, node: True, lambda in_graph: in_graph.delivered(story_node, increments[0], delivers), slice_written))
-
-    def _refuse_changed_by_hand(self) -> None:
-        """Refuse the edit when the file changed by hand since the knowledge graph read it (*FileChangedOutside*): the
-        map the edit was made on does not hold that change, so writing the map would undo it. The node that persists
-        the edit tells the chat the hand edit, and the change waits in the log for graph.synch."""
-        manifest = self._session.graph.manifest
-        if manifest is not None and manifest.file_key.changed_since_read(self._path):
-            raise FileChangedOutside(self._path, [], long_path(self._path).read_text(encoding="utf-8").splitlines(keepends=True))
 
     def _slice_now(self) -> str | None:
         """The text of the thin slice beside the file now; none when it has none."""
@@ -1009,7 +857,7 @@ class OpenedStoryMap:
             return sliced
         merged = MergedLineEdits(self._shown_slice, sliced).applied_to(now)
         if merged is None:
-            raise StoryMapEditRefused(self._story_map, "save", f"another edit changed {path.name} where this edit changes it: show the map again and repeat the edit")
+            raise StoryMapEditRefused(self._model, "save", f"another edit changed {path.name} where this edit changes it: show the map again and repeat the edit")
         return merged
 
     def shown(self) -> StoryMap:
@@ -1017,7 +865,7 @@ class OpenedStoryMap:
         not yet: what the Story UI shows every two seconds, and what its tools edit and save. A loaded graph reads no
         file for it: an edit changes the graph as it writes its lines, and a hand edit is told to the chat when an edit
         meets it, never read over in silence."""
-        self._session.session_graph.current_of(self._stories.key, [self._path, *map_files_beside(self._path)])
+        self._session.session_graph.current_of(self._practice.key, [self._path, *map_files_beside(self._path)])
         return self._shown_as_held()
 
     def shown_with_hand_edits(self) -> StoryMap:
@@ -1026,7 +874,7 @@ class OpenedStoryMap:
         edit the next time it is shown. An edit's own load reads no file this way: it takes the hand edit as it writes."""
         if self.graph.reads.read_changed_by_hand([self._path, *map_files_beside(self._path)]):
             return self._shown_as_held()
-        return self._story_map
+        return self._model
 
     def _shown_as_held(self) -> StoryMap:
         """The map as the session's knowledge graph holds its file now, without making the graph current first: what an
@@ -1035,9 +883,9 @@ class OpenedStoryMap:
         from cdd_guidance.practices.stories.model.graph_story_map import GraphStoryMap
 
         with self._taking_turns:
-            shown = GraphStoryMap(self._stories.reading.story_tree, [self._path], self._session.checkout.root).story_map()
+            shown = GraphStoryMap(self._practice.reading.story_tree, [self._path], self._session.checkout.root).story_map()
             shown.opened = self
-            self._story_map = shown
+            self._model = shown
             self.shown_at = self.graph.changes.last_position
             self._read_from = self._path
             self._shown_slice = self._slice_now()
@@ -1052,7 +900,7 @@ class OpenedStoryMap:
         above one, as the session's knowledge graph holds them as the map was shown, which is not made current again
         for it. Empty when the ticket links no story; a link to a path no story stands at covers nothing."""
         linked = self._session.story_paths
-        held = self._stories.reading.in_graph
+        held = self._practice.reading.in_graph
         stories = [node for path in linked for node in held.nodes_at_path(path) if node.type == "Story"]
         return {node.path for story in stories for node in self._with_epics_above(story) if node.path}
 
@@ -1066,19 +914,19 @@ class OpenedStoryMap:
     @property
     def _story_files(self) -> ProjectStoryFiles:
         """The Stories files of the session's project, which read the file as its format writes it."""
-        return self._stories.story_files(self._session.checkout.root)
+        return self._practice.story_files(self._session.checkout.root)
 
     def _as_read(self, edited: StoryMap) -> StoryMap:
         """edited, as the map its format reads the file as says it once edited (*StoryMapAsRead*)."""
         # The map as read imports the story map's module, which imports this one.
         from cdd_guidance.practices.stories.model.story_map_as_read import StoryMapAsRead
 
-        return StoryMapAsRead(self._stories.reading.maps_as_read.of(self._path, self._session.checkout.root)).take(edited)
+        return StoryMapAsRead(self._practice.reading.maps_as_read.of(self._path, self._session.checkout.root)).take(edited)
 
     def _refuse_unless_read_back(self) -> None:
         """Refuse the edit when the session's knowledge graph does not read the file, once written, as holding the
         nodes of the map edited for it."""
-        edited = self._story_map
+        edited = self._model
         read, kept = self._nodes_held(self._shown_as_held()), self._nodes_held(edited)
         if read != kept:
             raise StoryMapEditRefused(edited, "save", f"{self.file} would not keep the edit: {self.own_format} does not read it back: {_first_difference(read, kept)}")
@@ -1172,7 +1020,7 @@ class UnopenedStoryMap:
     keeps_increments = False
 
     def __init__(self, story_map: StoryMap) -> None:
-        self._story_map = story_map
+        self._model = story_map
         self._graph: Graph | None = None
 
     @property
@@ -1190,45 +1038,45 @@ class UnopenedStoryMap:
         return set()
 
     def shown(self) -> StoryMap:
-        return self._story_map
+        return self._model
 
     def shown_with_hand_edits(self) -> StoryMap:
         """A map opened from no file has no file a hand could change: it is shown as it is."""
-        return self._story_map
+        return self._model
 
     def links_followed(self) -> LinksFollowed:
         """No graph reads a map opened from no file, so no link to it is followed: its save is refused."""
-        return LinksFollowed(self._story_map, None)
+        return LinksFollowed(self._model, None)
 
     def save_moved(self, moved: StoryNode, before: StoryNode) -> StoryMap:
-        raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+        raise StoryMapEditRefused(self._model, "save", self.refusal)
 
     def save_actor_changed(self, story: StoryNode) -> StoryMap:
-        raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+        raise StoryMapEditRefused(self._model, "save", self.refusal)
 
     def save_moved_under(self, moved: StoryNode, parent: StoryNode) -> StoryMap:
-        raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+        raise StoryMapEditRefused(self._model, "save", self.refusal)
 
     def save_removed(self, removed: StoryNode) -> StoryMap:
-        raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+        raise StoryMapEditRefused(self._model, "save", self.refusal)
 
     def save_sliced(self) -> StoryMap:
-        raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+        raise StoryMapEditRefused(self._model, "save", self.refusal)
 
     def save_added(self, added: StoryNode, parent: StoryNode) -> StoryMap:
-        raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+        raise StoryMapEditRefused(self._model, "save", self.refusal)
 
     def save_delivered(self, story: StoryNode, increment: Increment) -> StoryMap:
-        raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+        raise StoryMapEditRefused(self._model, "save", self.refusal)
 
     def save_undelivered(self, story: StoryNode, increment: Increment) -> StoryMap:
-        raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+        raise StoryMapEditRefused(self._model, "save", self.refusal)
 
     def save_example_written(self, example: StoryNode) -> StoryMap:
-        raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+        raise StoryMapEditRefused(self._model, "save", self.refusal)
 
     def save_step_said(self, step: StoryNode) -> StoryMap:
-        raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+        raise StoryMapEditRefused(self._model, "save", self.refusal)
 
     def save_continued(self, continued: StoryNode) -> StoryMap:
-        raise StoryMapEditRefused(self._story_map, "save", self.refusal)
+        raise StoryMapEditRefused(self._model, "save", self.refusal)
