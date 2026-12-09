@@ -188,12 +188,40 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
 
     def _add_realization(self, file: Path, relative: str) -> None:
         """The spec a BDD realization document draws, read as its spec's source until development writes the spec in
-        code (*RealizationSpec*), its spec at the document's title and each node of its tree at its own line."""
+        code (*RealizationSpec*), its spec at the document's title and each node of its tree at its own line. Once the
+        code spec its spec comment names is read, the two are one spec: the code's, written in the document too."""
         text = self._spec_text(file)
         if text is None:
             return
         realization = RealizationSpec(text)
-        self._add_tree(realization.spec, text.splitlines(), relative, realization.title_line)
+        lines = text.splitlines()
+        developed = next((spec for spec in self.in_graph.nodes("Spec") if _names_spec(lines, spec.source.file)), None)
+        if developed is None:
+            self._add_tree(realization.spec, lines, relative, realization.title_line)
+        else:
+            self._join_tree(developed, realization.spec, lines, relative, realization.title_line)
+
+    def _join_tree(self, developed: Node, spec: BddModel, lines: list[str], relative: str, first_line: int) -> None:
+        """Make the spec a realization draws one node with developed, the code spec it names: developed takes the
+        realization's title as its name and its lines as its place in the document, and each node of the tree at the
+        path a node of the code's tree stands at takes its line there; a node only the realization draws is added at its
+        line, under the node above it."""
+        developed.written_at(Location(relative, first_line, max(first_line, len(lines))))
+        developed.name = spec.name
+        behavior = spec.behavior_nodes()
+        parents = {id(node): node.parent for node in behavior}
+        joined = {id(spec): developed}
+        for node in behavior:
+            parent = joined.get(id(parents[id(node)]), developed)
+            location = Location(relative, node.line, node.end_line)
+            held = next((edge.child for edge in self.graph.edges.from_parent(_BEHAVIOR_EDGES[node.type], parent) if edge.child.path == f"{parent.path}/{Name(node.name).kebab}"), None)
+            if held is not None:
+                held.written_at(location)
+            else:
+                node.load_span_facts("\n".join(lines[node.line - 1 : node.end_line]))
+                held = self.in_graph.add(node, f"bdd:{node.type}:{relative}:{node.line}:{node.name}", location)
+                self.graph.edges.link(_BEHAVIOR_EDGES[node.type], parent, held)
+            joined[id(node)] = held
 
     def _spec_text(self, file: Path) -> str | None:
         """The spec file's text, a byte that is not UTF-8 read as a replacement character, so a spec saved in another

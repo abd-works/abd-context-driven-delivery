@@ -220,6 +220,10 @@ class Aggregate(DomainNode, Module):
         # The arrows a class drawing shows from one of its cards with no detail kept on them: the card and the arrow.
         self._drawn_arrows: list[tuple[DomainClass, Relationship]] = []
 
+    # Code names an aggregate in the module line of each of its classes: `# === Ordering | custom · Order ===` above
+    # them and `"""Module: Ordering | custom · Order"""` in each one's doc comment.
+    code_shapes = ("· {name} ===", '· {name}"""')
+
     def cell_id_of(self, path: str, name: str) -> str:
         """The id a render of the domain model's drawing gives the container drawn round the aggregate called name:
         `aggregate-ordering-custom-order`, from the labels of the contexts it sits in and its own name."""

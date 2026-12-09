@@ -1037,6 +1037,7 @@ class _DescribedDomain:
         node = self._held_aggregate(document, described)
         if node is not None:
             node.written_at(Location(document.relative, start, end))
+            node.name = described.name
         else:
             context = linked[0] if linked is not None else self._context_of(document, described)
             aggregate = Aggregate(described.name, 1)
@@ -1050,6 +1051,9 @@ class _DescribedDomain:
         """The aggregate a folder of the code holds at the path the document's section stands at: the folder named for
         the aggregate, in the kebab case of its name, inside the module its context names, else inside the folder the
         document describes; none when no such folder holds an aggregate."""
+        held = self._held_at(heading_path(described), "Aggregate")
+        if held is not None and (self._reading.root / held.source.file).is_dir():
+            return held
         under = PurePosixPath(_module_folder(document, described.parent) or folder_of(folder_of(document.relative)))
         name = Name(described.name).kebab
         for node in self._in_graph.nodes("Aggregate"):
@@ -1057,6 +1061,11 @@ class _DescribedDomain:
             if folder.parent == under and Name(folder.name).kebab == name and (self._reading.root / node.source.file).is_dir():
                 return node
         return None
+
+    def _held_at(self, path: tuple[str, ...], node_type: str) -> Node | None:
+        """The node of node_type the graph already holds at path, which a folder of the code made: the one node a
+        heading of the same path is too."""
+        return next((node for node in self._in_graph.nodes_at_path("/".join(path)) if node.type == node_type), None)
 
     def _read_blocks(self, document: _DomainDocument, aggregate: Node, described: Aggregate) -> None:
         """A building block under aggregate for each class the document's section draws in it that is one, at the card

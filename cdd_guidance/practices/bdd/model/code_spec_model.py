@@ -10,6 +10,8 @@ from typing import Callable, Iterable, List, Optional, Tuple, Union
 from cdd_guidance.practices.source_code import CallGraph
 from cdd_guidance.practices.source_code import CODE_LANGUAGES, JAVASCRIPT, PYTHON, TYPESCRIPT, BraceCall, CodeBody, CodeLanguage, InsideLines, WrittenBlock
 from harness.graph.graph import Graph
+from harness.graph.node_lines import NodeLines
+from harness.graph.persistent_node import OwnLinesNotWritten
 
 from cdd_guidance.practices.bdd.model.spec_reshape import SpecReshape
 from harness.guidance.practice_formats import Reshaped, Written
@@ -29,6 +31,21 @@ ChildBlock = Tuple[int, int, Callable[[List[str], int], object]]
 BehaviorBlock = Union[Description, Context, Observation]
 # The block a read block is added under: the spec itself for an outermost describe.
 ParentBlock = Union[BddModel, Description, Context]
+
+
+# The line of a spec's code that opens its top describe: `with description("...")`, `with describe("...")` or
+# `describe('...', () => {`, at the start of its line.
+_TOP_DESCRIBE = re.compile(r"^(?:with\s+)?(?:describe|description)\(")
+
+
+def _phrase_renamed(line: str, old: str, new: str) -> str:
+    """line with the first place it writes old as a whole phrase, in any case, written with new, in lower case where
+    line writes old in lower case."""
+    found = re.search(rf"(?<![\w$]){re.escape(old)}(?![\w$])", line, re.IGNORECASE)
+    if found is None:
+        return line
+    written = new.lower() if found.group(0).islower() else new
+    return line[:found.start()] + written + line[found.end():]
 
 
 class UnreadableSpec(ValueError):
@@ -92,6 +109,17 @@ class CodeBddModel(BddModel):
     def parse(self, text: str, file: str = "") -> "CodeBddModel":
         self.check_readable(text)
         return self.parse_code(text)
+
+    def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
+        """Write name in the spec's top describe, where it writes the spec's old name as a whole phrase, in the case the
+        describe writes it, as `describe('a comment box')` writes the spec Comment Box; every other line as it was. A
+        top describe that does not write the old name is not renamed (*OwnLinesNotWritten*)."""
+        text = lines.text
+        at = next((number for number, line in enumerate(text) if _TOP_DESCRIBE.match(line)), None)
+        renamed = _phrase_renamed(text[at], self.name, name) if at is not None else None
+        if renamed is None or renamed == text[at]:
+            raise OwnLinesNotWritten(self, "rename")
+        lines.write_over([*text[:at], renamed, *text[at + 1:]])
 
     def check_readable(self, text: str) -> None:
         """Raise UnreadableSpec when text is not valid code in this language. A language with no syntax check accepts any text."""

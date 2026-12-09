@@ -73,6 +73,11 @@ def _said(value: Any) -> str:
     return value if isinstance(value, str) else json.dumps(value)
 
 
+
+def _written_in(node: Node, file: str) -> bool:
+    """Whether node is written in file: the file it was read from, or another it is written in (``Node.places``)."""
+    return node.source is not None and (node.source.file == file or any(place.file == file for place in node.places.values()))
+
 # The formats that draw a node as a cell, each with the cells that rename it in place.
 DRAWN_FORMATS = {"drawio": DrawnCells}
 
@@ -124,7 +129,11 @@ class PersistentNode(ModelNode):
 
     @property
     def change_file(self) -> str:
-        """The file the knowledge graph read the node from, as a change records it."""
+        """The file its tools named it by, as a change records it: one of the files the knowledge graph holds it
+        written in (``Node.places``), by default the one it was read from."""
+        kept = self.__dict__.get("_loaded_from")
+        if kept is not None:
+            return kept
         source = self._graph_node.source
         return source.file if source is not None else ""
 
@@ -198,17 +207,23 @@ class PersistentNode(ModelNode):
         practice = graph.graph.practices.of(cls.practice_class)
         in_graph = practice.reading.in_graph
         read_from = Path(os.path.relpath(held, in_graph.source_root)).as_posix()
-        found = next((node for node in in_graph.nodes_at_path(read_path) if node.type == cls._semantic_type_name and node.source is not None and node.source.file == read_from), None)
+        found = next((node for node in in_graph.nodes_at_path(read_path) if node.type == cls._semantic_type_name and _written_in(node, read_from)), None)
         if found is None:
             raise PersistentNodeNotFound(file, read_path, cls)
-        return found if isinstance(found, cls) else cls.from_graph_node(found, practice)
+        if isinstance(found, cls) and found.source.file == read_from:
+            return found
+        return cls.from_graph_node(found, practice, read_from)
 
     @classmethod
-    def from_graph_node(cls, node: Node, practice: PracticeGuidance) -> PersistentNode:
-        """The node of the kind the format of node's file writes (``kind_written_by``) standing on node, a plain node of
-        the knowledge graph; its edits are made on node."""
-        adapter = practice.formats.adapter_class(Format.from_extension(Path(node.source.file).suffix).name)
-        return cls.kind_written_by(adapter).named(node.name).standing_on(node)
+    def from_graph_node(cls, node: Node, practice: PracticeGuidance, file: str = "") -> PersistentNode:
+        """The node of the kind the format of file writes (``kind_written_by``) standing on node, a node of the
+        knowledge graph written in file, by default the file it was read from; its edits are made on node, and its own
+        lines are its lines in file."""
+        named = file or node.source.file
+        adapter = practice.formats.adapter_class(Format.from_extension(Path(named).suffix).name)
+        loaded = cls.kind_written_by(adapter).named(node.name).standing_on(node)
+        loaded._loaded_from = named
+        return loaded
 
     @classmethod
     def named(cls, name: str) -> PersistentNode:
@@ -240,7 +255,7 @@ class PersistentNode(ModelNode):
         on in its file's format (``references_renamed``), every other line as it was, and the knowledge graph calls it
         name; answer the node."""
         node = self._graph_node
-        self.renamed_on_own_lines(NodeLines(node, self.persisted_on.file_texts), name)
+        self.renamed_on_own_lines(self._lines_in_change_file, name)
         self.references_renamed(self.lines_format, self.name, name)
         NodeNames(node.practice.reading.in_graph).call(node, name)
         if node is not self:
@@ -273,10 +288,11 @@ class PersistentNode(ModelNode):
 
     def _code_renamed(self, format: str, change: NodeChange) -> bool:
         """Write the rename in format, a code format: the node's own lines in the code files that write it, in the shapes
-        its kind declares, and every line other code names it on; whether its kind declares how code writes it. A node
-        no code writes yet has nothing to write, and passes."""
+        its kind declares, and every line other code names it on. A node no code writes yet has nothing to write, and
+        passes. A kind that declares no shapes is written at its place in format by that format's own node class, such
+        as a spec's top describe (``_place_renamed``)."""
         if not self.code_shapes:
-            return False
+            return self._place_renamed(format, change)
         NamedLines(self.persisted_on.file_texts).renamed(self.code_files_in(format), self.code_shapes, change.node_name, self.name)
         self.references_renamed(format, change.node_name, self.name)
         return True
@@ -303,9 +319,18 @@ class PersistentNode(ModelNode):
             NamedLines(self.persisted_on.file_texts).renamed_on(self.code_references_in(format), old, new)
 
     def code_files_in(self, format: str) -> list[Path]:
-        """The files of format that write this node: the one the knowledge graph read it, or its place in format, from."""
-        place = self._graph_node.places.get(format)
-        return [self._source_root / place.file] if place is not None else []
+        """The files of format that write this node: its own place in format, and the places in format of the nodes the
+        graph holds under it, such as the files an aggregate's classes are declared in."""
+        extension = Format(format).extension
+        under, pending, seen = [], [self._graph_node], set()
+        while pending:
+            each = pending.pop()
+            if id(each) not in seen:
+                seen.add(id(each))
+                under.append(each)
+                pending.extend(self.persisted_on.edges.direct_children(each))
+        files = {place.file for node in under for place in node.places.values() if Path(place.file).suffix == extension}
+        return sorted(self._source_root / file for file in files)
 
     def code_references_in(self, format: str) -> dict[Path, set[int]]:
         """The lines of format's files where other nodes' code names this node, as each edge to it from another node keeps
@@ -318,6 +343,13 @@ class PersistentNode(ModelNode):
                 if edge.child is self._graph_node and edge.named_on and parent.source is not None and Path(parent.source.file).suffix == extension:
                     found.setdefault(self._source_root / parent.source.file, set()).update(edge.named_on)
         return found
+
+    @property
+    def _lines_in_change_file(self) -> NodeLines:
+        """Its lines in the file its tools named it by: its place there, when that is not the file it was read from."""
+        node = self._graph_node
+        place = None if self.change_file == node.source.file else next((at for at in node.places.values() if at.file == self.change_file), None)
+        return NodeLines(node, self.persisted_on.file_texts, place)
 
     @property
     def _source_root(self) -> Path:

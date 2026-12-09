@@ -21,7 +21,7 @@ from space.session.spec_support.throwaway_project import ThrowawayProject  # noq
 from story_test import and_, given, scenario, story, then, when  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from node_edit_examples import AGGREGATE_CODE, AGGREGATE_CODE_TEXT, BOUNDED_CONTEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, CLASS_CODE, CLASS_CODE_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_USER, CLASS_USER_TEXT, STORY_MAP, STORY_MAP_TEXT, STORY_TEST, STORY_TEST_TEXT  # noqa: E402
+from node_edit_examples import AGGREGATE_CODE, AGGREGATE_CODE_TEXT, BDD_REALIZATION, BDD_REALIZATION_TEXT, BDD_SPEC_CODE, BDD_SPEC_CODE_TEXT, BOUNDED_CONTEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, CLASS_CODE, CLASS_CODE_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_USER, CLASS_USER_TEXT, STORY_MAP, STORY_MAP_TEXT, STORY_TEST, STORY_TEST_TEXT, UX_MAP, UX_MAP_TEXT  # noqa: E402
 
 # Epic: Map Work Into Knowledge Graph
 # Sub-epic: Write Edits To Active Formats
@@ -38,6 +38,8 @@ TOOLSETS = (
     "cdd_guidance.practices.stories.model.story_map:Story",
     "cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass",
     "cdd_guidance.practices.ddd.model.nodes:Aggregate",
+    "cdd_guidance.practices.bdd.model.bdd_model:BddModel",
+    "cdd_guidance.practices.ux.model.nodes:Screen",
 )
 
 
@@ -133,18 +135,57 @@ with story("Write Node Edit To Code"):
         with and_("the model document's card names the new name"):
             expect(self.project.lines_changed(CLASS_MODEL)).to(equal([("## ChangeLog", "## ChangeJournal")]))
 
+    with scenario("Each practice writes its node's edit on the node's own lines in its code file | DDD | aggregate Order | orders/order.py"):
+        with given("the code format is active for the DDD practice"):
+            self.project = CodeProject({DOMAIN_MODEL: DOMAIN_MODEL_TEXT, AGGREGATE_CODE: AGGREGATE_CODE_TEXT, BOUNDED_CONTEXT: "# Ordering\n"}, "ddd", {"model": "markdown", "tactics": "python"})
+        with and_("ordering/order/order.py holds the aggregate Order on its own lines"):
+            pass
+        with when("the Agent renames the aggregate Order through its node tool"):
+            # Agent -> aggregate.rename -> PersistentNode.persist(change) -> Aggregate.renamed_on_own_lines (markdown)
+            #   -> PersistentNode.write_in("python", change) -> Aggregate.code_files_in -> NamedLines.renamed(Aggregate.code_shapes)
+            #   -> ChangeLog.passed("python")
+            self.project.call_from_chat("aggregate.rename", file=DOMAIN_MODEL, read_path="ordering/order", name="Purchase")
+        with then("ordering/order/order.py holds the new name on the aggregate's own lines"):
+            changed = self.project.lines_changed(AGGREGATE_CODE)
+            expect(changed[0]).to(equal(("# === Ordering | custom · Order ===", "# === Ordering | custom · Purchase ===")))
+            expect(set(changed[1:])).to(equal({('    """Module: Ordering | custom · Order"""', '    """Module: Ordering | custom · Purchase"""')}))
+        with and_("every other line of ordering/order/order.py is as it was"):
+            expect(len((self.project.root / AGGREGATE_CODE).read_text(encoding="utf-8").splitlines())).to(equal(len(AGGREGATE_CODE_TEXT.splitlines())))
+        with and_("the code format has passed the rename in the Change Log"):
+            expect(self.project.passed("python")).to(equal(self.project.last_change))
+        with and_("the domain model's section names the new name"):
+            expect(self.project.lines_changed(DOMAIN_MODEL)).to(equal([("### Order", "### Purchase")]))
+
+    with scenario("Each practice writes its node's edit on the node's own lines in its code file | BDD | spec change log | harness/graph/change_log_spec.py"):
+        with given("the code format is active for the BDD practice"):
+            self.project = CodeProject({BDD_REALIZATION: BDD_REALIZATION_TEXT, BDD_SPEC_CODE: BDD_SPEC_CODE_TEXT}, "bdd", {"realization": "markdown", "development": "python"})
+        with and_("harness/graph/change_log_spec.py holds the spec change log on its own lines"):
+            pass
+        with when("the Agent renames the spec change log through its node tool"):
+            # Agent -> spec.rename -> PersistentNode.persist(change) -> BddModel.renamed_on_own_lines (the realization's title)
+            #   -> PersistentNode.write_in("python", change) -> PersistentNode._place_renamed -> PythonBddModel.renamed_on_own_lines
+            #   -> ChangeLog.passed("python")
+            self.project.call_from_chat("spec.rename", file=BDD_REALIZATION, read_path="change-log", name="Change Journal")
+        with then("harness/graph/change_log_spec.py holds the new name on the spec's own lines"):
+            expect(self.project.lines_changed(BDD_SPEC_CODE)).to(equal([('with describe("the change log a graph keeps its edits in"):', 'with describe("the change journal a graph keeps its edits in"):')]))
+        with and_("every other line of harness/graph/change_log_spec.py is as it was"):
+            expect(len((self.project.root / BDD_SPEC_CODE).read_text(encoding="utf-8").splitlines())).to(equal(len(BDD_SPEC_CODE_TEXT.splitlines())))
+        with and_("the code format has passed the rename in the Change Log"):
+            expect(self.project.passed("python")).to(equal(self.project.last_change))
+        with and_("the realization's title names the new name"):
+            expect(self.project.lines_changed(BDD_REALIZATION)).to(equal([("# BDD Realization — change log", "# BDD Realization — Change Journal")]))
+
     with scenario("A practice that cannot write code yet fails loudly and keeps the change"):
         with given("the code format is active for a practice whose nodes cannot yet write their code lines"):
-            # DDD: the graph does not yet join an aggregate the domain model describes with the code of its folder, so
-            # an aggregate declares no shape code writes it in.
-            self.project = CodeProject({DOMAIN_MODEL: DOMAIN_MODEL_TEXT, AGGREGATE_CODE: AGGREGATE_CODE_TEXT, BOUNDED_CONTEXT: "# Ordering\n"}, "ddd", {"model": "markdown", "tactics": "python"})
+            # UX: a screen declares no shape its code writes it in, and has no place in code.
+            self.project = CodeProject({UX_MAP: UX_MAP_TEXT}, "ux", {"front_end_code": "typescript"})
             self.failures = FailuresTold()
         with when("the Agent renames one of its nodes"):
             # Agent -> aggregate.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("python", change)
             #   -> PersistentNode.lines_written_in -> False -> WriteFailuresTold.failed(FailedWrite)
-            self.project.call_from_chat("aggregate.rename", file=DOMAIN_MODEL, read_path="order", name="Purchase")
+            self.project.call_from_chat("screen.rename", file=UX_MAP, read_path="ordering/catalog", name="Story Map")
         with then("the chat is sent a Failed Write naming the rename, the code format and the file"):
-            expect([told for told in self.failures.told if told.startswith("python could not write change 1 (rename on order) to .context/domain-model.md")]).not_to(be_empty)
+            expect([told for told in self.failures.told if told.startswith("typescript could not write change 1 (rename on ordering/catalog) to ux/ux.json")]).not_to(be_empty)
         with and_("the Change Log keeps the rename until the code format passes it"):
-            expect((self.project.passed("python"), self.project.last_change)).to(equal((0, 1)))
+            expect((self.project.passed("typescript"), self.project.last_change)).to(equal((0, 1)))
             logging.getLogger("harness.graph.write_failures").removeHandler(self.failures)

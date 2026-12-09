@@ -54,6 +54,20 @@ it should give the change the next position
 ```
 """
 
+BDD_SPEC_CODE = "harness/graph/change_log_spec.py"
+# The code of the spec the realization's spec comment names: its top describe writes the spec's name in a phrase.
+BDD_SPEC_CODE_TEXT = """from expects import equal, expect
+from mamba import describe, it
+
+from harness.graph.change_log import ChangeLog
+
+
+with describe("the change log a graph keeps its edits in"):
+    with describe("that an edit is appended"):
+        with it("should give the change the next position"):
+            expect(ChangeLog().append(1)).to(equal(1))
+"""
+
 UX_MAP = "ux/ux.json"
 # The ordering UX map, whose first screen, Catalog, the examples rename Story Map, writing its `"name"` line.
 UX_MAP_TEXT = (Path(__file__).resolve().parents[3] / "cdd_guidance/practices/ux/model/_examples/trip/ordering-ux-map.json").read_text(encoding="utf-8")

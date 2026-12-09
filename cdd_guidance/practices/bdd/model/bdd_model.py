@@ -68,6 +68,11 @@ class BddModel(PersistentNode, FormatAdapter):
         spec.name = name
         return spec
 
+    @classmethod
+    def kind_written_by(cls, adapter: type) -> type[PersistentNode]:
+        """The spec class adapter's format writes: the adapter itself, since each format's spec class is its adapter."""
+        return adapter if issubclass(adapter, BddModel) else cls
+
     def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
         """Write name in the title of the realization document the spec is read from, every other line as it was; a
         spec read from code, whose name is its file's, is not renamed on its lines (*OwnLinesNotWritten*)."""
