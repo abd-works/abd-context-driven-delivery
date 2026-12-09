@@ -32,12 +32,14 @@ class FileTexts:
     refuses a file that changed since its text was kept (*FileChangedOutside*), so a hand edit is never written over
     in silence."""
 
-    def __init__(self, as_read: Callable[[Path], bool] = lambda path: True) -> None:
+    def __init__(self, as_read: Callable[[Path], bool] = lambda path: True, written: Callable[[Path], None] = lambda path: None) -> None:
         # Each file's lines with their line endings, and its modification time and size, by its resolved path.
         self._lines: dict[Path, list[str]] = {}
         self._stamps: dict[Path, tuple[int, int] | None] = {}
         # Whether the graph's read of a file still holds it as it is.
         self._as_read = as_read
+        # Told each file written, which the graph then holds as it is.
+        self._written = written
 
     def of(self, path: Path) -> list[str]:
         """The file's lines, each with its line ending, as they were kept, or as the file now holds them once the graph
@@ -75,6 +77,7 @@ class FileTexts:
             file.write("".join(lines))
         self._lines[resolved] = list(lines)
         self._stamps[resolved] = _stamp(resolved)
+        self._written(resolved)
 
 
 def _stamp(path: Path) -> tuple[int, int] | None:

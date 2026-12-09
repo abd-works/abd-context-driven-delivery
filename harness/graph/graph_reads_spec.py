@@ -378,3 +378,15 @@ with description("a graph opened again from the graph saved for its folder") as 
 
         with it("should read no file for the next view of it"):
             expect(self.build.runs).to(equal(0))
+
+    with context("with a file its nodes wrote after it was read, then saved"):
+        with before.all:
+            saved_shop(self.folder / "written")
+            graph = opened_again(self.folder / "written")
+            self.written = self.folder / "written" / WAITING[1]
+            graph.file_texts.write(self.written, ["class Basket:\n", "    def total(self) -> int:\n", "        return 2\n"])
+            graph.save_json()
+            self.again = opened_again(self.folder / "written")
+
+        with it("should hold the file as the graph wrote it, not as a hand edit"):
+            expect(self.again.file_texts.of(self.written)).to(equal(["class Basket:\n", "    def total(self) -> int:\n", "        return 2\n"]))

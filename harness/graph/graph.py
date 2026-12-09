@@ -1789,7 +1789,7 @@ class Graph(GraphExplorer):
         self.edges = GraphEdges(self)
         self.reads = GraphReads(self)
         # The text of each file its nodes are written in, kept once for the nodes' line edits (ModelNode.lines).
-        self.file_texts = FileTexts(self._read_as_is)
+        self.file_texts = FileTexts(self._read_as_is, self._written_as_is)
         # Who is told a write a format of the graph failed: the server's log, until a session's graph tells its chat.
         self.failures_told: WriteFailuresTold = WriteFailuresLogged()
         # The change log of every edit made on the graph's persistent nodes, made once the first edit asks for it.
@@ -1798,6 +1798,12 @@ class Graph(GraphExplorer):
     def _read_as_is(self, path: Path) -> bool:
         """Whether the graph's read of the file at path still holds it as it is: a file it never read holds no hand edit."""
         return self.manifest is None or not self.manifest.file_key.changed_since_read(path)
+
+    def _written_as_is(self, path: Path) -> None:
+        """Keep the file at path, which the graph's nodes just wrote, in the manifest as it is now, so a server that
+        holds the graph saved after the write does not take the graph's own write for a hand edit."""
+        if self.manifest is not None:
+            self.manifest = self.manifest.read_again([path])
 
     @property
     def changes(self) -> ChangeLog:
