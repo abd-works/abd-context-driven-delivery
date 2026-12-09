@@ -250,3 +250,27 @@ Card de864049c829. The person may want the whole run before every robot is done,
 *Given* the full-run form is open
 *When* the person presses unit, heavy and e2e off
 *Then* Ask is not shown, and no card is queued
+
+## Under (E) Track Working Prompt From Chat (Gizmo)
+
+### (S) Agent --> Keep Lead Task List Off Robot Cards
+
+Card 6247ba0fd0e4. The chat's task list is copied only onto the card the lead itself works: one the queue asked it to take that is given to no bot or to the lead. A card given to a robot holds that robot's task list, so the lead setting its steps never makes it the lead's card, and a card the lead worked before it was given to a robot stops being the lead's. A lead's task list with no card of its own leaves every card as it is, instead of being copied over the last card the lead touched.
+
+#### Scenario: A task list while the lead works its own card is that card's steps
+
+*Given* the lead works its own card Fix a typo in the brief (l)
+*When* the lead sets its task list Read the epic, Write the stories
+*Then* card [l] shows the steps Read the epic, Write the stories
+
+#### Scenario: Setting a robot's card's steps does not make it the lead's
+
+*Given* Bolt holds Run the unit tier (b), and the lead sets its steps Run the unit tier, Report
+*When* the lead sets its own task list Read the epic, Write the stories
+*Then* card [b] still shows Run the unit tier, Report
+
+#### Scenario: A card given to a robot after the lead worked it is no longer the lead's
+
+*Given* the lead worked Run the unit tier (b), since given to Bolt with the steps Run the unit tier, Report
+*When* the lead sets its task list Read the epic, Write the stories
+*Then* card [b] still shows Run the unit tier, Report

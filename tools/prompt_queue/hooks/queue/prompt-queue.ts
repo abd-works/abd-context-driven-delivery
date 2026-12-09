@@ -1191,7 +1191,8 @@ export async function followTakenPrompt($: EngineInterface, call: { item?: unkno
     return
   }
   const steps = Array.isArray(call.steps) ? (call.steps as PromptStep[]) : []
-  if (steps.every(step => step.state === 'pending') || steps.every(step => step.state === 'done')) {
+  const card = (await heldQueue($)).prompts.find(prompt => prompt.id === call.item)
+  if (steps.every(step => step.state === 'pending') || steps.every(step => step.state === 'done') || isRobotsCard(card)) {
     await refreshQueue($)
     return
   }
@@ -1233,12 +1234,22 @@ async function workedCard($: EngineInterface): Promise<string> {
   if (!card) {
     return ''
   }
-  if (!card.is_done) {
+  if (!card.is_done && !isRobotsCard(card)) {
     return working
   }
   await update($, askedAbout, () => '')
   await update($, plan, () => [])
   return ''
+}
+
+// The bot a card the lead keeps for itself is given to, as prompt_queue.py's LEAD_ROBOT names it.
+const LEAD_ROBOT = 'lead'
+
+/** Whether a card is given to a robot, not to the lead nor to no bot: its steps are its robot's task list, so the
+ * lead's own task list is never copied onto it, even after the lead set its steps or worked it before it was given. */
+function isRobotsCard(card: QueuedPrompt | undefined): boolean {
+  const robot = (card?.robot ?? '').trim()
+  return robot !== '' && !isSameRobot(robot, LEAD_ROBOT)
 }
 
 /** The send-now button on a card: the prompt moves to the top of the queue and goes to the chat at once, as the prompt
