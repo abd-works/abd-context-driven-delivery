@@ -6,6 +6,7 @@ when a child is appended. Links from one screen to another hold the Screen itsel
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Iterable, List, Mapping, Optional
@@ -408,6 +409,12 @@ def screen_reference(screen: Optional[Node]) -> Optional[dict[str, str]]:
     if screen is None:
         return None
     return {"path": screen.local_name}
+
+
+def screen_reference_written(path: str) -> str:
+    """The line a JSON document writes a record's reference to the screen at path on (``screen_reference``), indented
+    as the document places it."""
+    return f'"path": {json.dumps(path)}'
 
 
 class UxComponent(UxNode):

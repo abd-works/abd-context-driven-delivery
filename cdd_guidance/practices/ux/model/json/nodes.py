@@ -15,6 +15,8 @@ import json
 from pathlib import Path
 from typing import Any, Optional
 
+from harness.annotations.name import Name
+from harness.graph.named_lines import NamedLines
 from harness.graph.node_lines import NodeLines
 from harness.graph.persistent_node import OwnLinesNotWritten
 
@@ -170,10 +172,13 @@ class JsonScreen(Screen, JsonServesStories):
 
     def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
         """Write name as the value of the screen's `"name"` line, the line the knowledge graph reads the screen at,
-        every other line of the document as it was; a screen whose line does not write its name is not renamed
-        (*OwnLinesNotWritten*)."""
+        and its new path on each line the graph's links to it say a record of the document refers to it on, such as a
+        transition's from or an interaction's destination (``code_references_in``), every other line of the document as
+        it was; a screen whose line does not write its name is not renamed (*OwnLinesNotWritten*)."""
         if not lines.renamed(json.dumps(self.name), json.dumps(name)):
             raise OwnLinesNotWritten(self, "rename")
+        references = self.code_references_in("json")
+        NamedLines(self.persisted_on.file_texts).renamed_on(references, Name(self.name).kebab, Name(name).kebab)
 
     def read_record(self, record: dict[str, Any], ux_map: "JsonUxMap") -> None:
         """The rest of the screen's record, once every screen is on the map: the screen it is the chrome of, what it

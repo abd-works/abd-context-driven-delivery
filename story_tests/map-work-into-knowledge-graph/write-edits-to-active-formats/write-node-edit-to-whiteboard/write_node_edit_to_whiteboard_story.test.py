@@ -72,7 +72,10 @@ class BoardProject:
 
     @property
     def written(self) -> dict:
-        return json.loads((self.root / self.board).read_text(encoding="utf-8"))
+        return json.loads(self.file_text(self.board))
+
+    def file_text(self, path: str) -> str:
+        return (self.root / path).read_text(encoding="utf-8")
 
     def passed(self) -> int:
         return ToolCall({}, self.root).session.graph.changes.position_of("whiteboard")
@@ -100,11 +103,9 @@ def board_of(practice: type, model: object) -> dict:
     return json.loads(practice().formats.adapter_class("whiteboard")().render(model))
 
 
-def ux_map_with_screen_renamed(old: str, new: str) -> object:
-    """The ordering UX map, its screen called old called new, as the model a fresh render of the renamed map draws."""
-    ux_map = Ux().formats.adapter_class("json")().parse(UX_MAP_TEXT)
-    next(screen for screen in ux_map.screens if screen.name == old).name = new
-    return ux_map
+def ux_map_read(text: str) -> object:
+    """The UX map text writes in JSON, as its format reads it."""
+    return Ux().formats.adapter_class("json")().parse(text)
 
 
 # Story: Write Node Edit To Whiteboard
@@ -112,7 +113,7 @@ def ux_map_with_screen_renamed(old: str, new: str) -> object:
 with story("Write Node Edit To Whiteboard"):
     with scenario("Each practice writes its node's edit on the node's own lines in its whiteboard file | UX | screen Story Map | .context/information-architecture.whiteboard"):
         with given("the whiteboard format is active for the UX practice"):
-            drawn = Ux().formats.adapter_class("whiteboard")().render(Ux().formats.adapter_class("json")().parse(UX_MAP_TEXT))
+            drawn = Ux().formats.adapter_class("whiteboard")().render(ux_map_read(UX_MAP_TEXT))
             self.project = BoardProject(UX_MAP, UX_MAP_TEXT, UX_MAP_BOARD, drawn, "ux", "ia")
         with and_("ux/ux.whiteboard holds the screen Catalog on its own lines"):
             pass
@@ -122,13 +123,14 @@ with story("Write Node Edit To Whiteboard"):
             #   -> Whiteboard.rekeyed -> ChangeLog.passed("whiteboard")
             self.project.call_from_chat("screen.rename", file=UX_MAP, read_path="ordering/catalog", name="Story Map")
         with then("ux/ux.whiteboard holds the new name on the screen's own lines"):
-            renamed = board_of(Ux, ux_map_with_screen_renamed("Catalog", "Story Map"))
+            renamed = board_of(Ux, ux_map_read(self.project.file_text(UX_MAP)))
             screen = next(key for key, element in renamed["elements"].items() if key.startswith("screen.") and element.get("text") == "Story Map")
             expect(self.project.written["elements"][screen]["text"]).to(equal("Story Map"))
         with and_("every other line of ux/ux.whiteboard is as it was"):
             # Every element of the screen, of what it holds and of the transitions joining it is at the key a fresh
-            # render of the renamed map gives it, in the board's order, and holds what that render writes.
-            renamed = board_of(Ux, ux_map_with_screen_renamed("Catalog", "Story Map"))
+            # render of the renamed ux.json gives it, in the board's order, and holds what that render writes; the
+            # renamed ux.json reads, each transition and destination naming the screen by its new path.
+            renamed = board_of(Ux, ux_map_read(self.project.file_text(UX_MAP)))
             expect((self.project.written["elements"], self.project.written["order"])).to(equal((renamed["elements"], renamed["order"])))
         with and_("the whiteboard format has passed the rename in the Change Log"):
             expect(self.project.passed()).to(equal(self.project.last_change))

@@ -84,11 +84,14 @@ with story("Write Node Edit To Json"):
             pass
         with when("the Agent renames the screen Catalog Story Map through its node tool"):
             # Agent -> screen.rename -> PersistentNode.persist(change) -> JsonScreen.renamed_on_own_lines
-            #   -> NodeLines.renamed -> NodeNames.call -> ChangeLog.passed("json")
+            #   -> NodeLines.renamed -> NamedLines.renamed_on(the lines the graph's links to the screen are named on)
+            #   -> NodeNames.call -> ChangeLog.passed("json")
             self.project.call_from_chat("screen.rename", file=UX_MAP, read_path="ordering/catalog", name="Story Map")
         with then("ux/ux.json holds the new name on the screen's own lines"):
-            expect(self.project.lines_changed()).to(equal([('      "name": "Catalog",', '      "name": "Story Map",')]))
+            expect(self.project.lines_changed()[0]).to(equal(('      "name": "Catalog",', '      "name": "Story Map",')))
         with and_("every other line of ux/ux.json is as it was"):
-            expect(len(self.project.written.splitlines())).to(equal(len(UX_MAP_TEXT.splitlines())))
+            # but the transition and the interaction that refer to the screen, which now name it by its new path.
+            referring = [('        "path": "catalog"', '        "path": "story-map"'), ('          "path": "catalog"', '          "path": "story-map"')]
+            expect((self.project.lines_changed()[1:], len(self.project.written.splitlines()))).to(equal((referring, len(UX_MAP_TEXT.splitlines()))))
         with and_("the json format has passed the rename in the Change Log"):
             expect(self.project.json_passed).to(equal(self.project.last_change))

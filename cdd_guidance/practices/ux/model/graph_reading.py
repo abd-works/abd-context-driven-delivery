@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Iterator
 
 from harness.agent_tools.progress import report_progress
 from harness.graph.documents_read import DocumentsRead
+from harness.graph.edge import NAMED_ON_FACT, EdgeFacts
 from harness.graph.graph import Node
 from harness.graph.location import Location
 from harness.graph.model_node import schema_sync_paused
@@ -27,7 +28,7 @@ from cdd_guidance.practices.stories.stories import Stories
 from cdd_guidance.practices.ddd.ddd import Ddd
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering
 
-from cdd_guidance.practices.ux.model.nodes import Interaction, NavComponent, Screen, Transition
+from cdd_guidance.practices.ux.model.nodes import Interaction, NavComponent, Screen, Transition, screen_reference_written
 from cdd_guidance.practices.stories.model.term_links import ModelHeadings, TermLink
 from cdd_guidance.practices.stories.model.story_tree import StoryTree
 from cdd_guidance.practices.ux.model.graph_slice import UxGraphSlice, is_graph_slice
@@ -231,6 +232,13 @@ class _UxMapFile:
         self._placed = found
         return Location(self.relative, found, found)
 
+    def reference_facts(self, node: Node, target: Node) -> EdgeFacts | None:
+        """Where the file names target in node's record, kept on the edge from node to target as the line it is named
+        on: the first line after node's own that writes target's path as a reference to it (``screen_reference_written``);
+        none when the file writes no such reference, as a markdown map does."""
+        line = self._line_holding([screen_reference_written(target.local_name)], node.source.start_line)
+        return {NAMED_ON_FACT: [str(line)]} if line else None
+
     def _line_holding(self, spellings: list[str], after: int) -> int:
         """The number of the first line past line number after that holds one of spellings; 0 when none does."""
         return next(
@@ -343,7 +351,7 @@ class _RecordedMap:
         graph.edges.link("owns", self._reading.in_graph.root, ux_map)
         for node in nodes:
             for kind, target in self._links_of(node):
-                graph.edges.relate(kind, node, target)
+                graph.edges.relate(kind, node, target, self._file.reference_facts(node, target))
 
     def parsed(self) -> UxMap:
         """The file's map, each of its nodes given the node id its node on the graph has, so a map read again after the

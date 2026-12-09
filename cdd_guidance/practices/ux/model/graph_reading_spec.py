@@ -277,6 +277,11 @@ with description("a UX map read into the graph") as self:
         with it("should join an interaction to the screen it goes to"):
             expect(self.shop.linked("destination", self.shop.node("Interaction", "open"))).to(equal([("Screen", "Book Details")]))
 
+        with it("should keep on an interaction's link to a screen the line of its file that refers to the screen by its path"):
+            lines = (self.shop.root / _MAP_FILE).read_text(encoding="utf-8").splitlines()
+            edge = self.shop.graph.edges.from_parent("destination", self.shop.node("Interaction", "open"))[0]
+            expect([lines[line - 1].strip() for line in edge.named_on]).to(equal(['"path": "book-details"']))
+
         with it("should place each screen at the line of its file that names it"):
             lines = (self.shop.root / _MAP_FILE).read_text(encoding="utf-8").splitlines()
             screen = self.shop.node("Screen", "Book Details")
