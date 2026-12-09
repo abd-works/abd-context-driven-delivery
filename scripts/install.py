@@ -69,7 +69,8 @@ def _add_install_options(parser: argparse.ArgumentParser) -> None:
         "--replace-edited-instructions",
         action="store_true",
         help="Replace the markdown edited in the build the lane serves, such as the global robot instructions, with the "
-        "text the new commit ships. A pin otherwise keeps the person's edits there.",
+        "text the new commit ships. A pin otherwise keeps the person's edits there, except in a file the new commit "
+        "changed too, where it keeps the commit's text and prints the clash.",
     )
     parser.add_argument(
         "--dev-lane",

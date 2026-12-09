@@ -20,6 +20,9 @@ from harness.installation.toolset_import_check import ToolsetsDoNotImport
 from harness.mcp.cdd_home import CddHome
 from harness.mcp.mcp_daemon import ServedCheckout
 
+# The global robot instructions, kept beside the robots' standing rules in the CDD a lane serves.
+GLOBAL_BRIEF = Path("tools") / "prompt_queue" / "hooks" / "queue" / "global-robot-brief.md"
+
 
 def served_checkout(home: CddHome, checkout: Path) -> SimpleNamespace:
     """The checkout served through a server double that counts its restarts."""
@@ -127,26 +130,61 @@ with description("a lane serving a checkout from disk") as self:
     with it("should leave the lane's runtime record as it was"):
         expect(self.home.runtime_record.read_text(encoding="utf-8")).to(equal(self.record))
 
-    # Card 2df588b44564: the global robot instructions live in the CDD the lane serves, so an install keeps the person's
-    # edit to them, and to any markdown file of the served build, unless told to replace them.
-    with context("with markdown instructions the person edited in the build the lane serves"):
+
+# Cards 2df588b44564, 44e3d7e6edc9 and aa5384c28abc: the global robot instructions live in the CDD the lane serves, so an
+# install keeps the person's edit to them, and to any markdown file of the served build, unless told to replace them, and
+# never writes an edit over a change the new commit made to the same file.
+with description("a lane pinned to a commit, with markdown the person edited in the build it serves") as self:
+    with before.all:
+        self.root = Path(tempfile.mkdtemp(prefix="cdd-edits-"))
+        self.checkout = cdd_checkout(self.root / "checkout")
+        self.shipped_brief = (_REPO / GLOBAL_BRIEF).read_text(encoding="utf-8")
+        (self.checkout / GLOBAL_BRIEF).parent.mkdir(parents=True)
+        (self.checkout / GLOBAL_BRIEF).write_text(self.shipped_brief, encoding="utf-8")
+        (self.checkout / "instructions.md").write_text("as CDD ships them\n", encoding="utf-8")
+        commit_all(self.checkout, "the global robot instructions and other instructions")
+        self.home = CddHome(self.root / ".cdd")
+        self.lane = served_checkout(self.home, self.checkout)
+        self.lane.served.pin()
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with context("with the person's edit to the global robot instructions and a later commit that left them alone"):
         with before.all:
-            (self.checkout / "instructions.md").write_text("as CDD ships them\n", encoding="utf-8")
-            commit_all(self.checkout, "instructions")
-            self.lane.served.pin()
-            (self.home.source / "instructions.md").write_text("as the person edited them\n", encoding="utf-8")
+            (self.home.source / GLOBAL_BRIEF).write_text("the person's own global instructions\n", encoding="utf-8")
             (self.checkout / "later.md").write_text("a later change\n", encoding="utf-8")
             commit_all(self.checkout, "a later change")
-            self.lane.served.pin()
+            self.answer = self.lane.served.update()
 
-        with it("should keep the person's edit in the build of the later commit"):
-            expect((self.home.source / "instructions.md").read_text(encoding="utf-8").strip()).to(equal("as the person edited them"))
+        with it("should keep the person's global robot instructions in the build of the later commit"):
+            expect((self.home.source / GLOBAL_BRIEF).read_text(encoding="utf-8")).to(equal("the person's own global instructions\n"))
 
-        with context("pinned again, told to replace edited instructions"):
+        with it("should report no clash"):
+            expect(self.answer).not_to(contain("also changed"))
+
+        with context("brought up to date again, told to replace edited instructions"):
             with before.all:
                 (self.checkout / "latest.md").write_text("the latest change\n", encoding="utf-8")
                 commit_all(self.checkout, "the latest change")
-                self.lane.served.pin(keeps_edits=False)
+                self.lane.served.update(keeps_edits=False)
 
-            with it("should hold the instructions as the commit ships them"):
-                expect((self.home.source / "instructions.md").read_text(encoding="utf-8").strip()).to(equal("as CDD ships them"))
+            with it("should hold the global robot instructions as the commit ships them"):
+                expect((self.home.source / GLOBAL_BRIEF).read_text(encoding="utf-8")).to(equal(self.shipped_brief))
+
+    with context("with the person's edit to instructions a later commit changed too"):
+        with before.all:
+            self.served_before = self.home.source
+            (self.served_before / "instructions.md").write_text("as the person edited them\n", encoding="utf-8")
+            (self.checkout / "instructions.md").write_text("as the next commit ships them\n", encoding="utf-8")
+            commit_all(self.checkout, "instructions changed by CDD")
+            self.answer = self.lane.served.pin()
+
+        with it("should hold the instructions as the new commit ships them"):
+            expect((self.home.source / "instructions.md").read_text(encoding="utf-8")).to(equal("as the next commit ships them\n"))
+
+        with it("should report the clash in the pin's answer, which the install prints"):
+            expect(self.answer).to(contain("the new commit also changed instructions.md"))
+
+        with it("should leave the person's edit in the build served before"):
+            expect((self.served_before / "instructions.md").read_text(encoding="utf-8")).to(equal("as the person edited them\n"))

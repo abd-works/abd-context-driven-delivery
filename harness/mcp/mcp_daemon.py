@@ -189,12 +189,14 @@ class ServedCheckout:
     def update(self, keeps_edits: bool = True) -> str:
         """Serve the checkout's current code the way the server already serves it, pinned or as it is on disk,
         restarting the server onto it; either way the code is refused before the server is touched when a toolset there
-        does not import."""
+        does not import. A pin is named in the answer with what it reports, such as an edit that clashed with the commit,
+        so the install prints it."""
         home = self._installed_home()
         if home.mode == home.CHECKOUT:
             self._check_on_disk()
-        home.serve_current(self.checkout, keeps_edits)
-        return self._restarted_status()
+        pinned = home.serve_current(self.checkout, keeps_edits)
+        status = self._restarted_status()
+        return f"pinned {pinned}; {status}" if pinned else status
 
     def serve_on_disk(self) -> str:
         """Serve the checkout as it is on disk, for working on CDD itself, restarting the server onto it, once every toolset

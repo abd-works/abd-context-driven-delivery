@@ -189,15 +189,17 @@ class CddHome:
         toolset that does not import is refused with *ToolsetsDoNotImport*, and the lane keeps serving what it served.
         A checked build is readied (*BuildReadying*, such as its apps' packages installed) before the lane serves it, so
         the chats it moves find the new code ready. Markdown the person edited in the build the lane serves, such as the
-        global robot instructions, is kept in the new build unless keeps_edits is false. Answers the commit, and the
-        uncommitted changes to the checkout's code the pin left out."""
+        global robot instructions, is kept in the new build unless keeps_edits is false, or unless the new commit changed
+        that file too: then the build holds the commit's version and the answer reports the clash, which the install
+        prints. Answers the commit, the uncommitted changes to the checkout's code the pin left out, and the clashes."""
         build = self.build(checkout)
         build.check()
+        clash_report = ""
         if keeps_edits and self.is_installed and self.mode == self.PINNED:
-            build.keep_edits_from(self.source)
+            clash_report = build.keep_edits_from(self.source).clash_report
         BUILD_READYING.ready(build)
         self.switch_to(build)
-        return str(build)
+        return "; ".join(part for part in (str(build), clash_report) if part)
 
     def build(self, checkout: Path | str) -> RuntimeBuild:
         """The build of ``checkout``'s current commit in this lane, ``runtime-<commit>``, checked or not yet."""
@@ -225,14 +227,15 @@ class CddHome:
             if build.is_dir() and build.resolve() != served:
                 FolderDeletion(build).delete_apart()
 
-    def serve_current(self, checkout: Path | str, keeps_edits: bool = True) -> None:
+    def serve_current(self, checkout: Path | str, keeps_edits: bool = True) -> str:
         """Serve ``checkout``'s current code the way the server already serves it: as it is on disk for a person working
         on CDD itself, who chose that, else pinned to its current commit, keeping the person's edits unless keeps_edits
-        is false."""
+        is false. Answers what the pin answers, such as an edit that clashed with the commit; nothing when served from
+        disk, where no build is made."""
         if self.is_installed and self.mode == self.CHECKOUT:
             self.serve_from(checkout)
-            return
-        self.pin(checkout, keeps_edits)
+            return ""
+        return self.pin(checkout, keeps_edits)
 
     def serve_from(self, checkout: Path | str) -> None:
         """Run the server on ``checkout`` as it is on disk, so a ``cdd.restart`` picks up its edits."""

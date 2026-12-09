@@ -34,6 +34,35 @@ class BuildNotChecked(Exception):
         self.folder = folder
 
 
+class KeptEdits:
+    """The markdown files the person edited in the build a lane served, sorted for the build of a new commit: kept, when
+    the new commit holds the file as the served build's commit shipped it, so the edit is copied over; a clash, when the
+    new commit changed it too, so the build holds the commit's version and the person's edit stays in the served build;
+    and left out, when the new commit no longer holds it. Each file is told apart by the blob each commit holds for it."""
+
+    def __init__(self, kept: list[str], clashes: list[str], served: Path) -> None:
+        self.kept = kept
+        self.clashes = clashes
+        self._served = served
+
+    @classmethod
+    def from_blobs(cls, edited: list[str], shipped_before: dict[str, str], shipped_now: dict[str, str], served: Path) -> KeptEdits:
+        """Sort edited, the paths the person changed in served, by the blob the served build's commit (shipped_before)
+        and the new commit (shipped_now) each hold for them."""
+        held = [path for path in edited if path in shipped_now]
+        kept = [path for path in held if shipped_now[path] == shipped_before.get(path)]
+        return cls(kept, [path for path in held if path not in kept], served)
+
+    @property
+    def clash_report(self) -> str:
+        """What an install prints for the clashes: each file the new commit also changed, that the build holds the
+        commit's version, and where the person's edit still is; empty when nothing clashed."""
+        if not self.clashes:
+            return ""
+        return (f"the new commit also changed {', '.join(self.clashes)}, so the build holds the commit's version, not "
+                f"the edit made in the build served before; that edit is still in {self._served}")
+
+
 class RuntimeBuild:
     """The current commit of one checkout, built for a lane into ``runtime-<commit>`` in the lane's home, never from the
     checkout's uncommitted files. ``check`` writes the commit there and imports every toolset the server enrols in a
@@ -79,18 +108,29 @@ class RuntimeBuild:
             raise
         building.rename(self.folder)
 
-    def keep_edits_from(self, served: Path) -> list[str]:
+    def keep_edits_from(self, served: Path) -> KeptEdits:
         """Copy into this build the markdown files the person edited in served, the build the lane serves, such as the
-        global robot instructions kept beside the standing rules, so a pin keeps them; answers their paths. Only markdown
-        is kept, since code must be the commit's; a file this build's commit no longer holds is left out, and a served
-        folder that is this build, or no build, keeps nothing."""
+        global robot instructions kept beside the standing rules, so a pin keeps them, and answer what was kept and what
+        clashed. Only markdown is kept, since code must be the commit's. A file is copied only when this build's commit
+        holds it as the served build's commit shipped it; one this commit changed too keeps the commit's version and is
+        a clash, so the person's edit never writes over the commit's change unseen. A served folder that is this build,
+        or no build, keeps nothing."""
         if served.resolve() == self.folder.resolve() or not (served / ".git").exists():
-            return []
-        edited = self._git(Git(served), "diff", "--name-only", "--", "*.md").splitlines()
-        kept = [path for path in edited if (self.folder / path).is_file()]
-        for path in kept:
+            return KeptEdits.from_blobs([], {}, {}, served)
+        edited = [path for path in self._git(Git(served), "diff", "--name-only", "-z", "--", "*.md").split("\0") if path]
+        edits = KeptEdits.from_blobs(edited, self._blobs(Git(served), edited), self._blobs(Git(self.folder), edited), served)
+        for path in edits.kept:
             shutil.copyfile(served / path, self.folder / path)
-        return kept
+        return edits
+
+    def _blobs(self, git: Git, paths: list[str]) -> dict[str, str]:
+        """The blob each of paths is in the commit git's folder holds, by path; a path that commit does not hold is
+        left out."""
+        if not paths:
+            return {}
+        listed = self._git(git, "ls-tree", "-z", "HEAD", "--", *paths).split("\0")
+        entries = [entry.split("\t", 1) for entry in listed if "\t" in entry]
+        return {path: header.split()[2] for header, path in entries}
 
     def require_checked(self) -> None:
         """Refuse a build whose toolsets were never checked, before a lane serves it."""
