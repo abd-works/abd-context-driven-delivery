@@ -117,6 +117,7 @@ export function QueueView($: EngineInterface, e: AbovePromptEvent, state: QueueS
   return (
     <Box key="prompt-queue" flexDirection="column" rowGap="sm" alignSelf="flex-start"
       paddingX={1} width={state.isExpanded ? '100%' : undefined}>
+      {state.isExpanded && state.waitingDecisions.length > 0 && WaitingDecisionsView($, e, state)}
       {state.isExpanded && (state.isSubAgentMode && state.tasks.length > 0 ? AgentColumnsView($, e, state) : QueueListView($, e, state))}
       {state.notice !== '' && <Text color="warning">{state.notice}</Text>}
       {state.isExpanded && state.chatChoices !== null && ChatChoicesView($, e, state)}
@@ -499,6 +500,35 @@ const ROBOT_COLUMNS = 3
 
 /** About two lines tall, in the desktop's pixels: a robot stands out over its column. */
 const ROBOT_PIXELS = 28
+
+/** Every decision waiting on the person, in one place above the cards: each with its card's number and its question, a
+ * human step's line with the same ✓ as the step under its card, so the person ticks the review here. */
+function WaitingDecisionsView($: EngineInterface, e: AbovePromptEvent, state: QueueState) {
+  const elements = $.ui.resolve(e)
+  const { Box, Button, Text } = elements
+  const prompts = state.queue.prompts
+  const count = state.waitingDecisions.length
+
+  return (
+    <Box key="waiting-decisions" flexDirection="column" width="100%">
+      <Text bold color={LOOK.human}>{`${HUMAN_STEP_MARK} ${count} ${count === 1 ? 'decision' : 'decisions'} waiting`}</Text>
+      {state.waitingDecisions.map(decision => {
+        const place = prompts.findIndex(prompt => prompt.id === decision.item)
+        const where = decision.step > 0 ? `${place + 1}. step ${decision.step}: ` : `${place + 1}. `
+        const key = `decision-${decision.item}-${decision.step}`
+        return (
+          <Box key={key} flexDirection="row" gap={1} alignItems="center" width="100%">
+            <Box flexGrow={1} flexShrink={1} minWidth={0}>
+              <Text wrap="wrap" color={LOOK.human}>{`${where}${decision.question}`}</Text>
+            </Box>
+            {decision.step > 0 && place !== -1 && TipView(elements, `decision-review-${decision.item}-${decision.step}`, 'Reviewed', 'ticks your review done, so the agent goes on',
+              <Button key={`decision-review-${decision.item}-${decision.step}`} label="✓" onPress={() => reviewStepDone($, prompts[place]!, decision.step - 1)} />)}
+          </Box>
+        )
+      })}
+    </Box>
+  )
+}
 
 /** A card's steps under it, in order: done ones ticked and dim, the one being worked marked and bright. Once three or
  * more are finished, the finished ones, every step above the step pointer, fold into one line that shows them again. */

@@ -1,7 +1,7 @@
 import { atom, read, update } from 'claude-code'
 import type { AgentSpawnInput, AgentSpawnResult, EngineInterface, PromptSubmitAttachment, ToolCallResult } from 'claude-code'
 
-import type { InPlaceEdit, PromptStep, QueueFailure, QueueJson, QueuedPrompt, SubAgentTask } from '../../types'
+import type { InPlaceEdit, PromptStep, QueueFailure, QueueJson, QueuedPrompt, SubAgentTask, WaitingDecision } from '../../types'
 import { finishedPlan, nextPlan, type PlanCall } from './plan-steps'
 import { PromptQueue, listedItems, parseJsonArray, slashCommandOf } from './queue-order'
 import { botFlush, botNew, botRecordRun, botSetTheme } from './bot-client'
@@ -112,6 +112,8 @@ export type QueueState = {
   notice: string
   /** The cards selected to send to another chat. */
   selected: string[]
+  /** Every decision waiting on the person, as the cdd server answers them, which the band lists in one place. */
+  waitingDecisions: WaitingDecision[]
   /** The other chats to send the selected cards to, while the list to pick from is open; null while it is closed. */
   chatChoices: ChatChoice[] | null
 }
@@ -142,6 +144,7 @@ export async function currentQueue($: EngineInterface): Promise<QueueState> {
     startedRobots: Object.keys(await read($, robotAgents)),
     notice: await read($, notice),
     selected: selectedOn((await heldQueue($)).prompts, await read($, selected)),
+    waitingDecisions: (await heldQueue($)).waiting_decisions ?? [],
     chatChoices: await read($, chatChoices),
   }
 }

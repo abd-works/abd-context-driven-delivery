@@ -204,6 +204,15 @@ class PromptStep(TypedDict):
     state: StepState
 
 
+class WaitingDecision(TypedDict):
+    """A decision waiting on the person: the item it is on, the number from 1 of its human step, or 0 for an item asking
+    a decision itself, and its question, the text after its mark."""
+
+    item: str
+    step: int
+    question: str
+
+
 class NewItem(TypedDict, total=False):
     """An item a call creates whole: its text, and the steps planned for it, in order, each not started."""
 
@@ -303,6 +312,11 @@ class ItemSteps:
     def human_steps(self) -> list[int]:
         """The number, from 1, of each human step: one whose text starts with [human review], the person's to tick."""
         return [number for number, step in enumerate(self._steps, start=1) if step["text"].startswith(HUMAN_STEP_MARK)]
+
+    @property
+    def human_steps_not_done(self) -> list[tuple[int, str]]:
+        """Each human step the person has not ticked: its number, from 1, and its question, its text after the mark."""
+        return [(number, self._steps[number - 1]["text"][len(HUMAN_STEP_MARK):].strip()) for number in self.human_steps if self._steps[number - 1]["state"] != "done"]
 
     @property
     def is_at_human_step(self) -> bool:
@@ -505,6 +519,17 @@ class Item:
         if self._waits_on_chat:
             return "waiting on another chat"
         return "stopped, card not done"
+
+    @property
+    def waiting_decisions(self) -> list[WaitingDecision]:
+        """The decisions it waits on the person for, while it is open: each human step not ticked, with its question;
+        with none, itself when its text starts with [decision required], its question the text after the mark."""
+        if self.is_done:
+            return []
+        steps = [WaitingDecision(item=self._id, step=number, question=question) for number, question in self.steps.human_steps_not_done]
+        if steps or not self._text.startswith(DECISION_MARK):
+            return steps
+        return [WaitingDecision(item=self._id, step=0, question=self._text[len(DECISION_MARK):].strip())]
 
     @property
     @data_field
@@ -1154,6 +1179,13 @@ class Queue:
         """The item to do next, where the queue's pointer stands: the first that waits, neither done nor asking a
         decision of the person; none when no item waits."""
         return next((prompt for prompt in self.prompts if prompt.is_waiting), None)
+
+    @property
+    @data_field
+    def waiting_decisions(self) -> list[WaitingDecision]:
+        """Every decision waiting on the person, in queue order, so the band lists them in one place: each human step not
+        ticked on an open item, and each open item asking a decision that has no such step, each with its question."""
+        return [decision for prompt in self.prompts for decision in prompt.waiting_decisions]
 
     def item(self, item: str) -> Item:
         """The item whose id is item, refused with *PromptNotQueued* when the queue holds none."""

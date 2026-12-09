@@ -104,3 +104,27 @@ Card d4a7347e24d7. A robot's sub-agent ends with a chat restart, a plugin reload
 *Given* Sparky's sub-agent ended with a reload, card [a] at step 3 and step 2 reading found in Queue.hand_out
 *When* the lead starts a new robot on card [a]
 *Then* the lead tells the new robot to read card [a]'s steps first and go on from step 3
+
+## Under (E) Build Prompt Queue
+
+### (S) Person --> See Waiting Decisions In One Place
+
+Card 6758af70d351. Decisions waiting on the person are spread across the queue: a card marked [decision required] sits wherever it stands, and a [human review] step shows only when its card's steps are open. The open queue band lists every decision waiting in one place above the cards, each with its card's number and its question: each [human review] step not done on an open card, and each open card asking a decision that has no such step, its question being its text after the mark. A human step's line has the same ✓ as the step under its card, so the person ticks the review from the list. The cdd server decides what is waiting (`Queue.waiting_decisions`), so the agent's tools and the band agree.
+
+#### Scenario: No decision waiting
+
+*Given* the queue holds Write the scenarios (a) and Run the unit tier (b), neither asking a decision nor holding a human step
+*When* the person opens the queue
+*Then* the band shows no list of waiting decisions
+
+#### Scenario: Several decisions waiting
+
+*Given* the queue holds [decision required] Merge to main now? (a), and Write the scenarios (b) whose step 2 is [human review] Look at the story map
+*When* the person opens the queue
+*Then* the band lists 2 decisions waiting: card 1 Merge to main now?, and card 2 step 2 Look at the story map
+
+#### Scenario: A decision answered leaves the list
+
+*Given* the band lists card 2 step 2 Look at the story map among the decisions waiting
+*When* the person presses ✓ on that line
+*Then* step 2 of card [b] is done and the list no longer shows it

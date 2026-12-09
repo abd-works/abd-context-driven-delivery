@@ -17,7 +17,12 @@ export type PromptStep = { text: string; state: StepState }
 /** done_left_out: how many older done prompts the answer left out; it brings only the latest done prompts, without their steps or files. */
 /** The chat's queue as queue.show answers it, QueueData in the language adapter, its prompts typed: the
  * contract imports nothing, so the client file checks its answer against the adapter's type. */
-export type QueueJson = { chat: string; prompts: QueuedPrompt[]; next?: { id: string } | null; is_on?: boolean; is_sub_agent_mode?: boolean; themes?: Record<string, string>; done_left_out?: number }
+/** A decision waiting on the person, as Queue.waiting_decisions answers it: the card it is on, the number from 1 of its
+ * human step, or 0 for a card asking a decision itself, and its question. */
+export type WaitingDecision = { item: string; step: number; question: string }
+
+/** waiting_decisions: every decision waiting on the person, in queue order, which the band lists in one place. */
+export type QueueJson = { chat: string; prompts: QueuedPrompt[]; next?: { id: string } | null; is_on?: boolean; is_sub_agent_mode?: boolean; themes?: Record<string, string>; done_left_out?: number; waiting_decisions?: WaitingDecision[] }
 
 /** The queue's latest failure, which CDD's shared failure line shows: what failed with its reason, the context it failed
  * in, and its number, which grows with each failure so a newer one shows after an older one was handled. */
