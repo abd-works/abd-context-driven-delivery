@@ -15,6 +15,9 @@ import json
 from pathlib import Path
 from typing import Any, Optional
 
+from harness.graph.node_lines import NodeLines
+from harness.graph.persistent_node import OwnLinesNotWritten
+
 from cdd_guidance.practices.ux.model.nodes import (
     ContentType,
     Control,
@@ -164,6 +167,13 @@ class JsonScreen(Screen, JsonServesStories):
         screen.slug, screen.layout = record.get("slug", ""), record.get("layout", "")
         screen.description = record.get("description", "")
         return screen
+
+    def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
+        """Write name as the value of the screen's `"name"` line, the line the knowledge graph reads the screen at,
+        every other line of the document as it was; a screen whose line does not write its name is not renamed
+        (*OwnLinesNotWritten*)."""
+        if not lines.renamed(json.dumps(self.name), json.dumps(name)):
+            raise OwnLinesNotWritten(self, "rename")
 
     def read_record(self, record: dict[str, Any], ux_map: "JsonUxMap") -> None:
         """The rest of the screen's record, once every screen is on the map: the screen it is the chrome of, what it

@@ -130,7 +130,7 @@ with story("Write Node Edit To Markdown"):
         with when("the Agent renames the class ChangeLog through its node tool"):
             # Agent -> ooad-class.rename -> OoadNode.persist(change) -> MarkdownOoadClass.renamed_on_own_lines
             #   -> NodeLines.first_written_over -> NodeNames.call -> ChangeLog.passed("markdown")
-            self.project.call_from_chat("ooad-class.rename", file=CLASS_MODEL, node_path="change-log", name="ChangeJournal")
+            self.project.call_from_chat("ooad-class.rename", file=CLASS_MODEL, read_path="change-log", name="ChangeJournal")
         with then("harness/graph/.context/change-log-persistence-model.md holds the new name on the class ChangeLog's own lines"):
             expect(self.project.written.splitlines()[2]).to(equal("## ChangeJournal"))
         with and_("every other line of harness/graph/.context/change-log-persistence-model.md is as it was"):
@@ -146,7 +146,7 @@ with story("Write Node Edit To Markdown"):
         with when("the Agent renames the aggregate Order through its node tool"):
             # Agent -> aggregate.rename -> OoadNode.persist(change) -> Aggregate.renamed_on_own_lines
             #   -> NodeLines.heading_renamed -> NodeNames.call -> ChangeLog.passed("markdown")
-            self.project.call_from_chat("aggregate.rename", file=DOMAIN_MODEL, node_path="ordering/order", name="Purchase")
+            self.project.call_from_chat("aggregate.rename", file=DOMAIN_MODEL, read_path="ordering/order", name="Purchase")
         with then(".context/domain-model.md holds the new name on the aggregate Order's own lines"):
             expect(self.project.lines_changed()).to(equal([("### Order", "### Purchase")]))
         with and_("every other line of .context/domain-model.md is as it was"):

@@ -156,8 +156,6 @@ class StoryNode(PersistentNode, ABC):
     """
 
     _semantic_type_name: str = "StoryNode"
-    # Its path on the knowledge graph, which its tools name it by with its file.
-    _read_path_data = attribute_data("read_path", str)
     # Its description saves with the graph, so the Story UI shows it from the graph rather than from the file.
     graph_facts = ("evidence", "scenario_count", "description_text")
     _belongs = _BELONGS
@@ -275,10 +273,6 @@ class StoryNode(PersistentNode, ABC):
     @property
     def change_file(self) -> str:
         return self.file
-
-    @property
-    def change_path(self) -> str:
-        return self.read_path
 
     @property
     def lines_format(self) -> str:

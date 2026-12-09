@@ -9,6 +9,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import Any, Iterable, List, Mapping, Optional
 
+from harness.agent_tools import agent_toolset
 from harness.annotations.name import Name
 from harness.graph.model_node import ModelChildren
 from harness.graph.graph import Graph, Node
@@ -285,6 +286,7 @@ class Region(UxNode):
         self._renumber(self.controls)
 
 
+@agent_toolset
 class Screen(ServesStories):
     """One screen of the map, with the stories, scenarios, and steps it serves."""
 
@@ -313,10 +315,16 @@ class Screen(ServesStories):
         self.state: dict = {}
         self.regions = ModelChildren(self, "regions")
 
+    @classmethod
+    def kind_written_by(cls, adapter: Any) -> type:
+        """The class a format's map writes its screens as, such as the JSON document's."""
+        return adapter.screen_type
+
     @property
     def slug(self) -> str:
-        """The screen's name as a file or a link spells it; from its name while it is given none."""
-        return self._slug or Name(self.name).title_slug
+        """The screen's name as a file or a link spells it; from its name while it is given none, as for the screen a
+        toolset makes without its constructor to list its tools, whose name is its class's."""
+        return self.__dict__.get("_slug") or Name(self.name).title_slug
 
     @slug.setter
     def slug(self, slug: str) -> None:

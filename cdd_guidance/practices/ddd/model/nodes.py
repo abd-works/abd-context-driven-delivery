@@ -25,7 +25,7 @@ from cdd_guidance.practices.clean_engineering.model import joined_module_path, m
 from cdd_guidance.practices.clean_engineering.model import Operation
 from cdd_guidance.practices.clean_engineering.model import Relationship
 from cdd_guidance.practices.clean_engineering.model import Property
-from cdd_guidance.practices.clean_engineering.model.ooad_node import OwnLinesNotWritten
+from harness.graph.persistent_node import OwnLinesNotWritten
 from cdd_guidance.practices.clean_engineering.model import pascal_type_names
 from cdd_guidance.practices.ddd.model.building_blocks import (
     DomainClass,

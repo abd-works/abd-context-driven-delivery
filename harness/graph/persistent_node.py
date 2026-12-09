@@ -7,21 +7,30 @@ from __future__ import annotations
 import functools
 import inspect
 import json
+import os
 import typing
 from collections.abc import Callable
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, TypeVar
+from typing import TYPE_CHECKING, Annotated, Any, TypeVar
 
+from harness.agent_tools import agent_tool
+from harness.agent_tools.agent_tools import tool_subject
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall
+from harness.annotations.annotation import hosted_only
 from harness.graph.change_log import ChangeSource, NodeChange
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.model_node import ModelNode
+from harness.graph.node_lines import NodeLines
+from harness.graph.node_names import NodeNames
 from harness.graph.write_failures import EditWaitsInChangeLog, FailedWrite, HandEdit
+from harness.installation.data_class import SourceFile, data_field, identity
 from harness.markdown.format import Format
+from harness.mcp.mcp_annotations import mcp
 
 if TYPE_CHECKING:
     from harness.graph.change_log import ChangeLog
-    from harness.graph.graph import Graph
+    from harness.graph.graph import Graph, Node
+    from harness.guidance.guidance import PracticeGuidance
 
 Answer = TypeVar("Answer")
 
@@ -35,6 +44,55 @@ class NodeNotReplayable(LookupError):
         super().__init__(f"change {change.position} ({change.operation} on {change.node_path} in {change.file}) names a {change.node_type}, which cannot be found again to replay it")
 
 
+def persisted(edit: Callable[..., Answer]) -> Callable[..., Answer]:
+    """edit, an edit tool of a persistent node, made to persist itself: kept in the graph's change log with the
+    arguments it was called with, each node handed to it named by its path, then made (``PersistentNode.persist``) on
+    the node as the graph holds it now (``again``), while no other edit of the graph is made."""
+
+    @functools.wraps(edit)
+    def logged(read: PersistentNode, *arguments: Any, **named: Any) -> Answer:
+        log = read.persisted_on.changes
+        if log.is_making:
+            return edit(read, *arguments, **named)
+        with log.taking_turns:
+            node = read.again()
+            bound = inspect.signature(edit).bind(node, *arguments, **named)
+            handed = {name: node.part_at(value.change_path) if isinstance(value, PersistentNode) and node is not read else value for name, value in list(bound.arguments.items())[1:]}
+            said = {name: _said(value) for name, value in handed.items()}
+            return node.persist(node.change(edit.__name__, said), lambda: edit(node, **handed))
+
+    return logged
+
+
+def _said(value: Any) -> str:
+    """value as a change keeps it: a node by its path, a string as it is, anything else as JSON."""
+    if isinstance(value, PersistentNode):
+        return value.change_path
+    return value if isinstance(value, str) else json.dumps(value)
+
+
+class PersistentNodeNotFound(LookupError):
+    """A tool named a node of a model by a file and a path the knowledge graph holds no such node at."""
+
+    def __init__(self, file: str, path: str, kind: type) -> None:
+        super().__init__(f"no {kind.__name__} at {path!r} in {file}, as the knowledge graph reads it")
+        self.file = file
+        self.path = path
+        self.kind = kind
+
+
+class OwnLinesNotWritten(Exception):
+    """A node was edited whose format cannot yet write the edit on its own lines, such as a class read from code, or
+    whose own lines do not write what the edit changes; the edit is refused, and nothing is written."""
+
+    def __init__(self, node: "PersistentNode", edit: str) -> None:
+        super().__init__(f"{node.lines_format} cannot write the {edit} of {type(node).__name__} {node.name} on its own lines in {node.change_file}")
+        self.node = node
+        self.edit = edit
+
+
+@hosted_only
+@identity("file", "read_path")
 class PersistentNode(ModelNode):
     """*PersistentNode* is the base node every practice's node class extends, whose edits persist themselves
     (``persisted``): each edit is a *NodeChange* appended to the graph's *ChangeLog* before the node changes, then made,
@@ -55,18 +113,37 @@ class PersistentNode(ModelNode):
 
     @property
     def persisted_on(self) -> Graph:
-        """The graph whose change log keeps this node's edits."""
-        return self.graph
+        """The graph whose change log keeps this node's edits: the graph of the practice its node is held in."""
+        return self._graph_node.practice.reading.graph
 
     @property
     def change_file(self) -> str:
-        """The file the node's model was opened from, as a change records it."""
-        return self.source.file if self.source is not None else ""
+        """The file the knowledge graph read the node from, as a change records it."""
+        source = self._graph_node.source
+        return source.file if source is not None else ""
 
     @property
     def change_path(self) -> str:
         """The path the node's tools name it by, as a change records it."""
-        return self.path
+        return self.read_path
+
+    @property
+    @data_field
+    def file(self) -> Annotated[str, SourceFile]:
+        """The file the knowledge graph read this node from, as a path from the project, which its tools name it by."""
+        return self.change_file
+
+    @property
+    @data_field
+    def read_path(self) -> str:
+        """The path the knowledge graph held its node at when it was read, which its tools name it by with its file:
+        its node's path now, unless its model kept the path it was shown at (a story map shown in the Story UI)."""
+        kept = self.__dict__.get("_read_path")
+        return kept if kept is not None else self._graph_node.path
+
+    @read_path.setter
+    def read_path(self, path: str) -> None:
+        self._read_path = path
 
     @property
     def lines_format(self) -> str:
@@ -76,7 +153,7 @@ class PersistentNode(ModelNode):
     @property
     def formats_active(self) -> list[str]:
         """The formats active for the node: those chosen in the session for its practice's fidelities."""
-        practice = self.practice
+        practice = self._graph_node.practice
         return list(dict.fromkeys(format for fidelity in practice.fidelities for format in fidelity.session_output.chosen_formats))
 
     def part_at(self, path: str) -> PersistentNode:
@@ -93,9 +170,65 @@ class PersistentNode(ModelNode):
         return self
 
     @classmethod
+    @tool_subject
+    def load(cls, file: str, read_path: str, *, call: ToolCall) -> PersistentNode:
+        """The node at read_path read from file, as the knowledge graph of the session the call works in holds it now:
+        the graph's own object when the graph holds the one its practice read, else this kind of node standing on the
+        plain node a graph built in a worker or loaded from its saved JSON holds (``from_graph_node``)."""
+        session = call.session
+        held = session.paths.path_named(file)
+        graph = session.session_graph
+        graph.current_of(graph.graph.practices.of(cls.practice_class).key, [held], call)
+        # The practice as the graph holds it once loaded, which a graph loaded from its saved JSON made anew.
+        practice = graph.graph.practices.of(cls.practice_class)
+        in_graph = practice.reading.in_graph
+        read_from = Path(os.path.relpath(held, in_graph.source_root)).as_posix()
+        found = next((node for node in in_graph.nodes_at_path(read_path) if node.type == cls._semantic_type_name and node.source is not None and node.source.file == read_from), None)
+        if found is None:
+            raise PersistentNodeNotFound(file, read_path, cls)
+        return found if isinstance(found, cls) else cls.from_graph_node(found, practice)
+
+    @classmethod
+    def from_graph_node(cls, node: Node, practice: PracticeGuidance) -> PersistentNode:
+        """The node of the kind the format of node's file writes (``kind_written_by``) standing on node, a plain node of
+        the knowledge graph; its edits are made on node."""
+        adapter = practice.formats.adapter_class(Format.from_extension(Path(node.source.file).suffix).name)
+        return cls.kind_written_by(adapter)(node.name, 1).standing_on(node)
+
+    @classmethod
+    def kind_written_by(cls, adapter: Any) -> type[PersistentNode]:
+        """The class of this kind of node that adapter's format writes, such as a markdown card's class; this class for
+        a practice whose nodes write every format themselves."""
+        return cls
+
+    def standing_on(self, node: Node) -> PersistentNode:
+        """This object made to stand on node, the knowledge graph's node of it, whose lines and name its edits change."""
+        self._stands_on = node
+        return self
+
+    @classmethod
     def replayed_at(cls, change: NodeChange, call: ToolCall) -> PersistentNode:
-        """The node change names, on its model as the graph holds it now, to replay change on."""
-        raise NodeNotReplayable(change)
+        """The node at the change's path in its file, as the session's knowledge graph holds it now, to replay change
+        on."""
+        return cls.load(change.file, change.node_path, call=call)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def rename(self, name: str) -> PersistentNode:
+        """Rename this node: its own lines in its file name it name, every other line as it was, and the knowledge
+        graph calls it name; answer the node."""
+        node = self._graph_node
+        self.renamed_on_own_lines(NodeLines(node, self.persisted_on.file_texts), name)
+        NodeNames(node.practice.reading.in_graph).call(node, name)
+        if node is not self:
+            self.name = name
+        return self
+
+    def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
+        """Write name on lines, this node's own lines in its file, as its format writes its name; a format's node class
+        says how, and a node no format's class writes refuses the rename (*OwnLinesNotWritten*)."""
+        raise OwnLinesNotWritten(self, "rename")
 
     def lines_written_in(self, format: str, change: NodeChange) -> bool:
         """Write change in this node's own lines in format, a format other than its own file's; whether it could. A
@@ -181,6 +314,12 @@ class PersistentNode(ModelNode):
             raise EditWaitsInChangeLog(said)
         return self.unwritten()
 
+    @property
+    def _graph_node(self) -> Node:
+        """The node of the knowledge graph this object stands on: itself when the graph holds it as its practice read
+        it, else the plain node it was made for (``standing_on``)."""
+        return self.__dict__.get("_stands_on", self)
+
     def _behind_in(self, format: str, change: NodeChange) -> bool:
         """Whether format has not yet written a change made before change."""
         log = self.persisted_on.changes
@@ -198,30 +337,3 @@ class PersistentNode(ModelNode):
     def _told_failed(self, failure: FailedWrite, log: ChangeLog) -> None:
         log.failed(failure.format, failure.said, failure.file)
         self.persisted_on.failures_told.failed(failure)
-
-
-def persisted(edit: Callable[..., Answer]) -> Callable[..., Answer]:
-    """edit, an edit tool of a persistent node, made to persist itself: kept in the graph's change log with the
-    arguments it was called with, each node handed to it named by its path, then made (``PersistentNode.persist``) on
-    the node as the graph holds it now (``again``), while no other edit of the graph is made."""
-
-    @functools.wraps(edit)
-    def logged(read: PersistentNode, *arguments: Any, **named: Any) -> Answer:
-        log = read.persisted_on.changes
-        if log.is_making:
-            return edit(read, *arguments, **named)
-        with log.taking_turns:
-            node = read.again()
-            bound = inspect.signature(edit).bind(node, *arguments, **named)
-            handed = {name: node.part_at(value.change_path) if isinstance(value, PersistentNode) and node is not read else value for name, value in list(bound.arguments.items())[1:]}
-            said = {name: _said(value) for name, value in handed.items()}
-            return node.persist(node.change(edit.__name__, said), lambda: edit(node, **handed))
-
-    return logged
-
-
-def _said(value: Any) -> str:
-    """value as a change keeps it: a node by its path, a string as it is, anything else as JSON."""
-    if isinstance(value, PersistentNode):
-        return value.change_path
-    return value if isinstance(value, str) else json.dumps(value)
