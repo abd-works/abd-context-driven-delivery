@@ -3387,6 +3387,23 @@ test("a robot's press covers the robot, its name a press of its own", async ($, 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const presses = await Promise.all(['collapse-agent-1', 'agent-name-1'].map(key => ui.find({ type: 'Button', key })))
   await ui.unmount()
+
+  expect(presses.map(press => press?.props.label)).toEqual(['   ', 'Sparky'])
+})
+
+// Card c7608dd590f6: the name now edits, so the robot's picture and its count are the presses that open its queue.
+test("a press on a robot's picture opens its cards, and a press on its count closes them", async ($, on) => {
+  const seeded = themedQueue(on, [])
+  const opened: unknown[] = []
+
+  for (const key of ['collapse-agent-1', 'agent-progress-1']) {
+    const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+    await ui.press({ key })
+    await ui.unmount()
+    opened.push(seeded.stored.expandedAgents?.value)
+  }
+
+  expect(opened).toEqual([[0], []])
 })
 
 test("a closed robot shows how many of its items are done beside it, such as 1/2", async ($, on) => {
@@ -3417,8 +3434,6 @@ async function robotStopped($: TestEngine, on: TestOn, prompts: Prompt[] = ROBOT
     return { text: e.text }
   })
   on('turn.start', (_, e) => e)
-
-  expect(presses.map(press => press?.props.label)).toEqual(['   ', 'Sparky'])
   on('turn.complete', () => ({ text: 'Done.' }))
   await $.turn.start({ text: 'Card [a]: Write the scenarios', turnId: 'r1', agentId } as never)
   await $.turn.complete({ ...FINISHED_TURN, agentId } as never)

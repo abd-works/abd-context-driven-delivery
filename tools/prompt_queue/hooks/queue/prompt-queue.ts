@@ -462,14 +462,14 @@ export async function editTopic($: EngineInterface, robot: string, theme: string
   await openEdit($, { target: 'topic', item: '', step: 0, robot, text: theme })
 }
 
-/** Open the one text box in place, closing any other without saving it. The box is drawn autoFocus, so it holds the
- * band's keys as the band takes them; a click on it gives them too. */
-async function openEdit($: EngineInterface, edit: InPlaceEdit): Promise<void> {
 /** A press on a robot's name: a text box opens on its line holding the name. */
 export async function editRobotName($: EngineInterface, robot: string): Promise<void> {
   await openEdit($, { target: 'robot', item: '', step: 0, robot, text: robot })
 }
 
+/** Open the one text box in place, closing any other without saving it. The box is drawn autoFocus, so it holds the
+ * band's keys as the band takes them; a click on it gives them too. */
+async function openEdit($: EngineInterface, edit: InPlaceEdit): Promise<void> {
   await update($, editing, () => edit)
 }
 
@@ -493,20 +493,17 @@ async function saveEditOf($: EngineInterface, edit: InPlaceEdit): Promise<void> 
   const card = (await heldQueue($)).prompts.find(prompt => prompt.id === edit.item)
   if (edit.target === 'topic') {
     await changeQueue($, () => botSetTheme($, edit.robot, edit.text))
+  } else if (edit.target === 'robot') {
+    await renameRobot($, edit.robot, edit.text.trim())
   } else if (card && edit.target === 'card' && edit.text.trim() !== card.text) {
     await editCard($, card, edit.text)
   } else if (card && edit.target === 'step' && edit.text.trim() !== (card.steps ?? [])[edit.step - 1]?.text) {
-  } else if (edit.target === 'robot') {
-    await renameRobot($, edit.robot, edit.text.trim())
     await changeStepsBy($, card, () => itemStepEdit($, card.id, edit.step, edit.text))
   } else if (card && edit.target === 'new-step' && edit.text.trim() !== '') {
     await changeStepsBy($, card, () => itemAddStep($, card.id, edit.text))
   }
 }
 
-async function editCard($: EngineInterface, card: QueuedPrompt, text: string): Promise<void> {
-  if (await changeQueue($, () => itemEdit($, card.id, text))) {
-    await tellRobotOfChange($, card, `its words are now: ${text.trim()}`)
 /** Rename the robot on the cdd server; once it is renamed, the band keeps its sub-agent, its handed card and its
  * description under the new name, so the robot goes on as before. A name of only spaces, or its own, calls nothing. */
 async function renameRobot($: EngineInterface, robot: string, name: string): Promise<void> {
@@ -517,6 +514,9 @@ async function renameRobot($: EngineInterface, robot: string, name: string): Pro
   await update($, tasks, described => described.map(task => (isSameRobot(task.name ?? '', robot) ? { ...task, name } : task)))
 }
 
+async function editCard($: EngineInterface, card: QueuedPrompt, text: string): Promise<void> {
+  if (await changeQueue($, () => itemEdit($, card.id, text))) {
+    await tellRobotOfChange($, card, `its words are now: ${text.trim()}`)
   }
 }
 

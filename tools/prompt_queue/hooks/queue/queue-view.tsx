@@ -457,7 +457,7 @@ function AgentQueueView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
 
 /** One robot on its own line, read as name - topic - progress: the robot, which opens its queue under its line and
  * closes it again, its name and its topic in full, each of which a press opens a box to edit, how many of its items are done, such as
- * 3/5, and where it stands, done, working or not started, read from its cards (robotStateOf). The topic shows whether the robot's cards are open or closed, so a person can always tell the robots apart. */
+ * 3/5, which opens and closes its queue as the robot does, and where it stands, done, working or not started, read from its cards (robotStateOf). The topic shows whether the robot's cards are open or closed, so a person can always tell the robots apart. */
 function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueState, task: SubAgentTask, place: number) {
   const elements = $.ui.resolve(e)
   const { Box, Button, Text } = elements
@@ -474,8 +474,8 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
   const topic = topicOf(theme)
   const isEditingTopic = state.editing?.target === 'topic' && state.editing.robot === name
   const isEditingName = state.editing?.target === 'robot' && state.editing.robot === name
-  // The see-through Button lies over the robot, so a press there opens the queue; the name and the topic are buttons of
-  // their own, and a press on either opens a box to edit it.
+  // The see-through Button lies over the robot, so a press there opens the queue, as a press on the count does; the name
+  // and the topic are buttons of their own, and a press on either opens a box to edit it.
   const rowBlanks = ' '.repeat(ROBOT_COLUMNS)
 
   return (
@@ -491,7 +491,7 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
         ? EditBoxView($, e, state.editing!)
         : <Button key={`agent-theme-${number}`} plain dimColor label={topic || 'add a topic'} onPress={() => editTopic($, name, theme)} />}
       <Text color={LOOK.muted}>-</Text>
-      <Text key={`agent-progress-${number}`} color={LOOK.muted}>{progress}</Text>
+      <Button key={`agent-progress-${number}`} plain color={LOOK.muted} label={progress} onPress={() => toggleAgentQueue($, place)} />
       <Box position="absolute" top={0} left={0}>
         <Button key={`collapse-agent-${number}`} plain label={rowBlanks} onPress={() => toggleAgentQueue($, place)} />
       </Box>
