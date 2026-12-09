@@ -299,20 +299,20 @@ Card e87f2a8c1059. A robot doing code work needs the strongest model, and a robo
 
 ### (S) Agent --> Review Robot Card Before Done
 
-Card fbb900f1cc2d. When a robot's sub-agent ends a turn with the card it was handed done, the queue mod asks the lead, once for that card, to start a short-lived reviewer sub-agent that reads only that card's commits (`git log --grep <card id>`) and answers a few lines of summary with any problem it found. The lead puts the summary on the card as a `[human review] Review: ...` step with item.add_step, which opens the card again until the person ticks it in the band, so no robot card counts as done before the person has seen its review. A problem the reviewer found becomes a fix card on the same robot, so the robot that wrote the work fixes it. The reviewer is no robot: it ends after its one answer and holds no card.
+Card fbb900f1cc2d. When a robot's sub-agent ends a turn with the card it was handed done, the queue mod asks the lead, once for that card, to start a short-lived reviewer sub-agent that reads only that card's commits (`git log --grep <card id>`) and answers a few lines of summary with any problem it found. The lead puts the summary on the card as a `[review summary] ...` step with item.add_step, which opens the card again until the person ticks it in the band, so no robot card counts as done before the person has seen its review. A summary is for the person to read, not a question, so it is never listed among the decisions waiting (See Only Real Decisions Waiting). A problem the reviewer found becomes a fix card on the same robot, so the robot that wrote the work fixes it. The reviewer is no robot: it ends after its one answer and holds no card.
 
 #### Scenario: Review passes
 
 *Given* Sparky's sub-agent was handed Write the scenarios (a)
 *When* Sparky's sub-agent ends a turn with card [a] done
 *Then* the lead is asked to start a reviewer on only card [a]'s commits
-*And* to put its summary on card [a] as a [human review] step for the person
+*And* to put its summary on card [a] as a [review summary] step for the person
 
 #### Scenario: Review finds a problem
 
 *Given* the reviewer of card [a] found a scenario with no outcome
 *When* the lead reads its summary
-*Then* card [a] gets the [human review] step with the summary
+*Then* card [a] gets the [review summary] step with the summary
 *And* a card to fix the scenario is queued on Sparky
 
 #### Scenario: A card is reviewed once
@@ -462,3 +462,28 @@ Card 5a575eb58918; takes the place of the story of that name on `.context/story-
 *Given* Gears holds Write the scenarios (a)
 *When* the person empties Gears's name box and presses Enter
 *Then* card [a] stays Gears's
+
+## Under (E) Build Prompt Queue (Gizmo)
+
+### (S) Person --> See Only Real Decisions Waiting
+
+Card 5d3b1742f9a3. The band's list of decisions waiting holds only questions the person must answer, so a glance at it says what the work waits on. A `[human review]` step not ticked is a question or a check the person must make, and is listed. A `[review summary]` step is a reviewer's summary of a robot's card: it stays on its card, the person's to read and tick, and the card waits on the person until they do, but it asks nothing, so it is never listed. A card waiting at a review summary is not listed by its own text either: the queue marks it as waiting on the person only so its pointer passes over it.
+
+#### Scenario: A question step is listed
+
+*Given* the queue holds Write the scenarios (a) whose step 2 is [human review] Merge to main now?
+*When* the person opens the queue
+*Then* the band lists 1 decision waiting: card 1 step 2 Merge to main now?
+
+#### Scenario: A review summary is not listed
+
+*Given* the queue holds Write the scenarios (a) whose steps 1 and 2 are done and whose step 3 is [review summary] No problems found
+*When* the person opens the queue
+*Then* the band shows no list of waiting decisions
+*And* card [a] shows step 3 No problems found with its ✓ for the person to tick
+
+#### Scenario: A card with a review summary and a question lists only the question
+
+*Given* the queue holds Write the scenarios (a) whose step 2 is [review summary] No problems found and whose step 3 is [human review] Merge to main now?
+*When* the person opens the queue
+*Then* the band lists 1 decision waiting: card 1 step 3 Merge to main now?
