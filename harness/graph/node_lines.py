@@ -173,18 +173,27 @@ class NodeLines:
         self._moved(line_after)
 
     def _moved(self, line_after: Callable[[int], int]) -> None:
-        """Every node the graph read from this file: its source and each other place it is written in this file moved
+        """Every node the graph read from this file, in every practice it holds, since a code file one practice reads
+        as classes another reads as building blocks: its source and each other place it is written in this file moved
         as line_after moves a line; and the file's heading sections read again."""
-        for node in self._in_graph.nodes():
-            self._move_source(node, line_after)
-            written = node.data.get(WRITTEN_IN_FACT)
-            if written:
-                node.data[WRITTEN_IN_FACT] = {name: self._place_moved(place, line_after) for name, place in written.items()}
+        for practice_nodes in self._practices_reading():
+            for node in practice_nodes.nodes():
+                self._move_source(node, line_after)
+                written = node.data.get(WRITTEN_IN_FACT)
+                if written:
+                    node.data[WRITTEN_IN_FACT] = {name: self._place_moved(place, line_after) for name, place in written.items()}
         held = self._in_graph.file_node(self._file)
         if held is not None and held.has_fact(_SECTIONS_FACT):
             text = "".join(self._file_lines)
             held.data[_SECTIONS_FACT] = [list(section) for section in MarkdownText(text).sections()]
             held.source.end_line = max(1, len(self._file_lines))
+
+    def _practices_reading(self) -> list[PracticeNodes]:
+        """The nodes of this node's practice, then of each other practice its graph holds on the same source root, so
+        a path from that root names this file in each of them."""
+        graph = self._node.practice.reading.graph
+        others = [] if graph is None else [practice.reading.in_graph for practice in graph.practices.opened.values() if practice is not self._node.practice]
+        return [self._in_graph, *(nodes for nodes in others if nodes is not None and Path(nodes.source_root) == Path(self._in_graph.source_root))]
 
     def _move_source(self, node: Node, line_after: Callable[[int], int]) -> None:
         source = node.source

@@ -96,3 +96,38 @@ with description("the lines a node of the graph is written on"):
 
         with it("should put the lines just after the other's"):
             expect(self.path.read_text(encoding="utf-8").splitlines()[6:9]).to(equal(["### (S) Person --> Open Board", "", "Opening shows the columns."]))
+
+
+# Seed: the Ordering part of the trip example's bookshop code, which Clean Engineering reads as classes and DDD as an
+# aggregate's building blocks, each practice holding its own nodes of the one file.
+_ORDER_CODE = "ordering/order/order.py"
+_BOOKSHOP = (Path(__file__).resolve().parents[2] / "cdd_guidance/practices/ddd/model/_examples/trip/bookshop.py").read_text(encoding="utf-8")
+
+
+def _start_of(graph: Graph, practice: str, name: str) -> int:
+    return next(node.source.start_line for node in graph.practices.named(practice).reading.in_graph.nodes() if node.name == name and node.source is not None and node.source.file == _ORDER_CODE)
+
+
+with description("the lines a node is written on in a code file another practice reads too"):
+    with before.all:
+        self.root = Path(tempfile.mkdtemp())
+        (self.root / "ordering" / "order").mkdir(parents=True)
+        (self.root / "ordering" / ".context").mkdir(parents=True)
+        (self.root / _ORDER_CODE).write_text(_BOOKSHOP[:_BOOKSHOP.index("# === Catalog")], encoding="utf-8")
+        (self.root / "ordering" / ".context" / "bounded-context.md").write_text("# Ordering\n", encoding="utf-8")
+        self.graph = Graph()
+        self.graph.load_files(str(self.root), ["clean_engineering", "ddd"], [_ORDER_CODE, "ordering/.context/bounded-context.md"])
+        self.order_line_was = _start_of(self.graph, "clean_engineering", "OrderLine")
+
+    with after.all:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with context("written over by one practice with a line fewer"):
+        with before.all:
+            repository = next(node for node in self.graph.practices.named("ddd").reading.in_graph.nodes("Repository") if node.name == "OrderRepository")
+            lines = NodeLines(repository, self.graph.file_texts)
+            text = lines.text
+            lines.write_over(text[:1] + text[2:])
+
+        with it("should move the other practice's nodes below it up by the line taken out"):
+            expect(_start_of(self.graph, "clean_engineering", "OrderLine")).to(equal(self.order_line_was - 1))
