@@ -7,6 +7,8 @@ from typing import List, Optional
 
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.graph.model_node import ModelChildren
+from harness.annotations.name import Name
+from harness.graph.heading_node_lines import without_blank_end
 from harness.graph.persistent_node import persisted
 from harness.mcp.mcp_annotations import mcp
 from harness.graph.graph import Graph
@@ -91,6 +93,26 @@ class DescribeBlock(BehaviorNode):
         context = Context(name, order)
         self.contexts.append(context)
         return context
+
+    @mcp
+    @agent_tool
+    @persisted
+    def new_context(self, name: str) -> Context:
+        """Add a context called name under this block, after every block under it in its realization's markdown, its
+        heading one level below this block's, and answer it (``PersistentNode.put_under``)."""
+        level = self._own_heading_lines("add").level
+        return self.put_under([f"{'#' * (level + 1)} {name}"], f"{self.graph_path}/{Name(name).kebab}")
+
+    @mcp
+    @agent_tool
+    @persisted
+    def new_observation(self, name: str) -> DescribeBlock:
+        """Add an `it` called name, such as `should drop the change`, to this block, in a fence of its own after the
+        lines it holds itself and before the first block headed under it in its realization's markdown, and answer the
+        block (``PersistentNode.put_in``)."""
+        own = len(without_blank_end(self._own_heading_lines("add").text))
+        self.put_in(own, ["", "```", f"it {name}", "```"], f"{self.graph_path}/{Name(name).kebab}")
+        return self
 
     def children_in_order(self) -> "list[Context | Observation]":
         """Its contexts and observations in the order its file has them, which every format writes them in. Children

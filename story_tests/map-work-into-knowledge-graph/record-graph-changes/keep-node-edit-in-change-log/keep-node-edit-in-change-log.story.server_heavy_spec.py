@@ -79,6 +79,7 @@ _TOOLSETS = (
     "cdd_guidance.practices.ddd.model.nodes:Aggregate",
     "cdd_guidance.practices.ddd.model.building_blocks:DomainClass",
     "cdd_guidance.practices.bdd.model.bdd_model:BddModel",
+    "cdd_guidance.practices.bdd.model.nodes:Context",
     "cdd_guidance.practices.ux.model.nodes:Screen",
 )
 # Every format each practice offers its fidelities, chosen in the session.
@@ -332,6 +333,13 @@ def _block_marked() -> _Renamed:
 
 
 @functools.cache
+def _it_added() -> _Renamed:
+    # The spec is renamed Change Journal first, so the context is named under the spec's path as it is then.
+    _spec_renamed()
+    return _project().renamed("context.new_observation", file=BDD_REALIZATION, read_path="change-journal/the-change-log-a-graph-keeps-its-edits-in/that-an-edit-is-appended", name="should flush the change")
+
+
+@functools.cache
 def _screen_renamed() -> _Renamed:
     return _project().renamed("screen.rename", file=UX_MAP, read_path="ordering/catalog", name="Story Map")
 
@@ -430,6 +438,13 @@ with description("a single node edit, made from a chat's node tool on a project 
 
         with it("writes the edit in the change log"):
             expect(_block_marked().logged).to(equal(["set_stereotypes"]))
+
+    with context("an it added to a spec's context"):
+        with it("answers within a second"):
+            expect(_it_added().seconds).to(be_below(_ANSWER_BUDGET_SECONDS))
+
+        with it("writes the addition in the change log"):
+            expect(_it_added().logged).to(equal(["new_observation"]))
 
 with description("a single node edit, made from the Story editor on a project the size of this repository's story map with markdown, drawio, whiteboard and code active") as self:
     with context("a story renamed"):

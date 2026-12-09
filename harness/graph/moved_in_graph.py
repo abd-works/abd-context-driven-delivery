@@ -123,13 +123,18 @@ class MovedInGraph:
             return False
         self._place_among_held(node)
         self._place_among_siblings(node, parent_node)
+        self._holders_end_on(node, parent_node)
         self._count_children_of(parent_node)
         self._tree_placed_again()
         return True
 
     def _parent_node(self, parts: PartsAsRead, made: Any, parent: str | None) -> Node | None:
-        """The node made goes under: the node at path parent read from this file, the practice's root when none."""
-        return self._nodes.root if parent is None else self._read_here(parent)
+        """The node made goes under: the node at path parent read from this file, else written in it besides the file
+        it is read from, such as a context a code spec declares that its realization draws too; the practice's root when
+        none."""
+        if parent is None:
+            return self._nodes.root
+        return self._read_here(parent) or next((node for node in self._held(parent) if any(place.file == self._file for place in node.places.values())), None)
 
     def _drop(self, dropped: set[int]) -> None:
         """Drop the nodes whose ids are in dropped from the graph, with every edge of any practice to or from one."""
@@ -214,6 +219,17 @@ class MovedInGraph:
         if below:
             self._nodes.edge_index.move_before(_FILE_HOLDS, node, min(below, key=lambda each: each.source.start_line))
         self._read_sections_of(self._file)
+
+    def _holders_end_on(self, node: Node, parent: Node) -> None:
+        """End parent, and each node above it read from this file, no earlier than node, the node it now holds: a read
+        of the file ends a node holding others on its last one's lines at the earliest, and lines put in just after a
+        node's last move no end."""
+        end = node.source.end_line
+        holder: Node | None = parent
+        while holder is not None and holder.source is not None and holder.source.file == self._file:
+            if holder.source.end_line and holder.source.end_line < end:
+                holder.source.end_line = end
+            holder = self._nodes.edge_index.direct_parent(holder)
 
     def _place_among_siblings(self, node: Node, parent: Node) -> None:
         """Put node among parent's children it hangs with, by the edge that hangs it there, just before the first one

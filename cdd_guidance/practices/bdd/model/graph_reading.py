@@ -239,11 +239,50 @@ class BddGraphReading(HoldsProjectTestCode, PracticeReading):
         added = {id(spec): self.in_graph.add(spec, f"bdd:Spec:{relative}", Location(relative, first_line, max(first_line, len(lines))))}
         self.graph.edges.link("owns", self.in_graph.root, added[id(spec)])
         for node in behavior:
-            node.load_span_facts("\n".join(lines[node.line - 1 : node.end_line]))
-            node_id = f"bdd:{node.type}:{relative}:{node.line}:{node.name}"
-            added[id(node)] = self.in_graph.add(node, node_id, Location(relative, node.line, node.end_line))
-            parent = added.get(id(parents[id(node)]), added[id(spec)])
-            self.graph.edges.link(_BEHAVIOR_EDGES[node.type], parent, added[id(node)])
+            added[id(node)] = self.behavior_added(node, added.get(id(parents[id(node)]), added[id(spec)]), lines, relative)
+
+    def behavior_added(self, node: "ModelNode", parent: Node, lines: list[str], relative: str) -> Node:
+        """node, a describe, context or `it` of the realization at relative, whose text is lines, added under parent at
+        its own lines with the facts its span holds."""
+        node.load_span_facts("\n".join(lines[node.line - 1 : node.end_line]))
+        added = self.in_graph.add(node, f"bdd:{node.type}:{relative}:{node.line}:{node.name}", Location(relative, node.line, node.end_line))
+        self.graph.edges.link(_BEHAVIOR_EDGES[node.type], parent, added)
+        return added
+
+    def parts_as_read(self, file: str) -> "RealizationAsRead | None":
+        """file, a BDD realization document, as it reads now, once an edit put a new block's lines in it
+        (*RealizationAsRead*); none for a spec written in code."""
+        return RealizationAsRead(self, file) if is_bdd_realization(Path(self.in_graph.source_root) / file) else None
+
+
+class RealizationAsRead:
+    """*RealizationAsRead* are the *PartsAsRead* of a BDD realization document: the describe, context or `it` it now
+    writes at a path, read from the document as it is on disk now, its path the kebab case of the names from its spec
+    down, and that block recorded under its parent as a read of the document records it
+    (*BddGraphReading* ``behavior_added``)."""
+
+    def __init__(self, reading: BddGraphReading, relative: str) -> None:
+        # The document is read from disk, so a batch of edits holding its writes writes them first.
+        reading.graph.file_texts.write_held()
+        self._reading = reading
+        self._relative = relative
+        text = (Path(reading.in_graph.source_root) / relative).read_text(encoding="utf-8")
+        self._lines = text.splitlines()
+        self._spec = RealizationSpec(text).spec
+
+    def part_at(self, path: str, parent: str | None = None) -> "ModelNode | None":
+        return next((node for node in self._spec.behavior_nodes() if self._path_of(node) == path), None)
+
+    def recorded(self, part: "ModelNode", parent: Node) -> None:
+        self._reading.behavior_added(part, parent, self._lines, self._relative)
+
+    def _path_of(self, node: "ModelNode") -> str:
+        """The path a read places node at: the kebab case of each name from its spec down to its own."""
+        names = []
+        while node is not None:
+            names.insert(0, Name(node.name).kebab)
+            node = node.parent
+        return "/".join(names)
 
 
 class SpecsRead:

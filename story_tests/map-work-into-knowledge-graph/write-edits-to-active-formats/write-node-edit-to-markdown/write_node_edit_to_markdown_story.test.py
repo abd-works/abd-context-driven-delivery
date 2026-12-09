@@ -44,6 +44,7 @@ TOOLSETS = (
     "cdd_guidance.practices.ddd.model.building_blocks:DomainClass",
     "cdd_guidance.practices.bdd.model.bdd_model:BddModel",
     "cdd_guidance.practices.bdd.model.nodes:Context",
+    "cdd_guidance.practices.bdd.model.nodes:Description",
     "cdd_guidance.practices.ux.model.nodes:Screen",
 )
 class MarkdownProject:
@@ -519,6 +520,57 @@ with story("Write Node Edit To Markdown"):
         with then(".context/domain-model.md holds the heading of Shelf at the end of the file, Catalog holding it, every other line as it was"):
             expect(self.project.written).to(equal(DOMAIN_MODEL_TEXT + "\n### Shelf\n"))
         with and_("the knowledge graph holds the nodes of .context/domain-model.md as a read of the file does now"):
+            held = self.project.nodes_held()
+            expect(held).to(equal(self.project.nodes_read_again()))
+        with and_("the markdown format has passed the addition in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("Each practice adds a node with its own lines in its markdown file | BDD | describe the change log a graph keeps its edits in | context that an edit is replayed | after its contexts, at the end of the file | .context/change-log-bdd-realization.md | the heading of that an edit is replayed at the end of the file"):
+        with given("the markdown format is active for the BDD practice"):
+            self.project = MarkdownProject(BDD_REALIZATION, BDD_REALIZATION_TWO_CONTEXTS_TEXT, "bdd", "realization")
+        with and_(".context/change-log-bdd-realization.md holds the describe the change log a graph keeps its edits in"):
+            pass
+        with when("the Agent adds the context that an edit is replayed after its contexts, at the end of the file through the describe the change log a graph keeps its edits in's node tool"):
+            # Agent -> description.new_context -> PersistentNode.persist(change) -> PersistentNode.put_under -> HeadingNodeLines.put_after_with_under
+            #   -> MovedInGraph.added -> RealizationAsRead -> BddGraphReading.behavior_added -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("description.new_context", file=BDD_REALIZATION, read_path="change-log/the-change-log-a-graph-keeps-its-edits-in", name="that an edit is replayed")
+        with then(".context/change-log-bdd-realization.md holds the heading of that an edit is replayed at the end of the file, every other line as it was"):
+            expect(self.project.written).to(equal(BDD_REALIZATION_TWO_CONTEXTS_TEXT + "\n#### that an edit is replayed\n"))
+        with and_("the knowledge graph holds the nodes of .context/change-log-bdd-realization.md as a read of the file does now"):
+            held = self.project.nodes_held()
+            expect(held).to(equal(self.project.nodes_read_again()))
+        with and_("the markdown format has passed the addition in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("Each practice adds a node with its own lines in its markdown file | BDD | context that an edit is appended | it should flush the change | after its own it, before the next context | .context/change-log-bdd-realization.md | a fence holding it should flush the change after the context's fence, before that an edit is withdrawn"):
+        with given("the markdown format is active for the BDD practice"):
+            self.project = MarkdownProject(BDD_REALIZATION, BDD_REALIZATION_TWO_CONTEXTS_TEXT, "bdd", "realization")
+        with and_(".context/change-log-bdd-realization.md holds the context that an edit is appended"):
+            pass
+        with when("the Agent adds the it should flush the change after its own it, before the next context through the context that an edit is appended's node tool"):
+            # Agent -> context.new_observation -> PersistentNode.persist(change) -> PersistentNode.put_in -> HeadingNodeLines.put_in
+            #   -> MovedInGraph.added -> RealizationAsRead -> BddGraphReading.behavior_added -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("context.new_observation", file=BDD_REALIZATION, read_path="change-log/the-change-log-a-graph-keeps-its-edits-in/that-an-edit-is-appended", name="should flush the change")
+        with then(".context/change-log-bdd-realization.md holds a fence holding it should flush the change after the context's fence, before that an edit is withdrawn, every other line as it was"):
+            expect(self.project.written).to(equal(BDD_REALIZATION_TWO_CONTEXTS_TEXT.replace("it should give the change the next position\n```\n", "it should give the change the next position\n```\n\n```\nit should flush the change\n```\n")))
+        with and_("the knowledge graph holds the nodes of .context/change-log-bdd-realization.md as a read of the file does now"):
+            held = self.project.nodes_held()
+            expect(held).to(equal(self.project.nodes_read_again()))
+        with and_("the markdown format has passed the addition in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("Each practice adds a node with its own lines in its markdown file | BDD | context that an edit is appended | context that the log is full | under it, after its it | .context/change-log-bdd-realization.md | the heading of that the log is full one level below the context's, after its fence"):
+        with given("the markdown format is active for the BDD practice"):
+            self.project = MarkdownProject(BDD_REALIZATION, BDD_REALIZATION_TEXT, "bdd", "realization")
+        with and_(".context/change-log-bdd-realization.md holds the context that an edit is appended"):
+            pass
+        with when("the Agent adds the context that the log is full under it, after its it through the context that an edit is appended's node tool"):
+            # Agent -> context.new_context -> PersistentNode.persist(change) -> PersistentNode.put_under -> HeadingNodeLines.put_after_with_under
+            #   -> MovedInGraph.added -> RealizationAsRead -> BddGraphReading.behavior_added -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("context.new_context", file=BDD_REALIZATION, read_path="change-log/the-change-log-a-graph-keeps-its-edits-in/that-an-edit-is-appended", name="that the log is full")
+        with then(".context/change-log-bdd-realization.md holds the heading of that the log is full one level below the context's, after its fence, every other line as it was"):
+            expect(self.project.written).to(equal(BDD_REALIZATION_TEXT + "\n##### that the log is full\n"))
+        with and_("the knowledge graph holds the nodes of .context/change-log-bdd-realization.md as a read of the file does now"):
             held = self.project.nodes_held()
             expect(held).to(equal(self.project.nodes_read_again()))
         with and_("the markdown format has passed the addition in the Change Log"):
