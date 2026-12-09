@@ -20,6 +20,7 @@ from harness.annotations.annotation import hosted_only
 from harness.graph.change_log import ChangeSource, FidelityFormat, NodeChange
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.model_node import ModelNode
+from harness.graph.drawn_again import DrawnAgain
 from harness.graph.drawn_board import DrawnBoard
 from harness.graph.drawn_cells import DrawnCells
 from harness.graph.drawn_taken_out import DrawnTakenOut
@@ -482,6 +483,8 @@ class PersistentNode(ModelNode):
             return self._card_written(change)
         if format in DRAWN_FORMATS and change.operation in (*_NOT_DRAWN, "remove"):
             return self._drawing_written(format, change)
+        if format in DRAWN_FORMATS and (change.operation.startswith("new_") or change.operation in HEADING_FACTS):
+            return self._drawn_again(format)
         if change.operation != "rename":
             return False
         if format in DRAWN_FORMATS:
@@ -538,6 +541,18 @@ class PersistentNode(ModelNode):
         if left != text:
             texts.write(drawing, left.splitlines(keepends=True))
         return True
+
+    def _drawn_again(self, format: str) -> bool:
+        """Draw the drawing in format beside a file this node is written in again from the model the graph now holds of
+        that file, once an edit added a node there or wrote a fact a drawing shows on a node's cell, such as a class's
+        stereotypes (*DrawnAgain*), every cell a person placed where it was; whether it could. A file with no drawing
+        beside it has nothing to draw, and passes."""
+        drawn = self._drawn_in(format)
+        if drawn is None:
+            return True
+        drawing, node = drawn
+        practice = self._graph_node.practice
+        return DrawnAgain(self.persisted_on.file_texts, drawing, Format(format)).drawn_from_graph(practice.formats, self.persisted_on, [node.written_file])
 
     def _card_written(self, change: NodeChange) -> bool:
         """Write change, a move, a description or a removal, at the node's heading in the markdown file it is written in besides

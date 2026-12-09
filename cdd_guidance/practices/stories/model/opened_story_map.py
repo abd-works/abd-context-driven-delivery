@@ -13,13 +13,12 @@ from harness.annotations.name import Name
 from harness.graph.file_lines import long_path
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.location import Location
+from harness.graph.drawn_again import DrawnAgain
 from harness.graph.drawn_board import DrawnBoard
 from harness.graph.node_lines import NodeLines
 from harness.graph.saved_graph import WRITTEN_IN_FACT
-from harness.guidance.kept_document import KeptDocument
-from harness.guidance.practice_formats import Rendered, RenderRequest
+from harness.guidance.practice_formats import Rendered
 from harness.markdown.format import Format
-from harness.whiteboard import Whiteboard
 
 from cdd_guidance.practices.stories.model.node_changes import FilesWritten, NodeChanges, said
 from harness.graph.drawn_taken_out import DrawnTakenOut
@@ -668,15 +667,8 @@ class OpenedStoryMap:
         return drawing if drawing is not None and long_path(drawing).is_file() else None
 
     def _drawn_over(self, drawing: Path, format: Format, drawn: object, taken_out: DrawnTakenOut | None = None) -> None:
-        texts = self._session.graph.file_texts
-        held = "".join(texts.of(drawing))
-        before = taken_out.from_drawing(format, held) if taken_out is not None else held
         # Handed as the model the graph drew, which a thin slice must be to be drawn as its increments' lanes.
-        rendered = self._stories.formats.render(RenderRequest(format, previous=before, drawn=drawn))
-        kept = KeptDocument(format, rendered.layout_kept, drawing, rewritten=rendered.rewritten).onto(before, str(rendered.content)).text
-        # A board keeps its title and the address it was published to, as the Render action saves it.
-        text = Whiteboard.published_to(Whiteboard.titled_for(kept, drawing), Whiteboard.board_in(before, drawing)) if format.name == WHITEBOARD else kept
-        texts.write(drawing, text.splitlines(keepends=True))
+        DrawnAgain(self._session.graph.file_texts, drawing, format).drawn(self._stories.formats, drawn, taken_out)
 
     def _drawing_in(self, format: str) -> Path:
         """The drawing in format the session keeps beside the file: where the fidelity declaring the file places it

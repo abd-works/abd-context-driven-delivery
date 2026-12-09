@@ -275,6 +275,38 @@ with story("Write Node Edit To Whiteboard"):
         with and_("the whiteboard format has passed the rename in the Change Log"):
             expect(self.project.passed()).to(equal(self.project.last_change))
 
+    with scenario("Each practice draws its added node on its whiteboard file | Clean Engineering | class ChangeEntry after class ChangeLog | harness/graph/.context/change-log-persistence-model.whiteboard"):
+        with given("the whiteboard format is active for the Clean Engineering practice"):
+            drawn = CleanEngineering().formats.adapter_class("whiteboard")().render(class_model_read(CLASS_MODEL_TEXT))
+            self.project = BoardProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_BOARD, drawn, "clean_engineering", "model")
+        with when("the Agent adds the class ChangeEntry after the class ChangeLog through its node tool"):
+            # Agent -> ooad-class.new_class_after -> PersistentNode.put_after -> PersistentNode.write_in("whiteboard", change)
+            #   -> PersistentNode._drawn_again -> DrawnAgain.drawn_from_graph -> ChangeLog.passed("whiteboard")
+            self.project.call_from_chat("ooad-class.new_class_after", file=CLASS_MODEL, read_path="change-log", name="ChangeEntry")
+        with then("harness/graph/.context/change-log-persistence-model.whiteboard draws the class ChangeEntry on a card of its own"):
+            expect(any("**ChangeEntry**" in element.get("text", "") for element in self.project.written["elements"].values())).to(equal(True))
+        with and_("the board's elements are those the model now in the file draws, in its order"):
+            drawn = board_of(CleanEngineering, class_model_read(self.project.file_text(CLASS_MODEL)))
+            expect((drawn_words(self.project.written), self.project.written["order"])).to(equal((drawn_words(drawn), drawn["order"])))
+        with and_("the whiteboard format has passed the addition in the Change Log"):
+            expect(self.project.passed()).to(equal(self.project.last_change))
+
+    with scenario("Each practice writes a fact of its node on its node's card on its whiteboard file | Clean Engineering | stereotype Value Object | class NodeChange | harness/graph/.context/change-log-persistence-model.whiteboard"):
+        with given("the whiteboard format is active for the Clean Engineering practice"):
+            drawn = CleanEngineering().formats.adapter_class("whiteboard")().render(class_model_read(CLASS_MODEL_TEXT))
+            self.project = BoardProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_BOARD, drawn, "clean_engineering", "model")
+        with when("the Agent marks the class NodeChange a Value Object through its node tool"):
+            # Agent -> ooad-class.set_stereotypes -> PersistentNode.headed -> PersistentNode.write_in("whiteboard", change)
+            #   -> PersistentNode._drawn_again -> DrawnAgain.drawn_from_graph -> ChangeLog.passed("whiteboard")
+            self.project.call_from_chat("ooad-class.set_stereotypes", file=CLASS_MODEL, read_path="node-change", stereotypes=["Value Object"])
+        with then("harness/graph/.context/change-log-persistence-model.whiteboard shows the stereotype Value Object on the card of the class NodeChange"):
+            expect(any("Value Object" in element.get("text", "") for element in self.project.written["elements"].values())).to(equal(True))
+        with and_("the board's elements are those the model now in the file draws, in its order"):
+            drawn = board_of(CleanEngineering, class_model_read(self.project.file_text(CLASS_MODEL)))
+            expect((drawn_words(self.project.written), self.project.written["order"])).to(equal((drawn_words(drawn), drawn["order"])))
+        with and_("the whiteboard format has passed the stereotype in the Change Log"):
+            expect(self.project.passed()).to(equal(self.project.last_change))
+
     with scenario("Each practice takes its removed node off its whiteboard file | Clean Engineering | class NodeChange | harness/graph/.context/change-log-persistence-model.whiteboard"):
         with given("the whiteboard format is active for the Clean Engineering practice"):
             drawn = CleanEngineering().formats.adapter_class("whiteboard")().render(class_model_read(CLASS_MODEL_TEXT))
