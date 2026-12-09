@@ -8,6 +8,13 @@ from typing import Dict, List, NamedTuple, Optional
 from cdd_guidance.practices.stories.model.story_map import Epic, Increment, Story, StoryMap, StoryType
 from harness.guidance.practice_formats import Written
 
+def drawn_shape(epic: Epic) -> tuple:
+    """What a drawing shows of epic and reads back by where its cards sit: its name, each story's name and actors in
+    order, and each sub-epic's shape in order. A drawing whose kept places read back with another shape is laid out
+    afresh where it differs, so a moved story is drawn where the map now puts it."""
+    return (epic.name, [(story.name, list(story.actors)) for story in epic.stories], [drawn_shape(child) for child in epic.epics])
+
+
 # A leaf epic with an estimate widens by a column for about this many characters of the estimate: wider for an epic
 # that has stories beside it, as its estimate shares their columns.
 _ESTIMATE_CHARACTERS_PER_COLUMN = 18
@@ -300,10 +307,11 @@ class DiagramStoryMap(StoryMap):
             return None
         return own
 
-    # Whether its story map and thin slice place the cells of the file they are drawn over themselves, so the save
-    # leaves each where the render put it (``Rendered.layout_kept``); a format that draws them afresh leaves their
-    # places to the save.
-    keeps_layout = False
+    # Whether its story map, and its thin slice, place the cells of the file they are drawn over themselves, so the
+    # save leaves each where the render put it (``Rendered.layout_kept``); a format that draws them afresh leaves their
+    # places to the save, which puts each back where the file had it, though the map has since moved it.
+    keeps_story_map_layout = False
+    keeps_thin_slice_layout = False
 
     def render_thin_slice(self, written: Written = Written()) -> str:
         """This map's increments drawn as the format's thin slice over the file written holds. A format that keeps no

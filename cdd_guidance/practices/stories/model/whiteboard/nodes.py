@@ -30,6 +30,7 @@ from cdd_guidance.practices.stories.model.diagram_story_map import (
     CardSpacing,
     ThinSliceLayout,
     ThinSliceSurface,
+    drawn_shape,
 )
 from cdd_guidance.practices.stories.model.story_map import Epic, Increment, Story, StoryMap
 from harness.catalog_generator.git_citation import GitCitation
@@ -157,6 +158,9 @@ class WhiteboardStoryMap(KeepsDocumentOnBoard, DiagramStoryMap):
     """Whiteboard story-map I/O. IS the format-typed tree root: render draws it on a board, parse reads one back."""
 
     suffixes = (Whiteboard.SUFFIX,)
+    # Its story map keeps each element where people put it while the board still reads back as the map, and lays an
+    # epic out afresh where it would not (``render``), so a story moved is drawn where the map now puts it.
+    keeps_story_map_layout = True
     epic_class = WhiteboardEpic
     increment_class = DiagramIncrement
 
@@ -176,7 +180,30 @@ class WhiteboardStoryMap(KeepsDocumentOnBoard, DiagramStoryMap):
             links = StoryMapLinks(written.folder)
             for story in drawn.descendants.stories():
                 story.take_links(links, citation)
-        return drawn.board().drawn_over(str(written.previous))
+        previous = str(written.previous)
+        board = drawn.board().drawn_over(previous)
+        misread = drawn._epics_read_otherwise(board)
+        if not misread:
+            return board
+        board = drawn.board().drawn_over(previous, fresh=drawn._element_keys(misread))
+        return board if not drawn._epics_read_otherwise(board) else drawn.board().drawn_over(previous, fresh=frozenset(drawn.board().order))
+
+    def _epics_read_otherwise(self, drawn: str) -> List[Epic]:
+        """Each top epic of this map that the board drawn reads back with other stories, sub-epics, order or actors, as
+        when a story moved was kept where it stood; every top epic when drawn reads back with other top epics."""
+        read = self.parse(drawn).epics
+        if len(read) != len(self.epics):
+            return list(self.epics)
+        return [epic for epic, back in zip(self.epics, read) if drawn_shape(epic) != drawn_shape(back)]
+
+    def _element_keys(self, epics: List[Epic]) -> frozenset[str]:
+        """The key of every element epics draw, laid out afresh rather than kept where they stood."""
+        keys: set[str] = set()
+        for epic in epics:
+            board = Whiteboard()
+            board.draw(epic)
+            keys.update(board.order)
+        return frozenset(keys)
 
     def board(self) -> Whiteboard:
         board = Whiteboard()

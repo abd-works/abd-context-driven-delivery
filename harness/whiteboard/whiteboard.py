@@ -671,23 +671,24 @@ class Whiteboard:
         piece = element_id.key[len(key):]
         return ElementId(element_id.role, *element_id.parts[:-1], keys[old][: len(key)] + piece)
 
-    def keep_places(self, previous: Optional["Whiteboard"]) -> "Whiteboard":
+    def keep_places(self, previous: Optional["Whiteboard"], fresh: frozenset[str] = frozenset()) -> "Whiteboard":
         """This board with every element previous also held put back where it was on previous, so a place a person
-        moved an element to survives the next render; new elements stay where the render put them."""
+        moved an element to survives the next render; new elements, and those whose keys fresh names, stay where the
+        render put them."""
         for key, element in list(self._elements.items()):
-            before = previous.element(key) if previous is not None else None
+            before = previous.element(key) if previous is not None and key not in fresh else None
             if before is not None and before.place is not None and type(before) is type(element):
                 self._elements[key] = element.placed_at(before.place)
         return self
 
-    def drawn_over(self, previous: str) -> str:
+    def drawn_over(self, previous: str, fresh: frozenset[str] = frozenset()) -> str:
         """This board saved as a ``.whiteboard`` file, drawn over previous, the file's text before the render: every
-        element previous also held stays where people put it (``keep_places``), and the board in Claude previous was
-        published to stays its board; with no previous text, as drawn."""
+        element previous also held stays where people put it (``keep_places``), but those whose keys fresh names, and
+        the board in Claude previous was published to stays its board; with no previous text, as drawn."""
         before = Whiteboard.from_text(previous) if previous else None
         if not self.board and before is not None:
             self.board, self.published_by = before.board, before.published_by
-        return self.keep_places(before).save()
+        return self.keep_places(before, fresh).save()
 
     def _writes(self, previous: Optional["Whiteboard"] = None) -> List[StoreWrite]:
         """The store writes that turn previous, the board as it is in Claude, into this board: its meta, then each

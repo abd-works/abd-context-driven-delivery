@@ -176,6 +176,23 @@ with story("Write Node Edit To Whiteboard"):
         with and_("the whiteboard format has passed the removal in the Change Log"):
             expect(self.project.passed()).to(equal(self.project.last_change))
 
+    with scenario("A story moved is drawn where the map now puts it"):
+        with given("the whiteboard format is active for the Stories practice"):
+            # A map whose last story ends with a blank line, which a move puts before another story.
+            listed = STORY_MAP_TEXT + "\n"
+            drawn = Stories().formats.adapter_class("whiteboard")().render(story_map_read(listed))
+            self.project = BoardProject(STORY_MAP, listed, STORY_MAP_BOARD, drawn, "stories", "story_map")
+        with when("the Agent moves the story Remove Book before the story Add Book through its node tool"):
+            # Agent -> story.move_before -> PersistentNode.write_in -> StoryNode.drawn_in -> OpenedStoryMap.drawn_again
+            #   -> WhiteboardStoryMap.render (an epic whose kept places read back otherwise is laid out afresh)
+            self.project.call_from_chat("story.move_before", file=STORY_MAP, read_path="sell-books/fill-cart/remove-book",
+                                        other={"file": STORY_MAP, "read_path": "sell-books/fill-cart/add-book"})
+        with then(".context/story-map.whiteboard reads back with Remove Book before Add Book"):
+            read = Stories().formats.adapter_class("whiteboard")().parse(json.dumps(self.project.written))
+            expect([story.name for story in read.descendants.stories()]).to(equal(["Remove Book", "Add Book"]))
+        with and_("the whiteboard format has passed the move in the Change Log"):
+            expect(self.project.passed()).to(equal(self.project.last_change))
+
     with scenario("Each practice writes its node's edit on the node's own lines in its whiteboard file | UX | screen Story Map | .context/information-architecture.whiteboard"):
         with given("the whiteboard format is active for the UX practice"):
             drawn = Ux().formats.adapter_class("whiteboard")().render(ux_map_read(UX_MAP_TEXT))

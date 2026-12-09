@@ -609,6 +609,8 @@ with description("Render saving what it makes beside its source") as self:
 
     with context("a story map whose board is kept and a person moved a card on"):
         # Rendered, kept, moved and rendered again once, in a folder of its own; the examples only read what that left.
+        # The card is moved down its column, where the board still reads as the map: a card moved out from under its
+        # sub-epic would read back as another map, which the render lays out afresh, as a drawing's does.
         with before.all:
             kept = Path(tempfile.mkdtemp(prefix="render-kept-board-")) / ".context"
             kept.mkdir()
@@ -619,12 +621,12 @@ with description("Render saving what it makes beside its source") as self:
             Render().record_board(str(self.board_file), "https://claude.ai/artifact/StoryMapBoard")
             board = json.loads(self.board_file.read_text(encoding="utf-8"))
             self.card = next(key for key, record in board["elements"].items() if "Browse Product Catalog" in str(record.get("text")))
-            board["elements"][self.card]["x"] = 777
+            board["elements"][self.card]["y"] = 777
             self.board_file.write_text(json.dumps(board), encoding="utf-8")
             self.results = Render().render(_STORIES, format="whiteboard", paths=[str(story_map)], source="markdown")
 
         with it("should keep the card where the person put it"):
-            expect(json.loads(self.board_file.read_text(encoding="utf-8"))["elements"][self.card]["x"]).to(equal(777))
+            expect(json.loads(self.board_file.read_text(encoding="utf-8"))["elements"][self.card]["y"]).to(equal(777))
 
         with it("should answer with the board kept for the file"):
             expect(self.results[0].board).to(equal("https://claude.ai/artifact/StoryMapBoard"))

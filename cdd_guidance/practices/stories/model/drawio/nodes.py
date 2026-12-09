@@ -25,6 +25,7 @@ from cdd_guidance.practices.stories.model.diagram_story_map import (
     CardSpacing,
     ThinSliceLayout,
     ThinSliceSurface,
+    drawn_shape,
 )
 from cdd_guidance.practices.stories.model.markdown.links import StoryMapLinks
 from harness.guidance.link_target import LinkTarget
@@ -285,12 +286,6 @@ def _measure(written: str | float) -> float | int:
     return int(value) if value.is_integer() else value
 
 
-def _drawn_shape(epic: Epic) -> tuple:
-    """What a drawing shows of epic and reads back by where its cards sit: its name, each story's name and actors in
-    order, and each sub-epic's shape in order."""
-    return (epic.name, [(story.name, list(story.actors)) for story in epic.stories], [_drawn_shape(child) for child in epic.epics])
-
-
 class _KeptPlaces:
     """Where each cell of a story map drawn before stands, by its cell id: the drawing a person may have moved cards on,
     which the next render keeps them where they put them."""
@@ -355,7 +350,8 @@ class _KeptPlaces:
 class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
     # Its story map (*_KeptPlaces*) and thin slice (*_ThinSlicePlaces*) place the cells of the drawing they are drawn
     # over themselves.
-    keeps_layout = True
+    keeps_story_map_layout = True
+    keeps_thin_slice_layout = True
     suffixes = (".drawio",)
     epic_class = DrawIOEpic
     increment_class = DrawIOIncrement
@@ -481,11 +477,11 @@ class DrawIOStoryMap(KeepsDocumentInDrawing, DiagramStoryMap):
         """The cell id of each top epic of this map that drawn reads back with other stories, sub-epics, order or
         actors; every top epic when drawn reads back with other top epics."""
         read = DrawIOStoryMap().parse(drawn).epics
-        if [_drawn_shape(epic) for epic in read] == [_drawn_shape(epic) for epic in self.epics]:
+        if [drawn_shape(epic) for epic in read] == [drawn_shape(epic) for epic in self.epics]:
             return set()
         if len(read) != len(self.epics):
             return {epic.cell_id for epic in self.epics}
-        return {epic.cell_id for epic, back in zip(self.epics, read) if _drawn_shape(epic) != _drawn_shape(back)}
+        return {epic.cell_id for epic, back in zip(self.epics, read) if drawn_shape(epic) != drawn_shape(back)}
 
     def parse(self, text: str, file: str = "") -> "DrawIOStoryMap":
         """Read the story map by where its cells sit, not their order in the file: draw.io saves cells back to
