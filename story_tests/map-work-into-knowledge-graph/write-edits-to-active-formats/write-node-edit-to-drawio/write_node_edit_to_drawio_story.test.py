@@ -18,13 +18,14 @@ import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with 
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering  # noqa: E402
 from cdd_guidance.practices.ddd.ddd import Ddd  # noqa: E402
 from cdd_guidance.practices.stories.stories import Stories  # noqa: E402
+from cdd_guidance.practices.ux.ux import Ux  # noqa: E402
 from harness.markdown.format import Format  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
 from story_test import and_, given, scenario, story, then, when  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from node_edit_examples import CLASS_MODEL, CLASS_MODEL_TEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, STORY_MAP, STORY_MAP_TEXT  # noqa: E402
+from node_edit_examples import CLASS_MODEL, CLASS_MODEL_TEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, STORY_MAP, STORY_MAP_TEXT, UX_MAP, UX_MAP_TEXT  # noqa: E402
 
 # Epic: Map Work Into Knowledge Graph
 # Sub-epic: Write Edits To Active Formats
@@ -41,10 +42,12 @@ TOOLSETS = (
     "cdd_guidance.practices.stories.model.story_map:Story",
     "cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass",
     "cdd_guidance.practices.ddd.model.nodes:Aggregate",
+    "cdd_guidance.practices.ux.model.nodes:Screen",
 )
 STORY_MAP_DRAWING = ".context/story-map.drawio"
 CLASS_MODEL_DRAWING = "harness/graph/.context/change-log-persistence-model.drawio"
 DOMAIN_MODEL_DRAWING = ".context/domain-model.drawio"
+UX_MAP_DRAWING = "ux/ux.drawio"
 
 
 class DrawioProject:
@@ -65,7 +68,9 @@ class DrawioProject:
         self.server = ProjectToolsets(project=self.root)
         self.server.start([ToolsetReference.parsed(reference) for reference in TOOLSETS])
         self.server.invoke("sessions.switch", {"name": SESSION, "create": True})
-        for chosen in (Format.from_extension(Path(file).suffix).name, "drawio"):
+        own = Format.from_extension(Path(file).suffix)
+        # A format no person picks, such as a UX map's JSON, is written whatever is chosen, so only drawio is chosen.
+        for chosen in ((own.name, "drawio") if own.is_offered else ("drawio",)):
             self.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": practice, "fidelity": fidelity, "format": chosen, "is_chosen": True})
 
     def call_from_chat(self, tool: str, **arguments: str) -> dict:
@@ -92,10 +97,11 @@ def cell_of(drawing: str, cell_id: str) -> str:
     return found.group(0) if found else ""
 
 
-def drawn_by(practice: type, text: str) -> str:
-    """text, written in the practice's markdown, as the practice's drawio format renders it."""
+def drawn_by(practice: type, text: str, written_in: str = "markdown") -> str:
+    """text, written in the practice's format written_in, by default markdown, as the practice's drawio format renders
+    it."""
     formats = practice().formats
-    return formats.adapter_class("drawio")().render(formats.adapter_class("markdown")().parse(text))
+    return formats.adapter_class("drawio")().render(formats.adapter_class(written_in)().parse(text))
 
 
 # Story: Write Node Edit To Drawio
@@ -149,6 +155,25 @@ with story("Write Node Edit To Drawio"):
         with and_("every other line of .context/domain-model.drawio is as it was"):
             # The cards of the aggregate's classes take ids under its new name, as the next render gives them.
             moved = self.project.drawn.replace('"aggregate-ordering-custom-order"', '"aggregate-ordering-custom-purchase"').replace('value="Order" style="rounded=1', 'value="Purchase" style="rounded=1').replace('"ordering-custom-order--', '"ordering-custom-purchase--')
+            expect(self.project.written).to(equal(moved))
+        with and_("the drawio format has passed the rename in the Change Log"):
+            expect(self.project.drawio_passed).to(equal(self.project.last_change))
+
+    with scenario("Each practice writes its node's edit on the node's own lines in its drawio file | UX | screen Story Map | .context/information-architecture.drawio"):
+        with given("the drawio format is active for the UX practice"):
+            self.project = DrawioProject(UX_MAP, UX_MAP_TEXT, UX_MAP_DRAWING, drawn_by(Ux, UX_MAP_TEXT, "json"), "ux", "ia")
+        with and_("ux/ux.drawio holds the screen Catalog on its own lines"):
+            pass
+        with when("the Agent renames the screen Catalog through its node tool"):
+            # Agent -> screen.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("drawio", change)
+            #   -> Screen.cell_id_of, Screen.redrawn_cell_ids_of -> DrawnCells.renamed(old_id, new_id, old_name, new_name)
+            #   -> ChangeLog.passed("drawio")
+            self.project.call_from_chat("screen.rename", file=UX_MAP, read_path="ordering/catalog", name="Story Map")
+        with then("ux/ux.drawio holds the new name on the screen's own lines, on the detailed page and on the site map"):
+            expect(('value="Story Map"' in cell_of(self.project.written, "screen/ordering/story-map"), 'value="Story Map"' in cell_of(self.project.written, "flow/ordering/story-map"))).to(equal((True, True)))
+        with and_("every other line of ux/ux.drawio is as it was"):
+            # The cells drawn inside the screen take ids under its new path, as the next render gives them.
+            moved = self.project.drawn.replace('"screen/ordering/catalog', '"screen/ordering/story-map').replace('"flow/ordering/catalog"', '"flow/ordering/story-map"').replace('value="Catalog"', 'value="Story Map"')
             expect(self.project.written).to(equal(moved))
         with and_("the drawio format has passed the rename in the Change Log"):
             expect(self.project.drawio_passed).to(equal(self.project.last_change))

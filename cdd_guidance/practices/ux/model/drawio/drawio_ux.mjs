@@ -419,8 +419,10 @@ function keepRegion(r) {
   return keep('uxArea', r.uxArea)
 }
 
-function mkCell(counter, { value, style, vertex, edge, source, target, parent, x, y, w, h, waypoints }) {
-  const id = String(++counter.v)
+// A cell drawn inside a screen takes an id under the screen's own, numbered within the screen, so adding a screen
+// moves no other screen's ids and a rename of the screen moves its cells' ids with it; any other cell is numbered.
+function mkCell(counter, { id: named, value, style, vertex, edge, source, target, parent, x, y, w, h, waypoints }) {
+  const id = named ? named : parent && parent !== '1' ? `${parent}/${(counter.inside[parent] = (counter.inside[parent] || 0) + 1)}` : String(++counter.v)
   const parts = [
     `id="${id}"`,
     `value="${esc(value)}"`,
@@ -514,12 +516,13 @@ function renderRegion(r, cells, counter, sid, rx, ry, rw) {
 function generateXml(state) {
   const positions = layout(state.screens)
   const cells     = []
-  const counter   = { v: 1 }   // starts at 1; cell "0" and "1" are root stubs
+  const counter   = { v: 1, inside: {} }   // starts at 1; cell "0" and "1" are root stubs
 
-  // Pre-assign numeric IDs to screens so edges can reference them by name
+  // Each screen's id is the one its state gives it, from its path (`screen/<path>`), else numbered; edges reach
+  // screens by name through it.
   const screenNumId = {}
   for (const screen of state.screens) {
-    screenNumId[screen.name] = String(++counter.v)
+    screenNumId[screen.name] = screen.id || String(++counter.v)
   }
 
   for (const screen of state.screens) {
@@ -583,6 +586,7 @@ function generateXml(state) {
       cells.push(mkCell(counter, {
         value: lines.join('<br>'),
         style: S.callout, vertex: true, parent: '1',
+        id: `${sid}/callout`,
         x: pos.x, y: pos.y + pos.h + CALLOUT_GAP, w: pos.w, h: Math.max(CALLOUT_H, lines.length * CALLOUT_LINE_H + CALLOUT_PAD),
       }).xml)
     }
@@ -747,7 +751,8 @@ function generateSiteMapPage(state) {
       const row = s.row !== undefined ? s.row : i
       const x = PAD_X + colNum * COL_W
       const y = PAD_Y + row * ROW_H
-      const id = String(++idCtr)
+      // The card's id is the one its state gives it, from its path (`flow/<path>`), else numbered.
+      const id = s.flowId || String(++idCtr)
       nameToId[s.name] = id
       cells.push(
         `                <mxCell id="${id}" value="${esc(s.name)}" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#000000;strokeWidth=2;fontStyle=1;fontSize=12;verticalAlign=middle;align=center;" vertex="1" parent="1">`,

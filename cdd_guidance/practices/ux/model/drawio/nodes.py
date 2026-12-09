@@ -281,6 +281,8 @@ class DrawioScreen(Screen, DrawnServed):
         """This screen in the drawio-ux command line's state, in column."""
         return {
             "name": self.name,
+            "id": self.cell_id_of(self.drawn_path, self.name),
+            "flowId": self.redrawn_cell_ids_of(self.drawn_path, self.name)[0],
             "layout": _CLI_LAYOUTS.get((self.layout or "").strip().lower(), "stack"),
             "uxLayout": self.layout,
             "tabOf": self.chrome_of.name if self.chrome_of else None,

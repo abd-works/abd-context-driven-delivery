@@ -280,8 +280,12 @@ class PersistentNode(ModelNode):
         if format in DRAWN_FORMATS:
             drawing = self._drawing_in(format)
             cells = DRAWN_FORMATS[format](self.persisted_on.file_texts, drawing) if drawing is not None else None
-            inside = (self.inner_cell_ids_of(change.node_path, change.node_name), self.inner_cell_ids_of(self._graph_node.path, self.name))
-            return cells is not None and cells.renamed(self.cell_id_of(change.node_path, change.node_name), self.cell_id_of(self._graph_node.path, self.name), change.node_name, self.name, inside)
+            if cells is None:
+                return False
+            old, new = (change.node_path, change.node_name), (self._graph_node.path, self.name)
+            inside = (self.inner_cell_ids_of(*old), self.inner_cell_ids_of(*new))
+            redrawn = zip(self.redrawn_cell_ids_of(*old), self.redrawn_cell_ids_of(*new))
+            return all([cells.renamed(self.cell_id_of(*old), self.cell_id_of(*new), old[1], new[1], inside), *(cells.renamed(was, now, old[1], new[1]) for was, now in redrawn)])
         if Format(format).is_code:
             return self._code_renamed(format, change)
         return self._place_renamed(format, change)
@@ -370,6 +374,12 @@ class PersistentNode(ModelNode):
         """How the ids a render gives the cells drawn inside this node's cell start: its own id and a `/`, as the story
         map's render spells them; a practice whose render spells them otherwise says how."""
         return f"{self.cell_id_of(path, name)}/"
+
+    def redrawn_cell_ids_of(self, path: str, name: str) -> tuple[str, ...]:
+        """The ids of the cells that draw this node at path called name again, on another page of the drawing, such as
+        a screen's card on the site map, each with the cells drawn inside it under its own id and a `/`; none for a node
+        drawn once."""
+        return ()
 
     def _drawing_in(self, format: str) -> Path | None:
         """The drawing in format the session keeps beside this node's file, where a render of the file saves it: the

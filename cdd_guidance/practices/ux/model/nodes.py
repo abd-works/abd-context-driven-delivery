@@ -325,6 +325,20 @@ class Screen(ServesStories):
         """The class a format's map writes its screens as, such as the JSON document's."""
         return adapter.screen_type
 
+    def cell_id_of(self, path: str, name: str) -> str:
+        """The id a render of the UX map's drawing gives the screen at path on the detailed page: `screen/` and its
+        path, so a person's layout stays with the screen when screens are added, and a rename finds it."""
+        return f"screen/{path}"
+
+    def redrawn_cell_ids_of(self, path: str, name: str) -> tuple[str, ...]:
+        """The screen's card on the drawing's site map, `flow/` and its path."""
+        return (f"flow/{path}",)
+
+    @property
+    def drawn_path(self) -> str:
+        """The screen's path as the knowledge graph holds it, under its map's, which its drawing's ids are made from."""
+        return f"{self.parent.read_path}/{self.read_path}" if self.parent is not None else self.read_path
+
     def code_name_of(self, name: str) -> str:
         """The screen's name as its view spells it: in Pascal case, Story Map as StoryMap."""
         return Name(name).title_pascal
