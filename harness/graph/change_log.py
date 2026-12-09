@@ -28,13 +28,14 @@ class ChangeSource(str, Enum):
 
 
 class ChangeLogUnreadable(Exception):
-    """A line of the change log that does not read as a change or a format's place, named by its file and line, so the
-    log is never read as holding fewer changes than it does."""
+    """A line of the change log that does not read as a change or a format's place, named by its file and line and the
+    position of the last change read before it, so the log is never read as holding fewer changes than it does."""
 
-    def __init__(self, file: Path, line: int, reason: str) -> None:
+    def __init__(self, file: Path, line: int, after: int, reason: str) -> None:
         self.file = file
         self.line = line
-        super().__init__(f"{file} line {line} is not a change the log can read: {reason}")
+        self.after = after
+        super().__init__(f"{file} line {line}, after position {after}, is not a change the log can read: {reason}")
 
 
 @dataclass(frozen=True)
@@ -254,16 +255,22 @@ class ChangeLog:
         self._changes = []
         if self._file is None or not long_path(self._file).is_file():
             return
-        with open(long_path(self._file), encoding="utf-8") as log:
-            for number, line in enumerate(log, start=1):
-                if line.strip():
-                    self._take(line, number)
+        try:
+            with open(long_path(self._file), encoding="utf-8") as log:
+                for number, line in enumerate(log, start=1):
+                    if line.strip():
+                        self._take(line, number)
+        except ChangeLogUnreadable:
+            # Read again from the start next time, so the log is never held as the changes before the line it refused.
+            self._changes, self._positions, self._last = None, {}, 0
+            raise
 
     def _take(self, line: str, number: int) -> None:
         try:
             self._take_said(json.loads(line))
         except (ValueError, KeyError, TypeError) as unreadable:
-            raise ChangeLogUnreadable(self._file, number, str(unreadable)) from unreadable
+            read = max([self._last, *(change.position for change in self._changes or [])])
+            raise ChangeLogUnreadable(self._file, number, read, str(unreadable)) from unreadable
 
     def _take_said(self, said: dict) -> None:
         if "withdrawn" in said:

@@ -1832,6 +1832,19 @@ class Graph(GraphExplorer):
             written += self._synched(format, call or ToolCall())
         return FormatsSynched(written, self.changes.last_position)
 
+    def replayed_from_log(self) -> FormatsSynched:
+        """Replay each change the Change Log keeps after the position an active format has written, in the order made,
+        as a graph loads: the graph holds every change the files hold, which it read as they are, so each change is
+        made on its node and written in each format that has not written it (``synch``), and none twice."""
+        # The call a tool answers imports nothing of the graph, but the graph's module is read before it at start.
+        from harness.agent_tools.tool_call import ToolCall
+
+        log = self.changes
+        if not any(log.after(log.position_of(format)) for format in self.active_formats):
+            return FormatsSynched(0, log.last_position)
+        # Each change is replayed in the project the graph was read from, whose open session keeps it.
+        return self.synch(ToolCall({}, self.scope.folder))
+
     def _synched(self, format: str, call: ToolCall) -> int:
         log = self.changes
         behind = log.after(log.position_of(format))

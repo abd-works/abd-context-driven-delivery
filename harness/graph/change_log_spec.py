@@ -96,7 +96,7 @@ with description("the change log a graph keeps its edits in"):
             self.file.write_text('{"position": 1}\n', encoding="utf-8")
 
         with it("should refuse to read it, naming the file and the line"):
-            expect(lambda: ChangeLog(self.file).after(0)).to(raise_error(ChangeLogUnreadable, f"{self.file} line 1 is not a change the log can read: 'node_type'"))
+            expect(lambda: ChangeLog(self.file).after(0)).to(raise_error(ChangeLogUnreadable, f"{self.file} line 1, after position 0, is not a change the log can read: 'node_type'"))
 
     with context("that is kept in no folder"):
         with it("should keep its changes in memory"):

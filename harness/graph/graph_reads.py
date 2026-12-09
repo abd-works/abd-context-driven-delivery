@@ -11,6 +11,7 @@ from typing import TYPE_CHECKING, Callable, TypeVar
 
 from harness.agent_tools.progress import report_progress
 from harness.agent_tools.thread_waits import WaitedLock
+from harness.graph.change_log import ChangeLogUnreadable
 from harness.graph.explorer import GraphLoaded
 from harness.graph.file_lines import long_path
 from harness.graph.graph_build import SERVER_TURN, BuildStep, BuildTask, CheckedFiles, answers_a_chat
@@ -108,6 +109,8 @@ class GraphReads:
         self._graph = graph
         # A call waiting here for another call's build holds no interpreter, so the slow-call watch does not count it.
         self.changing = WaitedLock()
+        # Whether the changes its Change Log keeps were replayed once the graph held the files as they are (``current``).
+        self._replayed = False
         self._stale_because: GraphRebuilt | None = None
         # Whether the whole working copy is being read: the practices are opened empty before the read, so the graph
         # holds nothing whole to be read from until it ends.
@@ -281,6 +284,27 @@ class GraphReads:
         checked, and only those changed are read again: a repin that changed code reads nothing for the story map. The
         other files stay as the manifest kept them, so the next current naming no practice finds them changed and reads
         them. The whole working copy is still read again when what the graph was read from changed."""
+        rebuilt = self._made_current(apart, practices, files)
+        self._replayed_once()
+        return rebuilt
+
+    def _replayed_once(self) -> None:
+        """The first time the graph holds the files as they are now, replay every change its Change Log keeps that an
+        active format has not written (``Graph.replayed_from_log``), such as a change kept before a stopped server wrote
+        it: the files hold each change their format has passed, and the graph read them as they are, so no change is
+        made twice. A log that cannot be read refuses the load, and it is replayed again on the next."""
+        graph = self._graph
+        if self._replayed or graph.scope.folder is None or not self.holds_whole_read:
+            return
+        # Set before the replay, whose node loads make the graph current again, so they do not replay it a second time.
+        self._replayed = True
+        try:
+            graph.replayed_from_log()
+        except ChangeLogUnreadable:
+            self._replayed = False
+            raise
+
+    def _made_current(self, apart: bool, practices: list[str] | None, files: list[Path] | None) -> GraphRebuilt | None:
         graph = self._graph
         if practices is not None and self.holds_whole_read:
             # Objects loaded through the API from a graph already loaded read no file: every edit changes the nodes and
