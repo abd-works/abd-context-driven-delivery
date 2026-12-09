@@ -906,7 +906,13 @@ async function decisionTimedOut($: EngineInterface, wait: number): Promise<void>
     return
   }
   await update($, isAwaitingDecision, () => false)
-  const asked = await read($, askedAbout)
+  // The question was on the card being worked: with the queue switched off, or that card done or gone since, there is
+  // nothing to put back.
+  await refreshQueue($)
+  const asked = await workedCard($)
+  if (!(await isQueueOn($)) || asked === '') {
+    return
+  }
   const text = (await queueInstructions($)).of('No answer to a decision', { card: asked })
   $.prompt.submit({ text, asUser: true }).catch(thrown =>
     showFailure($, `Not sent: ${reasonOf(thrown)}`, 'Waiting a minute for an answer, then moving play on'))

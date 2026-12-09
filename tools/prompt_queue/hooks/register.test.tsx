@@ -4064,3 +4064,57 @@ test('a card is reviewed once, however many turns its robot ends after it is don
 
   expect(asked.filter(text => text.includes('Reviewer: card a')).length).toEqual(1)
 })
+
+// Card 618d765ce8a1 (2026-12-09): the no-answer message named card [e3de4b2f7a97], already done, three times in a row,
+// and kept coming after queue.switch_off.
+
+/** A turn that ends asking the person something while the queue plays prompt a; before the turn ends, worked runs, as
+ * the lead taking another card. The seeded queue, the minute's waits, and what was sent. */
+async function askedWhileWorking($: TestEngine, on: TestOn, worked: () => Promise<void> = async () => undefined) {
+  const seeded = seedQueue(on, false, '', QUEUED.map(prompt => ({ ...prompt })), true, null, 'a')
+  const waits = heldClock(on)
+  const submitted: string[] = []
+  on('prompt.submit', (_, e) => {
+    submitted.push(e.text)
+    return { text: e.text }
+  })
+  on('turn.complete', () => ({ text: 'Done.' }))
+  on('turn.start', (_, e) => e)
+  planToolAnswers(on)
+  await worked()
+  await $.tool.call({ tool: 'mcp__ccd_turn__wrap_up', recap: 'Two ways to do it.', ask: 'Which way?' })
+  await $.turn.complete(FINISHED_TURN)
+  await unawaitedWorkSettled()
+  return { seeded, waits, submitted }
+}
+
+test('the no-answer message names the card the question was asked on, not the card play last asked for', async ($, on) => {
+  const { waits, submitted } = await askedWhileWorking($, on, async () => {
+    await $.tool.call({ tool: 'mcp__cdd__item_set_steps', item: 'b', steps: [{ text: 'Run it', state: 'in_progress' }] })
+  })
+
+  waits[0]!.pass()
+  await unawaitedWorkSettled()
+
+  expect([submitted.length, submitted[0]?.includes('[b]'), submitted[0]?.includes('[a]')]).toEqual([1, true, false])
+})
+
+test('no no-answer message comes for a card done before the minute passed', async ($, on) => {
+  const { seeded, waits, submitted } = await askedWhileWorking($, on)
+
+  seeded.prompts[0]!.is_done = true
+  waits[0]!.pass()
+  await unawaitedWorkSettled()
+
+  expect(submitted).toEqual([])
+})
+
+test('no no-answer message comes once the queue is switched off', async ($, on) => {
+  const { seeded, waits, submitted } = await askedWhileWorking($, on)
+
+  seeded.switchOff()
+  waits[0]!.pass()
+  await unawaitedWorkSettled()
+
+  expect(submitted).toEqual([])
+})

@@ -320,3 +320,27 @@ Card fbb900f1cc2d. When a robot's sub-agent ends a turn with the card it was han
 *Given* the lead was asked to review card [a]
 *When* Sparky's sub-agent ends another turn with card [a] still done
 *Then* the lead is not asked again
+
+## Under (E) Work Through Prompt Queue (Gizmo)
+
+### (S) Agent --> Put Unanswered Decision Back On Its Card
+
+Card 618d765ce8a1. When the lead ends a turn asking the person something while the queue plays, play waits a minute for the answer; with no answer, the lead is asked to put the card back as needing a decision and take the next. That message names the card the lead was working when it asked, as the queue reads it when the minute passes, and comes only while the queue is on and that card is still open, so a card done since, or a queue switched off, gets no message.
+
+#### Scenario: The question was asked on another card
+
+*Given* play asked the lead to take Write the scenarios (a), and the lead then started Run the unit tier (b)
+*When* the lead's turn ends asking the person which way, and no answer comes within a minute
+*Then* the lead is asked to put card [b] back as needing a decision, not card [a]
+
+#### Scenario: The card is done before the minute passes
+
+*Given* the lead's turn ended asking the person a question on Write the scenarios (a)
+*When* card [a] is marked done, then the minute passes
+*Then* no message is sent
+
+#### Scenario: The queue is switched off
+
+*Given* the lead's turn ended asking the person a question on Write the scenarios (a)
+*When* the person switches the queue off, then the minute passes
+*Then* no message is sent
