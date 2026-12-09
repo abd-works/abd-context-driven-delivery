@@ -678,15 +678,23 @@ with describe(Queue):
         with it("saves the whole queue beside the handoff, named after it"):
             expect([self.saved.name, json.loads(self.saved.read_text(encoding="utf-8"))]).to(equal(["handoff-20261208T101500.prompt-queue.json", self.before_handoff]))
 
-        with it("takes no card off the chat's own queue"):
-            expect([prompt.text for prompt in self.queue.prompts]).to(equal(["Write the scenarios", "Run the unit tier"]))
+        # Card 74d64f49ecf1: once handed off, only the chat that takes the handoff up works the cards.
+        with it("takes every card and theme off the chat's own queue"):
+            expect([self.queue.prompts, self.queue.themes]).to(equal([[], {}]))
+
+        with it("switches the chat's own queue off"):
+            expect(self.queue.is_on).to(equal(False))
+
+        with it("keeps a copy of the chat's whole queue in its queue archive"):
+            copies = [json.loads(saved.read_text(encoding="utf-8")) for saved in (self.folder / "queue-archive").glob("prompt-queue-*.json")]
+            expect(copies).to(equal([self.before_handoff]))
 
         with it("never gives the chat that wrote the handoff its own queue back"):
             expect(self.queue.take_up_handoff(self.handoff)).to(equal(0))
 
         with it("loads the saved queue exactly into the next chat's queue: same bots, themes, cards, steps and states"):
             self.next_queue.take_up_handoff(self.handoff)
-            expect([[prompt.record for prompt in self.next_queue.prompts], self.next_queue.themes, self.next_queue.is_on]).to(equal([[prompt.record for prompt in self.queue.prompts], self.queue.themes, True]))
+            expect([[prompt.record for prompt in self.next_queue.prompts], self.next_queue.themes, self.next_queue.is_on]).to(equal([self.before_handoff["prompts"], self.before_handoff["themes"], True]))
 
         with it("answers how many cards not done it loaded"):
             expect(self.next_queue.take_up_handoff(self.handoff)).to(equal(1))
@@ -706,6 +714,7 @@ with describe(Queue):
             expect(self.next_queue.queue_once(self.handoff.name, ["Read this handoff"])).to(equal(0))
 
         with it("loads nothing from a saved queue whose cards are all done"):
+            self.queue.load_from_file(str(self.saved))
             self.queue.item(self.queue.prompts[1].id).done()
             self.queue.keep_with_handoff(self.handoff)
             expect([self.next_queue.take_up_handoff(self.handoff), [prompt.text for prompt in self.next_queue.prompts]]).to(equal([0, ["Read the handoff"]]))

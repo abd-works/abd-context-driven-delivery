@@ -30,7 +30,7 @@ from harness.agent_tools.tool_call import SESSION_OPENING, ToolCall, ToolRequest
 from harness.mcp.mcp_server import ProjectToolsets
 from harness.whiteboard import Whiteboard
 from space.repo.mock_repo import MockGit
-from tools.prompt_queue.prompt_queue import Queue
+from tools.prompt_queue.prompt_queue import ARCHIVE_FOLDER, WHOLE_FILE_COPY, Queue
 from space.repo.repo import Repo
 from space.session import Session, Sessions
 from space.session.practices.guidance_selection import UnknownSelectionName, UnknownSelectionPart
@@ -207,6 +207,7 @@ with description("a session"):
             writing = Queue.of_chat(self.writer)
             writing.new_bot("Spark", "Runs the tiers", [{"text": "Run the heavy tier", "steps": ["Run it", "Fix it"]}])
             writing.new_item("Write the scenarios")
+            writing.switch_on()
             self.left = [prompt.record for prompt in writing.prompts]
             writer_call = ToolCall.sent({}, self.repo, ToolRequest(ChatPointer.from_request(self.writer)))
             self.handoff = Path(Sessions(self.repo).current().write_handoff(_HANDOFF_WITH_STEPS, call=writer_call))
@@ -214,6 +215,17 @@ with description("a session"):
 
         with it("should save the chat's queue beside the handoff without being asked"):
             expect(self.handoff.with_name(self.handoff.stem + ".prompt-queue.json").is_file()).to(equal(True))
+
+        # Card 74d64f49ecf1: once handed off, only the chat that takes the handoff up works the cards.
+        with it("should keep a copy of the writing chat's whole queue in its queue archive"):
+            copies = (self.repo / "chats" / self.writer / ARCHIVE_FOLDER).glob(f"{WHOLE_FILE_COPY}*.json")
+            expect([json.loads(copy.read_text(encoding="utf-8"))["prompts"] for copy in copies]).to(contain(self.left))
+
+        with it("should leave the writing chat's queue with no card"):
+            expect(Queue.of_chat(self.writer).prompts).to(equal([]))
+
+        with it("should switch the writing chat's queue off"):
+            expect(Queue.of_chat(self.writer).is_on).to(equal(False))
 
         with it("should load that queue exactly into the queue of a chat that switches to the session"):
             Sessions(self.repo).switch("alpha", call=self.next_call, create=True)
@@ -227,7 +239,10 @@ with description("a session"):
             expect(Sessions(self.repo).switch("alpha", call=self.next_call, create=True)).to(contain("Handoff queue loaded"))
 
         with it("should queue the handoff's steps instead when every saved card is done"):
-            for prompt in Queue.of_chat(self.writer).prompts:
+            # The first handoff emptied the writer's queue; it queues a card again and finishes it before the next one.
+            writing = Queue.of_chat(self.writer)
+            writing.new_item("Write the scenarios")
+            for prompt in writing.prompts:
                 prompt.done()
             Sessions(self.repo).current().handoffs.write(_HANDOFF_WITH_STEPS, self.writer)
             Sessions(self.repo).switch("alpha", call=self.next_call, create=True)

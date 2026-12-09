@@ -1328,18 +1328,27 @@ class Queue:
     def keep_with_handoff(self, handoff: Handoff) -> Path | None:
         """Save this queue whole beside handoff, as queue.save_to_file saves it, in the file whose name is the
         handoff's with HANDOFF_QUEUE_SUFFIX, so the chat that next opens the handoff's session takes it up exactly; a
-        queue holding no card saves nothing. The handoff counts as taken up on this queue, so the chat that wrote it is
-        never given its own queue back. Answers the saved file; none when nothing was saved."""
+        queue holding no card saves nothing. Once saved, this queue stops, so only the chat that takes the handoff up
+        works the cards: a copy of the whole file goes into the queue archive, every card and theme comes off, archived
+        with their files left for the next chat to read, and the queue is switched off. The handoff counts as taken up on
+        this queue, so the chat that wrote it is never given its own queue back. Answers the saved file; none when
+        nothing was saved."""
         with self._file.held():
             held = self._file.read()
             if not held.get("prompts"):
                 return None
             saved = _queue_kept_with(handoff)
             JsonFile(saved).write(held)
-            taken_up = held.get(_QUEUED_SOURCES, [])
-            if handoff.name not in taken_up:
-                self._file.write({**held, _QUEUED_SOURCES: [*taken_up, handoff.name]})
+            self._stop_handed_off(held, handoff)
         return saved
+
+    def _stop_handed_off(self, held: dict, handoff: Handoff) -> None:
+        """Archive the whole queue held, take every card and theme off it, keeping their files, and switch it off,
+        counting handoff taken up; the caller holds the queue's file."""
+        self._copy_whole_file()
+        self._archive(self.prompts)
+        taken_up = held.get(_QUEUED_SOURCES, [])
+        self._file.write({**held, "prompts": [], _THEMES: {}, _IS_ON: False, _QUEUED_SOURCES: [*dict.fromkeys([*taken_up, handoff.name])]})
 
     def take_up_handoff(self, handoff: Handoff) -> int:
         """Build this queue again from the queue handoff kept beside it (keep_with_handoff), once, when that queue holds
