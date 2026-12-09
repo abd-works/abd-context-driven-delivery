@@ -668,6 +668,9 @@ then every pane draws the violation on "data stuff"
 given show rules is off
     and the rule verb-noun-format is turned on
 when the panes read the graph again
+    realization: each pane on Session.after -> graphClient.trees() -> Graph.trees
+                   -> Graph.show_rules is off: no violations on any node
+                 RulesCollection still holds verb-noun-format turned on
 then no pane draws a violation
     and the rule stays turned on in the guidance panel
 ```
@@ -750,6 +753,10 @@ then the Class Explorer shows the class Cart selected and opened, with all its o
 given the Class Explorer is synced and filters to the parent
     and the parent's selection is stories -> Add Book To Cart -> realized by -> Cart
 when the panes read the session again
+    realization: Session.after -> paneClient.follow() -> Pane.follow(session.selection)
+                   -> SelectionPath.nodes_of_practice("clean_engineering")    // [Cart]
+                   -> Pane.selected = Cart, Pane.open_nodes = Cart and all its children
+                 classExplorerView -> graphClient.trees() -> Graph.trees, narrowed by Pane.filters_to_parent to Pane.selected
 then the Class Explorer shows only the class Cart, opened with all its children
     and no other class
 ```
@@ -760,6 +767,9 @@ then the Class Explorer shows only the class Cart, opened with all its children
 given the Knowledge Graph Explorer is synced
     and the parent's selection is stories -> Add Book To Cart -> realized by -> Cart
 when the panes read the session again
+    realization: Pane.follow(session.selection)
+                   -> the pane shows every practice: SelectionPath.node    // Cart
+                   -> Pane.selected = Cart, Pane.open_nodes += the path to Cart, Cart and all its children
 then the Knowledge Graph Explorer shows the class Cart selected and opened with all its children
 ```
 
