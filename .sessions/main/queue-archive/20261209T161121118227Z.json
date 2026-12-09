@@ -1,0 +1,106 @@
+{
+  "chat": "f2739acd-8730-460a-83fe-abc07a4b4e9b",
+  "taken_off": "2026-12-09T16:11:21.118227+00:00",
+  "prompts": [
+    {
+      "id": "268e2b30c996",
+      "text": "Esc in any edit box of the band cancels the edit and closes the box, changing nothing",
+      "steps": [
+        {
+          "text": "Tests: register.test.tsx, Escape on the desktop (the band's focus moving off its elements) in the card, task, robot topic and robot name boxes closes the box and calls no tool; all four pass with today's code (leaveEdit in prompt-queue.ts, ui.focus hook in register.tsx), committed 99692479b. The test kit cannot raise ui.key, so the terminal's Escape hook is untested; overlay cdd_claude_mod",
+          "state": "done"
+        },
+        {
+          "text": "Code: not reproduced in the test kit. Found in the engine's types: an Input has no cancel event, ui.key fires in the terminal only, and on the desktop Escape 'returns the keys' to the composer; if the desktop then raises no ui.focus (or raises it naming an element, which leaveEdit takes as Tab and saves), the mod never sees Escape there. Needs a live check on the desktop after the plugin reload: does Escape in a band box leave it open, or save it? Then decide the fix",
+          "state": "pending"
+        },
+        {
+          "text": "Plugin test and validate, commit own hunks and push",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Checked live by the person after the plugin reload: Esc in a band edit box does not cancel and close it. Find what Esc does on the desktop (key events, focus moved and read as Tab, keys handed back to the chat box) and make it cancel",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] The person (2026-12-09): it doesn't matter, the X that closes an edit box is fine; Esc is not needed. Card closed without a change",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    },
+    {
+      "id": "9b57004e070d",
+      "text": "Each waiting decision in the band has a text box the person presses to answer it, and the answer goes to the lead; every text entry in the band is as wide as the chat, or three times its width today where the engine cannot stretch it",
+      "steps": [
+        {
+          "text": "Find how wide the band's text entries can be drawn and how an answer reaches the lead; overlay cdd_claude_mod. Found: Input has no width of its own, it fills its Box; the topic and name boxes sat inline between the name and the count on the robot's line, so they got what that line left (the narrow wrapping box of the screenshot); the new-task box's line had no width. An answer reaches the lead as the band's other messages do: $.prompt.submit with a section of queue-instructions.md",
+          "state": "done"
+        },
+        {
+          "text": "Story and scenarios by hand in .context/story-map-hand-edits.md: Person --> Answer Decision From Band (3 scenarios), committed d1ed7e5a7",
+          "state": "done"
+        },
+        {
+          "text": "Tests failing first (7 failed for the right reason), then code: register.test.tsx answer line, answer sent naming card/step/question, empty answer sends nothing, new-task line width, robot topic and name boxes on their own full-width line; queue-view.tsx AnswerLineView, agent-edit-line-N, add-step-line-ID; prompt-queue.ts answerDecision, sendAnswer; InPlaceEdit target 'answer'; queue-instructions.md 'Answer a decision' and fixture copy",
+          "state": "done"
+        },
+        {
+          "text": "Plugin test 362 pass, validate passed with no new warnings, prompt_queue_spec 304 pass (fixture copy equal); committed d816dc054 and pushed",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Stretch the robot theme edit box: done by the full-width edit line under the robot's line (agent-edit-line-N), d816dc054",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    },
+    {
+      "id": "5260b36ee252",
+      "text": "A card that waits only on the person ticking a review summary is never marked [decision required]: today the robot's queue shows the mark while the decisions box, rightly, lists nothing, so the two disagree",
+      "steps": [
+        {
+          "text": "Find where [decision required] is put on a card that reaches a person's step and how a card waiting at a [review summary] can be passed over and kept quiet without it; overlay cdd_claude_mod. Found: the queue itself marks it, not only the lead: Item._change_steps -> _wait_at_human_step -> _wait_on_person puts [decision required] on the text when the pointer reaches any human step, [review summary] included; Item.is_waiting reads only that mark and waits_on_chat. The band has no rule of its own: the pointer (Queue.next), the hand-out (Bot.next_item) and the stopped-robot check (checkOnRobot in prompt-queue.ts, prompt.is_waiting) all read the server's is_waiting. Decided: ItemSteps.is_at_review_summary; is_waiting is false there with no mark; the mark is put only at a [human review] step; item.wait_on_person on a card waiting at a review summary puts no mark (it waits already); prompt-queue.ts changes only its comment",
+          "state": "done"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown, by hand in .context/story-map-hand-edits.md (See Only Real Decisions Waiting, 3 new scenarios), committed f2727995e",
+          "state": "done"
+        },
+        {
+          "text": "Tests failing first (4 failed for the right reason: the mark on the text, handed_off_state, wait_on_person's mark, is_waiting after stop_waiting), then code: prompt_queue.py ItemSteps.is_at_review_summary, Item.is_waiting, _wait_on_person, handed_off_state; comments in prompt-queue.ts and types/index.d.ts",
+          "state": "done"
+        },
+        {
+          "text": "prompt_queue_spec 311 pass, plugin test 362 pass, validate passed (warnings as before); committed 969163bc1 and pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gizmo"
+    },
+    {
+      "id": "75a3679bc26b",
+      "text": "The model in tools-model.md gains ItemSteps.is_at_review_summary and the rules Gizmo's 5260b36ee252 gave Item.is_waiting and wait_on_person: a card waiting at a review summary is passed over with no decision mark",
+      "steps": [
+        {
+          "text": "Read commits 969163bc1 and f2727995e; overlay cdd_claude_mod",
+          "state": "pending"
+        },
+        {
+          "text": "Fix: generate clean-engineering-model in markdown; ItemSteps.is_at_review_summary, Item.is_waiting, Item.wait_on_person",
+          "state": "pending"
+        },
+        {
+          "text": "Commit own hunks and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Atlas"
+    }
+  ]
+}

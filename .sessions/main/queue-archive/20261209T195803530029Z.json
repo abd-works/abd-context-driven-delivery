@@ -1,0 +1,29 @@
+{
+  "chat": "e0e3aa50-5972-4cdb-9d00-9426acc44a9c",
+  "taken_off": "2026-12-09T19:58:03.530029+00:00",
+  "prompts": [
+    {
+      "id": "d8d4f7a3d539",
+      "text": "Replace each edit's own line code with the one-node render",
+      "steps": [
+        {
+          "text": "Switch rename, description, stereotypes, bases and new_member to the one-node adapter render",
+          "state": "pending"
+        },
+        {
+          "text": "Delete the old line code outright, with no fallback and no alias (no-legacy-api-after-refactor)",
+          "state": "pending"
+        },
+        {
+          "text": "Check every class holding an @agent_tool is an @agent_toolset and each changed module imports, before cdd.restart",
+          "state": "pending"
+        },
+        {
+          "text": "Report lines added against lines removed",
+          "state": "pending"
+        }
+      ],
+      "robot": "Sparky"
+    }
+  ]
+}

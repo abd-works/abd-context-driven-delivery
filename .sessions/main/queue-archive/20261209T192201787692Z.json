@@ -1,0 +1,302 @@
+{
+  "chat": "f2739acd-8730-460a-83fe-abc07a4b4e9b",
+  "taken_off": "2026-12-09T19:22:01.787692+00:00",
+  "prompts": [
+    {
+      "id": "d11f70653e9e",
+      "text": "Gears's final card for the review plan: once its other cards are done, reinstall, cdd.restart, plugin reload, heavy and e2e queue specs",
+      "steps": [
+        {
+          "text": "Reinstall (python scripts/install.py --ide Claude) and cdd.restart, by the lead",
+          "state": "done"
+        },
+        {
+          "text": "Whole unit tier, then prompt_queue heavy and e2e specs, by the lead. Unit tier: 677/686 files pass; 2 queue story tests fail (fix card on Gizmo); practice_rules_spec (outline-examples-fill-every-placeholder unmarked) and kanban_tools_spec (ddd-tactics for code) are other chats' areas, reported not fixed; 4 over budget only under load. Heavy: both pass after 99a6263e6 (queue.show_whole). E2e: rerunning with CLAUDE_CODE_EXECPATH set",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Reload the plugin and check the band and a robot run by eye",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "lead"
+    },
+    {
+      "id": "b2919188e4b0",
+      "text": "Not now (deferred by the person, 2026-12-09): a worktree for each code robot is a false separation while robots work on related tasks; fewer robots in distinct code areas instead. When taken up, a robot works in a worktree by opening its own CDD session, which creates the worktree and sets the roots",
+      "steps": [
+        {
+          "text": "[human review] Decide: the dev lane serves this checkout, so who runs the server while robots work in worktrees. Answered by the person (2026-12-09): stable",
+          "state": "done"
+        },
+        {
+          "text": "Find why worktrees do not work with the limited MCP servers; overlay cdd_claude_mod. Tried for real (2026-12-09): a sub-agent started with the Agent tool's isolation worktree (Claude Code made .claude/worktrees/agent-<id> on branch worktree-agent-<id>, removed again when unchanged) called cdd.ping (pong), sessions.current (root C:\\dev\\abd-context-driven-delivery, branch main, session main) and queue.show for the lead's chat (answered). Found: (1) Nothing errors, which is the danger: every CDD tool that works on a project (sessions, graph, story map, generate, validate, file-manager, ticket, repo) reads and writes the main checkout, not the robot's worktree, while the robot's own Edit and Bash work lands in the worktree. Why: a sub-agent runs in the lead's Claude Code process and over the lead's MCP session, so ChatRequest.project_for (harness/mcp/mcp_server.py) finds the project held for the lead's chat id and session (ChatProjects), else the lead process's recorded cwd; a sub-agent's own folder reaches the server by no header or argument. (2) A robot cannot name its worktree itself: the only per-call folder, the chat_folder argument, is held for the lead's chat and MCP session (ChatProjects.hold), so it would repoint the lead and every sibling robot to that worktree. (3) The queue tools (queue, item, item-step) work from any worktree: the queue file is in the chats folder by chat id (Queue.of_chat), only the archive follows the session. (4) The worktree lacks the git-ignored .sessions files and .venv, so session tools and specs there need main's .venv by whole path; ticket.activate makes a ticket worktree, but commits every uncommitted session folder on main and pushes first, others' included.",
+          "state": "done"
+        },
+        {
+          "text": "[human review] How a worktree robot reaches its own checkout. Answered by the person (2026-12-09): deferred. Robots work on related tasks, so a worktree each is a false separation; instead run fewer robots, each in a distinct code area, so they don't step on each other. CDD already works on any worktree through a session: opening a session creates its worktree, and the session sets the root in the repository and the roots for every practice",
+          "state": "done"
+        },
+        {
+          "text": "Story map and scenarios: generate stories-story-map and stories-scenarios in markdown, by hand in .context/story-map-hand-edits.md; the robot's worktree, its MCP calls, the merge back",
+          "state": "in_progress"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first; the chosen route, then the hand-out puts each code robot in its own worktree; unit specs, heavy spec for the worktree and merge, commit own hunks and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "lead"
+    },
+    {
+      "id": "8d1b24e39fb2",
+      "text": "Point the person to the prompt queue's domain model and fix its obvious errors by the clean-engineering-model rules",
+      "steps": [
+        {
+          "text": "Find the domain model file(s) for the prompt queue and tell the lead their paths; overlay cdd_claude_mod. Found: tools/.context/tools-model.md (the prompt queue's model: Queue, Bot, Item, ItemStep, ItemSteps, StepTool, PastedFile and its failures; no separate prompt_queue .context); tools/prompt_notify/.context/prompt-notify-model.md is PromptNotify's own canonical model",
+          "state": "done"
+        },
+        {
+          "text": "Validate: validate clean-engineering-model in markdown on tools-model.md against prompt_queue.py and step_tool.py. Found: no duplicate sections; module intro and seam omit tools/prompt_queue and most of its failures; Queue lacks is_kept, prompts data field (answered_prompts), done_left_out, is_sub_agent_mode, robot_runs, keep_robot_run, switch_sub_agent_mode_on/off, move_item, remove_item, split_item, attach_to_item, set_theme, rename_bot, remove_bot, and several raises; hand_out omits lead; Item lacks listed_steps, human_steps, run_outcome, waiting_decisions, brief, handed_off_state, add_step, handed_over; ItemSteps lacks its human-step properties and review_done; Bot lacks is_lead; PastedFile says saved by Item (Queue saves it); StepTool lacks ActionCatalogue; sections missing for classes the model names (PromptNotQueued, ChatNotKnown, HumanStepIsThePersons, StepNotPlanned, FullRunTiersUnknown, WaitingDecision, PromptStep, ShownStep, NewItem, DonePromptBrief, SentMessage, NoPromptsToSend, PromptsSentToOwnChat, RobotRunsUnreadable); Bot and Item delegate with no -> interactions",
+          "state": "done"
+        },
+        {
+          "text": "Fix: generate clean-engineering-model in markdown, fixing only the obvious errors listed; all fixed in bec244ca5. validate clean-engineering-model (edited_only) on the file was still running after several waits; result not read",
+          "state": "done"
+        },
+        {
+          "text": "Commit own hunks and push: bec244ca5 pushed, staged by hash-object so the other robot's uncommitted [review summary] lines in tools-model.md stay theirs",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] The model now matches prompt_queue.py: every added operation, property, class and failure exists with that name and owner, no section is duplicated, and it reads as plain English. Problems: ItemSteps.decision_steps_not_done (line 417) is named human_steps_not_done in the committed code; the seam terms line (line 6) leaves out NoPromptsToSend, PromptsSentToOwnChat and RobotRunsUnreadable; Item.handed_over's note leaves out the \"waits on chat\" line it writes. Fix card queued on Atlas.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Atlas"
+    },
+    {
+      "id": "b43383413632",
+      "text": "Correct three points in tools-model.md the review of 8d1b24e39fb2 found: the ItemSteps property name for human steps not done, the seam terms line missing NoPromptsToSend, PromptsSentToOwnChat and RobotRunsUnreadable, and Item.handed_over's note missing its waits on chat line",
+      "steps": [
+        {
+          "text": "Check the property name against prompt_queue.py as committed: Gizmo's 07fe7bab5 renamed it decision_steps_not_done, and its 832131228 already put that name in tools-model.md line 417, so nothing to change",
+          "state": "done"
+        },
+        {
+          "text": "Fix: generate clean-engineering-model in markdown; seam line gains NoPromptsToSend, PromptsSentToOwnChat, RobotRunsUnreadable; Item.handed_over's note names the chat it waits on",
+          "state": "done"
+        },
+        {
+          "text": "Commit own hunks and push: 01365a1a6 (commit --only tools-model.md, the file held only these two lines of change)",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] No problems. Commit 01365a1a6 edits two lines of tools-model.md: the three new seam names are real failures in prompt_queue.py, the handed_over note matches what Item.handed_over writes, in order, and decision_steps_not_done already matched the code; plain English.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Atlas"
+    },
+    {
+      "id": "ce2a58bed7ca",
+      "text": "A step's CDD tool badge in the band (the coloured 'CE' box beside the step) is small enough to sit on the step's line, and pressing or hovering it shows what it means: the practice, stage, fidelity, action and format",
+      "steps": [
+        {
+          "text": "Find where the step's tool badge is drawn (queue-view.tsx, the tool's practice and colour) and what the engine offers for a tooltip or a hint on press; overlay cdd_claude_mod. Found: StepToolView in step-tool-view.tsx draws the practice as a Box with backgroundColor and paddingX={1} in the step's row; the row's children stretch to the wrapped text's height, so the chip grows into a tall blue box. The engine has no tooltip prop; the band's tips are hover boxes (TipLabelView in icon-button-view.tsx, display none, hover display flex). Decided: the practice drawn as coloured bold text, no box, the badge aligned to the step's first line; a hover tip (TipLabelView) reads the tool in words, which Python's StepTool answers as a new data field `words` (domain-lives-in-python), e.g. 'Clean Engineering \u00b7 specification \u00b7 clean-engineering-model \u00b7 generate \u00b7 markdown'",
+          "state": "done"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown, by hand in .context/story-map-hand-edits.md; the badge fits the step's line, and shows its tool in words. Done: story Read Step's CDD Tool In Words, three scenarios, cc9ae317f",
+          "state": "done"
+        },
+        {
+          "text": "Tests failing first, then code: generate stories-acceptance-tests, then clean-engineering-code, in code. step_tool_spec.py (words) and register.test.tsx (marks held to first line with no box; tip words) failed first for the right reason; then step_tool.py (StepTool.words), types/index.d.ts, step-tool-view.tsx, icon-button-view.tsx (TipLabelView edge). 51261ce78",
+          "state": "done"
+        },
+        {
+          "text": "Plugin test and validate, commit own hunks and push: plugin test 360 pass, validate passed (icon warning only), step_tool_spec 9 pass; 51261ce78 pushed",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] The work is right: StepTool.words is built in Python, the view draws bold coloured text with no box on the step's first line, the tip is right-aligned, words are right for every practice, and a step with no tool draws nothing. The tests prove less than the scenarios say: no test holds the tip to the band's right edge, the no-tool test does not look for the badge or tip, the tip test reads text present before any hover, and the capitals rule is specced only for ddd. Fix cards queued on Gears.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    },
+    {
+      "id": "8e608292b3a0",
+      "text": "The model in tools-model.md gains StepTool.words, the tool in words that the band's tip over a step's badge reads (Gears's ce2a58bed7ca)",
+      "steps": [
+        {
+          "text": "Read the StepTool section of tools/.context/tools-model.md (line 447 on) and the commit 51261ce78 diff: StepTool gains practice_name in its constructor, a words property joining practice name, stage, fidelity, action and format with middle dots, and words in data.",
+          "state": "done"
+        },
+        {
+          "text": "Add the practice_name field, the words member and the constructor's new argument to the StepTool section in the members' form, changing nothing else in the file.",
+          "state": "done"
+        },
+        {
+          "text": "Commit tools/.context/tools-model.md alone with git commit --only, naming card 8e608292b3a0, and push.",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] practice_name and words match step_tool.py and only tools-model.md changed. Problems: line 465 says data carries every field above, but data holds no practice_name; line 463 calls the tip the chat bar's, though it is the queue band's. Fix card queued on Atlas.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Atlas"
+    },
+    {
+      "id": "c8c048d937a3",
+      "text": "A test holds the step tool badge's tip to the badge's right edge (right={0}), so the scenario 'the tip stays on the band' is proven (review of ce2a58bed7ca, register.test.tsx:4406-4417)",
+      "steps": [
+        {
+          "text": "Write the test, see it fail with the tip moved to left, then pass; overlay cdd_claude_mod",
+          "state": "done"
+        },
+        {
+          "text": "Plugin test, commit own hunks and push",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] No problems. Commit 9b065fded adds one test in register.test.tsx that asserts the badge's tip has right 0 and no left; it fails if the tip moves to the left edge or goes missing, checks one outcome in the file's usual form, and changes no production code.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    },
+    {
+      "id": "10f21d829864",
+      "text": "The no-tool test looks for the step-tool badge and its tip, so 'shows no marks and no tip' is checked as it states (review of ce2a58bed7ca, register.test.tsx:4423)",
+      "steps": [
+        {
+          "text": "Extend the test, see it fail against a badge drawn for a step with no tool, then pass",
+          "state": "done"
+        },
+        {
+          "text": "Plugin test, commit own hunks and push",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    },
+    {
+      "id": "0694a5f97dd9",
+      "text": "The tip test proves the pointer reveals the words: hidden before the hover, shown after it (review of ce2a58bed7ca, register.test.tsx:4414)",
+      "steps": [
+        {
+          "text": "Write the hover test in the test kit's way, failing first",
+          "state": "done"
+        },
+        {
+          "text": "Plugin test, commit own hunks and push",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    },
+    {
+      "id": "36358e16814c",
+      "text": "step_tool_spec covers the practice name rule for ux, a one-word name such as stories, and a many-word name with a short word (review of ce2a58bed7ca, step_tool_spec.py:19-27)",
+      "steps": [
+        {
+          "text": "Add the examples to step_tool_spec.py",
+          "state": "done"
+        },
+        {
+          "text": "Run the spec, commit own hunks and push",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    },
+    {
+      "id": "bbbc64329ed3",
+      "text": "StepTool in tools-model.md: data's note lists the fields it carries (no practice_name), and words is read by the queue band's tip, not the chat bar's (review of 8e608292b3a0, lines 463 and 465)",
+      "steps": [
+        {
+          "text": "Fix the words line (tools-model.md line 463): it says the chat bar's tip; step_tool.py says the queue band's tip over the step's marks. Edit the one phrase.",
+          "state": "done"
+        },
+        {
+          "text": "Fix the data line (tools-model.md line 465): data holds action, fidelity, format, stage, practice, colour and words, not practice_name. List those.",
+          "state": "done"
+        },
+        {
+          "text": "Commit tools/.context/tools-model.md alone with git commit --only, message naming card bbbc64329ed3, and push.",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] No problems. Commit 66f95ebc0 changes only two lines of tools-model.md: the data line lists exactly StepTool.data's keys (action, fidelity, format, stage, practice, colour, words, no practice_name), and the words line names the queue band's tip, as the code's docstring does; plain English.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Atlas"
+    },
+    {
+      "id": "9bf1c8620ee0",
+      "text": "The queue sends the chat nothing once no card is left to work: with every open card done or waiting only on the person (a review summary to tick, a decision), it stops handing out, playing and sending notes, so the chat is not filled with take-prompt and robot-stopped messages",
+      "steps": [
+        {
+          "text": "Find every message the band sends the chat on its own and when each fires with nothing left to work; overlay cdd_claude_mod. Found from the lead's transcript: (1) 'Take prompt [b2919188e4b0] now' is sendTasksToSubAgents' lead card (queue.hand_out lead = Bot(lead).next_item, is_waiting). Forge set step 3 [human review] pending (16:44:59), which marked the card [decision required]; the lead's item.edit at 16:51:06 rewrote the text and dropped the mark, so is_waiting turned true though the pointer stood on the unticked [human review] step: is_waiting read the text mark, not the steps (969163bc1 only covered a [review summary] at the pointer). It was re-sent at every turn end since hand_out had no memory that the lead already held its card. The third came after the person's tick moved the pointer to step 4. (2) 'sub-agent has stopped' for bbbc64329ed3 (16:44:44): Atlas called item.done with step 3 unticked; the [review summary] went on as step 4, so the pointer stood on step 3 and is_waiting was true. The two earlier ones (15:28, 15:49) predate 969163bc1's server. (3) Review requests: one per finished card, never repeated; each is work for the lead, left as is. (4) No-answer note: not fired in this period. (5) A person's tick in the band while the chat is idle sent nothing for a lead card or a robot with no sub-agent",
+          "state": "done"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown, by hand in .context/story-map-hand-edits.md; story Agent --> Send Nothing When No Card Is Left To Work, four scenarios (eee37313d)",
+          "state": "done"
+        },
+        {
+          "text": "Tests failing first, then code: generate stories-acceptance-tests, then clean-engineering-code, in code. prompt_queue_spec (6 failed first) and register.test.tsx (3 failed first), then ItemSteps.waits_on_person / awaits_review_tick (replacing is_at_review_summary) drive is_waiting, the mark and run_outcome; hand_out hands the lead its card once (working names lead); band keepLeadsCard and goOnAfterTick; tools-model.md updated (1bdbdc0b1)",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs and plugin test, commit own hunks and push: prompt_queue_spec 321 pass, stop_at_human_step story 6 pass, plugin test 366 pass, validate passed (warnings); 1bdbdc0b1 pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gizmo"
+    },
+    {
+      "id": "905283a4263b",
+      "text": "The person views and edits the robots' instructions from the band at three levels, each an expandable edit box: global (the cdd install, key CDD instructions and gotchas for every robot), project (the repository's .cdd/, repeatable for this project), and session (.sessions/{session-name}/, for this ticket's run); a robot's brief joins all three",
+      "steps": [
+        {
+          "text": "Find where the robot brief is read and handed to robots today and where each level would live; overlay cdd_claude_mod. Found: the hand-out (prompt-queue.ts handOutOf) named ${plugin root}/hooks/queue/robot-brief.md as {robot brief}; nothing in Python read it. Decided: toolset RobotBrief (tools/prompt_queue/robot_brief.py: robot-brief.show_whole, robot-brief.edit, robot-brief.join) with three BriefLevel: global = <stable cdd home>/robot-brief.md (CddHome().lanes_folder, ~/.cdd; an install only replaces runtime-* builds, runtime.json and claude-plugins there, so it survives a reinstall), project = <chat's checkout>/.cdd/robot-brief.md, session = <open session's work folder>/robot-brief.md. join writes the standing rules then global, project, session into chats folder/<chat>/robot-brief.md, robot-cdd-tools.md copied beside it, and the hand-out names that path",
+          "state": "done"
+        },
+        {
+          "text": "Story and scenarios: generate stories-scenarios in markdown, by hand in .context/story-map-hand-edits.md: story Person --> Edit Robot Instructions At Three Levels, six scenarios (e979df5ec)",
+          "state": "done"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown in tools/.context/tools-model.md: RobotBrief, BriefLevel, BriefLevelUnknown, BriefLevelNotKept (469d312d7, e962532ad)",
+          "state": "done"
+        },
+        {
+          "text": "Tests failing first, then code: generate stories-acceptance-tests, then clean-engineering-code, in code. robot_brief_spec.py (22) and 9 register.test.tsx tests failed first for the right reason; then robot_brief.py, brief-client.ts, brief-view.tsx, hooks into queue-view.tsx (QueueView takes the brief), register.tsx, prompt-queue.ts (hand-out joins the brief, a failed join hands nothing out), ROBOT_BRIEF_FILE removed (fc57bf529)",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs and plugin test, commit own hunks and push: robot_brief_spec 22 pass, plugin test 374 pass, plugin validate passed (warnings only); pushed fc57bf529",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    }
+  ]
+}

@@ -1,0 +1,929 @@
+{
+  "chat": "f2739acd-8730-460a-83fe-abc07a4b4e9b",
+  "taken_off": "2026-12-09T16:03:46.891463+00:00",
+  "prompts": [
+    {
+      "id": "e3de4b2f7a97",
+      "text": "Send the robot rulebook once: the standing rules go once per chat start and when queue-instructions.md changes; each message carries only the goals, the robots' queues and a one-line reminder",
+      "steps": [
+        {
+          "text": "[788e8c2fe1e4] Per-robot record of tokens, time, outcome",
+          "state": "in_progress"
+        },
+        {
+          "text": "[3b0477b5c825] Hand off before half full",
+          "state": "pending"
+        },
+        {
+          "text": "[e4d6d77f7965] Lead keeps small cards",
+          "state": "pending"
+        },
+        {
+          "text": "[d4a7347e24d7] Robots keep step text current",
+          "state": "pending"
+        },
+        {
+          "text": "[70998d7cbaab] Restart check skips stopped robots",
+          "state": "pending"
+        },
+        {
+          "text": "Then the rest of the queue in order",
+          "state": "pending"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "1385cea1476f",
+      "text": "Shorter queue.show: a compact answer for checks, open cards one line each and steps only for the card being worked",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); update Show Prompt Queue To Agent",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); the compact answer; the full answer on request",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); Queue.show in tools-model.md",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it); instructions use the compact answer for checks",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "d0815bbb7a21",
+      "text": "One brief file and one report format for every robot: the standing guardrails live in one file the hand-out names by path, and every report gives card id, robot, commits (attached to the card), files, specs run, heavy and e2e still to run, open questions",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the story under Share Queue Among Robots",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); a robot is started from the brief file; a robot reports in the fixed format",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); tools-model.md",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it)",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "788e8c2fe1e4",
+      "text": "A per-robot record of tokens, time and outcome, so the pool's cost and failures can be seen",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the story under the prompt log's epic",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); a robot starts and ends; its record shows tokens, time and outcome",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); tools/prompt_log",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it)",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs, commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "3b0477b5c825",
+      "text": "Hand off before the context window passes half full: the lead finishes the card in hand, writes the session handoff and a new chat picks up the queue; a robot writes a mini handoff of just its card (what is done, found and decided, the step it stands at, its uncommitted files) on the card, ends, and a fresh robot starts from it",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the stories under Share Queue Among Robots: lead hands off at half full; robot hands off its card at half full",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); the lead passes half full mid-card; a robot passes half full mid-step; a fresh robot starts from the mini handoff",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); how a chat and a robot learn how full their context is, and where a robot's mini handoff is kept on its card",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it); queue-instructions.md, the robot brief, and the check that warns at half full",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "is_done": true
+    },
+    {
+      "id": "cf8cb88687a1",
+      "text": "reinstall and check a new chat's start-up tokens log and compare",
+      "steps": [
+        {
+          "text": "Reinstall (python scripts/install.py --ide Claude), by the lead",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Compare a new chat's start-up context with before",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "lead"
+    },
+    {
+      "id": "e4d6d77f7965",
+      "text": "Let the lead keep a small card in sub-agent mode instead of every card needing a robot (decided yes, 2026-12-08)",
+      "steps": [
+        {
+          "text": "[human review] Decide: this changes the rule that every card has a robot before hand-out",
+          "state": "done"
+        },
+        {
+          "text": "Story map and scenarios: generate stories-story-map and stories-scenarios in markdown (validate runs with it)",
+          "state": "done"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); Queue.hand_out",
+          "state": "done"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it)",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Test that the lead working its own small card does not get distracted and lose the card",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "lead"
+    },
+    {
+      "id": "d4a7347e24d7",
+      "text": "Robots keep their step text current with what they found and decided, committing at each finished step, so a robot started after a reload picks up from it",
+      "steps": [
+        {
+          "text": "Story map: story Robot --> Keep Step Text Current under Share Queue Among Robots, written by hand in .context/story-map-hand-edits.md (story map tools hang)",
+          "state": "done"
+        },
+        {
+          "text": "Scenarios: a robot records what it found and decided on its step and commits it; a new robot after a reload starts from that step text (hand edits file)",
+          "state": "done"
+        },
+        {
+          "text": "Model: no class changes; the rule is words in robot-brief.md (Work the card) and queue-instructions.md (Robots gone after a restart), so tools-model.md stays as it is",
+          "state": "done"
+        },
+        {
+          "text": "Tests failing first: prompt_queue_spec.py (the brief) and register.test.tsx (gone-robot message tells the new robot to read its card's steps first); then the brief, queue-instructions.md and its fixture copy",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "70998d7cbaab",
+      "text": "The restart check reports only robots still meant to work: a robot the person stopped is not reported gone after a reload, and its cards keep their robot",
+      "steps": [
+        {
+          "text": "Story map: story Agent --> Keep Stopped Robot Off Restart Report under Share Queue Among Robots, by hand in .context/story-map-hand-edits.md (story map tools hang)",
+          "state": "done"
+        },
+        {
+          "text": "Scenarios: a working robot ended by a reload is reported; a robot the person stopped (its sub-agent's turn aborted, or the lead's TaskStop on it) is not, and keeps its cards; a helper sub-agent whose prompt only mentions a card is no robot",
+          "state": "done"
+        },
+        {
+          "text": "Model: the band keeps stoppedRobots (atom) beside robotAgents; set on a robot sub-agent's aborted turn (turn.complete reason 'aborted') or a TaskStop naming it, cleared when the robot is started or messaged again; restart check and stop check skip it. A spawn is a robot's only when its prompt starts 'Card [id]:' or its description starts with the robot's name",
+          "state": "done"
+        },
+        {
+          "text": "Acceptance tests and code: register.test.tsx tests failing first (7 failed for the right reason), then prompt-queue.ts, register.tsx, types/index.d.ts; commit 0f227f634",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push: plugin test 308 pass, validate passes",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] A helper sub-agent the lead starts, such as the handoff writer, is never taken for a robot: only a sub-agent started for a card's robot is tied to that robot and its cards, so the stop check never reports a helper as a robot whose card is not done (done: CARD_STARTING_PROMPT)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gizmo"
+    },
+    {
+      "id": "ae933c4525da",
+      "text": "The lead examines every plan and puts CDD tooling on each robot's steps: each step names its practice, stage, fidelity, action and format, unless the prompt or plan already names a CDD tool; formats by stage: drawio diagrams for discovery a person will look at, markdown otherwise; markdown for specification; code for implementation; the pattern overlays that fit the system's architecture are loaded",
+      "steps": [
+        {
+          "text": "Story map: story Lead --> Put CDD Tool On Robot Steps under Share Queue Among Robots, by hand in .context/story-map-hand-edits.md (story map tools hang)",
+          "state": "done"
+        },
+        {
+          "text": "Scenarios (hand edits file): a plan with no CDD tool gets one per step; a plan that names one keeps it; discovery for a person is drawio; overlays that fit the architecture go on the card",
+          "state": "done"
+        },
+        {
+          "text": "Model: no Python change; the lead (an agent) chooses from the official list. Decided: the list is a new file robot-cdd-tools.md beside robot-brief.md; the Sub-agent mode note (sent once per chat start) and the brief name it, so prompt-queue.ts needs no new placeholder",
+          "state": "done"
+        },
+        {
+          "text": "Tests failing first (prompt_queue_spec.py: brief and tool list; register.test.tsx: sub-agent note), then queue-instructions.md Sub-agent mode + fixture, robot-brief.md",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push: 3a7d6b60e",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Publish the robots' official CDD tool list, the practice, fidelity and action tools the lead chooses from, in a form the person can read and check: tools/prompt_queue/hooks/queue/robot-cdd-tools.md",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "f42b7fad8eb5",
+      "text": "Robots stop fixing each other's tests: a failing test in another robot's area is reported to the lead, not fixed",
+      "steps": [
+        {
+          "text": "Story map: story Robot --> Report Failing Test In Another Robot's Area under Guide Robots Through Cards, already on .context/story-map.md (left uncommitted, another chat's work there)",
+          "state": "done"
+        },
+        {
+          "text": "Scenarios (by hand in .context/story-map-hand-edits.md, for the story's test file): own area fixes it; another robot's area reports name and output to the lead; the lead passes it to the owner",
+          "state": "done"
+        },
+        {
+          "text": "Model: no Python change; Hand out section of queue-instructions.md gains the rule: the lead sends a reported failing test to the robot owning its area, never has the reporter fix it",
+          "state": "done"
+        },
+        {
+          "text": "Tests failing first: register.test.tsx (hand-out words); then queue-instructions.md Hand out and its fixture copy",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push: fe5ca7f74",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Strong guidance that a robot never touches another robot's code area, since robots share one checkout until worktrees work with the MCP servers",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "7fda765f4fd7",
+      "text": "a editable text box reveals key prompts / rules for\n- CDD critcal things ai gets wrong\n-project /repo specific \n- session eg this run only",
+      "steps": [
+        {
+          "text": "Checked the user's 65 memory files against cdd_guidance/rules and practice markdown; missing rules listed: no && in user commands; shared-checkout git safety; metrics in plain English; slash commands as sent; new chat opens its session; cut-off answers closed; graph identity (links not word matching, story test at story path, formats share identity). Project-specific items skipped.",
+          "state": "done"
+        },
+        {
+          "text": "Wrote them into worktree-ownership.md, writing-guidelines.md, new working-with-the-person.md and graph-identity.md; rules module-context.md updated",
+          "state": "done"
+        },
+        {
+          "text": "Committed 88a385143 and pushed; reinstall left to the lead's final card",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Ledger"
+    },
+    {
+      "id": "fbb900f1cc2d",
+      "text": "Review each card before it is done: when a robot reports, a short-lived reviewer reads only that card's commits, and the person sees its summary at a [human review] step",
+      "steps": [
+        {
+          "text": "Story map: story Agent --> Review Robot Card Before Done under Share Queue Among Robots, by hand in .context/story-map-hand-edits.md",
+          "state": "done"
+        },
+        {
+          "text": "Scenarios: review passes; review finds a problem and a fix card is queued on the same robot; a card is reviewed once",
+          "state": "done"
+        },
+        {
+          "text": "Model: decided: the band asks (finishAgentTurn -> askForReview, reviewAsked atom so once per card); queue-instructions.md gains the 'Review a robot's card' section (appended, fixture copy too); item.add_step already reopens a done card until the person ticks the review step, so no Python change",
+          "state": "done"
+        },
+        {
+          "text": "Acceptance tests and code: register.test.tsx failing first, then prompt-queue.ts, types/index.d.ts, queue-instructions.md and its fixture; commit 49242d4bb",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs and mod tests: plugin test 323 pass, prompt_queue_spec 282 pass, validate passes; pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gizmo"
+    },
+    {
+      "id": "6758af70d351",
+      "text": "One place for waiting decisions: the band lists every [decision required] card and human step with its question",
+      "steps": [
+        {
+          "text": "Story map: story Person --> See Waiting Decisions In One Place under Build Prompt Queue, by hand in .context/story-map-hand-edits.md (story map tools hang)",
+          "state": "done"
+        },
+        {
+          "text": "Scenarios: no decisions waiting; several waiting (a [decision required] card and a human step); one answered",
+          "state": "done"
+        },
+        {
+          "text": "Model: tools-model.md Queue.waiting_decisions (each open card's pending human steps, else the card itself when it asks a decision, with its question)",
+          "state": "done"
+        },
+        {
+          "text": "Tests failing first (prompt_queue_spec.py, register.test.tsx), then Queue.waiting_decisions and the band's DecisionsView in queue-view.tsx (one wiring line in prompt-queue.ts currentQueue)",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    },
+    {
+      "id": "de864049c829",
+      "text": "Impacted heavy and e2e after each robot: the lead runs the heavy and e2e specs of the areas a robot changed as soon as it finishes, and the full run waits for every robot to be done or for the person's request from a band button",
+      "steps": [
+        {
+          "text": "Decided by the person (2026-12-08): after each robot finishes, the lead runs the heavy and e2e specs of only the areas it changed; the full unit, heavy and e2e run is kept for when every robot is done, or when the person asks",
+          "state": "done"
+        },
+        {
+          "text": "Story map and scenarios by hand in .context/story-map-hand-edits.md: Lead --> Run Impacted Heavy And E2e After Each Robot (impacted run after each robot; full run when all are done) and Person --> Ask Lead For Full Run (band button, form of tiers)",
+          "state": "done"
+        },
+        {
+          "text": "Model: Queue.ask_full_run(tiers, note) queues a card on the bot lead naming the tiers asked (tools-model.md); band: full-run button opens a form of tier toggles and Ask (form state in a new full-run.ts atom, one QueueState line)",
+          "state": "done"
+        },
+        {
+          "text": "Tests failing first, then code: prompt_queue_spec.py, register.test.tsx; the lead's rule in queue-instructions.md (Test only what changed) and its fixture copy; cdd_guidance/rules/test-timing.md (the source of .claude/rules/test-timing.md)",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs and mod tests, commit only my hunks and push",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    },
+    {
+      "id": "07f62a08d709",
+      "text": "Each task step in the band shows its CDD tool beside its text, the same marks as the chat bar: its stage as one picture, its practice as one chip, and its action and format pictures",
+      "steps": [
+        {
+          "text": "[handoff] Gears stopped past half its context after finishing 6758af70d351 and de864049c829; this card and 5a575eb58918 not started, nothing uncommitted of Gears's. Found: other robots commit shared files whole with --only, so stage only your own hunks (HEAD + your replacements via git apply --cached), then plain git commit with nothing else staged. The band's QueueState comes from currentQueue in prompt-queue.ts (one wiring line per new field); a new atom must live there and be declared in types/index.d.ts.",
+          "state": "done"
+        },
+        {
+          "text": "Story map and scenarios, by hand in .context/story-map-hand-edits.md (story tools hang): story Person --> See CDD Tool On Each Task under Build Prompt Queue; a step naming a CDD tool shows stage, practice chip, action and format; a step naming none shows text only",
+          "state": "done"
+        },
+        {
+          "text": "Model: clean-engineering-model in markdown, tools/.context/tools-model.md: decided StepTool in new tools/prompt_queue/step_tool.py reads '<action> <practice>-<fidelity> in <format>' from a step's text, resolving the fidelity through PRACTICE_CATALOGUE.create_all() held once per process (0.05 s) for its practice short name, colour and stage; Item.listed_steps adds 'tool' to a step only when it names one, so the saved file and set_steps keep {text, state}. Glyphs are display: the band copies the chat bar's stage, action and format glyph tables (harness/chat-ui/pane/hooks/chat-bar) into step-tool-view.tsx",
+          "state": "done"
+        },
+        {
+          "text": "Tests failing first, then code: prompt_queue_spec.py (StepTool / listed_steps), register.test.tsx (band shows the marks), step_tool.py, prompt_queue.py data field, types/index.d.ts PromptStep.tool, queue-view.tsx StepView",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs and mod tests, commit own hunks and push",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    },
+    {
+      "id": "6247ba0fd0e4",
+      "text": "A lead's task list with no card of its own never overwrites another card's steps: today it is copied over the last card worked, which wiped Gizmo [de864049c829]'s steps",
+      "steps": [
+        {
+          "text": "Story map: story Agent --> Keep Lead Task List Off Robot Cards under Track Working Prompt From Chat, by hand in .context/story-map-hand-edits.md",
+          "state": "done"
+        },
+        {
+          "text": "Scenarios: the lead's own card gets its task list; setting a robot's card's steps does not make it the lead's; a card given to a robot after the lead worked it is no longer the lead's",
+          "state": "done"
+        },
+        {
+          "text": "Model: found: followTakenPrompt made any card given in-progress steps the worked card (askedAbout), a robot's card too, and copyPlanOntoWorkingPrompt wrote the lead's update_plan over it. Decided: isRobotsCard (robot not lead, not none) in followTakenPrompt and workedCard",
+          "state": "done"
+        },
+        {
+          "text": "Acceptance tests and code: register.test.tsx 2 failed for the right reason, then prompt-queue.ts; commit 6e5c539db",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push: plugin test 312 pass, 1 fail outside Gizmo's area (the lead-runs-every-tier note wording, queue-instructions.md)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gizmo"
+    },
+    {
+      "id": "5a575eb58918",
+      "text": "Robot names are editable in the band like topics: a press on a robot's name opens its edit box, and the new name follows onto its cards and theme",
+      "steps": [
+        {
+          "text": "Story and scenarios, by hand in .context/story-map-hand-edits.md (story tools hang): update Person --> Rename Robot under Share Queue Among Robots; rename a robot; a name another robot has (or lead) is refused and the name stays; an empty name changes nothing",
+          "state": "done"
+        },
+        {
+          "text": "Model: clean-engineering-model in markdown, tools/.context/tools-model.md: Bot.rename(name) -> Queue.rename_bot moves the robot's cards and theme to the new name in one change of the file; RobotNameTaken(ValueError) for a name another robot (or lead) has; band: the robot's name is its own Button (robot-name-N) opening an InPlaceEdit target 'robot', saveEditOf calls botRename and moves robotAgents' entry to the new name",
+          "state": "done"
+        },
+        {
+          "text": "Tests failing first, then code: bot_rename_spec.py, register.test.tsx; prompt_queue.py, bot-client.ts, prompt-queue.ts (small wiring), types/index.d.ts, queue-view.tsx",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs and mod tests, commit own hunks and push",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Review: the domain side is sound (Bot.rename is one @mcp operation, Queue.rename_bot does the work, the band only calls bot.rename). Problems: f001a9fc9 committed prompt-queue.ts and register.test.tsx with misplaced hunks that do not parse (the fix sits uncommitted in the working tree); the rename writes the queue file three times, not once; a robot with a running sub-agent is not told of its new name; bot_rename_spec.py lacks a robot with a theme and no cards, a name only another theme holds, and one write; nothing checks a press on the robot or count still opens its queue. Fix cards queued on Gears.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    },
+    {
+      "id": "e87f2a8c1059",
+      "text": "The hand-out fits each robot to its card: robot and researcher agent definitions, each with its model, effort, tool list and the official CDD tool list it may use; the lead examines every plan and starts research, review and mechanical cards on the cheaper one; each step names its practice, stage, fidelity, action and format, unless the prompt or plan already names a CDD tool (drawio diagrams for discovery a person will look at, markdown otherwise; markdown for specification; code for implementation), with the pattern overlays that fit the system's architecture loaded",
+      "steps": [
+        {
+          "text": "Read the agent definitions and hand-out (read: the lead starts robots with Agent calls from queue-instructions.md's Hand out; Queue.hand_out picks the cards; the installer copies cdd_guidance/agents front matter as it is and flattens subfolders, so model, effort and tools pass through)",
+          "state": "done"
+        },
+        {
+          "text": "Story map and scenarios: Choose Agent For Robot Card under Share Queue Among Robots, by hand in .context/story-map-hand-edits.md; reuses card ae933c4525da's robot-cdd-tools.md for the step tools",
+          "state": "done"
+        },
+        {
+          "text": "Wrote cdd_guidance/agents/robots/robot.md (opus, high, every tool) and researcher.md (sonnet, medium, read, search, edit, shell, web and the queue tools; hands practice steps back to the lead); spec cdd_guidance/agents/robot_agents_spec.py",
+          "state": "done"
+        },
+        {
+          "text": "Hand-out names the agent type: 'Start a robot on its card' gives subagent_type robot, or researcher for research, review or mechanical cards; Hand out bullet says the lead reads each plan to choose; register.test.tsx; queue-instructions.md and fixture",
+          "state": "done"
+        },
+        {
+          "text": "Run touched specs, commit and push: 909dac076 (only my hunks staged; Gizmo's review section and tests left uncommitted)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    },
+    {
+      "id": "618d765ce8a1",
+      "text": "The no-answer-to-a-decision message names the card the question was about and stops once the queue is off: today it named [e3de4b2f7a97], already done, three times in a row, and kept coming after queue.switch_off",
+      "steps": [
+        {
+          "text": "Find where the mod keeps the card asked about and when its one-minute timer fires: found decisionTimedOut named askedAbout, the card play last asked for, even once done, and checked only isPlaying, never the queue being on",
+          "state": "pending"
+        },
+        {
+          "text": "Story map and scenarios: Put Unanswered Decision Back On Its Card (question on another card; a done card; the queue switched off), by hand in .context/story-map-hand-edits.md",
+          "state": "pending"
+        },
+        {
+          "text": "Tests failing first (done card and queue off failed; the other card already passed), then the fix in prompt-queue.ts: at the minute, refresh the queue, name workedCard, send nothing with the queue off or the card done or gone",
+          "state": "pending"
+        },
+        {
+          "text": "Mod tests 326 pass, validate passes; commit a063a5d34 with only Gizmo's hunks (git apply --cached), pushed",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gizmo"
+    },
+    {
+      "id": "74d64f49ecf1",
+      "text": "A chat that hands its queue off stops it: once session.write_handoff saves the chat's queue beside the handoff, the old chat's queue is archived, emptied and switched off, so its band and message notes go quiet and only the chat that loads the handoff works the cards",
+      "steps": [
+        {
+          "text": "Story map and scenarios: generate stories-story-map and stories-scenarios in markdown, written by hand into .context/story-map-hand-edits.md (story tools hang); overlay cdd_claude_mod; story Cdd Server --> Stop Queue Handed Off and Agent --> Send No Note From Stopped Queue",
+          "state": "done"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown; found: session imports no tool, so the save beside the handoff is tools/prompt_queue's listener _keep_queue_with_handoff -> Queue.keep_with_handoff (prompt_queue.py), registered with Handoffs.on_written; the stop goes there (archive whole file, take every card off, switch off), test in space/session/session_spec.py 'that a chat writes a handoff while its prompt queue holds cards'. Band: queueSentPrompt in prompt-queue.ts builds the note after refreshQueue, which swallows a failed queue.show_whole and leaves the stale held queue",
+          "state": "done"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first; Queue.keep_with_handoff archives, empties and switches off the chat's queue once saved",
+          "state": "done"
+        },
+        {
+          "text": "Acceptance tests and code: generate clean-engineering-code in code, tests failing first; queueSentPrompt sends no note when the queue is off, holds no card, or could not be read again (refreshQueue answers whether it read the server)",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs and mod tests, commit only own hunks and push",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Review: the Python change does what the card says: the full queue is saved beside the handoff before the stop empties it, a handoff with no card stops nothing, attached files stay, and a failed refresh sends no note. Problems: robots working the emptied cards are not told and their next step or record_run call raises PromptNotQueued; no spec proves attached files survive to take_up_handoff, nor that a second keep_with_handoff on the emptied queue changes nothing; the band decides when no note is due, a domain rule that belongs in Python; each handoff writes two archive copies. Fix cards queued on Gizmo.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gizmo"
+    },
+    {
+      "id": "c7608dd590f6",
+      "text": "Make the band parse at HEAD again: commit f001a9fc9 put editRobotName, the 'robot' edit branch and renameRobot inside the wrong blocks of prompt-queue.ts and an assertion inside robotStopped in register.test.tsx; commit the working tree's fix and check a press on the robot or count still opens its queue",
+      "steps": [
+        {
+          "text": "Check the uncommitted prompt-queue.ts and register.test.tsx diffs are exactly the fix of f001a9fc9's misplaced hunks; overlay cdd_claude_mod. Found: they are, and nothing else: editRobotName moved above openEdit, the 'robot' branch moved before the card branch of saveEditOf, editCard moved after renameRobot; the expect of presses moved from robotStopped back into its test",
+          "state": "done"
+        },
+        {
+          "text": "Tests failing first: generate stories-acceptance-tests in code; a test that a press on the robot picture or count toggles its queue. Found: the count was plain text, never a press; test failed (no Button agent-progress-1), so the count became a Button toggling the queue in queue-view.tsx",
+          "state": "done"
+        },
+        {
+          "text": "Plugin test (339 pass) and validate (passed) tools/prompt_queue, committed 9b59678fd and pushed",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Review: every misplaced block of f001a9fc9 is back in place and nothing else moved; prompt-queue.ts parses as committed; the robotStopped helper holds no stray assertion; the new test proves the picture opens the robot's queue and the count closes it; the count is now a keyed Button calling the same toggle, within the cdd-claude-mod rules. One problem: the comment above the test \"a robot's press covers the robot, its name a press of its own\" (register.test.tsx ~3380) still says a press on the name or count opens the queue. Fix card queued on Gears.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    },
+    {
+      "id": "c32f8e6aaa96",
+      "text": "Renaming a robot writes the queue file once, so a failure cannot leave its cards renamed and its theme under the old name; specs for a robot with a theme and no cards, and a name only another robot's theme holds",
+      "steps": [
+        {
+          "text": "Tests failing first: generate stories-acceptance-tests in code; bot_rename_spec.py: one write (counted on JsonFile.write, failed with 3), theme with no cards, name held only by another theme (both already right, now checked); overlay cdd_claude_mod",
+          "state": "done"
+        },
+        {
+          "text": "Code: generate clean-engineering-code in code; Queue.rename_bot moves cards and theme in one write under held(): _keep(prompts, beside) and _themes_with, used by _keep_theme too",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs (bot_rename_spec 13, prompt_queue_spec 288 pass), committed ff72b59fb and pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    },
+    {
+      "id": "aa3e6c4e03fd",
+      "text": "A handoff keeps one archive copy of the queue, and specs prove attached files survive to take_up_handoff and that a second keep_with_handoff on the emptied queue changes nothing",
+      "steps": [
+        {
+          "text": "Tests failing first: prompt_queue_spec.py (one archive copy; attached file stays and reaches the next chat through take_up_handoff; second keep_with_handoff saves nothing, keeps the first file, leaves the queue off, adds no copy) and session_spec.py (one copy; attached file reaches the chat switching to the session); the two one-copy specs failed with two copies",
+          "state": "pending"
+        },
+        {
+          "text": "Code: _stop_handed_off keeps only _copy_whole_file, no _archive of the cards; docstring and tools-model.md say one copy",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs (prompt_queue_spec, session_spec pass), committed 56c792a7b and pushed",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gizmo"
+    },
+    {
+      "id": "1245073826ec",
+      "text": "A robot with a running sub-agent is told its new name when it is renamed, so its brief does not carry the old one",
+      "steps": [
+        {
+          "text": "Tests failing first: generate stories-acceptance-tests in code; register.test.tsx: renaming a robot whose sub-agent runs sends it its new name (failed: nothing asked); a robot with no sub-agent is told nothing; overlay cdd_claude_mod",
+          "state": "pending"
+        },
+        {
+          "text": "Code: generate clean-engineering-code in code; renameRobot tells the running robot through tellRobotOfChange on robotCardInHand (handed card, else first card not done)",
+          "state": "pending"
+        },
+        {
+          "text": "Plugin test (342 pass) and validate (passed), committed dc1ae8e25 and pushed",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    },
+    {
+      "id": "2ad151d9599f",
+      "text": "The queue's Python answer says whether a message note is due, so the band no longer decides that a queue switched off or holding no card sends no note",
+      "steps": [
+        {
+          "text": "Model: generate clean-engineering-model in markdown; decided: Queue.is_message_note_due (data field of show_whole): the queue is on and holds a card; written into tools/.context/tools-model.md (89025fb60); overlay cdd_claude_mod",
+          "state": "pending"
+        },
+        {
+          "text": "Tests failing first, then code: prompt_queue_spec.py (off, on with cards, on and cleared, handed off) and register.test.tsx (server answers no note due though on with cards: no note); queueSentPrompt reads is_message_note_due; QueueJson gains it (9e4aec18e)",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs (prompt_queue_spec 292 pass) and plugin test (341 pass) and validate, committed own hunks and pushed (9e4aec18e)",
+          "state": "pending"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gizmo"
+    },
+    {
+      "id": "71bc8d721f7a",
+      "text": "Robots working cards a handoff emptied are told to stop, instead of their next step or record_run call failing with PromptNotQueued",
+      "steps": [
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown, by hand in .context/story-map-hand-edits.md: story Agent --> Stop Robot On Handed Off Card (told as the handoff's turn ends, call refused saying so, run kept as handed off) (f4cdf3f9a, c1367cf1f); overlay cdd_claude_mod",
+          "state": "done"
+        },
+        {
+          "text": "Python, tests first: queue file keeps handed_off {handoff, cards}; Queue.handed_off_cards data field; PromptHandedOff(PromptNotQueued) tells the robot the card went with the handoff and to stop; keep_robot_run takes the card id, outcome 'handed off'; tools-model.md (a8be94a11)",
+          "state": "done"
+        },
+        {
+          "text": "Band, tests first: finishTurn reads the queue and stopHandedOffRobots tells each robot whose sent card is handed off (via tellRobotOfCard) and forgets it; found: prompt.submit is refused from a tool.call hook, and reading sentCards inside refreshQueue breaks the timer checks' scan, so it runs at main-chat turn end (ba265fd4c; tests first went in with Gears's 44422c177)",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs (prompt_queue_spec 298, bot_rename_spec 13) and plugin test (344 pass) and validate, committed own hunks and pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gizmo"
+    },
+    {
+      "id": "416cef766fe5",
+      "text": "Correct the stale comment in register.test.tsx above the test 'a robot's press covers the robot, its name a press of its own': the robot's name now opens its edit box and the count is a press of its own",
+      "steps": [
+        {
+          "text": "Rewrite the comment to say the picture and the count open the robot's queue and the name opens its edit box; overlay cdd_claude_mod",
+          "state": "pending"
+        },
+        {
+          "text": "Plugin test tools/prompt_queue, commit own hunk and push",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] Review: the commit changes only the comment, in plain English with no banned words, and it is true of the band. One problem: the comment (register.test.tsx 3395-3396) describes the count and the edit box, but the test beneath checks only the two press labels; the count is proven by the next test. Narrow the comment to what its test asserts. Fix card queued on Gears.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    },
+    {
+      "id": "630067634830",
+      "text": "Narrow the comment above 'a robot's press covers the robot, its name a press of its own' in register.test.tsx to what that test asserts: the picture's blank press label and the name's own press",
+      "steps": [
+        {
+          "text": "Rewrite the comment at register.test.tsx ~3395 to name only the two press labels the test checks; overlay cdd_claude_mod",
+          "state": "pending"
+        },
+        {
+          "text": "Plugin test tools/prompt_queue, commit own hunk and push",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] Review: the name-press claim is accurate. Problems: the comment (register.test.tsx 3406-3407) still claims two things the test does not check, that the see-through press lies over the picture alone and that its blanks are as wide as the picture (the test checks only the label '   '); and commit 44422c177 is not comment-only: it also carried Gizmo's uncommitted test hunks for card 71bc8d721f7a (handOff, handedOff, handed_off_cards, handedOffWhileRobotsWork), unmentioned in its message. Fix card queued on Gears for the comment; Gizmo told its tests are already committed.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    },
+    {
+      "id": "17f6c582692c",
+      "text": "Cut the two unchecked claims from the comment above 'a robot's press covers the robot, its name a press of its own' (register.test.tsx ~3406): the press lying over the picture alone, and blanks as wide as the picture; say only that its label is blanks and the name is a press of its own labelled with the name",
+      "steps": [
+        {
+          "text": "Rewrite the comment to state only what the test asserts; overlay cdd_claude_mod",
+          "state": "pending"
+        },
+        {
+          "text": "Plugin test, commit only this hunk (check git diff --cached holds nothing of Gizmo's), push",
+          "state": "pending"
+        },
+        {
+          "text": "[human review] Review: no problems. Commit 4fb0e2b4b changes only the comment above \"a robot's press covers the robot, its name a press of its own\"; it now says the robot's press is labelled only with blanks and the name is a press of its own labelled with the name, exactly what the test beneath asserts, in plain English.",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    },
+    {
+      "id": "e3240a6417a5",
+      "text": "Robot themes in the band wrap onto as many lines as they need instead of being cut off",
+      "steps": [
+        {
+          "text": "Tests failing first: generate stories-acceptance-tests in code; register.test.tsx 'a robot's long topic wraps onto more lines rather than being cut off' (failed: the theme was a Button label, no wrapping Text); overlay cdd_claude_mod",
+          "state": "done"
+        },
+        {
+          "text": "Code: generate clean-engineering-code in code; queue-view.tsx AgentRobotView: theme is Text wrap='wrap' in a shrinking Box with a see-through press (agent-theme-N) over it opening its edit box; robot line width 100%",
+          "state": "done"
+        },
+        {
+          "text": "Plugin test (345 pass) and validate (passed), committed 5dae2aac0 and pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    },
+    {
+      "id": "837b2f905d8b",
+      "text": "Card steps show in the band again: the person reports the steps seem gone; find why and fix it",
+      "steps": [
+        {
+          "text": "Find why the band shows no steps; overlay cdd_claude_mod. Found: not d49486506. A done card comes in queue.show_whole as DonePromptBrief (01a006e96): id, text, is_done, robot, no steps. The person's tick of a card's last [human review] step marks it done (Item._review_step), so its steps vanish from the band at that press (task button falls back to +, robot told 'its steps are now: none'), and every done card shows none",
+          "state": "done"
+        },
+        {
+          "text": "Tests failing first, then code: prompt_queue_spec.py (latest done prompts come with their steps; failed with no steps key), register.test.tsx (a card finished by the last review tick still shows its steps; failed); DonePromptBrief.steps (ItemSteps.shown); the stub answers done cards with steps and finishes a card at its last review tick as Item._review_step; 'a new task on a done card' test now opens the steps and presses + under them",
+          "state": "done"
+        },
+        {
+          "text": "prompt_queue_spec.py (my examples pass; 3 failing are Gizmo's reviewer-summary work in progress), plugin test 345 pass (1 failing is Gizmo's review summary test), validate passed; committed b2f6da6e4 with only my hunks, pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    },
+    {
+      "id": "893fa3f50080",
+      "text": "The person can select and copy a waiting decision's question in the band",
+      "steps": [
+        {
+          "text": "Find how the band's text can be selected and copied; overlay cdd_claude_mod. Found: the engine's elements offer no selectable text in the band; $.ui.copy({ text, surface }) from a press puts text on that surface's clipboard",
+          "state": "done"
+        },
+        {
+          "text": "Tests failing first, then code: register.test.tsx 'the copy button beside a waiting decision copies its question' (for a card decision and a human step; failed: no Button decision-copy-*); WaitingDecisionsView draws a copy button (\u29c9) per decision calling copyQuestion in prompt-queue.ts, which shows a refused copy as the queue's failure",
+          "state": "done"
+        },
+        {
+          "text": "Plugin test (348 pass) and validate (passed, no new warnings), committed 83db45823 and pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    },
+    {
+      "id": "a7376c8bc7d8",
+      "text": "Setting the previous card as current behaves predictably: the person finds it random; find what the press does, make it set the card shown before the current one as current, and put the queue's current card back where it should be",
+      "steps": [
+        {
+          "text": "Find what the set-previous-as-current press does; overlay cdd_claude_mod. Found: \u25b2 (movePointerUp) called item.reopen on the nearest done card anywhere above the pointer (first waiting card among those shown), reaching past [decision required] cards; reopen sets every step back to not started; so each press reopened another finished card. Live: 618d765ce8a1, aa3e6c4e03fd, 1245073826ec, 2ad151d9599f are open with all steps pending though their work is committed",
+          "state": "done"
+        },
+        {
+          "text": "Tests failing first, then code: register.test.tsx 'the pointer shows no \u25b2 when the card just before it is not done' (failed) and '\u25b2 opens only the card just before it'; cardBeforePointer in prompt-queue.ts, the view draws \u25b2 only when it names a card; the sub-agent pointer test now checks \u25bc",
+          "state": "done"
+        },
+        {
+          "text": "Plugin test (354 pass) and validate (passed, no new warnings), committed e320efecb and pushed",
+          "state": "done"
+        },
+        {
+          "text": "Tell the lead: mark 618d765ce8a1, aa3e6c4e03fd, 1245073826ec and 2ad151d9599f done again with their steps done (commits a063a5d34, 56c792a7b, dc1ae8e25, 9e4aec18e); the current card is then d11f70653e9e, the lead's final card, as queue.show_whole's next already says",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    },
+    {
+      "id": "97ac989d3395",
+      "text": "The two prompt queue story tests pass again: answer_queue_change_with_success_only reads queue.show as the whole queue (it is brief since 1385cea1476f), and keep_queue_across_handoff still expects the handing chat to keep its cards, which 74d64f49ecf1 changed on purpose",
+      "steps": [
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (by hand, story tools hang); answer_queue_change_with_success_only: scenario 2 becomes 'Showing the whole queue answers every item' (When the agent shows the whole queue); Keep Queue Across Handoff scenario 1: the saved file holds Run the heavy tier, and the chat's own queue holds no card and is switched off; overlay cdd_claude_mod. Found: both tests failed as the lead said; also scenario 2 of keep_queue compared with self.left.prompts read after the handoff emptied it. Committed c79257655",
+          "state": "done"
+        },
+        {
+          "text": "Acceptance tests: generate stories-acceptance-tests in code; answer_queue_change_with_success_only reads queue.show_whole for the whole queue; keep_queue_across_handoff checks the saved file's cards and the chat's own queue empty and off, and scenario 2 keeps the handing queue's records before the handoff. Committed a7f63e228",
+          "state": "done"
+        },
+        {
+          "text": "Run both with story_test (3 and 5 examples pass), committed own files only, pushed a7f63e228",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gizmo"
+    },
+    {
+      "id": "5d3b1742f9a3",
+      "text": "Only real decisions go in the band's waiting decisions list: a question the person must answer is listed; a card review's summary is shown on its card for the person to read and tick, never listed as a decision",
+      "steps": [
+        {
+          "text": "Story and scenarios: generate stories-scenarios in markdown, by hand in .context/story-map-hand-edits.md; overlay cdd_claude_mod. Decided: a reviewer's summary gets its own mark [review summary]: still a human step (the person ticks it, the agent is refused, the card waits on the person), never a waiting decision; story Person --> See Only Real Decisions Waiting (3 scenarios), and Review Robot Card Before Done says [review summary]. Committed 852329764",
+          "state": "done"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown; REVIEW_SUMMARY_MARK beside HUMAN_STEP_MARK; ItemSteps.human_steps counts both marks; ItemSteps.decision_steps_not_done (was human_steps_not_done) only [human review]; Item.waiting_decisions lists those, and its card text only when it is not waiting at a human step. Committed eb6f20110, 832131228",
+          "state": "done"
+        },
+        {
+          "text": "Tests failing first, then code: prompt_queue_spec.py 'that a reviewer's summary is on a card' (3 of 5 failed first), register.test.tsx review test asks for [review summary] (failed first); prompt_queue.py, queue-instructions.md and its test fixture, prompt-queue.ts and types/index.d.ts comments",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs (prompt_queue_spec 304 pass), plugin test (346 pass) and validate (passed); committed 07fe7bab5 and pushed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gizmo"
+    },
+    {
+      "id": "a5f8677c00b8",
+      "text": "Pressing a robot's name in the band opens its edit box: the person pressed a name and nothing opened, though 5a575eb58918's tests pass",
+      "steps": [
+        {
+          "text": "[handoff] Gears stopped before starting this card (context past half). Nothing changed for it, no uncommitted files. Leads: the see-through press collapse-agent-N lies over the left of the robot's line, drawn after the name; validate says Button takes no bold or color props",
+          "state": "done"
+        },
+        {
+          "text": "Find why the press on agent-name-N opens no edit box in the live band; overlay cdd_claude_mod. Found: the installed plugin (~/.cdd/claude-plugins/prompt-queue) matches the source, so the live band runs the name press. Cause: collapse-agent-N is a Box position=absolute top=0 left=0 on the whole robot line, drawn after the name, holding a native button (the desktop draws one even when plain) whose padding reaches past the 28px picture over the start of the name and takes its press; nothing clips it to the picture. The name Button also carries bold and color, props a Button does not take (validate TS2322)",
+          "state": "done"
+        },
+        {
+          "text": "Tests failing first, then code: register.test.tsx 'a robot's press lies inside its picture's box, which cuts it off there' and 'a robot's name is bold text with a see-through press of its own' (both failed first), replacing the old labels test; queue-view.tsx ClippedPressView: each see-through press in the box of what it covers, overflow hidden (picture, name; topic box too); name is bold coloured Text; count a plain dimColor Button",
+          "state": "done"
+        },
+        {
+          "text": "Plugin test 355 pass, validate passed with no queue-view.tsx warnings left (bold/color TS2322 gone); committed f8c8f7145 and pushed. Live check after the lead's plugin reload: press a robot's name on the desktop",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    }
+  ]
+}

@@ -38284,3 +38284,47 @@
 2026-12-09T04:10:55Z MERGED {"permission": "allow"}
 2026-12-09T04:10:55Z EVENT '' tool='' path='' conversation_id='' payload_keys=[]
 2026-12-09T04:10:55Z NO_EVENT merged={}
+2026-12-09T08:03:21Z EVENT 'stop' tool='' path='' conversation_id='' payload_keys=['hook_event_name']
+2026-12-09T08:03:21Z ENABLED ['_RaisingFixture.on_stop']
+2026-12-09T08:03:21Z MERGED {"permission": "allow"}
+2026-12-09T08:03:21Z EVENT 'stop' tool='' path='' conversation_id='' payload_keys=['hook_event_name']
+2026-12-09T08:03:21Z ENABLED ['_RaisingFixture.on_stop']
+2026-12-09T08:03:21Z MERGED {"permission": "allow"}
+2026-12-09T08:03:21Z EVENT 'stop' tool='' path='' conversation_id='' payload_keys=['hook_event_name']
+2026-12-09T08:03:21Z ENABLED ['_RaisingFixture.on_stop']
+2026-12-09T08:03:21Z MERGED {"permission": "allow"}
+2026-12-09T08:03:21Z EVENT '' tool='' path='' conversation_id='' payload_keys=[]
+2026-12-09T08:03:21Z NO_EVENT merged={}
+2026-12-09T08:05:41Z EVENT 'stop' tool='' path='' conversation_id='' payload_keys=['hook_event_name']
+2026-12-09T08:05:41Z ENABLED ['_RaisingFixture.on_stop']
+2026-12-09T08:05:41Z MERGED {"permission": "allow"}
+2026-12-09T08:05:41Z EVENT 'stop' tool='' path='' conversation_id='' payload_keys=['hook_event_name']
+2026-12-09T08:05:41Z ENABLED ['_RaisingFixture.on_stop']
+2026-12-09T08:05:41Z MERGED {"permission": "allow"}
+2026-12-09T08:05:41Z EVENT 'stop' tool='' path='' conversation_id='' payload_keys=['hook_event_name']
+2026-12-09T08:05:41Z ENABLED ['_RaisingFixture.on_stop']
+2026-12-09T08:05:41Z MERGED {"permission": "allow"}
+2026-12-09T08:05:41Z EVENT '' tool='' path='' conversation_id='' payload_keys=[]
+2026-12-09T08:05:41Z NO_EVENT merged={}
+2026-12-09T15:35:23Z EVENT 'stop' tool='' path='' conversation_id='' payload_keys=['hook_event_name']
+2026-12-09T15:35:23Z ENABLED ['_RaisingFixture.on_stop']
+2026-12-09T15:35:23Z MERGED {"permission": "allow"}
+2026-12-09T15:35:23Z EVENT 'stop' tool='' path='' conversation_id='' payload_keys=['hook_event_name']
+2026-12-09T15:35:23Z ENABLED ['_RaisingFixture.on_stop']
+2026-12-09T15:35:23Z MERGED {"permission": "allow"}
+2026-12-09T15:35:23Z EVENT 'stop' tool='' path='' conversation_id='' payload_keys=['hook_event_name']
+2026-12-09T15:35:23Z ENABLED ['_RaisingFixture.on_stop']
+2026-12-09T15:35:23Z MERGED {"permission": "allow"}
+2026-12-09T15:35:23Z EVENT '' tool='' path='' conversation_id='' payload_keys=[]
+2026-12-09T15:35:23Z NO_EVENT merged={}
+2026-12-09T15:36:35Z EVENT 'stop' tool='' path='' conversation_id='' payload_keys=['hook_event_name']
+2026-12-09T15:36:35Z ENABLED ['_RaisingFixture.on_stop']
+2026-12-09T15:36:35Z MERGED {"permission": "allow"}
+2026-12-09T15:36:35Z EVENT 'stop' tool='' path='' conversation_id='' payload_keys=['hook_event_name']
+2026-12-09T15:36:35Z ENABLED ['_RaisingFixture.on_stop']
+2026-12-09T15:36:35Z MERGED {"permission": "allow"}
+2026-12-09T15:36:35Z EVENT 'stop' tool='' path='' conversation_id='' payload_keys=['hook_event_name']
+2026-12-09T15:36:35Z ENABLED ['_RaisingFixture.on_stop']
+2026-12-09T15:36:35Z MERGED {"permission": "allow"}
+2026-12-09T15:36:35Z EVENT '' tool='' path='' conversation_id='' payload_keys=[]
+2026-12-09T15:36:35Z NO_EVENT merged={}

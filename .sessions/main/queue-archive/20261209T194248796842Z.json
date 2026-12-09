@@ -1,0 +1,26 @@
+{
+  "chat": "e0e3aa50-5972-4cdb-9d00-9426acc44a9c",
+  "taken_off": "2026-12-09T19:42:48.796842+00:00",
+  "prompts": [
+    {
+      "id": "b1a7136c4024",
+      "text": "Stop the node-edit agent and hand its work to robots",
+      "steps": [
+        {
+          "text": "Stop the background agent rendering node edits through format adapters, and read its uncommitted changes against its last report",
+          "state": "done"
+        },
+        {
+          "text": "Commit with --only what passes its touched specs, or note the step each unfinished piece stands at",
+          "state": "done"
+        },
+        {
+          "text": "Put each remaining part below on a robot through the prompt queue, from the step it stands at, saying what is already changed",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Sparky"
+    }
+  ]
+}
