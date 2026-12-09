@@ -591,3 +591,49 @@ Card 9bf1c8620ee0. Once every open card is done or waits on the person, the queu
 *And* the queue plays in sub-agent mode and the chat is in no turn
 *When* the person ticks step 3 of card [a]
 *Then* the chat is sent Take prompt [a] on the queue now
+
+## Under (E) Guide Robots Through Cards (Sparky)
+
+### (S) Person --> Edit Robot Instructions At Three Levels
+
+Card 905283a4263b. The person reads and changes what every robot is told from the queue band, without opening files. Under the band's robots, Robot instructions opens three edit boxes, each folded until the person opens it: Global, the CDD instructions and gotchas every robot of every project needs, kept in the cdd home (`~/.cdd/robot-brief.md`) so a reinstall keeps them; Project, what every robot of this repository needs, kept in the repository's `.cdd/robot-brief.md` so it is committed and shared; Session, what the robots of this ticket's run need, kept in the open session's folder (`.sessions/{session}/robot-brief.md`). Each box shows where its text is kept. A robot's brief is the standing rules the queue ships, then the global, the project and the session instructions, in that order, each under its own heading, and a level with no text adds nothing. The hand-out writes the joined brief anew for each hand-out, so a robot started after an edit reads it.
+
+#### Scenario: Open a level to read it
+
+*Given* the global instructions say Run specs with PYTHONUTF8=1
+*When* the person opens Robot instructions, then Global
+*Then* the Global box shows Run specs with PYTHONUTF8=1
+*And* it names the file it is kept in, the cdd home's robot-brief.md
+
+#### Scenario: Save an edit to a level
+
+*Given* the person has the Project box open, empty
+*When* the person types Never edit .context/story-map.md by hand and saves
+*Then* the repository's .cdd/robot-brief.md holds Never edit .context/story-map.md by hand
+*And* the Project box shows it
+
+#### Scenario: The session level follows the chat's open session
+
+*Given* the chat has session fix-board open
+*When* the person opens Robot instructions, then Session
+*Then* the Session box edits .sessions/fix-board/robot-brief.md
+
+#### Scenario: A new robot's brief holds every level in order
+
+*Given* the global instructions say Run specs with PYTHONUTF8=1
+*And* the project instructions say Never edit the story map by hand
+*And* the session instructions say Work only on the board
+*When* the queue hands out Bolt's card [a]
+*Then* Bolt is told to read a brief that holds the standing rules, then Run specs with PYTHONUTF8=1, then Never edit the story map by hand, then Work only on the board
+
+#### Scenario: A level with no text adds nothing to the brief
+
+*Given* the project and session instructions are empty
+*When* the queue hands out Bolt's card [a]
+*Then* Bolt's brief holds the standing rules and the global instructions, with no Project or Session heading
+
+#### Scenario: The global instructions survive a reinstall
+
+*Given* the global instructions say Run specs with PYTHONUTF8=1
+*When* CDD is installed again
+*Then* the Global box still shows Run specs with PYTHONUTF8=1
