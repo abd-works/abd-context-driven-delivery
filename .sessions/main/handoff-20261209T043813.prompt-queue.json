@@ -115,6 +115,52 @@
       "robot": "Sparky"
     },
     {
+      "id": "70998d7cbaab",
+      "text": "The restart check reports only robots still meant to work: a robot the person stopped is not reported gone after a reload, and its cards keep their robot",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the story under Share Queue Among Robots",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); a working robot ended by a reload is reported; a robot the person stopped is not, and keeps its cards",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); how the queue records a robot started and stopped",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it)",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Sparky"
+    },
+    {
+      "id": "7fda765f4fd7",
+      "text": "Keep the person's standing rules where every chat and robot reads them: no pml-web, no release without a yes, cdd.restart never repin, commit --only, no shims, story map by hand until its tools work, MCP fails loud, the banned words",
+      "steps": [
+        {
+          "text": "Check each rule against the rules, memory and guidance every chat already reads, and list the ones missing",
+          "state": "pending"
+        },
+        {
+          "text": "Write each missing rule into the guidance or rule source it belongs to, never an AGENTS.md note",
+          "state": "pending"
+        },
+        {
+          "text": "Reinstall is left to the final card; commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Sparky"
+    },
+    {
       "id": "1385cea1476f",
       "text": "Shorter queue.show: a compact answer for checks, open cards one line each and steps only for the card being worked",
       "steps": [
@@ -358,6 +404,60 @@
       "robot": "Gizmo"
     },
     {
+      "id": "6247ba0fd0e4",
+      "text": "A lead's task list with no card of its own never overwrites another card's steps: today it is copied over the last card worked, which wiped Gizmo [de864049c829]'s steps",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the story under Track Working Prompt From Chat",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); a task list while a card is worked is that card's steps; a task list with no card worked leaves every card as it is",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); where the task list is copied onto a card and how it knows the card being worked",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it)",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Gizmo"
+    },
+    {
+      "id": "5a575eb58918",
+      "text": "Robot names are editable in the band like topics: a press on a robot's name opens its edit box, and the new name follows onto its cards and theme",
+      "steps": [
+        {
+          "text": "Story map: generate stories-story-map in markdown (validate runs with it); update Rename Robot under Build Prompt Queue",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); rename a robot; rename to a name another robot has; an empty name changes nothing",
+          "state": "pending"
+        },
+        {
+          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); bot.rename on the server and the band's name press",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it); prompt_queue.py, register.test.tsx and queue-view.tsx",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs and mod tests, commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Gizmo"
+    },
+    {
       "id": "d11f70653e9e",
       "text": "Gears's final card for the review plan: once its other cards are done, reinstall, cdd.restart, plugin reload, heavy and e2e queue specs",
       "steps": [
@@ -417,60 +517,6 @@
         }
       ],
       "robot": "Rivet"
-    },
-    {
-      "id": "6247ba0fd0e4",
-      "text": "A lead's task list with no card of its own never overwrites another card's steps: today it is copied over the last card worked, which wiped Gizmo [de864049c829]'s steps",
-      "steps": [
-        {
-          "text": "Story map: generate stories-story-map in markdown (validate runs with it); the story under Track Working Prompt From Chat",
-          "state": "pending"
-        },
-        {
-          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); a task list while a card is worked is that card's steps; a task list with no card worked leaves every card as it is",
-          "state": "pending"
-        },
-        {
-          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); where the task list is copied onto a card and how it knows the card being worked",
-          "state": "pending"
-        },
-        {
-          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it)",
-          "state": "pending"
-        },
-        {
-          "text": "Unit specs and mod tests, commit --only and push",
-          "state": "pending"
-        }
-      ],
-      "robot": "Gizmo"
-    },
-    {
-      "id": "5a575eb58918",
-      "text": "Robot names are editable in the band like topics: a press on a robot's name opens its edit box, and the new name follows onto its cards and theme",
-      "steps": [
-        {
-          "text": "Story map: generate stories-story-map in markdown (validate runs with it); update Rename Robot under Build Prompt Queue",
-          "state": "pending"
-        },
-        {
-          "text": "Scenarios: generate stories-scenarios in markdown (validate runs with it); rename a robot; rename to a name another robot has; an empty name changes nothing",
-          "state": "pending"
-        },
-        {
-          "text": "Model: generate clean-engineering-model in markdown (validate runs with it); bot.rename on the server and the band's name press",
-          "state": "pending"
-        },
-        {
-          "text": "Acceptance tests and code: generate stories-acceptance-tests, then clean-engineering-code, in code, tests failing first (validate runs with it); prompt_queue.py, register.test.tsx and queue-view.tsx",
-          "state": "pending"
-        },
-        {
-          "text": "Unit specs and mod tests, commit --only and push",
-          "state": "pending"
-        }
-      ],
-      "robot": "Gizmo"
     }
   ],
   "themes": {
@@ -484,5 +530,8 @@
     "Bolt": "token savings",
     "Gizmo": "bot integration",
     "Rivet": "token measuring"
-  }
+  },
+  "handoffs": [
+    "handoff-20261209T043813.md"
+  ]
 }
