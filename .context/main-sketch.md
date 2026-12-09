@@ -385,6 +385,27 @@ selected                                  // the node this pane shows selected
 // gains @language_adapter, so the installer writes ModelNodeClientGenerated and its base views
 ```
 
+##### NodeSchema
+
+```
+// ? new value: what one node type allows, read from its practice's model/schema.yaml — the generic node editor's source (the person, 2026-12-09)
+child_types                               // the node types it may hold, such as epic: decomposedInto [subEpic | story]
+properties                                // each property the schema gives it, with its type and whether it is optional, such as story: actor, estimate?, description_text?
+edits                                     // the node tools its practice class publishes for it (@agent_tool), such as epic.new_story, story.change_actor
+// read by ModelNode.schema; the schema is the one list, so the editor offers only what the practice allows (schema-matches-reading)
+```
+
+##### ModelNode (generic node editor)
+
+```
+// the generic node editor's domain (the person, 2026-12-09): add, edit, move and remove any node of any practice, offering only the children and properties its schema allows
+? schema                                  // its NodeSchema
+? add child node_type name                // allowed only for a type in schema.child_types; carried out by the practice's type-safe operation for that type (Epic.new_story), never a raw add under, so a story under a step is refused
+? set property name value                 // allowed only for a property in schema.properties; carried out by the practice's own edit for it where one exists (Story.change_actor), else change field
+// existing base edits stay: rename, change field, delete, move before, add under — every UI edit goes through these and the practice's tools, never a file write
+// ? NodeTypeNotAllowed, PropertyNotAllowed: the refusals, naming the node, the type or property, and what the schema allows
+```
+
 ##### ModelNodeClientGenerated : ModelNode
 
 ```
@@ -434,6 +455,17 @@ node                                      // a ModelNodeClientGenerated
 // one tree entry: draws the node's generated whole view inside it, and its children when the Pane has it open
 // open/close -> PaneClientGenerated.openNode / closeNode
 // select -> SessionClientGenerated.select, drag -> node.moveBefore, drop -> parent.addUnder: the domain operation only, nothing kept in the page; every pane reads again on Session.after
+// the tree's structural edits, on each entry (the person, 2026-12-09): Add Child To, a menu of the child types its NodeSchema allows -> node.addChild(type, name); rename in place; remove -> node.delete
+// the Story Editor's and Story Explorer's hierarchies offer the same Add Child To and remove on their entries
+```
+
+##### NodeEditorView
+
+```
+// the generic node editor's detail view, from ModelNodeViewGenerated's parts: for the selected node, a field for each property its schema allows
+// given the node's ModelNodeClientGenerated: each field calls setProperty — nothing kept in the page
+// adding, moving and removing are not here: they belong on the node hierarchy, NodeGraphView (the person, 2026-12-09)
+// composed into the Knowledge Graph Explorer for every node; the Story Editor and Story Explorer offer the same add, remove, rename and move on their own views of Stories nodes, through the same operations
 ```
 
 ##### NodeGraphViews
@@ -1200,6 +1232,65 @@ when the person sends it to the chat
     realization: commentsClient.send(anchor, chat) -> Comments.send -> NodeComment.prompt -> Chat
 then the chat reads the comment, then the story's practice, kind, name, file and lines
     and the comment is sent
+```
+
+### Edit Any Node In The Knowledge Graph
+
+// generic node editor (the person, 2026-12-09); waits for the saving issues and the JSON refactor of how the knowledge graph is written through MCP tools: every UI edit uses those operations
+
+##### Person --> Add An Allowed Child To A Node
+
+###### Add Child To on a hierarchy entry offers only the child types the schema allows
+
+```
+given the Knowledge Graph shows the epic Sell Books
+when the person opens Add Child To on the epic's entry in the hierarchy
+    realization: NodeGraphView -> nodeClient.schema -> ModelNode.schema -> NodeSchema(epic).child_types
+then it offers Sub Epic and Story
+    and nothing else
+```
+
+###### a child added goes through the practice's own operation
+
+```
+given the epic Sell Books
+when the person adds the story Gift Wrap A Book
+    realization: nodeClient.addChild("story", "Gift Wrap A Book") -> ModelNode.add_child -> Epic.new_story -> PersistentNode -> ChangeLog
+then the epic holds the story, in the graph and in the story map
+    and every pane shows it on Session.after
+```
+
+###### a type the schema does not allow is refused
+
+```
+given the step "the cart holds one book"
+when an add of a story under it is asked for
+    realization: ModelNode.add_child("story", ...) -> NodeSchema(step).child_types holds no story -> NodeTypeNotAllowed
+then nothing is added
+    and the refusal names the step, story, and the types a step allows
+```
+
+##### Person --> Edit A Node's Allowed Properties
+
+###### each property the schema allows has a field
+
+```
+given the Knowledge Graph shows the story Add Book To Cart
+when the person changes its actor to Customer
+    realization: NodeEditorView -> nodeClient.setProperty("actor", "Customer") -> ModelNode.set_property -> Story.change_actor
+then the story's actor is Customer in the graph, the story map and its scenarios file
+```
+
+##### Person --> Edit Stories In The Story Editor And Story Explorer
+
+###### the Story Explorer adds and removes through the same operations
+
+```
+given the Story Explorer shows the story Add Book To Cart
+when the person adds the scenario Add Two Books and removes the scenario Add One Book
+    realization: nodeClient.addChild("scenario", "Add Two Books") -> Story.new_scenario
+                 scenarioClient.delete() -> ModelNode.delete
+then the story holds Add Two Books and not Add One Book, in every pane and in its scenarios file
 ```
 
 ### Story Editor And Story Explorer

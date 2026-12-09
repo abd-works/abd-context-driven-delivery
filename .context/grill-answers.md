@@ -76,3 +76,11 @@ The Story UI (cdd_guidance/practices/stories/app) moves to stories/client/story_
 
 Increments are a second view down the increment tree, not a toggle. Whether scenarios show is the guidance panel's stage filter (Specification). shownEdits goes: once saving is fixed, an edit answers fast enough. The Story Explorer is its own pane, linked to the UX by parent and child sync. A UX Mockup pane frames the design canvas and translates sync to the canvas's JavaScript and back; better still, the generated canvas carries that sync itself. If the canvas can't be housed, it may need its own window (the person, 2026-12-09).
 
+### Increment 3: a generic node editor in the Knowledge Graph
+
+The Knowledge Graph gains a generic node editor: for any node, add the children and set the properties its practice's model/schema.yaml allows (NodeSchema), through ModelNode.add_child and set_property, which carry out the practice's own type-safe operations and refuse anything else. Every UI edit — Knowledge Graph, Story Editor, Story Explorer — uses these node operations, never a file write. This waits for the saving fixes and the JSON refactor of how the graph is written through MCP tools (the person, 2026-12-09).
+
+### Increment 3: Add Child To sits on the node hierarchy
+
+Structural edits (Add Child To, with the child types the node's schema allows; rename; remove) sit on each entry of the node hierarchy (NodeGraphView, and the Story Editor's and Story Explorer's hierarchies). The detail view, NodeEditorView, holds only the node's allowed properties (the person, 2026-12-09).
+
