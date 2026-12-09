@@ -138,6 +138,8 @@ The items one chat has queued, in the order they will be done, kept in a file in
 + bots: list[Bot]
 + themes: dict[str, str]
 + is_on: bool
++ is_message_note_due: bool
+	// whether a message the person sends in the chat is noted with the queue's goals: the queue is on and holds a card; a chat that handed its queue off has it off and empty, so its messages go out with no note; the band reads it from queue.show_whole and decides nothing itself
 + next: Item | None
 	// the first item that waits (Item.is_waiting), where the queue's pointer stands
 + waiting_decisions: list[WaitingDecision]
