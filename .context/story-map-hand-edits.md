@@ -416,12 +416,12 @@ Card 74d64f49ecf1. The queue mod notes the queue beside each message the person 
 
 ### (S) Agent --> Stop Robot On Handed Off Card
 
-Card 71bc8d721f7a. A handoff empties the handing chat's queue while robots may still be working its cards. The queue keeps which cards went with the handoff (`handed_off_cards` in queue.show_whole), so each robot still working one is stopped plainly instead of failing at its next call: the band asks the chat to tell the robot its card went with the handoff, then forgets the robot; a robot's call on such a card is refused with words saying the card went with the handoff and to stop; and a run the band records on such a card is kept, with the outcome handed off.
+Card 71bc8d721f7a. A handoff empties the handing chat's queue while robots may still be working its cards. The queue keeps which cards went with the handoff (`handed_off_cards` in queue.show_whole), so each robot still working one is stopped plainly instead of failing at its next call: as the turn that wrote the handoff ends, the band asks the chat to tell the robot its card went with the handoff, then forgets the robot; a robot's call on such a card is refused with words saying the card went with the handoff and to stop; and a run the band records on such a card is kept, with the outcome handed off.
 
 #### Scenario: A running robot's card goes with the handoff
 
 *Given* Spark's sub-agent works Run the heavy tier (a), the card it was handed
-*When* the chat writes a handoff with session.write_handoff
+*When* the chat writes a handoff with session.write_handoff and its turn ends
 *Then* the chat is asked to tell Spark with SendMessage that card [a] went with the handoff: stop its work, keep what is done
 *And* Spark is no longer one of the chat's robots
 
