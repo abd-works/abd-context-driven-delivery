@@ -11,6 +11,7 @@ from harness.agent_tools.tool_call import ToolCall
 from harness.chat.chat import CHATS_FOLDER
 from harness.installation.data_class import data_field
 from harness.mcp.cdd_home import CddHome
+from harness.mcp.mcp_annotations import mcp
 
 # The name every level's file and the joined brief share.
 BRIEF_FILE = "robot-brief.md"
@@ -118,17 +119,20 @@ class RobotBrief:
         """Global, project and session, in the order they are joined."""
         return list(self._levels)
 
+    @mcp
     @agent_tool
     def show_whole(self) -> RobotBrief:
         """Answer the robots' instructions at each level, global, project and session, in the order a robot's brief joins them: each level's name, the whole path of the file it is kept in (empty for a level kept nowhere, such as the session level of a chat in no session) and its text, empty while its file is not there. The queue band draws them."""
         return self
 
+    @mcp
     @agent_tool
     def edit(self, level: str, text: str) -> dict:
         """Save text as the robots' instructions at level: global (every robot of every project, kept in the cdd home, which a reinstall keeps), project (every robot of this repository, its .cdd/robot-brief.md) or session (the robots of the session this chat has open, its folder's robot-brief.md). Each robot started after it reads it in its brief. A level that is none of the three, or one kept nowhere, is refused. Answers only that it worked."""
         self._level(level).save(text)
         return {"ok": True}
 
+    @mcp
     @agent_tool
     def join(self) -> dict:
         """Write the brief a robot reads before its first card into this chat's folder: the standing rules the queue ships, then the global, project and session instructions, in that order, each under its own heading, a level with no text left out, with the robots' official CDD tool list the standing rules name copied beside it. Answers the whole path of the file, which the hand-out names."""
