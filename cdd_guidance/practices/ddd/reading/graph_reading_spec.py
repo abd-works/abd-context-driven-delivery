@@ -107,6 +107,27 @@ with description("DDD's reading of a working copy into the graph"):
             with it("should hold the mappings the build that saved it held"):
                 expect(mappings_of(self.reopened)).to(equal(mappings_of(self.graph)))
 
+    with context("whose root a code edit's stereotypes make an entity"):
+        with before.all:
+            self.fixture = RuleFixture(Ddd, _SALES)
+            self.reading = self.fixture.practice.reading
+            index = self.reading.in_graph.edge_index
+            self.cart = next(node for node in self.reading.in_graph.nodes("EntityRoot") if node.name == "Cart")
+            self.aggregate = next(edge.parent for edge in index.of() if edge.child is self.cart and edge.kind == "root")
+            self.classes = [edge.child for edge in index.of() if edge.parent is self.cart and edge.kind == "isA"]
+            self.reading.block_retyped(self.cart, "Entity")
+
+        with it("should hold the block as the kind, by the id a read of its code gives a block of that kind"):
+            expect((self.cart.type, self.cart.node_id)).to(equal(("Entity", "ddd:Entity:src/cart/cart.ts:Cart")))
+            expect(self.reading.in_graph.nodes("Entity")).to(contain(self.cart))
+
+        with it("should be one of its aggregate's parts, no longer its root"):
+            held = sorted(edge.kind for edge in self.reading.in_graph.edge_index.of() if edge.child is self.cart and edge.parent is self.aggregate)
+            expect(held).to(equal(["owns"]))
+
+        with it("should keep the class code declares it as"):
+            expect([edge.child for edge in self.reading.in_graph.edge_index.of() if edge.parent is self.cart and edge.kind == "isA"]).to(equal(self.classes))
+
     # CDR 0005, graph_incremental_heavy_spec: a refresh of a bounded context's file read the context again under its new
     # name, but kept each aggregate of its folders, whose edges to the context it was under went with that context, so
     # they stood under no context until a full load.

@@ -275,18 +275,8 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         read of the code makes it once an edit changed them: held by kind and the id kind gives it, and held by its
         aggregate as its root or as one of its parts. A block already of kind, or whose class's stereotypes name none,
         is left as it is."""
-        if kind is None or kind == block.type:
-            return
-        self.in_graph.release(block)
-        block.node_id = block.node_id.replace(f"ddd:{block.type}:", f"ddd:{kind}:", 1)
-        block.type = kind
-        self.in_graph.hold(block)
-        block.forget_rules()
-        held_by = "root" if kind == "EntityRoot" else "owns"
-        index = self.in_graph.edge_index
-        for edge in [edge for edge in index.of() if edge.child is block and edge.kind in ("root", "owns") and edge.kind != held_by]:
-            index.drop(lambda each, edge=edge: each is edge)
-            self.graph.edges.link(held_by, edge.parent, block)
+        if kind is not None and kind != block.type:
+            _AggregateBlocks(self).retyped(block, kind)
 
     @cached_property
     def domain_documents(self) -> "DomainDocuments":
@@ -876,13 +866,39 @@ class _AggregateBlocks:
     def add(self, aggregate: Node, block: BuildingBlock, location: Location) -> Node:
         """block, a class's building block, at location, in the aggregate: its root, or one of its parts."""
         kind, tactical = block.type, block.tactical
-        added = self._reading.in_graph.add(block, f"ddd:{kind}:{location.file}:{tactical.oclass.name}", location)
+        added = self._reading.in_graph.add(block, self.id_of(kind, location.file, tactical.oclass.name), location)
         # The fidelity goes by what the class holds, in any format: tactics once one of its operations has a body, as
         # Clean Engineering read it at code, else the model, so a rule only tactics holds leaves a class with no bodies out.
         added.read_at(TACTICS_FIDELITY if tactical.oclass.is_read_at(CODE_FIDELITY) else MODEL_FIDELITY)
-        self._reading.graph.edges.link("root" if kind == "EntityRoot" else "owns", aggregate, added)
+        self._reading.graph.edges.link(self.held_by(kind), aggregate, added)
         self._reading.graph.edges.relate("belongsTo", added, aggregate)
         return added
+
+    def retyped(self, block: Node, kind: str) -> None:
+        """block, a building block already in the aggregate, made kind as ``add`` makes a block of kind: held by the id
+        that kind gives it in its file, and held by its aggregate by the edge that kind is held by, every other edge it
+        has kept."""
+        in_graph = self._reading.in_graph
+        index = in_graph.edge_index
+        aggregate = next((edge.parent for edge in index.of() if edge.child is block and edge.kind in ("root", "owns")), None)
+        in_graph.release(block)
+        block.node_id = self.id_of(kind, block.source.file, block.name)
+        block.type = kind
+        in_graph.hold(block)
+        block.forget_rules()
+        index.drop(lambda edge: edge.child is block and edge.kind in ("root", "owns"))
+        if aggregate is not None:
+            self._reading.graph.edges.link(self.held_by(kind), aggregate, block)
+
+    @staticmethod
+    def id_of(kind: str, file: str, name: str) -> str:
+        """The id of the building block of kind its class called name in file is."""
+        return f"ddd:{kind}:{file}:{name}"
+
+    @staticmethod
+    def held_by(kind: str) -> str:
+        """The edge an aggregate holds a block of kind by: `root` for its root, `owns` for each of its parts."""
+        return "root" if kind == "EntityRoot" else "owns"
 
 
 class DomainDocuments:
