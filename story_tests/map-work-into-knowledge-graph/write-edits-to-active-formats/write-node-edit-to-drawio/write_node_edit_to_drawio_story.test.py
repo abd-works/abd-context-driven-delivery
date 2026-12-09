@@ -16,6 +16,7 @@ RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering  # noqa: E402
+from cdd_guidance.practices.ddd.ddd import Ddd  # noqa: E402
 from cdd_guidance.practices.stories.stories import Stories  # noqa: E402
 from harness.markdown.format import Format  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
@@ -23,7 +24,7 @@ from space.session.spec_support.throwaway_project import ThrowawayProject  # noq
 from story_test import and_, given, scenario, story, then, when  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from node_edit_examples import CLASS_MODEL, CLASS_MODEL_TEXT, STORY_MAP, STORY_MAP_TEXT  # noqa: E402
+from node_edit_examples import CLASS_MODEL, CLASS_MODEL_TEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, STORY_MAP, STORY_MAP_TEXT  # noqa: E402
 
 # Epic: Map Work Into Knowledge Graph
 # Sub-epic: Write Edits To Active Formats
@@ -39,9 +40,11 @@ TOOLSETS = (
     "cdd_guidance.practices.stories.model.story_map:StoryMap",
     "cdd_guidance.practices.stories.model.story_map:Story",
     "cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass",
+    "cdd_guidance.practices.ddd.model.nodes:Aggregate",
 )
 STORY_MAP_DRAWING = ".context/story-map.drawio"
 CLASS_MODEL_DRAWING = "harness/graph/.context/change-log-persistence-model.drawio"
+DOMAIN_MODEL_DRAWING = ".context/domain-model.drawio"
 
 
 class DrawioProject:
@@ -128,5 +131,24 @@ with story("Write Node Edit To Drawio"):
             expect("ChangeJournal" in cell_of(self.project.written, "change-log-persistence-model--changejournal")).to(equal(True))
         with and_("every other line of harness/graph/.context/change-log-persistence-model.drawio is as it was"):
             expect(cell_of(self.project.written, "change-log-persistence-model--nodechange")).to(equal(cell_of(self.project.drawn, "change-log-persistence-model--nodechange")))
+        with and_("the drawio format has passed the rename in the Change Log"):
+            expect(self.project.drawio_passed).to(equal(self.project.last_change))
+
+    with scenario("Each practice writes its node's edit on the node's own lines in its drawio file | DDD | aggregate Order | .context/domain-model.drawio"):
+        with given("the drawio format is active for the DDD practice"):
+            self.project = DrawioProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, DOMAIN_MODEL_DRAWING, drawn_by(Ddd, DOMAIN_MODEL_TEXT), "ddd", "model")
+        with and_(".context/domain-model.drawio holds the aggregate Order on its own lines"):
+            pass
+        with when("the Agent renames the aggregate Order through its node tool"):
+            # Agent -> aggregate.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("drawio", change)
+            #   -> Aggregate.cell_id_of, Aggregate.inner_cell_ids_of -> DrawnCells.renamed(old_id, new_id, old_name, new_name, inside)
+            #   -> ChangeLog.passed("drawio")
+            self.project.call_from_chat("aggregate.rename", file=DOMAIN_MODEL, read_path="ordering/order", name="Purchase")
+        with then(".context/domain-model.drawio holds the new name on the aggregate's own lines"):
+            expect('value="Purchase"' in cell_of(self.project.written, "aggregate-ordering-custom-purchase")).to(equal(True))
+        with and_("every other line of .context/domain-model.drawio is as it was"):
+            # The cards of the aggregate's classes take ids under its new name, as the next render gives them.
+            moved = self.project.drawn.replace('"aggregate-ordering-custom-order"', '"aggregate-ordering-custom-purchase"').replace('value="Order" style="rounded=1', 'value="Purchase" style="rounded=1').replace('"ordering-custom-order--', '"ordering-custom-purchase--')
+            expect(self.project.written).to(equal(moved))
         with and_("the drawio format has passed the rename in the Change Log"):
             expect(self.project.drawio_passed).to(equal(self.project.last_change))

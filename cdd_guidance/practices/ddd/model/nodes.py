@@ -18,6 +18,7 @@ from harness.graph.model_node import ModelChildren
 from harness.graph.node_lines import NodeLines
 from harness.graph.same_places import SamePlaces
 from harness.graph.graph import Graph
+from harness.annotations.name import Name
 from harness.markdown.markdown import heading_anchor
 
 from cdd_guidance.practices.clean_engineering.model import CleanEngineeringModel, Module, OoadClass
@@ -75,6 +76,12 @@ def _drawn_name(line: str) -> str:
     """A member's name as a drawing lists it: without what its line says after ` - `."""
     return line.split(" - ", 1)[0].strip().lower()
 
+
+
+def aggregate_cell_id(place: str) -> str:
+    """The id a drawing gives the container drawn round the cards of the aggregate at place, its module's name, such
+    as `Ordering | custom · Order`."""
+    return f"aggregate-{Name(place).title_slug}"
 
 class Integration:
     """An arrow from an aggregate to another class: the context, aggregate, and entity it reaches, the identity it holds
@@ -212,6 +219,26 @@ class Aggregate(DomainNode, Module):
         self.consumed_events: list[str] = []
         # The arrows a class drawing shows from one of its cards with no detail kept on them: the card and the arrow.
         self._drawn_arrows: list[tuple[DomainClass, Relationship]] = []
+
+    def cell_id_of(self, path: str, name: str) -> str:
+        """The id a render of the domain model's drawing gives the container drawn round the aggregate called name:
+        `aggregate-ordering-custom-order`, from the labels of the contexts it sits in and its own name."""
+        return aggregate_cell_id(self._drawn_place(name))
+
+    def inner_cell_ids_of(self, path: str, name: str) -> str:
+        """How the ids of the cards drawn for the aggregate's classes start: its place's and `--`, as a class view
+        spells a card's id from its module's name and its own (`ordering-custom-order--order`)."""
+        return f"{Name(self._drawn_place(name)).title_slug}--"
+
+    def _drawn_place(self, name: str) -> str:
+        """The aggregate called name as a drawing places it: the label of each context it sits in, outermost first,
+        then name, `Ordering | custom · Order`."""
+        labels, context = [name], self.persisted_on.edges.direct_parent(self._graph_node)
+        while context is not None and context.type == "BoundedContext":
+            owner = context.get_fact("owner")
+            labels.insert(0, f"{context.name} | {owner}" if owner else context.name)
+            context = self.persisted_on.edges.direct_parent(context)
+        return " · ".join(labels)
 
     def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
         """Write name in place of the aggregate's name in its `###` heading of a markdown domain model, every other
@@ -570,6 +597,8 @@ class BoundedContext(DomainNode, Module):
     }
     aggregate_type: type[Aggregate] = Aggregate
     """The aggregates this context opens: each format's context names its own format's aggregate."""
+    # The graph keeps who owns the context, which its label writes after its name, so a drawing's ids are known.
+    graph_facts = (*Module.graph_facts, "owner")
 
     def __init__(self, name: str = "", sequential_order: int = 0, graph: Graph | None = None, **kwargs) -> None:
         if isinstance(name, Graph):

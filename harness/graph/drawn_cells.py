@@ -26,11 +26,12 @@ class DrawnCells:
         self._texts = texts
         self._path = path
 
-    def renamed(self, old_id: str, new_id: str, old_name: str, new_name: str) -> bool:
+    def renamed(self, old_id: str, new_id: str, old_name: str, new_name: str, inside: tuple[str, str] | None = None) -> bool:
         """Write new_name where the label of the cell whose id is old_id first writes old_name as a whole word, the
-        rest of the label, such as a class card's stereotype and members, as it was, and give the cell, and every cell
-        under it, ids under new_id; whether the file draws a cell with old_id whose label writes old_name, and so was
-        written."""
+        rest of the label, such as a class card's stereotype and members, as it was, and give the cell new_id and every
+        cell drawn inside it an id under new_id; whether the file draws a cell with old_id whose label writes old_name,
+        and so was written. inside names how the ids of the cells drawn inside it start, before the rename and after
+        it, such as an aggregate's cards' `ordering-custom-order--`; by default its id and a `/`."""
         text = "".join(self._texts.of(self._path))
         cell = re.search(rf'<(mxCell|UserObject)\b[^>]*\bid="{re.escape(escape(old_id, _ESCAPED))}"[^>]*>', text)
         if cell is None:
@@ -39,7 +40,9 @@ class DrawnCells:
         if labelled is None:
             return False
         text = text[: cell.start()] + labelled + text[cell.end():]
-        self._texts.write(self._path, _ids_moved(text, escape(old_id, _ESCAPED), escape(new_id, _ESCAPED)).splitlines(keepends=True))
+        old_inside, new_inside = inside or (f"{old_id}/", f"{new_id}/")
+        moved = _ids_moved(text, (escape(old_id, _ESCAPED), escape(new_id, _ESCAPED)), (escape(old_inside, _ESCAPED), escape(new_inside, _ESCAPED)))
+        self._texts.write(self._path, moved.splitlines(keepends=True))
         return True
 
 
@@ -57,7 +60,9 @@ def _labelled(tag: str, attribute: str, old_name: str, new_name: str) -> str | N
     return None
 
 
-def _ids_moved(text: str, old_id: str, new_id: str) -> str:
-    """text with every attribute naming old_id, or an id under it, naming new_id or the same id under new_id."""
-    naming = re.compile(rf'\b({"|".join(_NAMING_ATTRIBUTES)})="{re.escape(old_id)}(/[^"]*)?"')
-    return naming.sub(lambda found: f'{found.group(1)}="{new_id}{found.group(2) or ""}"', text)
+def _ids_moved(text: str, ids: tuple[str, str], inside: tuple[str, str]) -> str:
+    """text with every attribute naming the first of ids naming the second, and every one naming an id that starts
+    as the first of inside does starting as the second does instead."""
+    (old_id, new_id), (old_inside, new_inside) = ids, inside
+    naming = re.compile(rf'\b({"|".join(_NAMING_ATTRIBUTES)})="({re.escape(old_id)}|{re.escape(old_inside)}[^"]*)"')
+    return naming.sub(lambda found: f'{found.group(1)}="{new_id if found.group(2) == old_id else new_inside + found.group(2)[len(old_inside):]}"', text)

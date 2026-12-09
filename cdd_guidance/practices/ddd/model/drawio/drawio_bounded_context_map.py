@@ -32,7 +32,7 @@ from cdd_guidance.practices.clean_engineering.model.drawio.drawio_class_model im
     DrawIOCleanEngineeringModel,
 )
 from cdd_guidance.practices.ddd.model.drawn.drawn_map import MODULES_TITLE_ENDING, AggregateCell, ContextCell, DrawnBoundedContextMap
-from cdd_guidance.practices.ddd.model.nodes import BoundedContextMap
+from cdd_guidance.practices.ddd.model.nodes import BoundedContextMap, aggregate_cell_id
 from harness.guidance.practice_formats import Written
 
 # The room between a container's edge and what it holds, and the room above that for its title.
@@ -136,7 +136,7 @@ class AggregateViewPage(ClassDiagramPageWriter):
                 continue
             page.add(_context_cell_id(context_labels), " · ".join(context_labels), CONTEXT_STYLE, _round(_bounds(box for _module, box in aggregates)))
             for module, box in aggregates:
-                page.add(_aggregate_cell_id(module.name), module_path_in(module.name)[-1], AGGREGATE_STYLE, box)
+                page.add(aggregate_cell_id(module.name), module_path_in(module.name)[-1], AGGREGATE_STYLE, box)
 
     def _modules_by_context(self) -> Dict[Tuple[str, ...], List[Module]]:
         """Each aggregate's module, by the labels of the bounded contexts that hold it, in the model's order."""
@@ -172,11 +172,6 @@ def _stand_below(placed: List[DiagramClass], new: List[DiagramClass]) -> None:
 def _context_cell_id(labels: Iterable[str]) -> str:
     """The id of the container drawn round the aggregates of the context whose place labels name."""
     return f"context-{cell_slug(' · '.join(labels))}"
-
-
-def _aggregate_cell_id(place: str) -> str:
-    """The id of the container drawn round the cards of the aggregate at place, its module's name."""
-    return f"aggregate-{cell_slug(place)}"
 
 
 def _bounds(boxes: Iterable[Box]) -> Box:

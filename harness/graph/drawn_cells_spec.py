@@ -51,6 +51,22 @@ with description("the cells a node is drawn as in a draw.io file"):
             _written, drawing = renamed("sell-books/fill-cart", "sell-books/stock-cart", "Fill Cart", "Stock Cart")
             expect('<UserObject label="Stock Cart" id="sell-books/stock-cart">' in drawing).to(equal(True))
 
+    with context("that draws the node's cells inside it under ids of another shape"):
+        with before.all:
+            path = Path(tempfile.mkdtemp()) / "domain-model.drawio"
+            path.write_text('<mxCell id="aggregate-o-order" value="Order" /><mxCell id="o-order--order" value="Order" /><mxCell id="e" source="o-order--order" target="o-order-line--x" />', encoding="utf-8")
+            DrawnCells(FileTexts(), path).renamed("aggregate-o-order", "aggregate-o-purchase", "Order", "Purchase", ("o-order--", "o-purchase--"))
+            self.drawing = path.read_text(encoding="utf-8")
+
+        with it("should give each cell drawn inside it an id that starts as the new name's do"):
+            expect('<mxCell id="o-purchase--order" value="Order" />' in self.drawing).to(equal(True))
+
+        with it("should point every link that named one of them at its new id"):
+            expect('source="o-purchase--order"' in self.drawing).to(equal(True))
+
+        with it("should leave an id that starts otherwise as it was"):
+            expect('target="o-order-line--x"' in self.drawing).to(equal(True))
+
     with context("that draws the node in a card whose label writes more than its name"):
         with it("should write the new name in place of the old, the rest of the label as it was"):
             path = Path(tempfile.mkdtemp()) / "model.drawio"

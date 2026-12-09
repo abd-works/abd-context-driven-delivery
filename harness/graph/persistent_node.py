@@ -265,7 +265,8 @@ class PersistentNode(ModelNode):
         if format in DRAWN_FORMATS:
             drawing = self._drawing_in(format)
             cells = DRAWN_FORMATS[format](self.persisted_on.file_texts, drawing) if drawing is not None else None
-            return cells is not None and cells.renamed(self.cell_id_of(change.node_path, change.node_name), self.cell_id_of(self._graph_node.path, self.name), change.node_name, self.name)
+            inside = (self.inner_cell_ids_of(change.node_path, change.node_name), self.inner_cell_ids_of(self._graph_node.path, self.name))
+            return cells is not None and cells.renamed(self.cell_id_of(change.node_path, change.node_name), self.cell_id_of(self._graph_node.path, self.name), change.node_name, self.name, inside)
         if Format(format).is_code:
             return self._code_renamed(format, change)
         return self._place_renamed(format, change)
@@ -326,6 +327,11 @@ class PersistentNode(ModelNode):
         """The id a render of a drawing gives the cell of this node at path called name: the path itself, as the story
         map's render spells it; a practice whose render spells it otherwise says how."""
         return path
+
+    def inner_cell_ids_of(self, path: str, name: str) -> str:
+        """How the ids a render gives the cells drawn inside this node's cell start: its own id and a `/`, as the story
+        map's render spells them; a practice whose render spells them otherwise says how."""
+        return f"{self.cell_id_of(path, name)}/"
 
     def _drawing_in(self, format: str) -> Path | None:
         """The drawing in format the session keeps beside this node's file, where a render of the file saves it: the
