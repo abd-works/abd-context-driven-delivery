@@ -1,11 +1,11 @@
-"""DrawnTakenOut. What a removal from a story map takes off the map's drawings before they are drawn again.
+"""DrawnTakenOut. What a removal of a node takes off the drawings of its file before they are drawn again.
 
-A story map's drawing is drawn again after an edit over the drawing already there, and the drawing keeps every cell
-the render does not draw (*KeptDocument*), since a person may have drawn it. A node removed from the map is no longer
-drawn, so its cells would be kept as if a person had drawn them. The removal names them instead, by identity, never by
-the words on them: in draw.io the cell whose id is the node's path and each cell drawn inside it (its id and a `/`),
-with each arrow that starts or ends at one of them; on a whiteboard each element whose id ends with the first digits of
-a key the node and the nodes under it were drawn by (*WhiteboardNode* ``board_keys_renamed``)."""
+A model's drawing, such as a story map's, is drawn again after an edit over the drawing already there, and the drawing
+keeps every cell the render does not draw (*KeptDocument*), since a person may have drawn it. A node removed from the
+model is no longer drawn, so its cells would be kept as if a person had drawn them. The removal names them instead, by
+identity, never by the words on them: in draw.io the cell whose id is the node's path and each cell drawn inside it (its
+id and a `/`), with each arrow that starts or ends at one of them; on a whiteboard each element whose id ends with the
+first digits of a key the node and the nodes under it were drawn by (*WhiteboardNode* ``board_keys_renamed``)."""
 
 from __future__ import annotations
 

@@ -1,0 +1,206 @@
+"""MovedInGraph. An edit of a practice's nodes made on the session's knowledge graph as their own lines were written:
+a move, a removal, a rename, a field given, without reading any file again. A practice whose reading records more
+than its parts under each other, such as the Stories practice's steps and examples, builds on it."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import TYPE_CHECKING
+
+from harness.graph.file_lines import long_path
+from harness.graph.node_names import NodeNames
+from harness.graph.saved_graph import FactValue
+from harness.markdown.markdown import MarkdownText
+
+if TYPE_CHECKING:
+    from harness.graph.graph import Node, PracticeNodes
+
+# The edge a file's File node holds each node read from it by.
+_FILE_HOLDS = "holds"
+# The fact a markdown file's File node keeps the lines of each of its headings in.
+_SECTIONS_FACT = "sections"
+_CHILD_COUNT_FACT = "child_count"
+
+
+class MovedInGraph:
+    """*MovedInGraph* is an edit to one file of a practice made on what the knowledge graph holds of it, once the node's
+    own lines were written (*NodeLines*), which moved every line the graph names in the file: a move puts the node's
+    edges before the other node's, under its parent, a removal drops the node and the nodes under it, a rename calls it
+    by its new name, a field given sets the fact, and each parent's count of children is counted again. Reading the
+    file again reads every file linked with it, which on a real story map takes a minute, while an edit changes only
+    one node."""
+
+    # The kinds of edge a practice holds a node's parts by, which a removal drops with it; none for every direct edge.
+    under_kinds: tuple[str, ...] = ()
+    # The kinds of edge two parents may hold one child by, such as an example two scenarios share.
+    shared_kinds: frozenset[str] = frozenset()
+    # The kind of edge a parent's count of children counts; none for a practice that keeps no such count.
+    children_counted_by: str = ""
+
+    def __init__(self, nodes: PracticeNodes, file: str) -> None:
+        self._nodes = nodes
+        self._file = file
+        self._names = NodeNames(nodes)
+
+    def made(self, moved: str, before: str) -> bool:
+        """Make the move of the node at path moved to just before the node at path before; whether
+        the graph held both, read from this file, and so took the move."""
+        child, other = self._read_here(moved), self._read_here(before)
+        if child is None or other is None:
+            return False
+        parents = {self._nodes.edge_index.direct_parent(child), self._nodes.edge_index.direct_parent(other)}
+        edge = self._nodes.edge_index.direct_edge(child)
+        if edge is None or not self._nodes.edge_index.move_before(edge.kind, child, other):
+            return False
+        self._nodes.edge_index.move_before(_FILE_HOLDS, child, other)
+        for parent in parents - {None}:
+            self._count_children_of(parent)
+        self._tree_placed_again()
+        return True
+
+    def removed(self, path: str) -> bool:
+        """Make the removal of the node at path, as its lines were taken out (*NodeLines*): it
+        and every node under it read from this file dropped, with every edge of every practice joining one of them, every
+        line the graph names in the file after them moved up, and its parent's count of children counted again; a node
+        under it read from another file, such as a scenario of its scenarios file, keeps what that file says. Whether
+        the graph held it, read from this file, and so took the removal."""
+        node = self._read_here(path)
+        if node is None:
+            return False
+        parent = self._nodes.edge_index.direct_parent(node)
+        dropped = {id(each) for each in self._read_here_under(node)}
+        for practice in self._nodes.graph.practices.opened.values():
+            practice.reading.in_graph.edge_index.drop(lambda edge: id(edge.parent) in dropped or id(edge.child) in dropped)
+        self._nodes.drop(dropped)
+        if parent is not None:
+            self._count_children_of(parent)
+        self._tree_placed_again()
+        return True
+
+    def _drop(self, dropped: set[int]) -> None:
+        """Drop the nodes whose ids are in dropped from the graph, with every edge of any practice to or from one."""
+        for practice_opened in self._nodes.graph.practices.opened.values():
+            practice_opened.reading.in_graph.edge_index.drop(lambda edge: id(edge.parent) in dropped or id(edge.child) in dropped)
+        self._nodes.drop(dropped)
+
+    def kept_as_read(self, parents: list[Node]) -> None:
+        """Keep the file's text, its heading sections, the order its nodes sit in under its File node and each of
+        parents' count of children as the file now reads, and the tree with them, once the file was read again in place:
+        a read of its links after then finds the files it now links to."""
+        held = self._nodes.file_node(self._file)
+        if held is not None:
+            self._whole_file_kept(held)
+            nodes = sorted((edge.child for edge in self._nodes.edge_index.from_parent(_FILE_HOLDS, held) if edge.child.source is not None and edge.child.source.start_line), key=lambda node: node.source.start_line)
+            for at in range(len(nodes) - 2, -1, -1):
+                self._nodes.edge_index.move_before(_FILE_HOLDS, nodes[at], nodes[at + 1])
+        self._read_sections_of(self._file)
+        for parent in parents:
+            self._count_children_of(parent)
+        self._tree_placed_again()
+
+    def _whole_file_kept(self, held: Node) -> None:
+        """Have the File node held stand for every line its file now holds, its text read again when next asked."""
+        text = long_path(Path(self._nodes.source_root) / self._file).read_text(encoding="utf-8")
+        held.source.end_line = max(1, len(text.splitlines()))
+        held.source.forget_text()
+
+    def _took(self, parent: Node) -> bool:
+        """Keep the file's heading sections and parent's count of children as the file now reads, and the tree with
+        them; the addition was taken."""
+        self._read_sections_of(self._file)
+        self._count_children_of(parent)
+        self._tree_placed_again()
+        return True
+
+    def renamed(self, names: dict[str, str]) -> bool:
+        """Make the rename of each node at a path in names, as the files written for it now name it: every node at that
+        path, read from any file (the map, a story's scenarios file, the thin slice), called by its new
+        name under a graph id made anew, since the id ends in the name, and the heading sections of each file holding
+        one read again. A rename writes no line more or fewer, so no other node moves; a name that breaks onto another
+        line writes more, which only a read of the files takes. Whether the graph held a node at each path, no name
+        breaks a line, and no other node already holds the new id, and so took the rename."""
+        held = self._held_for_renames(names)
+        if held is None:
+            return False
+        files = set()
+        for path, nodes in held.items():
+            for node in nodes:
+                self._names.call(node, names[path])
+                files.add(node.source.file if node.source is not None else "")
+        for file in files - {""}:
+            self._read_sections_of(file)
+        self._tree_placed_again()
+        return True
+
+    def _held_for_renames(self, names: dict[str, str]) -> dict[str, list[Node]] | None:
+        """The nodes the graph holds at each path in names; none when a name breaks onto another line, the graph holds
+        no node at a path, or another node already holds the id a node takes once renamed."""
+        if any(len(name.splitlines()) > 1 for name in names.values()):
+            return None
+        held = {path: self._held(path) for path in names}
+        if not all(held.values()) or any(self._names.taken(node, names[path]) for path, nodes in held.items() for node in nodes):
+            return None
+        return held
+
+    def _fact_given(self, node: Node, fact: str, value: FactValue) -> None:
+        """Give node value as fact: on the parsed part it is, or among its facts for a node a saved graph made."""
+        if fact in node.graph_facts:
+            setattr(node, fact, value)
+        else:
+            node.set_fact(fact, value)
+        node.forget_rules()
+
+    def _place_among_held(self, node: Node) -> None:
+        """Put node among the nodes its file's File node holds just before the first one written below it, and keep the
+        file's heading sections as the file now reads, as a read of the file would."""
+        held = self._nodes.file_node(self._file)
+        if held is None:
+            return
+        below = [edge.child for edge in self._nodes.edge_index.from_parent(_FILE_HOLDS, held) if edge.child is not node and edge.child.source is not None and edge.child.source.start_line > node.source.start_line]
+        if below:
+            self._nodes.edge_index.move_before(_FILE_HOLDS, node, min(below, key=lambda each: each.source.start_line))
+        self._read_sections_of(self._file)
+
+    def _tree_placed_again(self) -> None:
+        """Have the practice's explorer tree placed again from its edges before it is next read (``rebuild_trees``),
+        not while the edit is answered: the edit's answer reads no tree, and placing every node of a map the size of
+        this repository's took a seventh of a second."""
+        self._nodes.graph.practices.rebuild_trees([self._nodes.root.practice])
+
+    def _read_sections_of(self, file: str) -> None:
+        """Keep the heading sections of the File node of file as the file now reads, as a read of the file would."""
+        held = self._nodes.file_node(file)
+        if held is not None and held.has_fact(_SECTIONS_FACT):
+            text = long_path(Path(self._nodes.source_root) / file).read_text(encoding="utf-8")
+            held.data[_SECTIONS_FACT] = [list(section) for section in MarkdownText(text).sections()]
+
+    def _read_here_under(self, node: Node) -> list[Node]:
+        """node and every node under it that the graph read from this file, under the kinds of edge its practice holds
+        its parts by (``under_kinds``), else under every direct edge."""
+        found, pending = [], [node]
+        index = self._nodes.edge_index
+        while pending:
+            each = pending.pop()
+            found.append(each)
+            edges = [edge for kind in self.under_kinds for edge in index.from_parent(kind, each)] if self.under_kinds else [edge for edge in (index.direct_edge(child) for child in index.direct_children(each)) if edge is not None]
+            pending.extend(edge.child for edge in edges if edge.display == "direct" and edge.child.source is not None and edge.child.source.file == self._file and self._held_only_by(edge.child, edge.kind, each))
+        return found
+
+    def _held_only_by(self, child: Node, kind: str, parent: Node) -> bool:
+        """Whether parent is the only node holding child by kind, as an example two scenarios share is not; a kind of
+        edge no two parents share holds it alone."""
+        return kind not in self.shared_kinds or all(edge.parent is parent for edge in self._nodes.edge_index.of(kind) if edge.child is child)
+
+    def _read_here(self, path: str) -> Node | None:
+        """The node at path (``_held``), when the graph read it from this file."""
+        return next((node for node in self._held(path) if node.source is not None and node.source.file == self._file), None)
+
+    def _held(self, path: str) -> list[Node]:
+        """The nodes at path (``Node.path``), the path an edit read its part at: one for each file it is written in."""
+        return self._nodes.nodes_at_path(path)
+
+    def _count_children_of(self, parent: Node) -> None:
+        """Count parent's children again, by the kind of edge its practice counts them by (``children_counted_by``),
+        when parent keeps a count of them."""
+        if self.children_counted_by and parent.has_fact(_CHILD_COUNT_FACT):
+            parent.data[_CHILD_COUNT_FACT] = len(self._nodes.edge_index.from_parent(self.children_counted_by, parent))

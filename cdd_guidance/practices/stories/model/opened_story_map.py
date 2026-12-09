@@ -22,10 +22,10 @@ from harness.markdown.format import Format
 from harness.whiteboard import Whiteboard
 
 from cdd_guidance.practices.stories.model.node_changes import FilesWritten, NodeChanges, said
-from cdd_guidance.practices.stories.model.drawn_taken_out import DrawnTakenOut
+from harness.graph.drawn_taken_out import DrawnTakenOut
 from cdd_guidance.practices.stories.model.links_followed import LinksFollowed
 from cdd_guidance.practices.stories.model.merged_line_edits import MergedLineEdits
-from cdd_guidance.practices.stories.model.moved_in_graph import MovedInGraph
+from cdd_guidance.practices.stories.model.moved_in_graph import StoryMovedInGraph
 from cdd_guidance.practices.stories.model.story_map_files import CONTEXT_FOLDER, STORY_FILE_SUFFIXES, STORY_TESTS_FOLDER, StoryMapFiles, is_story_map_file, map_files_beside
 
 if TYPE_CHECKING:
@@ -76,7 +76,7 @@ class LinesEdit:
     part: StoryNode
     nodes: list[Node]
     write: Callable[[NodeLines, Node], bool]
-    change: Callable[[MovedInGraph], bool]
+    change: Callable[[StoryMovedInGraph], bool]
     also: tuple[Path, Callable[[], bool]] | None = None
     # Each heading another markdown file writes one of the nodes under, such as a story's heading in its scenarios
     # file, with that node, written as write writes the node's own lines.
@@ -384,7 +384,7 @@ class OpenedStoryMap:
 
     def _taken_in_graph(self, edit: LinesEdit, paths: list[Path], written: FilesWritten) -> bool:
         """Have the knowledge graph take the edit's change on its nodes; whether it could."""
-        in_graph = MovedInGraph(self._stories.reading.in_graph, self._file_in_graph)
+        in_graph = StoryMovedInGraph(self._stories.reading.in_graph, self._file_in_graph)
         return self._session.session_graph.changed_in_place([*paths, *written.paths], lambda: edit.change(in_graph))
 
     def _lines_of(self, node: Node) -> NodeLines:

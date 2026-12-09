@@ -29,7 +29,7 @@ from harness.installation.data_class import SourceFile, attribute_data, data_fie
 from harness.mcp.mcp_annotations import mcp
 
 from cdd_guidance.practices.source_code import CallGraph
-from cdd_guidance.practices.stories.model.drawn_taken_out import DrawnTakenOut
+from harness.graph.drawn_taken_out import DrawnTakenOut
 from cdd_guidance.practices.stories.model.story_map_files import story_path_in
 from cdd_guidance.practices.stories.model.term_links import term_targets
 from cdd_guidance.practices.source_code import CodeBody, CodeReadWith, WrittenBlock
