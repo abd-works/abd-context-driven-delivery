@@ -42,7 +42,7 @@ A plan with parts, such as phases, is one card for each part, in order, never on
 
 ## Test only what changed
 
-After each change, run only the unit specs of what it changed, never a whole tier. Run no heavy or e2e spec while robots are working; writing or changing one is fine, and each report lists the heavy and e2e specs its change touches. Once every robot is done, the lead runs the whole unit, heavy and e2e tiers once, for all the changes together.
+After each change, run only the unit specs of what it changed, never a whole tier. A robot runs no heavy or e2e spec; writing or changing one is fine, and each report lists the heavy and e2e specs its change touches. As soon as a robot reports a card done, the lead runs the heavy and e2e specs its report names, those of the areas it changed and no others, and has that robot fix what they find, so a break is found before later work sits on it. The lead runs the whole unit, heavy and e2e tiers only once every robot is done, or when the person asks from the band's full-run button, for all the changes together.
 
 ## Check robot alive
 
@@ -131,6 +131,7 @@ Hand out the robots' next cards. Send each robot its card's words exactly as wri
 - At most {most robots at once} robots run at once: the queue named only the robots below, and the rest wait for a later hand-out.
 - An Agent call that returned an error started no robot: start that robot again, alone in its own message. Never tell the person a robot is running until its Agent call returned a launched agent.
 - When a robot reports a card finished, mark it done with item.done; its next card follows.
+- When a robot reports a failing test in another robot's code area, send the test's name and output to the robot that owns that area with SendMessage, or keep it until that robot is done; never tell the reporting robot to fix it, since the owner may be editing that test and a fix from outside overwrites its uncommitted work.
 - {check robot alive}
 
 The robots and their cards:

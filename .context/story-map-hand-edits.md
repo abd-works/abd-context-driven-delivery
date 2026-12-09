@@ -185,3 +185,68 @@ Card ae933c4525da. Before a robot works a card, the lead reads the card's plan a
 *Given* Sparky holds Add a band button (d), which changes the prompt queue's band
 *When* the lead examines card [d]'s plan
 *Then* card [d]'s steps name the cdd_claude_mod overlay
+
+## Under (E) Guide Robots Through Cards
+
+### (S) Robot --> Report Failing Test In Another Robot's Area
+
+Card f42b7fad8eb5. The story line is already on `.context/story-map.md` (uncommitted, another chat's work there); these are its scenarios, for `story_tests/queue-prompts-for-later/guide-robots-through-cards/report-failing-test-in-another-robots-area/report_failing_test_in_another_robots_area_story.test.md`. Robots share one checkout, each owning one code area. A test that fails in another robot's area is usually that robot's work in progress, so a robot that fixes it overwrites uncommitted work and repeats an investigation already under way. A robot fixes a failing test in its own area, and reports a failing test in another robot's area to the lead with the test's name and output, never fixing it; the lead passes it to the robot that owns the area, or has it fixed once that area is free.
+
+#### Scenario: A robot fixes a failing test in its own area
+
+*Given* Sparky owns the robot brief and queue instructions, working Write the hand-out rule (a)
+*When* Sparky's run of prompt_queue_spec.py fails on the brief's own example
+*Then* Sparky fixes the failing example as part of card [a]
+
+#### Scenario: A robot reports a failing test in another robot's area
+
+*Given* Sparky works Write the hand-out rule (a), and Gears owns the band's view
+*When* Sparky's run of the mod tests fails on a queue-view test
+*Then* Sparky reports the test's name and output to the lead, naming card [a]
+*And* Sparky leaves the queue-view test as it is
+
+#### Scenario: The lead passes a reported failing test to the robot that owns its area
+
+*Given* Sparky reported a failing queue-view test, and Gears owns the band's view
+*When* the lead reads Sparky's report
+*Then* the lead sends the test's name and output to Gears
+
+## Under (E) Share Queue Among Robots (Gears)
+
+### (S) Lead --> Run Impacted Heavy And E2e After Each Robot
+
+Card de864049c829 (decided by the person, 2026-12-08). Robots run only the unit specs of their own changes, so the heavy and e2e specs their changes touch wait. Waiting for every robot before running any of them lets a break sit for hours under later work. So as soon as a robot reports a card done, the lead runs the heavy and e2e specs its report names, those of the areas it changed and no others, and has the robot fix what they find. The whole unit, heavy and e2e run waits until every robot is done, or until the person asks for it from the band.
+
+#### Scenario: Run a finished robot's heavy and e2e specs
+
+*Given* Sparky and Gizmo work their cards, and Sparky reports card [a] done, naming prompt_queue_heavy_spec.py as still to run
+*When* the lead reads Sparky's report
+*Then* the lead runs prompt_queue_heavy_spec.py alone, not the whole heavy tier, while Gizmo keeps working
+
+#### Scenario: Run the full tiers once every robot is done
+
+*Given* Sparky and Gizmo both reported their last cards done
+*When* the lead has run each one's impacted specs
+*Then* the lead runs the whole unit, heavy and e2e tiers once, for all the changes together
+
+### (S) Person --> Ask Lead For Full Run
+
+Card de864049c829. The person may want the whole run before every robot is done, such as before a release. The open band's full-run button opens a short form: the unit, heavy and e2e tiers, each on until pressed off, and Ask. Ask queues a card on the bot lead (`queue.ask_full_run`), naming the tiers asked, so the lead takes it at its next hand-out as its own card; the form closes.
+
+#### Scenario: Ask the lead for a full run of every tier
+
+*Given* the queue is open with Sparky working card [a]
+*When* the person presses the full-run button, then Ask
+*Then* a card for the lead asks for the whole unit, heavy and e2e tiers
+
+#### Scenario: Ask for only some tiers
+
+*Given* the full-run form is open
+*When* the person presses e2e off, then Ask
+*Then* the lead's card asks for the whole unit and heavy tiers, and not e2e
+
+#### Scenario: Ask with every tier off asks nothing
+
+*Given* the full-run form is open
+*When* the person presses unit, heavy and e2e off
+*Then* Ask is not shown, and no card is queued

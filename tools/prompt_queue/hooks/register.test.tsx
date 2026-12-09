@@ -3680,6 +3680,13 @@ test('the hand-out tells each robot to read the robot brief at its whole path be
   expect(asked[0]).toContain('/hooks/queue/robot-brief.md before you start')
 })
 
+// Asked 2026-12-08: robots sharing one checkout fixed each other's tests, overwriting work in progress.
+test("the hand-out tells the lead to pass a failing test a robot reports in another robot's area to the robot that owns it", async ($, on) => {
+  const { asked } = await handOut($, on, ROBOT_CARDS)
+
+  expect(asked[0]).toContain("When a robot reports a failing test in another robot's code area, send the test's name and output to the robot that owns that area")
+})
+
 test("the hand-out carries none of the brief's rules itself", async ($, on) => {
   const { asked } = await handOut($, on, ROBOT_CARDS)
 
@@ -3936,4 +3943,40 @@ test('a helper sub-agent whose prompt only mentions a card is no robot: the queu
   const { seeded, started } = await agentStarted($, on, 'Write the session handoff', 'Write the handoff. The queue stands at card [a]: Write the scenarios, step 2.')
 
   expect([seeded.stored.robotAgents?.value ?? {}, started]).toEqual([{}, ['Write the session handoff']])
+})
+
+// Card 6247ba0fd0e4 (2026-12-09): the lead set a robot's card's steps, then its own task list, with no card of its own,
+// was copied over that card and wiped the robot's steps.
+const BOLT_STEPS = [{ text: 'Run the unit tier', state: 'in_progress' }, { text: 'Report', state: 'pending' }] as Step[]
+
+test("the lead setting a robot's card's steps does not make that card its own: its next task list leaves the card as it is", async ($, on) => {
+  const seeded = seedQueue(on, true, '', ROBOT_CARDS, true, null, '')
+  seeded.setSubAgentMode(true)
+  planToolAnswers(on)
+  await $.tool.call({ tool: 'mcp__cdd__item_set_steps', item: 'b', steps: BOLT_STEPS })
+  seeded.prompts[2]!.steps = BOLT_STEPS.map(step => ({ ...step }))
+
+  await $.tool.call({ tool: PLAN_TOOL, items: PLANNED })
+
+  expect(seeded.prompts[2]!.steps!.map(step => step.text)).toEqual(['Run the unit tier', 'Report'])
+})
+
+test("a card worked by the lead and since given to a robot is no longer the lead's: its task list leaves the card as it is", async ($, on) => {
+  const seeded = seedQueue(on, true, '', ROBOT_CARDS.map(card => (card.id === 'b' ? { ...card, steps: BOLT_STEPS.map(step => ({ ...step })) } : card)), true, null, 'b')
+  seeded.setSubAgentMode(true)
+  planToolAnswers(on)
+
+  await $.tool.call({ tool: PLAN_TOOL, items: PLANNED })
+
+  expect(seeded.prompts[2]!.steps!.map(step => step.text)).toEqual(['Run the unit tier', 'Report'])
+})
+
+test("the lead's task list is still copied onto the lead's own card", async ($, on) => {
+  const seeded = seedQueue(on, true, '', [...ROBOT_CARDS, { id: 'l', text: 'Fix a typo in the brief', robot: 'lead' }] as Prompt[], true, null, 'l')
+  seeded.setSubAgentMode(true)
+  planToolAnswers(on)
+
+  await $.tool.call({ tool: PLAN_TOOL, items: PLANNED })
+
+  expect(seeded.prompts[3]!.steps!.map(step => step.text)).toEqual(['Read the epic', 'Write the stories'])
 })
