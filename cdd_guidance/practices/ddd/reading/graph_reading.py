@@ -270,6 +270,24 @@ class DddReading(HoldsProjectTestCode, PracticeReading):
         (*DomainModelAsRead*)."""
         return DomainModelAsRead(self, file)
 
+    def block_retyped(self, block: Node, kind: str | None) -> None:
+        """Make block, a building block read from code, kind, the building block its class's stereotypes now name, as a
+        read of the code makes it once an edit changed them: held by kind and the id kind gives it, and held by its
+        aggregate as its root or as one of its parts. A block already of kind, or whose class's stereotypes name none,
+        is left as it is."""
+        if kind is None or kind == block.type:
+            return
+        self.in_graph.release(block)
+        block.node_id = block.node_id.replace(f"ddd:{block.type}:", f"ddd:{kind}:", 1)
+        block.type = kind
+        self.in_graph.hold(block)
+        block.forget_rules()
+        held_by = "root" if kind == "EntityRoot" else "owns"
+        index = self.in_graph.edge_index
+        for edge in [edge for edge in index.of() if edge.child is block and edge.kind in ("root", "owns") and edge.kind != held_by]:
+            index.drop(lambda each, edge=edge: each is edge)
+            self.graph.edges.link(held_by, edge.parent, block)
+
     @cached_property
     def domain_documents(self) -> "DomainDocuments":
         """The documents that describe the domain, as the last read read them, by path from the root."""
@@ -1043,10 +1061,14 @@ class _DescribedDomain:
         """Keep the owner described, the context a document heads the aggregate under (`## Ordering | custom`), names on
         the context whose folder holds the aggregate, when that folder's own card names none (`# Ordering`): a drawing
         of the document spells the cells' ids of the context and its aggregates with it, so a context without it is
-        drawn under ids no drawing holds."""
+        drawn under ids no drawing holds. A context a saved graph made holds its owner among its facts."""
         context = self._contexts.around(aggregate.source.file)
-        if context is not None and described.owner and not context.owner:
+        if context is None or not described.owner or context.get_fact("owner"):
+            return
+        if "owner" in context.graph_facts:
             context.owner = described.owner
+        else:
+            context.set_fact("owner", described.owner)
 
     def _read_aggregate(self, document: _DomainDocument, described: Aggregate) -> Node:
         """The aggregate at the document's section for it: the aggregate the folder of that name under the folder the

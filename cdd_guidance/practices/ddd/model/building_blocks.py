@@ -12,6 +12,7 @@ from typing import TYPE_CHECKING
 
 from harness.agent_tools import agent_toolset
 from harness.graph.heading_node_lines import HeadingNodeLines
+from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.persistent_node import PersistentNode
 from harness.markdown.markdown import heading_anchor
 
@@ -26,7 +27,6 @@ if TYPE_CHECKING:
     from harness.graph.file_texts import FileTexts
     from harness.graph.graph import Node
     from harness.graph.location import Location
-    from harness.graph.moved_in_graph import MovedInGraph
     from harness.guidance.guidance import PracticeGuidance
 
 # The order a card writes the stereotypes it knows, before any other.
@@ -139,14 +139,25 @@ class DomainClass(DomainNode, OoadClass):
         return CardSection(read).lines()
 
     def span_taken(self, moved: "MovedInGraph", operation: str, arguments: dict) -> None:
-        """Have the knowledge graph read the building block again from its card, under its aggregate: its stereotypes
-        make it the kind of block it is, a root, an entity or a value object, which a fact given to the node it was
-        cannot change (``read_again_from_span``). A block the code declares is the kind the code makes it, which its
-        card does not change, so it is given the facts as any node is."""
-        if self._graph_node.source.file != self.change_file:
-            super().span_taken(moved, operation, arguments)
+        """Have the knowledge graph take the edit as a read of the block's file gives it. A block read from its card is
+        read again from the card, under its aggregate: its stereotypes make it the kind of block it is, a root, an
+        entity or a value object, which a fact given to the node it was cannot change (``read_again_from_span``). A
+        block read from code is given each fact the edit sets, and so is the class Clean Engineering read there, as the
+        code now declares it, found by the `isA` link the read made between them; and the block becomes the
+        kind the class's stereotypes now name (``DddReading.block_retyped``)."""
+        node = self._graph_node
+        if node.source.file == self.change_file and self.lines_format == "markdown":
+            self.read_again_from_span(moved)
             return
-        self.read_again_from_span(moved)
+        in_graph = node.practice.reading.in_graph
+        declared = next((edge.child for edge in in_graph.edge_index.leaving(node) if edge.kind == "isA"), None)
+        super().span_taken(moved, operation, arguments)
+        if declared is None:
+            return
+        moved_in_code = MovedInGraph(declared.practice.reading.in_graph, declared.source.file)
+        for fact, value in arguments.items():
+            moved_in_code.fact_given(declared, fact, value)
+        node.practice.reading.block_retyped(node, kind_named_by(declared.get_fact("stereotypes") or []))
 
     @staticmethod
     def named(name: str, stereotypes: list[str]) -> "DomainClass":
