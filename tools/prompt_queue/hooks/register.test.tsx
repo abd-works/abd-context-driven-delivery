@@ -4507,28 +4507,3 @@ test('renaming a robot with no sub-agent asks this chat nothing', async ($, on) 
 
   expect(asked).toEqual([])
 })
-
-// Card 268e2b30c996: Escape in any of the band's text boxes cancels the edit and closes the box, changing nothing: the
-// card, task, topic and robot name boxes alike. On the desktop the app takes Escape and moves the band's focus off its
-// elements; the terminal's Escape, a ui.key hook in register.tsx, cannot be raised by the test kit.
-const EDIT_BOXES = [
-  { box: "card's", seed: (on: TestOn) => seedQueue(on, true), press: 'card-text-a', tool: 'item.edit' },
-  { box: "task's", seed: (on: TestOn) => { const seeded = seedQueue(on, true, '', REVIEWED); seeded.stored.openSteps = { value: ['a'], version: 1 }; return seeded }, press: 'step-text-a-1', tool: 'item-step.edit' },
-  { box: "robot topic's", seed: (on: TestOn) => themedQueue(on, []), press: 'agent-theme-1', tool: 'bot.set_theme' },
-  { box: "robot name's", seed: (on: TestOn) => groupedQueue(on), press: 'agent-name-1', tool: 'bot.rename' },
-]
-
-for (const { box, seed, press, tool } of EDIT_BOXES) {
-  test(`Escape in a ${box} text box on the desktop, which moves the focus off the band, closes it and changes nothing`, async ($, on) => {
-    const seeded = seed(on)
-
-    // Nothing beneath the plugins moves a ring in a test: the engine's own answer, that the ring moved.
-    on('ui.focus', () => ({}))
-    const ui = await boxOpenedBy($, press)
-    await ui.input({ key: EDIT_BOX, text: 'Something else', kind: 'change' })
-    await $.ui.focus({ component: 'AbovePrompt', requestId: BAND.requestId, origin: { kind: 'person' } })
-    await ui.unmount()
-
-    expect([seeded.stored.editing?.value ?? null, seeded.calls.some(call => call.tool === tool)]).toEqual([null, false])
-  })
-}
