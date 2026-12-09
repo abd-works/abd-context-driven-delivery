@@ -16051,3 +16051,404 @@ Traceback (most recent call last):
   File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 181, in _waiting
     raise EditWaitsInChangeLog(said)
 harness.graph.write_failures.EditWaitsInChangeLog: markdown has not written an earlier change of .context/story-map.md, which waits in the change log, so change 2 (add_story on increments/built) waits behind it; the edit waits in the change log and is not on the map yet: graph.synch reads the file again and writes it
+2026-12-09T03:57:33Z board.overview PracticesNotRegistered: no practices are registered with PRACTICE_CATALOGUE in this process; import the package that defines them
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1069, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 895, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 832, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\kanban\board.py", line 139, in load
+    return cls(Sessions.of_project(project), call=call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\kanban\board.py", line 127, in __init__
+    self.catalogued_practices = practices if practices is not None else BOARD_PRACTICES.of(sessions)
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\kanban\board_practices.py", line 78, in of
+    held = self._held[sessions] = BoardPractices(CatalogPractice.of_practices(PRACTICE_CATALOGUE.create_all()))
+                                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\practice_catalogue.py", line 145, in create_all
+    made = {name: practice_class(**arguments) for name, practice_class in zip(self.names, self.practice_classes)}
+                                                                              ^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\practice_catalogue.py", line 114, in names
+    return self._registered().names
+           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\practice_catalogue.py", line 173, in _registered
+    raise PracticesNotRegistered()
+harness.guidance.practice_catalogue.PracticesNotRegistered: no practices are registered with PRACTICE_CATALOGUE in this process; import the package that defines them
+2026-12-09T03:57:56Z session.hand_edit_refusal PracticesNotRegistered: no practices are registered with PRACTICE_CATALOGUE in this process; import the package that defines them
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1069, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 898, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\session.py", line 156, in hand_edit_refusal
+    reasons = (output.guidance.hand_edit_refusal(path) for output in self.own_practices.values())
+                                                                     ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\session.py", line 783, in own_practices
+    return dict(self.session_practices.every)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\practices\session_practices.py", line 31, in every
+    self._outputs = {practice.key: PracticeSessionOutput(practice, self._session) for practice in PRACTICE_CATALOGUE.create_all()}
+                                                                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\practice_catalogue.py", line 145, in create_all
+    made = {name: practice_class(**arguments) for name, practice_class in zip(self.names, self.practice_classes)}
+                                                                              ^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\practice_catalogue.py", line 114, in names
+    return self._registered().names
+           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\practice_catalogue.py", line 173, in _registered
+    raise PracticesNotRegistered()
+harness.guidance.practice_catalogue.PracticesNotRegistered: no practices are registered with PRACTICE_CATALOGUE in this process; import the package that defines them
+2026-12-09T03:57:56Z session.check_changed_artifact PracticesNotRegistered: no practices are registered with PRACTICE_CATALOGUE in this process; import the package that defines them
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1069, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 898, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\session.py", line 149, in check_changed_artifact
+    return ChangedArtifact(self, path, call).check()
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 74, in check
+    path = self._in_roots()
+           ^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 118, in _in_roots
+    return path if self._session.session_files.in_root(path) else None
+                   ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\files\session_files.py", line 308, in in_root
+    return any(path == root or root in path.parents for root in self._roots)
+                                                                ^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\files\session_files.py", line 313, in _roots
+    return (Path(self._session.work_root).resolve(), *self.file_manager.roots)
+                                                      ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\files\session_files.py", line 91, in file_manager
+    practices = self._session.own_practices.values()
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\session.py", line 783, in own_practices
+    return dict(self.session_practices.every)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\practices\session_practices.py", line 31, in every
+    self._outputs = {practice.key: PracticeSessionOutput(practice, self._session) for practice in PRACTICE_CATALOGUE.create_all()}
+                                                                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\practice_catalogue.py", line 145, in create_all
+    made = {name: practice_class(**arguments) for name, practice_class in zip(self.names, self.practice_classes)}
+                                                                              ^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\practice_catalogue.py", line 114, in names
+    return self._registered().names
+           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\practice_catalogue.py", line 173, in _registered
+    raise PracticesNotRegistered()
+harness.guidance.practice_catalogue.PracticesNotRegistered: no practices are registered with PRACTICE_CATALOGUE in this process; import the package that defines them
+2026-12-09T03:59:29Z board.overview PracticesNotRegistered: no practices are registered with PRACTICE_CATALOGUE in this process; import the package that defines them
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1069, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 895, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 832, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\kanban\board.py", line 139, in load
+    return cls(Sessions.of_project(project), call=call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\kanban\board.py", line 127, in __init__
+    self.catalogued_practices = practices if practices is not None else BOARD_PRACTICES.of(sessions)
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\kanban\board_practices.py", line 78, in of
+    held = self._held[sessions] = BoardPractices(CatalogPractice.of_practices(PRACTICE_CATALOGUE.create_all()))
+                                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\practice_catalogue.py", line 145, in create_all
+    made = {name: practice_class(**arguments) for name, practice_class in zip(self.names, self.practice_classes)}
+                                                                              ^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\practice_catalogue.py", line 114, in names
+    return self._registered().names
+           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\practice_catalogue.py", line 173, in _registered
+    raise PracticesNotRegistered()
+harness.guidance.practice_catalogue.PracticesNotRegistered: no practices are registered with PRACTICE_CATALOGUE in this process; import the package that defines them
+2026-12-09T03:59:30Z board.overview PracticesNotRegistered: no practices are registered with PRACTICE_CATALOGUE in this process; import the package that defines them
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1069, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 895, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 832, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\kanban\board.py", line 139, in load
+    return cls(Sessions.of_project(project), call=call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\kanban\board.py", line 127, in __init__
+    self.catalogued_practices = practices if practices is not None else BOARD_PRACTICES.of(sessions)
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\kanban\board_practices.py", line 78, in of
+    held = self._held[sessions] = BoardPractices(CatalogPractice.of_practices(PRACTICE_CATALOGUE.create_all()))
+                                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\practice_catalogue.py", line 145, in create_all
+    made = {name: practice_class(**arguments) for name, practice_class in zip(self.names, self.practice_classes)}
+                                                                              ^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\practice_catalogue.py", line 114, in names
+    return self._registered().names
+           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\practice_catalogue.py", line 173, in _registered
+    raise PracticesNotRegistered()
+harness.guidance.practice_catalogue.PracticesNotRegistered: no practices are registered with PRACTICE_CATALOGUE in this process; import the package that defines them
+2026-12-09T04:00:31Z board.overview PracticesNotRegistered: no practices are registered with PRACTICE_CATALOGUE in this process; import the package that defines them
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1069, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 895, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 832, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\kanban\board.py", line 139, in load
+    return cls(Sessions.of_project(project), call=call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\kanban\board.py", line 127, in __init__
+    self.catalogued_practices = practices if practices is not None else BOARD_PRACTICES.of(sessions)
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\kanban\board_practices.py", line 78, in of
+    held = self._held[sessions] = BoardPractices(CatalogPractice.of_practices(PRACTICE_CATALOGUE.create_all()))
+                                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\practice_catalogue.py", line 145, in create_all
+    made = {name: practice_class(**arguments) for name, practice_class in zip(self.names, self.practice_classes)}
+                                                                              ^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\practice_catalogue.py", line 114, in names
+    return self._registered().names
+           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\practice_catalogue.py", line 173, in _registered
+    raise PracticesNotRegistered()
+harness.guidance.practice_catalogue.PracticesNotRegistered: no practices are registered with PRACTICE_CATALOGUE in this process; import the package that defines them
+2026-12-09T04:01:07Z session.toggle_guidance PracticesNotRegistered: no practices are registered with PRACTICE_CATALOGUE in this process; import the package that defines them
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1069, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 898, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\session.py", line 196, in toggle_guidance
+    return self.guidance.toggle(part, name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\practices\guidance_selection.py", line 300, in toggle
+    self._select_while_held(lambda: self._toggled(part, name), f"guidance {part} {name} toggled")
+  File "C:\dev\abd-context-driven-delivery\space\session\practices\guidance_selection.py", line 353, in _select_while_held
+    self._session.record.update(selected, said)
+  File "C:\dev\abd-context-driven-delivery\space\session\session_record.py", line 375, in update
+    change(fields)
+  File "C:\dev\abd-context-driven-delivery\space\session\practices\guidance_selection.py", line 336, in selected
+    stages, practices, formats = choice()
+                                 ^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\practices\guidance_selection.py", line 300, in <lambda>
+    self._select_while_held(lambda: self._toggled(part, name), f"guidance {part} {name} toggled")
+                                    ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\practices\guidance_selection.py", line 306, in _toggled
+    offered = {
+              ^
+  File "C:\dev\abd-context-driven-delivery\space\session\practices\guidance_selection.py", line 308, in <lambda>
+    "practice": lambda: [(practice.key, practice.is_selected) for practice in self.practices],
+                                                                              ^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\practices\guidance_selection.py", line 226, in practices
+    return [PracticeSelection(output) for output in self._outputs]
+                                                    ^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\practices\guidance_selection.py", line 418, in _outputs
+    return list(self._session.own_practices.values())
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\session.py", line 783, in own_practices
+    return dict(self.session_practices.every)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\practices\session_practices.py", line 31, in every
+    self._outputs = {practice.key: PracticeSessionOutput(practice, self._session) for practice in PRACTICE_CATALOGUE.create_all()}
+                                                                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\practice_catalogue.py", line 145, in create_all
+    made = {name: practice_class(**arguments) for name, practice_class in zip(self.names, self.practice_classes)}
+                                                                              ^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\practice_catalogue.py", line 114, in names
+    return self._registered().names
+           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\practice_catalogue.py", line 173, in _registered
+    raise PracticesNotRegistered()
+harness.guidance.practice_catalogue.PracticesNotRegistered: no practices are registered with PRACTICE_CATALOGUE in this process; import the package that defines them
+2026-12-09T04:01:07Z board.overview PracticesNotRegistered: no practices are registered with PRACTICE_CATALOGUE in this process; import the package that defines them
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1069, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 895, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 832, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\kanban\board.py", line 139, in load
+    return cls(Sessions.of_project(project), call=call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\kanban\board.py", line 127, in __init__
+    self.catalogued_practices = practices if practices is not None else BOARD_PRACTICES.of(sessions)
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\kanban\board_practices.py", line 78, in of
+    held = self._held[sessions] = BoardPractices(CatalogPractice.of_practices(PRACTICE_CATALOGUE.create_all()))
+                                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\practice_catalogue.py", line 145, in create_all
+    made = {name: practice_class(**arguments) for name, practice_class in zip(self.names, self.practice_classes)}
+                                                                              ^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\practice_catalogue.py", line 114, in names
+    return self._registered().names
+           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\practice_catalogue.py", line 173, in _registered
+    raise PracticesNotRegistered()
+harness.guidance.practice_catalogue.PracticesNotRegistered: no practices are registered with PRACTICE_CATALOGUE in this process; import the package that defines them
+2026-12-09T04:01:07Z board.overview PracticesNotRegistered: no practices are registered with PRACTICE_CATALOGUE in this process; import the package that defines them
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1069, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 895, in on_subject
+    found = self._load(**{name: arguments.pop(name) for name in self._identity_names if name in arguments})
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 832, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\kanban\board.py", line 139, in load
+    return cls(Sessions.of_project(project), call=call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\kanban\board.py", line 127, in __init__
+    self.catalogued_practices = practices if practices is not None else BOARD_PRACTICES.of(sessions)
+                                                                        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\kanban\board_practices.py", line 78, in of
+    held = self._held[sessions] = BoardPractices(CatalogPractice.of_practices(PRACTICE_CATALOGUE.create_all()))
+                                                                              ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\practice_catalogue.py", line 145, in create_all
+    made = {name: practice_class(**arguments) for name, practice_class in zip(self.names, self.practice_classes)}
+                                                                              ^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\practice_catalogue.py", line 114, in names
+    return self._registered().names
+           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\practice_catalogue.py", line 173, in _registered
+    raise PracticesNotRegistered()
+harness.guidance.practice_catalogue.PracticesNotRegistered: no practices are registered with PRACTICE_CATALOGUE in this process; import the package that defines them
+2026-12-09T04:01:09Z session.toggle_guidance PracticesNotRegistered: no practices are registered with PRACTICE_CATALOGUE in this process; import the package that defines them
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1069, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 898, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\session.py", line 196, in toggle_guidance
+    return self.guidance.toggle(part, name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\practices\guidance_selection.py", line 300, in toggle
+    self._select_while_held(lambda: self._toggled(part, name), f"guidance {part} {name} toggled")
+  File "C:\dev\abd-context-driven-delivery\space\session\practices\guidance_selection.py", line 353, in _select_while_held
+    self._session.record.update(selected, said)
+  File "C:\dev\abd-context-driven-delivery\space\session\session_record.py", line 375, in update
+    change(fields)
+  File "C:\dev\abd-context-driven-delivery\space\session\practices\guidance_selection.py", line 336, in selected
+    stages, practices, formats = choice()
+                                 ^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\practices\guidance_selection.py", line 300, in <lambda>
+    self._select_while_held(lambda: self._toggled(part, name), f"guidance {part} {name} toggled")
+                                    ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\practices\guidance_selection.py", line 306, in _toggled
+    offered = {
+              ^
+  File "C:\dev\abd-context-driven-delivery\space\session\practices\guidance_selection.py", line 308, in <lambda>
+    "practice": lambda: [(practice.key, practice.is_selected) for practice in self.practices],
+                                                                              ^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\practices\guidance_selection.py", line 226, in practices
+    return [PracticeSelection(output) for output in self._outputs]
+                                                    ^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\practices\guidance_selection.py", line 418, in _outputs
+    return list(self._session.own_practices.values())
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\session.py", line 783, in own_practices
+    return dict(self.session_practices.every)
+                ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\practices\session_practices.py", line 31, in every
+    self._outputs = {practice.key: PracticeSessionOutput(practice, self._session) for practice in PRACTICE_CATALOGUE.create_all()}
+                                                                                                  ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\practice_catalogue.py", line 145, in create_all
+    made = {name: practice_class(**arguments) for name, practice_class in zip(self.names, self.practice_classes)}
+                                                                              ^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\practice_catalogue.py", line 114, in names
+    return self._registered().names
+           ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\guidance\practice_catalogue.py", line 173, in _registered
+    raise PracticesNotRegistered()
+harness.guidance.practice_catalogue.PracticesNotRegistered: no practices are registered with PRACTICE_CATALOGUE in this process; import the package that defines them
