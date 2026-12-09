@@ -348,12 +348,9 @@ function placingPrompt(draft: string, goals: QueuedPrompt[]): string {
   ].join('\n')
 }
 
-// The moves sent to the cdd server and not yet answered, so only the last one draws the server's queue: an earlier
-// answer drawn while a later move waits would put the later card back for a moment.
-let movesWaiting = 0
-
-/** ↑ or ↓ on a card: the card moves on screen at once, then on the server, which takes seconds to answer; a move the
- * server refuses draws the queue as the server holds it. */
+/** ↑ or ↓ on a card: the card moves on screen at once, then on the server. A move the server takes leaves the queue as
+ * drawn, since it is the server's order already, so the band is not drawn twice; a move the server refuses draws the
+ * queue as the server holds it. */
 export async function movePrompt($: EngineInterface, from: number, to: number): Promise<void> {
   const held = await heldQueue($)
   const moving = held.prompts[from]
@@ -363,18 +360,14 @@ export async function movePrompt($: EngineInterface, from: number, to: number): 
   const prompts = held.prompts.filter((_, place) => place !== from)
   prompts.splice(to, 0, moving)
   await update($, queue, () => ({ ...held, prompts }))
-  movesWaiting += 1
   try {
     await itemMove($, moving.id, to)
-    await tellRobotOfChange($, moving, `its cards were reordered; its cards still to do, in order: ${await robotOrderOf($, moving.robot)}`)
   } catch (thrown) {
     await showCallFailure($, thrown)
-  } finally {
-    movesWaiting -= 1
+    await drawQueue($).catch(failure => showCallFailure($, failure))
+    return
   }
-  if (movesWaiting === 0) {
-    await drawQueue($).catch(thrown => showCallFailure($, thrown))
-  }
+  await tellRobotOfChange($, moving, `its cards were reordered; its cards still to do, in order: ${await robotOrderOf($, moving.robot)}`)
 }
 
 export async function removePrompt($: EngineInterface, id: string): Promise<void> {
