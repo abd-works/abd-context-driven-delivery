@@ -3,7 +3,7 @@
 *Tools* are standalone toolsets an agent or an application calls beside the practices: *SubAgent* hands work to a background sub-agent, *Echo* shows an action's instructions inside a do-not-follow fence, *Granola* files meeting notes and writes the ones that matter as `.context` files, *PromptLog* writes what crossed to the model into the open session's logs, *PromptNotify* shows a toast naming the guidance a tool call used, and the prompt queue (*Queue*, *Bot*, *Item*, *ItemStep*) keeps the work a chat has queued for itself and its robots. Each sits in its own package (`tools/sub_agent`, `tools/echo`, `tools/granola`, `tools/prompt_log`, `tools/prompt_notify`, `tools/prompt_queue`) and imports none of the others; they share one card, `tools/.context/module-context.md`. `tools/drawio_viewer` is a small local web server beside them, not a toolset, and imports nothing from the framework. Nothing in the framework imports this module. The whole model of PromptNotify, internals included, is `tools/prompt_notify/.context/prompt-notify-model.md`; that document is canonical for it.
 
 - **Purpose:** Hold the toolsets that are useful on their own, outside any one practice or action: delegating to a sub-agent, reading what an action instructs, filing meeting notes as context, and showing and logging what crosses to the model.
-- **Seam (terms):** SubAgent, Echo, Granola, PromptLog, PromptNotify, ToastFile, Queue, Bot, Item, ItemStep, ItemSteps, ChatIdNotAnId, ChatNotKnown, QueueFileUnreadable, StepStateUnknown, StepNotPlanned, HumanStepIsThePersons, ItemTextEmpty, SavedQueueNotFound, RobotNotNamed, RobotNameTaken, FullRunTiersUnknown, PromptNotQueued, PromptHandedOff
+- **Seam (terms):** SubAgent, Echo, Granola, PromptLog, PromptNotify, ToastFile, Queue, Bot, Item, ItemStep, ItemSteps, ChatIdNotAnId, ChatNotKnown, QueueFileUnreadable, StepStateUnknown, StepNotPlanned, HumanStepIsThePersons, ItemTextEmpty, SavedQueueNotFound, RobotNotNamed, RobotNameTaken, FullRunTiersUnknown, NoPromptsToSend, PromptsSentToOwnChat, RobotRunsUnreadable, PromptNotQueued, PromptHandedOff
 - **Dependencies (one-way):** harness/annotations, harness/agent_tools, harness/installation, harness/hooks, harness/mcp, harness/guidance, harness/chat, space/session
 
 ## SubAgent
@@ -357,7 +357,7 @@ One piece of work on a chat's queue, drawn as a card. Its tools change it on its
 + delete_attachments(folder: Path)
 	// as it leaves the queue: deletes its files in the chat's attachments folder, and its record names them as deleted_attachments
 + handed_over(place: int, theme: str): str
-	// how it reads as card number place in a message that sends it to another chat: text, bot and theme, done, steps, files
+	// how it reads as card number place in a message that sends it to another chat: text, bot and theme, done, the chat it waits on, steps, files
 ---<<changes through>>--> Queue
 ---<<creates>>--> PastedFile
 ---<<answers>>--> WaitingDecision
