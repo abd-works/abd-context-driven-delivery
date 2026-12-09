@@ -120,6 +120,15 @@ with description("the change log a graph keeps its edits in"):
             with it("should keep the last position given"):
                 expect(ChangeLog(self.file).last_position).to(equal(2))
 
+        with context("that another server appended a change to its file since it read it, as a restarted server does"):
+            with before.each:
+                self.log.after(0)
+                ChangeLog(self.file).append(_change("Refunds"))
+                self.log.trim_to(1)
+
+            with it("should keep the other server's change when it is trimmed"):
+                expect([change.arguments["name"] for change in ChangeLog(self.file).after(1)]).to(equal(["Refunds"]))
+
     with context("that its file keeps one position for a format, as a log written before positions were kept for each fidelity"):
         with before.each:
             self.file.write_text(_change("Orders").at(1).line + "\n" + '{"format": "drawio", "passed": 1}\n', encoding="utf-8")
