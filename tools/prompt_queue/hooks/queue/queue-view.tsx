@@ -134,8 +134,7 @@ export function QueueView($: EngineInterface, e: AbovePromptEvent, state: QueueS
       {state.notice !== '' && <Text color="warning">{state.notice}</Text>}
       {state.isExpanded && state.chatChoices !== null && ChatChoicesView($, e, state)}
       {state.isExpanded && state.fullRunTiers !== null && FullRunFormView($, e, state.fullRunTiers)}
-      {state.isExpanded && RobotBriefView($, e, brief)}
-      <Box flexDirection="row" gap={1}>
+      <Box key="queue-buttons" flexDirection="row" gap={1}>
         {IconButtonView(elements, powerIcon(state), () => toggleQueueOn($))}
         {IconButtonView(elements, stackIcon(state), () => toggleExpanded($))}
         <Box width={ADD_COLUMNS}>
@@ -148,6 +147,7 @@ export function QueueView($: EngineInterface, e: AbovePromptEvent, state: QueueS
         {state.isExpanded && state.selected.length > 0 && IconButtonView(elements, sendToChatIcon(state), () => toggleChatChoices($))}
         {state.isExpanded && IconButtonView(elements, fullRunIcon(state), () => toggleFullRunForm($))}
         {state.isExpanded && IconButtonView(elements, FLUSH_ICON, () => flushQueue($))}
+        {state.isExpanded && RobotBriefView($, e, brief)}
       </Box>
     </Box>
   )

@@ -596,27 +596,13 @@ Card 9bf1c8620ee0. Once every open card is done or waits on the person, the queu
 
 ### (S) Person --> Edit Robot Instructions At Three Levels
 
-Card 905283a4263b. The person reads and changes what every robot is told from the queue band, without opening files. Under the band's robots, Robot instructions opens three edit boxes, each folded until the person opens it: Global, the CDD instructions and gotchas every robot of every project needs, kept in the cdd home (`~/.cdd/robot-brief.md`) so a reinstall keeps them; Project, what every robot of this repository needs, kept in the repository's `.cdd/robot-brief.md` so it is committed and shared; Session, what the robots of this ticket's run need, kept in the open session's folder (`.sessions/{session}/robot-brief.md`). Each box shows where its text is kept. A robot's brief is the standing rules the queue ships, then the global, the project and the session instructions, in that order, each under its own heading, and a level with no text adds nothing. The hand-out writes the joined brief anew for each hand-out, so a robot started after an edit reads it.
-
-#### Scenario: Open a level to read it
-
-*Given* the global instructions say Run specs with PYTHONUTF8=1
-*When* the person opens Robot instructions, then Global
-*Then* the Global box shows Run specs with PYTHONUTF8=1
-*And* it names the file it is kept in, the cdd home's robot-brief.md
-
-#### Scenario: Save an edit to a level
-
-*Given* the person has the Project box open, empty
-*When* the person types Never edit .context/story-map.md by hand and saves
-*Then* the repository's .cdd/robot-brief.md holds Never edit .context/story-map.md by hand
-*And* the Project box shows it
+Card 905283a4263b. The person reads and changes what every robot is told from the queue band, without opening files. Robot instructions opens three levels, each a file the person opens from the band: Global, the CDD instructions and gotchas every robot of every project needs, kept beside the standing rules in the CDD the server runs from; Project, what every robot of this repository needs, kept in the repository's `.cdd/robot-brief.md` so it is committed and shared; Session, what the robots of this ticket's run need, kept in the open session's folder (`.sessions/{session}/robot-brief.md`). A robot's brief is the standing rules the queue ships, then the global, the project and the session instructions, in that order, each under its own heading, and a level with no text adds nothing. The hand-out writes the joined brief anew for each hand-out, so a robot started after an edit reads it.
 
 #### Scenario: The session level follows the chat's open session
 
 *Given* the chat has session fix-board open
 *When* the person opens Robot instructions, then Session
-*Then* the Session box edits .sessions/fix-board/robot-brief.md
+*Then* the file viewer opens .sessions/fix-board/robot-brief.md
 
 #### Scenario: A new robot's brief holds every level in order
 
@@ -632,31 +618,42 @@ Card 905283a4263b. The person reads and changes what every robot is told from th
 *When* the queue hands out Bolt's card [a]
 *Then* Bolt's brief holds the standing rules and the global instructions, with no Project or Session heading
 
-#### Scenario: The global instructions survive a reinstall
+### (S) Person --> Open A Level's Instructions File From The Band
+
+Card 2df588b44564. Robot instructions is the last button on the band's button row, an icon with a tip. Pressing it shows the global, project and session levels beside it on that row, each a button that opens its file in the chat bar's file viewer, where the person reads and edits it; there is no edit box in the band. A refresh button, shown only while the levels are open, joins the robots' brief again, so the next robot started reads the files as they are now. The global level is kept beside the standing rules in the CDD the server runs from, so it is versioned and shipped with CDD, and an install keeps it as the person edited it unless told to replace it.
+
+#### Scenario: Press Robot instructions to show the levels beside it
+
+*Given* the queue band is open
+*When* the person presses Robot instructions, the last button on the button row
+*Then* Global, Project and Session show beside it on that row, with a refresh button after them
+
+#### Scenario: Press a level to open its file in the file viewer
+
+*Given* the project instructions are kept in C:/work/.cdd/robot-brief.md
+*When* the person presses Project
+*Then* the chat bar's file viewer opens C:/work/.cdd/robot-brief.md
+
+#### Scenario: A level kept nowhere says so
+
+*Given* the chat has no CDD session open
+*When* the person presses Robot instructions
+*Then* the row says Session kept nowhere: no CDD session open, and Session opens nothing
+
+#### Scenario: Refresh joins the robots' brief again
+
+*Given* the person edited the project instructions in the file viewer
+*When* the person presses refresh
+*Then* the robots' brief is joined again and holds the new project instructions
+
+#### Scenario: An install keeps the edited global instructions
 
 *Given* the global instructions say Run specs with PYTHONUTF8=1
 *When* CDD is installed again
-*Then* the Global box still shows Run specs with PYTHONUTF8=1
+*Then* the global instructions still say Run specs with PYTHONUTF8=1
 
-### (S) Person --> Open A Level's Instructions File From The Band
-
-Card 2df588b44564. Each open level of Robot instructions names the file its text is kept in as a link: pressing it opens that file in the app's file view, so the person reads the whole file where they read every other file. The level's box is as wide as the chat and holds the file's current text, and the band says plainly that Save replaces the whole file with what the box holds, so nobody wonders whether saving adds to the file or overwrites it.
-
-#### Scenario: Press a level's path to open its file
-
-*Given* the global instructions are kept in C:\Users\me\.cdd\robot-brief.md
-*When* the person opens Robot instructions, then Global, and presses C:\Users\me\.cdd\robot-brief.md
-*Then* the app opens C:\Users\me\.cdd\robot-brief.md in its file view
-
-#### Scenario: The box holds the file's current text, as wide as the chat
+#### Scenario: An install told to replace the global instructions replaces them
 
 *Given* the global instructions say Run specs with PYTHONUTF8=1
-*When* the person opens Robot instructions, then Global
-*Then* the Global box shows Run specs with PYTHONUTF8=1
-*And* the box is as wide as the chat
-
-#### Scenario: The band says Save replaces the whole file
-
-*Given* the person has the Project box open
-*When* the person reads the band under the box
-*Then* it says Save replaces the whole file with what the box holds
+*When* CDD is installed again, told to replace the global robot instructions
+*Then* the global instructions are those CDD ships

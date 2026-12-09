@@ -96,7 +96,7 @@ function promptQueueTools(prompts: Prompt[]) {
   const sends: { prompts: string[]; to_chat: string }[] = []
   // Each robot's theme, by its name, as bot.new and bot.set_theme keep it.
   const themes: Record<string, string> = {}
-  // The robots' instructions at each level, as robot-brief.edit keeps them.
+  // The robots' instructions at each level, as their files hold them.
   const brief = BRIEF_LEVELS.map(level => ({ ...level }))
   // As the cdd server answers: every open prompt in full, and only the latest done prompts, each in brief with its steps.
   const shown = () => {
@@ -128,13 +128,11 @@ function promptQueueTools(prompts: Prompt[]) {
   }
   const tools: Record<string, (args: Record<string, unknown>) => unknown> = {
     'queue.show_whole': () => answer(),
-    // As RobotBrief: the instructions at each level, a level's edit, and the brief joined for the hand-out.
+    // As RobotBrief: the instructions at each level and the brief joined for the hand-out.
     'robot-brief.show_whole': () => ({ levels: brief.map(level => ({ ...level })) }),
-    'robot-brief.edit': args => {
-      brief.find(level => level.name === args.level)!.text = String(args.text)
-      return ok
-    },
     'robot-brief.join': () => ({ path: JOINED_BRIEF }),
+    // As Chat.send: the message put in the chat's mailbox, such as an open_file its chat bar shows in its file viewer.
+    'chat.send': () => ({ name: CHAT }),
     // As Queue.show: the queue in brief, one line for each open card.
     'queue.show': () => prompts.filter(prompt => !prompt.is_done).map(prompt => `[${prompt.id}] ${prompt.text}`).join('\n'),
     // As Queue.hand_out decides: no card while an open card is on no bot; else each bot's first card that waits, at
@@ -4629,69 +4627,58 @@ test("the person's tick asks nothing while the queue is not playing", async ($, 
   expect(asked).toEqual([])
 })
 
-// Card 905283a4263b: the person views and edits the robots' instructions at three levels from the band.
-test('Robot instructions opens the global, project and session levels, each folded, as the cdd server answers them', async ($, on) => {
+// Card 905283a4263b, laid out again by card 2df588b44564: Robot instructions is the last button on the band's button
+// row; pressed, it shows the global, project and session levels beside it, each a button that opens its file in the
+// chat bar's file viewer, and a refresh that joins the robots' brief again.
+test('Robot instructions is the last button on the button row, and shows the global, project and session levels beside it', async ($, on) => {
   const seeded = await pressedQueue($, on, QUEUED.map(prompt => ({ ...prompt })), ['robot-brief'])
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const levels = await Promise.all(['global', 'project', 'session'].map(level => ui.find({ type: 'Button', key: `robot-brief-level-${level}` })))
-  const box = await ui.find({ key: 'robot-brief-box-global' })
+  const row = JSON.stringify(await ui.find({ type: 'Box', key: 'queue-buttons' }))
   await ui.unmount()
 
-  expect([levels.every(Boolean), Boolean(box), seeded.calls.some(call => call.tool === 'robot-brief.show_whole')]).toEqual([true, false, true])
+  expect([['queue-flush', 'robot-brief', 'robot-brief-level-global', 'robot-brief-level-project', 'robot-brief-kept-nowhere-session', 'robot-brief-join'].map(key => row.indexOf(`"${key}"`)).every((at, i, all) => at >= 0 && (i === 0 || at > all[i - 1]!)),
+    seeded.calls.some(call => call.tool === 'robot-brief.show_whole')]).toEqual([true, true])
 })
 
-test('the band shows no robot instructions until the person opens them', async ($, on) => {
+test('the band shows no robot instruction levels until the person presses Robot instructions', async ($, on) => {
   const seeded = seedQueue(on, true)
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const level = await ui.find({ type: 'Button', key: 'robot-brief-level-global' })
+  const refresh = await ui.find({ type: 'Button', key: 'robot-brief-join' })
   await ui.unmount()
 
-  expect([Boolean(level), seeded.calls.some(call => call.tool === 'robot-brief.show_whole')]).toEqual([false, false])
+  expect([Boolean(level), Boolean(refresh), seeded.calls.some(call => call.tool === 'robot-brief.show_whole')]).toEqual([false, false, false])
 })
 
-test('opening a level shows its text in its box and the file it is kept in', async ($, on) => {
+test("a level's button opens its file in the chat bar's file viewer", async ($, on) => {
+  const seeded = await pressedQueue($, on, QUEUED.map(prompt => ({ ...prompt })), ['robot-brief', 'robot-brief-level-project'])
+
+  expect(seeded.calls.find(call => call.tool === 'chat.send')?.args).toEqual({ chat: CHAT, kind: 'open_file', text: 'C:/work/.cdd/robot-brief.md', chat_folder: 'C:/work', conversation_id: CHAT })
+})
+
+test("the band shows no edit box: a level's text is edited in its file", async ($, on) => {
   await pressedQueue($, on, QUEUED.map(prompt => ({ ...prompt })), ['robot-brief', 'robot-brief-level-global'])
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const area = JSON.stringify(await ui.find({ type: 'Box', key: 'robot-brief-area' }))
-  const box = await ui.find({ key: 'robot-brief-box-global' })
+  const box = await ui.find({ type: 'Input', key: 'robot-brief-box-global' })
   await ui.unmount()
 
-  expect([(box as { props: { value: string } } | null)?.props.value, area.includes('C:/Users/me/.cdd/robot-brief.md')]).toEqual(['Run specs with PYTHONUTF8=1', true])
+  expect(Boolean(box)).toBe(false)
 })
 
-test("saving a level's box sends its text to robot-brief.edit and shows the saved text", async ($, on) => {
-  const seeded = await pressedQueue($, on, QUEUED.map(prompt => ({ ...prompt })), ['robot-brief', 'robot-brief-level-project'])
-  let ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  await ui.input({ key: 'robot-brief-box-project', text: 'Never edit the story map by hand' })
-  await ui.unmount()
-  ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const box = await ui.find({ key: 'robot-brief-box-project' })
-  await ui.unmount()
-
-  expect([seeded.calls.find(call => call.tool === 'robot-brief.edit')?.args, (box as { props: { value: string } } | null)?.props.value])
-    .toEqual([{ chat: CHAT, level: 'project', text: 'Never edit the story map by hand', chat_folder: 'C:/work', conversation_id: CHAT }, 'Never edit the story map by hand'])
-})
-
-test("Save beside a level's box saves what was typed in it", async ($, on) => {
-  const seeded = await pressedQueue($, on, QUEUED.map(prompt => ({ ...prompt })), ['robot-brief', 'robot-brief-level-project'])
+test('a level kept nowhere says so and opens nothing', async ($, on) => {
+  const seeded = await pressedQueue($, on, QUEUED.map(prompt => ({ ...prompt })), ['robot-brief'])
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  await ui.input({ key: 'robot-brief-box-project', text: 'Never edit the story map by hand', kind: 'change' })
+  const row = JSON.stringify(await ui.find({ type: 'Box', key: 'queue-buttons' }))
+  const button = await ui.find({ type: 'Button', key: 'robot-brief-level-session' })
   await ui.unmount()
-  const again = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  await again.press({ key: 'robot-brief-save-project' })
-  await again.unmount()
 
-  expect(seeded.brief.find(level => level.name === 'project')?.text).toBe('Never edit the story map by hand')
+  expect([row.includes('kept nowhere'), Boolean(button), seeded.calls.some(call => call.tool === 'chat.send')]).toEqual([true, false, false])
 })
 
-test('a level kept nowhere says so and opens no box', async ($, on) => {
-  await pressedQueue($, on, QUEUED.map(prompt => ({ ...prompt })), ['robot-brief', 'robot-brief-level-session'])
-  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const area = JSON.stringify(await ui.find({ type: 'Box', key: 'robot-brief-area' }))
-  const box = await ui.find({ key: 'robot-brief-box-session' })
-  await ui.unmount()
+test("refresh shows only while the levels are open, and joins the robots' brief again", async ($, on) => {
+  const seeded = await pressedQueue($, on, QUEUED.map(prompt => ({ ...prompt })), ['robot-brief', 'robot-brief-join'])
 
-  expect([Boolean(box), area.includes('Kept nowhere')]).toEqual([false, true])
+  expect(seeded.calls.filter(call => call.tool === 'robot-brief.join').length).toBe(1)
 })
 
 test('Robot instructions that the cdd server cannot answer show what failed', async ($, on) => {

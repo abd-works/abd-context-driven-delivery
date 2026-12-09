@@ -101,10 +101,6 @@ declare module 'claude-code' {
       answeringServer: string
       // The robots' instructions robot-brief.show_whole last answered while the person has them open; null while closed.
       shownBrief: RobotBriefJson | null
-      // The levels of the robots' instructions the person opened.
-      openBriefLevels: string[]
-      // What the person typed in each level's box and has not saved, by the level's name.
-      briefDrafts: Record<string, string>
       // What failed the last call of the robots' instructions; empty when it worked.
       briefFailure: string
     }

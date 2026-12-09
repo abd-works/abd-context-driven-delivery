@@ -5,13 +5,20 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from mamba import after, before, context, describe, it
-from expects import be_none, contain, equal, expect, raise_error
+from expects import be_none, contain, equal, expect
 
 from harness.installation.data_class import data_of
-from tools.prompt_queue.robot_brief import BriefLevel, BriefLevelNotKept, BriefLevelUnknown, RobotBrief
+from tools.prompt_queue.robot_brief import BriefLevel, RobotBrief
 
 # The standing rules the queue ships, which every robot's brief starts with.
 SHIPPED_BRIEF = Path(__file__).parent / "hooks" / "queue" / "robot-brief.md"
+
+
+def written(brief: RobotBrief, name: str, text: str) -> None:
+    """The person's instructions at a level, written in its file as they write it from the Files app's viewer."""
+    file = next(level.file for level in brief.levels if level.name == name)
+    file.parent.mkdir(parents=True, exist_ok=True)
+    file.write_text(text, encoding="utf-8")
 
 
 with describe(RobotBrief):
@@ -33,35 +40,15 @@ with describe(RobotBrief):
         expect(self.brief.levels[1].text).to(equal(""))
 
     with it("answers each level's name, the file it is kept in and its text, for the band"):
-        self.brief.edit("global", "Run specs with PYTHONUTF8=1")
+        written(self.brief, "global", "Run specs with PYTHONUTF8=1")
         shown = data_of(self.brief.show_whole())
         expect(shown["levels"][0]).to(equal({"name": "global", "path": str(self.folder / "home" / "robot-brief.md"), "text": "Run specs with PYTHONUTF8=1"}))
 
-    with context("that the person saves an edit to a level"):
-        with before.each:
-            self.answer = self.brief.edit("project", "Never edit .context/story-map.md by hand")
-
-        with it("writes the text to the level's file, making its folder"):
-            expect((self.folder / "repo" / ".cdd" / "robot-brief.md").read_text(encoding="utf-8")).to(equal("Never edit .context/story-map.md by hand"))
-
-        with it("answers only that it worked"):
-            expect(self.answer).to(equal({"ok": True}))
-
-        with it("shows the saved text on the level"):
-            expect(self.brief.levels[1].text).to(equal("Never edit .context/story-map.md by hand"))
-
-    with it("refuses an edit of a level that is none of global, project and session, writing nothing"):
-        expect(lambda: self.brief.edit("team", "Hello")).to(raise_error(BriefLevelUnknown))
-
-    with it("refuses an edit of a level kept nowhere, such as the session level of a call in no session"):
-        brief = RobotBrief("chat-1", [*self.levels[:2], BriefLevel("session", None)], self.folder / "standing.md", self.folder / "chat-1" / "robot-brief.md")
-        expect(lambda: brief.edit("session", "Work only on the board")).to(raise_error(BriefLevelNotKept))
-
     with context("that the hand-out joins the brief"):
         with before.each:
-            self.brief.edit("global", "Run specs with PYTHONUTF8=1")
-            self.brief.edit("project", "Never edit the story map by hand")
-            self.brief.edit("session", "Work only on the board")
+            written(self.brief, "global", "Run specs with PYTHONUTF8=1")
+            written(self.brief, "project", "Never edit the story map by hand")
+            written(self.brief, "session", "Work only on the board")
             self.answer = self.brief.join()
             self.joined = (self.folder / "chat-1" / "robot-brief.md").read_text(encoding="utf-8")
 
@@ -77,18 +64,18 @@ with describe(RobotBrief):
             expect(places).to(equal(sorted(places)))
 
         with it("is written anew at the next join, so a robot started after an edit reads it"):
-            self.brief.edit("session", "Work only on the story explorer")
+            written(self.brief, "session", "Work only on the story explorer")
             self.brief.join()
             expect((self.folder / "chat-1" / "robot-brief.md").read_text(encoding="utf-8")).to(contain("Work only on the story explorer"))
 
     with it("adds nothing for a level with no text"):
-        self.brief.edit("global", "Run specs with PYTHONUTF8=1")
+        written(self.brief, "global", "Run specs with PYTHONUTF8=1")
         self.brief.join()
         joined = (self.folder / "chat-1" / "robot-brief.md").read_text(encoding="utf-8")
         expect(("## Project" in joined, "## Session" in joined)).to(equal((False, False)))
 
     with it("adds nothing for a level whose text is only spaces"):
-        self.brief.edit("project", "  \n ")
+        written(self.brief, "project", "  \n ")
         self.brief.join()
         expect((self.folder / "chat-1" / "robot-brief.md").read_text(encoding="utf-8")).not_to(contain("## Project"))
 
@@ -103,12 +90,8 @@ with describe(RobotBrief):
             for name, value in self.saved.items():
                 os.environ.pop(name, None) if value is None else os.environ.__setitem__(name, value)
 
-        with it("keeps the global level in the cdd home, beside what an install never writes over"):
-            expect(RobotBrief.load("", call=self.call).levels[0].path).to(equal(str((self.folder / ".cdd" / "robot-brief.md").resolve())))
-
-        with it("keeps the global level in the stable lane's home when the dev lane's server answers, so both lanes read one"):
-            os.environ["CDD_HOME"] = str(self.folder / ".cdd" / "dev")
-            expect(RobotBrief.load("", call=self.call).levels[0].path).to(equal(str((self.folder / ".cdd" / "robot-brief.md").resolve())))
+        with it("keeps the global level beside the standing rules, in the CDD the server runs from, so it ships with CDD"):
+            expect(RobotBrief.load("", call=self.call).levels[0].path).to(equal(str(SHIPPED_BRIEF.resolve().with_name("global-robot-brief.md"))))
 
         with it("keeps the project level in the chat's checkout's .cdd folder"):
             expect(RobotBrief.load("", call=self.call).levels[1].path).to(equal(str(self.folder / "repo" / ".cdd" / "robot-brief.md")))
