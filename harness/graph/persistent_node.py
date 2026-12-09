@@ -445,7 +445,13 @@ class PersistentNode(ModelNode):
             for format in self.persisted_on.active_formats:
                 if format != self.lines_format:
                     self.write_in(format, logged)
+            self.written_everywhere(logged)
             return answer
+
+    def written_everywhere(self, change: NodeChange) -> None:
+        """Finish change once every active format has had it written, such as moving the files a kind of node names
+        for it to the names its new path gives them, which no format could do before the others wrote the files where
+        they were. Most kinds have nothing to finish."""
 
     def write_in(self, format: str, change: NodeChange) -> None:
         """Write change in this node's lines in format, once format has written every change before it; told as a

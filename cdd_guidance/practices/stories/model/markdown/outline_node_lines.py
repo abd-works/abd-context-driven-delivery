@@ -29,6 +29,8 @@ class OutlineNodeLines(NodeLines):
 
     @property
     def _span(self) -> tuple[int, int]:
+        if self._place is not None:
+            return super()._span
         lines = self._stripped
         start = self._node.source.start_line
         end = start
@@ -102,10 +104,16 @@ class OutlineNodeLines(NodeLines):
         holder = OutlineNodeLines(parent, self._texts)
         held_start, held_end = holder._span_with_under
         heads = [_level(lines[start - 1]), _level(lines[held_start - 1])]
-        if start <= held_start <= end or max(heads) > _MARKED_LEVELS or lines[end - 1].strip() or lines[held_end - 1].strip():
+        ends_file = end == len(lines) and start > 1 and not lines[start - 2].strip()
+        if start <= held_start <= end or max(heads) > _MARKED_LEVELS or (lines[end - 1].strip() and not ends_file) or lines[held_end - 1].strip():
             return False
         ending = self._texts.new_line(self._path)
         block = [f"{_shifted(line, heads[1] + 1 - heads[0])}{ending}" for line in lines[start - 1:end]]
+        if lines[end - 1].strip():
+            # Its lines end the file with no blank line after them: they move with the blank line above them, put in
+            # before the blank line that ends parent's lines, so the file ends as it did, on the lines above them.
+            self._move_block(start - 1, end, held_end, [ending, *block])
+            return True
         self._move_block(start, end, held_end + 1, block)
         return True
 

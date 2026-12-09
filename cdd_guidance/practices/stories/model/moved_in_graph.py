@@ -5,6 +5,7 @@ file again."""
 from __future__ import annotations
 
 from dataclasses import dataclass
+from functools import cached_property
 from pathlib import Path
 from typing import TYPE_CHECKING
 
@@ -72,7 +73,8 @@ class FileAsItReads:
     def path_of(self, part: StoryNode) -> str:
         """The path the knowledge graph holds part at once read: the path its parser's tree gives it, by the Stories
         schema; below a story of a scenarios file, after the story's path, which the file's folders under
-        ``story_tests`` and the story's heading give (``story_path_in``), since the file writes none of the epics above."""
+        ``story_tests`` and the story's heading give (``story_path_in``), since the file writes none of the epics above;
+        at the path the graph read the story at, when it read it from this file (``_stories_read``)."""
         # The story map's module imports this one.
         from cdd_guidance.practices.stories.model.story_map import Story
 
@@ -80,11 +82,17 @@ class FileAsItReads:
         while story is not None and not isinstance(story, Story):
             story = story.parent
         full = part.path_by(schema)
-        held_at = story_path_in(self._file, story.name) if story is not None else ""
+        held_at = (self._stories_read.get(story.name) or story_path_in(self._file, story.name)) if story is not None else ""
         if not held_at:
             return full
         own = story.path_by(schema)
         return held_at + full[len(own):] if full.startswith(own) else full
+
+    @cached_property
+    def _stories_read(self) -> dict[str, str]:
+        """The path the knowledge graph holds each story read from this file at, by its name in the file: a story of a
+        scenarios file no story map holds is read at its own path, not under the folders the file sits in."""
+        return {node.name: node.path for node in self._nodes.nodes() if node.type == "Story" and node.source is not None and node.source.file == self._file}
 
     def example_at(self, node: Node) -> StoryNode | None:
         """The example node is as the file now reads: the one at node's place among the examples of the scenario that
@@ -236,6 +244,27 @@ class MovedInGraph:
                 continuation.record(recording, self._file, at.node)
         self._keep_written_elsewhere(written, [recording.node_of(each) for each in at.step.ands])
         return self._took(at.scenario_node)
+
+    def steps_read_in_order(self, scenario: str, order: list[str], practice: PracticeGuidance) -> bool:
+        """Take the steps of the scenario carrying scenario as its lines now read, once a step's lines moved among them
+        or were taken out: each step, with the steps chained onto it, recorded again in the order the file now writes
+        them, each given the places the step it was before the edit was written at besides this file, order naming the
+        path each step was held at, in the order the steps now stand. Whether the graph held the scenario read from this
+        file and the file writes as many steps as order names, and so took the edit."""
+        read, scenario_node = self._as_read.story_map(), self._read_here(scenario)
+        found = self._as_read.part_at(read, scenario)
+        tops = [edge.child for edge in self._nodes.edge_index.from_parent("steps", scenario_node)] if scenario_node is not None else []
+        if found is None or len(found.steps) != len(order):
+            return False
+        written = {top.path: self._written_elsewhere([top, *self._chained_onto(top)]) for top in tops}
+        self._drop({id(each) for top in tops for each in self._read_here_under(top)})
+        recording = StoryRecording(read, practice, None)
+        with read.batch_schema_sync():
+            for step in found.steps:
+                step.record(recording, self._file, scenario_node)
+        for was, step in zip(order, found.steps):
+            self._keep_written_elsewhere(written.get(was, []), [recording.node_of(each) for each in (step, *step.ands)])
+        return self._took(scenario_node)
 
     def _chained_onto(self, step: Node) -> list[Node]:
         """The steps the graph holds chained onto step, read from this file, in the order the file writes them."""

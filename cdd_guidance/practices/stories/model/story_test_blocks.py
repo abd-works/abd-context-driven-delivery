@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING
 
+from harness.graph.location import Location
 from harness.graph.node_lines import NodeLines
 
 from cdd_guidance.practices.stories.model.story_writing import OUTLINE_EXAMPLES, SCENARIO_EXAMPLES, scenario_examples_lines
@@ -70,31 +71,34 @@ class StoryTestBlock(NodeLines):
         """Write the line scenario opens its block with, as the writing writes it, in place of its own first line."""
         self._first_written_over(f"{self._indent}{self._writing.scenario_block(scenario, '')[0]}")
 
-    def step_put_after(self, step: Step) -> None:
-        """Put step's block, as the writing writes it, just after this block, as a step beside it."""
-        self.sibling_put_after(self._writing.step_block(step, ""))
+    def step_put_after(self, step: Step) -> Location:
+        """Put step's block, as the writing writes it, just after this block, as a step beside it; answer where."""
+        return self.sibling_put_after(self._writing.step_block(step, ""))
 
-    def step_put_inside(self, step: Step) -> None:
-        """Put step's block, as the writing writes it, at the end of this block, a scenario's, as its last step."""
-        self.child_put_inside(self._writing.step_block(step, ""))
+    def step_put_inside(self, step: Step) -> Location:
+        """Put step's block, as the writing writes it, at the end of this block, a scenario's, as its last step; answer
+        where."""
+        return self.child_put_inside(self._writing.step_block(step, ""))
 
-    def scenario_put_after(self, scenario: Scenario) -> None:
+    def scenario_put_after(self, scenario: Scenario) -> Location:
         """Put scenario's block, as the writing writes it, just after this block, a scenario's, as the scenario after
-        it."""
-        self.sibling_put_after(self._writing.scenario_block(scenario, ""))
+        it; answer where."""
+        return self.sibling_put_after(self._writing.scenario_block(scenario, ""))
 
-    def sibling_put_after(self, lines: list[str]) -> None:
+    def sibling_put_after(self, lines: list[str]) -> Location:
         """Put lines, as the writing writes a node's block with no indentation, just after its block, at its
-        indentation, as the block of a node beside it."""
+        indentation, as the block of a node beside it; answer the lines they are written on."""
         _, end = self._span
         self._replace(end + 1, end, [f"{self._indent}{line}" if line else line for line in lines])
+        return Location(self._file, end + 1, end + len(lines))
 
-    def child_put_inside(self, lines: list[str]) -> None:
+    def child_put_inside(self, lines: list[str]) -> Location:
         """Put lines, as the writing writes a node's block with no indentation, at the end of its block, one level
-        further in than its first line, as the block of its last child."""
+        further in than its first line, as the block of its last child; answer the lines they are written on."""
         _, end = self._span
         inner = self._indent + self._writing.language.indent
         self._replace(end + 1, end, [f"{inner}{line}" if line else line for line in lines])
+        return Location(self._file, end + 1, end + len(lines))
 
     def examples_written(self, scenario: Scenario) -> bool:
         """Write scenario's examples over the comment lines its block carries them on; whether the block carries them

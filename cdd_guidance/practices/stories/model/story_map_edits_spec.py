@@ -1033,7 +1033,7 @@ with description("a story map edited through its tools") as self:
                 self.project = _sliced_project()
                 self.written = self.project.text(MAP_FILE)
                 story = self.project.named("Open Story UI Side Panel From Chat Bar")
-                with patch.object(OpenedStoryMap, "_written", side_effect=AssertionError("the whole map and thin slice were written")), patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
                     self.project.call("increment.add_story", **self.project.named("Maybe Later"), story=story)
                     self.moved = self.project.text(THIN_SLICE_FILE)
                     self.back = self.project.call("increment.add_story", **self.project.named("Integrate Practice Content Editor Apps"), story=story)
@@ -1057,7 +1057,7 @@ with description("a story map edited through its tools") as self:
         with context("with a story taken out of its increment"):
             with before.all:
                 self.project = _sliced_project()
-                with patch.object(OpenedStoryMap, "_written", side_effect=AssertionError("the whole map and thin slice were written")), patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
                     self.shown = self.project.call("increment.remove_story", **self.project.named("Maybe Later"), story=self.project.named("Trace Story Through Artifacts"))
 
             with it("should take only that story's line out of thin-slice.md"):
@@ -1076,7 +1076,7 @@ with description("a story map edited through its tools") as self:
                 self.project = _sliced_project()
                 moved, other = self.project.named("Maybe Later"), self.project.named("Integrate Practice Content Editor Apps")
                 self.written = self.project.text(MAP_FILE)
-                with patch.object(OpenedStoryMap, "_written", side_effect=AssertionError("the whole map and thin slice were written")), patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
+                with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
                     self.moved = self.project.call("increment.move_before", **moved, other=other)
 
             with it("should take it onto the knowledge graph without reading the files again"):
@@ -1146,17 +1146,16 @@ with description("a story map edited through its tools") as self:
             with it("should save its name as plain text in thin-slice.md"):
                 expect(self.project.text(THIN_SLICE_FILE)).to(match(r"### Increment 2: Much Later( <!--|\n)"))
 
-        # A save reads the thin slice back from the graph too, so an increment edit its file does not keep is refused.
-        # Its parts are given identities first, which a save keeps apart from the edit, so the thin slice put back is
-        # the one those identities left.
+        # A name that breaks onto another line is not written on the increment's own lines, so the edit is refused and
+        # the thin slice left as it was.
         with context("with an increment renamed to a name that writes another increment's heading"):
             with before.all:
                 self.project = _sliced_project()
                 self.identified = self.project.text(THIN_SLICE_FILE)
                 self.renaming = _failure(lambda: self.project.call("increment.rename", **self.project.named("Maybe Later"), name="Later\n\n### Increment 9: Split Off"))
 
-            with it("should refuse the edit, its thin slice not reading it back"):
-                expect(lambda: _again(self.renaming)).to(raise_error(StoryMapEditRefused, contain("would not keep the edit")))
+            with it("should refuse the edit, its own lines not writing it"):
+                expect(lambda: _again(self.renaming)).to(raise_error(StoryMapEditRefused, contain("cannot write this edit on its own lines yet")))
 
             with it("should put the thin slice back as it was"):
                 expect(self.project.text(THIN_SLICE_FILE)).to(equal(self.identified))

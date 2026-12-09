@@ -426,6 +426,12 @@ class StoryNode(PersistentNode, ABC):
             opened.slice_drawn_again(format)
         return renamed
 
+    def written_everywhere(self, change: NodeChange) -> None:
+        """Move the folder of story files a renamed epic or story named by its old path to the one its new path names,
+        once every format wrote the rename where the files were (``OpenedStoryMap.folders_moved``): a rename is a move."""
+        if change.operation == "rename" and "name" in change.arguments:
+            self.story_map.opened.folders_moved(change.node_path, change.arguments["name"])
+
     def written_in_code(self, format: str, change: NodeChange) -> bool:
         """Write change in the story tests of format, a code format, which write no description, so a description
         edit has nothing to write there (``code_edit_written``). Whether it could."""
@@ -951,7 +957,7 @@ class Step(CodeHeld):
         if change.operation == "new_continuation":
             chain = [block for part in (self, *self.ands[:-1]) for block in opened.story_test_blocks(part.read_path, format)]
             if chain:
-                max(chain, key=lambda block: block.line).step_put_after(self.ands[-1])
+                opened.placed_in(self.ands[-1], format, max(chain, key=lambda block: block.line).step_put_after(self.ands[-1]))
             return True
         if change.operation in ("move_before", "remove"):
             return _blocks_moved_or_taken_out(self._blocks_held(format), change.operation)
@@ -1246,7 +1252,7 @@ class Scenario(CodeHeld):
             return True
         if change.operation == "new_step":
             for block in opened.story_test_blocks(self.read_path, format):
-                block.step_put_inside(self.steps[-1])
+                opened.placed_in(self.steps[-1], format, block.step_put_inside(self.steps[-1]))
             return True
         if change.operation in ("move_before", "remove"):
             return _blocks_moved_or_taken_out(self._blocks_held(format), change.operation)
@@ -1628,7 +1634,7 @@ class Story(CodeHeld):
         if change.operation == "new_scenario":
             held = [block for scenario in self.scenarios[:-1] for block in opened.story_test_blocks(scenario.read_path, format)]
             if held:
-                max(held, key=lambda block: block.line).scenario_put_after(self.scenarios[-1])
+                opened.placed_in(self.scenarios[-1], format, max(held, key=lambda block: block.line).scenario_put_after(self.scenarios[-1]))
             return bool(held) or not opened.files_under(self, frozenset({Format(format).extension}))
         return super().code_edit_written(format, change)
 

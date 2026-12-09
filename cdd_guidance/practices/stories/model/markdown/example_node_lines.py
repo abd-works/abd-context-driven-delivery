@@ -23,12 +23,21 @@ class ExampleNodeLines(NodeLines):
 
     @property
     def _span(self) -> tuple[int, int]:
+        start, _ = super()._span
+        if start and self._is_row(start):
+            return start, start
         edge = self._in_graph.edge_index.direct_edge(self._node)
         if edge is None:
             return 0, 0
         place = next(at for at, held in enumerate(self._in_graph.edge_index.from_parent(edge.kind, edge.parent)) if held.child is self._node)
         rows = self._rows_under(super()._span[0])
         return (rows[place], rows[place]) if place < len(rows) else (0, 0)
+
+    def _is_row(self, line: int) -> bool:
+        """Whether line is a row of a table below its header, where the graph places an example of an outline's own
+        Examples table; the graph places any other example at its scenario's lines."""
+        lines = self._stripped
+        return 1 < line <= len(lines) and lines[line - 1].lstrip().startswith("|") and lines[line - 2].lstrip().startswith("|") and not _DASHES.match(lines[line - 1].strip())
 
     def _rows_under(self, heading: int) -> list[int]:
         """The rows of the tables under the scenario's heading at line heading, such as those under its ``Examples``

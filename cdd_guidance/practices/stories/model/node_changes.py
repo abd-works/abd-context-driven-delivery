@@ -11,7 +11,6 @@ from harness.guidance.kept_document import KeptDocument
 from harness.guidance.practice_formats import Rendered
 from harness.markdown.format import Format
 
-from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES
 
 if TYPE_CHECKING:
     from cdd_guidance.practices.stories.model.story_map import StoryMap
@@ -74,15 +73,15 @@ class FilesWritten:
         # Each file or folder the save moved, from where it was to where it went, in the order moved.
         self._moves: list[tuple[Path, Path]] = []
 
-    def moved(self, folder: Path, to: Path, own_name: str, new_name: str) -> None:
+    def moved(self, folder: Path, to: Path, own_name: str, new_name: str, suffixes: tuple[str, ...]) -> None:
         """Move folder, a node's folder of story files, to to, the folder its new path names, and each story file in it
-        named for the node, own_name in snake case, to the name new_name gives it, so every file in it keeps its place
-        under the node: a rename is a move."""
+        named for the node, own_name in snake case followed by one of suffixes, to the name new_name gives it, so every
+        file in it keeps its place under the node: a rename is a move."""
         to.parent.mkdir(parents=True, exist_ok=True)
         folder.rename(to)
         self._moves.append((folder, to))
         for file in sorted(to.iterdir()):
-            renamed = _story_file_renamed(file.name, own_name, new_name)
+            renamed = _story_file_renamed(file.name, own_name, new_name, suffixes)
             if long_path(file).is_file() and renamed is not None:
                 file.rename(to / renamed)
                 self._moves.append((file, to / renamed))
@@ -136,8 +135,8 @@ class FilesWritten:
             now.rename(was)
 
 
-def _story_file_renamed(file_name: str, own_name: str, new_name: str) -> str | None:
-    """The name a story file called file_name takes when the node it is named for, own_name in snake case, is renamed
-    to new_name; none for a file named for another node."""
-    suffix = next((each for each in STORY_FILE_SUFFIXES if file_name == f"{own_name}{each}"), None)
+def _story_file_renamed(file_name: str, own_name: str, new_name: str, suffixes: tuple[str, ...]) -> str | None:
+    """The name a story file called file_name, own_name in snake case followed by one of suffixes, takes when the node
+    it is named for is renamed to new_name; none for a file named for another node."""
+    suffix = next((each for each in suffixes if file_name == f"{own_name}{each}"), None)
     return f"{new_name}{suffix}" if suffix is not None else None
