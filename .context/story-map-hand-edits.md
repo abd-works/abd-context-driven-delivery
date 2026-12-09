@@ -156,6 +156,8 @@ Card 70998d7cbaab. After a restart, a plugin reload or an /mcp reconnect the que
 *Then* the queue keeps no sub-agent for Sparky
 *And* the helper's ending is never reported as Sparky's
 
+## Under (E) Share Queue Among Robots (Sparky)
+
 ### (S) Lead --> Put CDD Tool On Robot Steps
 
 Card ae933c4525da. Before a robot works a card, the lead reads the card's plan and gives each step the CDD tool that does it: its practice, stage, fidelity, action and format, such as "Scenarios: generate stories-scenarios in markdown (validate runs with it)", unless the card or its plan already names a CDD tool, which the step keeps. The format follows the stage: a drawio diagram for discovery work a person will look at, markdown for other discovery work and for specification, code for implementation. The lead also names the pattern overlays that fit the system's architecture, such as cdd_claude_mod for the queue's band, so the robot loads them. The lead and the robots choose only from the robots' official CDD tool list, `tools/prompt_queue/hooks/queue/robot-cdd-tools.md`, which the person can read and check.
@@ -314,3 +316,21 @@ Card de864049c829. The person may want the whole run before every robot is done,
 *Given* the full-run form is open
 *When* the person presses unit, heavy and e2e off
 *Then* Ask is not shown, and no card is queued
+
+## Under (E) Share Queue Among Robots (Sparky)
+
+### (S) Lead --> Choose Agent For Robot Card
+
+Card e87f2a8c1059. A robot doing code work needs the strongest model, and a robot reading code, reviewing a card's commits or making a mechanical change does not, so the hand-out starts each robot as one of two agent definitions installed from `cdd_guidance/agents/robots/`: `robot`, for code and practice work, on the strongest model at high effort with every tool, and `researcher`, for research, review and mechanical cards, on a cheaper model at medium effort with the tools to read, search, edit, run a shell and keep its card's steps. Each names the robots' official CDD tool list (`robot-cdd-tools.md`, card ae933c4525da) as the tools it may use for practice work. The lead examines each card's plan and starts its robot with `subagent_type` set to the one that fits.
+
+#### Scenario: Start a code card's robot as a robot
+
+*Given* sub-agent mode is on, Sparky holding Write the hand-out rule (a), whose steps generate stories-acceptance-tests and clean-engineering-code
+*When* the queue hands out
+*Then* the lead is asked to start Sparky with the Agent tool, subagent_type robot
+
+#### Scenario: Start a research card's robot as a researcher
+
+*Given* Scout holds Compare agent pools with our robots (b), whose steps read sources and write a findings note
+*When* the lead examines card [b]'s plan at the hand-out
+*Then* the lead starts Scout with the Agent tool, subagent_type researcher

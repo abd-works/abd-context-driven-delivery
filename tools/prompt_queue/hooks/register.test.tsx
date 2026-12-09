@@ -3726,6 +3726,13 @@ test("the hand-out tells the lead to pass a failing test a robot reports in anot
   expect(asked[0]).toContain("When a robot reports a failing test in another robot's code area, send the test's name and output to the robot that owns that area")
 })
 
+// Asked 2026-12-09: every robot ran on the strongest model, research and review cards included.
+test("the hand-out starts each robot as the robot agent, or the researcher agent for a research, review or mechanical card", async ($, on) => {
+  const { asked } = await handOut($, on, ROBOT_CARDS)
+
+  expect(['subagent_type "robot"', 'subagent_type "researcher" when the card is only research, review or mechanical work'].map(words => asked[0]!.includes(words))).toEqual([true, true])
+})
+
 test("the hand-out carries none of the brief's rules itself", async ($, on) => {
   const { asked } = await handOut($, on, ROBOT_CARDS)
 

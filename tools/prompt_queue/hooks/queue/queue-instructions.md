@@ -128,6 +128,7 @@ Nothing is handed out to the robots while a card is on no bot: in sub-agent mode
 Hand out the robots' next cards. Send each robot its card's words exactly as written below, and tell a robot you start to read its standing rules first, in one line: "Read the robot brief at {robot brief} before you start, follow it on every card, pass chat \"{chat}\" to every queue call, and report each finished card in its form."
 
 - Start each robot below that is not running yet with one Agent call per message, in the background, and send nothing else in that message: a background robot runs alongside the others, so starting them one message after another costs nothing. SendMessage calls to robots already running may go together in one message.
+- Read each card's plan to choose its agent: the robot agent runs code and practice work on the strongest model; the researcher agent runs research, review and mechanical cards on a cheaper one, and hands back any step that needs a CDD practice tool.
 - At most {most robots at once} robots run at once: the queue named only the robots below, and the rest wait for a later hand-out.
 - An Agent call that returned an error started no robot: start that robot again, alone in its own message. Never tell the person a robot is running until its Agent call returned a launched agent.
 - When a robot reports a card finished, mark it done with item.done; its next card follows.
@@ -143,7 +144,7 @@ SendMessage to {agent}
 
 ## Start a robot on its card
 
-start it with the Agent tool in the background, its description starting "{robot}: " and its prompt starting "Card [{card}]: "
+start it with the Agent tool in the background, subagent_type "robot", or subagent_type "researcher" when the card is only research, review or mechanical work, its description starting "{robot}: " and its prompt starting "Card [{card}]: "
 
 ## Tell a robot of a change
 
