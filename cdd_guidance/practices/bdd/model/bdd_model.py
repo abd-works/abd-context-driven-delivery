@@ -6,6 +6,8 @@ import re
 
 from harness.graph.model_node import ModelChildren
 from harness.agent_tools import agent_toolset
+from harness.graph.file_texts import FileTexts
+from harness.graph.location import Location
 from harness.graph.node_lines import NodeLines
 from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode
 from harness.graph.graph import Graph
@@ -76,10 +78,41 @@ class BddModel(HoldsBlocks, PersistentNode, FormatAdapter):
         return adapter if issubclass(adapter, BddModel) else cls
 
     def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
-        """Write name in the title of the realization document the spec is read from, every other line as it was; a
-        spec read from code, whose name is its file's, is not renamed on its lines (*OwnLinesNotWritten*)."""
-        if self.lines_format != "markdown" or not lines.heading_renamed(self.name, name):
+        """Write name on lines, the spec's own lines in its file: the spec read from them by its format's adapter, named
+        name there (``renamed_in_read``), and rendered again by the adapter over lines, only the lines the rename
+        changed written (*NodeLines* ``rendered_over``), as a realization's title writes it; a spec whose lines write no
+        name the adapter renders again is not renamed (*OwnLinesNotWritten*)."""
+        read = self.span_read(lines.text, type(self))
+        before = self.span_render(read)
+        self.renamed_in_read(read, name)
+        if not lines.rendered_over(before, self.span_render(read)):
             raise OwnLinesNotWritten(self, "rename")
+
+    def renamed_in_read(self, read: "BddModel", name: str) -> None:
+        """Call read, this spec as its format's adapter read it, name: a realization's title names the spec."""
+        read.name = name
+
+    def span_lines(self, texts: FileTexts, place: Location | None) -> NodeLines:
+        """The whole spec in its file, at place, else the lines it is read from."""
+        return NodeLines(self._graph_node, texts, place)
+
+    def span_read(self, lines: list[str], adapter: type) -> "BddModel":
+        """The spec lines write, read by adapter, its format's (``spec_read``)."""
+        return adapter().spec_read(lines)
+
+    def span_render(self, read: "BddModel") -> list[str]:
+        """read rendered by what read it, as a render of its whole file writes it (``block_rendered``)."""
+        return read.read_in.block_rendered(read)
+
+    def spec_read(self, lines: list[str]) -> "BddModel":
+        """The spec lines write in markdown: a BDD realization document, read in its heading notation from its title
+        (*RealizationBlocks*)."""
+        return _realization_blocks().spec_read(lines)
+
+    def block_read(self, lines: list[str]) -> Description | Context | Observation | None:
+        """The block lines write in markdown, read standing alone in a realization's heading notation
+        (*RealizationBlocks*): a describe or context from its heading, an `it` from its line in a fence."""
+        return _realization_blocks().block_read(lines)
 
     def held_blocks(self) -> list:
         """Its outermost describes, in the order its file writes them."""
@@ -90,10 +123,6 @@ class BddModel(HoldsBlocks, PersistentNode, FormatAdapter):
         for order, block in enumerate(blocks, start=1):
             block.sequential_order = order
         self.descriptions = blocks
-
-    def block_read(self, lines: list[str]) -> Description | Context | Observation | None:
-        """The block lines write, read standing alone; none in a format that reads no block alone."""
-        return None
 
     def parse(self, text: str, file: str = "") -> "BddModel":
         self.descriptions = []
@@ -185,6 +214,14 @@ class BddModel(HoldsBlocks, PersistentNode, FormatAdapter):
                 return None
             children = list(getattr(found, "contexts", [])) + list(getattr(found, "observations", []))
         return found
+
+
+def _realization_blocks() -> "RealizationBlocks":
+    """What reads and renders one block of a BDD realization document. It reads in the sketch notation, whose adapter
+    is built on this module, so it is imported when a block is read, not when this module is."""
+    from cdd_guidance.practices.bdd.model.realization import RealizationBlocks
+
+    return RealizationBlocks()
 
 
 _PATCH_DECORATOR = re.compile(r"^\s*@patch\s*\(", re.MULTILINE)

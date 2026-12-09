@@ -9,10 +9,7 @@ from typing import Callable, Iterable, List, Optional, Tuple, Union
 
 from cdd_guidance.practices.source_code import CallGraph
 from cdd_guidance.practices.source_code import CODE_LANGUAGES, JAVASCRIPT, PYTHON, TYPESCRIPT, BraceCall, CodeBody, CodeLanguage, InsideLines, WrittenBlock
-from harness.graph.file_texts import FileTexts
 from harness.graph.graph import Graph
-from harness.graph.location import Location
-from harness.graph.node_lines import NodeLines
 from harness.graph.persistent_node import OwnLinesNotWritten
 
 from cdd_guidance.practices.bdd.model.spec_reshape import SpecReshape
@@ -118,34 +115,21 @@ class CodeBddModel(BddModel):
         self.check_readable(text)
         return self.parse_code(text)
 
-    def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
-        """Write name in the spec's code, lines: the spec read from them by this language's adapter, its first top
-        describe that writes the spec's old name as a whole phrase renamed to write name there in the case it writes
-        it, as `describe('a comment box')` writes the spec Comment Box, and the spec rendered again by the adapter over
-        lines, only the lines the rename changed written (*NodeLines* ``rendered_over``). A spec whose top describes do
-        not write the old name is not renamed (*OwnLinesNotWritten*)."""
-        read = self.span_read(lines.text, type(self))
+    def renamed_in_read(self, read: BddModel, name: str) -> None:
+        """Call read, this spec as its language's adapter read it from its code, name: its first top describe that
+        writes the spec's old name as a whole phrase writes name there in the case it writes it, as
+        `describe('a comment box')` writes the spec Comment Box. A spec whose top describes do not write the old name is
+        not renamed (*OwnLinesNotWritten*)."""
         top = next((each for each in read.descriptions if _phrase_renamed(each.name, self.name, name) != each.name), None)
         if top is None:
             raise OwnLinesNotWritten(self, "rename")
-        before = self.span_render(read)
         top.name = _phrase_renamed(top.name, self.name, name)
-        lines.rendered_over(before, self.span_render(read))
 
-    def span_lines(self, texts: FileTexts, place: Optional[Location]) -> NodeLines:
-        """The whole spec in its code file, at place, else the lines it is read from."""
-        return NodeLines(self._graph_node, texts, place)
-
-    def span_read(self, lines: List[str], adapter: type) -> "CodeBddModel":
-        """The spec lines write, read by a model of adapter, its language's, made for it alone, which renders it
-        again."""
-        read = adapter().parse_code("\n".join(lines))
+    def spec_read(self, lines: List[str]) -> "CodeBddModel":
+        """The spec lines write, read by a model of this language made for it alone, which renders it again."""
+        read = type(self)().parse_code("\n".join(lines))
         read.read_in = read
         return read
-
-    def span_render(self, read: "CodeBddModel") -> List[str]:
-        """read, the whole spec, rendered by the model that read it (``block_rendered``)."""
-        return read.block_rendered(read)
 
     def check_readable(self, text: str) -> None:
         """Raise UnreadableSpec when text is not valid code in this language. A language with no syntax check accepts any text."""

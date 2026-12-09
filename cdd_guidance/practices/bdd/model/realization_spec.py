@@ -1,7 +1,7 @@
 from mamba import description, context, it
 from expects import equal, expect
 
-from cdd_guidance.practices.bdd.model.realization import RealizationSpec
+from cdd_guidance.practices.bdd.model.realization import RealizationBlocks, RealizationSpec
 
 DOCUMENT = """# BDD Realization — change log
 
@@ -41,10 +41,40 @@ with description("the spec a BDD realization document holds"):
             observation = RealizationSpec(DOCUMENT).spec.descriptions[0].contexts[0].observations[0]
             expect((observation.line, observation.end_line)).to(equal((15, 15)))
 
-        with it("should end a describe at the last line of what it holds"):
-            expect(RealizationSpec(DOCUMENT).spec.descriptions[0].end_line).to(equal(15))
+        with it("should end a describe at the last line of what it holds, its fences closed"):
+            expect(RealizationSpec(DOCUMENT).spec.descriptions[0].end_line).to(equal(16))
 
     with context("with no title"):
         with it("should leave the spec unnamed, at the first line"):
             untitled = RealizationSpec(DOCUMENT.split("\n", 1)[1])
             expect((untitled.spec.name, untitled.title_line)).to(equal(("", 1)))
+
+with description("a block of a BDD realization document read standing alone"):
+    with context("that is a context under its heading"):
+        with it("should read the block at its lines counted from its heading"):
+            lines = DOCUMENT.splitlines()[10:16]
+            block = RealizationBlocks().block_read(lines)
+            expect((block.name, block.line, block.end_line, block.observations[0].line)).to(equal(("that an edit is appended", 1, 6, 5)))
+
+        with it("should render the block at the level it was read at, as a render of the whole document writes it"):
+            lines = DOCUMENT.splitlines()[10:16]
+            block = RealizationBlocks().block_read(lines)
+            expect(block.read_in.block_rendered(block)).to(equal(lines))
+
+        with it("should render an it added to it in a fence of its own"):
+            lines = DOCUMENT.splitlines()[10:16]
+            block = RealizationBlocks().block_read(lines)
+            block.add_child("it", "should flush the change")
+            expect(block.read_in.block_rendered(block)[len(lines):]).to(equal(["", "```", "it should flush the change", "```"]))
+
+    with context("that is an it in a fence"):
+        with it("should read and render it as its own line"):
+            observation = RealizationBlocks().block_read(["it should give the change the next position"])
+            observation.name = "should number the change"
+            expect(observation.read_in.block_rendered(observation)).to(equal(["it should number the change"]))
+
+    with context("that is the whole spec from its title"):
+        with it("should render the spec under its title"):
+            spec = RealizationBlocks().spec_read(DOCUMENT.splitlines())
+            spec.name = "graph change log"
+            expect(spec.read_in.block_rendered(spec)[0]).to(equal("# BDD Realization — graph change log"))

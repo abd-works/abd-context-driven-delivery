@@ -39,15 +39,15 @@ class SketchBddModel(BddModel):
         realized = any(self._is_realized(node) for node in canonical.behavior_nodes() if isinstance(node, Observation))
         blocks = [f"Fidelity: {'realization' if realized else 'behavior'}", f"## {self.lens.titles[-1]}"]
         for description in canonical.descriptions:
-            blocks.extend(self._heading_blocks(description, _SUBJECT_DEPTH))
+            blocks.extend(self.heading_blocks(description, _SUBJECT_DEPTH))
         return "\n\n".join(blocks) + "\n"
 
-    def _heading_blocks(self, block: Description | Context, depth: int) -> list[str]:
+    def heading_blocks(self, block: Description | Context, depth: int) -> list[str]:
         """The block's heading, its observations in fences, then each state nested in it one heading deeper. A heading
         holds its own observations above its nested headings, since whatever follows a heading belongs to it."""
         blocks = [f"{'#' * depth} {block.name}", *self._fences(list(block.observations))]
         for nested in block.contexts:
-            blocks.extend(self._heading_blocks(nested, depth + 1))
+            blocks.extend(self.heading_blocks(nested, depth + 1))
         return blocks
 
     def _fences(self, observations: list[Observation]) -> list[str]:

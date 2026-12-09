@@ -11,12 +11,10 @@ from harness.graph.file_texts import FileTexts
 from harness.graph.location import Location
 from harness.graph.model_node import ModelChildren
 from harness.annotations.name import Name
-from harness.graph.heading_node_lines import without_blank_end
 from harness.graph.moved_in_graph import MovedInGraph
 from harness.graph.node_lines import NodeLines
 from harness.graph.node_names import NodeNames
 from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode, persisted
-from harness.markdown.format import Format
 from harness.mcp.mcp_annotations import mcp
 from harness.graph.graph import Graph, Node
 
@@ -95,22 +93,16 @@ class BehaviorNode(CodeReadWith):
         return self.rendered("rename", name=name)
 
     def moved_block_before(self, other: BehaviorNode) -> BehaviorNode:
-        """Move this block to just before other, a block under the same parent: in a spec's code, the block holding both
-        rendered again by its format's adapter with the two in their new order (*HoldsBlocks* ``block_moved``); in a
-        realization's markdown, its heading and every block headed under it (``PersistentNode.moved_before``)."""
-        if not Format(self.lines_format).is_code:
-            return self.moved_before(other)
+        """Move this block to just before other, a block under the same parent: the block holding both rendered again by
+        its format's adapter with the two in their new order (*HoldsBlocks* ``block_moved``)."""
         if self._holder_node is not other._graph_node.practice.reading.in_graph.edge_index.direct_parent(other._graph_node):
             raise OwnLinesNotWritten(self, "move_before")
         self._holder.block_moved(self, other)
         return self
 
     def removed_block(self) -> BehaviorNode:
-        """Take this block and every block under it out: in a spec's code, the block holding it rendered again by its
-        format's adapter without it (*HoldsBlocks* ``block_taken_out``); in a realization's markdown, its heading and every
-        block headed under it (``PersistentNode.removed``)."""
-        if not Format(self.lines_format).is_code:
-            return self.removed()
+        """Take this block and every block under it out: the block holding it rendered again by its format's adapter
+        without it (*HoldsBlocks* ``block_taken_out``)."""
         self._holder.block_taken_out(self)
         return self
 
@@ -214,8 +206,8 @@ class HoldsBlocks:
 
     def span_taken(self, moved: MovedInGraph, operation: str, arguments: dict[str, Any]) -> None:
         """Have the knowledge graph take operation's edit as a read of the lines just written gives it: the block taken
-        out dropped, the block moved held before the other with every block under this holder at the lines the adapter
-        now reads it at (``lines_read_again``), the block added read from the file."""
+        out dropped, the block moved held before the other, the block added read from the file, and this holder and
+        every block under it at the lines the adapter now reads it at (``lines_read_again``)."""
         taken = {
             "take_out": lambda: moved.removed(arguments["path"]),
             "move": lambda: moved.made(arguments["path"], arguments["before_path"]),
@@ -226,8 +218,7 @@ class HoldsBlocks:
             return
         if not taken[operation]():
             raise OwnLinesNotWritten(self, operation)
-        if operation == "move":
-            self.lines_read_again()
+        self.lines_read_again()
 
     def lines_read_again(self) -> None:
         """Give this holder, and each block under it, the lines its format's adapter reads it at from its first line
@@ -316,25 +307,15 @@ class DescribeBlock(HoldsBlocks, BehaviorNode):
         self.observations.refill([block for block in blocks if isinstance(block, Observation)])
 
     def context_added(self, name: str) -> Context:
-        """Add a context called name under this block and answer it: in a spec's code, this block rendered again by its
-        format's adapter with the context after every block it holds (*HoldsBlocks* ``block_added``); in its
-        realization's markdown, its heading one level below this block's, after every block under it
-        (``PersistentNode.put_under``)."""
-        if Format(self.lines_format).is_code:
-            return self.block_added("new_context", name)
-        level = self._own_heading_lines("add").level
-        return self.put_under([f"{'#' * (level + 1)} {name}"], f"{self.graph_path}/{Name(name).kebab}")
+        """Add a context called name under this block and answer it: this block rendered again by its format's adapter
+        with the context after every block it holds (*HoldsBlocks* ``block_added``)."""
+        return self.block_added("new_context", name)
 
     def observation_added(self, name: str) -> DescribeBlock:
-        """Add an `it` called name, such as `should drop the change`, to this block, and answer the block: in a spec's
-        code, this block rendered again by its format's adapter with the `it` after every block it holds (*HoldsBlocks*
-        ``block_added``); in its realization's markdown, in a fence of its own after the lines it holds itself and
-        before the first block headed under it (``PersistentNode.put_in``)."""
-        if Format(self.lines_format).is_code:
-            self.block_added("new_observation", name)
-            return self
-        own = len(without_blank_end(self._own_heading_lines("add").text))
-        self.put_in(own, ["", "```", f"it {name}", "```"], f"{self.graph_path}/{Name(name).kebab}")
+        """Add an `it` called name, such as `should drop the change`, to this block, and answer the block: this block
+        rendered again by its format's adapter with the `it` after every block it holds (*HoldsBlocks*
+        ``block_added``), in a realization in a fence of its own."""
+        self.block_added("new_observation", name)
         return self
 
     def children_in_order(self) -> "list[Context | Observation]":
