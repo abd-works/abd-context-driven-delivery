@@ -45,12 +45,12 @@ with description("a chat's prompt queue through the cdd server") as self:
             self.queued = [self.chat.answer("queue.new_item", chat="", text=text)["id"] for text in ["Write the scenarios", "Run the unit tier"]]
 
         with it("should hold the work on the calling chat's queue, in order"):
-            expect(texts(self.chat.answer("queue.show", chat=""))).to(equal(["Write the scenarios", "Run the unit tier"]))
+            expect(texts(self.chat.answer("queue.show_whole", chat=""))).to(equal(["Write the scenarios", "Run the unit tier"]))
 
         with context("that the agent marks the first prompt done"):
             with before.all:
                 self.chat.answer("item.done", chat="", item=self.queued[0])
-                self.left = self.chat.answer("queue.show", chat="")
+                self.left = self.chat.answer("queue.show_whole", chat="")
 
             with it("should keep the prompt in its place, marked done"):
                 expect([(prompt["text"], prompt.get("is_done", False)) for prompt in self.left["prompts"]]).to(equal([("Write the scenarios", True), ("Run the unit tier", False)]))
@@ -58,7 +58,7 @@ with description("a chat's prompt queue through the cdd server") as self:
             with context("that the person sends a message about the done goal"):
                 with before.all:
                     self.chat.answer("item.add_interruption", chat="", item=self.queued[0], text="cut the text with an ellipsis")
-                    self.filed = self.chat.answer("queue.show", chat="")
+                    self.filed = self.chat.answer("queue.show_whole", chat="")
 
                 with it("should file it under that goal as a step not started, marked as the person's interruption, and open the goal again"):
                     goal = self.filed["prompts"][0]
@@ -70,7 +70,7 @@ with description("a chat's prompt queue through the cdd server") as self:
             with context("that the person flushes the queue"):
                 with before.all:
                     self.chat.answer("queue.flush", chat="")
-                    self.flushed = self.chat.answer("queue.show", chat="")
+                    self.flushed = self.chat.answer("queue.show_whole", chat="")
 
                 # The chat works in its project's main session, whose work folder keeps the queue archive.
                 with it("should keep a copy of the prompts flush takes off, as JSON in the queue archive of the session the chat works in"):
@@ -84,7 +84,7 @@ with description("a chat's prompt queue through the cdd server") as self:
         with context("that the lead clears the queue"):
             with before.all:
                 self.answered = self.chat.answer("queue.clear", chat="")
-                self.cleared = self.chat.answer("queue.show", chat="")
+                self.cleared = self.chat.answer("queue.show_whole", chat="")
 
             with it("should keep a copy of the whole queue file in the queue archive of the session the chat works in"):
                 archive = self.project / ".sessions" / "main" / "queue-archive"
@@ -99,7 +99,7 @@ with description("a chat's prompt queue through the cdd server") as self:
 
         with context("that another chat reads its own queue"):
             with it("should hold none of this chat's work"):
-                expect(texts(SpecChat(self.server, self.project).answer("queue.show", chat=""))).to(equal([]))
+                expect(texts(SpecChat(self.server, self.project).answer("queue.show_whole", chat=""))).to(equal([]))
 
     with context("that an agent names a chat by a path out of the chats folder"):
         with before.all:
@@ -129,7 +129,7 @@ with description("a chat's prompt queue through the cdd server") as self:
             self.split_chat.answer("queue.new_item", chat="", text="Run the unit tier")
             self.split_chat.answer("item.add_interruption", chat="", item=goal, text="Fix the Files app")
             self.split_chat.answer("item.split", chat="", item=goal)
-            self.split = self.split_chat.answer("queue.show", chat="")
+            self.split = self.split_chat.answer("queue.show_whole", chat="")
 
         with it("should put the interruption on a card of its own right after the goal"):
             expect(texts(self.split)).to(equal(["Write the scenarios", "[interruption] Fix the Files app", "Run the unit tier"]))
@@ -145,7 +145,7 @@ with description("a chat's prompt queue through the cdd server") as self:
             self.edit_chat.answer("item.done", chat="", item=self.goal)
             self.edit_chat.answer("item-step.edit", chat="", item=self.goal, step=2, text="Write them all")
             self.edit_chat.answer("item.add_step", chat="", item=self.goal, text="Render the map")
-            self.edited = self.edit_chat.answer("queue.show", chat="")["prompts"][0]
+            self.edited = self.edit_chat.answer("queue.show_whole", chat="")["prompts"][0]
 
         with it("should change the step's text and add the new task last, every done step still done"):
             expect(self.edited["steps"]).to(equal([{"text": "Read the epic", "state": "done"}, {"text": "Write them all", "state": "done"}, {"text": "Render the map", "state": "pending"}]))
@@ -163,7 +163,7 @@ with description("a chat's prompt queue through the cdd server") as self:
             expect(self.refusal).to(contain("'completed' is not a step's state, which is one of pending, in_progress, done"))
 
         with it("should leave the prompt without steps"):
-            expect(self.steps_chat.answer("queue.show", chat="")["prompts"][0]["steps"]).to(equal([]))
+            expect(self.steps_chat.answer("queue.show_whole", chat="")["prompts"][0]["steps"]).to(equal([]))
 
     with context("that an agent creates a bot with its items, then saves the queue and builds another chat's queue from it"):
         with before.all:
@@ -173,7 +173,7 @@ with description("a chat's prompt queue through the cdd server") as self:
             self.bot_chat.answer("queue.save_to_file", chat="", path=str(self.saved))
             self.loading_chat = SpecChat(self.server, self.project)
             self.loading_chat.answer("queue.load_from_file", chat="", path=str(self.saved))
-            self.loaded = self.loading_chat.answer("queue.show", chat="")
+            self.loaded = self.loading_chat.answer("queue.show_whole", chat="")
 
         with it("should answer only that it worked, with the new item's id"):
             expect(sorted(self.created)).to(equal(["ids", "ok"]))
