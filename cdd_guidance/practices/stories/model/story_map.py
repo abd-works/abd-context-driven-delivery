@@ -431,7 +431,8 @@ class StoryNode(PersistentNode, ABC):
             opened.slice_drawn_again(format)
             return True
         if change.operation == "remove":
-            opened.drawn_again(format, DrawnTakenOut(change.node_path, self.__dict__.get("_board_keys_before", frozenset())))
+            path = change.node_path
+            opened.drawn_again(format, DrawnTakenOut(frozenset({path}), frozenset({f"{path}/"}), self.__dict__.get("_board_keys_before", frozenset())))
             return True
         if change.operation != "rename":
             opened.drawn_again(format)

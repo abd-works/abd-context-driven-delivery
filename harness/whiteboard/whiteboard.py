@@ -106,6 +106,15 @@ def _lines_written(text: str, lines: Dict[str, str]) -> str:
     return "\n".join(written)
 
 
+def _keyed_by(element_id: str, keys: Collection[str]) -> Optional[str]:
+    """The key of keys, the whole hash of a node's names, whose first digits key the element with element_id, each
+    piece of it alike; none for an element keyed by none of them, or by nothing."""
+    key = _whole_key(element_id)
+    if not ElementId.read(element_id).parts or not key:
+        return None
+    return next((full for full in keys if full.startswith(key)), None)
+
+
 def _whole_key(element_id: str) -> str:
     """The key an element's id ends with, without the mark and number of a piece of it (``<id>~2``)."""
     return ElementId.read(element_id).key.split(PIECE_MARK, 1)[0]
@@ -662,14 +671,25 @@ class Whiteboard:
     def _rekeyed_id(self, element_id: ElementId, keys: Dict[str, str]) -> Optional[ElementId]:
         """element_id with its key, the first part of its last part before a piece's mark, the key of keys it starts at
         rekeyed; none for an id keyed by none of them."""
-        key = _whole_key(element_id)
-        if not element_id.parts or not key:
-            return None
-        old = next((full for full in keys if full.startswith(key)), None)
+        old = _keyed_by(element_id, keys)
         if old is None:
             return None
+        key = _whole_key(element_id)
         piece = element_id.key[len(key):]
         return ElementId(element_id.role, *element_id.parts[:-1], keys[old][: len(key)] + piece)
+
+    def taken_out(self, keys: Collection[str]) -> bool:
+        """Take off the board each element keyed by one of keys, the hashes of the names of a node removed and of each
+        node under it (``ElementId.of``), every piece of it, each arrow that joins one and the version each was read at,
+        every other element as it was and in its place in the board's order. Whether any element was keyed by one of
+        keys, and so was taken off."""
+        gone = {element.id for element in self.elements if _keyed_by(element.id, keys) is not None}
+        if not gone:
+            return False
+        gone |= {element.id for element in self.arrows if element.from_id in gone or element.to_id in gone}
+        self._elements = {element_id: element for element_id, element in self._elements.items() if element_id not in gone}
+        self._versions = {element_id: version for element_id, version in self._versions.items() if element_id not in gone}
+        return True
 
     def keep_places(self, previous: Optional["Whiteboard"], fresh: frozenset[str] = frozenset()) -> "Whiteboard":
         """This board with every element previous also held put back where it was on previous, so a place a person

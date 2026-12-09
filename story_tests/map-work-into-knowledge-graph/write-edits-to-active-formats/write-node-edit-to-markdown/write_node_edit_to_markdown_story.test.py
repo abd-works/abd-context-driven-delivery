@@ -16,6 +16,7 @@ RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
+from harness.graph.change_log import FidelityFormat  # noqa: E402
 from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
 from story_test import and_, given, scenario, story, then, when  # noqa: E402
 
@@ -405,6 +406,43 @@ with story("Write Node Edit To Markdown"):
             expect(held).to(equal(self.project.places_read_again()))
         with and_("the markdown format has passed the edits the description of in the Change Log"):
             expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("A node code declares too is edited on its card's heading lines in its markdown file | Clean Engineering | removes | class NodeChange | harness/graph/change_log.py | harness/graph/change_log.py | harness/graph/.context/change-log-persistence-model.md | no card of NodeChange"):
+        with given("the markdown format is active for the Clean Engineering practice"):
+            self.project = MarkdownProject(CLASS_MODEL, CLASS_MODEL_TEXT, "clean_engineering", "model", also={CLASS_CODE: CLASS_CODE_TEXT})
+        with and_("harness/graph/change_log.py declares the class NodeChange, and harness/graph/.context/change-log-persistence-model.md holds its card under its heading"):
+            pass
+        with when("the Agent removes the class NodeChange through its node tool, naming it by harness/graph/change_log.py"):
+            # Agent -> ooad-class.remove -> PersistentNode.persist(change) -> PersistentNode.removed (python writes no
+            #   line; the graph takes the removal) -> lines_written_in("markdown") -> HeadingNodeLines at the card
+            #   .taken_out_with_under -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("ooad-class.remove", file=CLASS_CODE, read_path="graph/node-change")
+        with then("harness/graph/.context/change-log-persistence-model.md holds no card of NodeChange, every other line as it was"):
+            expect(self.project.written).to(equal(CLASS_MODEL_TEXT.split("\n\n## NodeChange")[0] + "\n"))
+        with and_("the knowledge graph places each node of harness/graph/.context/change-log-persistence-model.md at the lines a read of the files does now"):
+            held = self.project.places_held()
+            expect(held).to(equal(self.project.places_read_again()))
+        with and_("the markdown format has passed the removes in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("A removal code cannot write fails for the code alone, and every other format writes it"):
+        with given("the markdown format is active for the Clean Engineering practice's model, and python for its code"):
+            self.project = MarkdownProject(CLASS_MODEL, CLASS_MODEL_TEXT, "clean_engineering", "model", also={CLASS_CODE: CLASS_CODE_TEXT})
+            self.project.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": "clean_engineering", "fidelity": "code", "format": "python", "is_chosen": True})
+            self.failures = FailuresTold()
+        with when("the Agent removes the class NodeChange its code declares, naming it by harness/graph/change_log.py"):
+            # Agent -> ooad-class.remove -> PersistentNode.removed -> the graph takes the removal
+            #   -> PersistentNode.write_in("python") -> lines_written_in -> False -> WriteFailuresTold.failed(FailedWrite)
+            #   -> PersistentNode.write_in("markdown") -> HeadingNodeLines.taken_out_with_under -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("ooad-class.remove", file=CLASS_CODE, read_path="graph/node-change")
+        with then("the chat is sent a Failed Write naming the removal, the python format and the code file"):
+            expect([told for told in self.failures.told if told.startswith(f"python could not write change 1 (remove on graph/node-change) to {CLASS_CODE}")]).not_to(be_empty)
+        with and_("harness/graph/.context/change-log-persistence-model.md holds no card of NodeChange"):
+            expect(self.project.written).to(equal(CLASS_MODEL_TEXT.split("\n\n## NodeChange")[0] + "\n"))
+        with and_("the Change Log keeps the removal for python while markdown has passed it"):
+            log = ToolCall({}, self.project.root).session.graph.changes
+            expect((log.position_of(FidelityFormat("clean_engineering", "code", "python")), self.project.markdown_passed)).to(equal((0, 1)))
+            logging.getLogger("harness.graph.write_failures").removeHandler(self.failures)
 
     with scenario("Each practice adds a node with its own lines in its markdown file | Clean Engineering | class ChangeLog | class ChangeJournal | just after it | harness/graph/.context/change-log-persistence-model.md | the card of ChangeJournal, its description under it, between the cards of ChangeLog and NodeChange"):
         with given("the markdown format is active for the Clean Engineering practice"):

@@ -22,6 +22,7 @@ from harness.graph.file_texts import FileChangedOutside
 from harness.graph.model_node import ModelNode
 from harness.graph.drawn_board import DrawnBoard
 from harness.graph.drawn_cells import DrawnCells
+from harness.graph.drawn_taken_out import DrawnTakenOut
 from harness.graph.heading_node_lines import MARKED_LEVELS, HeadingNodeLines
 from harness.graph.moved_in_graph import MovedInGraph
 from harness.whiteboard.whiteboard import ElementId
@@ -71,6 +72,13 @@ def persisted(edit: Callable[..., Answer]) -> Callable[..., Answer]:
     return logged
 
 
+def _noted(made: Callable[[], Answer], taken: list[bool]) -> Answer:
+    """What made answers, noting in taken that the graph took the edit, whether or not its own file then wrote it."""
+    answer = made()
+    taken.append(True)
+    return answer
+
+
 def _said(value: Any) -> str:
     """value as a change keeps it: a node by its path, a string as it is, anything else as JSON."""
     if isinstance(value, PersistentNode):
@@ -85,6 +93,12 @@ def _written_in(node: Node, file: str) -> bool:
 
 # The formats that draw a node, each with the drawing that renames it in place: a draw.io file's cells, a board's elements.
 DRAWN_FORMATS = {"drawio": DrawnCells, "whiteboard": DrawnBoard}
+# The edits a drawing draws nothing of: it keeps no order of a model's nodes, each where a person or a render put it,
+# and writes no description.
+_NOT_DRAWN = ("move_before", "edit_description")
+# The edits a code file writes no line of: code keeps no order of a model's nodes and writes no description, and a
+# removal of a node code declares is code's own to write, which it cannot yet.
+_NO_CODE_LINE = ("move_before", "edit_description", "remove")
 
 
 class PersistentNodeNotFound(LookupError):
@@ -301,7 +315,7 @@ class PersistentNode(ModelNode):
         (*OwnLinesNotWritten*)."""
         node, before = self._graph_node, other._graph_node
         edges = node.practice.reading.in_graph.edge_index
-        lines = None if Format(self.lines_format).is_code else self._own_heading_lines("move_before")
+        lines = self._own_heading_lines("move_before") if self._writes_own_lines("move_before") else None
         if not _written_in(before, self.change_file) or edges.direct_parent(node) is not edges.direct_parent(before) or (lines is not None and not lines.moved_before(before)):
             raise OwnLinesNotWritten(self, "move_before")
         MovedInGraph(node.practice.reading.in_graph, node.source.file).made(node.path, before.path)
@@ -309,11 +323,32 @@ class PersistentNode(ModelNode):
 
     def removed(self) -> PersistentNode:
         """Take this node and every node headed under it out of its file (*HeadingNodeLines*) and off the knowledge
-        graph (*MovedInGraph*); answer the node taken out. A practice's node class declares the tool."""
+        graph (*MovedInGraph*); answer the node taken out. What each drawing draws it and the nodes under it by is read
+        first (``_drawings_taken_out``), while they are still on the graph. A node its tools named by a code file writes
+        no line there: the code is written as a format of its own, which fails while code cannot take a class out
+        (``_made_in_own_format``). A practice's node class declares the tool."""
         node = self._graph_node
-        self._own_heading_lines("remove").taken_out_with_under()
+        if self._writes_own_lines("remove"):
+            self._own_heading_lines("remove").taken_out_with_under()
+        self._drawn_before = self._drawings_taken_out()
         MovedInGraph(node.practice.reading.in_graph, node.source.file).removed(node.path)
         return self
+
+    def _drawings_taken_out(self) -> dict[str, tuple[Path, DrawnTakenOut]]:
+        """Each active drawing that draws this node, by its format, with what a removal takes off it (*DrawnTakenOut*),
+        read as the format's own node class draws it."""
+        drawn = {}
+        for format in self.persisted_on.active_formats:
+            found = self._drawn_in(format)
+            if found is not None:
+                drawn[format] = (found[0], DrawnTakenOut.of(found[1], self.change_path, self.name))
+        return drawn
+
+    def _writes_own_lines(self, edit: str) -> bool:
+        """Whether the file its tools named it by writes edit on its own lines as the edit is made: a code file writes
+        no line of a move, a description or a removal, and is written as any other format is after the graph takes the
+        edit."""
+        return not (Format(self.lines_format).is_code and edit in _NO_CODE_LINE)
 
     def described(self, description: str) -> PersistentNode:
         """Write description as the paragraphs just under this node's heading, every other line as it was
@@ -322,7 +357,7 @@ class PersistentNode(ModelNode):
         named by a code file writes no line, since no code writes a model's description. A practice's node class
         declares the tool."""
         node = self._graph_node
-        if not Format(self.lines_format).is_code:
+        if self._writes_own_lines("edit_description"):
             self._own_heading_lines("edit_description").described(description)
         if self.description_fact:
             MovedInGraph(node.practice.reading.in_graph, node.source.file).fact_given(node, self.description_fact, " ".join(description.split()))
@@ -394,10 +429,12 @@ class PersistentNode(ModelNode):
         shapes its kind declares (*NamedLines*). Code keeps no order of a model's headings, so a move has nothing to
         write there, nor does a description, which no code writes, nor a removal of a node no code writes, nor an addition, a
         node no code declares yet. Every other edit is written only once a format's node class says how."""
-        if Format(format).is_code and (change.operation in ("move_before", "edit_description", "remove") or change.operation.startswith("new_")):
+        if Format(format).is_code and (change.operation in _NO_CODE_LINE or change.operation.startswith("new_")):
             return change.operation != "remove" or not self.code_files_in(format)
-        if format == "markdown" and change.operation in ("move_before", "edit_description"):
+        if format == "markdown" and change.operation in ("move_before", "edit_description", "remove"):
             return self._card_written(change)
+        if format in DRAWN_FORMATS and change.operation in (*_NOT_DRAWN, "remove"):
+            return self._drawing_written(format, change)
         if change.operation != "rename":
             return False
         if format in DRAWN_FORMATS:
@@ -437,8 +474,26 @@ class PersistentNode(ModelNode):
             return False
         return True
 
+    def _drawing_written(self, format: str, change: NodeChange) -> bool:
+        """Write change, a move, a description or a removal, in the drawing in format: a drawing draws no order of a
+        model's nodes nor any description, so a move or a description has nothing to write; a removal takes off the
+        cells or elements that drew the node and every node under it, read before it left the graph
+        (``_drawings_taken_out``), every other line as it was, and passes a drawing that draws none of them."""
+        if change.operation in _NOT_DRAWN:
+            return True
+        drawn = self.__dict__.get("_drawn_before", {}).get(format)
+        if drawn is None:
+            return True
+        drawing, taken_out = drawn
+        texts = self.persisted_on.file_texts
+        text = "".join(texts.of(drawing))
+        left = taken_out.from_drawing(Format(format), text)
+        if left != text:
+            texts.write(drawing, left.splitlines(keepends=True))
+        return True
+
     def _card_written(self, change: NodeChange) -> bool:
-        """Write change, a move or a description, at the node's heading in the markdown file it is written in besides
+        """Write change, a move, a description or a removal, at the node's heading in the markdown file it is written in besides
         the file its tools named, such as the card of a class code declares, found by its path there, as its own
         format writes it (*HeadingNodeLines*); whether it was written, or there is nothing to write
         (``_nothing_to_write_in``)."""
@@ -449,6 +504,9 @@ class PersistentNode(ModelNode):
         lines = HeadingNodeLines(node, self.persisted_on.file_texts, place)
         if change.operation == "edit_description":
             lines.described(change.arguments["description"])
+            return True
+        if change.operation == "remove":
+            lines.taken_out_with_under()
             return True
         before = next((each for each in node.practice.reading.in_graph.nodes_at_path(change.arguments["other"]) if _written_in(each, place.file)), None)
         return before is not None and lines.moved_before(before)
@@ -628,8 +686,9 @@ class PersistentNode(ModelNode):
         with log.taking_turns, log.making():
             writes.write_waiting()
             logged = change if replaying else log.append(change)
-            answer = self._made_in_own_format(logged, made, replaying)
-            if self._behind_in_own_format(logged):
+            taken: list[bool] = []
+            answer = self._made_in_own_format(logged, lambda: _noted(made, taken), replaying)
+            if not taken and self._behind_in_own_format(logged):
                 # The graph does not hold a change its own format refused, so no other format can write it: each waits
                 # before it in the log with no failed write, and graph.synch writes it everywhere.
                 return answer
@@ -648,6 +707,10 @@ class PersistentNode(ModelNode):
         try:
             node = self.persisted_on.node_changed_by(change, call)
         except LookupError as gone:
+            if change.operation == "remove":
+                # The node the change took off the graph: the node in hand still knows where each format wrote it.
+                self._written_in_other_formats(change)
+                return
             for format in self.persisted_on.active_formats:
                 if format != self.lines_format:
                     self._told_failed(FailedWrite(change, format, change.file, str(gone)), self.persisted_on.changes)
@@ -752,18 +815,25 @@ class PersistentNode(ModelNode):
             if not replaying:
                 log.withdraw(logged)
             raise
-        self._passed_in(own, logged.position)
+        if self._writes_own_lines(logged.operation):
+            self._passed_in(own, logged.position)
+        else:
+            # The graph took the edit, which its own code file writes as any other format, failing for itself alone.
+            self._passed_in([each for each in own if each not in chosen], logged.position)
+            self.write_in(format, logged)
         return answer
 
     def _after_hand_edit(self, refused: FileChangedOutside, change: NodeChange) -> PersistentNode | None:
         """The node change is made on once the file a write refused, changed by hand, is read into the graph again,
         taking the hand edit, as ``graph.synch`` would: the edit is then made on top of it. None when the hand edit
         conflicts with the edit, the graph holding no node at its path or one no longer named as the change found it,
-        or when no call is being answered to find the node for, so the hand edit is told and the edit waits."""
+        or when no call is being answered to find the node for, or the graph is replaying its log as it loads
+        (``Graph.replaying_log``), whose call asked for no edit and would wait on the read, so the hand edit is told and
+        the edit waits."""
         call = CALLS_BEING_ANSWERED.current
-        if call is None:
-            return None
         graph = self.persisted_on
+        if call is None or graph.replaying_log:
+            return None
         graph.reads.refresh([str(refused.path)], apart=False, checks=False)
         try:
             node = graph.node_changed_by(change, call)

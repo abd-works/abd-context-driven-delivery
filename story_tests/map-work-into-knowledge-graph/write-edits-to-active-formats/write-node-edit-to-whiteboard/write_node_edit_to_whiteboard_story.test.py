@@ -26,7 +26,8 @@ from story_test import and_, given, scenario, story, then, when  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from node_edit_examples import (  # noqa: E402
-    CLASS_CODE, CLASS_CODE_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_USER, CLASS_USER_TEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, STORY_MAP, STORY_MAP_TEXT,
+    CLASS_CODE, CLASS_CODE_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_USER, CLASS_USER_TEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, DOMAIN_MODEL_TWO_AGGREGATES_TEXT,
+    STORY_MAP, STORY_MAP_TEXT,
     UX_MAP, UX_MAP_TEXT,
 )
 
@@ -272,6 +273,60 @@ with story("Write Node Edit To Whiteboard"):
             renamed = board_of(Ddd, domain_model_read(self.project.file_text(DOMAIN_MODEL)))
             expect((drawn_words(self.project.written), self.project.written["order"])).to(equal((drawn_words(renamed), renamed["order"])))
         with and_("the whiteboard format has passed the rename in the Change Log"):
+            expect(self.project.passed()).to(equal(self.project.last_change))
+
+    with scenario("Each practice takes its removed node off its whiteboard file | Clean Engineering | class NodeChange | harness/graph/.context/change-log-persistence-model.whiteboard"):
+        with given("the whiteboard format is active for the Clean Engineering practice"):
+            drawn = CleanEngineering().formats.adapter_class("whiteboard")().render(class_model_read(CLASS_MODEL_TEXT))
+            self.project = BoardProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_BOARD, drawn, "clean_engineering", "model")
+        with when("the Agent removes the class NodeChange through its node tool"):
+            # Agent -> ooad-class.remove -> PersistentNode.removed (DrawnTakenOut.of the class's board keys, before it
+            #   leaves the graph) -> PersistentNode.write_in("whiteboard") -> Whiteboard.taken_out -> ChangeLog.passed("whiteboard")
+            self.project.call_from_chat("ooad-class.remove", file=CLASS_MODEL, read_path="node-change")
+        with then("harness/graph/.context/change-log-persistence-model.whiteboard draws what the class model now holds, without the class NodeChange"):
+            removed = board_of(CleanEngineering, class_model_read(self.project.file_text(CLASS_MODEL)))
+            expect((self.project.written["elements"], self.project.written["order"])).to(equal((removed["elements"], removed["order"])))
+        with and_("the whiteboard format has passed the removal in the Change Log"):
+            expect(self.project.passed()).to(equal(self.project.last_change))
+
+    with scenario("Each practice takes its removed node off its whiteboard file | DDD | aggregate Order | .context/domain-model.whiteboard"):
+        with given("the whiteboard format is active for the DDD practice"):
+            drawn = Ddd().formats.adapter_class("whiteboard")().render(domain_model_read(DOMAIN_MODEL_TWO_AGGREGATES_TEXT))
+            self.project = BoardProject(DOMAIN_MODEL, DOMAIN_MODEL_TWO_AGGREGATES_TEXT, DOMAIN_MODEL_BOARD, drawn, "ddd", "model")
+        with when("the Agent removes the aggregate Order through its node tool"):
+            # Agent -> aggregate.remove -> PersistentNode.removed (DrawnTakenOut.of: Aggregate.board_keys_renamed, its
+            #   page and its classes' cards) -> PersistentNode.write_in("whiteboard") -> Whiteboard.taken_out
+            self.project.call_from_chat("aggregate.remove", file=DOMAIN_MODEL, read_path="ordering/order")
+        with then(".context/domain-model.whiteboard draws what the domain model now holds, without the aggregate Order"):
+            removed = board_of(Ddd, domain_model_read(self.project.file_text(DOMAIN_MODEL)))
+            expect((sorted(self.project.written["elements"]), self.project.written["order"])).to(equal((sorted(removed["elements"]), removed["order"])))
+        with and_("the whiteboard format has passed the removal in the Change Log"):
+            expect(self.project.passed()).to(equal(self.project.last_change))
+
+    with scenario("A board that does not draw what an edit changes is left as it was | Clean Engineering | moves before | class NodeChange | harness/graph/.context/change-log-persistence-model.whiteboard"):
+        with given("the whiteboard format is active for the Clean Engineering practice"):
+            drawn = CleanEngineering().formats.adapter_class("whiteboard")().render(class_model_read(CLASS_MODEL_TEXT))
+            self.project = BoardProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_BOARD, drawn, "clean_engineering", "model")
+        with when("the Agent moves the class NodeChange before the class ChangeLog through its node tool"):
+            # Agent -> ooad-class.move_before -> PersistentNode.write_in("whiteboard") -> a board keeps each card where
+            #   it is, no order of the classes -> ChangeLog.passed("whiteboard")
+            self.project.call_from_chat("ooad-class.move_before", file=CLASS_MODEL, read_path="node-change", other={"file": CLASS_MODEL, "read_path": "change-log"})
+        with then("harness/graph/.context/change-log-persistence-model.whiteboard is as it was"):
+            expect(self.project.file_text(CLASS_MODEL_BOARD)).to(equal(self.project.drawn))
+        with and_("the whiteboard format has passed the move in the Change Log"):
+            expect(self.project.passed()).to(equal(self.project.last_change))
+
+    with scenario("A board that does not draw what an edit changes is left as it was | DDD | edits the description of | aggregate Order | .context/domain-model.whiteboard"):
+        with given("the whiteboard format is active for the DDD practice"):
+            drawn = Ddd().formats.adapter_class("whiteboard")().render(domain_model_read(DOMAIN_MODEL_TEXT))
+            self.project = BoardProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, DOMAIN_MODEL_BOARD, drawn, "ddd", "model")
+        with when("the Agent edits the description of the aggregate Order through its node tool"):
+            # Agent -> aggregate.edit_description -> PersistentNode.write_in("whiteboard") -> a domain model's board
+            #   writes no description -> ChangeLog.passed("whiteboard")
+            self.project.call_from_chat("aggregate.edit_description", file=DOMAIN_MODEL, read_path="ordering/order", description="Every order a shopper places.")
+        with then(".context/domain-model.whiteboard is as it was"):
+            expect(self.project.file_text(DOMAIN_MODEL_BOARD)).to(equal(self.project.drawn))
+        with and_("the whiteboard format has passed the edit in the Change Log"):
             expect(self.project.passed()).to(equal(self.project.last_change))
 
     with scenario("A node read from its code is drawn on the board of the model that holds it | Clean Engineering | class ChangeLog | code | harness/graph/.context/change-log-persistence-model.whiteboard"):

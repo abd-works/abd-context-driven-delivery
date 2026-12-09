@@ -28,7 +28,7 @@ from story_test import and_, given, scenario, story, then, when  # noqa: E402
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from node_edit_examples import (  # noqa: E402
     AGGREGATE_CODE, AGGREGATE_CODE_TEXT, BOUNDED_CONTEXT, CLASS_CODE, CLASS_CODE_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_USER, CLASS_USER_TEXT,
-    DOMAIN_MODEL, DOMAIN_MODEL_TEXT, STORY_MAP, STORY_MAP_TEXT, UX_MAP, UX_MAP_TEXT,
+    DOMAIN_MODEL, DOMAIN_MODEL_TEXT, DOMAIN_MODEL_TWO_AGGREGATES_TEXT, STORY_MAP, STORY_MAP_TEXT, UX_MAP, UX_MAP_TEXT,
 )
 
 # Epic: Map Work Into Knowledge Graph
@@ -52,6 +52,8 @@ STORY_MAP_DRAWING = ".context/story-map.drawio"
 CLASS_MODEL_DRAWING = "harness/graph/.context/change-log-persistence-model.drawio"
 DOMAIN_MODEL_DRAWING = ".context/domain-model.drawio"
 UX_MAP_DRAWING = "ux/ux.drawio"
+# Where a domain model's drawing names the aggregate Order or a card drawn inside it: a cell's id, or an arrow's end.
+ORDER_DRAWN = re.compile(r'(?<![\w-])(?:id|source|target)="(?:aggregate-ordering-custom-order"|ordering-custom-order--)')
 
 
 class DrawioProject:
@@ -121,6 +123,13 @@ def cell_of(drawing: str, cell_id: str) -> str:
     """What drawing writes for the cell with cell_id, up to the next cell; empty when it draws none."""
     found = re.search(rf'<(?:mxCell|UserObject)\b[^<]*?\bid="{re.escape(cell_id)}".*?(?=<mxCell\b|<UserObject\b|</root>)', drawing, re.DOTALL)
     return found.group(0) if found else ""
+
+
+def without_cells(drawing: str, *cell_ids: str) -> str:
+    """drawing without the lines of each cell whose id is one of cell_ids, every other line as it was."""
+    for cell_id in cell_ids:
+        drawing = re.sub(rf'[ \t]*<(mxCell|UserObject)\b[^>]*?\bid="{re.escape(cell_id)}"(?:[^>]*?/>|[^>]*>.*?</\1>)[ \t]*\n?', "", drawing, count=1, flags=re.DOTALL)
+    return drawing
 
 
 def drawn_by(practice: type, text: str, written_in: str = "markdown") -> str:
@@ -224,6 +233,59 @@ with story("Write Node Edit To Drawio"):
             arrows = [cell_of(self.project.written, f"{page}transition/ordering/story-map/to/ordering/cart") for page in ("", "site-")]
             expect((self.project.written, all('edge="1"' in arrow for arrow in arrows))).to(equal((moved, True)))
         with and_("the drawio format has passed the rename in the Change Log"):
+            expect(self.project.drawio_passed).to(equal(self.project.last_change))
+
+    with scenario("Each practice takes its removed node off its drawio file | Clean Engineering | class NodeChange | harness/graph/.context/change-log-persistence-model.drawio"):
+        with given("the drawio format is active for the Clean Engineering practice"):
+            self.project = DrawioProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_DRAWING, drawn_by(CleanEngineering, CLASS_MODEL_TEXT), "clean_engineering", "model")
+        with and_("harness/graph/.context/change-log-persistence-model.drawio draws the class NodeChange"):
+            expect(cell_of(self.project.written, "change-log-persistence-model--nodechange")).not_to(be_empty)
+        with when("the Agent removes the class NodeChange through its node tool"):
+            # Agent -> ooad-class.remove -> PersistentNode.removed (DrawnTakenOut.of the class's cells, before it leaves
+            #   the graph) -> PersistentNode.write_in("drawio", change) -> DrawnTakenOut.from_drawing -> ChangeLog.passed("drawio")
+            self.project.call_from_chat("ooad-class.remove", file=CLASS_MODEL, read_path="node-change")
+        with then("harness/graph/.context/change-log-persistence-model.drawio no longer draws the class NodeChange, every other line as it was"):
+            expect(self.project.written).to(equal(without_cells(self.project.drawn, "change-log-persistence-model--nodechange")))
+        with and_("the drawio format has passed the removal in the Change Log"):
+            expect(self.project.drawio_passed).to(equal(self.project.last_change))
+
+    with scenario("Each practice takes its removed node off its drawio file | DDD | aggregate Order | .context/domain-model.drawio"):
+        with given("the drawio format is active for the DDD practice"):
+            self.project = DrawioProject(DOMAIN_MODEL, DOMAIN_MODEL_TWO_AGGREGATES_TEXT, DOMAIN_MODEL_DRAWING, drawn_by(Ddd, DOMAIN_MODEL_TWO_AGGREGATES_TEXT), "ddd", "model")
+        with when("the Agent removes the aggregate Order through its node tool"):
+            # Agent -> aggregate.remove -> PersistentNode.removed (DrawnTakenOut.of: Aggregate.cell_id_of and the cards
+            #   inside it, Aggregate.inner_cell_ids_of) -> PersistentNode.write_in("drawio") -> DrawnTakenOut.from_drawing
+            self.project.call_from_chat("aggregate.remove", file=DOMAIN_MODEL, read_path="ordering/order")
+        with then(".context/domain-model.drawio no longer draws the aggregate Order, nor the cards of its classes, nor an arrow that joins one"):
+            expect(ORDER_DRAWN.findall(self.project.written)).to(be_empty)
+        with and_("every other line of .context/domain-model.drawio is as it was"):
+            taken = [cell for cell in re.findall(r'id="([^"]+)"', self.project.drawn) if cell == "aggregate-ordering-custom-order" or cell.startswith("ordering-custom-order--") or ORDER_DRAWN.search(cell_of(self.project.drawn, cell))]
+            expect(self.project.written).to(equal(without_cells(self.project.drawn, *taken)))
+        with and_("the drawio format has passed the removal in the Change Log"):
+            expect(self.project.drawio_passed).to(equal(self.project.last_change))
+
+    with scenario("A drawing that does not draw what an edit changes is left as it was | Clean Engineering | moves before | class NodeChange | harness/graph/.context/change-log-persistence-model.drawio"):
+        with given("the drawio format is active for the Clean Engineering practice"):
+            self.project = DrawioProject(CLASS_MODEL, CLASS_MODEL_TEXT, CLASS_MODEL_DRAWING, drawn_by(CleanEngineering, CLASS_MODEL_TEXT), "clean_engineering", "model")
+        with when("the Agent moves the class NodeChange before the class ChangeLog through its node tool"):
+            # Agent -> ooad-class.move_before -> PersistentNode.write_in("drawio") -> a class diagram keeps no order of
+            #   its classes, so nothing to write -> ChangeLog.passed("drawio")
+            self.project.call_from_chat("ooad-class.move_before", file=CLASS_MODEL, read_path="node-change", other={"file": CLASS_MODEL, "read_path": "change-log"})
+        with then("harness/graph/.context/change-log-persistence-model.drawio is as it was"):
+            expect(self.project.written).to(equal(self.project.drawn))
+        with and_("the drawio format has passed the move in the Change Log"):
+            expect(self.project.drawio_passed).to(equal(self.project.last_change))
+
+    with scenario("A drawing that does not draw what an edit changes is left as it was | DDD | edits the description of | aggregate Order | .context/domain-model.drawio"):
+        with given("the drawio format is active for the DDD practice"):
+            self.project = DrawioProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, DOMAIN_MODEL_DRAWING, drawn_by(Ddd, DOMAIN_MODEL_TEXT), "ddd", "model")
+        with when("the Agent edits the description of the aggregate Order through its node tool"):
+            # Agent -> aggregate.edit_description -> PersistentNode.write_in("drawio") -> a domain model's drawing draws
+            #   no description -> ChangeLog.passed("drawio")
+            self.project.call_from_chat("aggregate.edit_description", file=DOMAIN_MODEL, read_path="ordering/order", description="Every order a shopper places.")
+        with then(".context/domain-model.drawio is as it was"):
+            expect(self.project.written).to(equal(self.project.drawn))
+        with and_("the drawio format has passed the edit in the Change Log"):
             expect(self.project.drawio_passed).to(equal(self.project.last_change))
 
     with scenario("A node read from its code is drawn in the drawing of the model that holds it | Clean Engineering | class ChangeLog | code | harness/graph/.context/change-log-persistence-model.drawio"):
