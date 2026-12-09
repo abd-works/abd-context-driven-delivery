@@ -19,7 +19,7 @@ from harness.agent_tools.tool_call import ToolCall
 from harness.annotations.annotation import hosted_only
 from harness.graph.model_node import ModelChildren, ModelReferences
 from harness.graph.model_node import ModelNode
-from harness.graph.persistent_node import PersistentNode, persisted
+from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode, persisted
 from harness.graph.change_log import FidelityFormat, FormatState, NodeChange
 from harness.markdown.format import Format
 from harness.graph.graph import MARKDOWN_SUFFIXES, Graph
@@ -284,11 +284,18 @@ class StoryNode(PersistentNode, ABC):
 
     @property
     def change_file(self) -> str:
+        """The file its story map was opened from; for a node standing on the graph's node, the file that node is read
+        from."""
+        if "_stands_on" in self.__dict__:
+            return super().change_file
         return self.file
 
     @property
     def lines_format(self) -> str:
-        """The format of the file its story map was opened from, whose node lines its edits write."""
+        """The format of the file its story map was opened from, whose node lines its edits write; for a node standing on
+        the graph's node, the format of the file that node is read from."""
+        if "_stands_on" in self.__dict__:
+            return super().lines_format
         return self.story_map.opened.own_format.name
 
     @property
@@ -420,6 +427,16 @@ class StoryNode(PersistentNode, ABC):
         format_name = Format.from_extension(Path((place or node.source).file).suffix).name
         written = type(self).kind_written_by(node.practice.formats.adapter_class(format_name)).named(self.name).standing_on(node)
         return written._span_rendered(format_name, place, operation, arguments)
+
+    def rendered_in_code(self, path: str, format: str, operation: str, arguments: Dict[str, Any]) -> bool:
+        """Write operation's edit, with arguments, on the block of each node the knowledge graph holds at path in a story
+        test of format, a code format, rendered through the format's adapter at the place the graph holds it there
+        (``rendered_on``); whether every block was written, a block that has no lines for the edit, such as a scenario's
+        with no examples comment, being one not written. A node no story test writes has nothing to write."""
+        try:
+            return all([self.rendered_on(node, node.places[format], operation, arguments) for node in self.story_map.opened.nodes_placed_in(path, format)])
+        except OwnLinesNotWritten:
+            return False
 
     # -- how an edit is written in each other format active for its story map: its drawings and its story tests in code
 
@@ -737,14 +754,14 @@ class Example(StoryNode):
 
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
         """Write the examples of the scenario that holds this example over the comment lines its block carries them on
-        in each story test of format (*StoryTestBlock* ``examples_written``); whether every block carries them so. A
-        scenario no story test writes has nothing to write; an example a story or an epic shares is not written
-        yet, and fails loudly."""
+        in each story test of format, the scenario rendered through the format's adapter (``rendered_in_code``);
+        whether every block carries them so. A scenario no story test writes has nothing to write; an example a story
+        or an epic shares is not written yet, and fails loudly."""
         scope = self.scope
         if not isinstance(scope, Scenario):
             return False
-        blocks = self.story_map.opened.story_test_blocks(scope.read_path, format)
-        return all([block.examples_written(scope) for block in blocks])
+        examples = {name: example.cells() or name for name, example in scope.examples.items()}
+        return scope.rendered_in_code(scope.read_path, format, "examples_written", {"examples": examples, "is_outline": scope.is_outline})
 
 
 class Examples(dict):
@@ -896,6 +913,11 @@ class Step(CodeHeld):
     _semantic_type_name = "Step"
     graph_facts = ("keyword", "text", "written_text", "phase", "concepts", "values", "linked_terms", "actor", "continuation", "callees", "body_text", "realization_calls", "realization_nested_calls", "realization")
 
+    @classmethod
+    def kind_written_by(cls, adapter: Any) -> type[PersistentNode]:
+        """The step class adapter's format writes, held by the scenarios of its maps."""
+        return adapter.epic_class.story_class.scenario_class.step_class
+
     def __init__(self, text: str, step_type: "StepType | None" = None, sequential_order: int = 0) -> None:
         """A step saying text, of step_type, at sequential_order. What a format reads about the step beyond that, its
         keyword, the concepts, values and actor its line names, and where it sits, is set on the step afterwards."""
@@ -1037,14 +1059,12 @@ class Step(CodeHeld):
 
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
         """Write the step's edit in each block the story tests of format write it as: what it says or the keyword it
-        opens with, on its opening line; its block, and those of the steps chained onto it, moved before the step it
+        opens with, the step rendered through the format's adapter (``rendered_in_code``); its block, and those of the steps chained onto it, moved before the step it
         moved before, or taken out; a step chained onto it put in after the last one. A step no story test writes has
         nothing to write there; a rename, which writes only its name, fails loudly."""
         opened = self.story_map.opened
         if change.operation in ("edit_text", "edit_keyword"):
-            for block in opened.story_test_blocks(self.read_path, format):
-                block.step_said(self)
-            return True
+            return self.rendered_in_code(self.read_path, format, "step_said", {"keyword": self.keyword, "text": self.text})
         if change.operation == "new_continuation":
             chain = [block for part in (self, *self.ands[:-1]) for block in opened.story_test_blocks(part.read_path, format)]
             if chain:
@@ -1340,14 +1360,12 @@ class Scenario(CodeHeld):
         return True
 
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
-        """Write the scenario's edit in each block the story tests of format write it as: its name on its opening
-        line; its block moved before the scenario it moved before, or taken out; a step added put in at the end of its
+        """Write the scenario's edit in each block the story tests of format write it as: its name, the scenario rendered
+        through the format's adapter (``rendered_in_code``); its block moved before the scenario it moved before, or taken out; a step added put in at the end of its
         block. A scenario no story test writes has nothing to write there."""
         opened = self.story_map.opened
         if change.operation == "rename":
-            for block in opened.story_test_blocks(opened.path_now(self), format):
-                block.scenario_named(self)
-            return True
+            return self.rendered_in_code(opened.path_now(self), format, "rename", {"name": self.name})
         if change.operation == "new_step":
             for block in opened.story_test_blocks(self.read_path, format):
                 opened.placed_in(self.steps[-1], format, block.step_put_inside(self.steps[-1]))
@@ -1732,7 +1750,7 @@ class Story(CodeHeld):
 
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
         """Write the story's edit in the story tests of format: its actor on the comment line above its block that
-        names it; a scenario added put in after the block of the last scenario of the story a story test writes,
+        names it, the story rendered through the format's adapter (``rendered_in_code``); a scenario added put in after the block of the last scenario of the story a story test writes,
         whether or not a scenarios file names that scenario. A move writes nothing in code, which keeps no order of
         stories, and a removal leaves the story's story tests for the person to keep or delete, as its scenarios file is
         left. A story no story test writes has nothing to write there; a story test that writes none of its scenarios
@@ -1741,7 +1759,7 @@ class Story(CodeHeld):
         if change.operation in ("move_before", "remove"):
             return True
         if change.operation == "change_actor":
-            return opened.actor_written(self, format)
+            return self.rendered_in_code(self.read_path, format, "change_actor", {"actor": " ".join(self.actors[:1])})
         if change.operation == "new_scenario":
             return self._scenario_written_in_code(format, change)
         return super().code_edit_written(format, change)

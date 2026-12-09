@@ -1,5 +1,5 @@
 """The block of code one node of a story map is written as in a story test: found where the knowledge graph places the
-node, and written over, or given a new block beside or inside it, changing only those lines of the file and moving the
+node, and given a new block beside or inside it, changing only those lines of the file and moving the
 places of the nodes below."""
 import shutil
 import tempfile
@@ -77,10 +77,3 @@ with description("the block a story map's node is written as in a story test") a
         with it("should answer the lines the new step is written on"):
             expect((self.place.file, self.place.line, self.place.end_line)).to(equal((STORY_TEST, 12, 13)))
 
-    with context("that a step's words are written over"):
-        with before.each:
-            self.block(self.first_step).step_said(_step("the Shopper adds one book", StepType.WHEN))
-
-        with it("should change only the step's opening line"):
-            changed = [(was, now) for was, now in zip(STORY_TEST_TEXT.splitlines(), self.written().splitlines()) if was != now]
-            expect(changed).to(equal([('        with when("the Shopper adds a book"):', '        with when("the Shopper adds one book"):')]))

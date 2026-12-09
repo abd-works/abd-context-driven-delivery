@@ -43,8 +43,6 @@ if TYPE_CHECKING:
 _EPIC_OR_STORY_HEADING = re.compile(r"^#{1,6}\s+(?:\((?:E|S)\)|(?:sub-)?epic:|story:)", re.IGNORECASE | re.MULTILINE)
 # The kinds of node (``semantic_type``) such a heading writes.
 _HEADED_KINDS = ("Epic", "Story")
-# The characters a line of a file may end with.
-_LINE_ENDINGS = "\r\n"
 # The drawn format a board in Claude is saved in.
 WHITEBOARD = "whiteboard"
 
@@ -418,8 +416,12 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
 
         writing = self._practice.formats.adapter_class(format)().writing
         texts = self._session.graph.file_texts
-        placed = [node for node in self._practice.reading.in_graph.nodes_at_path(path) if node.places.get(format) is not None and node.places[format].line]
-        return [StoryTestBlock(node, texts, format, writing) for node in placed]
+        return [StoryTestBlock(node, texts, format, writing) for node in self.nodes_placed_in(path, format)]
+
+    def nodes_placed_in(self, path: str, format: str) -> list[Node]:
+        """Each node the knowledge graph holds at path that it places in a story test of format, a code format; none
+        when it holds it in no story test of format."""
+        return [node for node in self._practice.reading.in_graph.nodes_at_path(path) if node.places.get(format) is not None and node.places[format].line]
 
     def scenario_blocks_under(self, path: str, format: str) -> list[StoryTestBlock]:
         """The block each scenario the knowledge graph holds directly under the story at path is written as in a story
@@ -454,23 +456,6 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         at = next((number for number, each in enumerate(held) if each is part), None)
         children = [[edge.child for edge in edges.from_parent(kind, parent)] for parent in self._held_nodes(part.parent)] if at is not None and kind else []
         return [each[at] for each in children if at < len(each)]
-
-    def actor_written(self, story: StoryNode, format: str) -> bool:
-        """Write story's actor on the comment line its story tests in format write it on, in the comments just above the
-        line that opens the story's block, as the language's writing writes both (*StoryWriting* ``story_open``); the
-        line is put in under those comments when the story had no actor, and taken out when it has none now. Whether
-        every story test the knowledge graph read the nodes under story from opens its block so."""
-        writing = self._practice.formats.adapter_class(format)().writing
-        opening = writing.story_open(story)
-        marked = writing.language.comment("Actor: ").strip()
-        actor = [line for line in opening if line.strip().startswith(marked)]
-        texts = self._session.graph.file_texts
-        files = self.files_under(story, frozenset({Format(format).extension}))
-        written = [(file, _actor_written_in(texts.of(file), opening[-1].strip(), marked, actor)) for file in files]
-        for file, text in written:
-            if text is not None:
-                self._file_rewritten(file, text)
-        return all(text is not None for _, text in written)
 
     def path_now(self, part: StoryNode) -> str:
         """The path the knowledge graph holds part at once an edit renamed it: the kebab case of its name under its
@@ -913,23 +898,6 @@ class OpenedStoryMap(OpenedModel["StoryMap"]):
         for increment in story_map.increments:
             held.append((increment.semantic_type(), increment.name, sorted(story.name for story in increment.stories), sorted(story.name for story in increment.retires)))
         return held
-
-
-def _actor_written_in(lines: list[str], opening: str, marked: str, actor: list[str]) -> str | None:
-    """lines, a story test's, with actor, the story's actor line or none, written over the actor line among the
-    comments just above opening, the line its story's block opens with, or under those comments when they hold none;
-    none when the file holds no such line."""
-    stripped = [line.strip() for line in lines]
-    if opening not in stripped:
-        return None
-    at = stripped.index(opening)
-    top = at
-    while top > 0 and stripped[top - 1].startswith(marked[0]):
-        top -= 1
-    held = next((number for number in range(top, at) if stripped[number].startswith(marked)), None)
-    ending = lines[at][len(lines[at].rstrip(_LINE_ENDINGS)):]
-    start, end = (held, held + 1) if held is not None else (at, at)
-    return "".join(lines[:start] + [f"{line}{ending}" for line in actor] + lines[end:])
 
 
 def _first_of_chain(step: StoryNode, step_class: type) -> StoryNode:
