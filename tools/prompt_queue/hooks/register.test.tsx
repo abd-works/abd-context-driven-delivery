@@ -3273,6 +3273,23 @@ test("in sub-agent mode the note gives each code area one robot, keeps ordered w
     .map(words => note.includes(words))).toEqual([true, true, true, true, true, true, true, true])
 })
 
+// Card cd7ea4a045a5: the robot instructions' files were left empty, so a rule the lead gave one robot was lost with it.
+test("in sub-agent mode the note tells the lead to write what robots must follow into the robot instructions' level it holds for", async ($, on) => {
+  const seeded = groupedQueue(on)
+  seeded.stored.askedAbout = { value: 'a', version: 1 }
+  const carried: string[] = []
+  on('prompt.submit', (_, e) => {
+    carried.push(...(e.context ?? []))
+    return { text: e.text }
+  })
+
+  await $.prompt.submit({ text: 'also run the heavy tier', wait: false, origin: { kind: 'composer' } })
+
+  const note = carried.join()
+  expect(['write what robots must follow into the robot instructions', 'robot-brief.show_whole', 'global for', 'project for', 'session for']
+    .map(words => note.includes(words))).toEqual([true, true, true, true, true])
+})
+
 // Asked 2026-12-09: robots' steps named no CDD tool, so each robot chose its own way of doing practice work.
 test("in sub-agent mode the note tells the lead to give each robot step its CDD tool from the robots' official list, unless the plan names one", async ($, on) => {
   const seeded = groupedQueue(on)
