@@ -61,7 +61,7 @@
 // the session linking every pane follows: the version it reads again on, the selection the parent made
 selection                                 // SelectionPath: the node selected and the path taken to it (the person, 2026-12-08)
 select path
-   // called only by the parent pane's view; it does not matter which pane clicked, only what the parent's selected node is
+   // called by Pane.select when the pane is the parent; it does not matter which pane clicked, only what the parent's selected node is
    // moves the version, so every pane reads again on Session.after
 // ? replaces the panel model's selection: string[] and select(node_ids)
 ```
@@ -92,8 +92,8 @@ nodes of practice                         // the nodes on the path that are of o
 ##### SessionSelectionView
 
 ```
-// ? — the part of a pane's view that, in the parent pane, says the node selected and its path to the Session (SessionClientGenerated.select)
-// composed into each explorer's view, not a base it extends; what a following pane shows is decided on its Pane, in Python
+// ? — the part of a pane's view that says the node a person selected, and its path, to its Pane (PaneClientGenerated.select)
+// composed into each explorer's view, not a base it extends; whether that moves the other panes is decided on the Pane, in Python
 ```
 
 #### repo/
@@ -101,6 +101,48 @@ nodes of practice                         // the nodes on the path that are of o
 ```
 // Python: Repos, Repo — the repository the session works on and its git work
 // stories: Commit Work, Push Work, Push Session To Main, Pull Latest
+// Track Changes (the person, 2026-12-09): git is the one record of change — one commit per pass, its message carrying the change record as trailers, so an agent can read it later and git revert undoes a pass whole
+// a pass is one action's work: a generate, render, satisfy, repair or document run, or one sketch or iterate pass
+// committed: a multi-turn action's pass (sketch, iterate) when the person accepts it; a single-turn action's pass (generate and the rest) when the next action starts, before it writes; a corrected pass before its correction is made
+// corrections live in git only (the person, 2026-12-09): the fix's commit carries Cdd-Correction and Cdd-Corrects; corrections.log goes, and the learning-from-corrections rule keeps only its fix-at-the-source half
+// a separate increment, Track Changes In Git, when the thin slice is planned (the person, 2026-12-09)
+```
+
+##### WorkingTree
+
+```
+// existing: commit, uncommitted, committed_text
+? changed_ranges paths                    // each file's changed line ranges against the last commit (git diff --unified=0), as Cdd-Change: path:Lstart-Lend
+commit paths message                      // existing; the message now ends with the ChangeRecord's trailers
+```
+
+##### ChangeRecord
+
+```
+// ? new value: what one accepted pass changed, written as trailers at the end of its commit message
+action                                    // Cdd-Action: the action and guidance that made the pass, such as generate stories-scenarios; found in the session log, never passed in
+chats                                     // Cdd-Chat: each chat whose tool calls the session log holds since the last commit
+tools                                     // Cdd-Tool: each CDD tool those calls used, once each
+changes                                   // Cdd-Change: each context file's changed line ranges
+correction                                // Cdd-Correction: the person's words, on a pass that corrects another ("don't do that, do this"); passed in, since nothing else holds them — no corrections.log entry is written
+corrects                                  // Cdd-Corrects: the commit of the pass it corrects, the pass committed just before it; never passed in
+trailers                                  // the lines git reads back with git log --format=%(trailers)
+// no per-change commits: the viewer and the File Explorer mark what is uncommitted, so a pass stays uncommitted until it is accepted
+```
+
+##### Session
+
+```
+// existing
+? commit pass message correction          // builds the ChangeRecord and commits this pass's files with it; correction, when given, is the person's words
+   // finds the pass's files itself, never handed them: the files its tool calls since the last commit wrote (SessionLog) and its node edits' files (ChangeLog)
+   // only those files, so another chat's uncommitted work in a shared checkout stays out of the pass
+   // ? edits the agent made with its own Edit or Write, not a CDD tool: the session log may not hold them
+   // called by the review gate on acceptance (sketch, iterate), by every action before it writes (the pass before it), and by the agent when the person corrects a pass
+   -> SessionLog                          // existing: every CDD tool call with its chat id; the calls since the last commit, and the files they wrote
+   -> ChangeLog                           // existing: the node edits since the last commit, and their files
+   -> WorkingTree.changed_ranges(those files)
+   -> WorkingTree.commit(those files, message + record.trailers)
 ```
 
 ##### RepoClientGenerated : Repo
@@ -233,7 +275,10 @@ is_parent, is_synced                      // existing in the panes model: make_p
 ? filters_to_parent                       // whether a synced pane shows only the parent's selected node, expanded
 ? filter to parent on
 // Following the parent (the person, 2026-12-08)
-? follow selection                        // the Session's selection, read again on Session.after
+? select path                             // a person selected a node in this pane: the parent puts it on the Session (Session.select); any other pane keeps it as its own selected
+? trees                                   // the Graph's trees as this pane shows them: opened by open_nodes, selected, narrowed to selected while filters_to_parent; every explorer draws these, never Graph.trees itself
+   -> Graph.trees
+? follow                                  // reads the Session's selection itself, through its layout's session, on Session.after
    // not synced: ignores it
    // the parent: sets it, never follows it (SessionSelectionView -> Session.select)
    // synced, another pane the parent: when the selected node, or a node on its path, is of this pane's practice, selects it and opens it with all its children
@@ -296,7 +341,7 @@ trees                                     // existing: the trees of every practi
 ##### KnowledgeGraphExplorerView
 
 ```
-// the base explorer pane, given the Graph's client and its Pane's: draws the Graph's trees, opening the Pane's open nodes
+// the base explorer pane, given its Pane's client and the Graph's: draws the Pane's trees (Pane.trees), which the Pane opens and selects
 // each node drawn by its generated whole view, the one at the root of its practice's client/ (StoryViewGenerated from stories/client/), else ModelNodeViewGenerated (the person, 2026-12-08)
 // the filter and show rules toggles call the Graph's operations: setFilter, toggleShowRules
 ```
@@ -645,7 +690,7 @@ when the person chooses node types Story and Class in the Knowledge Graph Explor
                         -> session.version moves
 then the Knowledge Graph Explorer shows only stories and classes
     and the File Explorer shows only the files that hold them
-    realization: each pane on Session.after -> graphClient.trees() -> Graph.trees (filtered by Graph.filter and the GuidanceSelection)
+    realization: each pane on Session.after -> paneClient.trees() -> Pane.trees -> Graph.trees (filtered by Graph.filter and the GuidanceSelection)
 ```
 
 ##### Person --> Show Rule Violations On Nodes
@@ -668,7 +713,7 @@ then every pane draws the violation on "data stuff"
 given show rules is off
     and the rule verb-noun-format is turned on
 when the panes read the graph again
-    realization: each pane on Session.after -> graphClient.trees() -> Graph.trees
+    realization: each pane on Session.after -> paneClient.trees() -> Pane.trees -> Graph.trees
                    -> Graph.show_rules is off: no violations on any node
                  RulesCollection still holds verb-noun-format turned on
 then no pane draws a violation
@@ -716,9 +761,10 @@ given the Story Explorer is the parent
 ```
 given the person is in the Story Explorer, the parent
 when the person selects the story "Add Book To Cart" under the epic "Sell Books"
-    realization: sessionClient.select(path)                     // by SessionSelectionView in the parent's view
-                   -> session.select                           // MCP: session.select
-                   -> Session.select(SelectionPath(stories -> Sell Books -> Add Book To Cart))
+    realization: paneClient.select(path)                        // by SessionSelectionView in the Story Explorer's view
+                   -> pane.select                              // MCP: pane.select
+                   -> Pane.select(SelectionPath(stories -> Sell Books -> Add Book To Cart))
+                        -> the pane is the parent: Session.select(path)
                         -> session.version moves
 then the session's selection is "Add Book To Cart" with its path stories, Sell Books, Add Book To Cart
 ```
@@ -729,7 +775,7 @@ then the session's selection is "Add Book To Cart" with its path stories, Sell B
 given the Class Explorer's sync is off
     and the Class Explorer shows the class Till selected
 when the parent selects the story "Add Book To Cart"
-    realization: Session.after -> paneClient.follow() -> Pane.follow(session.selection)   // not synced: changes nothing
+    realization: Session.after -> paneClient.follow() -> Pane.follow()   // not synced: changes nothing
 then the Class Explorer still shows Till selected
 ```
 
@@ -741,7 +787,7 @@ then the Class Explorer still shows Till selected
 given the Class Explorer is synced
     and the parent's selection is stories -> Add Book To Cart -> realized by -> Cart
 when the panes read the session again
-    realization: Pane.follow(session.selection)
+    realization: Pane.follow()
                    -> SelectionPath.nodes_of_practice("clean_engineering")    // [Cart]
                    -> Pane.selected = Cart, Pane.open_nodes += Cart and all its children
 then the Class Explorer shows the class Cart selected and opened, with all its operations and properties
@@ -753,10 +799,10 @@ then the Class Explorer shows the class Cart selected and opened, with all its o
 given the Class Explorer is synced and filters to the parent
     and the parent's selection is stories -> Add Book To Cart -> realized by -> Cart
 when the panes read the session again
-    realization: Session.after -> paneClient.follow() -> Pane.follow(session.selection)
+    realization: Session.after -> paneClient.follow() -> Pane.follow()
                    -> SelectionPath.nodes_of_practice("clean_engineering")    // [Cart]
                    -> Pane.selected = Cart, Pane.open_nodes = Cart and all its children
-                 classExplorerView -> graphClient.trees() -> Graph.trees, narrowed by Pane.filters_to_parent to Pane.selected
+                 classExplorerView -> paneClient.trees() -> Pane.trees -> Graph.trees, narrowed to Cart while filters_to_parent
 then the Class Explorer shows only the class Cart, opened with all its children
     and no other class
 ```
@@ -767,7 +813,7 @@ then the Class Explorer shows only the class Cart, opened with all its children
 given the Knowledge Graph Explorer is synced
     and the parent's selection is stories -> Add Book To Cart -> realized by -> Cart
 when the panes read the session again
-    realization: Pane.follow(session.selection)
+    realization: Pane.follow()
                    -> the pane shows every practice: SelectionPath.node    // Cart
                    -> Pane.selected = Cart, Pane.open_nodes += the path to Cart, Cart and all its children
 then the Knowledge Graph Explorer shows the class Cart selected and opened with all its children
@@ -779,7 +825,7 @@ then the Knowledge Graph Explorer shows the class Cart selected and opened with 
 given the Class Explorer is synced
     and the parent's selection is stories -> Add Book To Cart -> realized by -> Cart -> calls -> Till
 when the panes read the session again
-    realization: Pane.follow(session.selection)
+    realization: Pane.follow()
                    -> SelectionPath.nodes_of_practice("clean_engineering")    // [Cart, Till]
                    -> the last of them: Till
 then the Class Explorer shows the class Till selected and opened
@@ -793,9 +839,94 @@ given the Class Explorer is synced
     and the Class Explorer shows the class Till selected and opened
     and the parent's selection is stories -> Sell Books -> Add Book To Cart, which reaches no class
 when the panes read the session again
-    realization: Pane.follow(session.selection)
+    realization: Pane.follow()
                    -> SelectionPath.nodes_of_practice("clean_engineering")    // []
                    -> Pane.selected = none, Pane.open_nodes = none
 then the Class Explorer shows no class selected
     and every node it had open is closed
+```
+
+### Track Changes
+
+// its own increment, Track Changes In Git, when the thin slice is planned (the person, 2026-12-09)
+
+##### Person --> Accept A Pass And Record Its Changes
+
+```
+given the sketch pass was made by the chat 95015c6b with sketch.save_sketch and grill-context.write_grill_answer
+    and it changed .context/main-sketch.md lines 57 to 80 and .context/grill-answers.md lines 210 to 214
+```
+
+###### the accepted pass is one commit carrying its change record
+
+```
+when the person accepts the pass
+    realization: session.commit_pass("Increment 3 sketch accepted: linking panes")
+                   -> SessionLog: the tool calls since the last commit -> ChangeRecord.chats, ChangeRecord.tools
+                   -> the pass's files: what its tool calls and node edits wrote since the last commit
+                   -> WorkingTree.changed_ranges(those files)                // git diff --unified=0
+                   -> WorkingTree.commit(those files, message + record.trailers)
+then the branch has one new commit
+    and its message ends with Cdd-Chat: 95015c6b, Cdd-Tool: sketch.save_sketch, Cdd-Tool: grill-context.write_grill_answer
+    and Cdd-Change: .context/main-sketch.md:L57-L80 and Cdd-Change: .context/grill-answers.md:L210-L214
+```
+
+###### the viewer marks nothing once the pass is committed
+
+```
+given the accepted pass is committed
+when the person opens .context/main-sketch.md in the content viewer
+    realization: SessionFile.changes -> WorkingTree.committed_text           // existing: no uncommitted lines
+then no line is marked changed
+```
+
+###### a bad pass is undone whole
+
+```
+given the accepted pass is committed
+when the person reverts it
+    realization: git revert <commit>                                         // [ExternalSystem] git; no CDD tool needed
+then the files are as they were before the pass
+    and the revert is a commit of its own
+```
+
+###### an agent reads back what each pass changed
+
+```
+given several accepted passes are committed
+when an agent asks which chats and tools changed .context/main-sketch.md
+    realization: git log --format=%(trailers) -- .context/main-sketch.md     // [ExternalSystem] git
+then it reads each pass's chats, tools and changed line ranges
+```
+
+##### Person --> Run An Action And Record Its Changes
+
+###### a single-turn action's pass is committed when the next action starts
+
+```
+given generate stories-scenarios wrote .context/story-map.md lines 40 to 52 and left them uncommitted
+    and the viewer marks those lines
+when the person runs render stories-story-map
+    realization: Render, before it writes -> session.commit_pass("generate stories-scenarios")
+                   -> ChangeRecord.action = generate stories-scenarios
+                   -> WorkingTree.commit(the pass's files, message + record.trailers)
+then the branch has a commit for the generate pass with Cdd-Action: generate stories-scenarios and Cdd-Change: .context/story-map.md:L40-L52
+    and the viewer marks only what the render changes
+```
+
+##### Person --> Correct A Pass And Record The Correction
+
+###### a correction is committed apart from the pass it corrects
+
+```
+given generate wrote a story the person did not ask for, uncommitted
+when the person says "don't add that story, split the one above instead"
+    realization: session.commit_pass("generate stories-story-map")   // the pass as it was: commit A
+                 the agent makes the correction
+                 session.commit_pass("split the story", correction="don't add that story, split the one above instead")
+                   -> ChangeRecord.correction, ChangeRecord.corrects = A
+then the branch has the generate pass as one commit
+    and the correction as the next, with Cdd-Correction: "don't add that story, split the one above instead" and Cdd-Corrects: A
+    and either can be reverted on its own
+    and no corrections.log is written
 ```

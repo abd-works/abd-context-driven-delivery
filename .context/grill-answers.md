@@ -40,3 +40,19 @@ Session.selection holds the node a person is on and the path taken to reach it: 
 
 When several nodes on the parent's selection path are of a synced pane's practice, the pane follows the deepest, the last on the path. When none is, the pane selects nothing and closes every open node, so no connection is shown where none exists (the person, 2026-12-08).
 
+### Increment 3: track changes in git, one commit per accepted pass
+
+Git is the one record of change: when the person accepts a pass, it is committed once, its message ending with trailers that name the chats (Cdd-Chat), the CDD tools used (Cdd-Tool) and each context file's changed line ranges (Cdd-Change), built from the session log and git diff. An agent reads them with git log --format=%(trailers), and git revert undoes a pass whole. No per-change commits, since the viewer marks what is uncommitted; a hidden refs/cdd/changes ref is the fallback if one edit inside a pass must be reverted (the person, 2026-12-09).
+
+### Increment 3: every action's pass is tracked, and corrections apart
+
+A pass is one action's work. A multi-turn action's pass (sketch, iterate) is committed when the person accepts it; a single-turn action's (generate, render, satisfy, repair, document) when the next action starts, before it writes, so the viewer shows it until then. A correction ("don't do that, do this") commits the corrected pass as it was, then the fix as its own commit with Cdd-Correction (the person's words) and Cdd-Corrects (the corrected commit); every record names its action in Cdd-Action (the person, 2026-12-09).
+
+### Increment 3: operations find what their object holds
+
+A second pass took out information handed to operations that the domain already holds: Pane.follow reads the Session's selection itself; Pane.select decides whether a selection goes to the Session (only the parent's does); Pane.trees applies the pane's open nodes, selection and filter to parent, so no view combines them; Session.commit_pass finds the pass's files, its action and the commit it corrects (the person, 2026-12-09).
+
+### Increment 3: corrections are recorded in git only, as their own increment
+
+corrections.log and the git trailers were two records of the same thing; git is kept. A correction's fix is its own commit with Cdd-Correction (the person's words, passed in since nothing else holds them) and Cdd-Corrects (the corrected commit). corrections.log goes, and the learning-from-corrections rule keeps only its fix-at-the-source half. Track Changes becomes a separate increment, Track Changes In Git, when the thin slice is planned (the person, 2026-12-09).
+
