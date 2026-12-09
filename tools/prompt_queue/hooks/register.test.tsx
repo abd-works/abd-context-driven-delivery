@@ -3999,6 +3999,20 @@ test('the hand-out tells each robot to read the brief the queue joined, at its w
   expect(asked[0]).toContain(`Read the robot brief at ${JOINED_BRIEF} before you start`)
 })
 
+// Card 7b4f12cda76f: every robot reads the person's instructions at every level with its brief, and says so in the
+// hand-out's own words, so a robot never takes the brief for the standing rules alone.
+test("the hand-out says the brief holds the person's global, project and session instructions beside the standing rules", async ($, on) => {
+  const { asked } = await handOut($, on, ROBOT_CARDS)
+
+  expect(asked[0]).toContain("it holds the queue's standing rules, then the person's global, project and session instructions")
+})
+
+test('a running robot handed its next card is told to read the brief again first, as joined for this hand-out', async ($, on) => {
+  const { asked } = await handOut($, on, [{ ...ROBOT_CARDS[0]!, is_done: true }, ROBOT_CARDS[1]!, ROBOT_CARDS[2]!], { Sparky: 'a', Bolt: 'b' }, GROUPED, { Sparky: 's1' })
+
+  expect(asked[0]).toContain(`SendMessage to s1, telling it to read the robot brief at ${JOINED_BRIEF} again first`)
+})
+
 test('the hand-out joins the brief anew each time, so a robot started after an edit reads it', async ($, on) => {
   const { seeded } = await handOut($, on, ROBOT_CARDS)
 

@@ -1595,7 +1595,7 @@ async function askToAssign($: EngineInterface, unassigned: HandOutCard[]): Promi
 function handOutOf(words: QueueInstructions, handed: Required<HandOutCard>[], agents: Record<string, string>, chat: string, brief: string): string {
   const cards = handed.map(card => {
     const how = agents[card.bot]
-      ? words.of('Hand a running robot its card', { agent: agents[card.bot]! })
+      ? words.of('Hand a running robot its card', { agent: agents[card.bot]!, 'robot brief': brief })
       : words.of('Start a robot on its card', { robot: card.bot, card: card.id })
     return `- ${card.bot} (${how}), card [${card.id}]: ${card.text}`
   })
