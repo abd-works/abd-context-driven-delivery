@@ -16508,3 +16508,141 @@ Traceback (most recent call last):
   File "C:\dev\abd-context-driven-delivery\harness\guidance\practice_catalogue.py", line 173, in _registered
     raise PracticesNotRegistered()
 harness.guidance.practice_catalogue.PracticesNotRegistered: no practices are registered with PRACTICE_CATALOGUE in this process; import the package that defines them
+2026-12-09T04:10:34Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 549, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 57, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 573, in _carry_out_joined
+    self._refresh(checks[0].paths, BuildTask(BuildStep.REFRESH, checked=checks[0], apart=joined.apart), keeps_stale=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 624, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 638, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 480, in run
+    self._run_apart(task, state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 507, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 404, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+2026-12-09T04:55:20Z graph.refresh PermissionError: [Errno 13] Permission denied: 'C:\\dev\\abd-context-driven-delivery\\story_tests\\map-work-into-knowledge-graph\\record-graph-changes'
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1069, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 832, in on_the_call
+    return function(owner, *arguments, **named)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph.py", line 2003, in refresh
+    return self.reads.refresh(paths, _builds_apart(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 491, in refresh
+    return self._refresh(paths, BuildTask(BuildStep.REFRESH, apart=apart, checks=checks))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 647, in _refresh
+    graph.manifest = manifest if manifest is not None else self._read_again(graph.scope.named or [])
+                                                           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 684, in _read_again
+    return None if manifest is None else manifest.read_with_added(files)
+                                         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_manifest.py", line 384, in read_with_added
+    return GraphManifest(self.project, self.graph_key, self.file_key.read_with_added(files), self.git_key, self._hashed_since_open)
+                                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_manifest.py", line 196, in read_with_added
+    return self._hashed_now(files)
+           ^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_manifest.py", line 203, in _hashed_now
+    state = self._state_now(Path(path), None, every=True)
+            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_manifest.py", line 216, in _state_now
+    return FileState.from_file(path, stat)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_manifest.py", line 64, in from_file
+    return cls(stat.st_size, stat.st_mtime_ns, content_hash(path))
+                                               ^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_manifest.py", line 48, in content_hash
+    with long_path(path).open("rb") as file:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\Users\jeffa\AppData\Local\Programs\Python\Python312\Lib\pathlib.py", line 1013, in open
+    return io.open(self, mode, buffering, encoding, errors, newline)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+PermissionError: [Errno 13] Permission denied: 'C:\\dev\\abd-context-driven-delivery\\story_tests\\map-work-into-knowledge-graph\\record-graph-changes'
+2026-12-09T06:06:39Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 583, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 607, in _carry_out_joined
+    self._refresh(checks[0].paths, BuildTask(BuildStep.REFRESH, checked=checks[0], apart=joined.apart), keeps_stale=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 658, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 672, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 480, in run
+    self._run_apart(task, state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 507, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 404, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+2026-12-09T06:14:20Z session.check_changed_artifact GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 181, in _check
+    ChangedArtifact(self._session, path, call).check_now()
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 91, in check_now
+    declaring = self._declaring()
+                ^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 105, in _declaring
+    self._read_as_edited(path)
+  File "C:\dev\abd-context-driven-delivery\space\session\validation\changed_artifact.py", line 127, in _read_as_edited
+    self._session.graph.reads.refreshed([named], Path(self._session.work_folder) / EDITED_GRAPH_FILE, apart, joins=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 583, in refreshed
+    joined.answer()
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 58, in answer
+    raise self.failure
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 607, in _carry_out_joined
+    self._refresh(checks[0].paths, BuildTask(BuildStep.REFRESH, checked=checks[0], apart=joined.apart), keeps_stale=True)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 658, in _refresh
+    self._build_or_mark_stale(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_reads.py", line 672, in _build_or_mark_stale
+    self._graph.build.run(task)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 480, in run
+    self._run_apart(task, state)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 507, in _run_apart
+    WorkerBuild(self.graph, self._worker).carry_out(lambda: self._order(task, state), answer)
+  File "C:\dev\abd-context-driven-delivery\harness\graph\graph_build.py", line 404, in carry_out
+    raise GraphBuildFailed(exit_code, said)
+harness.graph.graph_build.GraphBuildFailed: the graph build's worker process exited with 1:
+the worker process ended

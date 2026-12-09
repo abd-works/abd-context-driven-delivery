@@ -1,0 +1,34 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-09T04:19:15.121123+00:00",
+  "prompts": [
+    {
+      "id": "bb3ec6fc1ef6",
+      "text": "Gears's final card: once its other cards are done, cdd.restart, plugin reload, and retest the hand-out, clear and flush, and the band layout with a loaded queue",
+      "steps": [
+        {
+          "text": "Heavy specs: prompt_queue_heavy_spec 21/21, prompt_queue_processes_heavy_spec 6/6",
+          "state": "done"
+        },
+        {
+          "text": "Plugin e2e: robot tools allowed and the request queued for a robot; 3 of 3 runs pass (9d42fde93)",
+          "state": "done"
+        },
+        {
+          "text": "cdd.restart so the server runs every change",
+          "state": "done"
+        },
+        {
+          "text": "Whole unit tier once, by the lead",
+          "state": "done"
+        },
+        {
+          "text": "[human review] Reload the plugin and check by eye: robot layout, edit in place, safe flush, and the \u25c6 human step with its \u2713 Reviewed button",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    }
+  ]
+}

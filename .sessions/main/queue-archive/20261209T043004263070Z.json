@@ -1,0 +1,38 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-09T04:30:04.263070+00:00",
+  "prompts": [
+    {
+      "id": "de4cc4e4ce2c",
+      "text": "Robot and researcher sub-agent definitions with a model, an effort and a trimmed tool list",
+      "steps": [
+        {
+          "text": "Story map (stories-story-map): the story under Share Queue Among Robots, by hand",
+          "state": "in_progress"
+        },
+        {
+          "text": "Scenarios (stories-scenarios): a code robot and a researcher each start with their own tools and model",
+          "state": "pending"
+        },
+        {
+          "text": "Model (clean-engineering-model): the agent definitions in cdd_guidance/agents; installer copies front matter verbatim (Installer._install_agents)",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests (stories-acceptance-tests) failing first, then code (clean-engineering-code): cdd_guidance/agents/robot.md and researcher.md",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs, commit --only and push",
+          "state": "pending"
+        },
+        {
+          "text": "[interruption] Publish the robot's official CDD tool list in its definition, in a form the person can read and check",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Rivet"
+    }
+  ]
+}

@@ -1,0 +1,62 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-09T04:03:27.375574+00:00",
+  "prompts": [
+    {
+      "id": "19bf0f3318de",
+      "text": "Handoff keeps the queue: every handoff saves the chat's active queue into the session without being asked, and a session that starts with an unfinished saved queue loads it back exactly, the same bots with their names, themes, cards, steps and states",
+      "steps": [
+        {
+          "text": "Read handoff (space/session Handoffs, write_handoff, OpenSessions.on_session_opened) and the Queue Handoff Steps On Session Start story; plan: Handoffs.on_written seam, queue saved beside the handoff as handoff-<time>.prompt-queue.json via Queue.save_to_file's format",
+          "state": "done"
+        },
+        {
+          "text": "Specs: session_spec/prompt_queue_spec + story Keep Queue Across Handoff (scenarios + story test) for saving on handoff and loading an unfinished saved queue once on session start (finished/empty not loaded)",
+          "state": "done"
+        },
+        {
+          "text": "Handoff saves the chat's queue unasked: Session.write_handoff passes the call's chat to Handoffs.write, whose listener (registered by tools/prompt_queue) saves the queue beside the handoff",
+          "state": "done"
+        },
+        {
+          "text": "Session start loads the latest handoff's unfinished saved queue exactly, once, into the starting chat's queue (else queues the handoff's steps as before)",
+          "state": "done"
+        },
+        {
+          "text": "Update module-context docs, run the touched unit specs, commit --only and push (df04ab05b), report to main",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    },
+    {
+      "id": "dad31d39f135",
+      "text": "Human steps: a step tagged [human review] is the person's; when it comes up, the agent or robot stops, asks the person to look or decide, and waits for their answer before going on",
+      "steps": [
+        {
+          "text": "Domain (prompt_queue.py): a step whose text starts with [human review] is a human step; when the card's pointer reaches it the card waits on the person; the agent's item-step.done/on and set_steps marking it done are refused (HumanStepIsThePersons); the person's tick is item-step.review_done",
+          "state": "done"
+        },
+        {
+          "text": "Specs first, same names in prompt_queue_spec and the story test Stop At Human Step (scenarios + test)",
+          "state": "done"
+        },
+        {
+          "text": "queue-instructions.md (and its test fixture): at a human step stop, tell the person what to look at or decide, wait",
+          "state": "done"
+        },
+        {
+          "text": "Band: a human step not done is drawn with its own mark and colour, with a check button, and the step pointer's down arrow on it calls review_done; mod tests with the same names",
+          "state": "done"
+        },
+        {
+          "text": "Run touched unit specs and mod tests, commit --only and push (7f7d64f27), report to main",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    }
+  ]
+}

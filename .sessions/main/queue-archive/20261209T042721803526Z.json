@@ -1,0 +1,33 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-09T04:27:21.803526+00:00",
+  "prompts": [
+    {
+      "id": "462cae66a899",
+      "text": "[decision required] Trim the longest skill descriptions so every chat and robot carries fewer tokens",
+      "steps": [
+        {
+          "text": "Story map (stories-story-map): the story under the installer's epic, by hand",
+          "state": "pending"
+        },
+        {
+          "text": "Scenarios (stories-scenarios): a long description is cut to its purpose; the full text stays in the skill body",
+          "state": "pending"
+        },
+        {
+          "text": "Model (clean-engineering-model): where the installer takes a skill's description",
+          "state": "pending"
+        },
+        {
+          "text": "Acceptance tests (stories-acceptance-tests) failing first, then code (clean-engineering-code) in the guidance sources, never the installed copies",
+          "state": "pending"
+        },
+        {
+          "text": "Unit specs, commit --only and push",
+          "state": "pending"
+        }
+      ],
+      "robot": "Rivet"
+    }
+  ]
+}
