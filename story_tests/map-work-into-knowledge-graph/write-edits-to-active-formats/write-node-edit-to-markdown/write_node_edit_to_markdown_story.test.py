@@ -1,10 +1,11 @@
 from __future__ import annotations
 
 import json
+import logging
 import sys
 from pathlib import Path
 
-from expects import equal, expect
+from expects import be_empty, equal, expect
 
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
@@ -19,7 +20,7 @@ from space.session.spec_support.throwaway_project import ThrowawayProject  # noq
 from story_test import and_, given, scenario, story, then, when  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from node_edit_examples import BDD_REALIZATION, BDD_REALIZATION_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, STORY_MAP, STORY_MAP_TEXT  # noqa: E402
+from node_edit_examples import BDD_REALIZATION, BDD_REALIZATION_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, STORY_MAP, STORY_MAP_TEXT, UX_MAP, UX_MAP_TEXT  # noqa: E402
 
 # Epic: Map Work Into Knowledge Graph
 # Sub-epic: Write Edits To Active Formats
@@ -39,6 +40,7 @@ TOOLSETS = (
     "cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass",
     "cdd_guidance.practices.ddd.model.nodes:Aggregate",
     "cdd_guidance.practices.bdd.model.bdd_model:BddModel",
+    "cdd_guidance.practices.ux.model.nodes:Screen",
 )
 class MarkdownProject:
     """A throwaway project holding one practice's markdown file, whose node tools run on a cdd server's toolsets as an
@@ -80,6 +82,19 @@ class MarkdownProject:
     def lines_changed(self) -> list[tuple[str, str]]:
         """Each line of the file that differs from what it was written with, as it was and as it is."""
         return [(before, after) for before, after in zip(self.text.splitlines(), self.written.splitlines()) if before != after]
+
+
+class FailuresTold(logging.Handler):
+    """What the server's log is told of each write a format failed, which a graph whose session has no live chat tells
+    there instead of the chat."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.told: list[str] = []
+        logging.getLogger("harness.graph.write_failures").addHandler(self)
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.told.append(record.getMessage())
 
 
 # Story: Write Node Edit To Markdown
@@ -147,3 +162,18 @@ with story("Write Node Edit To Markdown"):
             expect(len(self.project.written.splitlines())).to(equal(len(BDD_REALIZATION_TEXT.splitlines())))
         with and_("the markdown format has passed the rename in the Change Log"):
             expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("A practice that cannot write markdown yet fails loudly and keeps the change"):
+        with given("the markdown format is active for a practice whose nodes cannot yet write their markdown lines"):
+            # UX, whose screens are written in its map's JSON: no markdown file writes a screen's lines yet.
+            self.project = MarkdownProject(UX_MAP, UX_MAP_TEXT, "ux", "ia")
+            self.failures = FailuresTold()
+        with when("the Agent renames one of its nodes"):
+            # Agent -> screen.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("markdown", change)
+            #   -> lines_written_in -> False -> WriteFailuresTold.failed(FailedWrite)
+            self.project.call_from_chat("screen.rename", file=UX_MAP, read_path="ordering/catalog", name="Story Map")
+        with then("the chat is sent a Failed Write naming the rename, the markdown format and the file"):
+            expect([told for told in self.failures.told if told.startswith(f"markdown could not write change 1 (rename on ordering/catalog) to {UX_MAP}")]).not_to(be_empty)
+        with and_("the Change Log keeps the rename until the markdown format passes it"):
+            expect((self.project.markdown_passed, self.project.last_change)).to(equal((0, 1)))
+            logging.getLogger("harness.graph.write_failures").removeHandler(self.failures)

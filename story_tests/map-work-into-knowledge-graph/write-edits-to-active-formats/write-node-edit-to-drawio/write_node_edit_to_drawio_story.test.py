@@ -1,11 +1,12 @@
 from __future__ import annotations
 
 import json
+import logging
 import re
 import sys
 from pathlib import Path
 
-from expects import equal, expect
+from expects import be_empty, equal, expect
 
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
@@ -89,6 +90,19 @@ class DrawioProject:
     @property
     def last_change(self) -> int:
         return ToolCall({}, self.root).session.graph.changes.last_position
+
+
+class FailuresTold(logging.Handler):
+    """What the server's log is told of each write a format failed, which a graph whose session has no live chat tells
+    there instead of the chat."""
+
+    def __init__(self) -> None:
+        super().__init__()
+        self.told: list[str] = []
+        logging.getLogger("harness.graph.write_failures").addHandler(self)
+
+    def emit(self, record: logging.LogRecord) -> None:
+        self.told.append(record.getMessage())
 
 
 def cell_of(drawing: str, cell_id: str) -> str:
@@ -183,3 +197,20 @@ with story("Write Node Edit To Drawio"):
             expect((self.project.written, all('edge="1"' in arrow for arrow in arrows))).to(equal((moved, True)))
         with and_("the drawio format has passed the rename in the Change Log"):
             expect(self.project.drawio_passed).to(equal(self.project.last_change))
+
+    with scenario("A practice that cannot write drawio yet fails loudly and keeps the change"):
+        with given("the drawio format is active for a practice whose nodes cannot yet write their drawio lines"):
+            # Stories, with a drawing rendered before the story Add Book was written on the map: no cell draws the
+            # story, so the drawing has no lines of it to write the rename on until it is drawn again.
+            without = STORY_MAP_TEXT.replace("### (S) Shopper --> Add Book\n", "")
+            self.project = DrawioProject(STORY_MAP, STORY_MAP_TEXT, STORY_MAP_DRAWING, drawn_by(Stories, without), "stories", "story_map")
+            self.failures = FailuresTold()
+        with when("the Agent renames one of its nodes"):
+            # Agent -> story.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("drawio", change)
+            #   -> StoryNode.drawn_in -> DrawnCells.renamed -> False -> WriteFailuresTold.failed(FailedWrite)
+            self.project.call_from_chat("story.rename", file=STORY_MAP, read_path="sell-books/fill-cart/add-book", name="Add Title")
+        with then("the chat is sent a Failed Write naming the rename, the drawio format and the file"):
+            expect([told for told in self.failures.told if told.startswith(f"drawio could not write change 1 (rename on sell-books/fill-cart/add-book) to {STORY_MAP}")]).not_to(be_empty)
+        with and_("the Change Log keeps the rename until the drawio format passes it"):
+            expect((self.project.drawio_passed, self.project.last_change)).to(equal((0, 1)))
+            logging.getLogger("harness.graph.write_failures").removeHandler(self.failures)
