@@ -1,32 +1,58 @@
 """RobotBrief - what a chat's robots are told before their first card: the standing rules the queue ships, then the
-person's own instructions at three levels, global, project and session, each a file the queue band opens in the Files app's viewer, where the person edits it."""
+person's own instructions at three levels, global, project and session, each a file the queue band opens in the Files
+app's viewer, where the person edits it."""
 
 from __future__ import annotations
 
 from pathlib import Path
+from typing import Protocol
 
 from harness.agent_tools import agent_toolset
 from harness.agent_tools.agent_tools import agent_tool, tool_subject
 from harness.agent_tools.tool_call import ToolCall
-from harness.chat.chat import CHATS_FOLDER
+from harness.chat.chat import CHATS_FOLDER, Chat
 from harness.installation.data_class import data_field
+from harness.installation.project_guidelines import CDD_ROOT
 from harness.mcp.mcp_annotations import mcp
 
 # The name every level's file and the joined brief share.
 BRIEF_FILE = "robot-brief.md"
 # The standing rules every robot reads first, shipped with the queue's mod beside the words it sends.
 STANDING_RULES = Path(__file__).parent / "hooks" / "queue" / BRIEF_FILE
-# The global instructions every robot of every project reads, kept beside the standing rules in the CDD the server runs
-# from, so they are versioned and shipped with CDD.
-GLOBAL_BRIEF = STANDING_RULES.with_name("global-robot-brief.md")
 # The robots' official CDD tool list, which the standing rules name as beside them: the join copies it beside the
 # joined brief, so the robot finds it there.
 CDD_TOOL_LIST = "robot-cdd-tools.md"
 # The folder of a repository that keeps what CDD needs of that project and is committed with it.
 PROJECT_FOLDER = ".cdd"
+# The global instructions every robot of every project reads, in the .cdd folder of the CDD the server runs from, so
+# they are versioned and shipped with CDD. Its name is its own: where CDD runs from its own checkout, that .cdd folder
+# is also the CDD repository's project level, robot-brief.md, and the two levels stay two files.
+GLOBAL_BRIEF = CDD_ROOT / PROJECT_FOLDER / "global-robot-brief.md"
 # The levels, in the order a robot's brief joins them: what every project needs, then this project, then this run.
 GLOBAL, PROJECT, SESSION = "global", "project", "session"
 LEVELS = (GLOBAL, PROJECT, SESSION)
+# What each level holds, written under its heading when opening it creates its file, so the viewer never shows a
+# blank page and the person knows what belongs there.
+LEVEL_HOLDS = {
+    GLOBAL: "What every robot of every project follows: CDD's own instructions and gotchas.",
+    PROJECT: "What every robot working in this repository follows.",
+    SESSION: "What the robots of this session's run follow.",
+}
+
+
+class BriefLevelKeptNowhere(LookupError):
+    """A level the person asked to open that is kept in no file, such as the session level of a chat in no session,
+    or that the robots' instructions do not have."""
+
+    def __init__(self, name: str) -> None:
+        super().__init__(f"the {name} level of the robot instructions is kept nowhere, so there is no file to open")
+        self.name = name
+
+
+class FilesRead(Protocol):
+    """The session's files, which read a path as the Files app's viewer does, refusing one it would refuse."""
+
+    def read(self, path: str) -> object: ...
 
 
 class BriefLevel:
@@ -57,26 +83,44 @@ class BriefLevel:
         return self.file.read_text(encoding="utf-8")
 
     @property
+    def template(self) -> str:
+        """What opening the level writes in a file not there yet: its heading and what it holds."""
+        return f"# {self.name.capitalize()} robot instructions\n\n{LEVEL_HOLDS.get(self.name, '')}\n"
+
+    @property
     def part(self) -> str:
-        """Its heading and text, as the joined brief holds it; empty while it has no text."""
+        """What the person wrote, under its heading, as the joined brief holds it; empty while it holds nothing but
+        the template opening it wrote."""
         text = self.text.strip()
-        return f"## {self.name.capitalize()} instructions\n\n{text}" if text else ""
+        opening = self.template.strip()
+        written = text[len(opening):].strip() if text.startswith(opening) else text
+        return f"## {self.name.capitalize()} instructions\n\n{written}" if written else ""
+
+    def created(self) -> Path:
+        """Its file, written with the level's template first when it is not there yet; refused for a level kept nowhere."""
+        if self.file is None:
+            raise BriefLevelKeptNowhere(self.name)
+        if not self.file.is_file():
+            self.file.parent.mkdir(parents=True, exist_ok=True)
+            self.file.write_text(self.template, encoding="utf-8")
+        return self.file
 
 
 @agent_toolset
 class RobotBrief:
     """*RobotBrief* is what a chat's robots are told before their first card: the standing rules the queue ships, then
-    the person's instructions at three levels. Global holds the CDD instructions and gotchas every robot of every project
-    needs, beside the standing rules in the CDD the server runs from, so it is versioned and shipped with CDD; project holds what every robot of one
-    repository needs, in its .cdd folder, committed with it; session holds what the robots of one ticket's run need, in
-    the folder of the session the chat has open. The hand-out joins them into one file in the chat's folder and names it,
-    so a robot started after an edit reads the edit."""
+    the person's instructions at three levels. Global holds the CDD instructions and gotchas every robot of every
+    project needs, in the .cdd folder of the CDD the server runs from, so it is versioned and shipped with CDD; project
+    holds what every robot of one repository needs, in its .cdd folder, committed with it; session holds what the robots
+    of one ticket's run need, in the folder of the session the chat has open. The hand-out joins them into one file in
+    the chat's folder and names it, so a robot started after an edit reads the edit."""
 
-    def __init__(self, chat: str, levels: list[BriefLevel], standing: Path, joined: Path) -> None:
+    def __init__(self, chat: str, levels: list[BriefLevel], standing: Path, joined: Path, files: FilesRead | None = None) -> None:
         self._chat = chat
         self._levels = levels
         self._standing = standing
         self._joined = joined
+        self._files = files
 
     @classmethod
     @tool_subject
@@ -89,7 +133,7 @@ class RobotBrief:
         levels = [BriefLevel(GLOBAL, GLOBAL_BRIEF),
                   BriefLevel(PROJECT, Path(call.project) / PROJECT_FOLDER / BRIEF_FILE if call.project is not None else None),
                   BriefLevel(SESSION, Path(work_folder) / BRIEF_FILE if work_folder is not None else None)]
-        return cls(named, levels, STANDING_RULES, CHATS_FOLDER.path / named / BRIEF_FILE)
+        return cls(named, levels, STANDING_RULES, CHATS_FOLDER.path / named / BRIEF_FILE, getattr(call.session, "session_files", None))
 
     @property
     @data_field
@@ -100,13 +144,24 @@ class RobotBrief:
     @mcp
     @agent_tool
     def show_whole(self) -> RobotBrief:
-        """Answer the robots' instructions at each level, global, project and session, in the order a robot's brief joins them: each level's name, the whole path of the file it is kept in (empty for a level kept nowhere, such as the session level of a chat in no session) and its text, empty while its file is not there. The queue band draws each level as a button that opens its file in the Files app's viewer, where the person edits it."""
+        """Answer the robots' instructions at each level, global, project and session, in the order a robot's brief joins them: each level's name, the whole path of the file it is kept in (empty for a level kept nowhere, such as the session level of a chat in no session) and its text, empty while its file is not there. The queue band draws each level as a button that opens it (robot-brief.open)."""
         return self
 
     @mcp
     @agent_tool
+    def open(self, level: str) -> BriefLevel:
+        """Open level, global, project or session, in this chat's chat bar file viewer, where the person edits it: its file is created first with the level's heading and what it holds when it is not there yet, then read as the viewer reads it, so a file the viewer would refuse, such as one outside the session's roots, is refused here, naming it, for the band to show; then the chat is sent open_file. A level kept nowhere, or one the brief does not have, is refused (BriefLevelKeptNowhere). Answers the level."""
+        opened = next((kept for kept in self._levels if kept.name == level), BriefLevel(level, None))
+        file = opened.created()
+        if self._files is not None:
+            self._files.read(str(file))
+        Chat.load(self._chat).send("open_file", str(file))
+        return opened
+
+    @mcp
+    @agent_tool
     def join(self) -> dict:
-        """Write the brief a robot reads before its first card into this chat's folder: the standing rules the queue ships, then the global, project and session instructions, in that order, each under its own heading, a level with no text left out, with the robots' official CDD tool list the standing rules name copied beside it. Answers the whole path of the file, which the hand-out names."""
+        """Write the brief a robot reads before its first card into this chat's folder: the standing rules the queue ships, then the global, project and session instructions, in that order, each under its own heading, a level with nothing written beyond the heading opening it wrote left out, with the robots' official CDD tool list the standing rules name copied beside it. Answers the whole path of the file, which the hand-out names."""
         parts = [self._standing.read_text(encoding="utf-8").strip(), *(level.part for level in self._levels)]
         self._joined.parent.mkdir(parents=True, exist_ok=True)
         self._joined.write_text("\n\n".join(part for part in parts if part) + "\n", encoding="utf-8")
@@ -114,4 +169,3 @@ class RobotBrief:
         if tool_list.is_file():
             self._joined.with_name(CDD_TOOL_LIST).write_text(tool_list.read_text(encoding="utf-8"), encoding="utf-8")
         return {"path": str(self._joined)}
-

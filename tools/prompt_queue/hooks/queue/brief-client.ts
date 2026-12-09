@@ -59,9 +59,11 @@ export async function toggleRobotBrief($: EngineInterface): Promise<void> {
   }
 }
 
-/** Open a level's file in this chat's chat bar file viewer (chat.send open_file), where the person reads and edits it. */
+/** Open a level's file in this chat's chat bar file viewer (robot-brief.open), where the person reads and edits it: the
+ * cdd server creates the file when it is not there yet, and a file the viewer would refuse is refused here, shown beside
+ * the levels. */
 export async function openBriefLevel($: EngineInterface, level: BriefLevelClient): Promise<void> {
-  await tried($, () => callTool($, 'chat.send', { kind: 'open_file', text: level.path }))
+  await tried($, () => callTool($, 'robot-brief.open', { level: level.name }))
 }
 
 /** Join the robots' brief again (robot-brief.join), so a robot started next reads the levels as their files hold them now. */

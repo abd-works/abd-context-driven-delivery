@@ -20,8 +20,8 @@ from harness.installation.toolset_import_check import ToolsetsDoNotImport
 from harness.mcp.cdd_home import CddHome
 from harness.mcp.mcp_daemon import ServedCheckout
 
-# The global robot instructions, kept beside the robots' standing rules in the CDD a lane serves.
-GLOBAL_BRIEF = Path("tools") / "prompt_queue" / "hooks" / "queue" / "global-robot-brief.md"
+# The global robot instructions, kept in the .cdd folder of the CDD a lane serves.
+GLOBAL_BRIEF = Path(".cdd") / "global-robot-brief.md"
 
 
 def served_checkout(home: CddHome, checkout: Path) -> SimpleNamespace:
@@ -139,7 +139,7 @@ with description("a lane pinned to a commit, with markdown the person edited in 
         self.root = Path(tempfile.mkdtemp(prefix="cdd-edits-"))
         self.checkout = cdd_checkout(self.root / "checkout")
         self.shipped_brief = (_REPO / GLOBAL_BRIEF).read_text(encoding="utf-8")
-        (self.checkout / GLOBAL_BRIEF).parent.mkdir(parents=True)
+        (self.checkout / GLOBAL_BRIEF).parent.mkdir(parents=True, exist_ok=True)
         (self.checkout / GLOBAL_BRIEF).write_text(self.shipped_brief, encoding="utf-8")
         (self.checkout / "instructions.md").write_text("as CDD ships them\n", encoding="utf-8")
         commit_all(self.checkout, "the global robot instructions and other instructions")

@@ -110,7 +110,7 @@ class RuntimeBuild:
 
     def keep_edits_from(self, served: Path) -> KeptEdits:
         """Copy into this build the markdown files the person edited in served, the build the lane serves, such as the
-        global robot instructions kept beside the standing rules, so a pin keeps them, and answer what was kept and what
+        global robot instructions kept in the .cdd folder of the CDD it serves, so a pin keeps them, and answer what was kept and what
         clashed. Only markdown is kept, since code must be the commit's. A file is copied only when this build's commit
         holds it as the served build's commit shipped it; one this commit changed too keeps the commit's version and is
         a clash, so the person's edit never writes over the commit's change unseen. A served folder that is this build,

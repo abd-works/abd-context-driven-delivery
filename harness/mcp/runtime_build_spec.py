@@ -14,8 +14,8 @@ from mamba import before, context, description, it
 
 from harness.mcp.runtime_build import KeptEdits
 
-# The global robot instructions, kept beside the robots' standing rules in the CDD a lane serves.
-GLOBAL_BRIEF = "tools/prompt_queue/hooks/queue/global-robot-brief.md"
+# The global robot instructions, kept in the .cdd folder of the CDD a lane serves.
+GLOBAL_BRIEF = ".cdd/global-robot-brief.md"
 SERVED = Path("home/.cdd/runtime-served")
 
 

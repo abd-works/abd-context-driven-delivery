@@ -475,14 +475,16 @@ The CDD tool a step's text names, written `<action> <practice>-<fidelity> in <fo
 
 What a chat's robots are told before their first card: the standing rules the queue ships (`hooks/queue/robot-brief.md`), then the person's instructions at three levels, global, project and session, each a file the queue band opens in the chat bar's file viewer, where the person edits it. The hand-out names the brief it joins, written in the chat's own folder, so a robot started after an edit reads it. Toolset `robot-brief.*`.
 
-+ RobotBrief(chat: str, levels: list[BriefLevel], standing: Path, joined: Path)
++ RobotBrief(chat: str, levels: list[BriefLevel], standing: Path, joined: Path, files: FilesRead | None)
 ------
 + levels: list[BriefLevel]
 	// global, project and session, in that order: the order they are joined in
 ----
 + load(chat: str, call: ToolCall): RobotBrief
-	// global beside the standing rules in the CDD the server runs from (`hooks/queue/global-robot-brief.md`), versioned and shipped with it; project in the chat's checkout's .cdd/; session in the work folder of the session the chat has open, none when the call works in no session
+	// global in the .cdd folder of the CDD the server runs from (`.cdd/global-robot-brief.md`, a name of its own so it is never the CDD repository's own project level), versioned and shipped with it; project in the chat's checkout's .cdd/; session in the work folder of the session the chat has open, none when the call works in no session
 + show_whole(): RobotBrief
++ open(level: str): BriefLevel
+	// creates the level's file from its template when not there, reads it through the session's files so a file the viewer would refuse is refused here, then sends the chat open_file; a level kept nowhere is refused (BriefLevelKeptNowhere)
 + join(): dict
 	// writes the standing rules, then each level that has text under its own heading, into the chat's folder, with the robots' official CDD tool list the standing rules name copied beside it, and answers the file's path
 ---<<holds>>--> BriefLevel
@@ -500,8 +502,12 @@ One level of the robots' instructions: its name and the file it is kept in, whic
 + text: str
 	// what its file holds; empty while the file is not there
 + part: str
-	// its heading and text, as the joined brief holds it; empty while it has no text
+	// what the person wrote, under its heading, as the joined brief holds it; empty while it holds nothing but its template
++ template: str
+	// its heading and what it holds, written in a file opening it creates
 ----
++ created(): Path
+	// its file, written with its template first when not there; refused for a level kept nowhere
 
 ## PromptStep
 

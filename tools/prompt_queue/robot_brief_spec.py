@@ -5,13 +5,21 @@ from pathlib import Path
 from types import SimpleNamespace
 
 from mamba import after, before, context, describe, it
-from expects import be_none, contain, equal, expect
+from expects import be_none, contain, equal, expect, raise_error
 
+from harness.chat.chat import Chat
 from harness.installation.data_class import data_of
-from tools.prompt_queue.robot_brief import BriefLevel, RobotBrief
+from harness.installation.project_guidelines import CDD_ROOT
+from space.session.files.file_manager import PathOutsideRootsError
+from tools.prompt_queue.robot_brief import BriefLevel, BriefLevelKeptNowhere, RobotBrief
 
 # The standing rules the queue ships, which every robot's brief starts with.
 SHIPPED_BRIEF = Path(__file__).parent / "hooks" / "queue" / "robot-brief.md"
+
+
+def refused(path: str) -> None:
+    """The session's files reading a path outside its roots, as the Files app's viewer would be refused it."""
+    raise PathOutsideRootsError(path)
 
 
 def written(brief: RobotBrief, name: str, text: str) -> None:
@@ -90,8 +98,8 @@ with describe(RobotBrief):
             for name, value in self.saved.items():
                 os.environ.pop(name, None) if value is None else os.environ.__setitem__(name, value)
 
-        with it("keeps the global level beside the standing rules, in the CDD the server runs from, so it ships with CDD"):
-            expect(RobotBrief.load("", call=self.call).levels[0].path).to(equal(str(SHIPPED_BRIEF.resolve().with_name("global-robot-brief.md"))))
+        with it("keeps the global level in the .cdd folder of the CDD the server runs from, under a name of its own, so it ships with CDD and is never the project level of the CDD repository itself"):
+            expect(RobotBrief.load("", call=self.call).levels[0].path).to(equal(str(CDD_ROOT / ".cdd" / "global-robot-brief.md")))
 
         with it("keeps the project level in the chat's checkout's .cdd folder"):
             expect(RobotBrief.load("", call=self.call).levels[1].path).to(equal(str(self.folder / "repo" / ".cdd" / "robot-brief.md")))
@@ -110,6 +118,68 @@ with describe(RobotBrief):
         with it("joins the brief in the chat's own folder, after the standing rules the queue ships"):
             path = RobotBrief.load("chat-1", call=self.call).join()["path"]
             expect((Path(path), Path(path).read_text(encoding="utf-8"))).to(equal((self.folder / "chats" / "chat-1" / "robot-brief.md", SHIPPED_BRIEF.read_text(encoding="utf-8").strip() + "\n")))
+
+    with describe("a level the person opens from the band"):
+        with before.each:
+            self.saved_chats = os.environ.get("CDD_CHATS_FOLDER")
+            os.environ["CDD_CHATS_FOLDER"] = str(self.folder / "chats")
+            Chat.load("chat-1").check_in()
+            self.read = []
+            self.files = SimpleNamespace(read=lambda path: self.read.append(path))
+            self.brief = RobotBrief("chat-1", self.levels, self.folder / "standing.md", self.folder / "chat-1" / "robot-brief.md", self.files)
+
+        with after.each:
+            os.environ.pop("CDD_CHATS_FOLDER", None) if self.saved_chats is None else os.environ.__setitem__("CDD_CHATS_FOLDER", self.saved_chats)
+
+        with context("whose file is not there yet"):
+            with before.each:
+                self.brief.open("project")
+
+            with it("creates its file, folders and all, so the viewer has a file to show"):
+                expect((self.folder / "repo" / ".cdd" / "robot-brief.md").is_file()).to(equal(True))
+
+            with it("starts the file with the level's heading and a line saying what the level holds, so the viewer never shows a blank page"):
+                expect((self.folder / "repo" / ".cdd" / "robot-brief.md").read_text(encoding="utf-8")).to(contain("# Project robot instructions"))
+
+            with it("asks the chat to show the file in its chat bar's file viewer"):
+                expect([(message["kind"], message["text"]) for message in data_of(Chat.load("chat-1").messages())]).to(equal([("open_file", str(self.folder / "repo" / ".cdd" / "robot-brief.md"))]))
+
+            with it("joins nothing for a level whose file holds only what opening it wrote"):
+                self.brief.join()
+                expect((self.folder / "chat-1" / "robot-brief.md").read_text(encoding="utf-8")).not_to(contain("## Project"))
+
+            with it("joins what the person added under the heading, without the heading opening it wrote"):
+                file = self.folder / "repo" / ".cdd" / "robot-brief.md"
+                file.write_text(file.read_text(encoding="utf-8") + "\nNever edit the story map by hand\n", encoding="utf-8")
+                self.brief.join()
+                expect((self.folder / "chat-1" / "robot-brief.md").read_text(encoding="utf-8").split("## Project instructions\n\n")[1]).to(equal("Never edit the story map by hand\n"))
+
+        with it("leaves a file the person already wrote as it is"):
+            written(self.brief, "global", "Run specs with PYTHONUTF8=1")
+            self.brief.open("global")
+            expect((self.folder / "home" / "robot-brief.md").read_text(encoding="utf-8")).to(equal("Run specs with PYTHONUTF8=1"))
+
+        with it("reads the file through the session's files first, so a file the viewer would refuse is refused here"):
+            self.brief.open("session")
+            expect(self.read).to(equal([str(self.folder / "repo" / ".sessions" / "fix-board" / "robot-brief.md")]))
+
+        with context("whose file is outside the session's roots"):
+            with before.each:
+                self.brief = RobotBrief("chat-1", self.levels, self.folder / "standing.md", self.folder / "chat-1" / "robot-brief.md", SimpleNamespace(read=refused))
+
+            with it("is refused naming the file, for the band to show"):
+                expect(lambda: self.brief.open("global")).to(raise_error(PathOutsideRootsError, contain(str(self.folder / "home" / "robot-brief.md"))))
+
+            with it("asks the chat to show nothing"):
+                expect(lambda: self.brief.open("global")).to(raise_error(PathOutsideRootsError))
+                expect(data_of(Chat.load("chat-1").messages())).to(equal([]))
+
+        with it("is refused for a level kept nowhere, naming it"):
+            brief = RobotBrief("chat-1", [BriefLevel("session", None)], self.folder / "standing.md", self.folder / "chat-1" / "robot-brief.md", self.files)
+            expect(lambda: brief.open("session")).to(raise_error(BriefLevelKeptNowhere, contain("session")))
+
+        with it("is refused for a level the brief does not have, naming it"):
+            expect(lambda: self.brief.open("team")).to(raise_error(BriefLevelKeptNowhere, contain("team")))
 
     with it("is no level when its file is kept nowhere: its path and text are empty"):
         level = BriefLevel("session", None)

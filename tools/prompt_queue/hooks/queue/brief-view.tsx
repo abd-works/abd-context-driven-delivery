@@ -16,14 +16,15 @@ const JOIN_SVG = iconSvgOf('<path d="M13 8a5 5 0 0 1-8.6 3.5M3 8a5 5 0 0 1 8.6-3
 
 /** What each level holds, said in its tip. */
 const LEVEL_WORDS: Record<string, string> = {
-  global: 'every robot of every project; kept in the CDD the server runs from, versioned and shipped with it',
+  global: "every robot of every project; kept in the .cdd folder of the CDD the server runs from, versioned and shipped with it",
   project: 'every robot of this repository; committed with it',
   session: "the robots of this chat's open session",
 }
 
 /**
  * The robots' instructions, the last buttons of the band's button row: Robot instructions shows the global, project and
- * session levels beside it, each a button that opens its file in the chat bar's file viewer, where the person edits it,
+ * session levels beside it, each a button that opens its file in the chat bar's file viewer, created first when it is
+ * not there yet, where the person edits it,
  * and a refresh that joins the robots' brief again. A robot's brief joins them after the standing rules, in that order.
  */
 export function RobotBriefView($: EngineInterface, e: AbovePromptEvent, brief: RobotBriefClient) {
