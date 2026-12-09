@@ -77,7 +77,8 @@ function PracticeTipView($: EngineInterface, { Box, Button, Text }: ElementTable
 
 // Every stage button is this many columns wide, the width the desktop draws a stage icon at, so the orange behind a shown
 // stage covers its icon and no more: the icon is drawn wider than the one column a glyph is measured at, so a box sized
-// to its icon came out a different width for each.
+// to its icon came out a different width for each. The icon starts at the box's first column: centring its one
+// measured column in two put it one column right, half outside the orange.
 const STAGE_BUTTON_COLUMNS = 2
 
 // A button for each stage, its icon filled orange while the stage is shown, its name above it on hover. A press shows
@@ -90,7 +91,7 @@ function StageButtonsView($: EngineInterface, elements: ElementTable, { chatBar 
   return (
     <Box key="stage-buttons" flexDirection="row" gap={1} flexShrink={0}>
       {stages.map((stage: StageClient) => (
-        <Box key={`stage-${stage.stage}`} width={STAGE_BUTTON_COLUMNS} justifyContent="center" backgroundColor={stage.isShown ? BRAND.accent : undefined}>
+        <Box key={`stage-${stage.stage}`} width={STAGE_BUTTON_COLUMNS} backgroundColor={stage.isShown ? BRAND.accent : undefined}>
           {GlyphButtonView(elements, `stage-button-${stage.stage}`, stage.icon, stage.isShown ? BRAND.onAccent : stage.ink, () => toggleGuidance($, chatBar.sessionFile, 'stage', stage.stage.toLowerCase()))}
           {TipView(elements, stage.stage, stage.isCurrent ? 'the session is here' : '', BRAND.muted)}
         </Box>
