@@ -1064,7 +1064,7 @@ class Step(CodeHeld):
         moved before, or taken out; a step chained onto it put in after the last one. A step no story test writes has
         nothing to write there; a rename, which writes only its name, fails loudly."""
         opened = self.story_map.opened
-        if change.operation in ("edit_text", "edit_keyword"):
+        if change.operation in ("rename", "edit_keyword"):
             return self.rendered_in_code(self.read_path, format, "step_said", {"keyword": self.keyword, "text": self.text})
         if change.operation == "new_continuation":
             chain = [block for part in (self, *self.ands[:-1]) for block in opened.story_test_blocks(part.read_path, format)]

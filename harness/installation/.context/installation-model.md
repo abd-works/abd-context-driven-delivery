@@ -400,7 +400,39 @@ The TypeScript language adapters of one install: a place, not a channel, since t
 ----
 + record(toolset: AgentToolSet): None
 + write_all(whole: bool = False): list[Path]
+	// for each recorded class: its client, adapter and routes, then its views, each to its practice's client/ (Increment 3), a peer of the practice's model/
+	-> TypeScriptToolset.render
+	-> TypeScriptViews.render
 ---<<reads the annotation>>--> LanguageAdapter
+
+## TypeScriptToolset
+
+The *TypeScriptToolset* writes one annotated class's generated client, adapter and routes. In Increment 3 it no longer calls *TypeScriptViews*: *LanguageAdapters* calls the two in turn, as peers.
+
++ TypeScriptToolset(toolset: AgentToolSet)
+------
++ render(): list[Path]
+
+## TypeScriptViews
+
+The *TypeScriptViews* writes one object's generated views: in Increment 3, one field part for each data field, one control part for each operation, and the whole view composed of those parts, written to its practice's `client/` on every install and never edited. A field a domain operation changes is editable and saves through that operation; any other field is read-only. *ModelNode*'s views are written once, and a practice node's views hold only the fields and operations its own class adds.
+
+- **Field Parts.** The TypeScriptViews writes `{Object}{Field}FieldGenerated` for each data field, editable where an operation changes it.
+- **Control Parts.** The TypeScriptViews writes `{Object}{Operation}ControlGenerated` for each operation, calling only that operation on the client.
+- **Whole View.** The TypeScriptViews writes `{Object}ViewGenerated`, drawing each field part and each control part.
+
++ TypeScriptViews(toolset: AgentToolSet)
+------
++ render(): list[Path]
+
+// Field Parts
++ field_parts(): list[Path]
+
+// Control Parts
++ operation_parts(): list[Path]
+
+// Whole View
++ whole_view(): Path
 
 ## SkippedTool : Exception
 

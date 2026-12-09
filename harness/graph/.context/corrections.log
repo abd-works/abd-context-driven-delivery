@@ -1,0 +1,10 @@
+2026-12-08 change-log-persistence-model.md
+Mistake: modelled persistence as FormatWriters/FormatWriter, a writer class beside the nodes on its own thread, against patterns/cdd_architecture (edits-live-on-the-base-node, file-text-kept-once) and the shape of the existing code.
+Correction: PersistentNode, a subtype of ModelNode, persists each base edit itself: the graph's JSON as any node, plus a ChangeLog append, plus its own NodeLines in every format Graph.active_formats names. FileChangedOutside from FileTexts is the hand-edit signal.
+
+2026-12-09 — Generic node edits for CE/DDD/UX/BDD
+Mistake: briefed the agent to build add/move/remove/change-field as new base-node code, and then to derive line shapes freshly, when Stories already had all of it (StoryNode edits, OpenedStoryMap save_*, MovedInGraph, DrawnTakenOut, drawn_again) and every format already has its render/parse.
+Correction: get the tests green first, then generalise the existing Stories edit code down to PersistentNode/ModelNode in place (moved, parameterised by the practice's schema edges and the format adapter's render) so every practice reuses it; every added line replaces one; no new parallel code.
+
+2026-12-09 — Mistake: the remaining node edits (remove/rename a class member, a DDD stereotype on a class its code declares, replaying a removal whose card is in another markdown file) were reported as needing new per-format "line handling" or a decorator writer, when every practice's format adapters already parse and render each node in every language (markdown, drawio, whiteboard, python, typescript).
+Correction: a node edit writes a format by rendering that one node through the practice's own format adapter (PracticeFormats / format_adapters, the same render a whole render uses) and writing the result over the node's own span in that file, found by path; parse of that span gives the graph its node. No hand-written line logic per edit or per language.

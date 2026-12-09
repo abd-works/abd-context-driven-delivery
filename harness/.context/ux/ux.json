@@ -1,6 +1,6 @@
 {
   "name": "guidance page",
-  "scope": "[Decoupled And Synchronized UIs](#increments/decoupled-and-synchronized-uis)",
+  "scope": "[Decoupled And Synchronized UIs](#increments/decoupled-and-synchronized-uis), [Graph And Model Shaped UI Components](#increments/graph-and-model-shaped-ui-components)",
   "story_references": [],
   "object_references": [],
   "context": {
@@ -527,6 +527,290 @@
         "act": "none"
       },
       "regions": []
+    },
+    {
+      "type": "Screen",
+      "name": "Guidance page \u2014 Story Explorer pane",
+      "slug": "guidance-page-story-explorer",
+      "layout": "",
+      "description": "The Story Explorer as its own pane, keeping its open nodes on the pane and following the parent's selection path",
+      "chrome_of": null,
+      "inactive_tabs": [],
+      "story_keys": [
+        "[Keep Open Nodes On The Pane](#interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/keep-open-nodes-on-the-pane)",
+        "[Walk The Increment Tree](#interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/walk-the-increment-tree)",
+        "[Filter Other Practice Node Children To Items Linked To Parent UI Selected Node](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/filter-other-practice-node-children-to-items-linked-to-parent-ui-selected-node)"
+      ],
+      "scenario_keys": [],
+      "step_keys": [],
+      "regions": [
+        {
+          "name": "story hierarchy",
+          "area": "body",
+          "controls": [
+            {
+              "name": "Story tree",
+              "control_type": "tree",
+              "label": "Stories",
+              "states": [],
+              "story_keys": [
+                "[Keep Open Nodes On The Pane](#interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/keep-open-nodes-on-the-pane)"
+              ],
+              "scenario_keys": [],
+              "step_keys": [],
+              "interactions": [
+                {
+                  "name": "story tree",
+                  "trigger": "click",
+                  "effect": "opens or closes a node, kept on the pane",
+                  "destination": ""
+                }
+              ]
+            },
+            {
+              "name": "Increment tree",
+              "control_type": "tree",
+              "label": "Increments",
+              "states": [],
+              "story_keys": [
+                "[Walk The Increment Tree](#interact-with-knowledge-graph-using-ui-components/explore-content-with-practice-explorer/walk-the-increment-tree)"
+              ],
+              "scenario_keys": [],
+              "step_keys": [],
+              "interactions": [
+                {
+                  "name": "increment tree",
+                  "trigger": "click",
+                  "effect": "walks the thin slice down to its stories and scenarios",
+                  "destination": ""
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "pane header",
+          "area": "header",
+          "controls": [
+            {
+              "name": "Filter to parent",
+              "control_type": "toggle",
+              "label": "Filter to parent",
+              "states": [],
+              "story_keys": [
+                "[Filter Other Practice Node Children To Items Linked To Parent UI Selected Node](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/filter-other-practice-node-children-to-items-linked-to-parent-ui-selected-node)"
+              ],
+              "scenario_keys": [],
+              "step_keys": [],
+              "interactions": [
+                {
+                  "name": "filter to parent",
+                  "trigger": "click",
+                  "effect": "shows only the node the pane follows, opened with all its children",
+                  "destination": ""
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Screen",
+      "name": "Guidance page \u2014 UX Mockup pane",
+      "slug": "guidance-page-ux-mockup",
+      "layout": "",
+      "description": "The design canvas as a pane: it moves to the screen of the node the parent selected, and a screen opened on it selects its node",
+      "chrome_of": null,
+      "inactive_tabs": [],
+      "story_keys": [
+        "[Show Design Canvas As A Pane](#interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-design-canvas-as-a-pane)",
+        "[Drive The Design Canvas From Another Pane](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive-the-design-canvas-from-another-pane)",
+        "[Select A Node From A Design Canvas Screen](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-a-node-from-a-design-canvas-screen)"
+      ],
+      "scenario_keys": [],
+      "step_keys": [],
+      "regions": [
+        {
+          "name": "pane row",
+          "area": "header",
+          "controls": [
+            {
+              "name": "UX Mockup pane",
+              "control_type": "toggle",
+              "label": "UX Mockup",
+              "states": [],
+              "story_keys": [
+                "[Show Design Canvas As A Pane](#interact-with-generated-content-using-guidance-panel/arrange-panes/show-every-ui-as-a-pane/show-design-canvas-as-a-pane)"
+              ],
+              "scenario_keys": [],
+              "step_keys": [],
+              "interactions": [
+                {
+                  "name": "ux mockup pane",
+                  "trigger": "click",
+                  "effect": "turns the design canvas pane on",
+                  "destination": ""
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "name": "design canvas",
+          "area": "body",
+          "controls": [
+            {
+              "name": "Canvas screen",
+              "control_type": "frame",
+              "label": "Screen",
+              "states": [],
+              "story_keys": [
+                "[Drive The Design Canvas From Another Pane](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/drive-the-design-canvas-from-another-pane)",
+                "[Select A Node From A Design Canvas Screen](#interact-with-generated-content-using-guidance-panel/drive-child-windows-from-a-parent/select-a-node-from-a-design-canvas-screen)"
+              ],
+              "scenario_keys": [],
+              "step_keys": [],
+              "interactions": [
+                {
+                  "name": "canvas screen",
+                  "trigger": "click",
+                  "effect": "selects the node the screen shows",
+                  "destination": ""
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Screen",
+      "name": "Knowledge Graph \u2014 node editor",
+      "slug": "knowledge-graph-node-editor",
+      "layout": "",
+      "description": "The generic node editor drawn from each node's generated view: only the child types and properties the practice's schema allows",
+      "chrome_of": null,
+      "inactive_tabs": [],
+      "story_keys": [
+        "[Add An Allowed Child To A Node](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node)",
+        "[Edit A Node's Allowed Properties](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-a-nodes-allowed-properties)",
+        "[Generate Base UI Components For Knowledge Graph Nodes](#build-guideline/generate-ui-components/generate-base-ui-components-for-knowledge-graph-nodes)"
+      ],
+      "scenario_keys": [],
+      "step_keys": [],
+      "regions": [
+        {
+          "name": "node",
+          "area": "body",
+          "controls": [
+            {
+              "name": "Node fields",
+              "control_type": "form",
+              "label": "Properties",
+              "states": [],
+              "story_keys": [
+                "[Edit A Node's Allowed Properties](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/edit-a-nodes-allowed-properties)",
+                "[Generate Base UI Components For Knowledge Graph Nodes](#build-guideline/generate-ui-components/generate-base-ui-components-for-knowledge-graph-nodes)"
+              ],
+              "scenario_keys": [],
+              "step_keys": [],
+              "interactions": [
+                {
+                  "name": "node fields",
+                  "trigger": "click",
+                  "effect": "saves a property through the practice's own operation",
+                  "destination": ""
+                }
+              ]
+            },
+            {
+              "name": "Add child",
+              "control_type": "menu",
+              "label": "Add child",
+              "states": [],
+              "story_keys": [
+                "[Add An Allowed Child To A Node](#interact-with-knowledge-graph-using-ui-components/edit-nodes-in-practice-windows/add-an-allowed-child-to-a-node)"
+              ],
+              "scenario_keys": [],
+              "step_keys": [],
+              "interactions": [
+                {
+                  "name": "add child",
+                  "trigger": "click",
+                  "effect": "adds a child of an allowed type through the practice's operation",
+                  "destination": ""
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "type": "Screen",
+      "name": "Content Viewer \u2014 edges in place",
+      "slug": "content-viewer-edges",
+      "layout": "",
+      "description": "A file as the graph gives it: every edge of the nodes on its lines opened in place, and comments kept on nodes",
+      "chrome_of": null,
+      "inactive_tabs": [],
+      "story_keys": [
+        "[Open Any Edge In Place](#read-files-in-content-viewer/open-links-in-place-in-content-viewer/open-any-edge-in-place)",
+        "[Follow A Callout Across Practices](#read-files-in-content-viewer/open-links-in-place-in-content-viewer/follow-a-callout-across-practices)",
+        "[Keep A Node Comment When Its Lines Move](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/keep-a-node-comment-when-its-lines-move)",
+        "[Comment On Lines Of A Plain File](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/comment-on-lines-of-a-plain-file)"
+      ],
+      "scenario_keys": [],
+      "step_keys": [],
+      "regions": [
+        {
+          "name": "file",
+          "area": "body",
+          "controls": [
+            {
+              "name": "Node callout",
+              "control_type": "callout",
+              "label": "edge",
+              "states": [],
+              "story_keys": [
+                "[Open Any Edge In Place](#read-files-in-content-viewer/open-links-in-place-in-content-viewer/open-any-edge-in-place)",
+                "[Follow A Callout Across Practices](#read-files-in-content-viewer/open-links-in-place-in-content-viewer/follow-a-callout-across-practices)"
+              ],
+              "scenario_keys": [],
+              "step_keys": [],
+              "interactions": [
+                {
+                  "name": "node callout",
+                  "trigger": "click",
+                  "effect": "opens the node the edge reaches in place, or selects it",
+                  "destination": ""
+                }
+              ]
+            },
+            {
+              "name": "Comment",
+              "control_type": "comment",
+              "label": "Comment",
+              "states": [],
+              "story_keys": [
+                "[Keep A Node Comment When Its Lines Move](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/keep-a-node-comment-when-its-lines-move)",
+                "[Comment On Lines Of A Plain File](#interact-with-generated-content-using-guidance-panel/comment-on-any-window/comment-on-lines-of-a-plain-file)"
+              ],
+              "scenario_keys": [],
+              "step_keys": [],
+              "interactions": [
+                {
+                  "name": "comment",
+                  "trigger": "click",
+                  "effect": "keeps a comment on the node, or on lines of a plain file",
+                  "destination": ""
+                }
+              ]
+            }
+          ]
+        }
+      ]
     }
   ],
   "transitions": [],

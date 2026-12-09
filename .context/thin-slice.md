@@ -437,6 +437,18 @@ section: body
 - *Send Queued Prompts To Sub-Agents*
 - *Collapse Robot Queue*
 - *Send Queued Prompts To Another Chat*
+- *Rename Robot*
+- *Keep Every Caller's Queue Change*
+- *Queue Handoff Steps On Session Start*
+- *Keep Queue Across Handoff*
+- *Stop At Human Step*
+- *Add Interruption To Working Prompt*
+- *Title Goal From Sent Message*
+- *Add Item With Its Steps*
+- *Create Bot With Its Items*
+- *Save Queue To File*
+- *Load Queue From File*
+- *Answer Queue Change With Success Only*
 - *Accept Report Violation*
 - *Comment On Report Violation*
 - *Delete File Or Folder From File Menu*
@@ -618,11 +630,6 @@ section: body
 - *Mark Session Done In Stage*
 - *Choose Session Folders From Chat Bar*
 - *Test A Scenario's Thens On The Canvas*
-- *Rename Robot*
-- *Keep Every Caller's Queue Change*
-- *Queue Handoff Steps On Session Start*
-- *Add Interruption To Working Prompt*
-- *Title Goal From Sent Message*
 - *Refuse Forbidden Edits*
 - *Warn When Work Outruns Fidelity*
 - *Catch Banned Words In Markdown*
@@ -661,6 +668,20 @@ section: body
 - *Push Session To Main*
 - *Pull Latest*
 - *Refactor Kanban Board To Web Domain Access*
+- *Generate Base UI Components For Knowledge Graph Nodes*
+- *Keep Open Nodes On The Pane*
+- *Walk The Increment Tree*
+- *Open Any Edge In Place*
+- *Follow A Callout Across Practices*
+- *Keep A Node Comment When Its Lines Move*
+- *Comment On Lines Of A Plain File*
+- *Add An Allowed Child To A Node*
+- *Edit A Node's Allowed Properties*
+- *Show Design Canvas As A Pane*
+- *Drive The Design Canvas From Another Pane*
+- *Select A Node From A Design Canvas Screen*
+
+**Sketched on 2026-12-09** (`.context/main-sketch.md`): the stories from *Generate Base UI Components For Knowledge Graph Nodes* down were added to the map from the Increment 3 sketch: the panes keep their open nodes and follow the parent through the session's selection path, the Content Viewer navigates along every edge of the graph, comments become their own module kept on nodes, the Knowledge Graph gains the generic node editor, and the design canvas joins the panes as the UX Mockup pane. *Open Any Edge In Place* covers the Content Viewer's callouts of every kind; the stories that open calls, classes and linked sections in place stay as its cases, since the refactor keeps what works.
 
 ### Increment 4: Edit And Search Context Using Graph Tools
 
@@ -815,3 +836,62 @@ section: body
 - *Queue keeps only work*: a question, an answer or a comment is answered in the chat and never queued; a message the person sends creates no card unless it is work, filed under its goal or kept as a card with a clean title
 - *Robots leave with bot mode*: leaving sub-agent mode takes every robot off the prompt queue
 - *Robots match the Claude pane's background tasks*: the robots the prompt queue shows are the background tasks the Claude pane shows for that chat
+
+### Increment 12: Change Log And Markdown
+
+**Outcome:** every edit answers at once from the change log and is never lost; markdown follows each edit for every practice, the Story UI's badges show each format's state, and a failed write or a hand edit reaches the chat.
+
+**Slicing notes:** changes Record Graph Changes and adds Write Edits To Active Formats (`.sessions/main/plan-change-log-persistence.md`). Practices in order, each green (its specs and a real run) and committed before the next: Stories, Clean Engineering, DDD, UX, BDD. A practice and format not yet built fails loudly as a failed write told to the chat, and the change log keeps the change until `graph.synch` writes it. Stories markdown and the Story UI were built on 2026-12-08 (`4d85fa9fb`, `9a45ce037`).
+
+**Stories in this increment:**
+
+- *Keep Node Edit In Change Log*
+- *Replay Change Log On Load*
+- *Write Node Edit To Markdown*
+- *Write Node Edit To Json*
+- *Tell Chat About Failed Write Or Hand Edit*
+- *Switch Format On And Synch It*
+
+**Stories this increment retires:**
+
+- *Record Applied Graph Change*
+- *Warn If Formats Out Of Sync*
+- *Warn When Formats Are Out Of Sync*
+
+### Increment 13: Drawings Follow Every Edit
+
+**Outcome:** drawio and whiteboard files follow every edit, for every practice.
+
+**Slicing notes:** drawio first, then whiteboard. Practices in order, each green (its specs and a real run) and committed before the next: Stories, Clean Engineering, DDD, UX, BDD. A practice and format not yet built fails loudly as a failed write told to the chat, and the change log keeps the change until `graph.synch` writes it.
+
+**Stories in this increment:**
+
+- *Write Node Edit To Drawio*
+- *Write Node Edit To Whiteboard*
+
+### Increment 14: Code Follows Every Edit
+
+**Outcome:** code follows every edit for every practice, and the change log is trimmed once every active format and the saved graph hold a change.
+
+**Slicing notes:** Practices in order, each green (its specs and a real run) and committed before the next: Stories, Clean Engineering, DDD, UX, BDD. A practice and format not yet built fails loudly as a failed write told to the chat, and the change log keeps the change until `graph.synch` writes it.
+
+**Stories in this increment:**
+
+- *Write Node Edit To Code*
+- *Trim Change Log Once Every Format Holds It*
+
+### Increment 15: Track Changes In Git
+
+**Outcome:** every accepted pass, action and correction is one commit whose trailers name its chats, tools, action, changed line ranges and the correction it makes, so an agent can read back what changed and a pass reverts whole.
+
+**Slicing notes:** its own increment, at the person's request on 2026-12-09, planned from the Increment 3 sketch's Track Changes theme. Git is the one record of change: corrections are kept in the correction's commit, and `corrections.log` is no longer written.
+
+**Stories in this increment:**
+
+- *Record Accepted Pass Changes In Its Commit*
+- *Record Action Changes In Its Commit*
+- *Record Correction In Its Own Commit*
+
+**Stories this increment retires:**
+
+- *Offer Correction Log Entry*

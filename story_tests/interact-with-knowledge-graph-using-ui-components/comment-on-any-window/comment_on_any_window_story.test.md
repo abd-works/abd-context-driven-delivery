@@ -227,3 +227,70 @@ Intended in the Files app (`.sessions/_backlog/review-work-in-board-files.md`, "
 *When* the Person clears checkout-flow's processed file comments
 *Then* the source view marks no line of *order.py* as changed
 *And* line 14 still reads *raise EmptyCartError(cart.id, "a cart needs one item to be placed")*
+
+## Story: Keep A Node Comment When Its Lines Move
+
+Increment 3 sketch, 2026-12-09: comments are their own module, kept on a node by its path, on anything a pane shows.
+
+#### Scenario: A comment on a story is kept on the story in every pane
+
+*Given* the Story Explorer shows the story *Add Book To Cart*
+*When* the Person comments *split this by payment* on it
+
+```realization
+comments.add_on_node(SelectionPath(stories, Sell Books, Add Book To Cart), "split this by payment")
+```
+
+*Then* the story carries the comment, not sent
+*And* the Content Viewer shows it on the story's line of the story map
+*And* the Knowledge Graph shows it on the story's node
+
+#### Scenario: A node comment stays on its node when lines above it are added
+
+*Given* the story *Add Book To Cart* carries the comment *split this by payment*
+*And* a story was added above it, moving it down 3 lines
+*When* the Content Viewer shows *.context/story-map.md*
+
+```realization
+fileComments = comments.on_file(".context/story-map.md")
+```
+
+*Then* the comment sits on the story's new line
+
+#### Scenario: A comment on a node the graph no longer holds is refused
+
+*Given* the story *Add Book To Cart* carries a comment
+*And* the story was removed from the map
+*When* the Content Viewer shows *.context/story-map.md*
+
+```realization
+fileComments = comments.on_file(".context/story-map.md")
+```
+
+*Then* the comment is listed as naming no node, with the path it was made on
+*But* it sits on no line
+
+## Story: Comment On Lines Of A Plain File
+
+#### Scenario: A file no practice reads takes a comment on its lines
+
+*Given* *README.md*, which no practice reads
+*When* the Person comments *say how to install* on lines 4 to 6
+
+```realization
+comments.add_lines("README.md", 4, 6, "say how to install")
+```
+
+*Then* the comment sits on lines 4 to 6 of *README.md*, not sent
+
+#### Scenario: A comment on the lines of a file a practice reads is kept on the node there
+
+*Given* *.context/story-map.md*, which the Stories practice reads, writes the story *Add Book To Cart* on line 120
+*When* the Person comments *split this by payment* on line 120
+
+```realization
+comments.add_on_node(SelectionPath(stories, Sell Books, Add Book To Cart), "split this by payment")
+```
+
+*Then* the comment is kept on the story *Add Book To Cart*
+*And* it moves with the story's line

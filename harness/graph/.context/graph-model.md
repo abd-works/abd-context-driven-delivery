@@ -31,6 +31,14 @@ One graph. Builders fill nodes, edges, and rules; the explorer reads the tree. E
 + save_json(): GraphSaved
 + set_overlays(overlays: list[str], call: ToolCall | None = None): AppliedOverlays
 	// its message names the patterns applied, and any refused with the patterns the project can use
++ filter: Filter
+	// the node types, relationships and overlays every pane shows, one for the session (Increment 3); the practices stay on the GuidanceSelection
++ set_filter(node_types: list[str], relationships: list[str], overlays: list[str]): Graph
+	// an MCP tool, graph.set_filter; moves the Session's version, so every pane reads again
++ show_rules: bool
+	// whether panes draw violations on their nodes at all; the RulesCollection still chooses which rules count
++ toggle_show_rules(): Graph
+	// an MCP tool, graph.toggle_show_rules; moves the Session's version
 ---<<extends>>--> GraphExplorer
 ---<<makes its practices with>>--> PracticeCatalogue
 ---<<gives each practice its part through>>--> PracticeReading
@@ -252,6 +260,14 @@ Base model object for one practice. An object made without a graph is detached: 
 + join(practice): None
 + subtree(): list[ModelNode]
 + batch_schema_sync(): Iterator[None]
++ schema: NodeSchema
+	// what its node type allows, read from its practice's model/schema.yaml (Increment 3, the generic node editor)
++ add_child(node_type: str, name: str): ModelNode
+	// an MCP tool, model-node.add_child: allowed only for a type in schema.child_types, and carried out by the practice's own type-safe operation for that type, such as Epic.new_story, so a story under a step is refused
+	---<<raises>>--> NodeTypeNotAllowed
++ set_property(name: str, value: str): ModelNode
+	// an MCP tool, model-node.set_property: allowed only for a property in schema.properties, carried out by the practice's own edit for it, such as Story.change_actor, else by changing the field
+	---<<raises>>--> PropertyNotAllowed
 ---<<joins a practice through>>--> GraphPractices
 ---<<calls add on>>--> PracticeNodes
 ---<<calls record on>>--> GraphEdges
@@ -260,6 +276,33 @@ Base model object for one practice. An object made without a graph is detached: 
 ---<<keeps>>--> ModelReferences
 ---<<creates>>--> Source
 ---<<raises>>--> ModelDetached
+
+## NodeSchema
+
+The *NodeSchema* is what one node type allows, read from its practice's `model/schema.yaml`: the child types it may hold, the properties it carries, and the node tools its practice publishes for it. It is the one list the generic node editor offers from, so a pane offers only what the practice allows, and a ModelNode refuses anything else.
+
++ NodeSchema(practice: PracticeSchema, node_type: str)
+------
++ node_type: str
++ child_types: list[str]
+	// such as an epic's sub-epic and story
++ properties: list[str]
+	// each property the schema gives the type, such as a story's actor
++ edits: list[str]
+	// the node tools its practice class publishes for the type, such as epic.new_story and story.change_actor
+---<<reads>>--> PracticeSchema
+
+## NodeTypeNotAllowed : ValueError
+
+An add of a child type the parent's schema does not allow, such as a story under a step. It names the node, the type asked for and the types the node allows.
+
++ NodeTypeNotAllowed(node: str, node_type: str, allowed: list[str])
+
+## PropertyNotAllowed : ValueError
+
+A change of a property the node's schema does not give it. It names the node, the property and the properties the node allows.
+
++ PropertyNotAllowed(node: str, name: str, allowed: list[str])
 
 ## ModelChildren : list
 

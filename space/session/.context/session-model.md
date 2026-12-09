@@ -226,6 +226,16 @@ One named piece of work in a project, its record (session.json, idea file) kept 
 + add_tag(word: str): None
 + keep_text(text: str): None
 + choose_overlays(overlays: list[str]): None
++ selection: SelectionPath | None
+	// the node the parent pane selected and the path taken to it (Increment 3)
++ select(path: SelectionPath): Session
+	// an MCP tool, session.select, called by Pane.select on the parent; moves the version, so every pane reads again on Session.after
++ commit_pass(message: str, correction: str = ""): Commit
+	// an MCP tool, session.commit_pass (Increment 3, Track Changes In Git): commits only the files this pass's tool calls and node edits wrote since the last commit, never handed them, with its ChangeRecord as trailers; correction is the person's words when the pass corrects the one before it
+	-> SessionLog.calls_since_last_commit
+	-> [WorkingTree](../../repo/.context/repo-model.md#workingtree).changed_ranges
+	-> [WorkingTree](../../repo/.context/repo-model.md#workingtree).commit
+	---<<raises>>--> [NothingToCommitError](../../repo/.context/repo-model.md#workingtree)
 ---<<mixes in>>--> SessionFileTools
 ---<<mixes in>>--> SessionExplorer
 ---<<mixes in>>--> SessionGuidanceTools
@@ -246,6 +256,21 @@ One named piece of work in a project, its record (session.json, idea file) kept 
 ---<<annotated with>>--> Command
 ---<<annotated with>>--> AgentInstructionsAnnotation
 ---<<annotated with>>--> NoSessionLog
+
+## SelectionPath
+
+The *SelectionPath* is the node a person is on and the path taken to reach it, starting from a practice: a practice, then each node and the edge taken to the next, as in *stories*, *Add Book To Cart*, realized by, *Cart*, or across practices, *stories*, *Add Book To Cart*, shown on, the *Cart* screen. The Session keeps the parent's selection as one, each Pane keeps its open and selected nodes as them, and a NodeComment and a NodeCallout name their node by one, so a node is found by the links taken to it, never by its name or its lines.
+
+- **Following the Path.** The SelectionPath answers the node it ends at, and the nodes on it of one practice, which a synced pane follows.
+
++ SelectionPath(steps: list[str])
+------
++ steps: list[str]
+	// the practice, then each node and the edge taken to the next
++ node: str
+	// the last node: the one selected
++ nodes_of_practice(practice: str): list[str]
+	// the nodes on the path of one practice, in order, so a pane follows the last of them
 
 ## SessionFileTools
 

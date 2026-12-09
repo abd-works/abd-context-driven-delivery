@@ -1,0 +1,89 @@
+## Story: Keep Node Edit In Change Log
+
+### Domain terms
+
+- ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ — the session's JSONL record of every edit not yet held by the saved graph and every active format, `change-log.jsonl` in the session folder, never committed
+- ++[Node Change](../../../../harness/graph/.context/change-log-persistence-model.md#nodechange-value-object)++ — one edit as the node tool that made it was called: its position in the log, the node path, the operation with its arguments, and where it came from
+- ++[Persistent Node](../../../../harness/graph/.context/change-log-persistence-model.md#persistentnode--modelnode)++ — the base node every practice's node class extends; each base edit keeps its change in the log, saves the node in the graph's JSON, and writes its own lines in every active format
+
+### Evidence
+
+| Source | Note |
+|--------|------|
+| `.sessions/main/plan-change-log-persistence.md` | the plan, its decisions of 2026-12-08 and its increments |
+| `harness/graph/.context/change-log-persistence-model.md` | the approved object model: *PersistentNode*, *ChangeLog*, *NodeChange*, `Graph.active_formats`, `graph.synch` |
+| commits `4d85fa9fb`, `9a45ce037`, `d2f166d87` | Observed for Stories markdown and the Story UI; every other practice and format is Intended |
+
+---
+
+## Behaviors
+
+#### Scenario: A rename is kept in the change log before the story map answers
+
+*Given* the ++story map++ holds the story *Add Book*  
+  *And* the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ holds *4* changes
+
+```realization
+// the story map holds the story Add Book
+story = graph.node("sell-books/fill-cart/add-book")
+// the Change Log holds 4 changes
+log = graph.changes
+```
+
+*When* the **Person** renames *Add Book* to *Add One Book* in the Story UI
+
+```realization
+change = new NodeChange(5, story.read_path, "rename", {name: "Add One Book"}, UI)
+story.persist(change)
+  -> log.append(change)
+  -> story._write_json()
+  -> story._write_formats(change)
+```
+
+*Then* the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ holds the rename as change *5*, made from the *UI*  
+  *And* the ++story map++ answers with the story *Add One Book* at once  
+  *And* the graph's saved JSON holds *Add One Book* once it is next saved
+
+#### Scenario Outline: Every practice keeps its node's edit in the change log
+
+*Given* the {practice} practice holds the {node}  
+*When* the **Agent** renames the {node} through its node tool  
+*Then* the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ holds the rename of the {node} as its last change  
+  *And* the {practice} practice answers with the renamed {node}
+
+#### Examples
+
+| practice | node | file |
+|----------|------|------|
+| Stories | story *Add Book* | `.context/story-map.md` |
+| Clean Engineering | class *ChangeLog* | `harness/graph/.context/change-log-persistence-model.md` |
+| DDD | aggregate *Order* | `.context/domain-model.md` |
+| UX | screen *Story Map* | `.context/ux-map.md` |
+| BDD | spec *change log* | `.context/bdd-behavior.md` |
+
+#### Scenario Outline: A single node edit answers the person within a second
+
+*Given* the {practice} practice holds the {node} in a project the size of this repository's story map, with markdown, drawio, whiteboard and code active; the person waits only for what the view shows, never for the formats' files  
+*When* the **Person** renames the {node} from the {view}  
+*Then* the {view} shows the renamed {node} within one second of the click  
+  *And* the change log holds the rename within that second, the record a load replays on top of the graph's saved JSON  
+  *And* the formats' files are written after the {view} answers, each badge yellow until its format holds the rename
+
+#### Examples
+
+| practice | node | view |
+|----------|------|------|
+| Stories | story *Add Book* | Story editor |
+| Stories | step *the cart holds one book* | Story editor |
+| Clean Engineering | class *ChangeLog* | chat's node tool |
+| DDD | aggregate *Order* | chat's node tool |
+| UX | screen *Story Map* | chat's node tool |
+| BDD | spec *change log* | chat's node tool |
+
+#### Scenario: An edit the change log cannot keep is refused and changes nothing
+
+*Given* the ++[Change Log](../../../../harness/graph/.context/change-log-persistence-model.md#changelog)++ file `.sessions/main/change-log.jsonl` cannot be written  
+*When* the **Person** renames *Add Book* to *Add One Book*  
+*Then* the rename is refused, naming the change log file and the error  
+  *But* the ++story map++ still holds *Add Book*  
+  *And* no format's file is written

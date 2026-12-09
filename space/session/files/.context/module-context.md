@@ -15,6 +15,8 @@ The files a session works with: listed, read, and saved through a file manager t
 
 It names the session's core (*Session*, *SessionGraph*, *SessionPractices*, *SessionCheckout*, *SessionPaths*) only for typing, since the core makes this module's objects: nothing of space/session, its practices, or its validation is imported at run time.
 
+**Increment 3** (`.context/main-sketch.md` session/files): *SessionFile* is renamed *FileGeneratedFromGraph*, a file as the session's knowledge graph gives it. Its callouts become one *NodeCallout* for each edge of each node written on its lines, of any kind and practice, replacing *FileCallout*, *StepCallout* and the graph's *LinesReached*. *FileComments* and *FileComment* move out to `space/session/comments`, as *Comments* and *LinesComment*, with the `file-comments` tools renamed `comments`.
+
 ## Constraint
 
 Name a file manager's paths from the session's workpath: a path outside the session's roots raises *PathOutsideRootsError*, so a caller cannot read the rest of the disk through a session, and `read` returns no text for a file that is gone, such as one deleted since a page listed it; check `FileText.text` rather than expecting an error.

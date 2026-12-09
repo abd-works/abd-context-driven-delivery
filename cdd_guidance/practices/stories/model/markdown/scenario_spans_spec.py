@@ -118,6 +118,27 @@ with description("the lines a scenarios file writes a node on, rendered through 
         with it("should write the step's line again, its indent and its line break kept"):
             expect(self.text()).to(equal(_with_line(_SCENARIOS, "  *And* the order holds a book  \n", "  *And* the order holds two books  \n")))
 
+    with context("of a scenario, rendered with a step continued after its last step"):
+        with before.each:
+            Scenario("Gift an order").rendered_on(self.node("Scenario", "Gift an order"), None, "continued", {"at": 4, "keyword": "And", "text": "the ribbon is red"})
+
+        with it("should put the step in indented under it, the line above given a line break"):
+            expect(self.text()).to(equal(_with_line(_SCENARIOS, "*Then* the order is wrapped  \n", "*Then* the order is wrapped  \n  *And* the ribbon is red\n")))
+
+    with context("of a scenario outline, rendered with a step continued after its last step, which ends in no line break"):
+        with before.each:
+            Scenario("Gift an order to a named friend").rendered_on(self.node("Scenario", "Gift an order to a named friend"), None, "continued", {"at": 3, "keyword": "And", "text": "the friend is told"})
+
+        with it("should give the line above a line break and put the step in indented under it"):
+            expect(self.text()).to(equal(_with_line(_SCENARIOS, "*Then* the order ships to ${friend}\n", "*Then* the order ships to ${friend}  \n  *And* the friend is told\n")))
+
+    with context("of a scenario, rendered with a step continued between two of its steps"):
+        with before.each:
+            Scenario("Gift an order").rendered_on(self.node("Scenario", "Gift an order"), None, "continued", {"at": 1, "keyword": "And", "text": "the order is paid"})
+
+        with it("should put the step in indented under the step it continues, ending in a line break"):
+            expect(self.text()).to(equal(_with_line(_SCENARIOS, "  *And* the order holds a book  \n", "  *And* the order is paid  \n  *And* the order holds a book  \n")))
+
     with context("of an example, rendered with a field written"):
         with before.each:
             Example("to a sister").rendered_on(self.node("Example", "to a sister"), None, "example_written", {"row": {"scenario": "to a sister", "friend": "Anna"}})

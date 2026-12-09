@@ -363,3 +363,54 @@ Requested by the person on 2026-11-16: "we are being too aggressive on the shadi
 *Given* *order.py*'s docstring and a comment name the class *Cart*
 *When* the Person views *order.py*
 *Then* neither line carries a label or a mark
+
+## Story: Open Any Edge In Place
+
+Increment 3 sketch, 2026-12-09: "it needs to work properly for all edges in and across practices". Each node written on a file's lines carries one callout for each of its edges, of any kind and practice.
+
+#### Scenario: Every edge of the node on a line opens in place
+
+*Given* the story *Add Book To Cart* is written on its line of *.context/story-map.md*
+*And* the story has scenarios in *add_book_to_cart_story.test.md*, is realized by *Cart.add*, and is shown on the *Cart* screen
+*When* the Person opens *.context/story-map.md* in the Content Viewer
+
+```realization
+file = fileManager.file(".context/story-map.md")
+callouts = file.callouts
+```
+
+*Then* the story's line carries callouts for its scenarios, *Cart.add* and the *Cart* screen
+*And* each opens the node's lines in place under the line
+
+#### Scenario: A relationship the graph's filter leaves out opens nothing
+
+*Given* the graph's filter leaves out the realized by relationship
+*When* the Content Viewer reads *.context/story-map.md* again
+
+```realization
+graph.set_filter(relationships=["scenarios", "shown on"])
+file = fileManager.file(".context/story-map.md")
+callouts = file.callouts
+```
+
+*Then* the story's line carries callouts for its scenarios and the *Cart* screen
+*But* none for *Cart.add*
+
+## Story: Follow A Callout Across Practices
+
+#### Scenario: Following a callout selects its node for every pane
+
+Increment 3 sketch, 2026-12-09: "the key is the above and integration with panel and other windows".
+
+*Given* the Content Viewer is the parent pane
+*And* the line of the story *Add Book To Cart* carries a callout for *Cart.add*
+*And* the Class Explorer follows the parent
+*When* the Person follows the callout
+
+```realization
+contentViewer.select(SelectionPath(stories, Add Book To Cart, realized by, Cart.add))
+  -> session.select(path)
+```
+
+*Then* *cart.py* opens beside the story map at *Cart.add*
+*And* the Class Explorer selects *Cart.add*

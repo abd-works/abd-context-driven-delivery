@@ -191,3 +191,76 @@ A story as the story map diagram draws it.
 
 ------
 ----
+
+---
+
+## Stories Client (Increment 3)
+
+The Stories practice's `client/`, a peer of `model/` (`.context/main-sketch.md`, stories/client). The installer writes each Stories node's generated client and base UI parts there on every install, and nobody edits them. Each app is a folder of `client/`, written by hand and kept, drawing those generated parts; no app keeps a model or state of the map of its own. Rules: `cdd_guidance/patterns/cdd_architecture` (`client-beside-the-model`, `view-state-lives-in-the-domain`).
+
+### **StoryEditorApp** <<application>>
+
+The *StoryEditorApp* is the Story Editor's composition root, moved from `stories/app` to `client/story_editor/`. The StoryEditorApp makes the *CddConnection*, builds the generated clients of the StoryMap, its Pane, the Session and the Graph, and mounts the *StoryEditorView* in its pane. *StoryMapApi* goes: calls, retries and a server that is down are the CddConnection's and the failure band's, as in every pane.
+
++ StoryEditorApp(connection: CddConnection)
+------
++ << composition >> view: StoryEditorView
+
+### **StoryEditorView**
+
+The *StoryEditorView* draws the story map down the epic tree, from the StoryMap's generated client as the last call answered (`useStoryMap`). The StoryEditorView keeps no model of the map: *StoryMapClient*, the *OnPage* nodes and the shown edits go. Its expanded cards and folded lanes are its Pane's open nodes; whether scenarios show is the guidance panel's stage filter; scope to a ticket is the GuidanceSelection and the Graph's filter. A card a person selects goes to the Pane's select, so as the parent it moves the other panes, and nothing is sent to the chat to open a file.
+
+- **Drawing the Map.** The StoryEditorView draws each epic lane and story card from the generated clients, opened by its Pane.
+- **Editing the Map.** The StoryEditorView edits a node only through its generated controls, each calling the node's tool, and offers Add Child To, rename and remove on each entry of the hierarchy.
+
++ StoryEditorView(storyMap: StoryMapClientGenerated, pane: PaneClientGenerated)
+------
+
+// Drawing the Map
++ << association >> storyMap: StoryMapClientGenerated
++ << association >> pane: PaneClientGenerated
++ << composition >> stories: list[StoryEditorStoryView]
++ select(path: SelectionPath): void
+	-> [Pane](../../../../harness/panes/.context/panes-model.md#pane).select
+
+// Editing the Map
++ addChild(node: ModelNodeClientGenerated, nodeType: string, name: string): void
+	-> [ModelNode](../../../../harness/graph/.context/graph-model.md#modelnode--node).add_child
+
+### **IncrementTreeView**
+
+The *IncrementTreeView* is the Story Editor's second view, down the increment tree: the thin slice, its increments, their stories, and their scenarios while the Specification stage is selected. It takes the increments half of today's story map views, and the page's map or increments toggle goes. It draws its Pane's trees and selects through its Pane, as every pane does.
+
++ IncrementTreeView(storyMap: StoryMapClientGenerated, pane: PaneClientGenerated)
+------
++ << association >> pane: PaneClientGenerated
++ trees(): NodeTree[]
+	-> [Pane](../../../../harness/panes/.context/panes-model.md#pane).trees
+
+### **StoryEditorStoryView**
+
+The *StoryEditorStoryView* is a story card on the map, kept source built from *StoryViewGenerated*'s field and control parts, and composing *NodeCommentsView*, so a card takes comments. Epic lanes, increment labels, scenarios, steps and examples are drawn by views of the same shape.
+
++ StoryEditorStoryView(story: StoryClientGenerated)
+------
++ << association >> story: StoryClientGenerated
+
+### **StoryExplorerApp** <<application>>
+
+The *StoryExplorerApp* is the Story Explorer's composition root, in `client/story_explorer/`: its own pane, taken out of the design canvas's built-in explorer. It builds the generated clients of the StoryMap, its Pane, the Session and the Graph, and mounts the *StoryExplorerView*. It links to the UX Mockup pane as any pane does, by parent and child sync.
+
++ StoryExplorerApp(connection: CddConnection)
+------
++ << composition >> view: StoryExplorerView
+
+### **StoryExplorerView**
+
+The *StoryExplorerView* draws the story hierarchy as its Pane's trees, and selects and follows through its Pane; the canvas's hash and localStorage sync go. It draws no class boxes: a step's term selects its class, and the Class Explorer, synced, opens it.
+
++ StoryExplorerView(storyMap: StoryMapClientGenerated, pane: PaneClientGenerated)
+------
++ << association >> pane: PaneClientGenerated
++ select(path: SelectionPath): void
+	-> [Pane](../../../../harness/panes/.context/panes-model.md#pane).select
++ follow(): void
+	-> [Pane](../../../../harness/panes/.context/panes-model.md#pane).follow

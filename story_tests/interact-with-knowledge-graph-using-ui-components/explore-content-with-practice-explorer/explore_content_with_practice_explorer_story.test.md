@@ -117,3 +117,62 @@ Round 3 of exploratory testing (r3-lens-01): a package, a module or an aggregate
 *When* the Person selects the package kanban  
 *Then* ticket.py and board.py both open, each at the lines of the class it holds  
   *But* a package whose folder was moved since the graph was read is refused, naming the folder
+
+## Story: Keep Open Nodes On The Pane
+
+Increment 3 sketch, 2026-12-09: what a person opens or folds in a pane is kept on the pane, not in the page.
+
+#### Scenario: A pane remembers the nodes open in it
+
+*Given* the epic *Sell Books* is closed in the Knowledge Graph Explorer
+*When* the Person opens it
+*And* the Person reloads the pane
+
+```realization
+pane.open_node(SelectionPath(stories, Sell Books))
+```
+
+*Then* *Sell Books* is still open in the Knowledge Graph Explorer
+*And* it stays as it was in the File Explorer
+
+#### Scenario: A lane folded in the Story Editor stays folded
+
+*Given* the epic *Sell Books* is open in the Story Editor
+*When* the Person folds it
+
+```realization
+pane.close_node(SelectionPath(stories, Sell Books))
+```
+
+*Then* the lane shows folded
+*And* a reloaded Story Editor shows it folded
+*But* nothing is kept in the page's localStorage
+
+## Story: Walk The Increment Tree
+
+#### Scenario: The increments are their own view down the increment tree
+
+Increment 3 sketch, 2026-12-09: "Increment is another view that goes down the increment tree".
+
+*Given* the thin slice holds *Increment 3* with the story *Add Book To Cart*
+*And* the guidance panel has the Specification stage selected
+*When* the Person opens the increment view
+
+```realization
+trees = pane.trees()
+```
+
+*Then* it shows *Increment 3*, its stories, and under them their scenarios
+
+#### Scenario: Scenarios leave the increment tree with the Specification stage
+
+*Given* the increment view shows *Increment 3* with its stories and their scenarios
+*When* the Person turns the Specification stage off in the guidance panel
+
+```realization
+guidanceSelection.toggle("specification")
+trees = pane.trees()
+```
+
+*Then* the increment view shows *Increment 3* and its stories
+*But* no scenario

@@ -226,7 +226,7 @@ The person, 2026-11-25, on the first build: "it needs to be collapsed on open, i
 
 Requested 2026-11-24, the person: "suggested fix and status include - do on release-1-1-2 branch statsus == raised, resolved, ore to come later".
 
-*Given* the failure line shows "The queue did not change: no connected MCP tool prompt-queue.flush" with Fix
+*Given* the failure line shows "The queue did not change: no connected MCP tool queue.flush" with Fix
 *When* the Person asks to fix the failure
 *Then* the debug report and the defect's issue hold a suggested fix and the status raised
 

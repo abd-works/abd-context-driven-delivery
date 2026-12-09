@@ -265,3 +265,51 @@ Git refused to merge one branch into the branch a checkout has checked out, such
 + into: str
 + refusal: str
 ----
+
+## WorkingTree
+
+The *WorkingTree* is the checkout's files as they are now: which are uncommitted, what a file held at the last commit, and the commit of the files it is given. In Increment 3 it also answers each file's changed line ranges since the last commit, which a pass's *ChangeRecord* names, and its commit message ends with that record's trailers.
+
++ WorkingTree(repo: Repo)
+------
++ << association >> repo: Repo
++ is_merging: bool
++ is_dirty(path: str | None = None): bool
++ uncommitted(under: Path | None = None): list[str]
++ committed_text(path: str): str | None
++ changed_ranges(paths: list[str]): list[str]
+	// each file's changed line ranges against the last commit (git diff --unified=0), written path:Lstart-Lend (Increment 3)
++ commit(paths: list[str], message: str): str
+	// the message ends with the pass's ChangeRecord trailers when a session commits a pass
+	---<<raises>>--> CommitPathsRequiredError
+	---<<raises>>--> CommitMessageRequiredError
+	---<<raises>>--> NothingToCommitError
++ commit_all(message: str): str
+
+## ChangeRecord
+
+The *ChangeRecord* is what one accepted pass changed, written as trailers at the end of its commit message (Increment 3, Track Changes In Git). The Session builds it from its log, so nothing the record holds is handed in except a correction's words; an agent reads it back with `git log`, and `git revert` undoes the pass whole. Corrections are kept here only: no `corrections.log` is written.
+
+- **Recording the Pass.** The ChangeRecord names the pass's action, its chats, its tools and each file's changed line ranges.
+- **Recording a Correction.** The ChangeRecord of a correction carries the person's words and the commit of the pass it corrects.
+
++ ChangeRecord(action: str, chats: list[str], tools: list[str], changes: list[str], correction: str = "", corrects: str = "")
+------
+
+// Recording the Pass
++ action: str
+	// Cdd-Action: the action and guidance that made the pass, such as generate stories-scenarios, found in the session's log
++ chats: list[str]
+	// Cdd-Chat: each chat whose tool calls the session's log holds since the last commit
++ tools: list[str]
+	// Cdd-Tool: each CDD tool those calls used, once each
++ changes: list[str]
+	// Cdd-Change: each file's changed line range, as path:Lstart-Lend
++ trailers: str
+	// the lines git reads back with git log --format=%(trailers)
+
+// Recording a Correction
++ correction: str
+	// Cdd-Correction: the person's words, on a pass that corrects the one before it
++ corrects: str
+	// Cdd-Corrects: the commit of the pass it corrects, the one committed just before it
