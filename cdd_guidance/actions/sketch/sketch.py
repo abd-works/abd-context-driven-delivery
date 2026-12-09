@@ -80,7 +80,9 @@ class Sketch(GuidanceAction):
         module: str = "",
     ) -> str:
         """Save the session's sketch as {session root}/.context/{session name}-sketch.md, replacing the one there, and
-        return its path. One file holds every practice's section, so a session has one sketch.
+        return its path. One file holds every practice's section, so a session has one sketch. The file is left uncommitted:
+        do not commit or push it after a pass, so the person's file explorer shows it changed, until they ask or the
+        sketch is finished.
         paths: a file, a list of files, or a folder. Pass paths. This action reads them locally. Do not pass the sketch body in content.
         content: in-process text. Leave this empty on an MCP call.
         module: a module's folder under the session root, for a sketch of that module alone; it goes in that module's .context folder."""

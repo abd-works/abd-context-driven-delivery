@@ -18,6 +18,7 @@ Rough, informal artifacts produced through an interactive grill loop, kept along
 
 - Not a replacement for formal generation. A sketch always precedes or accompanies a formal artifact; it does not replace it.
 - Not chat-only — always presented interactively **and** persisted via `save_sketch` on the first draft and every refinement.
+- **Not committed while it is being sketched.** `save_sketch` writes the file and leaves it uncommitted; leave the sketch, its `grill-answers.md` and its `corrections.log` uncommitted too, with no commit or push after a pass, until the person asks or the sketch is finished. The person follows the sketch in their file explorer, which marks a file changed only while it is uncommitted, so a sketch committed after every pass looks untouched however much it changed.
 - **Not a margin-annotation exercise.** Do not tag sketch lines with fidelity markers (`<-i`, `<-m`, `<-s`, or similar). If fidelity matters, declare it once at the top of the sketch. The body is the shape — not a legend of which line belongs to which fidelity.
 
 ## Loop
