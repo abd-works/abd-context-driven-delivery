@@ -25,9 +25,12 @@ export class QueueInstructionsUnreadable extends Error {
  */
 export class QueueInstructions {
   private readonly sections: Map<string, string>
+  /** What the file held, as one short value, so the mod can tell the rules it gave a chat are still the file's. */
+  readonly fingerprint: string
 
   constructor(markdown: string) {
     this.sections = sectionsOf(markdown)
+    this.fingerprint = fingerprintOf([...this.sections].map(([name, words]) => `${name}\n${words}`).join('\n'))
   }
 
   of(name: string, filled: Record<string, string | number> = {}): string {
@@ -42,6 +45,15 @@ export class QueueInstructions {
       return String(filled[key])
     })
   }
+}
+
+/** A short value that changes whenever text changes (djb2). */
+function fingerprintOf(text: string): string {
+  let hash = 5381
+  for (let place = 0; place < text.length; place++) {
+    hash = ((hash << 5) + hash + text.charCodeAt(place)) | 0
+  }
+  return (hash >>> 0).toString(36)
 }
 
 /** Each section's words under its heading, its blank lines at either end taken off. */

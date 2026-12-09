@@ -23,6 +23,10 @@ This chat's prompt queue: work the person queued for you, in order.
 - {test only what changed}
 - Queue new work in one call each: queue.new_item with its text and steps for one card, bot.new with a robot's name, theme and all its cards, each with its steps. After you add, assign, move or take off cards, call queue.show and check what you placed: each card stands once, on the goal or robot you meant, with no card left over that is only talk or a copy of another; fix what is wrong before you answer the person, so they never have to point it out.
 
+## Queue, rules given
+
+This chat's prompt queue, worked in order by the queue rules given at this chat's start:
+
 ## Keep steps yourself
 
 - Mark each step done with item-step.done as you finish it.
@@ -72,6 +76,11 @@ Pass chat "{chat}" to every prompt-queue call. A block the Claude app puts befor
 Then call queue.show and check that what you placed stands once, where you meant it. The goals on the queue:
 {goals}
 
+## Message sent in the chat, rules given
+
+The person sent this message in chat "{chat}"; it is on no card of the queue. Place it by the message rules given at this chat's start: talk is only answered; work for a goal{goal being worked} is filed on it with item.add_interruption; new work is a card of its own with queue.new_item; then check with queue.show. The goals on the queue:
+{goals}
+
 ## Goal being worked
 
 , such as the one being worked, [{card}]
@@ -91,6 +100,11 @@ In everything you write about the work, to the person or to a robot, name each c
 {test only what changed}
 
 A robot works only the words this chat sends it, and says when it finished: send it new work with SendMessage to its robot name. The robots' queues:
+{robots}
+
+## Sub-agent mode, rules given
+
+Sub-agent mode is on: place this message by the robot rules given at this chat's start. The robots' queues:
 {robots}
 
 ## Robot without a theme

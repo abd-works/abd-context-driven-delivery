@@ -239,3 +239,40 @@ Evidence: `prompt_queue_spec.py` "files nothing under a goal for a message that 
 *When* the agent splits z
 *Then* it is told no prompt z is on the queue
 
+
+## Story: Give Queue Rules Once Per Chat
+
+Built 2026-12-09 (card e3de4b2f7a97): the queue's standing rules ride on the first message the mod notes in a chat, again when `queue-instructions.md` changes, and again after the chat's session starts again; every other message carries only what changes from message to message. Evidence: `tools/prompt_queue/hooks/register.test.tsx`, "the first message of a chat carries the whole rules for placing it", "a later message carries the goals and a one-line reminder, not the rules again", "a later message carries the queue in order without its rules again", "a later message in sub-agent mode carries the robots without the robot rules again" and "a message after queue-instructions.md changed carries the whole rules again".
+
+#### Scenario: Give the whole rules with the first message of a chat
+
+*Given* the prompt queue holds ++Write the scenarios++ (a), then ++Run the unit tier++ (b)
+*And* the mod has noted no message in this chat yet
+*When* the person sends ++cut the text++
+*Then* the agent is told the message is on no card, with the goals still to do
+*And* it is told how to place it: answer talk only, file work for a goal with item.add_interruption, queue new work with queue.new_item, then check with queue.show
+
+#### Scenario: Give only the goals and a one-line reminder with each later message
+
+*Given* the prompt queue holds ++Write the scenarios++ (a), then ++Run the unit tier++ (b)
+*And* the mod gave the whole rules with an earlier message in this chat
+*When* the person sends ++also run the heavy tier++
+*Then* the agent is told the message is on no card, with the goals still to do, [a] and [b]
+*And* it is reminded in one line to place it by the queue rules it was given at the chat's start
+*But* the rules themselves are not repeated
+
+#### Scenario: Give the whole rules again once the queue's instructions change
+
+*Given* the mod gave the whole rules with an earlier message in this chat
+*And* `queue-instructions.md` has changed since
+*When* the person sends ++also run the heavy tier++
+*Then* the agent is told the whole rules again, as the changed file words them
+
+#### Scenario: Give the robot rules once and only the robots' queues after
+
+*Given* sub-agent mode is on and ++Bolt++ holds ++Write the scenarios++ (a)
+*And* the mod gave the whole rules, the robot rules among them, with an earlier message in this chat
+*When* the person sends ++also run the heavy tier++
+*Then* the agent is told the robots' queues, Bolt holding [a]
+*And* it is reminded in one line to place the work by the robot rules it was given
+*But* the robot rules themselves are not repeated

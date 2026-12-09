@@ -1997,6 +1997,45 @@ test('the agent is told to check the queue after placing the message', async ($,
   expect(carried.join()).toContain('queue.show')
 })
 
+// Card e3de4b2f7a97: the rules go once per chat and again when queue-instructions.md changes, not on every message.
+async function messageSentAgain($: Parameters<Parameters<typeof test>[1]>[0], on: TestOn, change: (seeded: ReturnType<typeof seedQueue>) => void = () => {}, arrange: (seeded: ReturnType<typeof seedQueue>) => void = () => {}) {
+  const { seeded, carried } = await messageSentMidWork($, on, 'cut the text with an ellipsis', arrange)
+  change(seeded)
+  carried.length = 0
+  await $.prompt.submit({ text: 'also run the heavy tier', wait: false, origin: { kind: 'composer' } })
+  return carried.join('\n')
+}
+
+test('the first message of a chat carries the whole rules for placing it', async ($, on) => {
+  const { carried } = await messageSentMidWork($, on, 'cut the text with an ellipsis')
+
+  expect(carried.join()).toContain('Decide what it is before any other work')
+})
+
+test('a later message carries the goals and a one-line reminder, not the rules again', async ($, on) => {
+  const carried = await messageSentAgain($, on)
+
+  expect([carried.includes('Decide what it is before any other work'), carried.includes('rules given at this chat'), carried.includes('[b]')]).toEqual([false, true, true])
+})
+
+test('a later message carries the queue in order without its rules again', async ($, on) => {
+  const carried = await messageSentAgain($, on)
+
+  expect([carried.includes('Finish what you are doing now'), carried.includes(QUEUE_HEADING)]).toEqual([false, true])
+})
+
+test('a later message in sub-agent mode carries the robots without the robot rules again', async ($, on) => {
+  const carried = await messageSentAgain($, on, () => {}, seeded => { delete seeded.stored.isSubAgentMode })
+
+  expect([carried.includes('Give each robot one code area'), carried.includes('Sub-agent mode is on')]).toEqual([false, true])
+})
+
+test('a message after queue-instructions.md changed carries the whole rules again', async ($, on) => {
+  const carried = await messageSentAgain($, on, seeded => { seeded.instructions.text = `${QUEUE_INSTRUCTIONS_COPY}\n## A new rule\n\nRun the specs twice.\n` })
+
+  expect(carried).toContain('Decide what it is before any other work')
+})
+
 // A question, an answer or a comment is talk, not work: the chat answers it, and the queue keeps only work to do.
 for (const talk of TALK) {
   test(`a message the cdd server reads as only talk, such as ${JSON.stringify(talk)}, sent mid-work carries no note`, async ($, on) => {

@@ -70,6 +70,9 @@ const decisionWait = atom({ plugin: 'prompt-queue', key: 'decisionWait' } as con
 /** The agent's task list for the prompt it works on, as its last `update_plan` call left it. */
 const plan = atom({ plugin: 'prompt-queue', key: 'plan' } as const, [] as PromptStep[])
 /** Whether the mod has seen the agent set its task list; until it has, the agent is told to keep the steps itself. */
+/** The rules the chat was given, by section name, each with the fingerprint of the instructions file it came from: a
+ * section is given again only when the file changed or the chat started again. */
+const givenRules = atom({ plugin: 'prompt-queue', key: 'givenRules' } as const, {} as Record<string, string>)
 const isPlanSeen = atom({ plugin: 'prompt-queue', key: 'isPlanSeen' } as const, false)
 /** Whether this turn set its task list with `update_plan`: only that list is finished when the turn wraps up. Steps a
  * card took from `set_steps` are the card's own plan, which may run across many turns and robots, so a wrap-up that
@@ -831,7 +834,7 @@ export async function queueContext($: EngineInterface, sentId: string = ''): Pro
     return undefined
   }
   const words = await queueInstructions($)
-  const queued = words.of('Queue', standingWords(words))
+  const queued = (await isGivenOnce($, words, 'Queue')) ? words.of('Queue, rules given') : words.of('Queue', standingWords(words))
   const instructions = (await read($, isPlanSeen)) ? queued : `${queued}\n${words.of('Keep steps yourself')}`
   return [instructions, '', ...prompts.map((prompt, place) => `${place + 1}. [${prompt.id}] ${prompt.text}${attachedNote(prompt)}`), ...unplannedNote(words, prompts)].join('\n')
 }
@@ -943,13 +946,30 @@ export async function queueSentPrompt($: EngineInterface, text: string): Promise
   const edited = await editedCardOf($)
   const goals = (await heldQueue($)).prompts.filter(prompt => !prompt.is_done && prompt.id !== edited)
   const working = await interruptedPrompt($)
-  const sentNote = sentNoteOf(words, await $.session.id(), working?.id, goals)
+  const sentNote = sentNoteOf(words, await isGivenOnce($, words, 'Message sent in the chat'), await $.session.id(), working?.id, goals)
   if (!(await read($, isSubAgentMode))) {
     return { id: '', note: sentNote }
   }
   const robots = robotsOf(goals, await read($, tasks))
   const themes = (await heldQueue($)).themes ?? {}
-  return { id: '', note: [sentNote, ...robotsNoteOf(words, robots, goals, themes)].join('\n') }
+  const robotRulesGiven = await isGivenOnce($, words, 'Sub-agent mode')
+  return { id: '', note: [sentNote, ...robotsNoteOf(words, robotRulesGiven, robots, goals, themes)].join('\n') }
+}
+
+/** The chat starts again, as on a resume or after its history was compacted, and may no longer hold the rules it was
+ * given: the next message gives them whole again. */
+export async function forgetGivenRules($: EngineInterface): Promise<void> {
+  await update($, givenRules, () => ({}))
+}
+
+/** Whether the chat was already given the rules of section, as the instructions file words them now; when it was not,
+ * they count as given from this message on, so each later message carries only a one-line reminder. */
+async function isGivenOnce($: EngineInterface, words: QueueInstructions, section: string): Promise<boolean> {
+  if ((await read($, givenRules))[section] === words.fingerprint) {
+    return true
+  }
+  await update($, givenRules, given => ({ ...given, [section]: words.fingerprint }))
+  return false
 }
 
 /** The goal a message the person sends is most likely about: the one last worked, if it is on the queue, while a turn
@@ -964,8 +984,8 @@ async function interruptedPrompt($: EngineInterface): Promise<QueuedPrompt | und
 
 /** What the agent is told about a message the person sent: it is on no card, and the agent puts it on the queue only
  * when it is work, where it belongs, titled cleanly, then reads the queue back to check. */
-function sentNoteOf(words: QueueInstructions, chat: string, working: string | undefined, goals: QueuedPrompt[]): string {
-  return words.of('Message sent in the chat', {
+function sentNoteOf(words: QueueInstructions, isRulesGiven: boolean, chat: string, working: string | undefined, goals: QueuedPrompt[]): string {
+  return words.of(isRulesGiven ? 'Message sent in the chat, rules given' : 'Message sent in the chat', {
     ...standingWords(words),
     chat,
     'goal being worked': working ? words.of('Goal being worked', { card: working }) : '',
@@ -981,9 +1001,9 @@ function goalLineOf(goal: QueuedPrompt): string {
 /** In sub-agent mode, what the agent reads beside a new message: the robot rules, each robot's queue, and that the
  * agent decides whether to do the message itself, make it a task of a robot's item, or give it to a robot as a new
  * item. With no robot yet it still carries the rules, and names every open card as on no robot. */
-function robotsNoteOf(words: QueueInstructions, robots: SubAgentTask[], goals: QueuedPrompt[], themes: Record<string, string>): string[] {
+function robotsNoteOf(words: QueueInstructions, isRulesGiven: boolean, robots: SubAgentTask[], goals: QueuedPrompt[], themes: Record<string, string>): string[] {
   const queues = robots.map((robot, place) => `${agentNameOf(robot, place)} (${themeLineOf(words, themes, agentNameOf(robot, place))}): ${robotPromptsOf(goals, robot, place).map(goal => `[${goal.id}] ${goal.text.slice(0, GOAL_TITLE_COLUMNS)}`).join('; ')}`)
-  return [words.of('Sub-agent mode', { ...standingWords(words), robots: queues.join('\n') }), ...unassignedNoteOf(words, robots, goals)]
+  return [words.of(isRulesGiven ? 'Sub-agent mode, rules given' : 'Sub-agent mode', { ...standingWords(words), robots: queues.join('\n') }), ...unassignedNoteOf(words, robots, goals)]
 }
 
 /** The open cards no robot holds, named so the chat gives each one to the robot that owns its code area at once: in
