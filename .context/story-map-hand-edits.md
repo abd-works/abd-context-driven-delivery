@@ -533,3 +533,28 @@ Card 9b57004e070d. Each decision in the band's list of decisions waiting has an 
 *Given* Gears has the topic The band's view
 *When* the person presses Gears's topic
 *Then* its text box opens on a line of its own under Gears's line, as wide as the chat
+
+## Under (E) Build Prompt Queue (Gears)
+
+### (S) Person --> Read Step's CDD Tool In Words
+
+Card ce2a58bed7ca. A step that names a CDD tool shows it beside its text as the chat bar's marks: its stage icon, its practice's short name in the practice's colour, and its action and format marks. The marks sit on the step's first line, never taller than one line of text, whatever the step's text wraps to, since a coloured box stretched to the step's height covered the band. The pointer over the marks shows the tool in words on a tip just above them: the practice's name, the stage, the fidelity, the action and the format, such as Clean Engineering · specification · clean-engineering-model · generate · markdown. The cdd server writes those words, beside the marks it already gives the step.
+
+#### Scenario: A long step's tool marks stay on one line
+
+*Given* card Write the model (a) has step 1 Fix: generate clean-engineering-model in markdown, fixing only the obvious errors listed in the review, whose text wraps to three lines
+*When* the band draws card [a]'s steps
+*Then* step 1's tool marks ▤ CE ▶ M↓ take one line beside its text's first line
+*And* step 1 is no taller than its text
+
+#### Scenario: The pointer over a step's tool marks reads them in words
+
+*Given* card Write the model (a) has step 1 Fix: generate clean-engineering-model in markdown
+*When* the person puts the pointer on step 1's tool marks
+*Then* a tip above them reads Clean Engineering · specification · clean-engineering-model · generate · markdown
+
+#### Scenario: A step naming no tool shows no marks and no tip
+
+*Given* card Write the model (a) has step 2 Run the unit specs and push
+*When* the band draws card [a]'s steps
+*Then* step 2 shows no tool marks and no tip
