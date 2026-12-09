@@ -1054,8 +1054,18 @@ class _DescribedDomain:
             node = self._in_graph.add(aggregate, f"ddd:Aggregate:{document.relative}:{described.name}", Location(document.relative, start, end))
             self._edges.link("owns", context, node)
             self._edges.relate("belongsTo", node, context)
+        self._description_given(node, described)
         self._read_blocks(document, node, described)
         return node
+
+    def _description_given(self, node: Node, described: Aggregate) -> None:
+        """Give node what the document's section says the aggregate keeps true, its paragraphs as one line: on the
+        aggregate it is, or among the facts of an aggregate a saved graph kept as a plain node."""
+        description = " ".join(described.description.split())
+        if "description" in node.graph_facts:
+            node.description = description
+        else:
+            node.set_fact("description", description)
 
     def _held_aggregate(self, document: _DomainDocument, described: Aggregate) -> Node | None:
         """The aggregate a folder of the code holds at the path the document's section stands at: the folder named for

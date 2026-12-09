@@ -200,6 +200,9 @@ class Aggregate(DomainNode, Module):
     """Knows its root entity and its integrations. The entity loads invariant objects."""
 
     _semantic_type_name = "Aggregate"
+    # What the aggregate keeps true, the paragraphs under its heading, which the graph saves and a description edit writes.
+    graph_facts = (*Module.graph_facts, "description")
+    description_fact = "description"
 
     @mcp
     @agent_tool
