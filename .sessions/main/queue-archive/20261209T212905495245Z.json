@@ -1,0 +1,30 @@
+{
+  "chat": "f2739acd-8730-460a-83fe-abc07a4b4e9b",
+  "taken_off": "2026-12-09T21:29:05.495245+00:00",
+  "prompts": [
+    {
+      "id": "44e3d7e6edc9",
+      "text": "A pin that carries the person's edited markdown into a new build never silently overwrites a file the new commit also changed: it keeps the commit's version and reports the clash (review of 2df588b44564, harness/mcp/runtime_build.py:82-93)",
+      "steps": [
+        {
+          "text": "Spec first: harness/mcp/runtime_build_spec.py (KeptEdits.from_blobs: kept when the new commit left the file, clash reported with where the edit still is, removed file left out), failed on the missing KeptEdits first; heavy clash example in cdd_home_pin_heavy_spec.py, its edited-markdown examples moved to their own description (in the disk-serve one commit_all committed the broken toolset, so the pin there was refused)",
+          "state": "done"
+        },
+        {
+          "text": "Code: RuntimeBuild.keep_edits_from compares each edited .md's blob (ls-tree -z HEAD) in the served build's commit and the new commit, copies only files the commit left alone, answers KeptEdits; CddHome.pin joins its clash_report to its answer, serve_current answers the pin's answer, ServedCheckout.update answers 'pinned ...; restarted', which install.py already prints; --replace-edited-instructions help names the clash",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs runtime_build_spec (10), cdd_home_spec (32), install_spec (33), mcp_daemon_spec (9) pass; committed and pushed 1b9654f0c. Heavy for the lead: harness/mcp/cdd_home_pin_heavy_spec.py",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] The code looks right: keep_edits_from copies an edited markdown file only when the new commit left it as the served commit shipped it, reports a file both changed, leaves removed and unedited files alone, carries only *.md, skips carrying under the replace option, and the clash reaches the install's printout. The tests prove less: no unit spec covers keep_edits_from's diff and ls-tree parsing or its copying; no heavy example shows a code file not carried or an unedited file left as shipped; no example takes a clash through ServedCheckout.update to the install's answer; and update's answer changed to 'pinned <commit>; <status>' with no test. Fix card queued on Sparky.",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Sparky"
+    }
+  ]
+}

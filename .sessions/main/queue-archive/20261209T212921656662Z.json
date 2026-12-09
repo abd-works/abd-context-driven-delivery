@@ -1,0 +1,26 @@
+{
+  "chat": "f2739acd-8730-460a-83fe-abc07a4b4e9b",
+  "taken_off": "2026-12-09T21:29:21.656662+00:00",
+  "prompts": [
+    {
+      "id": "703a6e508e51",
+      "text": "The pin carry-over's tests prove what the code does: unit examples on keep_edits_from's diff and ls-tree parsing and its copying, a heavy example that a code file is not carried and an unedited file stays as shipped, a clash taken through ServedCheckout.update to the install's answer, and update's answer wording tested (review of 44e3d7e6edc9)",
+      "steps": [
+        {
+          "text": "Examples written and each unit one seen failing against a broken copy (diff split on newline, ls-tree split on space, copy of clashes, no copy, update answering only the status, keeps_edits not passed): runtime_build_spec on KeptEdits.from_git (parsing moved out of RuntimeBuild into edited_in and _blobs_listed) and KeptEdits.copy_into; mcp_daemon_spec on ServedCheckout.update's 'pinned <answer>; <status>' and keeps_edits; heavy cdd_home_pin_heavy_spec: an update leaves an edited helper.py as shipped, holds untouched.md as the new commit ships it, and reports the clash in its answer",
+          "state": "done"
+        },
+        {
+          "text": "runtime_build_spec, mcp_daemon_spec, cdd_home_spec pass (59); committed and pushed 3273f7100. Heavy for the lead: harness/mcp/cdd_home_pin_heavy_spec.py (not run here)",
+          "state": "done"
+        },
+        {
+          "text": "[review summary] No problems. Commit 3273f7100 gives each named gap an example that fails on a wrong implementation: from_git's parsing (paths ending in NUL, a path with spaces, ls-tree blobs, a deleted file) and copy_into are unit-tested without git; update's answer and its keeps_edits pass-through in mcp_daemon_spec; the heavy pin spec covers a code file not carried, an unedited file taking the new version, and the clash in the answer (25 pass). Moving the parsing into KeptEdits changed no behaviour and left no old name.",
+          "state": "pending"
+        }
+      ],
+      "is_done": false,
+      "robot": "Sparky"
+    }
+  ]
+}
