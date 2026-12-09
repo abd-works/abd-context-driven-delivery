@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import os
 import re
+import time
 from pathlib import Path
 
 from harness.git.checkout import Checkout
@@ -36,6 +37,12 @@ type JsonValue = str | int | float | bool | None | list[JsonValue] | dict[str, J
 # Each chat's transcript as found under a Claude projects folder: a chat's transcript stays where it was made, so it is
 # searched for once, not on every call the chat makes.
 _FOUND_TRANSCRIPTS: dict[tuple[Path, str], Path] = {}
+# A chat id with no transcript, such as an app's or a chat kept in another config folder, by when its search last found
+# nothing: every tool call looks up its chat, and searching every project folder for each call held the cdd server
+# busy. A transcript written since is found once the miss is this many seconds old, or at once when the projects
+# folder itself changed since, as when a new project's folder is made.
+MISSED_TRANSCRIPT_SECONDS = 30.0
+_MISSED_TRANSCRIPTS: dict[tuple[Path, str], tuple[float, int]] = {}
 
 
 class ChatPointer:
@@ -232,10 +239,27 @@ class _ClaudeProjects:
         held = _FOUND_TRANSCRIPTS.get((self._folder, chat_id))
         if held is not None and held.is_file():
             return held
+        if self._is_missed_lately(chat_id):
+            return None
         found = next(self._folder.glob(f"*/{chat_id}.jsonl"), None) if self._folder.is_dir() else None
-        if found is not None:
-            _FOUND_TRANSCRIPTS[(self._folder, chat_id)] = found
+        if found is None:
+            _MISSED_TRANSCRIPTS[(self._folder, chat_id)] = (time.monotonic(), self._changed_at())
+            return None
+        _FOUND_TRANSCRIPTS[(self._folder, chat_id)] = found
         return found
+
+    def _is_missed_lately(self, chat_id: str) -> bool:
+        """Whether a search for chat_id found nothing less than MISSED_TRANSCRIPT_SECONDS ago, in the projects folder as
+        it still stands."""
+        missed = _MISSED_TRANSCRIPTS.get((self._folder, chat_id))
+        if missed is None:
+            return False
+        when, changed_at = missed
+        return time.monotonic() - when < MISSED_TRANSCRIPT_SECONDS and changed_at == self._changed_at()
+
+    def _changed_at(self) -> int:
+        """When the projects folder last gained or lost a project's folder; 0 while there is none."""
+        return self._folder.stat().st_mtime_ns if self._folder.is_dir() else 0
 
 
 class _TranscriptEvent:

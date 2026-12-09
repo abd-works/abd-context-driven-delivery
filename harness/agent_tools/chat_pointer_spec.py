@@ -12,6 +12,7 @@ if str(_REPO_ROOT) not in sys.path:
 from expects import be_none, equal, expect
 from mamba import after, before, context, description, it
 
+from harness.agent_tools import chat_pointer
 from harness.agent_tools.chat_pointer import ChatPointer
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
 
@@ -29,6 +30,7 @@ with description("a chat pointer"):
         self.config = Path(tempfile.mkdtemp())
         self.prior_config = os.environ.get("CLAUDE_CONFIG_DIR")
         os.environ["CLAUDE_CONFIG_DIR"] = str(self.config)
+        self.missed_seconds = getattr(chat_pointer, "MISSED_TRANSCRIPT_SECONDS", 30.0)
 
     with after.each:
         if self.prior_config is None:
@@ -91,6 +93,25 @@ with description("a chat pointer"):
         with context("with no transcript by its id"):
             with it("should be none"):
                 expect(ChatPointer.from_claude_session("9f1c2b3a-1111-2222-3333-444455556666")).to(be_none)
+
+        with context("whose transcript was missing a moment ago and is written since"):
+            with before.each:
+                self.later = "7f1c2b3a-1111-2222-3333-444455556666"
+                ChatPointer.from_claude_session(self.later)
+                record_folders(self.transcript.parent / f"{self.later}.jsonl", self.checkout)
+
+            with it("should still be none, without searching every project folder again on each call"):
+                expect(ChatPointer.from_claude_session(self.later)).to(be_none)
+
+            with context("once the miss is no longer remembered"):
+                with before.each:
+                    chat_pointer.MISSED_TRANSCRIPT_SECONDS = 0.0
+
+                with after.each:
+                    chat_pointer.MISSED_TRANSCRIPT_SECONDS = self.missed_seconds
+
+                with it("should find the transcript"):
+                    expect(ChatPointer.from_claude_session(self.later).working_folder).to(equal(self.checkout.resolve()))
 
     with context("taken from a tool call that names no chat"):
         with it("should be none"):
