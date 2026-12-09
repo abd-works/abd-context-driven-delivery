@@ -10,6 +10,7 @@ from __future__ import annotations
 import re
 from typing import TYPE_CHECKING, List, Optional
 
+from harness.graph.heading_node_lines import without_blank_end
 from harness.graph.same_places import SamePlaces, tree_places
 from harness.guidance.rewritten_lines import RewrittenLines
 
@@ -246,20 +247,36 @@ class OutlineLines:
         self.after, last.lines = last.lines[start:], last.lines[:start]
 
     def read_from(self, node: "StoryNode") -> None:
-        """Give node the description its lines hold, and keep that description as read."""
-        self.description = "\n".join(self.lines).strip()
+        """Give node the description its lines hold, an epic's estimate line aside, and keep that description as read."""
+        self.description = "\n".join(line for line in self.lines if not _OUTLINE_ESTIMATE_PATTERN.match(line)).strip()
         node.description_text = self.description
+
+    @property
+    def holds_estimate(self) -> bool:
+        """Whether its lines hold its epic's estimate line, written where the person put it."""
+        return any(_OUTLINE_ESTIMATE_PATTERN.match(line) for line in self.lines)
 
     def written(self, node: "StoryNode", heading: Optional[str]) -> List[str]:
         """The heading, as read while it says what heading says, the links it was written with aside; then the lines
-        under it, as read while node's description is unchanged, else its description between blank lines. No heading
-        for the story map, which has none."""
-        under = self.lines if node.description_text == self.description else described(node.description_text)
+        under it (``_under``). No heading for the story map, which has none."""
+        under = self._under(node)
         if heading is None:
             return under
         if unlink(self.heading).strip() == heading:
             return [self.heading, *under]
         return [self._linked(heading), *under]
+
+    def _under(self, node: "StoryNode") -> List[str]:
+        """The lines under its heading: as read while node's description is unchanged; else the estimate line and the
+        blank lines down to it as read, node's description as a paragraph after a blank line, and the blank lines its
+        lines ended with."""
+        if node.description_text == self.description:
+            return self.lines
+        estimates = [at for at, line in enumerate(self.lines) if _OUTLINE_ESTIMATE_PATTERN.match(line)]
+        kept = [line for line in self.lines[: estimates[-1] + 1] if not line.strip() or _OUTLINE_ESTIMATE_PATTERN.match(line)] if estimates else []
+        paragraph = ["", *node.description_text.strip().splitlines()] if node.description_text.strip() else []
+        ending = [""] * (len(self.lines) - len(without_blank_end(self.lines)))
+        return [*kept, *paragraph, *ending]
 
     def _linked(self, heading: str) -> str:
         """heading with the link the heading read carried around its name, when it carried one and heading says the
@@ -356,11 +373,28 @@ class OutlineMapReading(MapReading):
             node.outline.read_from(node)
         return self.story_map
 
+    def read_one(self, lines: List[str]) -> Optional["StoryNode"]:
+        """The one epic or story lines write, its heading first and the lines under it after, read as a read of the
+        whole map reads it at its level: under an epic no line writes, which holds it as the map would hold it under
+        its parent. None when the first line heads no epic or story."""
+        holder = self.adapter.epic_class("", 0)
+        self.epic = holder
+        self.story_map.outline = OutlineLines()
+        for number, line in enumerate(lines, start=1):
+            self._take(number, line)
+            self._read_line()
+        read = next(iter([*holder.epics, *holder.stories, *self.story_map.epics]), None)
+        if read is None or read.outline is None:
+            return None
+        read.outline.read_from(read)
+        return read
+
     def _read_line(self) -> None:
         under = self.described
         if (self._accept_epic() or self._accept_story()) and self.described is not under:
             self.described.outline = OutlineLines(self.line)
-        elif self.described is under and not self._accept_estimate():
+        elif self.described is under and (not self._accept_estimate() or self.described is self._estimate_holder):
+            # An epic's estimate under its own heading stays among its lines, where the person wrote it.
             self.described.outline.lines.append(self.line)
             self._accept_evidence()
 
@@ -428,7 +462,11 @@ class OutlineMapReading(MapReading):
         match = _OUTLINE_ESTIMATE_PATTERN.match(self.raw)
         if match is None:
             return False
-        holder = self.sub_epics[-1] if self.sub_epics else self.epic
-        if holder is not None:
-            holder.estimate = match.group(2).strip()
+        if self._estimate_holder is not None:
+            self._estimate_holder.estimate = match.group(2).strip()
         return True
+
+    @property
+    def _estimate_holder(self) -> Optional["Epic"]:
+        """The epic an estimate line read now estimates: the sub-epic read last, else the epic."""
+        return self.sub_epics[-1] if self.sub_epics else self.epic

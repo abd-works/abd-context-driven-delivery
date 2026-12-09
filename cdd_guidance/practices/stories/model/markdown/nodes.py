@@ -20,13 +20,15 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Callable, Dict, List, Optional
 
 from harness.graph.file_lines import long_path
+from harness.graph.persistent_node import OwnLinesNotWritten
 
 from cdd_guidance.practices.sketch_document.discovery_document import DiscoveryDocument
 from cdd_guidance.practices.stories.model.story_map import Epic, Story, StoryType
 from cdd_guidance.practices.stories.model.story_map import Background, Examples, StepType, Scenario
 from cdd_guidance.practices.stories.model.story_map_files import STORY_FILE_SUFFIXES, StoryMapFiles, is_story_map_file, path_from, source_at
 from cdd_guidance.practices.stories.model.markdown.links import StoryMapLinks, unlink
-from cdd_guidance.practices.stories.model.markdown.map_reading import OutlineLines, ReplacedOutline, described, has_map_structure, is_outline, read_at, read_map
+from cdd_guidance.practices.stories.model.markdown.map_reading import OutlineLines, OutlineMapReading, ReplacedOutline, described, has_map_structure, is_outline, read_at, read_map
+from cdd_guidance.practices.stories.model.markdown.outline_node_lines import OutlineNodeLines, outline_level
 from cdd_guidance.practices.stories.model.markdown.markup import STEP_LINE, MarkdownExample, MarkdownStep, step_block_lines, step_line, step_lines, strip_backticks
 from cdd_guidance.practices.stories.model.markdown.scenario_file import SCENARIO_HEADING, ScenarioFileReading, ScenarioFiles
 from cdd_guidance.practices.stories.model.markdown.read_lines import HeadingLine, HeldLines, ReadLine, ReadScenarioDocument, written_lines
@@ -36,6 +38,8 @@ from cdd_guidance.practices.stories.model.markdown.thin_slice import MarkdownInc
 from harness.guidance.practice_formats import OnFile, Written
 
 if TYPE_CHECKING:
+    from harness.graph.file_texts import FileTexts
+    from harness.graph.location import Location
     from cdd_guidance.practices.stories.model.story_map import Step, StoryNode
 
 # The heading a sketch writes its Stories section under, which tells a sketch from a story map already written.
@@ -146,7 +150,46 @@ def example_table_lines(examples: "Examples", marks: str = "###") -> List[str]:
 
 # -- Leaf node types -----------------------------------------------------------
 
-class MarkdownStory(Story):
+class OutlinedNode:
+    """*OutlinedNode* is how an epic or story of an outline story map writes its own lines when an edit renders it
+    through the markdown adapter (*PersistentNode* ``_span_rendered``): its span is its heading and the lines under it
+    up to the next heading (*OutlineNodeLines*), read as the outline's reading reads it at its level, rendered as the
+    outline writes it, and the edit made on what was read: a rename, a description, or the actor a story points
+    from."""
+
+    # The heading level its span was read at, which its render writes it at; none until it is read from a span.
+    span_level = 0
+
+    def span_lines(self, texts: FileTexts, place: Optional[Location]) -> OutlineNodeLines:
+        """Its heading and the lines under it on the story map, at place, else where it is read from."""
+        return OutlineNodeLines(self._graph_node, texts, place)
+
+    def span_read(self, lines: List[str], adapter: type) -> Optional["StoryNode"]:
+        """The epic or story its span, lines, writes, read as the outline's reading reads it at its heading's level;
+        none when the first line heads neither."""
+        read = OutlineMapReading(adapter(), "").read_one(lines)
+        if read is not None:
+            read.span_level = outline_level(lines[0])
+        return read
+
+    def span_render(self, read: "StoryNode") -> List[str]:
+        """read as the outline writes it at the level it was read: its heading and the lines under it."""
+        return read.outline_lines(read.span_level, None)
+
+    def span_edited(self, read: "StoryNode", operation: str, arguments: Dict[str, str]) -> None:
+        """Make operation's edit on read: its name, its description, or the actor a story points from, none when the
+        actor is empty."""
+        if operation == "rename":
+            read.name = arguments["name"]
+        elif operation == "edit_description":
+            read.description_text = arguments["description"].strip()
+        elif operation == "change_actor":
+            read.actors = [arguments["actor"].strip()] if arguments["actor"].strip() else []
+        else:
+            raise OwnLinesNotWritten(self, operation)
+
+
+class MarkdownStory(OutlinedNode, Story):
     scenario_class = MarkdownScenario
 
     def __init__(self, name: str, sequential_order: int = 0, story_type: StoryType = StoryType.USER) -> None:
@@ -313,7 +356,7 @@ def _outlined(node: "StoryNode", heading: Optional[str]) -> List[str]:
     return [*([heading] if heading is not None else []), *described(node.description_text)]
 
 
-class MarkdownEpic(Epic):
+class MarkdownEpic(OutlinedNode, Epic):
     story_class = MarkdownStory
 
     def __init__(self, name: str, sequential_order: int = 0) -> None:
@@ -328,10 +371,11 @@ class MarkdownEpic(Epic):
 
     def outline_lines(self, level: int, links: Optional[StoryMapLinks]) -> List[str]:
         """This epic as outline headings at level, every heading at column 0 so it has an anchor to link to: its
-        description, its estimate (after its stories for a sub-epic), its stories, then its sub-epics one level
-        deeper."""
+        description, its estimate (after its stories for a sub-epic) unless its lines as read hold it where the person
+        wrote it, its stories, then its sub-epics one level deeper."""
         lines = _outlined(self, f"{'#' * min(level, _DEEPEST_HEADING)} (E) {strip_backticks(self.name)}")
-        estimate = [f"* {self.estimate}"] if self.estimate else []
+        held = self.outline is not None and self.outline.holds_estimate
+        estimate = [f"* {self.estimate}"] if self.estimate and not held else []
         stories = [line for story in self.stories for line in story.outline_lines(level + 1, links)]
         lines.extend([*estimate, *stories] if level == 1 else [*stories, *estimate])
         lines.extend(line for child in self.epics for line in child.outline_lines(level + 1, links))

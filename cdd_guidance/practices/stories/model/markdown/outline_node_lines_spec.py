@@ -1,5 +1,6 @@
-"""The lines an epic or story of an outline story map is written on: its heading and the description under it, renamed
-or described by writing only those lines, every other line of the file left as it was."""
+"""The lines an epic or story of an outline story map is written on: its heading and the description under it, renamed,
+described or given an actor by rendering the one node through the markdown adapter over those lines, only the lines
+the edit changed written, every other line of the file left as it was."""
 
 import shutil
 import tempfile
@@ -10,6 +11,7 @@ from mamba import after, before, context, description, it
 
 from harness.graph.graph import Graph
 from cdd_guidance.practices.stories.model.markdown.outline_node_lines import OutlineNodeLines
+from cdd_guidance.practices.stories.model.story_map import Epic, Story
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 
@@ -78,9 +80,40 @@ with description("the heading and description an outline story map writes a node
         with it("should say it wrote no name"):
             expect(self.renamed).to(equal(False))
 
+    with context("rendered with a new name"):
+        with before.each:
+            self.rendered = Story("Open Board").rendered_on(self.nodes["Open Board"], "rename", {"name": "Open The Board"})
+
+        with it("should change only the name in its heading, its link and its actor kept"):
+            expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP.replace("[Open Board](open-board.md)", "[Open The Board](open-board.md)")))
+
+        with it("should say it wrote the edit"):
+            expect(self.rendered).to(equal(True))
+
+    with context("of an epic, rendered with a new name"):
+        with before.each:
+            Epic("Display Board").rendered_on(self.nodes["Display Board"], "rename", {"name": "Show Board"})
+
+        with it("should change only its heading"):
+            expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP.replace("## (E) Display Board", "## (E) Show Board")))
+
+    with context("rendered pointing from another actor"):
+        with before.each:
+            Story("Draw Columns").rendered_on(self.nodes["Draw Columns"], "change_actor", {"actor": "Person"})
+
+        with it("should change only the actor in its heading"):
+            expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP.replace("Board Pane --> Draw Columns", "Person --> Draw Columns")))
+
+    with context("rendered pointing from no one"):
+        with before.each:
+            Story("Close Board").rendered_on(self.nodes["Close Board"], "change_actor", {"actor": ""})
+
+        with it("should write its heading with no actor before the arrow"):
+            expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP.replace("### (S) Person --> Close Board", "### (S) --> Close Board")))
+
     with context("described anew"):
         with before.each:
-            self.lines["Open Board"].described("It opens.\nIt shows the columns.")
+            Story("Open Board").rendered_on(self.nodes["Open Board"], "edit_description", {"description": "It opens.\nIt shows the columns."})
 
         with it("should write only the paragraph under its heading"):
             expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP.replace("The board opens on the person's columns.\n", "It opens.\nIt shows the columns.\n")))
@@ -90,21 +123,21 @@ with description("the heading and description an outline story map writes a node
 
     with context("given a description where it had none"):
         with before.each:
-            self.lines["Draw Columns"].described("Each column is a stage.")
+            Story("Draw Columns").rendered_on(self.nodes["Draw Columns"], "edit_description", {"description": "Each column is a stage."})
 
         with it("should put the paragraph between blank lines under its heading"):
             expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP.replace("Draw Columns\n\n", "Draw Columns\n\nEach column is a stage.\n\n")))
 
     with context("whose description is taken away"):
         with before.each:
-            self.lines["Open Board"].described("")
+            Story("Open Board").rendered_on(self.nodes["Open Board"], "edit_description", {"description": ""})
 
         with it("should keep its heading and one blank line before the next"):
             expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP.replace("\nThe board opens on the person's columns.\n", "")))
 
     with context("of an epic holding an estimate, described"):
         with before.each:
-            self.lines["Move Work On Board"].described("Work moves across the board.")
+            Epic("Move Work On Board").rendered_on(self.nodes["Move Work On Board"], "edit_description", {"description": "Work moves across the board."})
 
         with it("should keep the estimate line and write the paragraph after it"):
             expect(self.path.read_text(encoding="utf-8")).to(equal(_STORY_MAP.replace("* 3 increments\n\n", "* 3 increments\n\nWork moves across the board.\n\n")))

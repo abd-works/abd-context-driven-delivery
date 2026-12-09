@@ -275,7 +275,10 @@ class StoryNode(PersistentNode, ABC):
 
     @property
     def persisted_on(self) -> Graph:
-        """The knowledge graph of the session its story map was opened in, whose change log keeps its edits."""
+        """The knowledge graph whose change log keeps its edits: the graph of the graph's node it stands on, else of the
+        session its story map was opened in."""
+        if "_stands_on" in self.__dict__:
+            return super().persisted_on
         return self.story_map.opened.graph
 
     @property
@@ -406,6 +409,15 @@ class StoryNode(PersistentNode, ABC):
                 return True
             node = getattr(node, "parent", None)
         return False
+
+    def rendered_on(self, node: Node, operation: str, arguments: Dict[str, Any]) -> bool:
+        """Write operation's edit, with arguments, on node's own lines, node being the knowledge graph's node of this
+        one read from its file: this node as that file's format writes it (``kind_written_by``), standing on node,
+        rendered through the format's adapter over its span before and after the edit
+        (*PersistentNode* ``_span_rendered``), only the lines the edit changed written; whether it could."""
+        format = Format.from_extension(Path(node.source.file).suffix).name
+        written = type(self).kind_written_by(node.practice.formats.adapter_class(format)).named(self.name).standing_on(node)
+        return written._span_rendered(format, None, operation, arguments)
 
     # -- how an edit is written in each other format active for its story map: its drawings and its story tests in code
 
@@ -1473,6 +1485,11 @@ class Story(CodeHeld):
     """The scenario and background classes this format's stories are made of; a story copied into this format makes
     its parts of them."""
 
+    @classmethod
+    def kind_written_by(cls, adapter: Any) -> type[PersistentNode]:
+        """The story class adapter's format writes, held by the epics of its maps."""
+        return adapter.epic_class.story_class
+
     def __init__(self, name: str, sequential_order: int = 0, story_type: StoryType = StoryType.USER):
         super().__init__(name, sequential_order)
         self.story_type = story_type
@@ -1736,6 +1753,11 @@ class Epic(CodeHeld):
     story_class = Story
     """The story class this format's epics hold; an epic copied into this format makes its stories of it, and its
     story map makes a new story of it."""
+
+    @classmethod
+    def kind_written_by(cls, adapter: Any) -> type[PersistentNode]:
+        """The epic class adapter's format makes its maps of."""
+        return adapter.epic_class
 
     def __init__(self, name: str, sequential_order: int = 0):
         super().__init__(name, sequential_order)
