@@ -2,9 +2,12 @@ from expects import equal, expect, raise_error
 from mamba import before, context, description, it
 
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+from cdd_guidance.practices.bdd.model.bdd_model import BddModel
 from cdd_guidance.practices.bdd.model.code_spec_model import PythonBddModel
-from cdd_guidance.practices.bdd.model.nodes import _holder_arguments
+from cdd_guidance.practices.bdd.model.nodes import Context, Description, _holder_arguments, _placed
 from harness.graph.change_log import NodeChange
+from harness.graph.graph import Graph, Source
+from harness.graph.location import Location
 from harness.graph.persistent_node import OwnLinesNotWritten
 
 # A describe holding two contexts, each with one `it`, as a node edit reads its holder from a spec file.
@@ -88,3 +91,40 @@ with description("a describe that holds blocks, edited as its format's adapter r
             change = NodeChange("Description", _CART_PATH, "cart_spec.py", "new_context", {"name": "with two items added"})
             self.cart.span_edited(self.cart, "new_context", _holder_arguments(change))
             expect(_names(self.cart)[-1]).to(equal("with two items added"))
+
+
+# The code spec and the realization that draws it, as a joined spec's nodes are read from one and placed in the other.
+_SPEC_FILE = "harness/graph/cart_spec.py"
+_REALIZATION_FILE = ".context/cart-bdd-realization.md"
+
+
+with description("a block of a spec a realization draws, on the knowledge graph"):
+    with before.each:
+        spec = BddModel(Graph())
+        self.cart = Description("a cart")
+        self.created = Context("that has been created")
+        self.cart.contexts.append(self.created)
+        spec.descriptions.append(self.cart)
+        spec.source = Source(_SPEC_FILE, 1, 9)
+        self.cart.source = Source(_SPEC_FILE, 4, 9)
+        self.created.source = Source(_REALIZATION_FILE, 9, 13)
+
+    with context("that is placed at new lines of the file it is read from"):
+        with it("should take them as its own lines"):
+            _placed(self.cart, _SPEC_FILE, 5, 10)
+            expect((self.cart.source.start_line, self.cart.source.end_line, self.cart.line, self.cart.end_line)).to(equal((5, 10, 5, 10)))
+
+    with context("that is placed at lines of another file"):
+        with it("should take them as its place in that file's format, its own lines as they were"):
+            _placed(self.cart, _REALIZATION_FILE, 7, 13)
+            place = self.cart.places["markdown"]
+            expect((place.file, place.line, place.end_line, self.cart.source.start_line)).to(equal((_REALIZATION_FILE, 7, 13, 4)))
+
+    with context("that only the realization draws, given an edit in code"):
+        with it("should have nothing to write there until development writes it"):
+            expect(self.created.written_in("python", "take_out", {"path": "cart-spec/a-cart/that-has-been-created"})).to(equal(True))
+
+    with context("whose lines are read again in a file its spec has no place in"):
+        with it("should keep the lines it has"):
+            self.created.lines_read_again(Location(".context/basket-bdd-realization.md", 1, 3))
+            expect((self.created.source.start_line, self.created.source.end_line)).to(equal((9, 13)))

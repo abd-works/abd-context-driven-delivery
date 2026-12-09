@@ -45,6 +45,17 @@ it should hold a book
 """
 
 
+# A realization whose `it` is written on its own line, outside any fence.
+_LOOSE_IT = """# BDD Realization — loose
+
+## behavior driven development:
+
+### a cart
+
+it should start empty
+"""
+
+
 with description("the spec a BDD realization document holds"):
     with context("with a title and a describe tree in headings"):
         with it("should name the spec as its title writes it"):
@@ -68,6 +79,14 @@ with description("the spec a BDD realization document holds"):
             twice = RealizationSpec(_SAME_NAMES).spec.descriptions
             placed = [(each.line, each.contexts[0].line, each.contexts[0].observations[0].line) for each in twice]
             expect(placed).to(equal([(5, 7, 10), (13, 15, 18)]))
+
+        with it("should place an it written outside a fence at its line"):
+            loose = RealizationSpec(_LOOSE_IT).spec.descriptions[0]
+            expect((loose.observations[0].name, loose.observations[0].line)).to(equal(("should start empty", 7)))
+
+        with it("should end a context at the fence that closes its last it, not at the next heading"):
+            twice = RealizationSpec(_SAME_NAMES).spec.descriptions[0]
+            expect(twice.contexts[0].end_line).to(equal(11))
 
         with it("should end a describe at the last line of what it holds, its fences closed"):
             expect(RealizationSpec(DOCUMENT).spec.descriptions[0].end_line).to(equal(16))
