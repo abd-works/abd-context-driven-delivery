@@ -376,11 +376,17 @@ class PersistentNode(ModelNode):
         """Its path on the knowledge graph as it is now."""
         return self._graph_node.path
 
+    @property
+    def node_drawn(self) -> Node:
+        """The node of the knowledge graph a drawing draws this node from, whose place among the graph's nodes keys its
+        elements: the node it stands on, unless its kind finds it otherwise."""
+        return self._graph_node
+
     def board_keys_renamed(self, change: NodeChange) -> tuple[dict[str, str], set[str]]:
         """The keys a board's elements of this node and of every node under it are hashed from, before change, a rename,
         and after it (``ElementId.key_of``), each from the names of the nodes above it and its own as its kind keys them
         (``board_names``); and the node's own keys before it."""
-        node = self._graph_node
+        node = self.node_drawn
         above = []
         parent = self.persisted_on.edges.direct_parent(node)
         while parent is not None and parent.type != "Practice":

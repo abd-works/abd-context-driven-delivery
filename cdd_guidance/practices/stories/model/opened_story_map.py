@@ -13,6 +13,7 @@ from harness.annotations.name import Name
 from harness.graph.file_lines import long_path
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.location import Location
+from harness.graph.drawn_board import DrawnBoard
 from harness.graph.node_lines import NodeLines
 from harness.graph.saved_graph import WRITTEN_IN_FACT
 from harness.guidance.kept_document import KeptDocument
@@ -27,6 +28,7 @@ from cdd_guidance.practices.stories.model.moved_in_graph import MovedInGraph
 from cdd_guidance.practices.stories.model.story_map_files import CONTEXT_FOLDER, STORY_FILE_SUFFIXES, STORY_TESTS_FOLDER, StoryMapFiles, is_story_map_file, map_files_beside
 
 if TYPE_CHECKING:
+    from harness.graph.change_log import NodeChange
     from harness.graph.graph import Node
     from harness.graph.graph import Graph
     from harness.guidance.guidance import FidelityGuidance
@@ -559,6 +561,13 @@ class OpenedStoryMap:
         placed = [node for node in self._stories.reading.in_graph.nodes_at_path(path) if node.places.get(format) is not None and node.places[format].line]
         return [StoryTestBlock(node, texts, format, writing) for node in placed]
 
+    def held_on_map(self, part: StoryNode) -> Node | None:
+        """The node the knowledge graph holds of part read from a story map, at the path part's name now gives it under
+        its parent (``path_now``); none when the graph holds none there."""
+        root = Path(self._stories.reading.in_graph.source_root)
+        held = self._stories.reading.in_graph.nodes_at_path(self.path_now(part))
+        return next((node for node in held if node.source is not None and is_story_map_file(root / node.source.file)), None)
+
     def placed_in(self, part: StoryNode, format: str, place: Location) -> None:
         """Have the knowledge graph hold part, just written in a story test of format, written at place there, so its
         later edits find its block (``story_test_blocks``)."""
@@ -630,15 +639,29 @@ class OpenedStoryMap:
         # The Stories formats import the story map's module, which imports this one.
         from cdd_guidance.practices.stories.stories_formats import ThinSlicedMap
 
+        drawing = self._slice_drawing(format)
+        if drawing is not None:
+            self._drawn_over(drawing, Format(format), ThinSlicedMap(self._story_map))
+
+    def slice_renamed(self, part: StoryNode, change: NodeChange, format: str) -> None:
+        """Rekey the lane cards of part, renamed by change, and of every story under it on the thin slice's board in
+        format beside the file, when there is one (*DrawnBoard* ``node_renamed``), so the next drawing of the slice
+        finds each card where a person left it rather than keeping the old card beside a new one."""
+        drawing = self._slice_drawing(format)
+        if drawing is not None and format == WHITEBOARD:
+            DrawnBoard(self._session.graph.file_texts, drawing).node_renamed(part, change)
+
+    def _slice_drawing(self, format: str) -> Path | None:
+        """The drawing in format of the thin slice beside the file, when there is one."""
         path = self._slice_path
         drawing = path.with_suffix(Format(format).extension) if path is not None else None
-        if drawing is not None and long_path(drawing).is_file():
-            self._drawn_over(drawing, Format(format), ThinSlicedMap(self._story_map))
+        return drawing if drawing is not None and long_path(drawing).is_file() else None
 
     def _drawn_over(self, drawing: Path, format: Format, drawn: object) -> None:
         texts = self._session.graph.file_texts
         before = "".join(texts.of(drawing))
-        rendered = self._stories.formats.render(RenderRequest(format, drawn, previous=before))
+        # Handed as the model the graph drew, which a thin slice must be to be drawn as its increments' lanes.
+        rendered = self._stories.formats.render(RenderRequest(format, previous=before, drawn=drawn))
         kept = KeptDocument(format, rendered.layout_kept, drawing, rewritten=rendered.rewritten).onto(before, str(rendered.content)).text
         # A board keeps its title and the address it was published to, as the Render action saves it.
         text = Whiteboard.published_to(Whiteboard.titled_for(kept, drawing), Whiteboard.board_in(before, drawing)) if format.name == WHITEBOARD else kept

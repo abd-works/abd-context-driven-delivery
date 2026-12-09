@@ -17,6 +17,7 @@ RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
 from cdd_guidance.practices.clean_engineering.clean_engineering import CleanEngineering  # noqa: E402
 from cdd_guidance.practices.ddd.ddd import Ddd  # noqa: E402
+from cdd_guidance.practices.stories.stories import Stories  # noqa: E402
 from cdd_guidance.practices.ux.ux import Ux  # noqa: E402
 from harness.markdown.format import Format  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
@@ -24,7 +25,7 @@ from space.session.spec_support.throwaway_project import ThrowawayProject  # noq
 from story_test import and_, given, scenario, story, then, when  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from node_edit_examples import CLASS_MODEL, CLASS_MODEL_TEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, UX_MAP, UX_MAP_TEXT  # noqa: E402
+from node_edit_examples import CLASS_MODEL, CLASS_MODEL_TEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, STORY_MAP, STORY_MAP_TEXT, UX_MAP, UX_MAP_TEXT  # noqa: E402
 
 # Epic: Map Work Into Knowledge Graph
 # Sub-epic: Write Edits To Active Formats
@@ -40,10 +41,13 @@ TOOLSETS = (
     "cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass",
     "cdd_guidance.practices.ux.model.nodes:Screen",
     "cdd_guidance.practices.ddd.model.nodes:Aggregate",
+    "cdd_guidance.practices.stories.model.story_map:StoryMap",
+    "cdd_guidance.practices.stories.model.story_map:Story",
 )
 UX_MAP_BOARD = "ux/ux.whiteboard"
 CLASS_MODEL_BOARD = "harness/graph/.context/change-log-persistence-model.whiteboard"
 DOMAIN_MODEL_BOARD = ".context/domain-model.whiteboard"
+STORY_MAP_BOARD = ".context/story-map.whiteboard"
 
 
 class BoardProject:
@@ -111,6 +115,11 @@ def class_model_read(text: str) -> object:
     return CleanEngineering().formats.adapter_class("markdown")().parse(text)
 
 
+def story_map_read(text: str) -> object:
+    """The story map text writes in markdown, as its format reads it."""
+    return Stories().formats.adapter_class("markdown")().parse(text)
+
+
 def ux_map_read(text: str) -> object:
     """The UX map text writes in JSON, as its format reads it."""
     return Ux().formats.adapter_class("json")().parse(text)
@@ -119,6 +128,28 @@ def ux_map_read(text: str) -> object:
 # Story: Write Node Edit To Whiteboard
 # Actor: Agent
 with story("Write Node Edit To Whiteboard"):
+    with scenario("Each practice writes its node's edit on the node's own lines in its whiteboard file | Stories | story Add Book | .context/story-map.whiteboard"):
+        with given("the whiteboard format is active for the Stories practice"):
+            drawn = Stories().formats.adapter_class("whiteboard")().render(story_map_read(STORY_MAP_TEXT))
+            self.project = BoardProject(STORY_MAP, STORY_MAP_TEXT, STORY_MAP_BOARD, drawn, "stories", "story_map")
+        with and_(".context/story-map.whiteboard holds the story Add Book on its own lines"):
+            pass
+        with when("the Agent renames the story Add Book through its node tool"):
+            # Agent -> story.rename -> PersistentNode.persist(change) -> PersistentNode.write_in("whiteboard", change)
+            #   -> DrawnBoard.node_renamed -> StoryNode.board_keys_renamed (its card, its lane and screen cards, keyed by
+            #   the names Stories.board_names gives, on the graph's node of the map, StoryNode.node_drawn)
+            #   -> Whiteboard.rekeyed -> ChangeLog.passed("whiteboard")
+            self.project.call_from_chat("story.rename", file=STORY_MAP, read_path="sell-books/fill-cart/add-book", name="Add Title")
+        with then(".context/story-map.whiteboard holds the new name on the story's own lines"):
+            renamed = board_of(Stories, story_map_read(self.project.file_text(STORY_MAP)))
+            card = next(key for key, element in renamed["elements"].items() if key.startswith("story.") and "Add Title" in element.get("text", ""))
+            expect(self.project.written["elements"][card]["text"]).to(equal(renamed["elements"][card]["text"]))
+        with and_("every other line of .context/story-map.whiteboard is as it was"):
+            renamed = board_of(Stories, story_map_read(self.project.file_text(STORY_MAP)))
+            expect((self.project.written["elements"], self.project.written["order"])).to(equal((renamed["elements"], renamed["order"])))
+        with and_("the whiteboard format has passed the rename in the Change Log"):
+            expect(self.project.passed()).to(equal(self.project.last_change))
+
     with scenario("Each practice writes its node's edit on the node's own lines in its whiteboard file | UX | screen Story Map | .context/information-architecture.whiteboard"):
         with given("the whiteboard format is active for the UX practice"):
             drawn = Ux().formats.adapter_class("whiteboard")().render(ux_map_read(UX_MAP_TEXT))

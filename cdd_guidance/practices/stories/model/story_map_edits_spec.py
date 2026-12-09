@@ -619,6 +619,33 @@ with description("a story map edited through its tools") as self:
         with it("should write the description under the story's heading in story-map.md"):
             expect(self.project.text(MAP_FILE)).to(contain("Open Kanban Side Panel From Chat Bar\n\nThe board opens beside the chat.\n"))
 
+    # A thin slice's board draws each story of an increment as a card in the increment's lane, keyed by the lane's key
+    # and the story's: a story renamed keeps its lane card where a person left it, under its new key and name.
+    with context("whose story in an increment is renamed, with the whiteboard chosen and the thin slice drawn"):
+        with before.all:
+            self.project = _sliced_project()
+            self.project.choose("whiteboard", True)
+            for drawing in (".context/story-map.whiteboard", ".context/thin-slice.whiteboard"):
+                self.project.write(drawing, '{"elements": {}}')
+            # The shared project's log holds the edits of the contexts before, which the whiteboard, chosen just now,
+            # never had to write: it starts in step with the log.
+            changes = ToolCall({}, self.project.root).session.graph.changes
+            changes.passed("whiteboard", changes.last_position)
+            self.project.call("story.change_actor", **self.project.named("Open Kanban Side Panel From Chat Bar"), actor="Person")
+            self.drawn = json.loads(self.project.text(".context/thin-slice.whiteboard"))
+            self.project.call_from_chat("story.rename", **self.project.named("Open Kanban Side Panel From Chat Bar"), name="Open Board Side Panel From Chat Bar")
+            self.renamed = json.loads(self.project.text(".context/thin-slice.whiteboard"))
+
+        with it("should keep the story's lane card under its new key, with its new name"):
+            texts = [element.get("text", "") for element in self.renamed["elements"].values() if "Side Panel From Chat Bar" in element.get("text", "") and "Board" in element.get("text", "")]
+            expect(len(texts)).to(equal(1))
+
+        with it("should leave no lane card of the old name on the thin slice's board"):
+            expect([element for element in self.renamed["elements"].values() if "Open Kanban Side Panel" in element.get("text", "")]).to(equal([]))
+
+        with it("should keep as many elements on the thin slice's board as it held"):
+            expect(len(self.renamed["elements"])).to(equal(len(self.drawn["elements"])))
+
     # The Story UI shows an edit the agent made through the tools: the next read takes the file as it is.
     with context("renamed by the agent through the story map's tools"):
         with before.all:
