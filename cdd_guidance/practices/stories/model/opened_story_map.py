@@ -561,6 +561,12 @@ class OpenedStoryMap:
         placed = [node for node in self._stories.reading.in_graph.nodes_at_path(path) if node.places.get(format) is not None and node.places[format].line]
         return [StoryTestBlock(node, texts, format, writing) for node in placed]
 
+    def scenario_blocks_under(self, path: str, format: str) -> list[StoryTestBlock]:
+        """The block each scenario the knowledge graph holds directly under the story at path is written as in a story
+        test of format, whether or not a scenarios file names the scenario, such as a scenario written only in code."""
+        scenarios = [node.path for node in self._stories.reading.in_graph.nodes("Scenario") if node.path.rpartition("/")[0] == path]
+        return [block for scenario in dict.fromkeys(scenarios) for block in self.story_test_blocks(scenario, format)]
+
     def held_on_map(self, part: StoryNode) -> Node | None:
         """The node the knowledge graph holds of part read from a story map, at the path part's name now gives it under
         its parent (``path_now``); none when the graph holds none there."""

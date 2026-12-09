@@ -40,6 +40,11 @@ class StoryTestBlock(NodeLines):
         return self._node.places[self._format].line or 0
 
     @property
+    def path(self) -> str:
+        """The path of the node on the knowledge graph its block writes."""
+        return self._node.path
+
+    @property
     def _file(self) -> str:
         return self._node.places[self._format].file
 

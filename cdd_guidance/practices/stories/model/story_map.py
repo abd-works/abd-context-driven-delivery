@@ -1676,21 +1676,33 @@ class Story(CodeHeld):
 
     def code_edit_written(self, format: str, change: NodeChange) -> bool:
         """Write the story's edit in the story tests of format: its actor on the comment line above its block that
-        names it; a scenario added put in after the block of its last scenario a story test writes. A move writes
-        nothing in code, which keeps no order of stories, and a removal leaves the story's story tests for the person
-        to keep or delete, as its scenarios file is left. A story no story test writes has nothing to write there; a
-        story test that writes none of its scenarios has no place for a new one, and fails loudly."""
+        names it; a scenario added put in after the block of the last scenario of the story a story test writes,
+        whether or not a scenarios file names that scenario. A move writes nothing in code, which keeps no order of
+        stories, and a removal leaves the story's story tests for the person to keep or delete, as its scenarios file is
+        left. A story no story test writes has nothing to write there; a story test that writes none of its scenarios
+        has no place for a new one, and fails loudly."""
         opened = self.story_map.opened
         if change.operation in ("move_before", "remove"):
             return True
         if change.operation == "change_actor":
             return opened.actor_written(self, format)
         if change.operation == "new_scenario":
-            held = [block for scenario in self.scenarios[:-1] for block in opened.story_test_blocks(scenario.read_path, format)]
-            if held:
-                opened.placed_in(self.scenarios[-1], format, max(held, key=lambda block: block.line).scenario_put_after(self.scenarios[-1]))
-            return bool(held) or not opened.files_under(self, frozenset({Format(format).extension}))
+            return self._scenario_written_in_code(format, change)
         return super().code_edit_written(format, change)
+
+    def _scenario_written_in_code(self, format: str, change: NodeChange) -> bool:
+        # The scenario added is the one at the path its name gives it under the story; a story replayed from the log
+        # whose map does not hold it has nothing to write it from, and fails loudly.
+        opened = self.story_map.opened
+        path = f"{self.read_path}/{Name(change.arguments.get('name', '')).kebab}"
+        added = next((scenario for scenario in self.scenarios if opened.path_now(scenario) == path), None)
+        if added is None:
+            return False
+        held = [block for block in opened.scenario_blocks_under(self.read_path, format) if block.path != path]
+        if held:
+            opened.placed_in(added, format, max(held, key=lambda block: block.line).scenario_put_after(added))
+            return True
+        return not opened.files_under(self, frozenset({Format(format).extension}))
 
 
 @language_adapter(language="typescript")

@@ -211,6 +211,23 @@ with story("Write Node Edit To Code"):
         with and_("the code format has passed the rename in the Change Log, with nothing to write"):
             expect(self.project.passed("typescript")).to(equal(self.project.last_change))
 
+    with scenario("A scenario added to a story whose story test holds scenarios no scenarios file names"):
+        with given("the code format is active for the Stories practice"):
+            self.project = CodeProject({STORY_MAP: STORY_MAP_TEXT, STORY_TEST: STORY_TEST_TEXT}, "stories", {"story_map": "markdown", "acceptance_tests": "python"})
+        with and_("the story test of Add Book holds its scenario Add one book, which no scenarios file names"):
+            pass
+        with when("the Agent adds the scenario Add two books to the story Add Book through its node tool"):
+            # Agent -> story.new_scenario -> PersistentNode.persist(change) -> PersistentNode.write_in("python", change)
+            #   -> Story.code_edit_written -> StoryTestBlock.scenario_put_inside(scenario) -> ChangeLog.passed(python)
+            self.project.call_from_chat("story.new_scenario", file=STORY_MAP, read_path="sell-books/fill-cart/add-book", name="Add two books")
+        with then("the story test holds the new scenario's block as the last of the story's block"):
+            written = (self.project.root / STORY_TEST).read_text(encoding="utf-8").splitlines()
+            expect(written[len(STORY_TEST_TEXT.splitlines()):][:1]).to(equal(['    with scenario("Add two books"):']))
+        with and_("every line the story test held is as it was"):
+            expect(self.project.lines_changed(STORY_TEST)).to(equal([]))
+        with and_("the code format has passed the scenario in the Change Log"):
+            expect(self.project.passed("python")).to(equal(self.project.last_change))
+
     with scenario("A practice that cannot write code yet fails loudly and keeps the change"):
         with given("the code format is active for a practice whose nodes cannot yet write their code lines"):
             # BDD: the spec's top describe in code does not write the spec's name, so python cannot write the rename.
