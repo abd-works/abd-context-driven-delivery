@@ -6,8 +6,8 @@
 
 *Given* the chat's prompt queue holds ++Run the heavy tier++ given to ++Spark++, whose theme is ++Runs the tiers++, with its step ++Run it++ done
 *When* the chat writes a handoff for session alpha
-*Then* the queue is saved whole beside the handoff, in a file named after it  
-  *And* the chat's own queue still holds ++Run the heavy tier++
+*Then* the queue is saved whole beside the handoff, in a file named after it, holding ++Run the heavy tier++  
+  *And* the chat's own queue holds no card and is switched off, so only the chat that takes the handoff up works ++Run the heavy tier++
 
 #### Scenario: A chat that starts the session loads the unfinished queue exactly
 
