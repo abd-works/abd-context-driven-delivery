@@ -53,7 +53,8 @@ type Prompt = { id: string; text: string; steps?: Step[]; attachments?: string[]
 function answered(prompt: Prompt) {
   const steps = prompt.steps ?? []
   const pointer = steps.findIndex(step => step.state !== 'done')
-  return { ...prompt, is_waiting: !prompt.is_done && !prompt.text.startsWith('[decision required]') && !prompt.waits_on_chat, step_pointer: pointer === -1 ? steps.length : pointer }
+  const human_steps = steps.flatMap((step, place) => step.text.startsWith('[human review]') ? [place + 1] : [])
+  return { ...prompt, is_waiting: !prompt.is_done && !prompt.text.startsWith('[decision required]') && !prompt.waits_on_chat, step_pointer: pointer === -1 ? steps.length : pointer, human_steps }
 }
 
 /** The cdd server's prompt queue tools for one chat, in memory: the same tools as tools/prompt_queue's Queue, Bot, Item
@@ -235,6 +236,16 @@ function promptQueueTools(prompts: Prompt[]) {
     'item-step.on': args => {
       const steps = stepsOf(args)
       const pointed = answered(itemOf(args)).step_pointer
+      if (steps[pointed]?.text.startsWith('[human review]')) throw new Error(`step ${steps[pointed]!.text} is a human step`)
+      if (pointed < steps.length) {
+        steps[pointed]!.state = 'done'
+        if (pointed + 1 < steps.length) steps[pointed + 1]!.state = 'in_progress'
+      }
+      return ok
+    },
+    'item-step.review_done': args => {
+      const steps = stepsOf(args)
+      const pointed = Number(args.step) - 1
       if (pointed < steps.length) {
         steps[pointed]!.state = 'done'
         if (pointed + 1 < steps.length) steps[pointed + 1]!.state = 'in_progress'
@@ -1028,6 +1039,32 @@ test("▲ on a card's step pointer opens the done step above it again", async ($
 
 test("▼ on a card's step pointer marks its step done and points at the next", async ($, on) => {
   const seeded = await pressedQueue($, on, [{ ...STEPPED[0]!, steps: [...STEPPED[0]!.steps!, { text: 'Validate them', state: 'pending' }] }], ['step-pointer-down-a'])
+
+  expect(seeded.prompts[0]!.steps!.map(step => step.state)).toEqual(['done', 'done', 'in_progress'])
+})
+
+const REVIEWED = [{ id: 'a', text: 'Write the scenarios', steps: [{ text: 'Read the epic', state: 'done' }, { text: '[human review] Look at the story map', state: 'pending' }, { text: 'Render the map', state: 'pending' }] }] as Prompt[]
+
+test("a human step stands out under its card, marked as the person's", async ($, on) => {
+  seedQueue(on, true, '', REVIEWED.map(prompt => ({ ...prompt })))
+  const pressed = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await pressed.press({ key: 'steps-a' })
+  await pressed.unmount()
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const step = JSON.stringify(await ui.find({ type: 'Box', key: 'step-row-a-2' }))
+  await ui.unmount()
+
+  expect([step.includes('◆ [human review] Look at the story map'), step.includes('#E5B81A')]).toEqual([true, true])
+})
+
+test("▼ on a card's step pointer at a human step ticks it done as the person's review", async ($, on) => {
+  const seeded = await pressedQueue($, on, REVIEWED.map(prompt => ({ ...prompt, steps: prompt.steps!.map(step => ({ ...step })) })), ['step-pointer-down-a'])
+
+  expect(seeded.prompts[0]!.steps!.map(step => step.state)).toEqual(['done', 'done', 'in_progress'])
+})
+
+test("✓ beside a human step ticks it done as the person's review", async ($, on) => {
+  const seeded = await pressedQueue($, on, REVIEWED.map(prompt => ({ ...prompt, steps: prompt.steps!.map(step => ({ ...step })) })), ['review-step-a-2'])
 
   expect(seeded.prompts[0]!.steps!.map(step => step.state)).toEqual(['done', 'done', 'in_progress'])
 })

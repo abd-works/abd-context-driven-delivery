@@ -13,7 +13,7 @@ from harness.chat.chat import CHATS_FOLDER
 from harness.installation.data_class import data_of
 from harness.installation.json_file import JsonFile, JsonFileBusy
 from harness.chat.chat import ChatNotConnectedError
-from tools.prompt_queue.prompt_queue import ChatIdNotAnId, ChatNotKnown, ItemTextEmpty, NoPromptsToSend, PromptNotQueued, PromptsSentToOwnChat, Queue, QueueFileUnreadable, RobotNotNamed, SavedQueueNotFound, StepNotPlanned, StepStateUnknown
+from tools.prompt_queue.prompt_queue import ChatIdNotAnId, ChatNotKnown, HumanStepIsThePersons, ItemTextEmpty, NoPromptsToSend, PromptNotQueued, PromptsSentToOwnChat, Queue, QueueFileUnreadable, RobotNotNamed, SavedQueueNotFound, StepNotPlanned, StepStateUnknown
 
 
 
@@ -497,6 +497,50 @@ with describe(Queue):
 
     with it("refuses to file a message under a goal the queue does not hold"):
         expect(lambda: self.queue.item("gone").add_interruption("cut the text")).to(raise_error(PromptNotQueued))
+
+    with context("that a card's steps hold a human step"):
+        with before.each:
+            self.goal = self.queue.prompts[0].id
+            self.queue.item(self.goal).set_steps([{"text": "Write the stories", "state": "in_progress"}, {"text": "[human review] Look at the story map", "state": "pending"}, {"text": "Render the map", "state": "pending"}])
+
+        with it("names each human step by its number"):
+            expect(self.queue.prompts[0].human_steps).to(equal([2]))
+
+        with it("waits to be done while the pointer stands before the human step"):
+            expect(self.queue.prompts[0].is_waiting).to(equal(True))
+
+        with context("that the agent reaches the human step"):
+            with before.each:
+                self.queue.item(self.goal).step(1).done()
+
+            with it("marks the card waiting on the person, as item.wait_on_person does"):
+                expect(self.queue.prompts[0].text).to(equal("[decision required] Write the scenarios"))
+
+            with it("no longer waits to be done, so the queue's pointer passes over it"):
+                expect(self.queue.prompts[0].is_waiting).to(equal(False))
+
+            with it("refuses the agent's item-step.done on the human step, naming it"):
+                expect(lambda: self.queue.item(self.goal).step(2).done()).to(raise_error(HumanStepIsThePersons, contain("[human review] Look at the story map")))
+
+            with it("refuses the agent's item-step.on over the human step"):
+                expect(lambda: self.queue.item(self.goal).step().on()).to(raise_error(HumanStepIsThePersons))
+
+            with it("refuses steps the agent sets that mark the human step done"):
+                expect(lambda: self.queue.item(self.goal).set_steps([{"text": "Write the stories", "state": "done"}, {"text": "[human review] Look at the story map", "state": "done"}, {"text": "Render the map", "state": "pending"}])).to(raise_error(HumanStepIsThePersons))
+
+            with context("that the person ticks the human step done in the band"):
+                with before.each:
+                    self.queue.item(self.goal).step().review_done()
+
+                with it("marks the human step done and works the step after it"):
+                    expect([step["state"] for step in self.queue.prompts[0].listed_steps]).to(equal(["done", "done", "in_progress"]))
+
+                with it("stops the card waiting on the person"):
+                    expect([self.queue.prompts[0].text, self.queue.prompts[0].is_waiting]).to(equal(["Write the scenarios", True]))
+
+    with it("marks a card waiting on the person when it is queued with a human step first"):
+        self.queue.new_item("Check the band", steps=["[human review] Look at the band"])
+        expect(self.queue.prompts[-1].text).to(equal("[decision required] Check the band"))
 
     with it("queues a handoff's steps once, however often the chat switches to its session"):
         steps = ["Read this handoff", "Run the unit tier", "Fix what it finds"]

@@ -47,6 +47,8 @@ INTERRUPTION_MARK = "[interruption]"
 _VIEWER_STATE = re.compile(r"\s*<artifact-view-context\b[^>]*>.*?(?:</artifact-view-context>\s*|$)", re.DOTALL)
 # What marks a prompt that waits for the person's answer to a decision: the queue's pointer passes over it.
 DECISION_MARK = "[decision required]"
+# What marks a human step: the person's own, to look at or decide; the agent stops at it and never marks it done.
+HUMAN_STEP_MARK = "[human review]"
 # How many done prompts the queue's answer brings, the latest in the queue's order, each in brief: a long history of
 # done prompts, each with its steps and files, made the answer too long for the chat's tool result limit.
 DONE_PROMPTS_ANSWERED = 10
@@ -224,6 +226,17 @@ class StepStateUnknown(ValueError):
         self.state = state
 
 
+class HumanStepIsThePersons(PermissionError):
+    """The agent tried to mark a human step done, one whose text starts with [human review]: only the person ticks it,
+    from the queue band, once they have looked or decided."""
+
+    def __init__(self, prompt: str, step: str) -> None:
+        super().__init__(f"step {step!r} of item {prompt!r} is a human step: stop, tell the person what to look at or "
+            "decide, and wait for their answer; the person ticks it done in the queue band")
+        self.prompt = prompt
+        self.step = step
+
+
 class ItemTextEmpty(ValueError):
     """A call asked for a new item whose text is only spaces, or only a board viewer's state: there is no work to queue."""
 
@@ -277,8 +290,19 @@ class ItemSteps:
         """The place, from 0, of the first step not done; past the last step when every step is done."""
         return next((place for place, step in enumerate(self._steps) if step["state"] != "done"), len(self._steps))
 
+    @property
+    def human_steps(self) -> list[int]:
+        """The number, from 1, of each human step: one whose text starts with [human review], the person's to tick."""
+        return [number for number, step in enumerate(self._steps, start=1) if step["text"].startswith(HUMAN_STEP_MARK)]
+
+    @property
+    def is_at_human_step(self) -> bool:
+        """Whether the pointer stands on a human step, so the work waits on the person."""
+        return self.pointer + 1 in self.human_steps
+
     def done(self, number: int) -> None:
-        """Mark step number done."""
+        """Mark step number done; a human step not done yet is the person's, and is refused."""
+        self._refuse_human_step(number)
         self._step(number)["state"] = "done"
 
     def edit(self, number: int, text: str) -> None:
@@ -313,8 +337,18 @@ class ItemSteps:
 
     def on(self, number: int = 0) -> None:
         """Step number is done, and the step after it is the one worked; with no number, the step the pointer stands
-        on. With every step done, nothing changes."""
+        on. With every step done, nothing changes. A human step not done yet is the person's, and is refused."""
         pointed = number - 1 if number else self.pointer
+        if pointed < len(self._steps):
+            self._refuse_human_step(pointed + 1)
+        self._go_on(pointed)
+
+    def review_done(self, number: int = 0) -> None:
+        """The person's tick: step number, a human step they looked at or decided, is done, and the step after it is the
+        one worked; with no number, the step the pointer stands on."""
+        self._go_on(number - 1 if number else self.pointer)
+
+    def _go_on(self, pointed: int) -> None:
         if pointed >= len(self._steps):
             return
         self._step(pointed + 1)["state"] = "done"
@@ -333,6 +367,10 @@ class ItemSteps:
         unknown = next((step["state"] for step in steps if step["state"] not in STEP_STATES), None)
         if unknown is not None:
             raise StepStateUnknown(unknown)
+        reviewed = {step["text"] for step in self._steps if step["state"] == "done"}
+        ticked = next((step["text"] for step in steps if step["text"].startswith(HUMAN_STEP_MARK) and step["state"] == "done" and step["text"] not in reviewed), None)
+        if ticked is not None:
+            raise HumanStepIsThePersons(self._prompt, ticked)
         worded = [{"text": persons_words(step["text"]), "state": step["state"]} for step in steps]
         self._steps = [step for step in worded if step["text"]]
 
@@ -346,6 +384,11 @@ class ItemSteps:
         taken = [step for step in self._steps if step["text"].startswith(INTERRUPTION_MARK) and step["state"] != "done"]
         self._steps = [step for step in self._steps if step not in taken]
         return [step["text"] for step in taken]
+
+    def _refuse_human_step(self, number: int) -> None:
+        step = self._step(number)
+        if number in self.human_steps and step["state"] != "done":
+            raise HumanStepIsThePersons(self._prompt, step["text"])
 
     def _step(self, number: int) -> dict:
         if not 1 <= number <= len(self._steps):
@@ -412,6 +455,13 @@ class Item:
     def step_pointer(self) -> int:
         """The place, from 0, of its first step not done, where its steps' pointer stands."""
         return self.steps.pointer
+
+    @property
+    @data_field
+    def human_steps(self) -> list[int]:
+        """The number, from 1, of each of its human steps, whose text starts with [human review]: the person's to look
+        at or decide and to tick done, never the agent's. Reaching one marks the item waiting on the person."""
+        return self.steps.human_steps
 
     @property
     @data_field
@@ -575,12 +625,22 @@ class Item:
         self._robot = robot.strip()
 
     def _plan(self, steps: list[PromptStep]) -> None:
-        self.steps.plan(steps)
-        self._has_steps = True
+        self._change_steps(lambda planned: planned.plan(steps))
+
+    def _review_step(self, number: int) -> None:
+        """The person ticked human step number done: the item waits on them no longer, unless the next step is theirs too."""
+        self.steps.review_done(number)
+        self._stop_waiting()
+        self._wait_at_human_step()
+
+    def _wait_at_human_step(self) -> None:
+        if not self.is_done and self.steps.is_at_human_step:
+            self._wait_on_person()
 
     def _change_steps(self, change: Callable[[ItemSteps], None]) -> None:
         change(self.steps)
         self._has_steps = True
+        self._wait_at_human_step()
 
     def _interrupt(self, text: str) -> None:
         """Only the person's words are filed, so a message that is only spaces, or only a board viewer's state, files
@@ -722,6 +782,12 @@ class ItemStep:
     def on(self) -> dict:
         """Mark this step done and work the step after it, as the step pointer's ▼ does; with step 0, the step the pointer stands on. Answers only that it worked."""
         return self._changing(lambda steps: steps.on(self._number))
+
+    @mcp
+    @agent_tool
+    def review_done(self) -> dict:
+        """The person's tick from the queue band, never the agent's: mark this human step, one whose text starts with [human review], done once the person has looked or decided, and work the step after it; with step 0, the step the pointer stands on. Its item waits on the person no longer, unless the next step is theirs too. Answers only that it worked."""
+        return self._queue.change(self._item, lambda found: found._review_step(self._number))
 
     def _changing(self, change: Callable[[ItemSteps], None]) -> dict:
         return self._queue.change(self._item, lambda found: found._change_steps(change))

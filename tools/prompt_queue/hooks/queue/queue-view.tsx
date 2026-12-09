@@ -31,6 +31,8 @@ import {
   movePointerDown,
   moveStepPointerUp,
   moveStepPointerDown,
+  reviewStepDone,
+  isHumanStep,
   splitGoal,
   hasInterruptionsToDo,
   toggleDoneSteps,
@@ -90,6 +92,9 @@ const FOLD_DONE_STEPS_FROM = 3
 
 /** The mark before a step for where it stands: done, being worked, or not started. */
 const STEP_MARK = { done: '✓', in_progress: '▸', pending: '○' } as const
+
+/** The mark before a human step not done yet, the person's to look at or decide, drawn in its own colour to stand out. */
+const HUMAN_STEP_MARK = '◆'
 
 
 /**
@@ -531,6 +536,7 @@ function StepView($: EngineInterface, e: AbovePromptEvent, state: QueueState, pr
   const { Box, Button, Text } = elements
   const number = index + 1
   const isEditing = state.editing?.target === 'step' && state.editing.item === prompt.id && state.editing.step === number
+  const isPersons = isHumanStep(prompt, number) && step.state !== 'done'
 
   return (
     <Box key={`step-row-${prompt.id}-${number}`} flexDirection="row" justifyContent="space-between" alignItems="center" gap={1} width="100%">
@@ -539,10 +545,12 @@ function StepView($: EngineInterface, e: AbovePromptEvent, state: QueueState, pr
         ? EditBoxView($, e, state.editing!)
         : <Box flexGrow={1} flexShrink={1} minWidth={0}>
             <Text key={`step-${prompt.id}-${number}`} wrap="wrap" dimColor={step.state === 'done'}
-              color={step.state === 'in_progress' ? LOOK.accent : undefined}>
-              {`${STEP_MARK[step.state]} ${step.text}`}
+              color={isPersons ? LOOK.human : step.state === 'in_progress' ? LOOK.accent : undefined}>
+              {`${isPersons ? HUMAN_STEP_MARK : STEP_MARK[step.state]} ${step.text}`}
             </Text>
           </Box>}
+      {!isEditing && isPersons && TipView(elements, `review-step-${prompt.id}-${number}`, 'Reviewed', 'ticks your review done, so the agent goes on',
+        <Button key={`review-step-${prompt.id}-${number}`} label="✓" onPress={() => reviewStepDone($, prompt, index)} />)}
       {!isEditing && <Box flexDirection="row" gap={1} display="none" hover={{ display: 'flex' }} backgroundColor={LOOK.popover} borderStyle="round" borderColor={LOOK.popover} paddingX="xs">
         {TipView(elements, `send-now-step-${prompt.id}-${number}`, 'Send now', 'sends this task to the chat at once', <Button key={`send-now-step-${prompt.id}-${number}`} label="↵" onPress={() => sendStepNow($, prompt, index)} />)}
         {TipView(elements, `edit-step-${prompt.id}-${number}`, 'Edit', 'opens a box in its place: Enter or Tab saves, Escape cancels', <Button key={`edit-step-${prompt.id}-${number}`} label="✎" onPress={() => editStep($, prompt, index)} />)}

@@ -13,6 +13,7 @@ This chat's prompt queue: work the person queued for you, in order.
 - Finish what you are doing now, then take the first prompt below and do it as if the person had just sent it.
 - When it is done, call item.done with its id, then take the next, until the queue is empty or the person stops you.
 - queue.show reads the whole queue again; every other call of the queue answers only that it worked. Mark a prompt done only once its work is done; never take one off that you have not done.
+- A step whose text starts with "[human review]" is the person's: when you reach it, stop, tell the person what to look at or decide, and wait for their answer before going on. Never mark it done yourself; the person ticks it in the queue band.
 - A prompt whose text starts with "[decision required]" waits for the person's answer; pass over it.
 - When you take a prompt, first call item.set_steps with its id and the steps you plan for it, so the queue shows your work on the prompt you took.
 - Plan each card as its major steps, five at most: a goal that needs more becomes several cards, one for each major part with its own few steps, never one card with dozens of steps, so the person can see where the work stands at a glance.
@@ -25,6 +26,7 @@ This chat's prompt queue: work the person queued for you, in order.
 ## Keep steps yourself
 
 - Mark each step done with item-step.done as you finish it.
+- A step whose text starts with "[human review]" is the person's: when you reach it, stop, tell the person what to look at or decide, and wait for their answer before going on. Never mark it done yourself; the person ticks it in the queue band, and item-step.done refuses it.
 
 ## Steps not planned
 
@@ -115,6 +117,7 @@ Hand out the robots' next cards. Send each robot its card's words exactly as wri
 - An Agent call that returned an error started no robot: start that robot again, alone in its own message. Never tell the person a robot is running until its Agent call returned a launched agent.
 - Tell each robot too: name card [<card id>] in every report, with your robot name, so each report is matched to its card.
 - Tell each robot too: fix every failing test you meet, including one that failed before your change, and never report a failure as left because it was already there.
+- Tell each robot too: A step whose text starts with "[human review]" is the person's: when you reach it, stop, tell the person what to look at or decide, and wait for their answer before going on. Never mark it done yourself; the person ticks it in the queue band, and item-step.done refuses it.
 - Tell each robot too: {test only what changed}
 - Tell each robot too: {restart once per robot}
 - When a robot tells you it finished, mark its card done with item.done; its next card follows.

@@ -3,8 +3,9 @@
  * waits_on_chat: the id of another chat whose work it waits on; a card waiting on the person asks a decision instead.
  * is_waiting: it waits to be done, neither done, asking a decision, nor waiting on another chat, so the queue's pointer
  * may stand on it and a robot stopped with it not done is checked on.
- * step_pointer: the place, from 0, of its first step not done, where its steps' pointer stands. */
-export type QueuedPrompt = { id: string; text: string; steps?: PromptStep[]; attachments?: string[]; is_done?: boolean; robot?: string; waits_on_chat?: string; is_waiting?: boolean; step_pointer?: number }
+ * step_pointer: the place, from 0, of its first step not done, where its steps' pointer stands.
+ * human_steps: the number, from 1, of each human step, whose text starts with [human review]: the person's to tick. */
+export type QueuedPrompt = { id: string; text: string; steps?: PromptStep[]; attachments?: string[]; is_done?: boolean; robot?: string; waits_on_chat?: string; is_waiting?: boolean; step_pointer?: number; human_steps?: number[] }
 
 /** Where a step of a queued prompt stands, as prompt-queue's tools answer it. */
 export type StepState = 'pending' | 'in_progress' | 'done'

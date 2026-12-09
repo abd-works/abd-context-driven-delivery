@@ -272,12 +272,17 @@ One step of an item on a chat's queue, named by its number counted from 1, or, w
 + load(chat: str, item: str, step: int, call: ToolCall): ItemStep
 	// step 0 names the step the item's pointer stands on
 + done(): dict
+	// a human step ([human review]) not done is refused with HumanStepIsThePersons
 + edit(text: str): dict
 + move(place: int): dict
 + remove(): dict
 + back(): dict
 + on(): dict
+	// refused on a human step not done, as done is
++ review_done(): dict
+	// the person's tick from the band: the human step is done, the next is worked, and the item waits on the person no longer unless the next step is theirs too
 ---<<changes through>>--> Queue
+---<<raises>>--> HumanStepIsThePersons
 ---<<annotated with>>--> NoCatalog
 
 ## PastedFile

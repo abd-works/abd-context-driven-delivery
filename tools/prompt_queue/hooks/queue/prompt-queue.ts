@@ -7,7 +7,7 @@ import { PromptQueue, listedItems, parseJsonArray, slashCommandOf } from './queu
 import { botFlush, botNew, botSetTheme } from './bot-client'
 import { queueInstructions, type QueueInstructions } from './queue-instructions'
 import { itemAddInterruption, itemAddStep, itemAssign, itemAttach, itemDone, itemEdit, itemMove, itemRemove, itemReopen, itemSetSteps, itemSplit } from './item-client'
-import { itemStepBack, itemStepEdit, itemStepMove, itemStepOn, itemStepRemove } from './item-step-client'
+import { itemStepBack, itemStepEdit, itemStepMove, itemStepOn, itemStepRemove, itemStepReviewDone } from './item-step-client'
 import { QueueCallFailed, SERVERS, chatsList, queueFlush, queueIsOnlyTalk, queueNewItem, queueSendToChat, queueShow, queueHandOut, queueSwitchOff, queueSwitchOn, type Answered, type HandOut, type HandOutCard } from './queue-client'
 
 const GROUPING_MODEL = 'sonnet'
@@ -1535,9 +1535,21 @@ export async function moveStepPointerUp($: EngineInterface, prompt: QueuedPrompt
   await changeStepsBy($, prompt, () => itemStepBack($, prompt.id))
 }
 
-/** ▼ on a card's step pointer: its step is done and the next step is the one worked. */
+/** ▼ on a card's step pointer: its step is done and the next step is the one worked. On a human step, the cdd server's
+ * human_steps say which, it is the person's tick of their review, which the agent's item-step.on is refused. */
 export async function moveStepPointerDown($: EngineInterface, prompt: QueuedPrompt): Promise<void> {
-  await changeStepsBy($, prompt, () => itemStepOn($, prompt.id))
+  const pointed = (prompt.step_pointer ?? 0) + 1
+  await changeStepsBy($, prompt, () => isHumanStep(prompt, pointed) ? itemStepReviewDone($, prompt.id, pointed) : itemStepOn($, prompt.id))
+}
+
+/** ✓ beside a human step: the person has looked or decided, so it is done and the agent goes on. */
+export async function reviewStepDone($: EngineInterface, prompt: QueuedPrompt, index: number): Promise<void> {
+  await changeStepsBy($, prompt, () => itemStepReviewDone($, prompt.id, index + 1))
+}
+
+/** Whether step number, from 1, of prompt is a human step, as the cdd server's human_steps name them. */
+export function isHumanStep(prompt: QueuedPrompt, number: number): boolean {
+  return (prompt.human_steps ?? []).includes(number)
 }
 
 /** A call of the queue's tools the agent or a sub-agent made: queue.show's answer is the queue as the server now holds

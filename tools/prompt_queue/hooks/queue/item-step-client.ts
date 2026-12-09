@@ -28,3 +28,8 @@ export async function itemStepBack($: EngineInterface, item: string, step: numbe
 export async function itemStepOn($: EngineInterface, item: string, step: number = 0): Promise<Answered> {
   return changeTool($, 'item-step.on', { item, step })
 }
+
+/** The person's tick of a human step, one the cdd server names in the item's human_steps: it is done and the next is worked. */
+export async function itemStepReviewDone($: EngineInterface, item: string, step: number = 0): Promise<Answered> {
+  return changeTool($, 'item-step.review_done', { item, step })
+}
