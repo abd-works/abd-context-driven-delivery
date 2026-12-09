@@ -5,7 +5,7 @@ import type { InPlaceEdit, PromptStep, QueueFailure, QueueJson, QueuedPrompt, Su
 import { finishedPlan, nextPlan, type PlanCall } from './plan-steps'
 import { PromptQueue, listedItems, parseJsonArray, slashCommandOf } from './queue-order'
 import { botFlush, botNew, botSetTheme } from './bot-client'
-import { queueInstructions, type QueueInstructions } from './queue-instructions'
+import { queueInstructions, ROBOT_BRIEF_FILE, type QueueInstructions } from './queue-instructions'
 import { itemAddInterruption, itemAddStep, itemAssign, itemAttach, itemDone, itemEdit, itemMove, itemRemove, itemReopen, itemSetSteps, itemSplit } from './item-client'
 import { itemStepBack, itemStepEdit, itemStepMove, itemStepOn, itemStepRemove, itemStepReviewDone } from './item-step-client'
 import { QueueCallFailed, SERVERS, chatsList, queueFlush, queueIsOnlyTalk, queueNewItem, queueSendToChat, queueShowWhole, queueHandOut, queueSwitchOff, queueSwitchOn, queueSwitchSubAgentModeOff, queueSwitchSubAgentModeOn, type Answered, type HandOut, type HandOutCard } from './queue-client'
@@ -1324,7 +1324,7 @@ export async function sendTasksToSubAgents($: EngineInterface): Promise<void> {
     return
   }
   await update($, sentCards, cards => ({ ...cards, ...Object.fromEntries(decided.cards.map(card => [card.bot, card.id])) }))
-  $.prompt.submit({ text: handOutOf(await queueInstructions($), decided.cards, await read($, robotAgents), await $.session.id()), asUser: true })
+  $.prompt.submit({ text: handOutOf(await queueInstructions($), decided.cards, await read($, robotAgents), await $.session.id(), `${$.plugin.root}/${ROBOT_BRIEF_FILE}`), asUser: true })
     .catch(thrown => showFailure($, `Not sent: ${reasonOf(thrown)}`, 'Playing the queue in sub-agent mode, asking this chat to hand out the robots\' cards'))
 }
 
@@ -1345,14 +1345,14 @@ async function askToAssign($: EngineInterface, unassigned: HandOutCard[]): Promi
  * robot whose sub-agent is known is sent its words by that sub-agent's id; one not started yet is started with the
  * Agent tool, its description starting with the robot's name, so the queue learns which sub-agent is that robot. Each
  * start goes in a message of its own: several Agent calls in one message have all failed together, starting none. */
-function handOutOf(words: QueueInstructions, handed: Required<HandOutCard>[], agents: Record<string, string>, chat: string): string {
+function handOutOf(words: QueueInstructions, handed: Required<HandOutCard>[], agents: Record<string, string>, chat: string, brief: string): string {
   const cards = handed.map(card => {
     const how = agents[card.bot]
       ? words.of('Hand a running robot its card', { agent: agents[card.bot]! })
       : words.of('Start a robot on its card', { robot: card.bot, card: card.id })
     return `- ${card.bot} (${how}), card [${card.id}]: ${card.text}`
   })
-  return words.of('Hand out', { ...standingWords(words), chat, cards: cards.join('\n') })
+  return words.of('Hand out', { ...standingWords(words), chat, 'robot brief': brief, cards: cards.join('\n') })
 }
 
 // How a sub-agent's prompt names the card it was started for, as the hand-out asks: Card [id].

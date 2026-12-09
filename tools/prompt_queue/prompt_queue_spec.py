@@ -1297,3 +1297,34 @@ with describe("the words the prompt queue mod sends"):
             fixture = (hooks / "queue-instructions.test.fixture.ts").read_text(encoding="utf-8")
             copied = json.loads(fixture.split("export const QUEUE_INSTRUCTIONS_COPY = ", 1)[1])
             expect(copied).to(equal((hooks / "queue-instructions.md").read_text(encoding="utf-8")))
+
+
+with describe("the robot brief every robot reads"):
+
+    with context("that the hand-out names it by its whole path instead of copying its rules"):
+
+        with before.all:
+            self.brief = (Path(__file__).parent / "hooks" / "queue" / "robot-brief.md").read_text(encoding="utf-8")
+
+        with it("tells the robot to put its own task list on its card with item.set_steps before it starts"):
+            expect(self.brief).to(contain("item.set_steps"))
+
+        with it("tells a robot whose card already has steps to work them, changing them as it learns"):
+            expect(self.brief).to(contain("When a card already has steps, work them"))
+
+        with it("tells the robot to tick each task with item-step.done"):
+            expect(self.brief).to(contain("item-step.done"))
+
+        with it("leaves a [human review] step to the person"):
+            expect(self.brief).to(contain('"[human review]" is the person\'s'))
+
+        with it("tells the robot to run no heavy or e2e spec while robots are working"):
+            expect(self.brief).to(contain("Run no heavy or e2e spec while robots are working"))
+
+        with it("keeps a restart, reload, redeploy or retest off its small cards, for its final card"):
+            expect(self.brief).to(contain("as your final card"))
+
+        with it("has every report give card, robot, commits, files, specs run, heavy and e2e still to run, and open questions, in that order"):
+            fields = ["Card:", "Robot:", "Commits:", "Files:", "Specs run:", "Heavy and e2e still to run:", "Open questions:"]
+            places = [self.brief.index(field) for field in fields]
+            expect(places).to(equal(sorted(places)))

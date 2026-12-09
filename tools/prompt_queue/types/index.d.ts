@@ -56,6 +56,8 @@ declare module 'claude-code' {
       selected: string[]
       chatChoices: { id: string; name: string }[] | null
       sentCards: Record<string, string>
+      /** The instructions fingerprint each rule section was last given to this chat with, by section name. */
+      givenRules: Record<string, string>
       robotAgents: Record<string, string>
       // The robots started by an Agent call that has not answered yet, by the call's id, with the sub-agent and the
       // card each robot held before: a call that answers with an error started no robot, so they are given back.

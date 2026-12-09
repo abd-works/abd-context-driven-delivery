@@ -2346,11 +2346,6 @@ test("the hand-out says to send each robot the card's words exactly, and to mark
   expect(['exactly', 'Agent', 'item.done'].map(word => asked[0]?.includes(word))).toEqual([true, true, true])
 })
 
-test("the hand-out tells each robot to put its own task list on its card with item.set_steps before it starts", async ($, on) => {
-  const { asked } = await handOut($, on, ROBOT_CARDS)
-
-  expect([asked[0]?.includes('task list of your own plan'), asked[0]?.includes('item.set_steps')]).toEqual([true, true])
-})
 
 // Asked 2026-12-01: four background Agent calls in one message all failed with an empty error and started no robot;
 // started one per message, each ran at once, and background robots run side by side anyway.
@@ -2372,16 +2367,11 @@ test("the hand-out says an Agent call that returned an error started no robot, t
   expect(['started no robot', 'again, alone in its own message', 'Never tell the person a robot is running until its Agent call returned a launched agent'].map(words => asked[0]?.includes(words))).toEqual([true, true, true])
 })
 
-test("the hand-out has each robot name its card id in every report", async ($, on) => {
+
+test("the hand-out tells each robot this chat's id for its queue calls", async ($, on) => {
   const { asked } = await handOut($, on, ROBOT_CARDS)
 
-  expect(asked[0]).toContain('name card [<card id>] in every report')
-})
-
-test("the hand-out tells each robot to tick its card's steps with item-step.done, naming this chat", async ($, on) => {
-  const { asked } = await handOut($, on, ROBOT_CARDS)
-
-  expect([asked[0]?.includes('item-step.done'), asked[0]?.includes(CHAT)]).toEqual([true, true])
+  expect(asked[0]).toContain(`pass chat \\"${CHAT}\\" to every queue call`)
 })
 
 /** A robot whose sub-agent is known, with the person's change to one of its cards: what this chat is then asked. */
@@ -2994,11 +2984,6 @@ test("in sub-agent mode the note says restart, reload, redeploy and retest are n
   expect(carried.join()).toContain(RESTART_ONCE_PER_BOT)
 })
 
-test("the hand-out tells each robot that restart, reload, redeploy and retest are never steps of its small cards, only its final card", async ($, on) => {
-  const { asked } = await handOut($, on, ROBOT_CARDS)
-
-  expect(asked[0]).toContain(RESTART_ONCE_PER_BOT)
-})
 
 // Asked 2026-12-08: two cards sat on no robot in sub-agent mode, so nobody worked them until the person saw it.
 test("in sub-agent mode the note names each open card on no robot as NO ROBOT, to be assigned before answering", async ($, on) => {
@@ -3478,11 +3463,6 @@ test("in sub-agent mode the note on a new message says to check a robot is alive
   expect(carried.join('\n')).toContain('check that it is alive')
 })
 
-test("the hand-out tells each robot to run no heavy or e2e spec while robots work, leaving every tier to the lead at the end", async ($, on) => {
-  const { asked } = await handOut($, on, ROBOT_CARDS)
-
-  expect(asked[0]).toContain('Run no heavy or e2e spec while robots are working')
-})
 
 test("in sub-agent mode the note on a new message says the lead runs every tier once all robots are done", async ($, on) => {
   groupedQueue(on)
@@ -3566,10 +3546,16 @@ test("a message to a sub-agent the queue does not know, naming a robot's card, t
 })
 
 
-test('the hand-out tells each robot to fix every failing test it meets, including one that failed before its change', async ($, on) => {
+test('the hand-out tells each robot to read the robot brief at its whole path before it starts', async ($, on) => {
   const { asked } = await handOut($, on, ROBOT_CARDS)
 
-  expect(asked[0]).toContain('including one that failed before your change')
+  expect(asked[0]).toContain('/hooks/queue/robot-brief.md before you start')
+})
+
+test("the hand-out carries none of the brief's rules itself", async ($, on) => {
+  const { asked } = await handOut($, on, ROBOT_CARDS)
+
+  expect([asked[0]!.includes('Tell each robot too'), asked[0]!.includes('including one that failed before your change')]).toEqual([false, false])
 })
 
 
@@ -3600,11 +3586,6 @@ test("in sub-agent mode the note on a new message says to give a card its steps 
   expect(carried.join()).toContain('its steps in the call that adds it')
 })
 
-test("the hand-out tells a robot whose card already has steps to work those steps, adding or changing them as it learns", async ($, on) => {
-  const { asked } = await handOut($, on, ROBOT_CARDS.map(card => (card.id === 'a' ? { ...card, steps: [{ text: 'Read the epic', state: 'pending' as const }] } : card)))
-
-  expect(asked[0]).toContain('When a card already has steps, work them')
-})
 
 
 test('the note on a message that is new work says to give its card steps as it is added, when its work has clear parts', async ($, on) => {

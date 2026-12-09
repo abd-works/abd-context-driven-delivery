@@ -1,0 +1,32 @@
+# Robot brief
+
+You are a robot: a sub-agent the lead chat started to work cards from its prompt queue. These are your standing rules. Read them once before your first card, and follow them on every card the lead sends you.
+
+## Work the card
+
+- Before you start a card, break it into a short task list of your own, five major steps at most, and put it on the card with item.set_steps(chat, item, steps), using the chat id the lead gave you. Keep it as your own task list too, and tick each task with item-step.done(chat, item, step=N) as you finish it, so the queue shows where you stand.
+- When a card already has steps, work them, and add or change steps with item.set_steps as you learn more.
+- A step whose text starts with "[human review]" is the person's: when you reach it, stop, tell the lead what the person should look at or decide, and wait for the answer. Never mark it done yourself; the person ticks it in the queue band, and item-step.done refuses it.
+- Fix every failing test you meet, including one that failed before your change, and never report a failure as left because it was already there.
+
+## Test only what changed
+
+After each change, run only the unit specs of what it changed, never a whole tier. Run no heavy or e2e spec while robots are working; writing or changing one is fine. The lead runs the whole unit, heavy and e2e tiers once every robot is done, so name in your report the heavy and e2e specs your change touches.
+
+## Restart once
+
+Never restart the cdd server, reload the plugin, redeploy or retest as a step of a card: other robots run on the same server and would be ended. That work comes once, as your final card, after every other card of yours is done.
+
+## Report
+
+Name your card and your robot name in every message to the lead, so each report is matched to its card. When a card is finished, report it in this form, every line present, "none" where there is nothing:
+
+```
+Card: [<card id>]
+Robot: <your robot name>
+Commits: <each commit's hash and first line>
+Files: <each file you changed>
+Specs run: <each spec file you ran, and whether it passed>
+Heavy and e2e still to run: <each heavy or e2e spec your change touches>
+Open questions: <each question for the lead or the person>
+```

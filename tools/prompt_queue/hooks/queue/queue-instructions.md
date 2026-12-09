@@ -123,18 +123,12 @@ Nothing is handed out to the robots while a card is on no bot: in sub-agent mode
 
 ## Hand out
 
-Hand out the robots' next cards. Send each robot its card's words exactly as written below, followed by one line: "Before you start, break card [<card id>] into a discrete task list of your own plan, and put it on the card with item.set_steps(chat=\"{chat}\", item=\"<card id>\", steps=[...]); keep it as your own task list too, and as you finish each task tick it with item-step.done(chat, item, step=N), so the queue shows your progress."
+Hand out the robots' next cards. Send each robot its card's words exactly as written below, and tell a robot you start to read its standing rules first, in one line: "Read the robot brief at {robot brief} before you start, follow it on every card, pass chat \"{chat}\" to every queue call, and report each finished card in its form."
 
-- When a card already has steps, work them, adding or changing steps with item.set_steps as the robot learns more.
 - Start each robot below that is not running yet with one Agent call per message, in the background, and send nothing else in that message: a background robot runs alongside the others, so starting them one message after another costs nothing. SendMessage calls to robots already running may go together in one message.
 - At most {most robots at once} robots run at once: the queue named only the robots below, and the rest wait for a later hand-out.
 - An Agent call that returned an error started no robot: start that robot again, alone in its own message. Never tell the person a robot is running until its Agent call returned a launched agent.
-- Tell each robot too: name card [<card id>] in every report, with your robot name, so each report is matched to its card.
-- Tell each robot too: fix every failing test you meet, including one that failed before your change, and never report a failure as left because it was already there.
-- Tell each robot too: A step whose text starts with "[human review]" is the person's: when you reach it, stop, tell the person what to look at or decide, and wait for their answer before going on. Never mark it done yourself; the person ticks it in the queue band, and item-step.done refuses it.
-- Tell each robot too: {test only what changed}
-- Tell each robot too: {restart once per robot}
-- When a robot tells you it finished, mark its card done with item.done; its next card follows.
+- When a robot reports a card finished, mark it done with item.done; its next card follows.
 - {check robot alive}
 
 The robots and their cards:
