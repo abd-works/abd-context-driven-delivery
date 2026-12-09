@@ -351,9 +351,8 @@ def described(description: str) -> List[str]:
 
 def ending_as_read(lines: List[str], read: List[str]) -> List[str]:
     """lines, written under a heading in place of read, ending with the blank lines read ended with, so the heading
-    after them keeps its spacing; one blank line when read ended with none and lines say something."""
-    ending = [""] * (len(read) - len(without_blank_end(read)))
-    return [*without_blank_end(lines), *(ending or ([""] if without_blank_end(lines) else []))]
+    after them, or the end of the file, keeps its spacing."""
+    return [*without_blank_end(lines), *[""] * (len(read) - len(without_blank_end(read)))]
 
 
 class OutlineMapReading(MapReading):
