@@ -786,6 +786,15 @@ class BoundedContextMap(FormatAdapter):
 
     bounded_context_type: type[BoundedContext] = BoundedContext
 
+    def card_read(self, lines: list[str]) -> "DomainClass | None":
+        """The building block lines, one card of the format, write; none for a format that writes no card on lines of
+        its own, as a drawing draws every card of an aggregate together."""
+        return None
+
+    def card_rendered(self, card: "DomainClass") -> list[str]:
+        """card's lines as the format writes one card; a format that writes no card on lines of its own refuses it."""
+        raise NotImplementedError(f"{type(self).__name__} writes no card on lines of its own")
+
     def __init__(self) -> None:
         super().__init__()
         self.contexts: list[BoundedContext] = []

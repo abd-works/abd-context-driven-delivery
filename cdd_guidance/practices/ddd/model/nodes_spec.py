@@ -11,7 +11,7 @@ for _cat in ("cdd_guidance/practices", "tools"):
     if _p not in sys.path:
         sys.path.insert(0, _p)
 
-from expects import be, contain, equal, expect
+from expects import be, contain, equal, expect, raise_error
 from mamba import before, context, description, it
 
 from harness.graph.graph import Graph
@@ -19,8 +19,9 @@ from harness.graph.graph import Graph
 from cdd_guidance.practices.clean_engineering.model import OoadClass
 from cdd_guidance.practices.clean_engineering.model import Operation
 from cdd_guidance.practices.clean_engineering.model import Property
-from cdd_guidance.practices.ddd.model.building_blocks import DomainClass, Entity, ValueObject
+from cdd_guidance.practices.ddd.model.building_blocks import DomainClass, Entity, NoBuildingBlockNamed, ValueObject
 from cdd_guidance.practices.ddd.model.markdown.class_cards import CardSection
+from cdd_guidance.practices.ddd.model.markdown.nodes import MarkdownBoundedContextMap
 from cdd_guidance.practices.ddd.model.nodes import Aggregate, BoundedContext
 from cdd_guidance.practices.ddd.model.stereotypes import TacticalClass
 
@@ -70,6 +71,17 @@ with description("a new building block's card"):
         card.intent = "A price cut on one line."
         expect(CardSection(card).lines()[:4]).to(equal(["#### Discount <<Value Object>>", "", "A price cut on one line.", ""]))
 
+    with it("should be refused when a tool makes it with stereotypes that name no building block"):
+        expect(lambda: DomainClass.from_stereotypes("Discount", ["Foo"], building_block=True)).to(raise_error(NoBuildingBlockNamed))
+
+    with it("should be a plain class when a document's card carries stereotypes that name no building block"):
+        expect(type(DomainClass.from_stereotypes("Discount", ["Foo"]))).to(equal(DomainClass))
+
+    with it("should be read and written by the DDD document's adapter as the card it is"):
+        card = DomainClass.from_stereotypes("Discount", ["Value Object"])
+        lines = MarkdownBoundedContextMap().card_rendered(card)
+        expect(MarkdownBoundedContextMap().card_rendered(MarkdownBoundedContextMap().card_read(lines))).to(equal(lines))
+
 
 with description("a building block's card typing a member by a class renamed"):
     with before.each:
@@ -77,12 +89,12 @@ with description("a building block's card typing a member by a class renamed"):
         start = model.index("#### Order <<Aggregate Root>> <<Entity>>")
         end = next(at for at in range(start + 1, len(model)) if model[at].startswith("####"))
         self.card = DomainClass("Order", 1)
-        self.read = self.card.span_read(model[start:end], None)
-        self.before = self.card.span_render(self.read)
+        self.read = MarkdownBoundedContextMap().card_read(model[start:end])
+        self.before = MarkdownBoundedContextMap().card_rendered(self.read)
 
     with it("should write the new name as the type of the member the graph links to the class, every other line as it was"):
         self.card.span_edited(self.read, "reference_renamed", {"members": ["lines"], "old": "OrderLine", "name": "Line"})
-        changed = [(was, now) for was, now in zip(self.before, self.card.span_render(self.read)) if was != now]
+        changed = [(was, now) for was, now in zip(self.before, MarkdownBoundedContextMap().card_rendered(self.read)) if was != now]
         expect(changed).to(equal([("+ << composition >> lines: OrderLine", "+ << composition >> lines: Line")]))
 
 

@@ -25,10 +25,11 @@ from cdd_guidance.practices.clean_engineering.model import CleanEngineeringModel
 from cdd_guidance.practices.clean_engineering.model import Operation
 from cdd_guidance.practices.clean_engineering.model import Property
 from cdd_guidance.practices.clean_engineering.model import marks_in
+from cdd_guidance.practices.clean_engineering.model.markdown.class_card import member_declared
 from cdd_guidance.practices.ddd.model.stereotypes import BUILDING_BLOCK_KINDS, TacticalClass, kind_named_by, plain_class_name
 
 if TYPE_CHECKING:
-    from cdd_guidance.practices.ddd.model.nodes import Aggregate
+    from cdd_guidance.practices.ddd.model.nodes import Aggregate, BoundedContextMap
     from harness.graph.file_texts import FileTexts
     from harness.graph.graph import Node
     from harness.graph.location import Location
@@ -141,18 +142,17 @@ class DomainClass(DomainNode, OoadClass):
         return None if self.written_in_root else HeadingNodeLines(self._graph_node, texts, place)
 
     def span_read(self, lines: list[str], adapter: type) -> "DomainClass | None":
-        """The block its card, lines, writes, read as the DDD document reads each card under an aggregate
-        (``cards_of``); none when its first line is no card's heading."""
-        # The DDD document's cards are read and written by its markdown adapter, which builds on these blocks.
-        from cdd_guidance.practices.ddd.model.markdown.class_cards import CARD, cards_of
-
-        return cards_of(lines)[0] if lines[0].startswith(CARD) else None
+        """The block its card, lines, writes, as adapter, the class of a DDD format's adapter, reads one card
+        (``BoundedContextMap.card_read``); none when the lines write no card."""
+        return adapter().card_read(lines)
 
     def span_render(self, read: "DomainClass") -> list[str]:
-        """read's card as the DDD document writes it (*CardSection*)."""
-        from cdd_guidance.practices.ddd.model.markdown.class_cards import CardSection
+        """read's card as the DDD document's adapter writes one (``BoundedContextMap.card_rendered``)."""
+        return self._document_adapter().card_rendered(read)
 
-        return CardSection(read).lines()
+    def _document_adapter(self) -> "BoundedContextMap":
+        """The adapter of the DDD document, the format that writes a building block as its card."""
+        return self._graph_node.practice.formats.adapter_class("markdown")()
 
     # The edits a building block writes by rendering its card, and its declaration in code, through each format's
     # adapter: a class's own, its description, and a new member.
@@ -167,8 +167,6 @@ class DomainClass(DomainNode, OoadClass):
     def member_of(self, declaration: str) -> "Property | Operation":
         """The member declaration writes as a member line of its card, for the base class's ``new_member`` tool: the
         card notation of a Clean Engineering class, which a DDD card writes its members in (``member_declared``)."""
-        from cdd_guidance.practices.clean_engineering.model.markdown.class_card import member_declared
-
         return member_declared(declaration)
 
     @mcp
@@ -197,18 +195,14 @@ class DomainClass(DomainNode, OoadClass):
     def new_class_after(self, name: str, stereotypes: list[str], description: str = "") -> "Node":
         """Add a building block called name, the kind its stereotypes name, such as `Value Object` or `Entity`, with
         description as what it is, just after this block's card under the same aggregate: its card rendered as the DDD
-        document writes one (*CardSection*), and the knowledge graph takes it as a read of the card gives it; answer it
+        document writes one (``BoundedContextMap.card_rendered``), and the knowledge graph takes it as a read of the card gives it; answer it
         (``PersistentNode.put_after``). Stereotypes that name no building block are refused before any line is written
         (*NoBuildingBlockNamed*), since every DDD class carries one."""
-        from cdd_guidance.practices.ddd.model.markdown.class_cards import CardSection
-
-        if kind_named_by(ordered_stereotypes(stereotypes)) is None:
-            raise NoBuildingBlockNamed(name, stereotypes)
-        card = DomainClass.from_stereotypes(name, stereotypes)
+        card = DomainClass.from_stereotypes(name, stereotypes, building_block=True)
         card.intent = description.strip()
         node = self._graph_node
         parent = node.practice.reading.in_graph.edge_index.direct_parent(node)
-        return self.put_after(CardSection(card).lines(), "/".join(each for each in (parent.path if parent is not None else "", Name(name).kebab) if each))
+        return self.put_after(self._document_adapter().card_rendered(card), "/".join(each for each in (parent.path if parent is not None else "", Name(name).kebab) if each))
 
     def renamed_on_own_lines(self, lines: "NodeLines", name: str) -> None:
         """Write name as the building block's name on lines, its own lines in one of its files: the block rendered
@@ -339,10 +333,15 @@ class DomainClass(DomainNode, OoadClass):
         return Format(next(iter(self._graph_node.places), "graph")).is_code
 
     @staticmethod
-    def from_stereotypes(name: str, stereotypes: list[str]) -> "DomainClass":
-        """An empty card of the building block its stereotypes name; a plain class for none."""
+    def from_stereotypes(name: str, stereotypes: list[str], building_block: bool = False) -> "DomainClass":
+        """An empty card of the building block its stereotypes name; a plain class for none, as a card read from a
+        document may be, or, for a building_block a tool makes, refused before any line is written
+        (*NoBuildingBlockNamed*)."""
         marks = ordered_stereotypes(stereotypes)
-        card = _BLOCK_OF_KIND.get(kind_named_by(marks), DomainClass)(name, 0)
+        kind = kind_named_by(marks)
+        if kind is None and building_block:
+            raise NoBuildingBlockNamed(name, stereotypes)
+        card = _BLOCK_OF_KIND.get(kind, DomainClass)(name, 0)
         card.stereotypes = marks
         return card
 

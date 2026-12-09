@@ -9,7 +9,7 @@ import re
 
 from cdd_guidance.practices.sketch_document.discovery_document import DiscoveryDocument
 from cdd_guidance.practices.ddd.model.aggregate_lines import AggregateLines
-from cdd_guidance.practices.ddd.model.building_blocks import owner_from, plain_name
+from cdd_guidance.practices.ddd.model.building_blocks import DomainClass, owner_from, plain_name
 from cdd_guidance.practices.ddd.model.markdown.class_cards import CARD, CardSection, cards_of
 from cdd_guidance.practices.ddd.model.nodes import Aggregate, BoundedContext, BoundedContextMap
 from cdd_guidance.practices.ddd.model.markdown.replaced_document import ReplacedDocument
@@ -228,6 +228,15 @@ class MarkdownBoundedContextMap(BoundedContextMap):
             return None
         self.contexts, self._lines = [], lines
         return self._read_context_at(0)
+
+    def card_read(self, lines: list[str]) -> DomainClass | None:
+        """The building block its `####` card, lines, writes, read as a read of the whole document reads each card under
+        an aggregate (``cards_of``); none when the first line heads no card."""
+        return cards_of(lines)[0] if lines and lines[0].startswith(CARD) else None
+
+    def card_rendered(self, card: DomainClass) -> list[str]:
+        """card's `####` section as a whole render of the document writes it (*CardSection*)."""
+        return CardSection(card).lines()
 
     def section_rendered(self, node: BoundedContext | Aggregate) -> list[str]:
         """node's section as a whole render of the document writes it."""
