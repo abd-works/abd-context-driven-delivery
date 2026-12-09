@@ -66,6 +66,10 @@ class OutlineNodeLines(NodeLines):
         heads = [_level(lines[start - 1]), _level(lines[target - 1])]
         if start <= target <= end or max(heads) > _MARKED_LEVELS or lines[end - 1].strip():
             return False
+        if start > 1 and lines[start - 2].strip():
+            # Listed on the line after the node above it: the blank lines its lines end with part that list from the
+            # next node, so they stay where they are and only its own lines move.
+            end = start + len(_without_blank_end(lines[start:end]))
         ending = self._texts.new_line(self._path)
         block = [f"{_shifted(line, heads[1] - heads[0])}{ending}" for line in lines[start - 1:end]]
         self._move_block(start, end, target, block)

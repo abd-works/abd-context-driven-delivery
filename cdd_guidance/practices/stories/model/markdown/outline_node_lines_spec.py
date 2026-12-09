@@ -125,3 +125,38 @@ with description("the heading and description an outline story map writes a node
 
         with it("should move every node below it up by the lines taken out"):
             expect(self.nodes["Draw Columns"].source.start_line).to(equal(9))
+
+
+_LISTED_STORIES = (
+    "# (E) Browse Books\n"
+    "\n"
+    "## (S) Customer --> Search Books\n"
+    "## (S) Customer --> View Book\n"
+    "## (S) Shop Clerk --> Add Book\n"
+    "\n"
+    "# (E) Fill Cart\n"
+    "\n"
+    "## (S) Customer --> Add Book To Cart\n"
+)
+
+
+with description("a story an outline story map lists on the line after another's heading"):
+    with before.each:
+        self.root = Path(tempfile.mkdtemp())
+        (self.root / "board" / ".context").mkdir(parents=True)
+        self.path = self.root / _MAP_FILE
+        self.path.write_text(_LISTED_STORIES, encoding="utf-8")
+        self.graph = Graph()
+        self.graph.load_files(str(self.root), ["stories"], [_MAP_FILE])
+        self.nodes = {node.name: node for node in self.graph.practices.named("stories").reading.in_graph.nodes()}
+
+    with after.each:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with context("moved before the story above it, the last of its epic"):
+        with before.each:
+            OutlineNodeLines(self.nodes["Add Book"], self.graph.file_texts).moved_before(self.nodes["View Book"])
+
+        with it("should move only its heading, leaving the blank line before the next epic where it was"):
+            expect(self.path.read_text(encoding="utf-8")).to(equal(_LISTED_STORIES.replace(
+                "## (S) Customer --> View Book\n## (S) Shop Clerk --> Add Book\n", "## (S) Shop Clerk --> Add Book\n## (S) Customer --> View Book\n")))
