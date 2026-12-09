@@ -307,6 +307,8 @@ The steps planned for one item, numbered from 1, and their pointer, the first st
 + ItemSteps(prompt: str, steps: list[PromptStep])
 ------
 + listed: list[PromptStep]
++ shown: list[ShownStep]
+	// listed, each step naming a CDD tool carrying its StepTool's data as tool; what Item's steps data field answers, while the queue's file keeps listed
 + pointer: int
 ----
 + done(number: int)
@@ -321,6 +323,26 @@ The steps planned for one item, numbered from 1, and their pointer, the first st
 + take_off_interruptions(): list[str]
 ---<<raises>>--> StepNotPlanned
 ---<<raises>>--> StepStateUnknown
+---<<reads tool with>>--> StepTool
+
+## StepTool
+
+The CDD tool a step's text names, written `<action> <practice>-<fidelity> in <format>` as the robots' official CDD tool list sets out, such as `generate stories-scenarios in markdown`: its action, its fidelity's slug, its format, and, from the practice catalogue, the fidelity's stage and its practice's short name and colour, which the band draws as the chat bar's marks. The practices are made once in the process (`PRACTICE_CATALOGUE.create_all()`), so each queue read only looks the fidelity up.
+
++ StepTool(action: str, fidelity: str, format: str, stage: str, practice: str, colour: str)
+------
++ action: str
++ fidelity: str
++ format: str
++ stage: str
++ practice: str
+	// the practice's short name, such as Stories or CE
++ colour: str
++ data: dict
+----
++ named_in(text: str): StepTool | None
+	// none for text naming no action of the action catalogue before a fidelity slug, or a fidelity no registered practice has
+---<<looks fidelity up in>>--> PracticeCatalogue
 
 ## ItemTextEmpty : ValueError
 
