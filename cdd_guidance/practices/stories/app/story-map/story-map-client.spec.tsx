@@ -23,7 +23,7 @@ const FILE = '.context/story-map.md'
 // The parts every node of the map is sent with: its graph node's, its file and path, and its description.
 const node = (path: string, name: string, type: string, description_text = '') => ({ node_id: `stories:${type}:${FILE}:${name}`, name, type, type_label: type, read_path: path, source: null, practice: 'stories', file: FILE, description_text })
 const SUB_EPIC = 'ep-subep1'
-const story = (path: string, name: string) => ({ ...node(path, name, 'Story'), story_type: 'user', scenarios: [], acceptance_tests: [], scenarios_files: [] })
+const story = (path: string, name: string) => ({ ...node(path, name, 'Story'), story_type: 'user', actor: '', scenarios: [], acceptance_tests: [], scenarios_files: [] })
 const OPEN_STORY_UI = 'st-open01'
 const TRACE_STORY = 'st-trace1'
 const INCREMENT = 'in-incr01'
@@ -199,6 +199,19 @@ describe('an edit through the story map tools', () => {
     const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/edit-description': CHECKOUT_FLOW }, posted)), CHECKOUT_FLOW)
     await storyNamed(client, 'Trace Story Through Artifacts').describe('Requested: one trace view.')
     expect(posted).toEqual([{ path: toolPath('story', TRACE_STORY, 'edit-description'), body: { description: 'Requested: one trace view.' } }])
+  })
+
+  it("should change a story's actor through its own tool", async () => {
+    const posted: Posted[] = []
+    const client = new StoryMapClient(new StoryMapApi(() => {}, serverAnswering({ '/change-actor': CHECKOUT_FLOW }, posted)), CHECKOUT_FLOW)
+    await storyNamed(client, 'Trace Story Through Artifacts').changeActor('Product Owner')
+    expect(posted).toEqual([{ path: toolPath('story', TRACE_STORY, 'change-actor'), body: { actor: 'Product Owner' } }])
+  })
+
+  it("should show a story's new actor before its change answers", () => {
+    const client = new StoryMapClient(new StoryMapApi(() => {}, () => new Promise(() => {})), CHECKOUT_FLOW)
+    void storyNamed(client, 'Trace Story Through Artifacts').changeActor('Product Owner')
+    expect(storyNamed(client, 'Trace Story Through Artifacts').actor).toBe('Product Owner')
   })
 
   it("should give a story to an increment through the increment's own tool", async () => {

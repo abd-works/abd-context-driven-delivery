@@ -1535,6 +1535,13 @@ class Story(CodeHeld):
 
     @property
     @data_field
+    def actor(self) -> str:
+        """The one the story's heading points from, such as Customer in ``(S) Customer --> Search Books``, which a view
+        shows and changes through ``change_actor``; empty for a story no one is named for."""
+        return self.actors[0] if self.actors else ""
+
+    @property
+    @data_field
     def acceptance_tests(self) -> List[str]:
         """The story tests in code that write its scenarios, as paths from the project, which the knowledge graph places
         them in: they are read, not edited, through the story map; none for a story read from its file alone."""

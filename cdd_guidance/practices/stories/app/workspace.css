@@ -547,6 +547,23 @@ body {
   /* first row - centered type label with rule, icons on sides */
 }
 
+/* The story's actor, above its name, as the heading writes it before the arrow: small and muted, typed into in place. */
+.story-actor-input {
+  order: 1;
+  border: none;
+  outline: none;
+  background: transparent;
+  font-family: var(--font-sans);
+  font-size: var(--text-xs, 11px);
+  font-style: italic;
+  color: var(--text-muted, var(--text));
+  padding: 0;
+  margin-bottom: 2px;
+  width: 100%;
+}
+.story-actor-input::placeholder { opacity: 0.4; }
+.story-actor-input:focus { color: var(--text); }
+
 .story-name-input {
   order: 1;                   /* second row - takes remaining space */
   flex: 1 1 auto;

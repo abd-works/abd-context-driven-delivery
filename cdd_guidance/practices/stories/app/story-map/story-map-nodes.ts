@@ -51,7 +51,7 @@ export const BEING_NAMED = 'being-named'
 // the page shows it with.
 export function shownAdding(added: Adding, file: string): StoryMapData['epics'][number] | StoryData | ScenarioData | IncrementData {
   const node = { node_id: added.read_path, name: added.name, type: '', read_path: added.read_path, source: null, type_label: '', practice: 'stories', file, description_text: '' }
-  if (added.kind === 'story') return { ...node, type: 'Story', scenarios: [], story_type: 'user', acceptance_tests: [], scenarios_files: [] }
+  if (added.kind === 'story') return { ...node, type: 'Story', scenarios: [], story_type: 'user', actor: '', acceptance_tests: [], scenarios_files: [] }
   if (added.kind === 'scenario') return { ...node, type: 'Scenario', steps: [], examples: [] }
   if (added.kind === 'increment') return { ...node, type: 'Increment', stories: [] }
   return { ...node, type: added.parent ? 'SubEpic' : 'Epic', epics: [], stories: [] }
@@ -328,7 +328,7 @@ export class EpicOnPage extends StoryNodeOnPage<EpicClientGenerated> {
   }
 }
 
-export class StoryOnPage extends StoryNodeOnPage {
+export class StoryOnPage extends StoryNodeOnPage<StoryClientGenerated> {
   constructor(
     map: StoryMapClient,
     private readonly story: StoryData,
@@ -351,6 +351,16 @@ export class StoryOnPage extends StoryNodeOnPage {
 
   get storyType(): string {
     return this.story.story_type
+  }
+
+  // The one the story's heading points from, such as Customer; empty when no one is named.
+  get actor(): string {
+    return this.story.actor
+  }
+
+  // Name actor as the one the story serves, shown at once and saved through the story's own tool.
+  changeActor(actor: string): Answer {
+    return this.edited(changed(this.id, story => ({ ...story, actor })), tools => tools.changeActor(actor))
   }
 
   // The story's acceptance-test files, which open in the chat bar's file viewer.

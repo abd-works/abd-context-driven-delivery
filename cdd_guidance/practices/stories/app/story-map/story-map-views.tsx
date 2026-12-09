@@ -1795,8 +1795,36 @@ function StoryCardHeader({ story, row, increment, isFirst, isExpanded, onNodeCli
           </span>
         </div>
       </div>
+      <StoryActorEditor story={story} edit={edit} />
       <StoryNameEditor story={story} edit={edit} />
     </div>
+  );
+}
+
+// The one the story serves, its heading's actor, changed in place and saved on Enter or when the person leaves the
+// field; an empty field names no one.
+function StoryActorEditor({ story, edit }: Pick<StoryCardProps, 'story' | 'edit'>) {
+  const [actor, setActor] = useState(story.actor);
+  useEffect(() => setActor(story.actor), [story.actor]);
+  const save = () => {
+    const typed = actor.trim();
+    if (typed !== story.actor) edit(() => story.changeActor(typed));
+  };
+  return (
+    <input
+      className="story-actor-input"
+      aria-label={`Actor of ${story.name}`}
+      placeholder="actor"
+      value={actor}
+      onClick={(e) => e.stopPropagation()}
+      onDoubleClick={(e) => { e.stopPropagation(); e.currentTarget.select(); }}
+      onChange={(e) => setActor(e.target.value)}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === 'Tab') { e.preventDefault(); save(); }
+        if (e.key === 'Escape') setActor(story.actor);
+      }}
+      onBlur={save}
+    />
   );
 }
 
