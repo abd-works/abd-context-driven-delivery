@@ -377,6 +377,10 @@ If this change will not stay here, follow `practices/stories/stories-scenarios.m
 stage: hardening
 ```
 
+#### Overview
+
+Make the release ready for production: test it by hand where its stories are thinly tested, run every story test as a regression, and turn each defect found into a scenario and a test.
+
 ---
 
 ## Common mistakes still being made

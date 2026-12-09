@@ -186,6 +186,8 @@ leaves_out:
 
 #### Overview
 
+Design the classes of the code before any body is written: each class's public operations, the state it holds, and how classes relate.
+
 **Other formats:** markdown for a language model and `drawio` through `model/drawio` for a class diagram. The same classes, operations, and relationships must appear in every selected representation.
 
 Design the object model — the classes, what they remember and do, and how they relate.

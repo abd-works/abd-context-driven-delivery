@@ -19,7 +19,7 @@ class SubAgent:
     @skill(name="sub-agent")
     @agent_instructions
     def sub_agent(self, instructions: str, summary: str = "") -> str:
-        """Delegate {{summary}} using the sub-agent skill.
+        """Hand work to a background sub-agent and keep working without waiting. Delegate {{summary}} using the sub-agent skill.
 
         Do not call this MCP tool from inside the sub-agent.
         """

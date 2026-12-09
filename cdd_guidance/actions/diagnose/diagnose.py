@@ -22,7 +22,7 @@ class Diagnose(GuidanceAction):
     @skill
     @agent_tool
     def diagnose(self, guidance: GuidanceArg | None = None) -> str:
-        """A discipline for hard bugs. Skip phases only when explicitly justified.
+        """Find and fix a hard bug through a disciplined diagnosis that ends in a regression test. Skip phases only when explicitly justified.
 
         Omit guidance to run the six phases alone. When guidance is passed, those practice rules apply while fixing and while writing the regression test.
 

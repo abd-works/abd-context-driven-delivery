@@ -894,7 +894,7 @@ with description("a practice guidance class") as self:
 
                 overview = "## Overview\n\nsample preamble\n\nsecond paragraph\n\n---"
                 writer = SkillInstallation.into(InstallTarget(IdeLayout("Cursor"), self.tree))
-                self.description = writer._skill_overview(type("Host", (), {"overview": overview})(), [overview])
+                self.description = writer._skill_overview(type("Tool", (), {"toolset": type("Host", (), {"overview": overview})()})(), [overview])
 
             with it("should describe the skill with the opening paragraph alone"):
                 expect(self.description).to(equal("sample preamble"))

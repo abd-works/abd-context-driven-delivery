@@ -360,6 +360,10 @@ If this change will not stay here, follow `practices/bdd/bdd-behavior.mdc`.
 stage: hardening
 ```
 
+#### Overview
+
+Make the release ready for production: run every BDD spec as a regression, test by hand where the specs are thin, and turn each defect found into a spec.
+
 ---
 
 ## Common mistakes still being made

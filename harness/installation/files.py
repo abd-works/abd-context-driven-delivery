@@ -290,7 +290,7 @@ class SkillInstallation(FileInstallation):
         return Path("skills") / (skill_folder if self.layout.nests_skills else self._flat_skill_folder(skill_folder)) / "SKILL.md"
 
     def front_matter(self, tool: AgentTool, relative: Path, parts: list[str], text: str) -> str:
-        description = self._first_sentence(self._skill_overview(tool.toolset, parts)) or relative.parent.name
+        description = self._first_sentence(self._skill_overview(tool, parts)) or relative.parent.name
         indented = "\n".join(f"  {line}" if line else "  " for line in description.splitlines())
         return f"---\nname: {relative.parent.name}\ndescription: >-\n{indented}\n---\n\n"
 
@@ -316,9 +316,12 @@ class SkillInstallation(FileInstallation):
             return folder
         return folder / operation
 
-    def _skill_overview(self, toolset: AgentToolSet, parts: list[str]) -> str:
-        overview = (toolset.overview or "").strip()
-        source = overview or (parts[0] if parts else "")
+    def _skill_overview(self, tool: AgentTool, parts: list[str]) -> str:
+        """What the skill's description is read from: its toolset's overview, else the operation's own docstring, which
+        says what it does, rather than the first part of its body, which may be a preamble every sub-agent skill or
+        schema-guided action shares, such as "Hand work to a background sub-agent"."""
+        overview = (tool.toolset.overview or "").strip()
+        source = overview or (getattr(tool, "docstring", "") or "").strip() or (parts[0] if parts else "")
         return self._first_paragraph(self._without_mcp_invoke(source))
 
     def _first_sentence(self, paragraph: str) -> str:

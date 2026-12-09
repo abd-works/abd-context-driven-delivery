@@ -140,3 +140,9 @@ with description("a skill's description, which every chat's start-up lists for e
         with it("should keep the file name whole"):
             text = _described(self.writer, "Render the story map into story-map.md beside it. Then publish it.")
             expect(text).to(contain("  Render the story map into story-map.md beside it.\n"))
+
+    with context("with no overview, and a body that opens with the preamble every sub-agent skill shares"):
+        with it("should describe the skill with the operation's own docstring"):
+            tool = type("Tool", (), {"toolset": type("Host", (), {"overview": ""})(), "docstring": "Find and fix a hard bug in six phases. Then test it."})()
+            text = self.writer.front_matter(tool, Path("skills") / "diagnose" / "SKILL.md", ["Hand work to a background sub-agent and continue without waiting.", "Find and fix"], "")
+            expect(text).to(contain("  Find and fix a hard bug in six phases.\n"))

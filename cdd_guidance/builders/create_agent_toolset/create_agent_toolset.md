@@ -8,6 +8,9 @@ Every generate ends with **validate**.
 
 ---
 # Overview
+
+Create a new agent toolset: a Python class whose decorated operations the installer publishes as MCP tools, skills, commands and rules.
+
 ## Matching by the car example
 
 - **`matching-by`** — Shape the new toolset after **`_examples/car/`**. Same decorator annotations, `self` first parameter on `@agent_instructions`, `tools(...)` / `instructions(...)` wrappers, ordinary `@property` state — not a parallel layout, not `@resource`, not bare `self.tool()` in a recipe.
