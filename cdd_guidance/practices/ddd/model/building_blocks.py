@@ -8,12 +8,15 @@ its stereotypes, its members, and the invariants it lists. Each format writes th
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.agent_tools import agent_tool, agent_toolset
 from harness.graph.heading_node_lines import HeadingNodeLines
 from harness.graph.moved_in_graph import MovedInGraph
+from harness.graph.node_names import NodeNames
 from harness.graph.persistent_node import OwnLinesNotWritten, PersistentNode, persisted
+from harness.markdown.format import Format
 from harness.markdown.markdown import heading_anchor
 from harness.mcp.mcp_annotations import mcp
 
@@ -32,7 +35,6 @@ if TYPE_CHECKING:
     from harness.guidance.guidance import PracticeGuidance
 
 # The facts of a building block its declaration in code writes too, which the class Clean Engineering read there holds.
-_DECLARED_FACTS = frozenset({"stereotypes", "bases"})
 # The order a card writes the stereotypes it knows, before any other.
 _ORDER = ("Aggregate Root", "Entity", "Value Object", "Repository")
 
@@ -173,16 +175,29 @@ class DomainClass(DomainNode, OoadClass):
         return self.moved_before(other)
 
     def renamed_on_own_lines(self, lines: "NodeLines", name: str) -> None:
-        """Write name as the building block's name on its own lines in the file its tools named it by: its card, or its
-        declaration in code, rendered again by that format's adapter with the new name (``_span_rendered``), every line
-        the rename does not change as it was."""
-        if not self._span_rendered(self.lines_format, self._own_place, "rename", {"name": name}):
+        """Write name as the building block's name on lines, its own lines in one of its files: its card, read and
+        rendered again with the new name as the DDD document writes a card, or its declaration in code, rendered again
+        by the code format's adapter (``_span_rendered``), every line the rename does not change as it was. The class
+        code declares it as, found by its `isA` link, is called name too, as a read of the renamed code calls it."""
+        card = self.span_read(lines.text, None) if lines.text else None
+        if card is not None:
+            before = self.span_render(card)
+            card.name = name
+            written = lines.rendered_over(before, self.span_render(card))
+        else:
+            written = self._span_rendered(self.lines_format, self._own_place, "rename", {"name": name})
+        if not written:
             raise OwnLinesNotWritten(self, "rename")
+        declared = self._declared_class
+        if declared is not None:
+            NodeNames(declared.practice.reading.in_graph).call(declared, name)
 
     def span_edited(self, read: PersistentNode, operation: str, arguments: dict) -> None:
         """Make operation's edit on read, this block as a format's adapter read it from its card or its declaration:
         renamed, described, or given a new member on its card; code writes no description and takes no member a
-        card declares, so its declaration is left as it was; every other edit as any class makes it."""
+        card declares, so its declaration is left as it was; every other edit as any class makes it. An edit the block
+        cannot take is refused before any line is written (``_refused``)."""
+        self._refused(operation)
         if operation == "rename":
             read.name = arguments["name"]
         elif operation in ("edit_description", "new_member") and not isinstance(read, DomainClass):
@@ -202,28 +217,54 @@ class DomainClass(DomainNode, OoadClass):
             super().span_edited(read, operation, arguments)
 
     def span_taken(self, moved: "MovedInGraph", operation: str, arguments: dict) -> None:
-        """Have the knowledge graph take the edit as a read of the block's file gives it. A block read from its card is
-        read again from the card, under its aggregate: its stereotypes make it the kind of block it is, a root, an
-        entity or a value object, which a fact given to the node it was cannot change (``read_again_from_span``). A
-        block read from code is given each fact the edit sets, and so is the class Clean Engineering read there, as the
-        code now declares it, found by the `isA` link the read made between them; and the block becomes the
-        kind the class's stereotypes now name (``DddReading.block_retyped``)."""
+        """Have the knowledge graph take the edit as a read of the block's files gives it. A block read from its card,
+        named by it, is read again from the card under its aggregate: its stereotypes make it the kind of block it is,
+        which a fact given to the node it was cannot change (``read_again_from_span``). Any other block is given each
+        fact the edit sets, or its member taken off or renamed, as any class takes it; a block read from code holds no
+        member of its own, since its members are the class's. An edit code declares (``OoadClass.rendered_edits``) is
+        taken by the class Clean Engineering read from the code too, found by the `isA` link the read made between
+        them, as that class takes it; and a block read from code becomes the kind the class's stereotypes now name
+        (``DddReading.block_retyped``)."""
+        self._refused(operation)
         node = self._graph_node
+        declared = self._declared_class
         if node.source.file == self.change_file and self.lines_format == "markdown":
             self.read_again_from_span(moved)
+        elif not (operation in ("remove_member", "rename_member") and not self._has_card):
+            super().span_taken(moved, operation, arguments)
+        if declared is None or operation not in OoadClass.rendered_edits:
             return
-        in_graph = node.practice.reading.in_graph
-        declared = next((edge.child for edge in in_graph.edge_index.leaving(node) if edge.kind == "isA"), None)
-        super().span_taken(moved, operation, arguments)
-        if declared is None:
-            return
-        moved_in_code = MovedInGraph(declared.practice.reading.in_graph, declared.source.file)
-        for fact in _DECLARED_FACTS & set(arguments):
-            moved_in_code.fact_given(declared, fact, arguments[fact])
-        node.practice.reading.block_retyped(node, kind_named_by(declared.get_fact("stereotypes") or []))
+        declared_class = OoadClass.from_graph_node(declared, declared.practice)
+        declared_class.span_taken(MovedInGraph(declared.practice.reading.in_graph, declared.source.file), operation, arguments)
+        if self._read_from_code:
+            node.practice.reading.block_retyped(node, kind_named_by(declared.get_fact("stereotypes") or []))
+
+    def _refused(self, operation: str) -> None:
+        """Refuse operation when the block cannot take it (*OwnLinesNotWritten*): a new member on a block code declares,
+        which the graph reads from its code and cannot read again from its card; a description on a block with no
+        card, since code writes none."""
+        if (operation == "new_member" and self._read_from_code) or (operation == "edit_description" and not self._has_card):
+            raise OwnLinesNotWritten(self, operation)
+
+    @property
+    def _has_card(self) -> bool:
+        """Whether a DDD document writes the block's card, which holds its members as the card declares them."""
+        return "markdown" in self._graph_node.places
+
+    @property
+    def _declared_class(self) -> "Node | None":
+        """The class Clean Engineering read from the code that declares this block, which the read linked the block to
+        by an `isA` edge; none for a block no code declares."""
+        node = self._graph_node
+        return next((edge.child for edge in node.practice.reading.in_graph.edge_index.leaving(node) if edge.kind == "isA"), None)
+
+    @property
+    def _read_from_code(self) -> bool:
+        """Whether the block was read from the code that declares it, not from a card."""
+        return Format.from_extension(Path(self._graph_node.source.file).suffix).is_code
 
     @staticmethod
-    def named(name: str, stereotypes: list[str]) -> "DomainClass":
+    def from_stereotypes(name: str, stereotypes: list[str]) -> "DomainClass":
         """An empty card of the building block its stereotypes name; a plain class for none."""
         marks = ordered_stereotypes(stereotypes)
         card = _BLOCK_OF_KIND.get(kind_named_by(marks), DomainClass)(name, 0)
@@ -233,14 +274,14 @@ class DomainClass(DomainNode, OoadClass):
     @staticmethod
     def from_heading(heading: str) -> "DomainClass":
         """An empty card for `Name <<Stereotype>> …`."""
-        return DomainClass.named(plain_class_name(heading), marks_in(heading))
+        return DomainClass.from_stereotypes(plain_class_name(heading), marks_in(heading))
 
     @staticmethod
     def from_code(oclass: OoadClass) -> "DomainClass":
         """The card a class read from code or a class drawing is: the building block its DDD stereotypes, or its name,
         make it, holding the class's own members, without its constructor, its intent, and the place its
         node gives it."""
-        card = DomainClass.named(oclass.name, TacticalClass(oclass).building_block_stereotypes)
+        card = DomainClass.from_stereotypes(oclass.name, TacticalClass(oclass).building_block_stereotypes)
         card.sequential_order = oclass.sequential_order
         card.intent = oclass.intent
         card.node_place = oclass.node_place

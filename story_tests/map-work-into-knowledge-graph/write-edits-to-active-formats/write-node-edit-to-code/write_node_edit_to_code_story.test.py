@@ -5,7 +5,7 @@ import logging
 import sys
 from pathlib import Path
 
-from expects import be_empty, equal, expect
+from expects import be_empty, equal, expect, raise_error
 
 from harness.agent_tools.agent_tools import ToolsetReference
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
@@ -16,6 +16,7 @@ RepositoryToolsets(Path(__file__).resolve().parents[4]).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: E402,F401 - registers the patterns a graph applies as overlays
+from harness.graph.persistent_node import OwnLinesNotWritten  # noqa: E402
 from harness.markdown.format import Format  # noqa: E402
 from harness.mcp.mcp_server import ProjectToolsets  # noqa: E402
 from space.session.spec_support.throwaway_project import ThrowawayProject  # noqa: E402
@@ -143,6 +144,25 @@ class CodeProject:
     @property
     def last_change(self) -> int:
         return ToolCall({}, self.root).session.graph.changes.last_position
+
+
+# A factory the aggregate's code declares and the domain model draws no card of, as the tactics fidelity adds one.
+ORDER_FACTORY = '''
+
+@factory
+class OrderFactory:
+    """Module: Ordering | custom · Order"""
+
+    lines: OrderLine
+
+    def __init__(self, lines: OrderLine) -> None:
+        self.lines = lines
+
+    def order_for(self, bookId: BookId) -> Order:
+        raise NotImplementedError
+'''
+AGGREGATE_WITH_FACTORY_TEXT = AGGREGATE_CODE_TEXT.rstrip("\n") + "\n" + ORDER_FACTORY
+FACTORY_PATH = "ordering/order/order-factory"
 
 
 # The describe of the spec change log in its code, and its two contexts, as the graph reads their paths.
@@ -287,6 +307,83 @@ with story("Write Node Edit To Code"):
             expect(self.project.passed("python")).to(equal(self.project.last_change))
         with and_("the knowledge graph holds the class, and the building block it is, as a fresh read of ordering/order/order.py does"):
             expect(self.project.nodes_held_in(AGGREGATE_CODE)).to(equal(self.project.nodes_read_again_in(AGGREGATE_CODE)))
+
+    with scenario("A tactical building block code declares is edited by rendering its declaration through the code format's adapter | renames to OrderMaker | class OrderMaker: in place of class OrderFactory:"):
+        with given("the markdown format is active for the DDD practice's model, and python for its tactics"):
+            self.project = CodeProject({DOMAIN_MODEL: DOMAIN_MODEL_TEXT, AGGREGATE_CODE: AGGREGATE_WITH_FACTORY_TEXT, BOUNDED_CONTEXT: "# Ordering\n"}, "ddd", {"model": "markdown", "tactics": "python"})
+        with and_("ordering/order/order.py declares the factory OrderFactory under @factory, and .context/domain-model.md holds no card of it"):
+            pass
+        with when('the Agent renames to OrderMaker the factory OrderFactory through its node tool, naming it by ordering/order/order.py'):
+            # Agent -> domain-class.rename -> DomainClass.renamed_on_own_lines -> NodeNames.call(declared class)
+            #   -> PythonClass.span_read -> DomainClass.span_edited -> NodeLines.rendered_over -> DomainClass.span_taken
+            self.project.call_from_chat("domain-class.rename", file=AGGREGATE_CODE, read_path=FACTORY_PATH, name="OrderMaker")
+        with then("ordering/order/order.py declares class OrderMaker: in place of class OrderFactory:, every other line as it was, as the python format's adapter renders the edited class"):
+            code = (self.project.root / AGGREGATE_CODE).read_text(encoding="utf-8")
+            expect(code).to(equal(AGGREGATE_WITH_FACTORY_TEXT.replace('class OrderFactory:', 'class OrderMaker:')))
+        with and_("the python format has passed the edit in the Change Log"):
+            expect(self.project.passed("python")).to(equal(self.project.last_change))
+        with and_("the knowledge graph holds the class, and the building block it is, as a fresh read of ordering/order/order.py does"):
+            expect(self.project.nodes_held_in(AGGREGATE_CODE)).to(equal(self.project.nodes_read_again_in(AGGREGATE_CODE)))
+
+    with scenario("A tactical building block code declares is edited by rendering its declaration through the code format's adapter | sets the base Maker of | class OrderFactory(Maker):"):
+        with given("the markdown format is active for the DDD practice's model, and python for its tactics"):
+            self.project = CodeProject({DOMAIN_MODEL: DOMAIN_MODEL_TEXT, AGGREGATE_CODE: AGGREGATE_WITH_FACTORY_TEXT, BOUNDED_CONTEXT: "# Ordering\n"}, "ddd", {"model": "markdown", "tactics": "python"})
+        with and_("ordering/order/order.py declares the factory OrderFactory under @factory, and .context/domain-model.md holds no card of it"):
+            pass
+        with when('the Agent sets the base Maker of the factory OrderFactory through its node tool, naming it by ordering/order/order.py'):
+            # Agent -> domain-class.set_bases -> PersistentNode.rendered
+            #   -> PythonClass.span_read -> DomainClass.span_edited -> NodeLines.rendered_over -> DomainClass.span_taken
+            self.project.call_from_chat("domain-class.set_bases", file=AGGREGATE_CODE, read_path=FACTORY_PATH, bases=["Maker"])
+        with then("ordering/order/order.py declares class OrderFactory(Maker):, every other line as it was, as the python format's adapter renders the edited class"):
+            code = (self.project.root / AGGREGATE_CODE).read_text(encoding="utf-8")
+            expect(code).to(equal(AGGREGATE_WITH_FACTORY_TEXT.replace('class OrderFactory:', 'class OrderFactory(Maker):')))
+        with and_("the python format has passed the edit in the Change Log"):
+            expect(self.project.passed("python")).to(equal(self.project.last_change))
+        with and_("the knowledge graph holds the class, and the building block it is, as a fresh read of ordering/order/order.py does"):
+            expect(self.project.nodes_held_in(AGGREGATE_CODE)).to(equal(self.project.nodes_read_again_in(AGGREGATE_CODE)))
+
+    with scenario("A tactical building block code declares is edited by rendering its declaration through the code format's adapter | makes a domain service of | @domain_service in place of @factory"):
+        with given("the markdown format is active for the DDD practice's model, and python for its tactics"):
+            self.project = CodeProject({DOMAIN_MODEL: DOMAIN_MODEL_TEXT, AGGREGATE_CODE: AGGREGATE_WITH_FACTORY_TEXT, BOUNDED_CONTEXT: "# Ordering\n"}, "ddd", {"model": "markdown", "tactics": "python"})
+        with and_("ordering/order/order.py declares the factory OrderFactory under @factory, and .context/domain-model.md holds no card of it"):
+            pass
+        with when('the Agent makes a domain service of the factory OrderFactory through its node tool, naming it by ordering/order/order.py'):
+            # Agent -> domain-class.set_stereotypes -> PersistentNode.rendered -> DddReading.block_retyped
+            #   -> PythonClass.span_read -> DomainClass.span_edited -> NodeLines.rendered_over -> DomainClass.span_taken
+            self.project.call_from_chat("domain-class.set_stereotypes", file=AGGREGATE_CODE, read_path=FACTORY_PATH, stereotypes=["Domain Service"])
+        with then("ordering/order/order.py declares @domain_service in place of @factory, every other line as it was, as the python format's adapter renders the edited class"):
+            code = (self.project.root / AGGREGATE_CODE).read_text(encoding="utf-8")
+            expect(code).to(equal(AGGREGATE_WITH_FACTORY_TEXT.replace('@factory\nclass OrderFactory:', '@domain_service\nclass OrderFactory:')))
+        with and_("the python format has passed the edit in the Change Log"):
+            expect(self.project.passed("python")).to(equal(self.project.last_change))
+        with and_("the knowledge graph holds the class, and the building block it is, as a fresh read of ordering/order/order.py does"):
+            expect(self.project.nodes_held_in(AGGREGATE_CODE)).to(equal(self.project.nodes_read_again_in(AGGREGATE_CODE)))
+
+    with scenario('A building block code declares refuses an edit its files cannot hold | writes a description of | factory OrderFactory | , and .context/domain-model.md holds no card of it, so no file holds its description'):
+        with given("the markdown format is active for the DDD practice's model, and python for its tactics"):
+            self.project = CodeProject({DOMAIN_MODEL: DOMAIN_MODEL_TEXT, AGGREGATE_CODE: AGGREGATE_WITH_FACTORY_TEXT, BOUNDED_CONTEXT: "# Ordering\n"}, "ddd", {"model": "markdown", "tactics": "python"})
+        with and_('ordering/order/order.py declares the factory OrderFactory, and .context/domain-model.md holds no card of it, so no file holds its description'):
+            pass
+        with when('the Agent writes a description of the factory OrderFactory through its node tool, naming it by ordering/order/order.py'):
+            # Agent -> domain-class.edit_description -> PersistentNode.rendered -> DomainClass.span_taken -> OwnLinesNotWritten
+            self.call = lambda: self.project.call_from_chat("domain-class.edit_description", file=AGGREGATE_CODE, read_path=FACTORY_PATH, description="Makes an order for a book.")
+        with then('the node tool refuses the edit, naming the factory OrderFactory and the edit'):
+            expect(self.call).to(raise_error(OwnLinesNotWritten))
+        with and_("ordering/order/order.py and .context/domain-model.md are as they were"):
+            expect((self.project.lines_changed(AGGREGATE_CODE), self.project.lines_changed(DOMAIN_MODEL))).to(equal(([], [])))
+
+    with scenario('A building block code declares refuses an edit its files cannot hold | adds the member quantity: int to | value object OrderLine | , which the graph reads from its code and cannot read again from its card'):
+        with given("the markdown format is active for the DDD practice's model, and python for its tactics"):
+            self.project = CodeProject({DOMAIN_MODEL: DOMAIN_MODEL_TEXT, AGGREGATE_CODE: AGGREGATE_WITH_FACTORY_TEXT, BOUNDED_CONTEXT: "# Ordering\n"}, "ddd", {"model": "markdown", "tactics": "python"})
+        with and_('ordering/order/order.py declares the value object OrderLine, which the graph reads from its code and cannot read again from its card'):
+            pass
+        with when('the Agent adds the member quantity: int to the value object OrderLine through its node tool, naming it by ordering/order/order.py'):
+            # Agent -> domain-class.new_member -> PersistentNode.rendered -> DomainClass.span_taken -> OwnLinesNotWritten
+            self.call = lambda: self.project.call_from_chat("domain-class.new_member", file=AGGREGATE_CODE, read_path="ordering/order/order-line", declaration="quantity: int")
+        with then('the node tool refuses the edit, naming the value object OrderLine and the edit'):
+            expect(self.call).to(raise_error(OwnLinesNotWritten))
+        with and_("ordering/order/order.py and .context/domain-model.md are as they were"):
+            expect((self.project.lines_changed(AGGREGATE_CODE), self.project.lines_changed(DOMAIN_MODEL))).to(equal(([], [])))
 
     with scenario("Each practice writes its node's edit on the node's own lines in its code file | BDD | spec change log | harness/graph/change_log_spec.py"):
         with given("the code format is active for the BDD practice"):
