@@ -12,9 +12,10 @@ from mamba import after, before, context, description, it
 
 from harness.graph.edge import Edge, EdgeType
 from harness.graph.explorer import NodeSource
-from harness.graph.graph import Graph
+from harness.graph.graph import Graph, Node
 from harness.graph.lines_reached import ReachedOn
 from harness.graph.location import Location
+from harness.graph.saved_graph import NodeIdentity
 from harness.installation.data_class import data_of
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
@@ -107,3 +108,11 @@ with description("a node's source that reaches other nodes"):
         with it("should send each reach as the edge it follows and the line it is on"):
             edge = Edge(EdgeType.from_kind("invokes", "relationship"), "desk/lamp.py::Lamp.switch_on", LIGHT.node_id, {"named_on": ["14"]})
             expect(data_of(ReachedOn(edge, 14))).to(equal({"edge": {"kind": "invokes", "display": "relationship", "parent": "desk/lamp.py::Lamp.switch_on", "child": LIGHT.node_id, "facts": {"named_on": ["14"]}}, "line": 14}))
+
+
+# An increment of a thin slice, or a node a snapshot read with no file, has no source; a removal asks where it is
+# written to keep the files that write it (card 6bc5dadbf0fb).
+with description("a node read from no file"):
+    with it("should be written at no place"):
+        increment = Node(None, NodeIdentity(type="Increment", node_id="Maybe Later", name="Maybe Later"), None)
+        expect(increment.places).to(equal({}))

@@ -636,7 +636,7 @@ class Node:
         practice, else of another practice the graph holds, that reads the file's extension says; ``graph`` for a node
         read from no file of its own such as a module, or from a file no format reads; none for any other node without
         a file."""
-        file = self.source.file or ""
+        file = (self.source.file if self.source is not None else "") or ""
         if file in {"", "."}:
             return "graph" if self.type in {"Module", "Package"} else None
         return self.practice.formats.reading_with(Path(file), self.graph.practices.held.values()) or "graph"
@@ -684,8 +684,8 @@ class Node:
     @property
     def places(self) -> dict[str, Location]:
         """Where this node is written, by format: its own file's format first, then each other format it is written in
-        (``written_at``)."""
-        own = {str(self.file_language or "graph"): Location(self.source.file, self.source.start_line, self.source.end_line)}
+        (``written_at``); a node read from no source, such as a thin slice's increment, has no file of its own."""
+        own = {} if self.source is None else {str(self.file_language or "graph"): Location(self.source.file, self.source.start_line, self.source.end_line)}
         others = {name: Location(*place) for name, place in (self.data.get(WRITTEN_IN_FACT) or {}).items()}
         return {**own, **{name: place for name, place in others.items() if name not in own}}
 
