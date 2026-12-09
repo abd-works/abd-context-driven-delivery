@@ -442,14 +442,30 @@ class ClassModelAsRead:
         self._relative = relative
         model = reading.model_documents.model_described_by((Path(reading.in_graph.source_root) / relative).read_text(encoding="utf-8"))
         self._classes = [oclass for module in model.modules for oclass in module.classes]
-        self._described = DescribedClasses(reading, ClassNodes(reading))
+        self._nodes = ClassNodes(reading)
+        self._described = DescribedClasses(reading, self._nodes)
 
-    def part_at(self, path: str) -> OoadClass | None:
-        """The class whose card the document writes at path: its name's kebab case ends the path, as a read places it."""
-        return next((oclass for oclass in self._classes if Name(oclass.name).kebab == path.rsplit("/", 1)[-1]), None)
+    def part_at(self, path: str, parent: str | None = None) -> OoadClass | Operation | Property | None:
+        """The member, named by the path's end, of the class at path parent, whose name's kebab case ends that path;
+        else the class whose card the document writes at path: its name's kebab case ends the path, as a read places
+        it."""
+        last = path.rsplit("/", 1)[-1]
+        owner = next((oclass for oclass in self._classes if parent is not None and Name(oclass.name).kebab == parent.rsplit("/", 1)[-1]), None)
+        members = [*owner.public_properties, *owner.operations] if owner is not None else []
+        member = next((each for each in members if Name(each.name).kebab == last), None)
+        return member or next((oclass for oclass in self._classes if Name(oclass.name).kebab == last), None)
 
-    def recorded(self, part: OoadClass, parent: Node) -> None:
-        self._described.add_described(self._relative, parent, part)
+    def recorded(self, part: OoadClass | Operation | Property, parent: Node) -> None:
+        """Record part under parent: a class under its folder or the practice's root, as a read records a class no code
+        declares yet; a member under its class, as a read adds the members of a class (*ClassNodes*)."""
+        if isinstance(part, OoadClass):
+            self._described.add_described(self._relative, parent, part)
+            return
+        part.keep_owner()
+        if isinstance(part, Property):
+            self._nodes.add_property(self._relative, parent, part)
+        else:
+            self._nodes.add_operation(self._relative, parent, part)
 
 
 class ModelDocuments:

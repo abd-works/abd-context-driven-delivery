@@ -1248,7 +1248,7 @@ class DomainModelAsRead:
         self._document = _DomainDocument(relative, (reading.root / relative).read_text(encoding="utf-8"))
         self._domain = _DescribedDomain(reading, _ContextFolders(), _LinkedAggregates())
 
-    def part_at(self, path: str) -> Aggregate | None:
+    def part_at(self, path: str, parent: str | None = None) -> Aggregate | None:
         return next((each for each in self._document.map.every_aggregate if "/".join(heading_path(each)) == path), None)
 
     def recorded(self, part: Aggregate, parent: Node) -> None:

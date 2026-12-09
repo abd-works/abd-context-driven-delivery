@@ -138,7 +138,7 @@ class StoryPartsAsRead:
         """The file read as it is now, by itself, once."""
         return self._as_read.story_map()
 
-    def part_at(self, path: str) -> StoryNode | None:
+    def part_at(self, path: str, parent: str | None = None) -> StoryNode | None:
         return self._as_read.part_at(self.read, path)
 
     def recorded(self, part: StoryNode, parent: Node) -> None:

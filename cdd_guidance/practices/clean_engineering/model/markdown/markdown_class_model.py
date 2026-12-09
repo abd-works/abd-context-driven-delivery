@@ -163,6 +163,11 @@ class MarkdownOoadClass(OoadClass):
         if self._in_root or not lines.heading_renamed(self.name, name):
             raise OwnLinesNotWritten(self, "rename")
 
+    def member_put(self, card: List[str], declaration: str) -> tuple:
+        """Where the member declaration writes goes on card, the lines put in there and the member, as the class-card
+        notation puts a member (*ClassCard* ``member_put``)."""
+        return ClassCard(card).member_put(declaration)
+
     def heading_with(self, heading: str, facts: dict) -> str:
         """heading, its card's heading line, with facts, its stereotypes or bases, written as a card writes them
         (*ClassHeading*): its marks, name, bold and note as they were."""

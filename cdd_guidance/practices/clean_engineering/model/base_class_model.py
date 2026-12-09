@@ -6,7 +6,7 @@ from pathlib import Path
 from typing import Any, Iterable, List, Optional
 
 from harness.agent_tools import agent_tool, agent_toolset
-from harness.graph.persistent_node import persisted
+from harness.graph.persistent_node import OwnLinesNotWritten, persisted
 from harness.mcp.mcp_annotations import mcp
 from harness.annotations.name import Name
 from harness.graph.model_node import ModelChildren
@@ -144,6 +144,27 @@ class OoadClass(OoadNode):
         card = markdown(name, 1, intent=description.strip()).card_beside(self._own_heading_lines("add").text[0])
         parent = node.practice.reading.in_graph.edge_index.direct_parent(node)
         return self.put_after(card, "/".join(each for each in (parent.path if parent is not None else "", Name(name).kebab) if each))
+
+    @mcp
+    @agent_tool
+    @persisted
+    def new_member(self, declaration: str) -> OoadClass:
+        """Add a property or an operation declaration writes, such as `position: int` or `append(change: NodeChange):
+        NodeChange`, to this class's card in its markdown file, where the markdown format puts a member
+        (``MarkdownOoadClass.member_put``), every other line as it was, and answer the class
+        (``PersistentNode.put_in``)."""
+        node = self._graph_node
+        at, lines, member = self._written_by("markdown").member_put(self._own_heading_lines("add").text, declaration)
+        # A property hangs under its class as one of a group, which adds nothing to its path; an operation is the class's own.
+        kebab = Name(member.name).kebab
+        self.put_in(at, lines, kebab if isinstance(member, Property) else f"{node.path}/{kebab}")
+        return self
+
+    def member_put(self, card: List[str], declaration: str) -> tuple:
+        """Where a member declaration writes goes on card, this class's card as its format writes it, the lines put in
+        there and the member; a format's class says how, and a class no format's class writes refuses the addition
+        (*OwnLinesNotWritten*)."""
+        raise OwnLinesNotWritten(self, "add")
 
     @mcp
     @agent_tool

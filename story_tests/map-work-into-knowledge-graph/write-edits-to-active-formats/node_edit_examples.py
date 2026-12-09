@@ -27,6 +27,24 @@ One edit to the model.
 
 + position: int
 """
+# The same class model with members on each card: ChangeLog's constructor, property and operation under the card's
+# dividers, and NodeChange's card with no member yet, the last of the file.
+CLASS_MEMBERS_MODEL_TEXT = """# Change Log Persistence Model
+
+## ChangeLog
+
+The session's record of every edit.
+
++ ChangeLog(file: Path)
+------
++ last_position: int
+----
++ append(change: NodeChange): NodeChange
+
+## NodeChange <<Value Object>>
+
+One edit to the model.
+"""
 DOMAIN_MODEL = ".context/domain-model.md"
 # The bookshop's domain model, whose Ordering context holds the aggregate Order under its `### Order` heading.
 DOMAIN_MODEL_TEXT = (Path(__file__).resolve().parents[3] / "cdd_guidance/practices/ddd/model/_examples/trip/domain-model.md").read_text(encoding="utf-8")

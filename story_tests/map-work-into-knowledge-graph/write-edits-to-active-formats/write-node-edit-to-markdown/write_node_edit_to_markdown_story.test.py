@@ -21,7 +21,7 @@ from space.session.spec_support.throwaway_project import ThrowawayProject  # noq
 from story_test import and_, given, scenario, story, then, when  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from node_edit_examples import CLASS_CODE, CLASS_CODE_TEXT, BDD_REALIZATION, BDD_REALIZATION_TEXT, BDD_REALIZATION_TWO_CONTEXTS_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, DOMAIN_MODEL_TWO_AGGREGATES_TEXT, STORY_MAP, STORY_MAP_TEXT, UX_MAP, UX_MAP_TEXT  # noqa: E402
+from node_edit_examples import CLASS_CODE, CLASS_CODE_TEXT, CLASS_MEMBERS_MODEL_TEXT, BDD_REALIZATION, BDD_REALIZATION_TEXT, BDD_REALIZATION_TWO_CONTEXTS_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, DOMAIN_MODEL_TWO_AGGREGATES_TEXT, STORY_MAP, STORY_MAP_TEXT, UX_MAP, UX_MAP_TEXT  # noqa: E402
 
 # Epic: Map Work Into Knowledge Graph
 # Sub-epic: Write Edits To Active Formats
@@ -518,6 +518,74 @@ with story("Write Node Edit To Markdown"):
         with then(".context/domain-model.md holds the heading of Shelf at the end of the file, Catalog holding it, every other line as it was"):
             expect(self.project.written).to(equal(DOMAIN_MODEL_TEXT + "\n### Shelf\n"))
         with and_("the knowledge graph holds the nodes of .context/domain-model.md as a read of the file does now"):
+            held = self.project.nodes_held()
+            expect(held).to(equal(self.project.nodes_read_again()))
+        with and_("the markdown format has passed the addition in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("A class takes a new member on its card in its markdown file | property | first_position: int | class ChangeLog | + first_position: int just after + last_position: int, before ----"):
+        with given("the markdown format is active for the Clean Engineering practice"):
+            self.project = MarkdownProject(CLASS_MODEL, CLASS_MEMBERS_MODEL_TEXT, "clean_engineering", "model")
+        with and_("harness/graph/.context/change-log-persistence-model.md holds the card of the class ChangeLog"):
+            pass
+        with when("the Agent adds the property first_position: int to the class ChangeLog through its node tool"):
+            # Agent -> ooad-class.new_member -> PersistentNode.persist(change) -> MarkdownOoadClass.member_put -> ClassCard.member_put
+            #   -> PersistentNode.put_in -> HeadingNodeLines.put_in -> MovedInGraph.added -> ClassModelAsRead -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("ooad-class.new_member", file=CLASS_MODEL, read_path="change-log", declaration="first_position: int")
+        with then("the card of the class ChangeLog holds + first_position: int just after + last_position: int, before ----, every other line as it was"):
+            expect(self.project.written).to(equal(CLASS_MEMBERS_MODEL_TEXT.replace("+ last_position: int\n", "+ last_position: int\n+ first_position: int\n")))
+        with and_("the knowledge graph holds the nodes of harness/graph/.context/change-log-persistence-model.md as a read of the file does now"):
+            held = self.project.nodes_held()
+            expect(held).to(equal(self.project.nodes_read_again()))
+        with and_("the markdown format has passed the addition in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("A class takes a new member on its card in its markdown file | operation | after(position: int): list[NodeChange] | class ChangeLog | + after(position: int): list[NodeChange] just after + append(change: NodeChange): NodeChange"):
+        with given("the markdown format is active for the Clean Engineering practice"):
+            self.project = MarkdownProject(CLASS_MODEL, CLASS_MEMBERS_MODEL_TEXT, "clean_engineering", "model")
+        with and_("harness/graph/.context/change-log-persistence-model.md holds the card of the class ChangeLog"):
+            pass
+        with when("the Agent adds the operation after(position: int): list[NodeChange] to the class ChangeLog through its node tool"):
+            # Agent -> ooad-class.new_member -> PersistentNode.persist(change) -> MarkdownOoadClass.member_put -> ClassCard.member_put
+            #   -> PersistentNode.put_in -> HeadingNodeLines.put_in -> MovedInGraph.added -> ClassModelAsRead -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("ooad-class.new_member", file=CLASS_MODEL, read_path="change-log", declaration="after(position: int): list[NodeChange]")
+        with then("the card of the class ChangeLog holds + after(position: int): list[NodeChange] just after + append(change: NodeChange): NodeChange, every other line as it was"):
+            expect(self.project.written).to(equal(CLASS_MEMBERS_MODEL_TEXT.replace("+ append(change: NodeChange): NodeChange\n", "+ append(change: NodeChange): NodeChange\n+ after(position: int): list[NodeChange]\n")))
+        with and_("the knowledge graph holds the nodes of harness/graph/.context/change-log-persistence-model.md as a read of the file does now"):
+            held = self.project.nodes_held()
+            expect(held).to(equal(self.project.nodes_read_again()))
+        with and_("the markdown format has passed the addition in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("A class takes a new member on its card in its markdown file | property | position: int | class NodeChange | ------ and + position: int under its description, at the end of the file"):
+        with given("the markdown format is active for the Clean Engineering practice"):
+            self.project = MarkdownProject(CLASS_MODEL, CLASS_MEMBERS_MODEL_TEXT, "clean_engineering", "model")
+        with and_("harness/graph/.context/change-log-persistence-model.md holds the card of the class NodeChange"):
+            pass
+        with when("the Agent adds the property position: int to the class NodeChange through its node tool"):
+            # Agent -> ooad-class.new_member -> PersistentNode.persist(change) -> MarkdownOoadClass.member_put -> ClassCard.member_put
+            #   -> PersistentNode.put_in -> HeadingNodeLines.put_in -> MovedInGraph.added -> ClassModelAsRead -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("ooad-class.new_member", file=CLASS_MODEL, read_path="node-change", declaration="position: int")
+        with then("the card of the class NodeChange holds ------ and + position: int under its description, at the end of the file, every other line as it was"):
+            expect(self.project.written).to(equal(CLASS_MEMBERS_MODEL_TEXT + "\n------\n+ position: int\n"))
+        with and_("the knowledge graph holds the nodes of harness/graph/.context/change-log-persistence-model.md as a read of the file does now"):
+            held = self.project.nodes_held()
+            expect(held).to(equal(self.project.nodes_read_again()))
+        with and_("the markdown format has passed the addition in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("A class takes a new member on its card in its markdown file | operation | replay_on(graph: Graph): None | class NodeChange | ------, ---- and + replay_on(graph: Graph): None under its description, at the end of the file"):
+        with given("the markdown format is active for the Clean Engineering practice"):
+            self.project = MarkdownProject(CLASS_MODEL, CLASS_MEMBERS_MODEL_TEXT, "clean_engineering", "model")
+        with and_("harness/graph/.context/change-log-persistence-model.md holds the card of the class NodeChange"):
+            pass
+        with when("the Agent adds the operation replay_on(graph: Graph): None to the class NodeChange through its node tool"):
+            # Agent -> ooad-class.new_member -> PersistentNode.persist(change) -> MarkdownOoadClass.member_put -> ClassCard.member_put
+            #   -> PersistentNode.put_in -> HeadingNodeLines.put_in -> MovedInGraph.added -> ClassModelAsRead -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("ooad-class.new_member", file=CLASS_MODEL, read_path="node-change", declaration="replay_on(graph: Graph): None")
+        with then("the card of the class NodeChange holds ------, ---- and + replay_on(graph: Graph): None under its description, at the end of the file, every other line as it was"):
+            expect(self.project.written).to(equal(CLASS_MEMBERS_MODEL_TEXT + "\n------\n----\n+ replay_on(graph: Graph): None\n"))
+        with and_("the knowledge graph holds the nodes of harness/graph/.context/change-log-persistence-model.md as a read of the file does now"):
             held = self.project.nodes_held()
             expect(held).to(equal(self.project.nodes_read_again()))
         with and_("the markdown format has passed the addition in the Change Log"):

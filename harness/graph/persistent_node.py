@@ -409,6 +409,16 @@ class PersistentNode(ModelNode):
             raise OwnLinesNotWritten(self, "add")
         return self._taken_in(lambda: heading.put_after(lines), path, None if parent is in_graph.root else parent.path)
 
+    def put_in(self, at: int, lines: list[str], path: str) -> Node:
+        """Put lines, the own lines of a new node that this node holds within its own lines, such as a member on a
+        class's card, at at, counted from this node's heading (*HeadingNodeLines* ``put_in``), and have the knowledge
+        graph take the node at path under this one as the file now reads (``_taken_in``); answer the graph's new node. A
+        practice's node class declares the tool, such as a class's new property, and its format's node class says
+        where the lines go."""
+        node = self._graph_node
+        heading = self._own_heading_lines("add")
+        return self._taken_in(lambda: heading.put_in(at, lines), path, node.path)
+
     def _taken_in(self, put: Callable[[], None], path: str, parent: str | None) -> Node:
         """Put the new node's lines in (put), and have the knowledge graph take the node at path under the node at path
         parent, the root when none (*MovedInGraph* ``added``); the graph's new node. A file whose read gives no node at
@@ -454,6 +464,9 @@ class PersistentNode(ModelNode):
         node no code declares yet. Every other edit is written only once a format's node class says how."""
         if Format(format).is_code and (change.operation in _NO_CODE_LINE or change.operation.startswith("new_")):
             return change.operation != "remove" or not self.code_files_in(format)
+        if Format(format).is_code and change.operation in HEADING_FACTS:
+            # A fact on the heading of a node no code declares has nothing to write in code.
+            return not self.code_files_in(format)
         if format == "markdown" and (change.operation in ("move_before", "edit_description", "remove") or change.operation in HEADING_FACTS):
             return self._card_written(change)
         if format in DRAWN_FORMATS and change.operation in (*_NOT_DRAWN, "remove"):

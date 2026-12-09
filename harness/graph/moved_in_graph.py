@@ -28,8 +28,9 @@ class PartsAsRead(Protocol):
     read of the file records it. A practice's reading makes it (``PracticeReading.parts_as_read``), so *MovedInGraph*
     takes an addition without reading every file linked with the file again."""
 
-    def part_at(self, path: str) -> Any | None:
-        """The part the file writes at path on the knowledge graph; none when it writes none there."""
+    def part_at(self, path: str, parent: str | None = None) -> Any | None:
+        """The part the file writes at path on the knowledge graph, under the node at path parent when the path alone
+        does not say which, as a class's property is at its own name; none when it writes none there."""
 
     def recorded(self, part: Any, parent: Node) -> None:
         """Record part, a part of the file as it now reads, under parent, a node of the graph, as a read records it."""
@@ -101,7 +102,7 @@ class MovedInGraph:
         parts = self._nodes.root.practice.reading.parts_as_read(self._file)
         if parts is None or self._read_here(path) is not None:
             return False
-        made = parts.part_at(path)
+        made = parts.part_at(path, parent)
         parent_node = self._parent_node(parts, made, parent) if made is not None else None
         if parent_node is None:
             return False

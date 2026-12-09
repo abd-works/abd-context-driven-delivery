@@ -319,6 +319,11 @@ def _class_added() -> _Renamed:
 
 
 @functools.cache
+def _member_added() -> _Renamed:
+    return _project().renamed("ooad-class.new_member", file=_LEDGER_MODEL, read_path="entry", declaration="amount: int")
+
+
+@functools.cache
 def _screen_renamed() -> _Renamed:
     return _project().renamed("screen.rename", file=UX_MAP, read_path="ordering/catalog", name="Story Map")
 
@@ -403,6 +408,13 @@ with description("a single node edit, made from a chat's node tool on a project 
 
         with it("writes the addition in the change log"):
             expect(_class_added().logged).to(equal(["new_class_after"]))
+
+    with context("a member added to a class"):
+        with it("answers within a second"):
+            expect(_member_added().seconds).to(be_below(_ANSWER_BUDGET_SECONDS))
+
+        with it("writes the addition in the change log"):
+            expect(_member_added().logged).to(equal(["new_member"]))
 
 with description("a single node edit, made from the Story editor on a project the size of this repository's story map with markdown, drawio, whiteboard and code active") as self:
     with context("a story renamed"):

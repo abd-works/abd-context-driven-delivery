@@ -67,13 +67,23 @@ class HeadingNodeLines(NodeLines):
         lines, so this node and each node holding it ends on the new lines and the file ends as it did."""
         start, end = self._span_with_under
         own_end = start + len(without_blank_end(self._stripped[start:end]))
-        put = ["", *without_blank_end(lines)]
-        # With no blank line after its lines, the nodes ending with them, it and each node holding it, end on the new
-        # lines only once told, since a line put in after a node's last moves no end.
-        holders = [] if own_end < end else [each for each in self._in_graph.nodes() if each.source is not None and each.source.file == self._file and each.source.start_line <= start and each.source.end_line == own_end]
-        self._replace(own_end + 1, own_end, put)
+        # With a blank line after its lines, the nodes holding it end past the new lines already.
+        self._put_in_at(own_end + 1, ["", *without_blank_end(lines)], holders_end=own_end if own_end == end else None)
+
+    def put_in(self, at: int, lines: list[str]) -> None:
+        """Put in lines, such as a member's line on a class's card, at at, counted from its heading, the lines from
+        there on moved down; put in just after the line a node ends on, it and each node holding it end on the new
+        lines."""
+        at += self._start
+        self._put_in_at(at, lines, holders_end=at - 1)
+
+    def _put_in_at(self, at: int, lines: list[str], holders_end: int | None) -> None:
+        """Put in lines at line at of the file. The nodes ending on line holders_end, this node and each node holding
+        it, end on the new lines only once told, since a line put in after a node's last moves no end."""
+        holders = [] if holders_end is None else [each for each in self._in_graph.nodes() if each.source is not None and each.source.file == self._file and each.source.start_line <= self._start and each.source.end_line == holders_end]
+        self._replace(at, at - 1, lines)
         for each in holders:
-            each.source.end_line = own_end + len(put)
+            each.source.end_line = holders_end + len(lines)
 
     def put_after(self, lines: list[str]) -> None:
         """Put in lines, the own lines of a node just added beside this one, after its heading, the lines under it, every
