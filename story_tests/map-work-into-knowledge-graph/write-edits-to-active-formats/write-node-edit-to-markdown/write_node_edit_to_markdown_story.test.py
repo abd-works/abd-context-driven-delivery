@@ -21,7 +21,7 @@ from space.session.spec_support.throwaway_project import ThrowawayProject  # noq
 from story_test import and_, given, scenario, story, then, when  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from node_edit_examples import CLASS_CODE, CLASS_CODE_TEXT, CLASS_MEMBERS_MODEL_TEXT, BDD_REALIZATION, BDD_REALIZATION_TEXT, BDD_REALIZATION_TWO_CONTEXTS_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, DOMAIN_MODEL_TWO_AGGREGATES_TEXT, STORY_MAP, STORY_MAP_TEXT, UX_MAP, UX_MAP_TEXT  # noqa: E402
+from node_edit_examples import BOUNDED_CONTEXT_MAP, BOUNDED_CONTEXT_MAP_TEXT, CLASS_CODE, CLASS_CODE_TEXT, CLASS_MEMBERS_MODEL_TEXT, BDD_REALIZATION, BDD_REALIZATION_TEXT, BDD_REALIZATION_TWO_CONTEXTS_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, DOMAIN_MODEL_TWO_AGGREGATES_TEXT, STORY_MAP, STORY_MAP_TEXT, UX_MAP, UX_MAP_TEXT  # noqa: E402
 
 # Epic: Map Work Into Knowledge Graph
 # Sub-epic: Write Edits To Active Formats
@@ -197,6 +197,60 @@ with story("Write Node Edit To Markdown"):
         with and_("the markdown format has passed the rename in the Change Log"):
             expect(self.project.markdown_passed).to(equal(self.project.last_change))
 
+    with scenario("Each practice writes its node's edit on the node's own lines in its markdown file | DDD | bounded context Ordering | .context/domain-model.md"):
+        with given("the markdown format is active for the DDD practice"):
+            self.project = MarkdownProject(DOMAIN_MODEL, DOMAIN_MODEL_TEXT, "ddd", "model")
+        with and_(".context/domain-model.md holds the bounded context Ordering on its own lines"):
+            pass
+        with when("the Agent renames the bounded context Ordering through its node tool"):
+            # Agent -> bounded-context.rename -> PersistentNode.persist(change) -> BoundedContext.renamed_on_own_lines
+            #   -> BoundedContext.span_read -> BoundedContext.span_render -> NodeLines.rendered_over -> NodeNames.call -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("bounded-context.rename", file=DOMAIN_MODEL, read_path="ordering", name="Sales")
+        with then(".context/domain-model.md holds the new name on the bounded context Ordering's own lines"):
+            expect(self.project.lines_changed()).to(equal([("## Ordering | custom", "## Sales | custom")]))
+        with and_("every other line of .context/domain-model.md is as it was"):
+            expect(len(self.project.written.splitlines())).to(equal(len(DOMAIN_MODEL_TEXT.splitlines())))
+            held = self.project.nodes_held()
+            expect(held).to(equal(self.project.nodes_read_again()))
+        with and_("the markdown format has passed the rename in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("Each practice writes its node's edit on the node's own lines in its markdown file | DDD | bounded context Ordering | .context/bounded-context-map.md"):
+        with given("the markdown format is active for the DDD practice"):
+            self.project = MarkdownProject(BOUNDED_CONTEXT_MAP, BOUNDED_CONTEXT_MAP_TEXT, "ddd", "bounded_context")
+        with and_(".context/bounded-context-map.md holds the bounded context Ordering on its own lines"):
+            pass
+        with when("the Agent renames the bounded context Ordering through its node tool"):
+            # Agent -> bounded-context.rename -> PersistentNode.persist(change) -> BoundedContext.renamed_on_own_lines
+            #   -> BoundedContext.span_read -> BoundedContext.span_render -> NodeLines.rendered_over -> NodeNames.call -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("bounded-context.rename", file=BOUNDED_CONTEXT_MAP, read_path="ordering", name="Sales")
+        with then(".context/bounded-context-map.md holds the new name on the bounded context Ordering's own lines"):
+            expect(self.project.lines_changed()).to(equal([("## Ordering | custom", "## Sales | custom")]))
+        with and_("every other line of .context/bounded-context-map.md is as it was"):
+            expect(len(self.project.written.splitlines())).to(equal(len(BOUNDED_CONTEXT_MAP_TEXT.splitlines())))
+            held = self.project.nodes_held()
+            expect(held).to(equal(self.project.nodes_read_again()))
+        with and_("the markdown format has passed the rename in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("Each practice writes its node's edit on the node's own lines in its markdown file | DDD | aggregate Order | .context/bounded-context-map.md"):
+        with given("the markdown format is active for the DDD practice"):
+            self.project = MarkdownProject(BOUNDED_CONTEXT_MAP, BOUNDED_CONTEXT_MAP_TEXT, "ddd", "bounded_context")
+        with and_(".context/bounded-context-map.md holds the aggregate Order on its own lines"):
+            pass
+        with when("the Agent renames the aggregate Order through its node tool"):
+            # Agent -> aggregate.rename -> PersistentNode.persist(change) -> Aggregate.renamed_on_own_lines
+            #   -> Aggregate.span_read -> Aggregate.span_render -> NodeLines.rendered_over -> NodeNames.call -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("aggregate.rename", file=BOUNDED_CONTEXT_MAP, read_path="ordering/order", name="Purchase")
+        with then(".context/bounded-context-map.md holds the new name on the aggregate Order's own lines"):
+            expect(self.project.lines_changed()).to(equal([("### Order", "### Purchase")]))
+        with and_("every other line of .context/bounded-context-map.md is as it was"):
+            expect(len(self.project.written.splitlines())).to(equal(len(BOUNDED_CONTEXT_MAP_TEXT.splitlines())))
+            held = self.project.nodes_held()
+            expect(held).to(equal(self.project.nodes_read_again()))
+        with and_("the markdown format has passed the rename in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
     with scenario("Each practice writes its node's edit on the node's own lines in its markdown file | BDD | spec change log | .context/change-log-bdd-realization.md"):
         with given("the markdown format is active for the BDD practice"):
             self.project = MarkdownProject(BDD_REALIZATION, BDD_REALIZATION_TEXT, "bdd", "realization")
@@ -352,6 +406,23 @@ with story("Write Node Edit To Markdown"):
         with and_("the markdown format has passed the description edit in the Change Log"):
             expect(self.project.markdown_passed).to(equal(self.project.last_change))
 
+    with scenario("Each practice writes its node's description under the node's heading in its markdown file | DDD | aggregate Order | .context/bounded-context-map.md"):
+        with given("the markdown format is active for the DDD practice"):
+            self.project = MarkdownProject(BOUNDED_CONTEXT_MAP, BOUNDED_CONTEXT_MAP_TEXT, "ddd", "bounded_context")
+        with and_(".context/bounded-context-map.md holds the aggregate Order under its heading, its description just under it"):
+            pass
+        with when("the Agent edits the description of the aggregate Order through its node tool"):
+            # Agent -> aggregate.edit_description -> PersistentNode.persist(change) -> PersistentNode.described
+            #   -> HeadingNodeLines.described -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("aggregate.edit_description", file=BOUNDED_CONTEXT_MAP, read_path="ordering/order", description="An order keeps its lines and its total together.")
+        with then(".context/bounded-context-map.md holds the new description under the aggregate Order's heading, every other line as it was"):
+            expect(self.project.written).to(equal(BOUNDED_CONTEXT_MAP_TEXT.replace("### Order\n\n", "### Order\n\nAn order keeps its lines and its total together.\n\n")))
+        with and_("the knowledge graph holds the nodes of .context/bounded-context-map.md as a read of the file does now"):
+            held = self.project.nodes_held()
+            expect(held).to(equal(self.project.nodes_read_again()))
+        with and_("the markdown format has passed the description edit in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
     with scenario("A node code declares too is edited on its card's heading lines in its markdown file | Clean Engineering | moves before | class NodeChange | harness/graph/change_log.py | harness/graph/.context/change-log-persistence-model.md | harness/graph/.context/change-log-persistence-model.md | the card of NodeChange just before the card of ChangeLog"):
         with given("the markdown format is active for the Clean Engineering practice"):
             self.project = MarkdownProject(CLASS_MODEL, CLASS_MODEL_TEXT, "clean_engineering", "model", also={CLASS_CODE: CLASS_CODE_TEXT})
@@ -436,6 +507,29 @@ with story("Write Node Edit To Markdown"):
             held = self.project.places_held()
             expect(held).to(equal(self.project.places_read_again()))
         with and_("the markdown format has passed the removes in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("A removal the markdown missed is taken off its card by a later synch, the node already off the graph"):
+        with given("the markdown format is switched off for the Clean Engineering practice's model"):
+            self.project = MarkdownProject(CLASS_MODEL, CLASS_MODEL_TEXT, "clean_engineering", "model", also={CLASS_CODE: CLASS_CODE_TEXT})
+            self.project.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": "clean_engineering", "fidelity": "model", "format": "markdown", "is_chosen": False})
+        with and_("the Agent removed the class NodeChange its code declares, naming it by harness/graph/change_log.py, while harness/graph/.context/change-log-persistence-model.md still holds its card"):
+            # Agent -> ooad-class.remove -> PersistentNode.persist -> PersistentNode._with_places_kept (the card's file,
+            #   kept with the change while the node is on the graph) -> PersistentNode.removed -> ChangeLog.append
+            self.project.call_from_chat("ooad-class.remove", file=CLASS_CODE, read_path="graph/node-change")
+            expect(self.project.written).to(equal(CLASS_MODEL_TEXT))
+        with when("the markdown format is switched on and the graph synchs it"):
+            # graph.synch -> Graph._synched -> Graph.node_changed_by (no node at graph/node-change)
+            #   -> PersistentNode.removal_written_at_path -> graph.reads.refresh(card file) -> PersistentNode.load(card
+            #   file, graph/node-change).removed -> ChangeLog.passed("markdown")
+            self.project.server.invoke("fidelity-session-output.choose_format", {"session": SESSION_FILE, "practice": "clean_engineering", "fidelity": "model", "format": "markdown", "is_chosen": True})
+            self.project.call_from_chat("graph.synch")
+        with then("harness/graph/.context/change-log-persistence-model.md holds no card of NodeChange, every other line as it was"):
+            expect(self.project.written).to(equal(CLASS_MODEL_TEXT.split("\n\n## NodeChange")[0] + "\n"))
+        with and_("the knowledge graph places each node of the file at the lines a read of the files does now"):
+            held = self.project.places_held()
+            expect(held).to(equal(self.project.places_read_again()))
+        with and_("the markdown format has passed the removal in the Change Log"):
             expect(self.project.markdown_passed).to(equal(self.project.last_change))
 
     with scenario("A removal code cannot write fails for the code alone, and every other format writes it"):

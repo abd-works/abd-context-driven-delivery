@@ -195,14 +195,72 @@ class Integration:
         return Relationship(target=self.target_name, kind="dependency", label=self.pattern, details=details)
 
 
+class SectionNode(DomainNode):
+    """A bounded context or an aggregate: a node a DDD document writes as a section, its heading and every line under
+    it, which an edit writes by rendering that one section through the document's adapter before and after the edit
+    and writing only the lines it changed (``PersistentNode._span_rendered``), so a person's own words stay."""
+
+    def span_lines(self, texts: Any, place: Any) -> NodeLines:
+        """Its section in its file, at place, else where it is read from: the lines its source spans, every node
+        under it included."""
+        return NodeLines(self._graph_node, texts, place)
+
+    def span_read(self, lines: list[str], adapter: type) -> SectionNode | None:
+        """The one context or aggregate adapter, the class of its format's adapter, reads from lines, its section; none
+        for a format that writes no section (``BoundedContextMap.section_read``)."""
+        return adapter().section_read(lines) if issubclass(adapter, BoundedContextMap) else None
+
+    def span_render(self, read: SectionNode) -> list[str]:
+        """read's section as the DDD document's adapter writes it, the only format that reads one."""
+        return self._document_adapter().section_rendered(read)
+
+    def span_edited(self, read: SectionNode, operation: str, arguments: dict[str, Any]) -> None:
+        """Make operation's edit on read, this node as the document's adapter read it: its name, or what it keeps
+        true."""
+        if operation == "rename":
+            read.name = arguments["name"]
+        elif operation == "edit_description":
+            read.description = arguments["description"].strip()
+        else:
+            raise OwnLinesNotWritten(self, operation)
+
+    def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
+        """Write name on lines, its section, by rendering the section through the document's adapter before and after
+        the rename and writing only the lines it changed; a section the adapter cannot read, or whose changed line it
+        cannot find, is not renamed (*OwnLinesNotWritten*)."""
+        read = self.span_read(lines.text, type(self._document_adapter()))
+        if read is None:
+            raise OwnLinesNotWritten(self, "rename")
+        before = self.span_render(read)
+        self.span_edited(read, "rename", {"name": name})
+        if not lines.rendered_over(before, self.span_render(read)):
+            raise OwnLinesNotWritten(self, "rename")
+
+    def span_taken(self, moved: Any, operation: str, arguments: dict[str, Any]) -> None:
+        """Have the knowledge graph take what the edit wrote as a read of the section gives it, read back through the
+        document's adapter; as any node takes it when its section is not in the file its tools named it by."""
+        lines = self.span_lines(self.persisted_on.file_texts, self._own_place)
+        read = self.span_read(lines.text, type(self._document_adapter()))
+        if read is None:
+            super().span_taken(moved, operation, arguments)
+            return
+        for fact in arguments:
+            moved.fact_given(self._graph_node, fact, getattr(read, fact))
+
+    def _document_adapter(self) -> BoundedContextMap:
+        """The adapter of the DDD document, the format that writes a context or an aggregate as a section."""
+        return self._graph_node.practice.formats.adapter_class("markdown")()
+
+
 @agent_toolset
-class Aggregate(DomainNode, Module):
+class Aggregate(SectionNode, Module):
     """Knows its root entity and its integrations. The entity loads invariant objects."""
 
     _semantic_type_name = "Aggregate"
     # What the aggregate keeps true, the paragraphs under its heading, which the graph saves and a description edit writes.
     graph_facts = (*Module.graph_facts, "description")
-    description_fact = "description"
+    # What it keeps true is written by rendering its section through the document's adapter (*SectionNode*).
+    rendered_edits = ("edit_description",)
 
     @mcp
     @agent_tool
@@ -224,9 +282,9 @@ class Aggregate(DomainNode, Module):
     @agent_tool
     @persisted
     def edit_description(self, description: str) -> Aggregate:
-        """Write description as the paragraphs under this aggregate's heading in its markdown file, every other line as it
-        was, and answer it (``PersistentNode.described``)."""
-        return self.described(description)
+        """Write description as what this aggregate keeps true under its heading in its markdown file, by rendering its
+        section through the document's adapter, every other line as it was, and answer it (``PersistentNode.rendered``)."""
+        return self.rendered("edit_description", description=description)
     _belongs = {
         ("Entity", "Aggregate"),
         ("ValueObject", "Aggregate"),
@@ -286,13 +344,6 @@ class Aggregate(DomainNode, Module):
             labels.insert(0, f"{context.name} | {owner}" if owner else context.name)
             context = self.persisted_on.edges.direct_parent(context)
         return " · ".join(labels)
-
-    def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
-        """Write name in place of the aggregate's name in its `###` heading of a markdown domain model, every other
-        line as it was; an aggregate written in another format, or whose heading does not write its name, is not
-        renamed (*OwnLinesNotWritten*)."""
-        if self.lines_format != "markdown" or not lines.heading_renamed(self.name, name):
-            raise OwnLinesNotWritten(self, "rename")
 
     def load_root(self) -> None:
         # The entity records this aggregate and loads its own invariant objects.
@@ -635,7 +686,7 @@ class ContextFile:
 
 
 @agent_toolset
-class BoundedContext(DomainNode, Module):
+class BoundedContext(SectionNode, Module):
     """A module of aggregates. A nested context is a context whose parent is a context."""
 
     _semantic_type_name = "BoundedContext"
@@ -815,6 +866,16 @@ class BoundedContextMap(FormatAdapter):
         """Whether the text this map read is a plain class model rather than a map: never, for a map of its own
         notation; a markdown map says so when its text names no aggregate."""
         return False
+
+    def section_read(self, lines: list[str]) -> "BoundedContext | Aggregate | None":
+        """The one bounded context or aggregate lines, its section in this format, write; none for a format that writes
+        no node on a section of its own, as a drawing writes none."""
+        return None
+
+    def section_rendered(self, node: "BoundedContext | Aggregate") -> list[str]:
+        """node's section as this format writes it, the lines a whole render writes for it; a format that writes no
+        node on a section of its own refuses (*OwnLinesNotWritten*)."""
+        raise OwnLinesNotWritten(node, "render")
 
     @property
     def has_class_cards(self) -> bool:

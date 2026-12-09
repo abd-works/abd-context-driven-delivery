@@ -215,6 +215,24 @@ class MarkdownBoundedContextMap(BoundedContextMap):
         """A markdown text that names no aggregate is a plain class model, which Clean Engineering's markdown reads."""
         return not self.every_aggregate
 
+    def section_read(self, lines: list[str]) -> BoundedContext | Aggregate | None:
+        """The one node lines, its section, write, read as a read of the whole document reads it: an aggregate under its
+        `###` heading (*AggregateSection*), a context under its `## Context | owner` heading with every aggregate under
+        it (*ContextSection*); none when the first line heads neither."""
+        first = lines[0].strip() if lines else ""
+        if first.startswith(_AGGREGATE):
+            aggregate = BoundedContext.aggregate_type(plain_name(first[len(_AGGREGATE):]), 1)
+            AggregateSection(aggregate).read(lines[1:])
+            return aggregate
+        if not first.startswith(_CONTEXT):
+            return None
+        self.contexts, self._lines = [], lines
+        return self._read_context_at(0)
+
+    def section_rendered(self, node: BoundedContext | Aggregate) -> list[str]:
+        """node's section as a whole render of the document writes it."""
+        return AggregateSection(node).lines() if isinstance(node, Aggregate) else ContextSection(node).lines()
+
     def render(self, canonical: BoundedContextMap, written: Written = Written()) -> str:
         """canonical as markdown; under the header of the sketch it came from when the previous text is a sketch. A map
         read from a drawing first takes, from the markdown file it is written over, the words a drawing does not

@@ -61,6 +61,12 @@ Taking the money for an order.
 ## Catalog | custom""")
 
 
+BOUNDED_CONTEXT_MAP = ".context/bounded-context-map.md"
+# The bookshop's bounded context map, whose Ordering context holds the aggregate Order, its root line, its member and
+# its integration with Catalog under its `### Order` heading.
+BOUNDED_CONTEXT_MAP_TEXT = (Path(__file__).resolve().parents[3] / "cdd_guidance/practices/ddd/model/_examples/trip/bounded-context-map.md").read_text(encoding="utf-8")
+
+
 BDD_REALIZATION = ".context/change-log-bdd-realization.md"
 # The realization of the change log's spec, the spec's source until it is written in code; its title names the spec.
 BDD_REALIZATION_TEXT = """# BDD Realization — change log
