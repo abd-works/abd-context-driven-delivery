@@ -637,3 +637,26 @@ Card 905283a4263b. The person reads and changes what every robot is told from th
 *Given* the global instructions say Run specs with PYTHONUTF8=1
 *When* CDD is installed again
 *Then* the Global box still shows Run specs with PYTHONUTF8=1
+
+### (S) Person --> Open A Level's Instructions File From The Band
+
+Card 2df588b44564. Each open level of Robot instructions names the file its text is kept in as a link: pressing it opens that file in the app's file view, so the person reads the whole file where they read every other file. The level's box is as wide as the chat and holds the file's current text, and the band says plainly that Save replaces the whole file with what the box holds, so nobody wonders whether saving adds to the file or overwrites it.
+
+#### Scenario: Press a level's path to open its file
+
+*Given* the global instructions are kept in C:\Users\me\.cdd\robot-brief.md
+*When* the person opens Robot instructions, then Global, and presses C:\Users\me\.cdd\robot-brief.md
+*Then* the app opens C:\Users\me\.cdd\robot-brief.md in its file view
+
+#### Scenario: The box holds the file's current text, as wide as the chat
+
+*Given* the global instructions say Run specs with PYTHONUTF8=1
+*When* the person opens Robot instructions, then Global
+*Then* the Global box shows Run specs with PYTHONUTF8=1
+*And* the box is as wide as the chat
+
+#### Scenario: The band says Save replaces the whole file
+
+*Given* the person has the Project box open
+*When* the person reads the band under the box
+*Then* it says Save replaces the whole file with what the box holds
