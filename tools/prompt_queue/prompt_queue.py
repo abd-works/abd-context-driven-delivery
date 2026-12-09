@@ -986,9 +986,9 @@ class Bot:
 
 @identity("id")
 class DonePromptBrief:
-    """A done item as the queue's answer brings it: its id, its text, that it is done, and its bot, so the pane draws
-    it dim in its place and its bot keeps its row. Its steps and files stay in the queue's file, where reopen and a
-    handoff read them, so the answer stays short however many items are done."""
+    """A done item as the queue's answer brings it: its id, its text, that it is done, its bot and its steps, so the pane draws
+    it dim in its place with the work it did and its bot keeps its row. Its files stay in the queue's file, where reopen
+    and a handoff read them, and only the latest done items come, so the answer stays short however many are done."""
 
     def __init__(self, prompt: Item) -> None:
         self._prompt = prompt
@@ -1013,6 +1013,13 @@ class DonePromptBrief:
     def robot(self) -> str:
         """The bot it was given to; empty for none."""
         return self._prompt.robot
+
+    @property
+    @data_field
+    def steps(self) -> list[ShownStep]:
+        """Its steps as the band reads them, so a card the person's last review tick finished still shows the work it
+        did."""
+        return self._prompt.steps.shown
 
 
 class RobotNameTaken(ValueError):

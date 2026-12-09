@@ -1418,9 +1418,14 @@ with describe(Queue):
             opened = [prompt for prompt in self.answer["prompts"] if not prompt["is_done"]]
             expect([len(prompt["steps"]) for prompt in opened]).to(equal([2, 2, 2]))
 
-        with it("answers only the latest ten done prompts, each as its id, text and that it is done"):
+        with it("answers only the latest ten done prompts, each as its id, text, that it is done, its robot and its steps"):
             done = [prompt for prompt in self.answer["prompts"] if prompt["is_done"]]
-            expect([(prompt["id"], sorted(prompt)) for prompt in done]).to(equal([(f"done{place:08d}", ["id", "is_done", "robot", "text"]) for place in range(90, 100)]))
+            expect([(prompt["id"], sorted(prompt)) for prompt in done]).to(equal([(f"done{place:08d}", ["id", "is_done", "robot", "steps", "text"]) for place in range(90, 100)]))
+
+        # Card 837b2f905d8b: the person's tick of a card's last review step marks it done, and its steps vanished from the band.
+        with it("answers each of the latest done prompts with its steps, so the band still shows the work it did"):
+            done = [prompt for prompt in self.answer["prompts"] if prompt["is_done"]]
+            expect({len(prompt["steps"]) for prompt in done}).to(equal({5}))
 
         with it("counts the done prompts it left out"):
             expect(self.answer["done_left_out"]).to(equal(90))

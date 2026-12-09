@@ -83,7 +83,7 @@ function promptQueueTools(prompts: Prompt[]) {
   const sends: { prompts: string[]; to_chat: string }[] = []
   // Each robot's theme, by its name, as bot.new and bot.set_theme keep it.
   const themes: Record<string, string> = {}
-  // As the cdd server answers: every open prompt in full, and only the latest done prompts, each in brief.
+  // As the cdd server answers: every open prompt in full, and only the latest done prompts, each in brief with its steps.
   const shown = () => {
     const done = prompts.filter(prompt => prompt.is_done)
     const latest = done.slice(-DONE_PROMPTS_ANSWERED)
@@ -91,7 +91,7 @@ function promptQueueTools(prompts: Prompt[]) {
   }
   const answer = () => ({
     chat: CHAT,
-    prompts: shown().prompts.map(prompt => (prompt.is_done ? { id: prompt.id, text: prompt.text, is_done: true, robot: prompt.robot ?? '' } : answered(prompt))),
+    prompts: shown().prompts.map(prompt => (prompt.is_done ? { id: prompt.id, text: prompt.text, is_done: true, robot: prompt.robot ?? '', steps: prompt.steps ?? [] } : answered(prompt))),
     is_on: switched.isOn,
     // As Queue.is_message_note_due answers it: the queue is on and holds a card, unless a test has the server say otherwise.
     is_message_note_due: switched.isMessageNoteDue ?? (switched.isOn && prompts.length > 0),
@@ -291,6 +291,8 @@ function promptQueueTools(prompts: Prompt[]) {
         steps[pointed]!.state = 'done'
         if (pointed + 1 < steps.length) steps[pointed + 1]!.state = 'in_progress'
       }
+      // As Item._review_step: the person's tick of the last step not done confirms the last of the card's work.
+      if (steps.every(step => step.state === 'done')) itemOf(args).is_done = true
       return ok
     },
   }
@@ -1177,6 +1179,17 @@ test("✓ beside a human step ticks it done as the person's review", async ($, o
   expect(seeded.prompts[0]!.steps!.map(step => step.state)).toEqual(['done', 'done', 'in_progress'])
 })
 
+// Card 837b2f905d8b: seen live, ticking a card's last review step finished the card, and its steps vanished from the band.
+test("a card the person's tick of its last review step finished still shows its steps", async ($, on) => {
+  const lastReviewed = [{ id: 'a', text: 'Write the scenarios', steps: [{ text: 'Read the epic', state: 'done' }, { text: '[human review] Look at the story map', state: 'pending' }] }] as Prompt[]
+  await pressedQueue($, on, lastReviewed, ['review-step-a-2'])
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const shown = [Boolean(await ui.find({ type: 'Box', key: 'step-row-a-1' })), Boolean(await ui.find({ type: 'Box', key: 'step-row-a-2' })), JSON.stringify(await ui.find({ type: 'Box', key: 'steps-a-box' })).includes('2/2')]
+  await ui.unmount()
+
+  expect(shown).toEqual([true, true, true])
+})
+
 const DECIDING = [
   { id: 'a', text: '[decision required] Merge to main now?' },
   { id: 'b', text: 'Write the scenarios', steps: [{ text: 'Write the stories', state: 'in_progress' }, { text: '[human review] Look at the story map', state: 'pending' }] },
@@ -2017,8 +2030,11 @@ test('the open queue counts the older done cards the cdd server left out of its 
 test('a new task on a done card opens the card again, its done tasks still done', async ($, on) => {
   const seeded = seedQueue(on, true, '', [{ id: 'a', text: 'Write the scenarios', is_done: true, steps: [{ text: 'Draft them', state: 'done' }] }])
 
-  // The queue answers a done card in brief, without its steps, so its task button is +.
-  const ui = await boxOpenedBy($, 'steps-a')
+  // The queue answers a done card with its steps: its task button opens them, and + under them adds a task.
+  const opening = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await opening.press({ key: 'steps-a' })
+  await opening.unmount()
+  const ui = await boxOpenedBy($, 'add-step-a')
   await ui.input({ key: EDIT_BOX, text: 'Render the map' })
   await ui.unmount()
 
