@@ -2316,8 +2316,8 @@ test("the hand-out tells each robot to tick its card's steps with item-step.done
 })
 
 /** A robot whose sub-agent is known, with the person's change to one of its cards: what this chat is then asked. */
-async function changeRobotCard($: TestEngine, on: TestOn, press: string, draft = '') {
-  const seeded = groupedQueue(on)
+async function changeRobotCard($: TestEngine, on: TestOn, press: string, draft = '', tasks = GROUPED, queued = QUEUED) {
+  const seeded = groupedQueue(on, tasks, queued)
   seeded.stored.robotAgents = { value: { Sparky: 'agent-1' }, version: 1 }
   const asked: string[] = []
   on('prompt.submit', (_, e) => {
@@ -2341,7 +2341,9 @@ test("taking a robot's card off asks this chat to tell that robot, by its sub-ag
 })
 
 test("moving a robot's card asks this chat to tell that robot its cards' new order", async ($, on) => {
-  const asked = await changeRobotCard($, on, 'down-a')
+  // Sparky holds a and c, with Bolt's b between them, so ↓ moves a below c, Sparky's next card.
+  const tasks = [{ prompts: ['Write the scenarios', 'Commit and push'], name: 'Sparky' }, { prompts: ['Run the unit tier'], name: 'Bolt' }]
+  const asked = await changeRobotCard($, on, 'down-a', '', tasks, [...QUEUED, { id: 'c', text: 'Commit and push' }])
 
   expect(asked).toContain('SendMessage to agent-1')
 })
@@ -3611,4 +3613,50 @@ test('a send the cdd server refuses keeps the cards and the selection', async ($
 
   expect([seeded.prompts.length, (await ui.find({ type: 'Box', key: 'selected-a' })) !== undefined]).toEqual([2, true])
   await ui.unmount()
+})
+
+// Seen 2026-12-09: ↑ and ↓ on a card took seconds to move it, as the band waited on the cdd server before drawing.
+test('↓ on a card moves it below the next card on the server', async ($, on) => {
+  const seeded = seedQueue(on, true, '', [...QUEUED, { id: 'c', text: 'Commit and push' }])
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'down-a' })
+  await ui.unmount()
+
+  expect(seeded.prompts.map(prompt => prompt.id)).toEqual(['b', 'a', 'c'])
+})
+
+test('↑ on a card moves it on screen before the cdd server answers', async ($, on) => {
+  const seeded = seedQueue(on, true, '', [...QUEUED, { id: 'c', text: 'Commit and push' }])
+  // The server's answer of the queue never comes back readable, so what the band shows is its own move alone.
+  seeded.garble('queue.show')
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'up-c' })
+  await ui.unmount()
+
+  expect((seeded.stored.queue!.value as { prompts: { id: string }[] }).prompts.map(prompt => prompt.id)).toEqual(['a', 'c', 'b'])
+})
+
+test('a move the cdd server refuses puts the cards back as the server holds them', async ($, on) => {
+  const seeded = seedQueue(on, true, '', [...QUEUED, { id: 'c', text: 'Commit and push' }])
+  seeded.refuse('item.move')
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'up-c' })
+  await ui.unmount()
+
+  expect((seeded.stored.queue!.value as { prompts: { id: string }[] }).prompts.map(prompt => prompt.id)).toEqual(['a', 'b', 'c'])
+})
+
+// Another robot's card between two of a robot's own cards is not in that robot's queue, so ↑ passes over it.
+test("↑ on a card in a robot's queue moves it above that robot's previous card, past another robot's card", async ($, on) => {
+  const queued = [...QUEUED, { id: 'c', text: 'Commit and push' }]
+  const seeded = groupedQueue(on, [{ prompts: ['Write the scenarios', 'Commit and push'], name: 'Sparky' }, { prompts: ['Run the unit tier'], name: 'Bolt' }], queued)
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await ui.press({ key: 'up-c' })
+  await ui.unmount()
+
+  expect(seeded.prompts.map(prompt => prompt.id)).toEqual(['c', 'a', 'b'])
 })

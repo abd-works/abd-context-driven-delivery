@@ -225,7 +225,7 @@ function CardsView($: EngineInterface, e: AbovePromptEvent, state: QueueState, p
     <Box flexDirection="column" rowGap="sm" width="100%">
       {prompts.map((prompt, place) => (
         <Box key={`card-${prompt.id}`} flexDirection="column" width="100%">
-          {CardView($, e, state, prompt, all.indexOf(prompt), place === current ? arrowsOf(prompt) : null)}
+          {CardView($, e, state, prompt, all.indexOf(prompt), neighboursOf(all, prompts, place), place === current ? arrowsOf(prompt) : null)}
           {state.openSteps.includes(prompt.id) && ((prompt.steps ?? []).length > 0 || isAddingStepTo(state.editing, prompt)) && StepsView($, e, state, prompt)}
         </Box>
       ))}
@@ -259,9 +259,18 @@ function PointerArrowsView($: EngineInterface, e: AbovePromptEvent, upKey: strin
   )
 }
 
+/** Where a card's ↑ and ↓ move it in the whole queue: to the place of the card above or below it among the cards
+ * shown with it, so in a robot's queue it passes over another robot's cards between; -1 where there is none. */
+type Neighbours = { above: number; below: number }
+
+function neighboursOf(all: QueuedPrompt[], shown: QueuedPrompt[], place: number): Neighbours {
+  const placeOf = (other: QueuedPrompt | undefined) => (other ? all.indexOf(other) : -1)
+  return { above: placeOf(shown[place - 1]), below: placeOf(shown[place + 1]) }
+}
+
 /** One card, the same in the single queue and in a robot's queue: pressing it edits it, and the pointer over it shows
  * its buttons over its right end. */
-function CardView($: EngineInterface, e: AbovePromptEvent, state: QueueState, prompt: QueuedPrompt, index: number, pointer: ReturnType<typeof PointerArrowsView> | null) {
+function CardView($: EngineInterface, e: AbovePromptEvent, state: QueueState, prompt: QueuedPrompt, index: number, neighbours: Neighbours, pointer: ReturnType<typeof PointerArrowsView> | null) {
   const { Box, Text, Button } = $.ui.resolve(e)
   const isEditing = state.editing?.target === 'card' && state.editing.item === prompt.id
   const isWorking = pointer !== null
@@ -295,7 +304,7 @@ function CardView($: EngineInterface, e: AbovePromptEvent, state: QueueState, pr
             <Box position="absolute" top={0} bottom={0} left={-(CARD_BAR_COLUMNS + (hasInterruptionsToDo(prompt) ? SPLIT_BUTTON_COLUMNS : 0))} flexDirection="row" alignItems="center">
               <Box flexDirection="row" alignItems="center" gap={1}
                 display="none" hover={{ display: 'flex' }} backgroundColor={LOOK.popover} borderStyle="round" borderColor={LOOK.popover} paddingX="xs">
-                {CardButtonsView($, e, prompt, index, state.selected.includes(prompt.id))}
+                {CardButtonsView($, e, prompt, index, neighbours, state.selected.includes(prompt.id))}
               </Box>
             </Box>
           </Box>
@@ -367,15 +376,15 @@ function EditBoxView($: EngineInterface, e: AbovePromptEvent, edit: InPlaceEdit)
 }
 
 /** A card's own buttons: select to send to another chat, send now, edit, move up and down, and remove. */
-function CardButtonsView($: EngineInterface, e: AbovePromptEvent, prompt: QueuedPrompt, index: number, isSelected: boolean) {
+function CardButtonsView($: EngineInterface, e: AbovePromptEvent, prompt: QueuedPrompt, index: number, neighbours: Neighbours, isSelected: boolean) {
   const elements = $.ui.resolve(e)
   const { Button } = elements
 
   return [
     TipView(elements, `select-${prompt.id}`, isSelected ? 'Unselect' : 'Select', 'to send to another chat, done or not', <Button key={`select-${prompt.id}`} label={isSelected ? '☑' : '☐'} onPress={() => toggleSelected($, prompt.id)} />),
     TipView(elements, `send-now-${prompt.id}`, 'Send now', 'sends it to the chat at once', <Button key={`send-now-${prompt.id}`} label="↵" onPress={() => sendNow($, prompt)} />),
-    TipView(elements, `up-${prompt.id}`, 'Move up', '', <Button key={`up-${prompt.id}`} label="↑" onPress={() => movePrompt($, index, index - 1)} />),
-    TipView(elements, `down-${prompt.id}`, 'Move down', '', <Button key={`down-${prompt.id}`} label="↓" onPress={() => movePrompt($, index, index + 1)} />),
+    TipView(elements, `up-${prompt.id}`, 'Move up', '', <Button key={`up-${prompt.id}`} label="↑" onPress={() => movePrompt($, index, neighbours.above)} />),
+    TipView(elements, `down-${prompt.id}`, 'Move down', '', <Button key={`down-${prompt.id}`} label="↓" onPress={() => movePrompt($, index, neighbours.below)} />),
     TipView(elements, `remove-${prompt.id}`, 'Remove', 'takes it off the queue', <Button key={`remove-${prompt.id}`} label="✕" onPress={() => removePrompt($, prompt.id)} />),
     ...(hasInterruptionsToDo(prompt)
       ? [TipView(elements, `split-${prompt.id}`, 'Split', 'puts each interruption not done on a card of its own', <Button key={`split-${prompt.id}`} label="⑂" onPress={() => splitGoal($, prompt)} />)]
