@@ -32,6 +32,8 @@ _MODEL = (
     "----\n"
     "+ add(item: str): Cart\n"
 )
+_MAP = "src/.context/bounded-context-map.md"
+_CONTEXTS = "# Bounded Context Map — Shop\n\n## Sales | custom\n\n### Cart\n"
 _INVOICE = "\n### Invoice\n\n#### Invoice <<Aggregate Root>> <<Entity>>\n\n------\n+ amount: int\n"
 
 
@@ -96,6 +98,17 @@ with description("a domain model drawing the knowledge graph read") as self:
             self.drawn = self.formats.drawn_in(graph, [fixture.root / _DRAWING])
 
         with it("should take the aggregates the drawing holds now"):
+            expect([aggregate.name for aggregate in self.drawn.every_aggregate]).to(equal(["Cart", "Invoice"]))
+
+    with context("a bounded-context map written since the graph's reading read it"):
+        with before.all:
+            fixture = RuleFixture(Ddd, {_MAP: _CONTEXTS})
+            graph = fixture.practice.reading.graph
+            self.formats.drawn_in(graph, [fixture.root / _MAP])
+            (fixture.root / _MAP).write_text(_CONTEXTS + "\n## Billing | custom\n\n### Invoice\n", encoding="utf-8")
+            self.drawn = self.formats.drawn_in(graph, [fixture.root / _MAP])
+
+        with it("should draw the aggregates the map holds now"):
             expect([aggregate.name for aggregate in self.drawn.every_aggregate]).to(equal(["Cart", "Invoice"]))
 
     with context("drawn beside no document the graph reads"):

@@ -311,40 +311,6 @@ class Aggregate(SectionNode, Module):
     # them and `"""Module: Ordering | custom · Order"""` in each one's doc comment.
     code_shapes = ("· {name} ===", '· {name}"""')
 
-    def cell_id_of(self, path: str, name: str) -> str:
-        """The id a render of the domain model's drawing gives the container drawn round the aggregate called name:
-        `aggregate-ordering-custom-order`, from the labels of the contexts it sits in and its own name."""
-        return aggregate_cell_id(self._drawn_place(name))
-
-    def inner_cell_ids_of(self, path: str, name: str) -> str:
-        """How the ids of the cards drawn for the aggregate's classes start: its place's and `--`, as a class view
-        spells a card's id from its module's name and its own (`ordering-custom-order--order`)."""
-        return f"{Name(self._drawn_place(name)).title_slug}--"
-
-    def board_names(self, chain: list[tuple[str, str]]) -> tuple[str, ...] | None:
-        """A board keys the aggregate's page by the names of its path, the contexts it sits in then its own, and the card
-        of each class it holds by the class's name alone, as a class diagram names it; it draws nothing for their
-        members."""
-        kinds = [kind for kind, _name in chain]
-        if kinds[-1] == "Aggregate":
-            return tuple(each for kind, each in chain if kind in ("BoundedContext", "Aggregate"))
-        return (chain[-1][1],) if len(kinds) > 1 and kinds[-2] == "Aggregate" else None
-
-    def board_lines_renamed(self, change: Any) -> dict[str, str]:
-        """The tag each of its classes' cards is headed by, naming the aggregate as a drawing places it, before change,
-        a rename, and after it (``_drawn_place``)."""
-        return {f"`{self._drawn_place(change.node_name)}`": f"`{self._drawn_place(self.name)}`"}
-
-    def _drawn_place(self, name: str) -> str:
-        """The aggregate called name as a drawing places it: the label of each context it sits in, outermost first,
-        then name, `Ordering | custom · Order`."""
-        labels, context = [name], self.persisted_on.edges.direct_parent(self._graph_node)
-        while context is not None and context.type == "BoundedContext":
-            owner = context.get_fact("owner")
-            labels.insert(0, f"{context.name} | {owner}" if owner else context.name)
-            context = self.persisted_on.edges.direct_parent(context)
-        return " · ".join(labels)
-
     def load_root(self) -> None:
         # The entity records this aggregate and loads its own invariant objects.
         if self.root is None:

@@ -909,12 +909,12 @@ class DomainDocuments:
         return list(self._held.values())
 
     def of(self, relative: str) -> "_DomainDocument | None":
-        """The document at relative, its path from the root, as the read read it; none for a file that is no domain
-        model the practice reads."""
+        """The document at relative, its path from the root, as the read read it; none for a file that describes no
+        domain, as a domain model and the bounded-context map do (``describes_the_domain``)."""
         path = self._reading.root / relative
         if relative in self._held and not self._documents_read.is_written_since(relative, path):
             return self._held[relative]
-        if not path.is_file() or not self._reading.reads_model_document(path):
+        if not path.is_file() or not self._reading.describes_the_domain(path):
             return None
         # A document read again here was written since the read: a refresh read in a worker process hands this
         # process the document's nodes, not the map it read.

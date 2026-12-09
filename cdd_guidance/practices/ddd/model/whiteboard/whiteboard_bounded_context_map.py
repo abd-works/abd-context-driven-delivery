@@ -63,7 +63,7 @@ class AggregateViewBoard(ClassBoard):
 
     def page_names(self, module: Module) -> tuple[str, ...]:
         """The names of the aggregate's path, the contexts it sits in without their owners, then its own, which key
-        its page as the knowledge graph keys the aggregate (``Aggregate.board_names``)."""
+        its page as the knowledge graph's path names the aggregate."""
         return tuple(label.partition("|")[0].strip() for label in module_path_in(module.name))
 
     def _context_name(self, module: Module) -> str:
