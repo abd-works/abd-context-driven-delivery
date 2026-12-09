@@ -420,13 +420,32 @@ function keptFor(byRobot: Record<string, string>, isNamed: (robot: string) => bo
  * is running is sent on: this chat is asked to tell that sub-agent what changed. A robot with no sub-agent yet gets the
  * card as it then stands when it is handed out. */
 async function tellRobotOfChange($: EngineInterface, card: QueuedPrompt, change: string): Promise<void> {
-  const agentId = card.robot ? (await read($, robotAgents))[card.robot] : undefined
+  await tellRobotOfCard($, card.robot ?? '', card.id, change)
+}
+
+/** This chat is asked to tell robot's running sub-agent of a change to card, the id of a card it was handed, which may no
+ * longer be on the queue; a robot with no sub-agent is told nothing. */
+async function tellRobotOfCard($: EngineInterface, robot: string, card: string, change: string): Promise<void> {
+  const agentId = robot ? (await read($, robotAgents))[robot] : undefined
   if (!agentId) {
     return
   }
-  const text = (await queueInstructions($)).of('Tell a robot of a change', { robot: card.robot!, card: card.id, change, agent: agentId })
+  const text = (await queueInstructions($)).of('Tell a robot of a change', { robot, card, change, agent: agentId })
   $.prompt.submit({ text, asUser: true }).catch(thrown =>
-    showFailure($, `Not sent: ${reasonOf(thrown)}`, `Telling ${card.robot} that the person changed its card [${card.id}]`))
+    showFailure($, `Not sent: ${reasonOf(thrown)}`, `Telling ${robot} that the person changed its card [${card}]`))
+}
+
+/** A handoff this chat wrote took its cards off the queue (Queue.handed_off_cards), and the chat that takes it up works
+ * them now: each robot still holding one is told, by its sub-agent, to stop, and is forgotten, so no check, hand-out or
+ * message goes to it and its next call on the card is never made blind. It runs as the turn that wrote the handoff
+ * ends, since a message cannot be sent from the tool call that wrote it. */
+async function stopHandedOffRobots($: EngineInterface): Promise<void> {
+  const handedOff = (await heldQueue($)).handed_off_cards ?? []
+  const stopped = Object.entries(await read($, sentCards)).filter(([, card]) => handedOff.includes(card))
+  for (const [robot, card] of stopped) {
+    await tellRobotOfCard($, robot, card, 'the card went with the handoff this chat wrote, and the chat that takes the handoff up works it now: stop its work, keep what is done, and report what it changed')
+    await forgetRobotAgent($, robot)
+  }
 }
 
 /** The ids of a robot's cards still to do, in queue order, as the robot is told them after a reorder. */
@@ -668,7 +687,9 @@ export async function startTurn($: EngineInterface): Promise<void> {
  * playing, the agent is asked to take the next prompt, unless the turn was stopped or failed. */
 export async function finishTurn($: EngineInterface, isAnswered: boolean): Promise<void> {
   await update($, isTurnRunning, () => false)
-  await refreshQueue($)
+  if (await refreshQueue($)) {
+    await stopHandedOffRobots($)
+  }
   if (!isAnswered || !(await read($, isPlaying)) || !(await isQueueOn($))) {
     return
   }

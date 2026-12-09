@@ -294,7 +294,7 @@ function promptQueueTools(prompts: Prompt[]) {
       return ok
     },
   }
-  return { prompts, flushes, sends, switched, themes, call: (tool: string, args: Record<string, unknown>) => tools[tool]!(args) }
+  return { prompts, flushes, sends, switched, themes, handedOff, call: (tool: string, args: Record<string, unknown>) => tools[tool]!(args) }
 }
 
 /** The mod's stored values, kept in memory as the engine keeps them: each write raises the value's version; the queue
@@ -3491,19 +3491,22 @@ async function handedOffWhileRobotsWork($: TestEngine, on: TestOn) {
     asked.push(e.text)
     return { text: e.text }
   })
+  on('turn.start', (_, e) => e)
+  on('turn.complete', () => ({ text: 'Handoff written.' }))
+  await $.turn.start({ text: 'Write the session handoff', turnId: 't1' })
   seeded.handOff()
-  await $.tool.call({ tool: 'mcp__cdd__session_write_handoff', content: '# Handoff' })
+  await $.turn.complete({ ...FINISHED_TURN })
   await unawaitedWorkSettled()
   return { seeded, asked }
 }
 
-test("writing a handoff asks this chat to tell each robot still running that its card went with the handoff, by its sub-agent", async ($, on) => {
+test("the turn that wrote a handoff ends asking this chat to tell each robot still running that its card went with the handoff, by its sub-agent", async ($, on) => {
   const { asked } = await handedOffWhileRobotsWork($, on)
 
   expect([asked.length, asked[0]?.includes('SendMessage to s1'), asked[0]?.includes('[a]'), asked[0]?.includes('went with the handoff')]).toEqual([1, true, true, true])
 })
 
-test('a robot told its card went with the handoff is no longer one of the chat's robots', async ($, on) => {
+test("a robot told its card went with the handoff is no longer one of the chat's robots", async ($, on) => {
   const { seeded } = await handedOffWhileRobotsWork($, on)
 
   expect([seeded.stored.robotAgents?.value, seeded.stored.sentCards?.value]).toEqual([{}, {}])
