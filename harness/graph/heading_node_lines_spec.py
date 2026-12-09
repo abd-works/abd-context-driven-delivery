@@ -75,3 +75,12 @@ with description("the lines a node headed in a markdown file is written on"):
 
         with it("should take out its heading and the lines under it, up to the next heading"):
             expect(self.path.read_text(encoding="utf-8")).to(equal("# Ledger Model\n\n## FileTexts\n\nThe texts of files.\n\n+ of(path: str): list\n"))
+
+    with context("of the class that ends the file, taken out"):
+        with before.each:
+            HeadingNodeLines(self.nodes["FileTexts"], self.graph.file_texts).taken_out_with_under()
+
+        with it("should name every node a read of the file still finds at the lines that read names it at"):
+            read = _lines_named(_read(self.root))
+            kept = {(kind, name) for kind, name, _, _ in read}
+            expect([named for named in _lines_named(self.graph) if named[:2] in kept]).to(equal(read))

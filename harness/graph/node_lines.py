@@ -175,14 +175,15 @@ class NodeLines:
         source = node.source
         if source is None or source.file != self._file or not source.start_line or node is self._in_graph.file_node(self._file):
             return
-        moved = getattr(line_after, "moved", None)
-        if moved is not None and source.end_line and not moved[0] <= source.start_line <= moved[1] and moved[0] <= source.end_line <= moved[1]:
-            # A node holding the moved lines at its end, such as the context a last aggregate moved up was under, still
-            # ends on the line before the one that followed them.
-            source.start_line, source.end_line = line_after(source.start_line), line_after(moved[1] + 1) - 1
+        span = getattr(line_after, "span", None)
+        if span is not None and source.end_line and not span[0] <= source.start_line <= span[1] and span[0] <= source.end_line <= span[1]:
+            # A node holding the lines moved or taken out at its end, such as the context a last aggregate moved up was
+            # under, still ends as far above the line that followed them as it did.
+            source.start_line, source.end_line = line_after(source.start_line), max(line_after(source.start_line), line_after(span[1] + 1) - 1 - (span[1] - source.end_line))
             return
         source.start_line, source.end_line = line_after(source.start_line), line_after(source.end_line) if source.end_line else source.end_line
-        source.end_line = max(source.end_line or 0, source.start_line) if source.end_line else source.end_line
+        # No node ends past the file, as one that held lines taken out of its end did.
+        source.end_line = min(max(source.end_line, source.start_line), len(self._file_lines)) if source.end_line else source.end_line
 
     def _place_moved(self, place: list, line_after: Callable[[int], int]) -> list:
         if not place or place[0] != self._file or len(place) < 3 or not place[1]:
@@ -202,6 +203,9 @@ def _replaced(start: int, end: int, added: int) -> Callable[[int], int]:
             return line + added - removed
         return min(line, start + max(added, 1) - 1)
 
+    if not added:
+        # The lines taken out, which a node holding them at its end keeps its end by (``NodeLines._move_source``).
+        line_after.span = (start, end)
     return line_after
 
 
@@ -219,5 +223,5 @@ def _block_moved(start: int, end: int, target: int) -> Callable[[int], int]:
         return line
 
     # The lines moved, which a node holding them at its end keeps its end by (``NodeLines._move_source``).
-    line_after.moved = (start, end)
+    line_after.span = (start, end)
     return line_after

@@ -20,7 +20,7 @@ from space.session.spec_support.throwaway_project import ThrowawayProject  # noq
 from story_test import and_, given, scenario, story, then, when  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from node_edit_examples import BDD_REALIZATION, BDD_REALIZATION_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, DOMAIN_MODEL_TWO_AGGREGATES_TEXT, STORY_MAP, STORY_MAP_TEXT, UX_MAP, UX_MAP_TEXT  # noqa: E402
+from node_edit_examples import BDD_REALIZATION, BDD_REALIZATION_TEXT, BDD_REALIZATION_TWO_CONTEXTS_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, DOMAIN_MODEL_TWO_AGGREGATES_TEXT, STORY_MAP, STORY_MAP_TEXT, UX_MAP, UX_MAP_TEXT  # noqa: E402
 
 # Epic: Map Work Into Knowledge Graph
 # Sub-epic: Write Edits To Active Formats
@@ -40,6 +40,7 @@ TOOLSETS = (
     "cdd_guidance.practices.clean_engineering.model.base_class_model:OoadClass",
     "cdd_guidance.practices.ddd.model.nodes:Aggregate",
     "cdd_guidance.practices.bdd.model.bdd_model:BddModel",
+    "cdd_guidance.practices.bdd.model.nodes:Context",
     "cdd_guidance.practices.ux.model.nodes:Screen",
 )
 class MarkdownProject:
@@ -243,6 +244,41 @@ with story("Write Node Edit To Markdown"):
             order = "### Order\n" + DOMAIN_MODEL_TWO_AGGREGATES_TEXT.split("### Order\n")[1].split("### Payment\n")[0]
             expect(self.project.written).to(equal(DOMAIN_MODEL_TWO_AGGREGATES_TEXT.replace(order, "")))
         with and_("the knowledge graph holds the nodes of .context/domain-model.md as a read of the file does now"):
+            held = self.project.nodes_held()
+            expect(held).to(equal(self.project.nodes_read_again()))
+        with and_("the markdown format has passed the removes in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("Each practice moves or removes its node on the node's own heading lines in its markdown file | BDD | moves before | context that an edit is withdrawn | context that an edit is appended | .context/change-log-bdd-realization.md | the context that an edit is withdrawn just before the context that an edit is appended"):
+        with given("the markdown format is active for the BDD practice"):
+            self.project = MarkdownProject(BDD_REALIZATION, BDD_REALIZATION_TWO_CONTEXTS_TEXT, "bdd", "realization")
+        with and_(".context/change-log-bdd-realization.md holds the context that an edit is withdrawn under its heading, beside the context that an edit is appended under the same parent"):
+            pass
+        with when("the Agent moves before the context that an edit is withdrawn through its node tool"):
+            # Agent -> context.move_before -> PersistentNode.persist(change) -> PersistentNode.moved_before
+            #   -> HeadingNodeLines.moved_before -> MovedInGraph.made -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("context.move_before", file=BDD_REALIZATION, read_path="change-log/the-change-log-a-graph-keeps-its-edits-in/that-an-edit-is-withdrawn", other={"file": BDD_REALIZATION, "read_path": "change-log/the-change-log-a-graph-keeps-its-edits-in/that-an-edit-is-appended"})
+        with then(".context/change-log-bdd-realization.md holds the context that an edit is withdrawn just before the context that an edit is appended, every other line as it was"):
+            withdrawn = "#### that an edit is withdrawn\n" + BDD_REALIZATION_TWO_CONTEXTS_TEXT.split("#### that an edit is withdrawn\n")[1] + "\n"
+            expect(self.project.written).to(equal(BDD_REALIZATION_TEXT.replace("#### that an edit is appended\n", withdrawn + "#### that an edit is appended\n")))
+        with and_("the knowledge graph holds the nodes of .context/change-log-bdd-realization.md as a read of the file does now"):
+            held = self.project.nodes_held()
+            expect(held).to(equal(self.project.nodes_read_again()))
+        with and_("the markdown format has passed the moves before in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("Each practice moves or removes its node on the node's own heading lines in its markdown file | BDD | removes | context that an edit is withdrawn | context that an edit is appended | .context/change-log-bdd-realization.md | no context that an edit is withdrawn"):
+        with given("the markdown format is active for the BDD practice"):
+            self.project = MarkdownProject(BDD_REALIZATION, BDD_REALIZATION_TWO_CONTEXTS_TEXT, "bdd", "realization")
+        with and_(".context/change-log-bdd-realization.md holds the context that an edit is withdrawn under its heading, beside the context that an edit is appended under the same parent"):
+            pass
+        with when("the Agent removes the context that an edit is withdrawn through its node tool"):
+            # Agent -> context.remove -> PersistentNode.persist(change) -> PersistentNode.removed
+            #   -> HeadingNodeLines.taken_out_with_under -> MovedInGraph.removed -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("context.remove", file=BDD_REALIZATION, read_path="change-log/the-change-log-a-graph-keeps-its-edits-in/that-an-edit-is-withdrawn")
+        with then(".context/change-log-bdd-realization.md holds no context that an edit is withdrawn, every other line as it was"):
+            expect(self.project.written).to(equal(BDD_REALIZATION_TEXT))
+        with and_("the knowledge graph holds the nodes of .context/change-log-bdd-realization.md as a read of the file does now"):
             held = self.project.nodes_held()
             expect(held).to(equal(self.project.nodes_read_again()))
         with and_("the markdown format has passed the removes in the Change Log"):

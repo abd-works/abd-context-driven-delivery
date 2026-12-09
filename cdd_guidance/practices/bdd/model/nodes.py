@@ -5,7 +5,10 @@ from __future__ import annotations
 import re
 from typing import List, Optional
 
+from harness.agent_tools import agent_tool, agent_toolset
 from harness.graph.model_node import ModelChildren
+from harness.graph.persistent_node import persisted
+from harness.mcp.mcp_annotations import mcp
 from harness.graph.graph import Graph
 
 from cdd_guidance.practices.source_code import CallGraph
@@ -95,14 +98,48 @@ class DescribeBlock(BehaviorNode):
         return sorted(self.children_blocks(), key=lambda child: (child.sequential_order, isinstance(child, DescribeBlock)))
 
 
+@agent_toolset
 class Description(DescribeBlock):
     _semantic_type_name = "Description"
     _belongs = {("Context", "Description"), ("Observation", "Description"), ("Description", "Spec")}
 
+    @mcp
+    @agent_tool
+    @persisted
+    def move_before(self, other: Description) -> Description:
+        """Move this describe to just before other under the same parent in its realization's markdown, with every block
+        headed under it, and answer it (``PersistentNode.moved_before``)."""
+        return self.moved_before(other)
 
+    @mcp
+    @agent_tool
+    @persisted
+    def remove(self) -> Description:
+        """Take this describe and every block headed under it out of its realization's markdown and off the knowledge
+        graph, and answer it (``PersistentNode.removed``)."""
+        return self.removed()
+
+
+@agent_toolset
 class Context(DescribeBlock):
     _semantic_type_name = "Context"
     _belongs = {("Observation", "Context"), ("Context", "Context"), ("Context", "Description")}
+
+    @mcp
+    @agent_tool
+    @persisted
+    def move_before(self, other: Context) -> Context:
+        """Move this context to just before other under the same parent in its realization's markdown, with every block
+        headed under it, and answer it (``PersistentNode.moved_before``)."""
+        return self.moved_before(other)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def remove(self) -> Context:
+        """Take this context and every block headed under it out of its realization's markdown and off the knowledge
+        graph, and answer it (``PersistentNode.removed``)."""
+        return self.removed()
 
 
 class Observation(BehaviorNode):

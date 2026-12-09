@@ -65,6 +65,16 @@ it should give the change the next position
 ```
 """
 
+# The same realization with a second context, an edit withdrawn, after the first, which a move puts before it.
+BDD_REALIZATION_TWO_CONTEXTS_TEXT = BDD_REALIZATION_TEXT + """
+#### that an edit is withdrawn
+
+```
+-> ChangeLog.withdraw(change)
+it should drop the change
+```
+"""
+
 BDD_SPEC_CODE = "harness/graph/change_log_spec.py"
 # The code of the spec the realization's spec comment names: its top describe writes the spec's name in a phrase.
 BDD_SPEC_CODE_TEXT = """from expects import equal, expect
