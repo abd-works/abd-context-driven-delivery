@@ -8,7 +8,7 @@ import threading
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, NoReturn
+from typing import TYPE_CHECKING, Any, Callable, Generic, NoReturn, TypeVar
 
 from harness.graph.drawn_again import DrawnAgain
 from harness.graph.file_lines import long_path
@@ -22,6 +22,9 @@ if TYPE_CHECKING:
     from harness.graph.drawn_taken_out import DrawnTakenOut
     from harness.graph.graph import Graph, Node
     from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
+
+# The model a practice opens from one file, such as a map or a class model, which a save answers.
+Model = TypeVar("Model")
 
 
 @dataclass(frozen=True)
@@ -40,7 +43,7 @@ class LinesEdit:
     headings: list[tuple[Node, Location]] = field(default_factory=list)
 
 
-class OpenedModel(ABC):
+class OpenedModel(ABC, Generic[Model]):
     """*OpenedModel* is where one practice's model was opened in a session: the file, the session's practice that reads
     and writes it, and the session whose knowledge graph holds the model a view and an agent edit. It owns the writes of
     that file and of the drawings beside it.
@@ -63,7 +66,7 @@ class OpenedModel(ABC):
         # The session's own practice, the one its graph holds, reads and writes the file.
         self._practice = practice
         # The model last shown, which the tools edit and a save writes; none until it is shown.
-        self._model: Any = None
+        self._model: Model | None = None
 
     @property
     def graph(self) -> Graph:
@@ -120,7 +123,7 @@ class OpenedModel(ABC):
         """Refuse an edit no file's own lines write yet, leaving every file as it was, by name."""
 
     @abstractmethod
-    def _shown_as_held(self) -> Any:
+    def _shown_as_held(self) -> Model:
         """The model as the session's knowledge graph holds its file now, without making the graph current first: what
         an edit just made on the graph reads back as, since the graph took the edit in place."""
 
@@ -128,7 +131,7 @@ class OpenedModel(ABC):
         """The lines node is written on, as its file's format writes them."""
         return NodeLines(node, self._session.graph.file_texts)
 
-    def _save_on_own_lines(self, edit: LinesEdit) -> Any:
+    def _save_on_own_lines(self, edit: LinesEdit) -> Model:
         """Write each of the edit's nodes' own lines (its write), and the lines its also writes in another file, such as
         a line naming the node by a name the edit changed, and have the knowledge graph take its change on its nodes rather
         than read the files again; answer the model edited, which the graph now holds, without reading the files back.

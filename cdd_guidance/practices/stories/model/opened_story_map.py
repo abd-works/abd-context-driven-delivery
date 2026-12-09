@@ -60,7 +60,7 @@ class StoryMapEditRefused(Exception):
         self.reason = reason
 
 
-class OpenedStoryMap(OpenedModel):
+class OpenedStoryMap(OpenedModel["StoryMap"]):
     """*OpenedStoryMap* is where one story map was opened in a session (*OpenedModel*), whose knowledge graph builds the
     map the Story UI and an agent edit (``shown``). An edit is saved on the own lines of the nodes it changes, as an
     outline story map (*OutlineNodeLines*) or a scenarios document (*ScenarioNodeLines*) writes them, and the graph
