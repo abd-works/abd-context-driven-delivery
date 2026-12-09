@@ -34,13 +34,13 @@ export function IconButtonView(elements: ElementTable, icon: Icon, onPress: () =
  * A control with its tip, which shows just above it while the pointer is over it, as the board's own buttons show
  * theirs: a Button takes no tooltip, so the tip is a hidden Box in the control's own keyed Box, which the hover reveals.
  */
-export function TipView(elements: ElementTable, key: string, words: string, detail: string, control: ReturnType<ElementTable['Button']>) {
+export function TipView(elements: ElementTable, key: string, word: string, control: ReturnType<ElementTable['Button']>) {
   const { Box } = elements
 
   return (
     <Box key={`${key}-tip`}>
       {control}
-      {TipLabelView(elements, words, detail)}
+      {TipLabelView(elements, word)}
     </Box>
   )
 }
@@ -49,14 +49,13 @@ export function TipView(elements: ElementTable, key: string, words: string, deta
  * so a long tip stays over the band rather than running off its edge. */
 export type TipEdge = 'left' | 'right'
 
-/** A tip as the board draws one: its name in white, then what it does in grey, on a dark raised label just above. */
-export function TipLabelView(elements: ElementTable, words: string, detail = '', edge: TipEdge = 'left') {
+/** A tip as the board draws one: one word naming what the control does, in white on a dark raised label just above. */
+export function TipLabelView(elements: ElementTable, word: string, edge: TipEdge = 'left') {
   const { Box, Text } = elements
 
   return (
     <Box position="absolute" bottom={1} left={edge === 'left' ? 0 : undefined} right={edge === 'right' ? 0 : undefined} paddingX={1} backgroundColor={LOOK.raised} display="none" hover={{ display: 'flex' }}>
-      <Text color={LOOK.text}>{detail ? `${words} ` : words}</Text>
-      {detail ? <Text color={LOOK.muted}>{detail}</Text> : null}
+      <Text color={LOOK.text}>{word}</Text>
     </Box>
   )
 }

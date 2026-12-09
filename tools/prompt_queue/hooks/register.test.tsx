@@ -2900,7 +2900,7 @@ async function boltLineWith($: TestEngine, on: TestOn, card: Record<string, unkn
   const bolt = String((await ui.find({ type: 'Box', key: 'agent-robot-2' }))?.text)
   await ui.unmount()
   // The line ends in its flush button, whose tip is text: the progress is read before it.
-  return bolt.slice(0, bolt.indexOf('Flush Bolt')).split('-').pop()!.trim()
+  return bolt.slice(0, bolt.lastIndexOf('Flush')).split('-').pop()!.trim()
 }
 
 // Asked 2026-12-07: Bolt read "2/2 not started" with both its cards done, and robots mid-card read "not started"

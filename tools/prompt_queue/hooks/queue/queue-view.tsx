@@ -156,32 +156,29 @@ export function QueueView($: EngineInterface, e: AbovePromptEvent, state: QueueS
 /** On while the queue is on: the icon says what a press does next. */
 function powerIcon(state: QueueState): Icon {
   return state.isOn
-    ? { key: 'queue-power', svg: POWER_SVG, glyph: '⏻', tip: "Queue on: switch it off, so this chat's messages, hand-outs and robots are left alone", isOn: true }
-    : { key: 'queue-power', svg: POWER_SVG, glyph: '⏻', tip: 'Queue off: switch the prompt queue on for this chat' }
+    ? { key: 'queue-power', svg: POWER_SVG, glyph: '⏻', tip: 'Stop', isOn: true }
+    : { key: 'queue-power', svg: POWER_SVG, glyph: '⏻', tip: 'Start' }
 }
 
 function stackIcon(state: QueueState): Icon {
-  const tip = state.isExpanded ? 'Collapse the prompt queue' : `${state.queue.size} queued: open the prompt queue`
+  const tip = state.isExpanded ? 'Collapse' : 'Open'
   return { key: 'queue-stack', svg: stackSvgOf(state.queue.size), glyph: `≡${state.queue.size}`, tip, isOn: state.isExpanded }
 }
 
 /** Play while paused, pause while playing: the icon shows what a press does next. */
 function playIcon(state: QueueState): Icon {
   return state.isPlaying
-    ? { key: 'queue-play', svg: PAUSE_SVG, glyph: '‖', tip: 'Pause: finished turns no longer send the next prompt', isOn: true }
-    : { key: 'queue-play', svg: PLAY_SVG, glyph: '▶', tip: 'Play: send the next prompt now and after every finished turn' }
+    ? { key: 'queue-play', svg: PAUSE_SVG, glyph: '‖', tip: 'Pause', isOn: true }
+    : { key: 'queue-play', svg: PLAY_SVG, glyph: '▶', tip: 'Play' }
 }
 
 function subAgentsIcon(state: QueueState): Icon {
-  const tip = state.isSubAgentMode
-    ? 'Sub-agent mode on: a finished turn sends each grouped task to its own sub-agent'
-    : 'Sub-agent mode off: a finished turn sends the next prompt'
-  return { key: 'queue-sub-agents', svg: SUB_AGENTS_SVG, glyph: '⑂', tip, isOn: state.isSubAgentMode }
+  return { key: 'queue-sub-agents', svg: SUB_AGENTS_SVG, glyph: '⑂', tip: 'Robots', isOn: state.isSubAgentMode }
 }
 
 function sendToChatIcon(state: QueueState): Icon {
   const count = state.selected.length
-  return { key: 'queue-send-to-chat', svg: SEND_TO_CHAT_SVG, glyph: `⇢${count}`, tip: `Send the ${count} selected cards to another chat, which files each under its robot; they leave this queue`, isOn: state.chatChoices !== null }
+  return { key: 'queue-send-to-chat', svg: SEND_TO_CHAT_SVG, glyph: `⇢${count}`, tip: 'Send', isOn: state.chatChoices !== null }
 }
 
 /** The chats the selected cards may go to, one button each by the name the app shows for it; picking one sends them. */
@@ -198,7 +195,7 @@ function ChatChoicesView($: EngineInterface, e: AbovePromptEvent, state: QueueSt
 }
 
 function fullRunIcon(state: QueueState): Icon {
-  return { key: 'queue-full-run', svg: FULL_RUN_SVG, glyph: '☰', tip: 'Full run: ask the lead to run the whole unit, heavy and e2e tiers now, choosing which to include', isOn: state.fullRunTiers !== null }
+  return { key: 'queue-full-run', svg: FULL_RUN_SVG, glyph: '☰', tip: 'Run', isOn: state.fullRunTiers !== null }
 }
 
 /** The full-run form: a toggle for each tier, on until pressed off, and Ask, which asks the lead for the tiers on; with
@@ -210,16 +207,16 @@ function FullRunFormView($: EngineInterface, e: AbovePromptEvent, tiers: string[
   return (
     <Box key="full-run-form" flexDirection="row" flexWrap="wrap" gap={1} alignItems="center">
       <Text color={LOOK.muted}>Full run of:</Text>
-      {FULL_RUN_TIERS.map(tier => TipView(elements, `full-run-tier-${tier}`, tiers.includes(tier) ? 'Leave out' : 'Include', `the whole ${tier} tier`,
+      {FULL_RUN_TIERS.map(tier => TipView(elements, `full-run-tier-${tier}`, tiers.includes(tier) ? 'Exclude' : 'Include',
         <Button key={`full-run-tier-${tier}`} label={`${tiers.includes(tier) ? '☑' : '☐'} ${tier}`} onPress={() => toggleFullRunTier($, tier)} />))}
-      {tiers.length > 0 && TipView(elements, 'full-run-ask', 'Ask', 'queues the lead a card asking for these tiers',
+      {tiers.length > 0 && TipView(elements, 'full-run-ask', 'Ask',
         <Button key="full-run-ask" label="Ask the lead" onPress={() => askFullRun($)} />)}
     </Box>
   )
 }
 
-const ADD_ICON: Icon = { key: 'queue-add', svg: ADD_SVG, glyph: '+', tip: 'Run /queue on the draft: place it into the plan (Alt+Enter queues it as it is)' }
-const FLUSH_ICON: Icon = { key: 'queue-flush', svg: FLUSH_SVG, glyph: '⇣', tip: 'Flush: take the finished cards off, keeping a copy of each in the queue archive; every open card stays' }
+const ADD_ICON: Icon = { key: 'queue-add', svg: ADD_SVG, glyph: '+', tip: 'Add' }
+const FLUSH_ICON: Icon = { key: 'queue-flush', svg: FLUSH_SVG, glyph: '⇣', tip: 'Flush' }
 
 /**
  * The open queue, one line per task, each drawn as the chat's own rounded buttons are, the session name's among them,
@@ -290,8 +287,8 @@ function PointerArrowsView($: EngineInterface, e: AbovePromptEvent, upKey: strin
 
   return (
     <Box flexDirection="row" flexShrink={0} gap={1} backgroundColor={LOOK.popover} borderStyle="round" borderColor={LOOK.popover} paddingX="xs" display="none" hover={{ display: 'flex' }}>
-      {upKey !== '' && TipView(elements, upKey, 'Set previous to current', '', <Button key={upKey} label="▲" onPress={onUp} />)}
-      {downKey !== '' && TipView(elements, downKey, 'Set next to current', '', <Button key={downKey} label="▼" onPress={onDown} />)}
+      {upKey !== '' && TipView(elements, upKey, 'Previous', <Button key={upKey} label="▲" onPress={onUp} />)}
+      {downKey !== '' && TipView(elements, downKey, 'Next', <Button key={downKey} label="▼" onPress={onDown} />)}
     </Box>
   )
 }
@@ -318,8 +315,8 @@ function CardView($: EngineInterface, e: AbovePromptEvent, state: QueueState, pr
     <Box key={`card-row-${prompt.id}`} flexDirection="row" justifyContent="space-between" alignItems="center" gap={1} width="100%">
       <Box width={TASK_BUTTON_COLUMNS} flexShrink={0}>
         {progress !== ''
-          ? TaskButtonView($, e, `steps-${prompt.id}`, progress, 'Tasks', 'shows or hides them', () => toggleSteps($, prompt.id))
-          : TaskButtonView($, e, `steps-${prompt.id}`, '+', 'Add task', 'opens a box under the card to type it in', () => addStep($, prompt))}
+          ? TaskButtonView($, e, `steps-${prompt.id}`, progress, '', () => toggleSteps($, prompt.id))
+          : TaskButtonView($, e, `steps-${prompt.id}`, '+', 'Add', () => addStep($, prompt))}
       </Box>
       {state.selected.includes(prompt.id) && <Box key={`selected-${prompt.id}`}><Text color={LOOK.accent}>☑</Text></Box>}
       {(prompt.attachments ?? []).length > 0 && <Text key={`attached-${prompt.id}`} color={LOOK.muted}>{`📎${prompt.attachments!.length}`}</Text>}
@@ -352,8 +349,8 @@ function CardView($: EngineInterface, e: AbovePromptEvent, state: QueueState, pr
 }
 
 /** A card's task button, 3/5 or +, centred on a solid grey box the task column's width, so every card's task button
- * is one width whatever its label. */
-function TaskButtonView($: EngineInterface, e: AbovePromptEvent, key: string, label: string, words: string, detail: string, onPress: () => void) {
+ * is one width whatever its label; a tip only when one is given, since the count needs none. */
+function TaskButtonView($: EngineInterface, e: AbovePromptEvent, key: string, label: string, tip: string, onPress: () => void) {
   const elements = $.ui.resolve(e)
   const { Box, Text } = elements
 
@@ -362,7 +359,7 @@ function TaskButtonView($: EngineInterface, e: AbovePromptEvent, key: string, la
       backgroundColor={LOOK.keyCap} borderStyle="round" borderColor={LOOK.keyCap}>
       <Text>{label}</Text>
       {PressAreaView($, e, key, TASK_PRESS_AREA, onPress)}
-      {TipLabelView(elements, words, detail)}
+      {tip !== '' && TipLabelView(elements, tip)}
     </Box>
   )
 }
@@ -424,7 +421,7 @@ function EditBoxView($: EngineInterface, e: AbovePromptEvent, edit: InPlaceEdit)
           rows={editRowsOf(edit.text)}
           onInput={text => typeEdit($, text)} onSubmit={text => saveEdit($, text)} />
       </Box>
-      {TipView(elements, 'queue-edit-cancel', 'Cancel', 'closes the box, changing nothing (Escape)', <Button key="queue-edit-cancel" label="✕" onPress={() => cancelEdit($)} />)}
+      {TipView(elements, 'queue-edit-cancel', 'Cancel', <Button key="queue-edit-cancel" label="✕" onPress={() => cancelEdit($)} />)}
     </Box>
   )
 }
@@ -435,13 +432,13 @@ function CardButtonsView($: EngineInterface, e: AbovePromptEvent, prompt: Queued
   const { Button } = elements
 
   return [
-    TipView(elements, `select-${prompt.id}`, isSelected ? 'Unselect' : 'Select', 'to send to another chat, done or not', <Button key={`select-${prompt.id}`} label={isSelected ? '☑' : '☐'} onPress={() => toggleSelected($, prompt.id)} />),
-    TipView(elements, `send-now-${prompt.id}`, 'Send now', 'sends it to the chat at once', <Button key={`send-now-${prompt.id}`} label="↵" onPress={() => sendNow($, prompt)} />),
-    TipView(elements, `up-${prompt.id}`, 'Move up', '', <Button key={`up-${prompt.id}`} label="↑" onPress={() => movePrompt($, index, neighbours.above)} />),
-    TipView(elements, `down-${prompt.id}`, 'Move down', '', <Button key={`down-${prompt.id}`} label="↓" onPress={() => movePrompt($, index, neighbours.below)} />),
-    TipView(elements, `remove-${prompt.id}`, 'Remove', 'takes it off the queue', <Button key={`remove-${prompt.id}`} label="✕" onPress={() => removePrompt($, prompt.id)} />),
+    TipView(elements, `select-${prompt.id}`, isSelected ? 'Unselect' : 'Select', <Button key={`select-${prompt.id}`} label={isSelected ? '☑' : '☐'} onPress={() => toggleSelected($, prompt.id)} />),
+    TipView(elements, `send-now-${prompt.id}`, 'Send', <Button key={`send-now-${prompt.id}`} label="↵" onPress={() => sendNow($, prompt)} />),
+    TipView(elements, `up-${prompt.id}`, 'Up', <Button key={`up-${prompt.id}`} label="↑" onPress={() => movePrompt($, index, neighbours.above)} />),
+    TipView(elements, `down-${prompt.id}`, 'Down', <Button key={`down-${prompt.id}`} label="↓" onPress={() => movePrompt($, index, neighbours.below)} />),
+    TipView(elements, `remove-${prompt.id}`, 'Remove', <Button key={`remove-${prompt.id}`} label="✕" onPress={() => removePrompt($, prompt.id)} />),
     ...(hasInterruptionsToDo(prompt)
-      ? [TipView(elements, `split-${prompt.id}`, 'Split', 'puts each interruption not done on a card of its own', <Button key={`split-${prompt.id}`} label="⑂" onPress={() => splitGoal($, prompt)} />)]
+      ? [TipView(elements, `split-${prompt.id}`, 'Split', <Button key={`split-${prompt.id}`} label="⑂" onPress={() => splitGoal($, prompt)} />)]
       : []),
   ]
 }
@@ -524,7 +521,7 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
           ? ClippedPressView($, e, `agent-progress-box-${number}`, `agent-progress-${number}`,
             <Text bold color={LOOK.human}>{asking}</Text>, () => toggleAgentQueue($, place))
           : <Button key={`agent-progress-${number}`} plain dimColor label={progress} onPress={() => toggleAgentQueue($, place)} />}
-        {IconButtonView(elements, { key: `flush-agent-${number}`, svg: FLUSH_SVG, glyph: '⇣', tip: `Flush ${name}: take its finished cards off, keeping a copy of each in the queue archive; its open cards stay` }, () => flushRobot($, name))}
+        {IconButtonView(elements, { key: `flush-agent-${number}`, svg: FLUSH_SVG, glyph: '⇣', tip: 'Flush' }, () => flushRobot($, name))}
       </Box>
       {(isEditingName || isEditingTopic) && (
         <Box key={`agent-edit-line-${number}`} flexDirection="row" width="100%">{EditBoxView($, e, state.editing!)}</Box>
@@ -584,9 +581,9 @@ function WaitingDecisionsView($: EngineInterface, e: AbovePromptEvent, state: Qu
             <Box flexGrow={1} flexShrink={1} minWidth={0}>
               <Text wrap="wrap" color={LOOK.human}>{`${where}${decision.question}`}</Text>
             </Box>
-            {TipView(elements, `decision-copy-${decision.item}-${decision.step}`, 'Copy', 'copies the question, to paste it elsewhere',
+            {TipView(elements, `decision-copy-${decision.item}-${decision.step}`, 'Copy',
               <Button key={`decision-copy-${decision.item}-${decision.step}`} label="⧉" onPress={press => copyQuestion($, decision.question, press.surface)} />)}
-            {decision.step > 0 && place !== -1 && TipView(elements, `decision-review-${decision.item}-${decision.step}`, 'Reviewed', 'ticks your review done, so the agent goes on',
+            {decision.step > 0 && place !== -1 && TipView(elements, `decision-review-${decision.item}-${decision.step}`, 'Reviewed',
               <Button key={`decision-review-${decision.item}-${decision.step}`} label="✓" onPress={() => reviewStepDone($, prompts[place]!, decision.step - 1)} />)}
           </Box>,
           AnswerLineView($, e, state, decision),
@@ -637,7 +634,7 @@ function StepsView($: EngineInterface, e: AbovePromptEvent, state: QueueState, p
         {PointerOverlayView($, e, pointer === steps.length ? PointerArrowsView($, e, `step-pointer-up-${prompt.id}`, '', up) : null)}
         {isAddingStepTo(state.editing, prompt)
           ? EditBoxView($, e, state.editing!)
-          : TipView(elements, `add-step-${prompt.id}`, 'Add task', 'opens a box here to type it in', <Button key={`add-step-${prompt.id}`} label="+" onPress={() => addStep($, prompt)} />)}
+          : TipView(elements, `add-step-${prompt.id}`, 'Add', <Button key={`add-step-${prompt.id}`} label="+" onPress={() => addStep($, prompt)} />)}
       </Box>
     </Box>
   )
@@ -651,7 +648,7 @@ function DoneStepsLineView($: EngineInterface, e: AbovePromptEvent, prompt: Queu
 
   return (
     <Box key={`done-steps-row-${prompt.id}`} flexDirection="row" gap={1}>
-      {TipView(elements, `done-steps-${prompt.id}`, isShown ? 'Fold' : 'Show', isShown ? 'folds the finished tasks into this line' : 'shows the finished tasks',
+      {TipView(elements, `done-steps-${prompt.id}`, isShown ? 'Fold' : 'Show',
         <Button key={`done-steps-${prompt.id}`} label={label} onPress={() => toggleDoneSteps($, prompt.id)} />)}
     </Box>
   )
@@ -688,13 +685,13 @@ function StepView($: EngineInterface, e: AbovePromptEvent, state: QueueState, pr
               {StepToolView(elements, `step-tool-${prompt.id}-${number}`, step.tool, step.state === 'done')}
             </Box>
           </Box>}
-      {!isEditing && isPersons && TipView(elements, `review-step-${prompt.id}-${number}`, 'Reviewed', 'ticks your review done, so the agent goes on',
+      {!isEditing && isPersons && TipView(elements, `review-step-${prompt.id}-${number}`, 'Reviewed',
         <Button key={`review-step-${prompt.id}-${number}`} label="✓" onPress={() => reviewStepDone($, prompt, index)} />)}
       {!isEditing && <Box flexDirection="row" gap={1} display="none" hover={{ display: 'flex' }} backgroundColor={LOOK.popover} borderStyle="round" borderColor={LOOK.popover} paddingX="xs">
-        {TipView(elements, `send-now-step-${prompt.id}-${number}`, 'Send now', 'sends this task to the chat at once', <Button key={`send-now-step-${prompt.id}-${number}`} label="↵" onPress={() => sendStepNow($, prompt, index)} />)}
-        {TipView(elements, `up-step-${prompt.id}-${number}`, 'Move up', '', <Button key={`up-step-${prompt.id}-${number}`} label="↑" onPress={() => moveStep($, prompt, index, index - 1)} />)}
-        {TipView(elements, `down-step-${prompt.id}-${number}`, 'Move down', '', <Button key={`down-step-${prompt.id}-${number}`} label="↓" onPress={() => moveStep($, prompt, index, index + 1)} />)}
-        {TipView(elements, `remove-step-${prompt.id}-${number}`, 'Remove', 'takes this task off', <Button key={`remove-step-${prompt.id}-${number}`} label="✕" onPress={() => removeStep($, prompt, index)} />)}
+        {TipView(elements, `send-now-step-${prompt.id}-${number}`, 'Send', <Button key={`send-now-step-${prompt.id}-${number}`} label="↵" onPress={() => sendStepNow($, prompt, index)} />)}
+        {TipView(elements, `up-step-${prompt.id}-${number}`, 'Up', <Button key={`up-step-${prompt.id}-${number}`} label="↑" onPress={() => moveStep($, prompt, index, index - 1)} />)}
+        {TipView(elements, `down-step-${prompt.id}-${number}`, 'Down', <Button key={`down-step-${prompt.id}-${number}`} label="↓" onPress={() => moveStep($, prompt, index, index + 1)} />)}
+        {TipView(elements, `remove-step-${prompt.id}-${number}`, 'Remove', <Button key={`remove-step-${prompt.id}-${number}`} label="✕" onPress={() => removeStep($, prompt, index)} />)}
       </Box>}
     </Box>
   )

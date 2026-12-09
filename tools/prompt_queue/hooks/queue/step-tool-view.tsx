@@ -28,7 +28,7 @@ export function StepToolView(elements: ElementTable, key: string, tool: StepTool
         <Text dimColor={isDim}>{ACTION_ICONS[tool.action] ?? NO_MARK}</Text>
         <Text dimColor={isDim}>{FORMAT_GLYPHS[tool.format] ?? NO_MARK}</Text>
       </Box>
-      {TipLabelView(elements, tool.words, '', 'right')}
+      {TipLabelView(elements, tool.words, 'right')}
     </Box>
   )
 }
