@@ -319,8 +319,9 @@ class GraphReads:
         graph = self._graph
         if practices is not None and self.holds_whole_read and not self._unchecked.intersection(practices):
             # Objects loaded through the API from a graph already loaded and checked read no file: every edit changes
-            # the nodes and writes the files from them, and files are read only on load or when a command asks for a
-            # refresh. A graph held as it was saved is checked once for each practice, every file of it.
+            # the nodes and writes the files from them, and files are read only on load, when a command asks for a
+            # refresh, or when a view shows a file changed by hand (``read_changed_by_hand``). A graph held as it was
+            # saved is checked once for each practice, every file of it.
             return None
         if practices is not None and self._unchecked.intersection(practices):
             files = None
@@ -348,6 +349,21 @@ class GraphReads:
                 return rebuilt
             self._read_changed(check, apart)
             return None
+
+    def read_changed_by_hand(self, files: list[Path]) -> bool:
+        """Read again, with no rules, as a view's read runs none, each of files, the files a view shows, that changed by
+        hand since the graph read it: its content no longer what the manifest keeps (``changed_since_read``); whether
+        any was. A person allowed to edit the story map by hand then sees the edit the next time the Story editor
+        shows it, every other file staying as the graph holds it. An edit reads no file this way: it takes a hand edit
+        as it writes, so a hand edit that conflicts with it is told. Nothing is read for a graph that holds no
+        manifest, or while another call changes the graph: the next view reads it."""
+        manifest = self._graph.manifest
+        if manifest is None or self.changing.is_held_elsewhere:
+            return False
+        changed = [str(path) for path in files if manifest.file_key.changed_since_read(Path(path))]
+        if changed:
+            self.refresh(changed, apart=False, checks=False)
+        return bool(changed)
 
     @property
     def holds_whole_read(self) -> bool:

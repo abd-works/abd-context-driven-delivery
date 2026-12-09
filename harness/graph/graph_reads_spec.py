@@ -379,6 +379,32 @@ with description("a graph opened again from the graph saved for its folder") as 
         with it("should read no file for the next view of it"):
             expect(self.build.runs).to(equal(0))
 
+    with context("checked once for a view of its practice, then a file a view shows changed by hand and read again for it"):
+        with before.all:
+            folder = self.folder / "shown-by-hand"
+            saved_shop(folder)
+            graph = opened_again(folder)
+            graph.reads.current(False, ["clean_engineering"])
+            (folder / FIRST).write_text("class Trolley:\n    def total(self) -> int:\n        return 1\n", encoding="utf-8")
+            graph.reads.read_changed_by_hand([folder / FIRST])
+            self.held = classes_held(graph)
+
+        with it("should read the file the view shows again, taking the hand edit"):
+            expect(self.held).to(equal({"Trolley", "Till", "Basket", "Receipt"}))
+
+    with context("checked once for a view of its practice, then a file a view does not show changed by hand"):
+        with before.all:
+            folder = self.folder / "unshown-by-hand"
+            saved_shop(folder)
+            graph = opened_again(folder)
+            graph.reads.current(False, ["clean_engineering"])
+            (folder / FIRST).write_text("class Trolley:\n    def total(self) -> int:\n        return 1\n", encoding="utf-8")
+            graph.reads.read_changed_by_hand([folder / WAITING[0]])
+            self.held = classes_held(graph)
+
+        with it("should hold the file as it read it"):
+            expect(self.held).to(equal({"Cart", "Till", "Basket", "Receipt"}))
+
     with context("with a file its nodes wrote after it was read, then saved"):
         with before.all:
             saved_shop(self.folder / "written")

@@ -1,19 +1,21 @@
-"""A node edit made on a file changed by hand saves: the file is read into the graph again, taking the hand edit, and
-the edit is made on top of it, whether a chat's agent sends it or the Story editor does through the board server; only a
-hand edit that conflicts with the edit, the node renamed or removed by hand, is told to the chat and waits in the change
-log. Each edit is answered as the cdd server answers a call (``McpHost.answer_for_chat``), on a throwaway project whose
-story map's markdown and drawio are chosen, and checked by the story map's text and the change log file's lines."""
+"""Tell Chat About Failed Write Or Hand Edit, at the cdd server: an edit on a file changed by hand reads the file again,
+keeps the hand edit and saves, whether a chat's agent sends it or the Story editor does through the board server; a hand
+edit that removed the node the edit names is told to the chat and the edit waits in the change log. Each edit is answered
+as the cdd server answers a call (``McpHost.answer_for_chat``) for a chat, on a throwaway project whose story map's
+markdown is chosen, and checked by the story map's text and the change log file's lines. The chat is faked where the
+session reaches it (``Chat.load``), so what it is sent is read back."""
 
 import json
 import sys
 from pathlib import Path
+from unittest.mock import patch
 
 _REPO = Path(__file__).resolve().parents[4]
 if str(_REPO) not in sys.path:
     sys.path.insert(0, str(_REPO))
 
 from expects import contain, equal, expect, raise_error
-from mamba import before, context, description, it
+from mamba import after, before, context, description, it
 
 from harness.installation.repository_toolsets import RepositoryToolsets
 
@@ -21,7 +23,9 @@ RepositoryToolsets(_REPO).ensure_import_path()
 
 import cdd_guidance.practices  # noqa: E402,F401 - registers the practices with the practice catalogue
 from harness.agent_tools.agent_tools import ToolsetReference  # noqa: E402
+from harness.agent_tools.chat_pointer import ChatPointer  # noqa: E402
 from harness.agent_tools.tool_call import ToolCall, ToolRequest  # noqa: E402
+from harness.graph.change_log import FidelityFormat  # noqa: E402
 from harness.graph.write_failures import EditWaitsInChangeLog  # noqa: E402
 from harness.graph.writes_after_answer import WRITES_AFTER_ANSWER  # noqa: E402
 from harness.mcp.mcp_server import McpHost, ProjectToolsets  # noqa: E402
@@ -29,9 +33,12 @@ from space.session.spec_support.throwaway_project import ThrowawayProject  # noq
 
 _SESSION = "hand"
 _SESSION_FILE = f".sessions/{_SESSION}/session.json"
-_CHANGE_LOG = f".sessions/{_SESSION}/change-log.jsonl"
 _STORY_MAP = ".context/story-map.md"
-_MAP_TEXT = "# (E) Sell Books\n\n## (E) Fill Cart\n\n### (S) Shopper --> Add Book\n\n### (S) Shopper --> Remove Book\n\n## (E) Pay\n\n### (S) Shopper --> Pay Order\n"
+_MARKDOWN = FidelityFormat("stories", "story_map", "markdown")
+_CHAT = "chat-hand-edit"
+# Seed: the story map, one epic of one sub-epic holding Add Book.
+_MAP_TEXT = "# (E) Sell Books\n\n## (E) Fill Cart\n\n### (S) Shopper --> Add Book\n\n### (S) Shopper --> Remove Book\n"
+_ADD_BOOK = "sell-books/fill-cart/add-book"
 _TOOLSETS = (
     "space.session.sessions:Sessions",
     "space.session.practices.practice_session_output:FidelitySessionOutput",
@@ -41,9 +48,19 @@ _TOOLSETS = (
 )
 
 
+class _ChatSentTo:
+    """The chat the session tells, faked where the session reaches it: each message it is sent, kept."""
+
+    def __init__(self) -> None:
+        self.sent: list[dict] = []
+
+    def send(self, kind: str, text: str) -> None:
+        self.sent.append({"kind": kind, **json.loads(text)})
+
+
 class _MapProject:
-    """A throwaway project holding a small story map, its markdown and drawio chosen, served by the cdd server's
-    toolsets through an MCP host, with the map shown once, as the Story editor shows it before an edit."""
+    """A throwaway project holding the story map, its markdown chosen, served by the cdd server's toolsets through an
+    MCP host, with the map shown once, as the Story editor shows it before an edit."""
 
     def __init__(self) -> None:
         self.root = ThrowawayProject().root
@@ -55,21 +72,29 @@ class _MapProject:
         self._server = ProjectToolsets(project=self.root)
         self._server.start([ToolsetReference.parsed(reference) for reference in _TOOLSETS])
         self._host = McpHost(self._server)
-        self._server.invoke("sessions.switch", {"name": _SESSION, "create": True})
-        for format in ("markdown", "drawio"):
-            self._server.invoke("fidelity-session-output.choose_format", {"session": _SESSION_FILE, "practice": "stories", "fidelity": "story_map", "format": format, "is_chosen": True})
+        self.chat = _ChatSentTo()
+        self._chat_reached = patch("space.session.session_graph.Chat.load", return_value=self.chat)
+        self._chat_reached.start()
+        self.answered("sessions.switch", name=_SESSION, create=True)
+        self.answered("fidelity-session-output.choose_format", session=_SESSION_FILE, practice="stories", fidelity="story_map", format="markdown", is_chosen=True)
         self.answered("story-map.show", from_a_view=True, file=_STORY_MAP)
 
-    def answered(self, tool: str, from_a_view: bool = False, **arguments: str) -> object:
-        """What the cdd server answers tool called with arguments, by a chat's agent or by a view, its writes after the
-        answer made."""
-        request = ToolRequest(tool=tool, mcp_host=self._host, answers_a_chat=True, from_a_view=from_a_view)
+    def leave(self) -> None:
+        self._chat_reached.stop()
+
+    def answered(self, tool: str, from_a_view: bool = False, **arguments: object) -> object:
+        """What the cdd server answers tool called with arguments for the chat, by its agent or by a view, its writes
+        after the answer made."""
+        request = ToolRequest(ChatPointer(_CHAT), tool, self._host, answers_a_chat=True, from_a_view=from_a_view)
         answer = self._host.answer_for_chat(ToolCall(arguments, self.root, request), None)
-        WRITES_AFTER_ANSWER.of(ToolCall({}, self.root).session.graph.changes).write_waiting()
+        WRITES_AFTER_ANSWER.of(self.log).write_waiting()
         return answer
 
-    def renamed(self, path: str, name: str, from_a_view: bool = False) -> object:
-        return self.answered("story.rename", from_a_view, file=_STORY_MAP, read_path=path, name=name)
+    def _call(self) -> ToolCall:
+        return ToolCall({}, self.root, ToolRequest(ChatPointer(_CHAT), "", self._host, answers_a_chat=True))
+
+    def renamed(self, name: str, from_a_view: bool = False) -> object:
+        return self.answered("story.rename", from_a_view, file=_STORY_MAP, read_path=_ADD_BOOK, name=name)
 
     def edited_by_hand(self, old: str, new: str) -> None:
         """The story map with old replaced by new, as another editor saves it."""
@@ -77,57 +102,79 @@ class _MapProject:
         (self.root / _STORY_MAP).write_text(text.replace(old, new), encoding="utf-8")
 
     @property
+    def log(self):
+        """The change log of the session the chat works in."""
+        return self._call().session.graph.changes
+
+    def state_of(self, format: str):
+        """Where format stands for the story map against the change log of the session the chat works in."""
+        return self.log.state_of(FidelityFormat("stories", "story_map", format), True)
+
+    @property
     def story_map(self) -> str:
         return (self.root / _STORY_MAP).read_text(encoding="utf-8")
 
-    @property
-    def logged(self) -> list[tuple[str, str]]:
-        """The operation and source of each change the change log file holds."""
-        lines = (json.loads(line) for line in (self.root / _CHANGE_LOG).read_text(encoding="utf-8").splitlines() if line.strip())
-        return [(line["operation"], line["source"]) for line in lines if "operation" in line]
 
-
-with description("a story rename made on a story map changed by hand since the graph read it") as self:
+with description("Tell Chat About Failed Write Or Hand Edit") as self:
     with before.each:
         self.project = _MapProject()
-        self.project.edited_by_hand("## (E) Pay\n", "## (E) Pay\n\n### (S) Shopper --> Pay By Card\n")
 
-    with context("that a chat's agent sends"):
+    with after.each:
+        self.project.leave()
+
+    with context("An edit on a file changed by hand reads the file again and keeps the hand edit"):
         with before.each:
-            self.project.renamed("sell-books/fill-cart/add-book", "Add One Book")
+            self.project.edited_by_hand("### (S) Shopper --> Remove Book\n", "### (S) Shopper --> Remove Book\n\nNote: check prices\n")
 
-        with it("saves the rename"):
-            expect(self.project.story_map).to(contain("### (S) Shopper --> Add One Book\n"))
+        with context("that the Person renames from the Story editor"):
+            with before.each:
+                self.project.renamed("Add One Book", from_a_view=True)
 
-        with it("keeps the hand edit"):
-            expect(self.project.story_map).to(contain("### (S) Shopper --> Pay By Card\n"))
+            with it("holds Add One Book in the story map"):
+                expect(self.project.story_map).to(contain("### (S) Shopper --> Add One Book\n"))
 
-        with it("keeps the rename in the change log as the chat's"):
-            expect(self.project.logged).to(equal([("rename", "chat")]))
+            with it("still holds Note: check prices in the story map"):
+                expect(self.project.story_map).to(contain("Note: check prices\n"))
 
-    with context("that the Story editor sends through the board server"):
+            with it("has the markdown format pass the rename in the change log"):
+                expect(self.project.log.behind(_MARKDOWN)).to(equal(0))
+
+            with it("sends the chat nothing"):
+                expect(self.project.chat.sent).to(equal([]))
+
+        with context("that a chat's agent renames"):
+            with before.each:
+                self.project.renamed("Add One Book")
+
+            with it("holds Add One Book in the story map"):
+                expect(self.project.story_map).to(contain("### (S) Shopper --> Add One Book\n"))
+
+            with it("still holds Note: check prices in the story map"):
+                expect(self.project.story_map).to(contain("Note: check prices\n"))
+
+            with it("sends the chat nothing"):
+                expect(self.project.chat.sent).to(equal([]))
+
+    with context("A hand edit that removed the node is told to the chat and the edit waits"):
         with before.each:
-            self.project.renamed("sell-books/fill-cart/remove-book", "Remove One Book", from_a_view=True)
+            self.project.edited_by_hand("Add Book", "Add A Book")
 
-        with it("saves the rename"):
-            expect(self.project.story_map).to(contain("### (S) Shopper --> Remove One Book\n"))
+        with context("that the Person renames from the Story editor"):
+            with before.each:
+                self.project.renamed("Add One Book", from_a_view=True)
 
-        with it("keeps the hand edit"):
-            expect(self.project.story_map).to(contain("### (S) Shopper --> Pay By Card\n"))
+            with it("sends the chat a hand edit of the story map holding Add A Book as the difference"):
+                expect([(each["kind"], "+### (S) Shopper --> Add A Book" in each["context"]) for each in self.project.chat.sent]).to(equal([("failure", True)]))
 
-        with it("keeps the rename in the change log as the view's"):
-            expect(self.project.logged).to(equal([("rename", "ui")]))
+            with it("still holds Add A Book in the story map"):
+                expect(self.project.story_map).to(contain("### (S) Shopper --> Add A Book\n"))
 
-    with context("whose hand edit renamed the story a chat's agent then renames"):
-        with before.each:
-            self.project.edited_by_hand("Pay Order", "Settle Order")
+            with it("keeps the markdown format before the rename in the change log"):
+                expect(self.project.log.behind(_MARKDOWN)).to(equal(1))
 
-        with it("refuses the rename for the chat, saying it waits in the change log"):
-            expect(lambda: self.project.renamed("sell-books/pay/pay-order", "Pay The Order")).to(raise_error(EditWaitsInChangeLog))
+            with it("keeps the drawio format before the rename too, with no failed write"):
+                expect((self.project.state_of("drawio").behind, self.project.state_of("drawio").failure)).to(equal((1, "")))
 
-        with it("keeps the hand edit"):
-            try:
-                self.project.renamed("sell-books/pay/pay-order", "Pay The Order")
-            except EditWaitsInChangeLog:
-                pass
-            expect(self.project.story_map).to(contain("### (S) Shopper --> Settle Order\n"))
+        with context("that a chat's agent renames"):
+            with it("refuses the rename for the chat, saying it waits in the change log"):
+                expect(lambda: self.project.renamed("Add One Book")).to(raise_error(EditWaitsInChangeLog))

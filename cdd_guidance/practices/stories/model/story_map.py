@@ -30,7 +30,7 @@ from harness.mcp.mcp_annotations import mcp
 
 from cdd_guidance.practices.source_code import CallGraph
 from harness.graph.drawn_taken_out import DrawnTakenOut
-from cdd_guidance.practices.stories.model.story_map_files import story_path_in
+from cdd_guidance.practices.stories.model.story_map_files import map_files_beside, story_path_in
 from cdd_guidance.practices.stories.model.term_links import term_targets
 from cdd_guidance.practices.source_code import CodeBody, CodeReadWith, WrittenBlock
 
@@ -2045,20 +2045,23 @@ class StoryMap(StoryNode, FormatAdapter):
     @agent_tool
     def open_in_session(cls, *, call: ToolCall) -> "StoryMap":
         """Return the story map of the session open in the project: the file the session's story map fidelity
-        writes (its session output), markdown before drawio, never another map that lies under the session's roots."""
+        writes (its session output), markdown before drawio, never another map that lies under the session's roots.
+        The map's file and the drawings and thin slice beside it are read again first when a hand changed them since
+        the graph read them, so the Story UI shows a hand edit at its next poll."""
         session = call.session
+        stories = session.graph.practices.of(cls.practice_class)
+        # The declared paths alone: listing the fidelity's files places every file of the practice, which took the
+        # server seconds on each poll after the graph changed.
+        declared = stories.fidelities.entries["story_map"].session_output.written.output_paths()
+        there = [path for format in ("markdown", "drawio") for path in declared.get(format, []) if (session.checkout.root / path).is_file()]
+        if not there:
+            raise StoryNodeNotFound(f"{session.name}: no story map where the session writes its story map", cls)
+        file = session.checkout.root / there[0]
+        session.graph.reads.read_changed_by_hand([file, *map_files_beside(file)])
 
         def made() -> StoryMap:
-            stories = session.graph.practices.of(cls.practice_class)
-            # The declared paths alone: listing the fidelity's files places every file of the practice, which took the
-            # server seconds on each poll after the graph changed.
-            declared = stories.fidelities.entries["story_map"].session_output.written.output_paths()
-            there = [path for format in ("markdown", "drawio") for path in declared.get(format, []) if (session.checkout.root / path).is_file()]
-            if not there:
-                raise StoryNodeNotFound(f"{session.name}: no story map where the session writes its story map", cls)
-            file = session.checkout.root / there[0]
             session.session_files.file_manager.read(os.path.relpath(file, session.session_files.file_manager.workpath))
-            return OpenedStoryMap(file, session).shown().show()
+            return OpenedStoryMap(file, session).shown()
 
         # The Story UI asks every two seconds; a map nothing changed since is answered as it was last shown.
         return SHOWN_MAPS.shown_for(session, made)
@@ -2099,9 +2102,10 @@ class StoryMap(StoryNode, FormatAdapter):
     @agent_tool
     def show(self) -> "StoryMap":
         """Return the story map as the session's knowledge graph holds its file now, with the formats chosen for its
-        fidelity and, when an edit would not be saved, why. Showing it writes nothing; every tool names the part it edits
-        by its path on the knowledge graph."""
-        return self
+        fidelity and, when an edit would not be saved, why, its file and the drawings and thin slice beside it read again
+        first when a hand changed them since the graph read them (``OpenedStoryMap.shown_with_hand_edits``). Showing it
+        writes nothing; every tool names the part it edits by its path on the knowledge graph."""
+        return self.opened.shown_with_hand_edits()
 
     @mcp
     @agent_tool

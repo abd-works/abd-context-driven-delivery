@@ -507,6 +507,10 @@ class PersistentNode(ModelNode):
             writes.write_waiting()
             logged = change if replaying else log.append(change)
             answer = self._made_in_own_format(logged, made, replaying)
+            if self._behind_in_own_format(logged):
+                # The graph does not hold a change its own format refused, so no other format can write it: each waits
+                # before it in the log with no failed write, and graph.synch writes it everywhere.
+                return answer
             call = CALLS_BEING_ANSWERED.current
             if call is not None and not replaying:
                 writes.add(lambda: self._written_after_answer(logged, call))
@@ -650,6 +654,11 @@ class PersistentNode(ModelNode):
         """The node of the knowledge graph this object stands on: itself when the graph holds it as its practice read
         it, else the plain node it was made for (``standing_on``)."""
         return self.__dict__.get("_stands_on", self)
+
+    def _behind_in_own_format(self, change: NodeChange) -> bool:
+        """Whether the format of the node's own file has not written change, which it refused or waits behind."""
+        log = self.persisted_on.changes
+        return any(log.position_of(own) < change.position for own in self.fidelity_formats_of(self.lines_format))
 
     def _behind_in(self, written: list[FidelityFormat], change: NodeChange) -> bool:
         """Whether a fidelity's format of written has not yet written a change made before change."""

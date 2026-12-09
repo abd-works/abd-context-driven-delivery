@@ -1028,6 +1028,14 @@ class OpenedStoryMap:
         self._session.session_graph.current_of(self._stories.key, [self._path, *map_files_beside(self._path)])
         return self._shown_as_held()
 
+    def shown_with_hand_edits(self) -> StoryMap:
+        """The map as shown, its file and the drawings and thin slice beside it first read again when a hand changed them
+        since the graph read them (``GraphReads.read_changed_by_hand``), so a person who edits the map by hand sees the
+        edit the next time it is shown. An edit's own load reads no file this way: it takes the hand edit as it writes."""
+        if self.graph.reads.read_changed_by_hand([self._path, *map_files_beside(self._path)]):
+            return self._shown_as_held()
+        return self._story_map
+
     def _shown_as_held(self) -> StoryMap:
         """The map as the session's knowledge graph holds its file now, without making the graph current first: what an
         edit just made on the graph reads back as, since the graph took the edit in place."""
@@ -1190,6 +1198,10 @@ class UnopenedStoryMap:
         return set()
 
     def shown(self) -> StoryMap:
+        return self._story_map
+
+    def shown_with_hand_edits(self) -> StoryMap:
+        """A map opened from no file has no file a hand could change: it is shown as it is."""
         return self._story_map
 
     def links_followed(self) -> LinksFollowed:
