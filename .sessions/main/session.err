@@ -20789,3 +20789,67 @@ Traceback (most recent call last):
     raise FixturesNotBuilt(
 cdd_guidance.practices.ux.model.claude_design.project_story_canvas.FixturesNotBuilt: The canvas fixtures bundle (C:\dev\abd-context-driven-delivery\harness\.context\ux\design-canvas\version-2\project\fixtures\canvas-fixtures.js) could not be built, so the story canvas is not rendered:
 FileNotFoundError: [Errno 2] No such file or directory: 'C:\\dev\\abd-context-driven-delivery\\story_tests\\interact-with-generated-content-using-guidance-panel\\filter-all-uis-by-practice-and-pattern\\show-only-chosen-practices-and-patterns-in-every-open-ui\\show_only_chosen_practices_and_patterns_in_every_open_ui_story.test.md'
+2026-12-09T21:19:35Z session.toggle_guidance UnknownSelectionName: the guidance selection offers no format 'canvas': it offers diagram, markdown
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 944, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1069, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 898, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\session.py", line 198, in toggle_guidance
+    return self.guidance.toggle(part, name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\practices\guidance_selection.py", line 300, in toggle
+    self._select_while_held(lambda: self._toggled(part, name), f"guidance {part} {name} toggled")
+  File "C:\dev\abd-context-driven-delivery\space\session\practices\guidance_selection.py", line 353, in _select_while_held
+    self._session.record.update(selected, said)
+  File "C:\dev\abd-context-driven-delivery\space\session\session_record.py", line 375, in update
+    change(fields)
+  File "C:\dev\abd-context-driven-delivery\space\session\practices\guidance_selection.py", line 336, in selected
+    stages, practices, formats = choice()
+                                 ^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\practices\guidance_selection.py", line 300, in <lambda>
+    self._select_while_held(lambda: self._toggled(part, name), f"guidance {part} {name} toggled")
+                                    ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\practices\guidance_selection.py", line 312, in _toggled
+    raise UnknownSelectionName(part, name, [each for each, _ in offered])
+space.session.practices.guidance_selection.UnknownSelectionName: the guidance selection offers no format 'canvas': it offers diagram, markdown
+2026-12-09T21:19:36Z session.toggle_guidance UnknownSelectionName: the guidance selection offers no format 'canvas': it offers diagram, markdown
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 944, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1069, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 898, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\session.py", line 198, in toggle_guidance
+    return self.guidance.toggle(part, name)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\practices\guidance_selection.py", line 300, in toggle
+    self._select_while_held(lambda: self._toggled(part, name), f"guidance {part} {name} toggled")
+  File "C:\dev\abd-context-driven-delivery\space\session\practices\guidance_selection.py", line 353, in _select_while_held
+    self._session.record.update(selected, said)
+  File "C:\dev\abd-context-driven-delivery\space\session\session_record.py", line 375, in update
+    change(fields)
+  File "C:\dev\abd-context-driven-delivery\space\session\practices\guidance_selection.py", line 336, in selected
+    stages, practices, formats = choice()
+                                 ^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\practices\guidance_selection.py", line 300, in <lambda>
+    self._select_while_held(lambda: self._toggled(part, name), f"guidance {part} {name} toggled")
+                                    ^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\space\session\practices\guidance_selection.py", line 312, in _toggled
+    raise UnknownSelectionName(part, name, [each for each, _ in offered])
+space.session.practices.guidance_selection.UnknownSelectionName: the guidance selection offers no format 'canvas': it offers diagram, markdown

@@ -18,3 +18,4 @@ What the robots of this session's run follow.
 - Write every node edit by rendering that one node through the practice's own format adapter (`PersistentNode.rendered`, commit 40486d361) over the node's own lines, found by its path; never write line handling of your own per edit or per language, which the person has rejected twice.
 - Formats are independent: each active format writes the edit at its own place, does nothing, or fails for itself alone; no format refuses the whole edit.
 - Put every `@agent_tool` on an `@agent_toolset` class and check each changed module imports before committing: a tool on a plain base class stopped the cdd server from starting.
+- Run only the unit specs beside the code a card touched, then commit. No heavy, e2e or story-test suites on any card, by robot or lead: the lead runs heavy and e2e once, on card fc782c703c0f, after every robot is done.
