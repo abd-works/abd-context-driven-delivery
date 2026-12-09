@@ -558,3 +558,36 @@ Card ce2a58bed7ca. A step that names a CDD tool shows it beside its text as the 
 *Given* card Write the model (a) has step 2 Run the unit specs and push
 *When* the band draws card [a]'s steps
 *Then* step 2 shows no tool marks and no tip
+
+## Under (E) Work Through Prompt Queue (Gizmo)
+
+### (S) Agent --> Send Nothing When No Card Is Left To Work
+
+Card 9bf1c8620ee0. Once every open card is done or waits on the person, the queue sends the chat nothing: no card to take, no hand-out, no check on a stopped robot. A card waits on the person while its pointer stands on a `[human review]` or `[review summary]` step not ticked, and while a `[review summary]` step anywhere on it is not ticked, since a reviewer adds one only after the robot called its card done. The queue reads this from the steps themselves, so a card whose `[decision required]` mark was lost when its text was rewritten still waits. The lead's own card is sent once, as a robot's card is handed once: while the lead still holds it, a turn ending sends it no more. The queue starts again when a card becomes workable: the person ticks a step, or a new card comes in.
+
+#### Scenario: A card at a question step not ticked is not sent, with no mark on its text
+
+*Given* the lead holds Defer robot worktrees (a), whose step 3 [human review] How does a robot reach its worktree? is not ticked and is the step its pointer stands on
+*And* card [a]'s text was rewritten to Not now, with no [decision required] mark
+*When* a turn of the chat ends with the queue playing in sub-agent mode
+*Then* the chat is sent nothing
+
+#### Scenario: A stopped robot whose card waits on its review summary is not checked on
+
+*Given* Atlas holds only Fix the model (a), whose steps are 1 Fix, done, 2 Commit and push, not ticked, and 3 [review summary] No problems, not ticked
+*When* Atlas's sub-agent stops and the check on a stopped robot falls due
+*Then* the chat is sent no check on Atlas
+
+#### Scenario: The lead's own card is sent once while the lead holds it
+
+*Given* the lead holds Reinstall and restart (a), which waits to be done
+*And* the chat was sent Take prompt [a] on the queue now
+*When* another turn of the chat ends with card [a] still waiting to be done
+*Then* the chat is not sent card [a] again
+
+#### Scenario: The person's tick starts the queue again
+
+*Given* the lead holds Defer robot worktrees (a), its pointer on step 3 [human review] How does a robot reach its worktree?, not ticked
+*And* the queue plays in sub-agent mode and the chat is in no turn
+*When* the person ticks step 3 of card [a]
+*Then* the chat is sent Take prompt [a] on the queue now
