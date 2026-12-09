@@ -486,7 +486,7 @@ What a chat's robots are told before their first card: the standing rules the qu
 + edit(level: str, text: str): dict
 	// answers only that it worked
 + join(): dict
-	// writes the standing rules, then each level that has text under its own heading, into the chat's folder, and answers the file's path
+	// writes the standing rules, then each level that has text under its own heading, into the chat's folder, with the robots' official CDD tool list the standing rules name copied beside it, and answers the file's path
 ---<<holds>>--> BriefLevel
 ---<<raises>>--> BriefLevelUnknown
 
