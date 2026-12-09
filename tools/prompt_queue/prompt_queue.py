@@ -1353,8 +1353,8 @@ class Queue:
         """Save this queue whole beside handoff, as queue.save_to_file saves it, in the file whose name is the
         handoff's with HANDOFF_QUEUE_SUFFIX, so the chat that next opens the handoff's session takes it up exactly; a
         queue holding no card saves nothing. Once saved, this queue stops, so only the chat that takes the handoff up
-        works the cards: a copy of the whole file goes into the queue archive, every card and theme comes off, archived
-        with their files left for the next chat to read, and the queue is switched off. The handoff counts as taken up on
+        works the cards: one copy of the whole file goes into the queue archive, every card and theme comes off, their
+        attached files left for the next chat to read, and the queue is switched off. The handoff counts as taken up on
         this queue, so the chat that wrote it is never given its own queue back. Answers the saved file; none when
         nothing was saved."""
         with self._file.held():
@@ -1368,9 +1368,9 @@ class Queue:
 
     def _stop_handed_off(self, held: dict, handoff: Handoff) -> None:
         """Archive the whole queue held, take every card and theme off it, keeping their files, and switch it off,
-        counting handoff taken up; the caller holds the queue's file."""
+        counting handoff taken up; the caller holds the queue's file. The one copy of the whole file is the archive:
+        queue.load_from_file builds the queue again from it, cards, themes and all."""
         self._copy_whole_file()
-        self._archive(self.prompts)
         taken_up = held.get(_QUEUED_SOURCES, [])
         self._file.write({**held, "prompts": [], _THEMES: {}, _IS_ON: False, _QUEUED_SOURCES: [*dict.fromkeys([*taken_up, handoff.name])]})
 

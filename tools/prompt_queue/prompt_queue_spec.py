@@ -665,6 +665,8 @@ with describe(Queue):
             self.queue.item(first).done()
             self.queue.item(second).assign("Spark")
             self.queue.item(second).set_steps([{"text": "Run the specs", "state": "done"}, {"text": "Fix the failures", "state": "in_progress"}])
+            self.queue.item(second).attach("failures.png", "image/png", "aGk=")
+            self.attached = Path(self.queue.item(second).attachments[0])
             self.session_folder = self.folder / ".sessions" / "alpha"
             self.session_folder.mkdir(parents=True)
             self.handoff = Handoff(self.session_folder / "handoff-20261208T101500.md")
@@ -692,6 +694,34 @@ with describe(Queue):
         with it("keeps a copy of the chat's whole queue in its queue archive"):
             copies = [json.loads(saved.read_text(encoding="utf-8")) for saved in (self.folder / "queue-archive").glob("prompt-queue-*.json")]
             expect(copies).to(equal([self.before_handoff]))
+
+        # Card aa3e6c4e03fd: one copy is enough, since queue.load_from_file builds the whole queue again from it.
+        with it("keeps that one copy in its queue archive and no other"):
+            expect([saved.name.startswith("prompt-queue-") for saved in (self.folder / "queue-archive").glob("*.json")]).to(equal([True]))
+
+        with it("leaves the file attached to a card where it was, for the next chat to read"):
+            expect(self.attached.is_file()).to(equal(True))
+
+        with it("gives the next chat the card with its attached file, still there to open"):
+            self.next_queue.take_up_handoff(self.handoff)
+            card = next(prompt for prompt in self.next_queue.prompts if prompt.text == "Run the unit tier")
+            expect([card.attachments, Path(card.attachments[0]).is_file()]).to(equal([[str(self.attached)], True]))
+
+        with context("that the chat hands off again, its queue already emptied"):
+            with before.each:
+                self.again = self.queue.keep_with_handoff(self.handoff)
+
+            with it("saves nothing"):
+                expect(self.again).to(equal(None))
+
+            with it("keeps the queue the first handoff saved beside it"):
+                expect(json.loads(self.saved.read_text(encoding="utf-8"))).to(equal(self.before_handoff))
+
+            with it("leaves the chat's queue off"):
+                expect(self.queue.is_on).to(equal(False))
+
+            with it("keeps no second copy in its queue archive"):
+                expect(len(list((self.folder / "queue-archive").glob("*.json")))).to(equal(1))
 
         with it("never gives the chat that wrote the handoff its own queue back"):
             expect(self.queue.take_up_handoff(self.handoff)).to(equal(0))

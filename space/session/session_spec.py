@@ -207,6 +207,8 @@ with description("a session"):
             writing = Queue.of_chat(self.writer)
             writing.new_bot("Spark", "Runs the tiers", [{"text": "Run the heavy tier", "steps": ["Run it", "Fix it"]}])
             writing.new_item("Write the scenarios")
+            writing.item(writing.prompts[-1].id).attach("sketch.png", "image/png", "aGk=")
+            self.attached = writing.prompts[-1].attachments[0]
             writing.switch_on()
             self.left = [prompt.record for prompt in writing.prompts]
             writer_call = ToolCall.sent({}, self.repo, ToolRequest(ChatPointer.from_request(self.writer)))
@@ -220,6 +222,16 @@ with description("a session"):
         with it("should keep a copy of the writing chat's whole queue in its queue archive"):
             copies = (self.repo / "chats" / self.writer / ARCHIVE_FOLDER).glob(f"{WHOLE_FILE_COPY}*.json")
             expect([json.loads(copy.read_text(encoding="utf-8"))["prompts"] for copy in copies]).to(contain(self.left))
+
+        # Card aa3e6c4e03fd: one copy of the whole queue, and the files attached to its cards stay for the next chat.
+        with it("should keep no other copy in the writing chat's queue archive"):
+            kept = (self.repo / "chats" / self.writer / ARCHIVE_FOLDER).glob("*.json")
+            expect([copy.name.startswith(WHOLE_FILE_COPY) for copy in kept]).to(equal([True]))
+
+        with it("should give a chat that switches to the session each card's attached file, still there to open"):
+            Sessions(self.repo).switch("alpha", call=self.next_call, create=True)
+            attached = [path for prompt in Queue.of_chat(self.next_chat).prompts for path in prompt.attachments]
+            expect([attached, Path(self.attached).is_file()]).to(equal([[self.attached], True]))
 
         with it("should leave the writing chat's queue with no card"):
             expect(Queue.of_chat(self.writer).prompts).to(equal([]))
