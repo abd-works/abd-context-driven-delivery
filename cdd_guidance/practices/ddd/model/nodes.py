@@ -13,7 +13,9 @@ from collections.abc import Iterator
 from pathlib import Path
 from typing import Any, NamedTuple
 
-from harness.agent_tools import agent_toolset
+from harness.agent_tools import agent_tool, agent_toolset
+from harness.graph.persistent_node import persisted
+from harness.mcp.mcp_annotations import mcp
 from harness.graph.model_node import ModelChildren
 from harness.graph.node_lines import NodeLines
 from harness.graph.same_places import SamePlaces
@@ -198,6 +200,22 @@ class Aggregate(DomainNode, Module):
     """Knows its root entity and its integrations. The entity loads invariant objects."""
 
     _semantic_type_name = "Aggregate"
+
+    @mcp
+    @agent_tool
+    @persisted
+    def move_before(self, other: Aggregate) -> Aggregate:
+        """Move this aggregate to just before other under the same parent in its markdown file, with every node headed
+        under it, and answer it (``PersistentNode.moved_before``)."""
+        return self.moved_before(other)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def remove(self) -> Aggregate:
+        """Take this aggregate and every node headed under it out of its markdown file and off the knowledge graph, and
+        answer it (``PersistentNode.removed``)."""
+        return self.removed()
     _belongs = {
         ("Entity", "Aggregate"),
         ("ValueObject", "Aggregate"),

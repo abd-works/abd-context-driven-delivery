@@ -30,6 +30,17 @@ One edit to the model.
 DOMAIN_MODEL = ".context/domain-model.md"
 # The bookshop's domain model, whose Ordering context holds the aggregate Order under its `### Order` heading.
 DOMAIN_MODEL_TEXT = (Path(__file__).resolve().parents[3] / "cdd_guidance/practices/ddd/model/_examples/trip/domain-model.md").read_text(encoding="utf-8")
+# The same domain model with a second aggregate, Payment, under the Ordering context after Order, which a move puts
+# before Order.
+DOMAIN_MODEL_TWO_AGGREGATES_TEXT = DOMAIN_MODEL_TEXT.replace("## Catalog | custom", """### Payment
+
+Taking the money for an order.
+
+#### Payment <<Aggregate Root>> <<Entity>>
+
++ amount: int
+
+## Catalog | custom""")
 
 
 BDD_REALIZATION = ".context/change-log-bdd-realization.md"

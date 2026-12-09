@@ -1,0 +1,77 @@
+"""The lines a node headed in a markdown file is written on: its heading, the lines under it and every node headed
+under it, which a move puts before another heading and a removal takes out, while every node of the file is named at
+the lines a read of the file would name it at."""
+
+import shutil
+import tempfile
+from pathlib import Path
+
+from expects import equal, expect
+from mamba import after, before, context, description, it
+
+from harness.graph.graph import Graph
+from harness.graph.heading_node_lines import HeadingNodeLines
+import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
+import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
+
+_MODEL_FILE = "ledger/.context/ledger-model.md"
+_MODEL = (
+    "# Ledger Model\n"
+    "\n"
+    "## ChangeLog <<Repository>>\n"
+    "\n"
+    "The log of every change.\n"
+    "\n"
+    "+ append(change: NodeChange): NodeChange\n"
+    "\n"
+    "## FileTexts\n"
+    "\n"
+    "The texts of files.\n"
+    "\n"
+    "+ of(path: str): list\n"
+)
+
+
+def _read(root: Path) -> Graph:
+    graph = Graph()
+    graph.load_files(str(root), ["clean_engineering"], [_MODEL_FILE])
+    return graph
+
+
+def _lines_named(graph: Graph) -> list:
+    """Each node of the file the graph holds, by its kind and name, with the lines its source names."""
+    nodes = graph.practices.named("clean_engineering").reading.in_graph.nodes()
+    return sorted((node.type, node.name, node.source.start_line, node.source.end_line) for node in nodes if node.source is not None and node.source.file == _MODEL_FILE)
+
+
+with description("the lines a node headed in a markdown file is written on"):
+    with before.each:
+        self.root = Path(tempfile.mkdtemp())
+        (self.root / "ledger" / ".context").mkdir(parents=True)
+        self.path = self.root / _MODEL_FILE
+        self.path.write_text(_MODEL, encoding="utf-8")
+        self.graph = _read(self.root)
+        self.nodes = {node.name: node for node in self.graph.practices.named("clean_engineering").reading.in_graph.nodes() if node.type == "OoadClass"}
+
+    with after.each:
+        shutil.rmtree(self.root, ignore_errors=True)
+
+    with context("of the class that ends the file, with no blank line after it, moved before the class above it"):
+        with before.each:
+            self.moved = HeadingNodeLines(self.nodes["FileTexts"], self.graph.file_texts).moved_before(self.nodes["ChangeLog"])
+
+        with it("should move"):
+            expect(self.moved).to(equal(True))
+
+        with it("should put its heading and the lines under it before the other heading, the file ending on the lines that were above it"):
+            expect(self.path.read_text(encoding="utf-8")).to(equal("# Ledger Model\n\n## FileTexts\n\nThe texts of files.\n\n+ of(path: str): list\n\n## ChangeLog <<Repository>>\n\nThe log of every change.\n\n+ append(change: NodeChange): NodeChange\n"))
+
+        with it("should name every node of the file, the module holding them too, at the lines a read of the file names it at"):
+            expect(_lines_named(self.graph)).to(equal(_lines_named(_read(self.root))))
+
+    with context("of a class taken out with every node headed under it"):
+        with before.each:
+            HeadingNodeLines(self.nodes["ChangeLog"], self.graph.file_texts).taken_out_with_under()
+
+        with it("should take out its heading and the lines under it, up to the next heading"):
+            expect(self.path.read_text(encoding="utf-8")).to(equal("# Ledger Model\n\n## FileTexts\n\nThe texts of files.\n\n+ of(path: str): list\n"))

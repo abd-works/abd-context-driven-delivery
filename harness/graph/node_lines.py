@@ -175,6 +175,12 @@ class NodeLines:
         source = node.source
         if source is None or source.file != self._file or not source.start_line or node is self._in_graph.file_node(self._file):
             return
+        moved = getattr(line_after, "moved", None)
+        if moved is not None and source.end_line and not moved[0] <= source.start_line <= moved[1] and moved[0] <= source.end_line <= moved[1]:
+            # A node holding the moved lines at its end, such as the context a last aggregate moved up was under, still
+            # ends on the line before the one that followed them.
+            source.start_line, source.end_line = line_after(source.start_line), line_after(moved[1] + 1) - 1
+            return
         source.start_line, source.end_line = line_after(source.start_line), line_after(source.end_line) if source.end_line else source.end_line
         source.end_line = max(source.end_line or 0, source.start_line) if source.end_line else source.end_line
 
@@ -212,4 +218,6 @@ def _block_moved(start: int, end: int, target: int) -> Callable[[int], int]:
             return line - size
         return line
 
+    # The lines moved, which a node holding them at its end keeps its end by (``NodeLines._move_source``).
+    line_after.moved = (start, end)
     return line_after

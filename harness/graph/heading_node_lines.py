@@ -77,10 +77,15 @@ class HeadingNodeLines(NodeLines):
             # lines around it part a list from the nodes beside it, so they stay where they are and only its own lines
             # move.
             end = own
-        elif lines[end - 1].strip():
+        elif lines[end - 1].strip() and not (end == len(lines) and start > 1 and not lines[target - 2].strip()):
             return False
         ending = self._texts.new_line(self._path)
         block = [f"{self._shifted(line, heads[1] - heads[0])}{ending}" for line in lines[start - 1:end]]
+        if lines[end - 1].strip() and end == len(lines):
+            # Its lines end the file with no blank line after them: they move with the blank line above them, put in
+            # above the blank line before other's heading, so the file ends as it did, on the lines above them.
+            self._move_block(start - 1, end, target - 1, [ending, *block])
+            return True
         self._move_block(start, end, target, block)
         return True
 

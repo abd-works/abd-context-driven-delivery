@@ -5,7 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Iterable, List, Optional
 
-from harness.agent_tools import agent_toolset
+from harness.agent_tools import agent_tool, agent_toolset
+from harness.graph.persistent_node import persisted
+from harness.mcp.mcp_annotations import mcp
 from harness.graph.model_node import ModelChildren
 from harness.graph.same_places import SamePlaces, tree_places
 from harness.graph.graph import Graph
@@ -102,6 +104,22 @@ class OoadClass(OoadNode):
     _semantic_type_name = "OoadClass"
     # Code declares a class on the line that writes `class ChangeLog`, or a script's `interface ChangeLog`.
     code_shapes = ("class {name}", "interface {name}")
+
+    @mcp
+    @agent_tool
+    @persisted
+    def move_before(self, other: OoadClass) -> OoadClass:
+        """Move this class to just before other under the same parent in its markdown file, with every node headed
+        under it, and answer it (``PersistentNode.moved_before``)."""
+        return self.moved_before(other)
+
+    @mcp
+    @agent_tool
+    @persisted
+    def remove(self) -> OoadClass:
+        """Take this class and every node headed under it out of its markdown file and off the knowledge graph, and
+        answer it (``PersistentNode.removed``)."""
+        return self.removed()
     # The kinds of member this class holds; a format's class names its own, which spell their lines in that format.
     property_type: type = Property
     operation_type: type = Operation

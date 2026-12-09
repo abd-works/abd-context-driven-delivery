@@ -1,4 +1,5 @@
-"""A single node edit answers the person within a second: one rename of a class, an aggregate, a spec and a screen,
+"""A single node edit answers the person within a second: one rename of a class, an aggregate, a spec and a screen, an
+aggregate moved and removed,
 made through the cdd server's own node tools as a chat calls them, and one story rename and one step edit made as the
 Story editor calls them, on a throwaway project holding this repository's story map and its scenarios, with markdown,
 drawio, whiteboard and code active. The session's graph is current before the edit, as it is once the session is open
@@ -58,6 +59,9 @@ _STORY_MAP = ".context/story-map.md"
 # The story map's drawings, written after a Story editor edit is answered.
 _STORY_MAP_DRAWINGS = {format: FidelityFormat("stories", "story_map", format) for format in ("drawio", "whiteboard")}
 _SESSION_FILE = f".sessions/{_SESSION}/session.json"
+# The domain model with a second aggregate, Payment, after Book in the Catalog context: both are read from the model
+# alone, so a move puts Payment before Book and a removal takes it out.
+_DOMAIN_MODEL_TEXT = DOMAIN_MODEL_TEXT + "\n### Payment\n\nTaking the money for a book.\n\n#### Payment <<Aggregate Root>> <<Entity>>\n\n+ amount: int\n"
 _CHANGE_LOG = f".sessions/{_SESSION}/change-log.jsonl"
 # The longest a restarted server's start may take to warm the session's graph before the spec gives up on it.
 _WARM_SECONDS = 120
@@ -101,7 +105,7 @@ class _SizedProject:
             target.parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(long_path(source), target)
         files = {
-            CLASS_MODEL: CLASS_MODEL_TEXT, CLASS_CODE: CLASS_CODE_TEXT, CLASS_USER: CLASS_USER_TEXT, DOMAIN_MODEL: DOMAIN_MODEL_TEXT,
+            CLASS_MODEL: CLASS_MODEL_TEXT, CLASS_CODE: CLASS_CODE_TEXT, CLASS_USER: CLASS_USER_TEXT, DOMAIN_MODEL: _DOMAIN_MODEL_TEXT,
             AGGREGATE_CODE: AGGREGATE_CODE_TEXT, BOUNDED_CONTEXT: "# Ordering\n", BDD_REALIZATION: BDD_REALIZATION_TEXT,
             BDD_SPEC_CODE: BDD_SPEC_CODE_TEXT, UX_MAP: UX_MAP_TEXT, SCREEN_AGGREGATE: SCREEN_AGGREGATE_TEXT, SCREEN_VIEW: SCREEN_VIEW_TEXT,
             CLASS_MODEL.replace(".md", ".drawio"): _drawn(CleanEngineering, CLASS_MODEL_TEXT, "drawio"),
@@ -290,6 +294,18 @@ def _spec_renamed() -> _Renamed:
 
 
 @functools.cache
+def _aggregate_moved() -> _Renamed:
+    other = {"file": DOMAIN_MODEL, "read_path": "book"}
+    return _project().renamed("aggregate.move_before", file=DOMAIN_MODEL, read_path="payment", other=other)
+
+
+@functools.cache
+def _aggregate_removed() -> _Renamed:
+    _aggregate_moved()
+    return _project().renamed("aggregate.remove", file=DOMAIN_MODEL, read_path="payment")
+
+
+@functools.cache
 def _screen_renamed() -> _Renamed:
     return _project().renamed("screen.rename", file=UX_MAP, read_path="ordering/catalog", name="Story Map")
 
@@ -334,6 +350,26 @@ with description("a single node edit, made from a chat's node tool on a project 
 
         with it("writes the rename in the change log"):
             expect(_screen_renamed().logged).to(equal(["rename"]))
+
+    with context("an aggregate moved before another"):
+        with it("answers within a second"):
+            expect(_aggregate_moved().seconds).to(be_below(_ANSWER_BUDGET_SECONDS))
+
+        with it("answers with the moved aggregate"):
+            expect(_aggregate_moved().answer).to(contain("Payment"))
+
+        with it("writes the move in the change log"):
+            expect(_aggregate_moved().logged).to(equal(["move_before"]))
+
+    with context("an aggregate removed"):
+        with it("answers within a second"):
+            expect(_aggregate_removed().seconds).to(be_below(_ANSWER_BUDGET_SECONDS))
+
+        with it("answers with the removed aggregate"):
+            expect(_aggregate_removed().answer).to(contain("Payment"))
+
+        with it("writes the removal in the change log"):
+            expect(_aggregate_removed().logged).to(equal(["remove"]))
 
 with description("a single node edit, made from the Story editor on a project the size of this repository's story map with markdown, drawio, whiteboard and code active") as self:
     with context("a story renamed"):

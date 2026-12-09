@@ -22,6 +22,8 @@ from harness.graph.file_texts import FileChangedOutside
 from harness.graph.model_node import ModelNode
 from harness.graph.drawn_board import DrawnBoard
 from harness.graph.drawn_cells import DrawnCells
+from harness.graph.heading_node_lines import MARKED_LEVELS, HeadingNodeLines
+from harness.graph.moved_in_graph import MovedInGraph
 from harness.whiteboard.whiteboard import ElementId
 from harness.graph.named_lines import NamedLines
 from harness.graph.node_lines import NodeLines
@@ -204,8 +206,13 @@ class PersistentNode(ModelNode):
         return Path(self._graph_node.practice.reading.in_graph.source_root) / self.change_file
 
     def part_at(self, path: str) -> PersistentNode:
-        """The node at path on this node's model, which a change names a node handed to an edit by."""
-        raise NodeNotReplayable(self.change("part_at", {"path": path}))
+        """The node at path written in this node's file, which a change names a node handed to an edit by: the graph's
+        own object when its practice read it as one, else this kind of node standing on it."""
+        node = self._graph_node
+        found = next((each for each in node.practice.reading.in_graph.nodes_at_path(path) if _written_in(each, self.change_file)), None)
+        if found is None:
+            raise NodeNotReplayable(self.change("part_at", {"path": path}))
+        return found if isinstance(found, PersistentNode) else type(self).from_graph_node(found, node.practice, self.change_file)
 
     def again(self) -> PersistentNode:
         """This node as its graph holds it now: made again from the graph when another edit was made since it was read,
@@ -285,6 +292,39 @@ class PersistentNode(ModelNode):
             self.name = name
         return self
 
+    def moved_before(self, other: PersistentNode) -> PersistentNode:
+        """Move this node to just before other, a node under the same parent in its file: its heading, the lines under
+        it and every node headed under it go before other's heading (*HeadingNodeLines*), and the knowledge graph puts it
+        before other among its parent's children (*MovedInGraph*); answer the node. A practice's node class declares the
+        tool, naming the kind other is, which a call loads it as. Other in another file or under another parent is
+        refused (*OwnLinesNotWritten*)."""
+        node, before = self._graph_node, other._graph_node
+        edges = node.practice.reading.in_graph.edge_index
+        lines = self._own_heading_lines("move_before")
+        if before.source.file != node.source.file or edges.direct_parent(node) is not edges.direct_parent(before) or not lines.moved_before(before):
+            raise OwnLinesNotWritten(self, "move_before")
+        MovedInGraph(node.practice.reading.in_graph, node.source.file).made(node.path, before.path)
+        return self
+
+    def removed(self) -> PersistentNode:
+        """Take this node and every node headed under it out of its file (*HeadingNodeLines*) and off the knowledge
+        graph (*MovedInGraph*); answer the node taken out. A practice's node class declares the tool."""
+        node = self._graph_node
+        self._own_heading_lines("remove").taken_out_with_under()
+        MovedInGraph(node.practice.reading.in_graph, node.source.file).removed(node.path)
+        return self
+
+    def _own_heading_lines(self, edit: str) -> HeadingNodeLines:
+        """Its heading and the lines under it in the markdown file it was read from; a node written otherwise, such as a
+        class written in a block inside its root's card or a node read from code, refuses edit (*OwnLinesNotWritten*)."""
+        node = self._graph_node
+        if self.lines_format != "markdown" or self.change_file != node.source.file:
+            raise OwnLinesNotWritten(self, edit)
+        lines = HeadingNodeLines(node, self.persisted_on.file_texts)
+        if lines.level > MARKED_LEVELS:
+            raise OwnLinesNotWritten(self, edit)
+        return lines
+
     def renamed_on_own_lines(self, lines: NodeLines, name: str) -> None:
         """Write name on lines, this node's own lines in its file, as its format writes its name; a format's node class
         says how, and a node no format's class writes refuses the rename (*OwnLinesNotWritten*)."""
@@ -297,7 +337,11 @@ class PersistentNode(ModelNode):
     def lines_written_in(self, format: str, change: NodeChange) -> bool:
         """Write change in this node's own lines in format, a format other than its own file's; whether it could. A
         drawing draws the node as a cell, which a rename renames (*DrawnCells*); a code file writes its name in the
-        shapes its kind declares (*NamedLines*). Every other edit is written only once a format's node class says how."""
+        shapes its kind declares (*NamedLines*). Code keeps no order of a model's headings, so a move has nothing to
+        write there, nor a removal of a node no code writes. Every other edit is written only once a format's node class
+        says how."""
+        if Format(format).is_code and change.operation in ("move_before", "remove"):
+            return change.operation == "move_before" or not self.code_files_in(format)
         if change.operation != "rename":
             return False
         if format in DRAWN_FORMATS:

@@ -20,7 +20,7 @@ from space.session.spec_support.throwaway_project import ThrowawayProject  # noq
 from story_test import and_, given, scenario, story, then, when  # noqa: E402
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from node_edit_examples import BDD_REALIZATION, BDD_REALIZATION_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, STORY_MAP, STORY_MAP_TEXT, UX_MAP, UX_MAP_TEXT  # noqa: E402
+from node_edit_examples import BDD_REALIZATION, BDD_REALIZATION_TEXT, CLASS_MODEL, CLASS_MODEL_TEXT, DOMAIN_MODEL, DOMAIN_MODEL_TEXT, DOMAIN_MODEL_TWO_AGGREGATES_TEXT, STORY_MAP, STORY_MAP_TEXT, UX_MAP, UX_MAP_TEXT  # noqa: E402
 
 # Epic: Map Work Into Knowledge Graph
 # Sub-epic: Write Edits To Active Formats
@@ -78,6 +78,21 @@ class MarkdownProject:
     @property
     def last_change(self) -> int:
         return ToolCall({}, self.root).session.graph.changes.last_position
+
+    def nodes_held(self) -> list[tuple]:
+        """Each node the session's knowledge graph holds read from the file, by its kind, name, path and lines, with the
+        names of its children in order."""
+        graph = ToolCall({}, self.root).session.graph
+        held = []
+        for practice in graph.practices.opened.values():
+            nodes = practice.reading.in_graph
+            held.extend((node.type, node.name, node.path, node.source.start_line, node.source.end_line, [child.name for child in nodes.edge_index.direct_children(node)]) for node in nodes.nodes() if node.source is not None and node.source.file == self.file)
+        return sorted(held, key=str)
+
+    def nodes_read_again(self) -> list[tuple]:
+        """The nodes the graph holds of the file once it reads the file again (``nodes_held``)."""
+        ToolCall({}, self.root).session.graph.reads.refresh([str(self.root / self.file)], apart=False, checks=False)
+        return self.nodes_held()
 
     def lines_changed(self) -> list[tuple[str, str]]:
         """Each line of the file that differs from what it was written with, as it was and as it is."""
@@ -161,6 +176,76 @@ with story("Write Node Edit To Markdown"):
         with and_("every other line of .context/change-log-bdd-realization.md is as it was"):
             expect(len(self.project.written.splitlines())).to(equal(len(BDD_REALIZATION_TEXT.splitlines())))
         with and_("the markdown format has passed the rename in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("Each practice moves or removes its node on the node's own heading lines in its markdown file | Clean Engineering | moves before | class NodeChange | class ChangeLog | harness/graph/.context/change-log-persistence-model.md | the card of NodeChange just before the card of ChangeLog"):
+        with given("the markdown format is active for the Clean Engineering practice"):
+            self.project = MarkdownProject(CLASS_MODEL, CLASS_MODEL_TEXT, "clean_engineering", "model")
+        with and_("harness/graph/.context/change-log-persistence-model.md holds the class NodeChange under its heading, beside the class ChangeLog under the same parent"):
+            pass
+        with when("the Agent moves before the class NodeChange through its node tool"):
+            # Agent -> ooad-class.move_before -> PersistentNode.persist(change) -> PersistentNode.moved_before
+            #   -> HeadingNodeLines.moved_before -> MovedInGraph.made -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("ooad-class.move_before", file=CLASS_MODEL, read_path="node-change", other={"file": CLASS_MODEL, "read_path": "change-log"})
+        with then("harness/graph/.context/change-log-persistence-model.md holds the card of NodeChange just before the card of ChangeLog, every other line as it was"):
+            expect(self.project.written.splitlines()).to(equal(["# Change Log Persistence Model", "", "## NodeChange <<Value Object>>", "", "One edit to the model.", "", "+ position: int", "", "## ChangeLog", "", "The session's record of every edit, see [ChangeLog](#changelog).", "", "+ append(change: NodeChange): NodeChange", "- _write(change: NodeChange): None"]))
+        with and_("the knowledge graph holds the nodes of harness/graph/.context/change-log-persistence-model.md as a read of the file does now"):
+            held = self.project.nodes_held()
+            expect(held).to(equal(self.project.nodes_read_again()))
+        with and_("the markdown format has passed the moves before in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("Each practice moves or removes its node on the node's own heading lines in its markdown file | Clean Engineering | removes | class NodeChange | class ChangeLog | harness/graph/.context/change-log-persistence-model.md | no card of NodeChange"):
+        with given("the markdown format is active for the Clean Engineering practice"):
+            self.project = MarkdownProject(CLASS_MODEL, CLASS_MODEL_TEXT, "clean_engineering", "model")
+        with and_("harness/graph/.context/change-log-persistence-model.md holds the class NodeChange under its heading, beside the class ChangeLog under the same parent"):
+            pass
+        with when("the Agent removes the class NodeChange through its node tool"):
+            # Agent -> ooad-class.remove -> PersistentNode.persist(change) -> PersistentNode.removed
+            #   -> HeadingNodeLines.taken_out_with_under -> MovedInGraph.removed -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("ooad-class.remove", file=CLASS_MODEL, read_path="node-change")
+        with then("harness/graph/.context/change-log-persistence-model.md holds no card of NodeChange, every other line as it was"):
+            expect(self.project.written).to(equal(CLASS_MODEL_TEXT.split("\n\n## NodeChange")[0] + "\n"))
+        with and_("the knowledge graph holds the nodes of harness/graph/.context/change-log-persistence-model.md as a read of the file does now"):
+            held = self.project.nodes_held()
+            expect(held).to(equal(self.project.nodes_read_again()))
+        with and_("the markdown format has passed the removes in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("Each practice moves or removes its node on the node's own heading lines in its markdown file | DDD | moves before | aggregate Payment | aggregate Order | .context/domain-model.md | Payment and the classes headed under it just before Order"):
+        with given("the markdown format is active for the DDD practice"):
+            self.project = MarkdownProject(DOMAIN_MODEL, DOMAIN_MODEL_TWO_AGGREGATES_TEXT, "ddd", "model")
+        with and_(".context/domain-model.md holds the aggregate Payment under its heading, beside the aggregate Order under the same parent"):
+            pass
+        with when("the Agent moves before the aggregate Payment through its node tool"):
+            # Agent -> aggregate.move_before -> PersistentNode.persist(change) -> PersistentNode.moved_before
+            #   -> HeadingNodeLines.moved_before -> MovedInGraph.made -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("aggregate.move_before", file=DOMAIN_MODEL, read_path="ordering/payment", other={"file": DOMAIN_MODEL, "read_path": "ordering/order"})
+        with then(".context/domain-model.md holds Payment and the classes headed under it just before Order, every other line as it was"):
+            payment = "### Payment\n" + DOMAIN_MODEL_TWO_AGGREGATES_TEXT.split("### Payment\n")[1].split("## Catalog")[0]
+            expect(self.project.written).to(equal(DOMAIN_MODEL_TEXT.replace("### Order\n", payment + "### Order\n")))
+        with and_("the knowledge graph holds the nodes of .context/domain-model.md as a read of the file does now"):
+            held = self.project.nodes_held()
+            expect(held).to(equal(self.project.nodes_read_again()))
+        with and_("the markdown format has passed the moves before in the Change Log"):
+            expect(self.project.markdown_passed).to(equal(self.project.last_change))
+
+    with scenario("Each practice moves or removes its node on the node's own heading lines in its markdown file | DDD | removes | aggregate Order | aggregate Payment | .context/domain-model.md | no Order, nor any class headed under it"):
+        with given("the markdown format is active for the DDD practice"):
+            self.project = MarkdownProject(DOMAIN_MODEL, DOMAIN_MODEL_TWO_AGGREGATES_TEXT, "ddd", "model")
+        with and_(".context/domain-model.md holds the aggregate Order under its heading, beside the aggregate Payment under the same parent"):
+            pass
+        with when("the Agent removes the aggregate Order through its node tool"):
+            # Agent -> aggregate.remove -> PersistentNode.persist(change) -> PersistentNode.removed
+            #   -> HeadingNodeLines.taken_out_with_under -> MovedInGraph.removed -> ChangeLog.passed("markdown")
+            self.project.call_from_chat("aggregate.remove", file=DOMAIN_MODEL, read_path="ordering/order")
+        with then(".context/domain-model.md holds no Order, nor any class headed under it, every other line as it was"):
+            order = "### Order\n" + DOMAIN_MODEL_TWO_AGGREGATES_TEXT.split("### Order\n")[1].split("### Payment\n")[0]
+            expect(self.project.written).to(equal(DOMAIN_MODEL_TWO_AGGREGATES_TEXT.replace(order, "")))
+        with and_("the knowledge graph holds the nodes of .context/domain-model.md as a read of the file does now"):
+            held = self.project.nodes_held()
+            expect(held).to(equal(self.project.nodes_read_again()))
+        with and_("the markdown format has passed the removes in the Change Log"):
             expect(self.project.markdown_passed).to(equal(self.project.last_change))
 
     with scenario("A practice that cannot write markdown yet fails loudly and keeps the change"):
