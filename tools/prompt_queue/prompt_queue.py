@@ -73,6 +73,10 @@ _IS_SUB_AGENT_MODE = "is_sub_agent_mode"
 _THEMES = "themes"
 # The key under which the queue's file lists each source, such as a handoff, whose prompts were queued once.
 _QUEUED_SOURCES = "handoffs"
+# The key under which the queue's file keeps the latest handoff that took its cards, and the ids of those cards.
+_HANDED_OFF = "handed_off"
+# How a robot's run on a card that went with a handoff ended: the chat that takes the handoff up works the card now.
+HANDED_OFF_OUTCOME = "handed off"
 # What a chat that opened a session is told once its latest handoff's next steps are on its queue.
 _HANDOFF_QUEUED_NOTE = (
     "**Handoff queued.** The {count} steps of {handoff}'s Approach for Next Agent are on this chat's prompt queue, in "
@@ -973,8 +977,8 @@ class Bot:
     @mcp
     @agent_tool
     def record_run(self, card: str, tokens: int, seconds: int) -> dict:
-        """Keep one run of this bot's sub-agent, which the queue mod sends each time that sub-agent ends a turn: card, the id of the card it was handed, the tokens it has used and the seconds it has run. Its outcome is read from the card as it stands: done, waiting on the person, waiting on another chat, or stopped with the card not done. Answers only that it worked."""
-        return self._queue.keep_robot_run(self._name, self._queue.item(card), tokens, seconds)
+        """Keep one run of this bot's sub-agent, which the queue mod sends each time that sub-agent ends a turn: card, the id of the card it was handed, the tokens it has used and the seconds it has run. Its outcome is read from the card as it stands: done, waiting on the person, waiting on another chat, or stopped with the card not done; a card that went with the chat's handoff is kept as handed off, not refused. Answers only that it worked."""
+        return self._queue.keep_robot_run(self._name, card, tokens, seconds)
 
     def _holds(self, item: Item) -> bool:
         return item.robot.casefold() == self._name.casefold()
@@ -1090,6 +1094,17 @@ class PromptNotQueued(LookupError):
         told = f"no prompt {prompt!r} is on the queue of chat {chat}, which holds {', '.join(held) or 'nothing'}"
         super().__init__(f"{told}; {prompt} was taken off the queue at {taken_off}" if taken_off else told)
         self.prompt = prompt
+
+
+class PromptHandedOff(PromptNotQueued):
+    """A call named an item that went with a handoff the chat wrote: the chat that takes the handoff up works it now, so
+    a robot still working it stops."""
+
+    def __init__(self, prompt: str, chat: str, handoff: str) -> None:
+        LookupError.__init__(self, f"{prompt} went with the handoff {handoff} from chat {chat}, and the chat that takes the "
+            "handoff up works it now: stop its work, keep what is done, and report what you changed")
+        self.prompt = prompt
+        self.handoff = handoff
 
 
 def _checked_cards(cards: object, refused: Callable[[str], QueueFileUnreadable]) -> list[dict]:
@@ -1212,6 +1227,13 @@ class Queue:
 
     @property
     @data_field
+    def handed_off_cards(self) -> list[str]:
+        """The ids of the cards the chat's latest handoff took off this queue, so the band tells each robot still
+        working one that its card went with the handoff; none before the chat hands its queue off."""
+        return list(self._file.read().get(_HANDED_OFF, {}).get("cards", []))
+
+    @property
+    @data_field
     def is_sub_agent_mode(self) -> bool:
         """Whether the person has the queue's work shared among robots, sub-agents that run side by side. The queue's
         file keeps the choice beside whether the queue is on, so a plugin reload, a chat restart or switching the queue
@@ -1243,9 +1265,10 @@ class Queue:
         """The item whose id is item, refused with *PromptNotQueued* when the queue holds none."""
         return self._found(self.prompts, item)
 
-    def keep_robot_run(self, robot: str, card: Item, tokens: int, seconds: int) -> dict:
-        """One line beside the queue for a run of robot on card, with its outcome; answers only that it worked."""
-        run = {"robot": robot, "card": card.id, "tokens": tokens, "seconds": seconds, "outcome": card.run_outcome, "at": datetime.now(timezone.utc).isoformat()}
+    def keep_robot_run(self, robot: str, card: str, tokens: int, seconds: int) -> dict:
+        """One line beside the queue for a run of robot on the card whose id is card, with its outcome; a card that went
+        with a handoff ended handed off. Answers only that it worked."""
+        run = {"robot": robot, "card": card, "tokens": tokens, "seconds": seconds, "outcome": self._run_outcome(card), "at": datetime.now(timezone.utc).isoformat()}
         self._folder.mkdir(parents=True, exist_ok=True)
         with (self._folder / ROBOT_RUNS_FILE).open("a", encoding="utf-8") as runs:
             runs.write(json.dumps(run) + "\n")
@@ -1254,7 +1277,7 @@ class Queue:
     @mcp
     @agent_tool
     def robot_runs(self) -> dict:
-        """Answer each robot's runs on this chat's queue added up, so the pool's cost and failures can be seen: for each robot, in the order it first ran, how many runs, their tokens and seconds, and how many ended each way (done, waiting on the person, waiting on another chat, stopped with the card not done). No robot has run: an empty list."""
+        """Answer each robot's runs on this chat's queue added up, so the pool's cost and failures can be seen: for each robot, in the order it first ran, how many runs, their tokens and seconds, and how many ended each way (done, waiting on the person, waiting on another chat, stopped with the card not done, handed off). No robot has run: an empty list."""
         totals: dict[str, dict] = {}
         for run in self._kept_robot_runs():
             total = totals.setdefault(run["robot"], {"robot": run["robot"], "runs": 0, "tokens": 0, "seconds": 0, "outcomes": {}})
@@ -1263,6 +1286,13 @@ class Queue:
             total["seconds"] += run["seconds"]
             total["outcomes"][run["outcome"]] = total["outcomes"].get(run["outcome"], 0) + 1
         return {"robots": list(totals.values())}
+
+    def _run_outcome(self, card: str) -> str:
+        """How a robot's run on the card whose id is card ended, read from the card as it stands, or handed off."""
+        try:
+            return self.item(card).run_outcome
+        except PromptHandedOff:
+            return HANDED_OFF_OUTCOME
 
     def _kept_robot_runs(self) -> list[dict]:
         kept = self._folder / ROBOT_RUNS_FILE
@@ -1368,11 +1398,13 @@ class Queue:
 
     def _stop_handed_off(self, held: dict, handoff: Handoff) -> None:
         """Archive the whole queue held, take every card and theme off it, keeping their files, and switch it off,
-        counting handoff taken up; the caller holds the queue's file. The one copy of the whole file is the archive:
+        counting handoff taken up and keeping which cards it took, so a call on one is refused as handed off; the caller
+        holds the queue's file. The one copy of the whole file is the archive:
         queue.load_from_file builds the queue again from it, cards, themes and all."""
         self._copy_whole_file()
         taken_up = held.get(_QUEUED_SOURCES, [])
-        self._file.write({**held, "prompts": [], _THEMES: {}, _IS_ON: False, _QUEUED_SOURCES: [*dict.fromkeys([*taken_up, handoff.name])]})
+        handed_off = {"handoff": handoff.name, "cards": [card["id"] for card in held["prompts"]]}
+        self._file.write({**held, "prompts": [], _THEMES: {}, _IS_ON: False, _HANDED_OFF: handed_off, _QUEUED_SOURCES: [*dict.fromkeys([*taken_up, handoff.name])]})
 
     def take_up_handoff(self, handoff: Handoff) -> int:
         """Build this queue again from the queue handoff kept beside it (keep_with_handoff), once, when that queue holds
@@ -1702,6 +1734,9 @@ class Queue:
     def _found(self, held: list[Item], prompt: str) -> Item:
         """The item of held whose id is prompt, refusing an id the queue does not hold."""
         found = next((item for item in held if item.id == prompt), None)
+        handed_off = self._file.read().get(_HANDED_OFF, {})
+        if found is None and prompt in handed_off.get("cards", []):
+            raise PromptHandedOff(prompt, self._chat, handed_off["handoff"])
         if found is None:
             raise PromptNotQueued(prompt, self._chat, [item.id for item in held], self._taken_off(prompt))
         return found

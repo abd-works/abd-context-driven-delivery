@@ -138,6 +138,8 @@ The items one chat has queued, in the order they will be done, kept in a file in
 + bots: list[Bot]
 + themes: dict[str, str]
 + is_on: bool
++ handed_off_cards: list[str]
+	// the ids of the cards the chat's latest handoff took off it (keep_with_handoff); the band tells each robot still working one that its card went with the handoff, then forgets the robot
 + is_message_note_due: bool
 	// whether a message the person sends in the chat is noted with the queue's goals: the queue is on and holds a card; a chat that handed its queue off has it off and empty, so its messages go out with no note; the band reads it from queue.show_whole and decides nothing itself
 + next: Item | None
@@ -150,7 +152,7 @@ The items one chat has queued, in the order they will be done, kept in a file in
 + of_chat(chat: str, archive: Path | None = None): Queue
 	// a chat id is never a path: an empty one, or one holding a folder separator, a drive or two dots, raises ChatIdNotAnId
 + item(item: str): Item
-	// raises PromptNotQueued for an id the queue does not hold
+	// raises PromptNotQueued for an id the queue does not hold; PromptHandedOff for one the chat's latest handoff took, telling a robot still on it to stop
 + bot(bot: str): Bot
 	// matched with no regard to case or outer spaces, spelled as the queue first held it
 + show(): str
@@ -192,6 +194,7 @@ The items one chat has queued, in the order they will be done, kept in a file in
 ---<<raises>>--> ItemTextEmpty
 ---<<raises>>--> SavedQueueNotFound
 ---<<raises>>--> RobotNotNamed
+---<<raises>>--> PromptHandedOff
 ---<<annotated with>>--> Identity
 ---<<annotated with>>--> LanguageAdapter
 ---<<annotated with>>--> NoCatalog
@@ -224,6 +227,8 @@ A robot of a chat's queue in sub-agent mode: its name, as the queue first spelle
 	// the lead's MCP tool alone, never a button: takes off every item of it, done or not, archived; it keeps its theme
 + is_working(handed: str): bool
 	// whether the card it was last handed is still its next_item
++ record_run(card: str, tokens: int, seconds: int): dict
+	// Queue.keep_robot_run: one line in robot-runs.jsonl, its outcome read from the card; a card that went with the chat's handoff is kept as handed off, not refused
 ---<<changes through>>--> Queue
 ---<<raises>>--> RobotNameTaken
 ---<<annotated with>>--> NoCatalog
@@ -385,6 +390,16 @@ A robot was renamed to the name another robot on the queue has, matched with no 
 ------
 + robot: str
 + name: str
+----
+
+## PromptHandedOff : PromptNotQueued
+
+A call named a card the chat's latest handoff took off its queue: the chat that takes the handoff up works it now, so the robot still on it is told to stop its work, keep what is done and report what it changed.
+
++ PromptHandedOff(prompt: str, chat: str, handoff: str)
+------
++ prompt: str
++ handoff: str
 ----
 
 ## ChatIdNotAnId : ValueError

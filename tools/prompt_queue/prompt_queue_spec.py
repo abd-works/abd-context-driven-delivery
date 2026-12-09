@@ -659,6 +659,7 @@ with describe(Queue):
             from space.session.handoffs import Handoff
 
             first, second = (prompt.id for prompt in self.queue.prompts)
+            self.handed = [first, second]
             self.queue.switch_on()
             self.queue.item(first).assign("Bolt")
             self.queue.bot("Bolt").set_theme("Writes the scenarios")
@@ -698,6 +699,23 @@ with describe(Queue):
         # Card aa3e6c4e03fd: one copy is enough, since queue.load_from_file builds the whole queue again from it.
         with it("keeps that one copy in its queue archive and no other"):
             expect([saved.name.startswith("prompt-queue-") for saved in (self.folder / "queue-archive").glob("*.json")]).to(equal([True]))
+
+        # Card 71bc8d721f7a: a robot still working a card the handoff took is stopped plainly, not failed.
+        with it("answers which cards went with the handoff, so the band tells each robot working one to stop"):
+            expect(data_of(self.queue.show_whole())["handed_off_cards"]).to(equal(self.handed))
+
+        with it("refuses a robot's call on a card that went with the handoff, saying so and telling it to stop"):
+            try:
+                self.queue.item(self.handed[1]).step(1).done()
+                refusal = ""
+            except PromptNotQueued as refused:
+                refusal = str(refused)
+            expect(refusal).to(contain(f"went with the handoff {self.handoff.name}", "stop its work"))
+
+        with it("keeps a robot's run on a card that went with the handoff, as handed off"):
+            self.queue.bot("Spark").record_run(self.handed[1], 8000, 60)
+            run = json.loads((self.folder / "robot-runs.jsonl").read_text(encoding="utf-8").splitlines()[0])
+            expect([run["card"], run["outcome"]]).to(equal([self.handed[1], "handed off"]))
 
         with it("leaves the file attached to a card where it was, for the next chat to read"):
             expect(self.attached.is_file()).to(equal(True))
