@@ -15,6 +15,9 @@ from harness.installation.install_mark import InstallMark
 from harness.markdown.front_matter import FrontMatter
 from harness.annotations.annotation import Annotatable, Destination, annotation_kinds
 
+# The longest a skill's description may be, which every chat lists for every skill at its start.
+MOST_DESCRIPTION_CHARACTERS = 200
+
 
 class NamedDestination(Destination):
     """A file destination whose annotation may name what it installs: ``@skill("name")``, ``@skill(name="name")``, or
@@ -287,7 +290,7 @@ class SkillInstallation(FileInstallation):
         return Path("skills") / (skill_folder if self.layout.nests_skills else self._flat_skill_folder(skill_folder)) / "SKILL.md"
 
     def front_matter(self, tool: AgentTool, relative: Path, parts: list[str], text: str) -> str:
-        description = self._skill_overview(tool.toolset, parts).strip() or relative.parent.name
+        description = self._first_sentence(self._skill_overview(tool.toolset, parts)) or relative.parent.name
         indented = "\n".join(f"  {line}" if line else "  " for line in description.splitlines())
         return f"---\nname: {relative.parent.name}\ndescription: >-\n{indented}\n---\n\n"
 
@@ -317,6 +320,17 @@ class SkillInstallation(FileInstallation):
         overview = (toolset.overview or "").strip()
         source = overview or (parts[0] if parts else "")
         return self._first_paragraph(self._without_mcp_invoke(source))
+
+    def _first_sentence(self, paragraph: str) -> str:
+        """The skill's description: the first sentence of its opening paragraph, cut at a whole word within
+        MOST_DESCRIPTION_CHARACTERS. Every chat lists every skill's description at its start, so a whole paragraph
+        there costs each chat thousands of tokens; the skill's body, read only when the skill is used, keeps the rest."""
+        flat = " ".join(paragraph.split())
+        ending = re.search(r"[.!?](?=\s|$)", flat)
+        sentence = flat[: ending.end()] if ending else flat
+        if len(sentence) <= MOST_DESCRIPTION_CHARACTERS:
+            return sentence
+        return sentence[: MOST_DESCRIPTION_CHARACTERS - 1].rsplit(" ", 1)[0] + "…"
 
     def _first_paragraph(self, text: str) -> str:
         """The skill description is the opening paragraph, without the section heading or rule lines."""
