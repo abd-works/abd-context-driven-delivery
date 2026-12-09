@@ -69,7 +69,6 @@ class BehaviorNode(CodeReadWith):
         self.read_in: Any = None
         # The edit the block holding it made for this block's last move, removal or addition, by the tool's operation and
         # the block's path, which each other format writes as the block's own format wrote it (``lines_written_in``).
-        self._held_edit: tuple[str, str, HoldsBlocks, str, dict[str, Any]] | None = None
 
     def load_span_facts(self, span: str) -> None:
         """Fill the facts this node's own lines carry, and what its setup reaches: its lines after its own opening
@@ -112,18 +111,19 @@ class BehaviorNode(CodeReadWith):
         return self
 
     def lines_written_in(self, format: str, change: NodeChange) -> bool:
-        """Write change in format, a format other than its own file's: a move, a removal or an addition the block holding
-        it made is made there too, by that block rendered through format's adapter over its place there
-        (*HoldsBlocks* ``written_in``); any other edit as every node writes it (``PersistentNode.lines_written_in``)."""
-        held = self._held_edit
-        if held is None or held[:2] != (change.operation, change.node_path):
+        """Write change in format, a format other than its own file's: a move, a removal or an addition is made there by
+        the block holding the block it names, found on the graph by the change's path, rendered through format's adapter
+        over its place there (*HoldsBlocks* ``written_in``), so a change read back from the log is written as the edit
+        was; any other edit as every node writes it (``PersistentNode.lines_written_in``)."""
+        edit = _HOLDER_EDITS.get(change.operation)
+        if edit is None:
             return super().lines_written_in(format, change)
-        _operation, _path, holder, edit, arguments = held
-        return holder.written_in(format, edit, arguments)
-
-    def held_edit(self, operation: str, holder: HoldsBlocks, edit: str, arguments: dict[str, Any]) -> None:
-        """Keep edit, with arguments, which holder makes for this block's operation, for each other format to make."""
-        self._held_edit = (operation, self.change_path, holder, edit, arguments)
+        holder_path = change.node_path if change.operation in _ADDED_KINDS else change.node_path.rsplit("/", 1)[0]
+        practice = self._graph_node.practice
+        holder = next((each for each in practice.reading.in_graph.nodes_at_path(holder_path) if each.source is not None), None)
+        if holder is None:
+            return False
+        return _holding(holder, practice, change.file).written_in(format, edit, _holder_arguments(change))
 
     @property
     def _holder_node(self) -> Node | None:
@@ -134,13 +134,10 @@ class BehaviorNode(CodeReadWith):
     def _holder(self) -> HoldsBlocks:
         """The spec, describe or context this block is held in, as a node its edits render: the graph's own object,
         else one of its kind standing on the plain node a graph built in a worker or loaded from its saved JSON holds."""
-        node, parent = self._graph_node, self._holder_node
-        if isinstance(parent, HoldsBlocks):
-            return parent
+        parent = self._holder_node
         if parent is None:
             raise OwnLinesNotWritten(self, "hold")
-        kind = {"Description": Description, "Context": Context}.get(parent.type) or node.practice.formats.adapter_class(self.lines_format)
-        return kind.from_graph_node(parent, node.practice, self.change_file)
+        return _holding(parent, self._graph_node.practice, self.change_file)
 
     def span_lines(self, texts: FileTexts, place: Location | None) -> NodeLines:
         """Its block in its format's file, at place, else the lines it is read from."""
@@ -190,21 +187,16 @@ class HoldsBlocks:
 
     def block_taken_out(self, block: BehaviorNode) -> None:
         """Render this holder without block, and have the graph drop block and every block under it."""
-        arguments = {"block": block.name, "path": block.graph_path}
-        block.held_edit("remove", self, "take_out", arguments)
-        self.rendered("take_out", **arguments)
+        self.rendered("take_out", path=block.graph_path)
 
     def block_moved(self, block: BehaviorNode, before: BehaviorNode) -> None:
         """Render this holder with block just before before, and have the graph hold them so."""
-        arguments = {"block": block.name, "path": block.graph_path, "before": before.name, "before_path": before.graph_path}
-        block.held_edit("move_before", self, "move", arguments)
-        self.rendered("move", **arguments)
+        self.rendered("move", path=block.graph_path, before_path=before.graph_path)
 
     def block_added(self, operation: str, name: str) -> Node:
         """Render this holder with a new context (operation ``new_context``) or `it` (``new_observation``) called name
         after every block it holds, and answer the graph's new node, read from its lines."""
         path = f"{self.graph_path}/{Name(name).kebab}"
-        self.held_edit(operation, self, operation, {"name": name, "path": path})
         self.rendered(operation, name=name, path=path)
         return next(each for each in self._graph_node.practice.reading.in_graph.nodes_at_path(path) if each.source is not None and each.source.file == self.change_file)
 
@@ -212,14 +204,14 @@ class HoldsBlocks:
         """Make operation's edit on read, this holder as its format's adapter read it: a block taken out, moved before
         another, or a new context or `it` added after every block it holds."""
         blocks = read.held_blocks()
-        named = [block for block in blocks if block.name == arguments.get("block")]
+        named = [block for block in blocks if _at_path(block, arguments.get("path", ""))]
         if operation in ("take_out", "move") and not named:
             raise OwnLinesNotWritten(self, operation)
         rest = [block for block in blocks if block not in named]
         if operation == "take_out":
             read.hold_blocks(rest)
         elif operation == "move":
-            at = next((index for index, block in enumerate(rest) if block.name == arguments["before"]), None)
+            at = next((index for index, block in enumerate(rest) if _at_path(block, arguments["before_path"])), None)
             if at is None:
                 raise OwnLinesNotWritten(self, operation)
             read.hold_blocks([*rest[:at], *named, *rest[at:]])
@@ -285,6 +277,35 @@ class HoldsBlocks:
             return
         _placed(spec, file, at.line, written)
         _lines_given(edges, spec, read, file)
+
+
+# The edit the block holding a block makes for each of the block's edits it renders (*HoldsBlocks* ``span_edited``).
+_HOLDER_EDITS = {"move_before": "move", "remove": "take_out", "new_context": "new_context", "new_observation": "new_observation"}
+
+
+def _holder_arguments(change: NodeChange) -> dict[str, str]:
+    """The arguments of the edit the holder makes for change, each block named by its path: the block moved and the
+    one it goes before, the block taken out, or the block added under the holder by its name."""
+    if change.operation == "move_before":
+        return {"path": change.node_path, "before_path": change.arguments["other"]}
+    if change.operation == "remove":
+        return {"path": change.node_path}
+    name = change.arguments["name"]
+    return {"name": name, "path": f"{change.node_path}/{Name(name).kebab}"}
+
+
+def _at_path(block: Any, path: str) -> bool:
+    """Whether block, as a format's adapter read it, is the block path ends with."""
+    return Name(block.name).kebab == path.rsplit("/", 1)[-1]
+
+
+def _holding(node: Node, practice: Any, file: str) -> HoldsBlocks:
+    """The spec, describe or context node is, as a node its edits render, named by file: the graph's own object, else
+    one of its kind standing on the plain node a graph built in a worker or loaded from its saved JSON holds."""
+    if isinstance(node, HoldsBlocks):
+        return node
+    kind = {"Description": Description, "Context": Context}.get(node.type) or practice.formats.adapter_class(Format.from_extension(Path(file).suffix).name)
+    return kind.from_graph_node(node, practice, file)
 
 
 # The kind of block each edit that adds one adds, as a block's reader names it.
