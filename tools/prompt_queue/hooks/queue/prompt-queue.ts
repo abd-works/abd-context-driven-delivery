@@ -363,6 +363,12 @@ export async function movePrompt($: EngineInterface, from: number, to: number): 
   const prompts = held.prompts.filter((_, place) => place !== from)
   prompts.splice(to, 0, moving)
   await update($, queue, () => ({ ...held, prompts }))
+  // The press ends here, so the surface draws the card in its new place without waiting on the cdd server.
+  void sendMove($, moving, to)
+}
+
+/** The move on the cdd server, behind the move already drawn; the last one answered draws the queue the server holds. */
+async function sendMove($: EngineInterface, moving: QueuedPrompt, to: number): Promise<void> {
   movesWaiting += 1
   try {
     await itemMove($, moving.id, to)
