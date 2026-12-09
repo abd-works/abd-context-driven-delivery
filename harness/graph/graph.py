@@ -1791,6 +1791,9 @@ class Graph(GraphExplorer):
         self.reads = GraphReads(self)
         # The text of each file its nodes are written in, kept once for the nodes' line edits (ModelNode.lines).
         self.file_texts = FileTexts(self._read_as_is, self._written_as_is)
+        # Whether an edit made now puts off building its tool's answer, as each edit of a batch but the last does
+        # (NodeBatch), since its answer is not sent and a node tool answers its whole model.
+        self.answers_put_off = False
         # Who is told a write a format of the graph failed: the server's log, until a session's graph tells its chat.
         self.failures_told: WriteFailuresTold = WriteFailuresLogged()
         # The change log of every edit made on the graph's persistent nodes, made once the first edit asks for it.
@@ -1858,7 +1861,7 @@ class Graph(GraphExplorer):
     @mcp
     @agent_tool
     def batch(self, edits: list[dict[str, Any]], call: ToolCall | None = None) -> BatchAnswered:
-        """Make many node edits in one call, in order: each edit is {"tool": a node tool's published name, such as "story.rename", "epic.new_story" or "ooad-class.rename", "arguments": what that tool takes}. Each is made as its tool makes it alone, kept in the change log and written in every active format, but each file is written once, after the last edit. A failed edit stops the batch there, keeps the edits before it, and is answered by its failure. Answers each edit's answer or failure, the files and formats written, and the change-log positions kept. Use it for more than one edit of a model, rather than one call per edit."""
+        """Make many node edits in one call, in order: each edit is {"tool": a node tool's published name, such as "story.rename", "epic.new_story" or "ooad-class.rename", "arguments": what that tool takes}. Each is made as its tool makes it alone, kept in the change log and written in every active format, but each file is written once, after the last edit. A failed edit stops the batch there, keeps the edits before it, and is answered by its failure. A file changed by hand while the batch ran is not written over: the hand edit is told, every other file is still written, and the file is named in files_waiting until graph.synch writes the batch's edits on top of it. Answers each edit's change-log position or failure, the last edit's answer, the files and formats written, and the positions kept. Use it for more than one edit of a model, rather than one call per edit."""
         # The call a tool answers imports nothing of the graph, but the graph's module is read before it at start.
         from harness.agent_tools.tool_call import ToolCall
 

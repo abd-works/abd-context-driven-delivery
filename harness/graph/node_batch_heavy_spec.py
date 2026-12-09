@@ -20,6 +20,7 @@ import cdd_guidance.practices  # noqa: F401 - registers the practices with the p
 _STORIES = 50
 _STORY_MAP = ".context/story-map.md"
 _FORMATS = ("drawio", "whiteboard")
+_DRAWING = ".context/story-map.drawio"
 _TOOLSETS = (
     "space.session.sessions:Sessions",
     "space.session.practices.practice_session_output:FidelitySessionOutput",
@@ -66,6 +67,20 @@ class _BatchedProject:
     def text(self, file: str) -> str:
         return (self.root / file).read_text(encoding="utf-8")
 
+    def changing_by_hand(self, file: str, before_edit: int) -> None:
+        """Have another hand change file just before the server answers its call numbered before_edit, the batch's own
+        call first and each of its edits after, while the batch holds its writes: a comment added to the drawing."""
+        answering, edits = self._server.answer, [0]
+
+        def answered(tool: str, call: ToolCall) -> object:
+            edits[0] += 1
+            if edits[0] == before_edit:
+                time.sleep(0.05)
+                (self.root / file).write_text(self.text(file).replace("</mxfile>", "<!-- by hand --></mxfile>"), encoding="utf-8")
+            return answering(tool, call)
+
+        self._server.answer = answered
+
 
 def _renames(stories: range) -> list[dict[str, Any]]:
     return [{"tool": "story.rename", "arguments": {"file": _STORY_MAP, "read_path": f"sell-books/fill-cart/add-book-{each}", "name": f"Add Title {each}"}} for each in stories]
@@ -86,6 +101,15 @@ def _failed() -> tuple[_BatchedProject, dict[str, Any]]:
     project = _BatchedProject()
     missing = {"tool": "story.rename", "arguments": {"file": _STORY_MAP, "read_path": "sell-books/fill-cart/no-such-story", "name": "Lost"}}
     return project, project.call("graph.batch", edits=[*_renames(range(10)), missing, *_renames(range(10, 20))])
+
+
+@functools.cache
+def _changed_by_hand() -> tuple[_BatchedProject, dict[str, Any]]:
+    """Fifty story renames made in one batch while another hand changes the drawing before the twenty-sixth: what the
+    batch answered, the project left with its drawing written by graph.synch afterwards."""
+    project = _BatchedProject()
+    project.changing_by_hand(_DRAWING, 27)
+    return project, project.call("graph.batch", edits=_renames(range(_STORIES)))
 
 
 with description("graph.batch") as self:
@@ -124,3 +148,29 @@ with description("graph.batch") as self:
         with it("names its failure as the last edit answered"):
             _, answer = _failed()
             expect((answer["failed"], len(answer["edits"]), answer["edits"][-1]["failure"].split(":")[0])).to(equal((True, 11, "StoryNodeNotFound")))
+
+    with context("a drawing changed by hand while the batch holds its writes"):
+        with it("keeps the hand edit in the drawing"):
+            project, _ = _changed_by_hand()
+            expect(project.text(_DRAWING)).to(contain("by hand"))
+
+        with it("names the drawing as waiting for graph.synch"):
+            _, answer = _changed_by_hand()
+            expect(answer["files_waiting"]).to(equal([_DRAWING]))
+
+        with it("still writes the story map and its whiteboard"):
+            _, answer = _changed_by_hand()
+            expect(answer["files_written"]).to(equal([_STORY_MAP, ".context/story-map.whiteboard"]))
+
+        with it("ends the call without a failure"):
+            _, answer = _changed_by_hand()
+            expect(answer["failed"]).to(equal(False))
+
+        with it("leaves every edit of the batch for graph.synch to write on top of the hand edit"):
+            project, _ = _changed_by_hand()
+            expect(project.call("graph.synch")["written"]).to(equal(_STORIES))
+
+        with it("renames every story in the drawing once graph.synch has written them"):
+            project, _ = _changed_by_hand()
+            project.call("graph.synch")
+            expect(all(f"Add Title {each}" in project.text(_DRAWING) for each in range(_STORIES))).to(be_true)

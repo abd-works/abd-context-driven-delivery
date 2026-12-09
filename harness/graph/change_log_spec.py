@@ -129,6 +129,44 @@ with description("the change log a graph keeps its edits in"):
             with it("should keep the other server's change when it is trimmed"):
                 expect([change.arguments["name"] for change in ChangeLog(self.file).after(1)]).to(equal(["Refunds"]))
 
+    with context("that holds its passes while three changes are passed, as a batch of edits does"):
+        with before.each:
+            self.told = []
+            self.held = self.log.passes_held(lambda written, position: self.told.append(position))
+            self.passes = self.held.__enter__()
+            for name in ("Orders", "Invoices", "Refunds"):
+                self.log.passed(MARKDOWN, self.log.append(_change(name)).position)
+
+        with after.each:
+            self.held.__exit__(None, None, None)
+
+        with it("should move the format's place at once"):
+            expect(self.log.position_of(MARKDOWN)).to(equal(3))
+
+        with it("should keep nothing of the passes on disk yet"):
+            expect(ChangeLog(self.file).position_of(MARKDOWN)).to(equal(0))
+
+        with it("should tell each pass as it is made"):
+            expect(self.told).to(equal([1, 2, 3]))
+
+        with context("that are no longer held"):
+            with before.each:
+                self.held.__exit__(None, None, None)
+
+            with it("should keep the last pass on disk"):
+                expect(ChangeLog(self.file).position_of(MARKDOWN)).to(equal(3))
+
+        with context("that put one back, as a file changed by hand from its second change"):
+            with before.each:
+                self.passes.put_back(MARKDOWN, 1)
+                self.held.__exit__(None, None, None)
+
+            with it("should leave the format waiting for the changes after it"):
+                expect(self.log.behind(MARKDOWN)).to(equal(2))
+
+            with it("should keep that place on disk"):
+                expect(ChangeLog(self.file).position_of(MARKDOWN)).to(equal(1))
+
     with context("that its file keeps one position for a format, as a log written before positions were kept for each fidelity"):
         with before.each:
             self.file.write_text(_change("Orders").at(1).line + "\n" + '{"format": "drawio", "passed": 1}\n', encoding="utf-8")

@@ -41,15 +41,15 @@ class FileTexts:
         self._as_read = as_read
         # Told each file written, which the graph then holds as it is.
         self._written = written
-        # The files written while writes are held (``held``), in the order first written; none while they are not.
-        self._held: list[Path] | None = None
+        # The writes held (``held``) while they are; none while they are not.
+        self._held: HeldWrites | None = None
 
     def of(self, path: Path) -> list[str]:
         """The file's lines, each with its line ending, as they were kept, or as the file now holds them once the graph
         has read it again; a file that is not there holds none. Refused when the file changed by hand and the graph has
         not read it since."""
         resolved = Path(path).resolve()
-        if self._held is not None and resolved in self._held:
+        if self._held is not None and resolved in self._held.before:
             return list(self._lines[resolved])
         stamp = _stamp(resolved)
         if resolved in self._lines and self._stamps[resolved] == stamp:
@@ -69,23 +69,19 @@ class FileTexts:
         return _NEW_LINE
 
     @contextmanager
-    def held(self) -> Iterator[list[Path]]:
-        """Hold every write made while the block runs: each file's lines are kept as written and read back from here,
-        and each file is written once, as it last reads, when the block ends, even when it ends by a failure, so the
-        writes made before the failure are kept. Answers the list of files written, filled when the block ends. A block
-        inside another holds its writes for the outer one."""
-        if self._held is not None:
-            yield []
-            return
-        self._held = []
-        written: list[Path] = []
+    def held(self, wrote: Callable[[Path], None] = lambda path: None) -> Iterator[HeldWrites]:
+        """Hold every write made while the block runs, each told to wrote: each file's lines are kept as written and
+        read back from here, and each file is written once, as it last reads, when the block ends, even when it ends by
+        a failure, so the writes made before the failure are kept. A file changed by hand since its text was kept is
+        not written, and keeps the text it had before the block: the writes held answer it as refused, beside the files
+        written, and every other file is still written."""
+        held = self._held = HeldWrites(wrote)
         try:
-            yield written
+            yield held
         finally:
-            held, self._held = self._held, None
-            for path in held:
-                self._written_once(path, self._lines[path])
-                written.append(path)
+            self._held = None
+            for path, before in held.before.items():
+                self._held_written(held, path, before)
 
     def write(self, path: Path, lines: list[str]) -> None:
         """Write lines, each with its line ending, as the whole file, and keep them as its text; refused when the file
@@ -94,10 +90,22 @@ class FileTexts:
         if self._held is None:
             self._written_once(resolved, lines)
             return
-        if resolved not in self._held:
+        if resolved not in self._held.before:
             self._refused_if_changed(resolved)
-            self._held.append(resolved)
+            self._held.before[resolved] = list(self._lines.get(resolved, []))
         self._lines[resolved] = list(lines)
+        self._held.wrote(resolved)
+
+    def _held_written(self, held: HeldWrites, path: Path, before: list[str]) -> None:
+        """Write the file at path as its held writes left it, or, when it changed by hand since, keep the text it had
+        before them and answer it refused."""
+        lines, self._lines[path] = self._lines[path], before
+        try:
+            self._written_once(path, lines)
+        except FileChangedOutside as refused:
+            held.refused.append(refused)
+            return
+        held.written.append(path)
 
     def _written_once(self, resolved: Path, lines: list[str]) -> None:
         """Write lines as the whole file at resolved, and keep them as its text, refused when it changed since."""
@@ -117,6 +125,18 @@ class FileTexts:
             raise FileChangedOutside(resolved, list(self._lines[resolved]), _read(resolved) if stamp is not None else [])
         if resolved not in self._stamps and stamp is not None and not self._as_read(resolved):
             raise FileChangedOutside(resolved, [], _read(resolved))
+
+
+class HeldWrites:
+    """The writes *FileTexts* holds while a block runs: the text of each file written before its first write, in the
+    order first written; the files written once the block ends, and those refused, changed by hand since."""
+
+    def __init__(self, wrote: Callable[[Path], None] = lambda path: None) -> None:
+        self.before: dict[Path, list[str]] = {}
+        self.written: list[Path] = []
+        self.refused: list[FileChangedOutside] = []
+        self.wrote = wrote
+        """Told each file written while the writes are held, each time it is written."""
 
 
 def _stamp(path: Path) -> tuple[int, int] | None:

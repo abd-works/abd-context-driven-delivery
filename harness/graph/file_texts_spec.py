@@ -51,10 +51,10 @@ with description("the text a graph keeps of a file its nodes are written in"):
 
     with context("that is written twice while its writes are held"):
         with before.each:
-            self.told = []
+            self.told, self.wrote = [], []
             self.texts = FileTexts(written=self.told.append)
-            self.held = self.texts.held()
-            self.written = self.held.__enter__()
+            self.held = self.texts.held(self.wrote.append)
+            self.writes = self.held.__enter__()
             self.texts.write(self.file, ["# Map\r\n", "\r\n", "## Two\r\n"])
             self.texts.write(self.file, ["# Map\r\n", "\r\n", "## Three\r\n"])
 
@@ -67,6 +67,9 @@ with description("the text a graph keeps of a file its nodes are written in"):
         with it("should answer the lines last written as the file's text"):
             expect(self.texts.of(self.file)).to(equal(["# Map\r\n", "\r\n", "## Three\r\n"]))
 
+        with it("should tell each write as it is made"):
+            expect(self.wrote).to(equal([self.file.resolve(), self.file.resolve()]))
+
         with context("that are no longer held"):
             with before.each:
                 self.held.__exit__(None, None, None)
@@ -78,7 +81,7 @@ with description("the text a graph keeps of a file its nodes are written in"):
                 expect(self.told).to(equal([self.file.resolve()]))
 
             with it("should answer the file written"):
-                expect(self.written).to(equal([self.file.resolve()]))
+                expect(self.writes.written).to(equal([self.file.resolve()]))
 
         with context("that end by a failure"):
             with before.each:
@@ -86,6 +89,32 @@ with description("the text a graph keeps of a file its nodes are written in"):
 
             with it("should still write what was written before it"):
                 expect(self.file.read_bytes()).to(equal(b"# Map\r\n\r\n## Three\r\n"))
+
+    with context("that another hand changes while writes to it and to another file are held"):
+        with before.each:
+            self.other = self.root / "map.drawio"
+            self.other.write_text("<mxfile/>\n", encoding="utf-8")
+            self.texts = FileTexts()
+            self.texts.of(self.file)
+            self.texts.of(self.other)
+            held = self.texts.held()
+            self.writes = held.__enter__()
+            self.texts.write(self.file, ["# Map\n", "\n", "## Two\n"])
+            self.texts.write(self.other, ["<mxfile>Two</mxfile>\n"])
+            _touch_later(self.file, "# Map\n\n## Changed\n")
+            held.__exit__(None, None, None)
+
+        with it("should leave the other hand's change in the file"):
+            expect(self.file.read_text(encoding="utf-8")).to(equal("# Map\n\n## Changed\n"))
+
+        with it("should answer the file refused, with the text it kept before the writes"):
+            expect([(refused.path, refused.kept) for refused in self.writes.refused]).to(equal([(self.file.resolve(), ["# Map\r\n", "\r\n", "## One\r\n"])]))
+
+        with it("should still write the other file"):
+            expect(self.other.read_text(encoding="utf-8")).to(equal("<mxfile>Two</mxfile>\n"))
+
+        with it("should answer only the other file as written"):
+            expect(self.writes.written).to(equal([self.other.resolve()]))
 
     with context("that another hand changes after it was kept"):
         with before.each:

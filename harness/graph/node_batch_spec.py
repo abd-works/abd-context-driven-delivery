@@ -1,52 +1,70 @@
 """A batch of node edits made in one call: each edit answered by the tool its name publishes, in order, through the
-server that answers the call, stopping at the first that fails. The server is faked at the MCP host the call names."""
+server that answers the call, stopping at the first that fails; each file written once, at the end, and one changed by
+hand meanwhile told and left waiting. The server is faked at the MCP host the call names."""
 
+import os
 import shutil
 import tempfile
-import threading
 from pathlib import Path
 
 from expects import equal, expect
 from mamba import after, before, context, description, it
 
 from harness.agent_tools.tool_call import ToolCall, ToolRequest
+from harness.graph.change_log import ChangeLog, ChangeSource, FidelityFormat, NodeChange
 from harness.graph.file_texts import FileTexts
 from harness.graph.node_batch import NodeBatch
+from harness.graph.write_failures import FailedWrite, HandEdit, WriteFailuresTold
+
+_MARKDOWN = FidelityFormat("stories", "story_map", "markdown")
+_DRAWIO = FidelityFormat("stories", "story_map", "drawio")
+
+
+class _FailuresHeard(WriteFailuresTold):
+    """The chat a write failure is told to, which keeps what it heard."""
+
+    def __init__(self) -> None:
+        self.hand_edits: list[HandEdit] = []
+
+    def failed(self, failure: FailedWrite) -> None:
+        raise AssertionError(failure.said)
+
+    def hand_edit(self, edit: HandEdit) -> None:
+        self.hand_edits.append(edit)
 
 
 class _EditedGraph:
-    """The graph a batch edits: its change log and the text of its files, which each faked edit writes in."""
-
-    def __init__(self, root: Path) -> None:
-        self.changes = _Positions()
-        self.file_texts = FileTexts()
-        self.root = root
-
-
-class _Positions:
-    """A change log that counts the changes kept."""
+    """The graph a batch edits: its change log kept in memory, the text of its files, and who hears its failures."""
 
     def __init__(self) -> None:
-        self.last_position = 0
-        self.taking_turns = threading.RLock()
+        self.changes = ChangeLog(None)
+        self.file_texts = FileTexts()
+        self.failures_told = _FailuresHeard()
+        self.answers_put_off = False
 
 
 class _Toolsets:
-    """The checkout's toolsets as the MCP host answers each tool: an edit renames a line of its file and keeps one
-    change; a tool named "missing" fails."""
+    """The checkout's toolsets as the MCP host answers each tool: an edit keeps one change in the log, adds its name as
+    a line of the markdown file and of the drawing beside it, and passes each format; it answers whether its answer was
+    put off. A tool named "missing" fails, and one named "by hand" changes the markdown file by hand first."""
 
-    def __init__(self, graph: _EditedGraph) -> None:
+    def __init__(self, graph: _EditedGraph, root: Path) -> None:
         self._graph = graph
+        self._root = root
         self.answered: list[str] = []
 
     def answer(self, tool: str, call: ToolCall) -> object:
         self.answered.append(tool)
         if tool == "missing":
             raise LookupError("no node at that path")
-        path = self._graph.root / call.arguments["file"]
-        self._graph.file_texts.write(path, [*self._graph.file_texts.of(path), call.arguments["name"] + "\n"])
-        self._graph.changes.last_position += 1
-        return {"named": call.arguments["name"]}
+        if tool == "by hand":
+            _changed_by_hand(self._root / "map.md")
+        position = self._graph.changes.append(NodeChange("stories.Story", "add-book", "map.md", "rename", {"name": call.arguments["name"]}, ChangeSource.CHAT, practice="stories")).position
+        for file, written in (("map.md", _MARKDOWN), ("map.drawio", _DRAWIO)):
+            path = self._root / file
+            self._graph.file_texts.write(path, [*self._graph.file_texts.of(path), call.arguments["name"] + "\n"])
+            self._graph.changes.passed(written, position)
+        return {"named": call.arguments["name"], "put_off": self._graph.answers_put_off}
 
 
 class _Host:
@@ -54,15 +72,24 @@ class _Host:
         self.checkout_toolsets = toolsets
 
 
-def _edit(name: str, file: str = "map.md", tool: str = "story.rename") -> dict:
-    return {"tool": tool, "arguments": {"file": file, "name": name}}
+def _changed_by_hand(path: Path) -> None:
+    """Change the file as another hand does, a moment later than it was kept, so its modification time moves."""
+    path.write_text("By hand\n", encoding="utf-8")
+    later = path.stat().st_mtime_ns + 2_000_000_000
+    os.utime(path, ns=(later, later))
+
+
+def _edit(name: str, tool: str = "story.rename") -> dict:
+    return {"tool": tool, "arguments": {"name": name}}
 
 
 with description("a batch of node edits made in one call"):
     with before.each:
         self.root = Path(tempfile.mkdtemp()).resolve()
-        self.graph = _EditedGraph(self.root)
-        self.toolsets = _Toolsets(self.graph)
+        (self.root / "map.md").write_text("", encoding="utf-8")
+        (self.root / "map.drawio").write_text("", encoding="utf-8")
+        self.graph = _EditedGraph()
+        self.toolsets = _Toolsets(self.graph, self.root)
         self.call = ToolCall({}, self.root, ToolRequest(tool="graph.batch", mcp_host=_Host(self.toolsets)))
 
     with after.each:
@@ -70,7 +97,7 @@ with description("a batch of node edits made in one call"):
 
     with context("that every edit makes"):
         with before.each:
-            self.answer = NodeBatch(self.graph, self.call).answered([_edit("One"), _edit("Two"), _edit("Three", "map.drawio")])
+            self.answer = NodeBatch(self.graph, self.call).answered([_edit("One"), _edit("Two"), _edit("Three")])
 
         with it("should answer each edit by its tool, in order"):
             expect(self.toolsets.answered).to(equal(["story.rename", "story.rename", "story.rename"]))
@@ -81,8 +108,14 @@ with description("a batch of node edits made in one call"):
         with it("should answer the first and last positions the batch kept"):
             expect((self.answer.first_position, self.answer.last_position)).to(equal((1, 3)))
 
+        with it("should put off every edit's answer but the last's"):
+            expect([edit.answered["put_off"] for edit in self.answer.edits]).to(equal([True, True, False]))
+
         with it("should answer what the last edit answered"):
-            expect(self.answer.answer).to(equal({"named": "Three"}))
+            expect(self.answer.answer).to(equal({"named": "Three", "put_off": False}))
+
+        with it("should no longer put off an edit's answer once it is made"):
+            expect(self.graph.answers_put_off).to(equal(False))
 
         with it("should name each file written once, from the project's root"):
             expect(self.answer.files_written).to(equal(["map.md", "map.drawio"]))
@@ -91,11 +124,14 @@ with description("a batch of node edits made in one call"):
             expect(self.answer.formats_written).to(equal(["markdown", "drawio"]))
 
         with it("should write each file as its edits left it"):
-            expect((self.root / "map.md").read_text(encoding="utf-8")).to(equal("One\nTwo\n"))
+            expect((self.root / "map.md").read_text(encoding="utf-8")).to(equal("One\nTwo\nThree\n"))
+
+        with it("should keep where each format stands on disk"):
+            expect(self.graph.changes.position_of(_DRAWIO)).to(equal(3))
 
     with context("that an edit fails part way"):
         with before.each:
-            self.answer = NodeBatch(self.graph, self.call).answered([_edit("One"), _edit("Lost", tool="missing"), _edit("Two")])
+            self.answer = NodeBatch(self.graph, self.call).answered([_edit("One"), _edit("Lost", "missing"), _edit("Two")])
 
         with it("should make no edit after it"):
             expect(self.toolsets.answered).to(equal(["story.rename", "missing"]))
@@ -108,6 +144,31 @@ with description("a batch of node edits made in one call"):
 
         with it("should keep the edits before it in their files"):
             expect((self.root / "map.md").read_text(encoding="utf-8")).to(equal("One\n"))
+
+    with context("that a file is changed by hand while the batch holds its writes"):
+        with before.each:
+            self.answer = NodeBatch(self.graph, self.call).answered([_edit("One"), _edit("Two", "by hand"), _edit("Three")])
+
+        with it("should keep the hand edit in the file"):
+            expect((self.root / "map.md").read_text(encoding="utf-8")).to(equal("By hand\n"))
+
+        with it("should name the file waiting for graph.synch"):
+            expect(self.answer.files_waiting).to(equal(["map.md"]))
+
+        with it("should still write every other file"):
+            expect(self.answer.files_written).to(equal(["map.drawio"]))
+
+        with it("should tell the chat the hand edit, from the first change the file did not take"):
+            expect([(edit.format, edit.change.position) for edit in self.graph.failures_told.hand_edits]).to(equal([("markdown", 1)]))
+
+        with it("should leave its format waiting for every edit of the batch"):
+            expect(self.graph.changes.behind(_MARKDOWN)).to(equal(3))
+
+        with it("should keep every edit in the change log"):
+            expect(self.graph.changes.last_position).to(equal(3))
+
+        with it("should not say the batch failed"):
+            expect(self.answer.failed).to(equal(False))
 
     with context("that no server answers"):
         with before.each:

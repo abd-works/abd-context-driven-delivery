@@ -6,7 +6,7 @@ from __future__ import annotations
 import json
 import os
 import threading
-from collections.abc import Iterator
+from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field, replace
 from enum import Enum
@@ -146,6 +146,27 @@ class FormatState:
         return self._failure
 
 
+class HeldPasses:
+    """The passes a *ChangeLog* holds while a block runs: where each fidelity's format stood before its first, and the
+    position it keeps when the block ends, its last pass unless one was put back."""
+
+    def __init__(self, passed: Callable[[FidelityFormat, int], None]) -> None:
+        self.before: dict[str, int] = {}
+        self.kept: dict[FidelityFormat, int] = {}
+        self._passed = passed
+
+    def passing(self, written: FidelityFormat, position: int, standing: int) -> None:
+        """Hold the pass of written to position, from where it was standing."""
+        self.before.setdefault(written.key, standing)
+        self.kept[written] = position
+        self._passed(written, position)
+
+    def put_back(self, written: FidelityFormat, position: int) -> None:
+        """Keep written at position when the block ends, one before the first change its file did not take, so it
+        waits for every change after; a format already back there stays."""
+        self.kept[written] = min(self.kept.get(written, position), position)
+
+
 class ChangeLog:
     """*ChangeLog* keeps every change made on the graph's persistent nodes in one file of JSON lines in the graph's
     folder: a change is appended, flushed and synced to disk before it is answered, and each format records the last
@@ -172,10 +193,29 @@ class ChangeLog:
         # Whether this thread is making a change now, so an edit an edit calls, such as a story's rename calling the
         # rename every node shares, is part of that change and not a change of its own.
         self._making = threading.local()
+        # The passes held (``passes_held``) while they are; none while they are not.
+        self._held: HeldPasses | None = None
 
     @property
     def file(self) -> Path | None:
         return self._file
+
+    @contextmanager
+    def passes_held(self, passed: Callable[[FidelityFormat, int], None]) -> Iterator[HeldPasses]:
+        """Hold every pass recorded while the block runs, each told to passed: a format's position moves at once, so
+        the next change is written after it, but only its last position is kept on disk, when the block ends. A pass
+        put back (``HeldPasses.put_back``) leaves its format at that position instead, so it waits for the changes
+        after it."""
+        held = self._held = HeldPasses(passed)
+        try:
+            yield held
+        finally:
+            self._held = None
+            with self._lock:
+                for written, position in held.kept.items():
+                    if position > held.before.get(written.key, 0):
+                        self._written_line(self._passed_line(written, position))
+                    self._positions[written.key] = position
 
     @property
     def taking_turns(self) -> threading.RLock:
@@ -235,8 +275,14 @@ class ChangeLog:
             self._failed.pop(written.format, None)
             if position <= self._positions.get(written.key, 0):
                 return
-            self._written_line(json.dumps({"practice": written.practice, "fidelity": written.fidelity, "format": written.format, "passed": position}))
+            if self._held is not None:
+                self._held.passing(written, position, self._positions.get(written.key, 0))
+            else:
+                self._written_line(self._passed_line(written, position))
             self._positions[written.key] = position
+
+    def _passed_line(self, written: FidelityFormat, position: int) -> str:
+        return json.dumps({"practice": written.practice, "fidelity": written.fidelity, "format": written.format, "passed": position})
 
     def position_of(self, written: FidelityFormat) -> int:
         """The last position a fidelity's format (written) has written; one that wrote none since the log began is

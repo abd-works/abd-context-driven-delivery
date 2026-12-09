@@ -360,7 +360,9 @@ class OpenedStoryMap:
             before = {path: "".join(texts.of(path)) for path in paths}
             written = FilesWritten()
             if self._written_on_lines(edit) and self._taken_in_graph(edit, paths, written):
-                return self._shown_as_held()
+                # An edit of a batch but its last sends no answer, so the map is not built again for one: the map
+                # edited stands for it, and the next edit shows the map again from the graph.
+                return edited if self.graph.answers_put_off else self._shown_as_held()
             written.put_back()
             for path, text in before.items():
                 texts.write(path, text.splitlines(keepends=True))

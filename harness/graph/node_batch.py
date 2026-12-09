@@ -8,6 +8,10 @@ from typing import TYPE_CHECKING, Any
 from harness.installation.data_class import data_field, data_of
 from harness.markdown.format import Format
 
+from harness.graph.change_log import FidelityFormat, HeldPasses
+from harness.graph.file_texts import FileChangedOutside
+from harness.graph.write_failures import HandEdit
+
 if TYPE_CHECKING:
     from harness.agent_tools.tool_call import ToolCall
     from harness.graph.graph import Graph
@@ -30,7 +34,7 @@ class EditAnswered:
         self._position = position
         self._failure = failure
         self.answered = answer
-        """What the edit's tool answered, as data; none for an edit that failed."""
+        """What the edit's tool answered; none for an edit that failed."""
 
     @property
     @data_field
@@ -56,9 +60,10 @@ class BatchAnswered:
     """What a batch did: each edit it made, in order, up to and with the one that failed, if one did; the formats of
     the files it wrote, each written once; and the change-log positions its edits kept their changes at."""
 
-    def __init__(self, edits: list[EditAnswered], files: list[str], first_position: int, last_position: int) -> None:
+    def __init__(self, edits: list[EditAnswered], files: list[str], waiting: list[str], first_position: int, last_position: int) -> None:
         self._edits = edits
         self._files = files
+        self._waiting = waiting
         self._first_position = first_position
         self._last_position = last_position
 
@@ -73,7 +78,9 @@ class BatchAnswered:
         """What the last edit made answered, as its tool answers it, such as the model as it stands after the batch;
         none when no edit was made."""
         made = [edit for edit in self._edits if not edit.failure]
-        return made[-1].answered if made else None
+        if not made:
+            return None
+        return made[-1].answered if isinstance(made[-1].answered, str) else data_of(made[-1].answered)
 
     @property
     @data_field
@@ -86,6 +93,14 @@ class BatchAnswered:
     def files_written(self) -> list[str]:
         """Each file the batch wrote, once, from the project's root."""
         return list(self._files)
+
+    @property
+    @data_field
+    def files_waiting(self) -> list[str]:
+        """Each file the batch did not write because it was changed by hand while the batch held its writes: the hand
+        edit is kept and told to the chat, and the batch's edits of it wait in the change log until graph.synch reads
+        it again and writes them on top."""
+        return list(self._waiting)
 
     @property
     @data_field
@@ -109,9 +124,11 @@ class BatchAnswered:
 class NodeBatch:
     """The node edits of one call to graph, made in order, each through the tool any practice's node toolset publishes
     for it, called by its published name as a chat calls it, so each is kept in the change log and written in every
-    active format as it would be alone. The edits take turns with every other edit of the graph as one, and each file
-    they write is written once, when the last is made (``FileTexts.held``); a failed edit stops the batch there and
-    keeps the edits made before it."""
+    active format as it would be alone. The edits take turns with every other edit of the graph as one; each file they
+    write is written once, when the last is made (``FileTexts.held``), and where each format stands in the log is kept
+    then too (``ChangeLog.passes_held``). Only the last edit builds its tool's answer (``Graph.answers_put_off``). A
+    failed edit stops the batch there and keeps the edits made before it; a file changed by hand while the batch held
+    its writes is told to the chat as one edit's hand edit is, and its edits wait in the log for graph.synch."""
 
     def __init__(self, graph: Graph, call: ToolCall) -> None:
         self._graph = graph
@@ -119,18 +136,44 @@ class NodeBatch:
 
     def answered(self, edits: list[dict[str, Any]]) -> BatchAnswered:
         """Make edits, each a tool's published name and its arguments, in order, and answer what each did."""
-        log = self._graph.changes
+        log, taken = self._graph.changes, _WritesTaken()
         before = log.last_position
+        with log.taking_turns, log.passes_held(taken.passed) as passes:
+            with self._graph.file_texts.held(taken.wrote) as writes:
+                answered = self._made_in_order(edits)
+            for refused in writes.refused:
+                self._told_hand_edit(refused, taken.first_passes_of(refused.path), passes)
+        after = log.last_position
+        kept = (before + 1, after) if after > before else (0, 0)
+        return BatchAnswered(answered, self._named(writes.written), self._named([refused.path for refused in writes.refused]), *kept)
+
+    def _made_in_order(self, edits: list[dict[str, Any]]) -> list[EditAnswered]:
+        """Each edit made in turn, all but the last without building its answer, up to the first that fails."""
         answered: list[EditAnswered] = []
-        with log.taking_turns, self._graph.file_texts.held() as written:
-            for edit in edits:
+        try:
+            for index, edit in enumerate(edits):
+                self._graph.answers_put_off = index < len(edits) - 1
                 answered.append(self._made(str(edit.get("tool", "")), dict(edit.get("arguments") or {})))
                 if answered[-1].failure:
                     break
-        after = log.last_position
+        finally:
+            self._graph.answers_put_off = False
+        return answered
+
+    def _told_hand_edit(self, refused: FileChangedOutside, first: dict[FidelityFormat, int], passes: HeldPasses) -> None:
+        """Tell the chat the file refused was changed by hand, as one edit's refusal is told, and leave each format
+        that wrote it waiting from the first change it took, so graph.synch reads it again and writes them on top."""
+        log = self._graph.changes
+        for written, position in first.items():
+            passes.put_back(written, position - 1)
+            edit = HandEdit.of(log.after(position - 1)[0], refused, written.format)
+            log.failed(written.format, edit.said, Path(edit.file))
+            self._graph.failures_told.hand_edit(edit)
+
+    def _named(self, paths: list[Path]) -> list[str]:
+        """Each path from the project's root, as a chat names it."""
         root = self._call.project
-        files = [str(path.relative_to(root)) if root is not None and path.is_relative_to(root) else str(path) for path in written]
-        return BatchAnswered(answered, [file.replace("\\", "/") for file in files], before + 1 if after > before else 0, after if after > before else 0)
+        return [(str(path.relative_to(root)) if root is not None and path.is_relative_to(root) else str(path)).replace("\\", "/") for path in paths]
 
     def _made(self, tool: str, arguments: dict[str, Any]) -> EditAnswered:
         """The edit tool names made with arguments, answered as the tool answers it, or the failure it raised named."""
@@ -145,4 +188,32 @@ class NodeBatch:
             answer = host.checkout_toolsets.answer(tool, ToolCall(arguments, self._call.project, request))
         except Exception as failure:  # noqa: BLE001 - every failure of an edit stops the batch and is answered by name
             return EditAnswered(tool, self._graph.changes.last_position, failure=f"{type(failure).__name__}: {failure}")
-        return EditAnswered(tool, self._graph.changes.last_position, answer if isinstance(answer, str) else data_of(answer))
+        return EditAnswered(tool, self._graph.changes.last_position, answer)
+
+
+class _WritesTaken:
+    """The files a batch's edits wrote, in order, and which each format's pass took: the files written since the pass
+    before it, or, for a format passed with nothing written since, as another fidelity's format of the same name that
+    wrote the same change, the files that pass took."""
+
+    def __init__(self) -> None:
+        self._since: list[Path] = []
+        self._passes: list[tuple[FidelityFormat, int, set[Path]]] = []
+
+    def wrote(self, path: Path) -> None:
+        self._since.append(path)
+
+    def passed(self, written: FidelityFormat, position: int) -> None:
+        files = set(self._since)
+        if not files and self._passes and self._passes[-1][0].format == written.format and self._passes[-1][1] == position:
+            files = self._passes[-1][2]
+        self._passes.append((written, position, files))
+        self._since = []
+
+    def first_passes_of(self, path: Path) -> dict[FidelityFormat, int]:
+        """Each format whose pass took path, at the first position it did."""
+        first: dict[FidelityFormat, int] = {}
+        for written, position, files in self._passes:
+            if path in files:
+                first.setdefault(written, position)
+        return first
