@@ -1,0 +1,254 @@
+{
+  "chat": "2e7affd5-84aa-43c6-9667-4e6c3a25d14a",
+  "taken_off": "2026-12-09T01:17:53.595395+00:00",
+  "prompts": [
+    {
+      "id": "99e2a9148168",
+      "text": "Smarter robot creation in the prompt queue's instructions: group cards into robots by theme and shared code module, keep work that must run in order on one robot, and limit how many robots run at once so they don't contend for CPU, memory, files, the browser pane or the cdd server; base the rules on published best practice for running parallel agents",
+      "steps": [
+        {
+          "text": "Research best practice for parallel coding agents (file ownership per agent, ordered work on one agent, few agents at once)",
+          "state": "done"
+        },
+        {
+          "text": "Rewrite the robot rules in prompt-queue.ts: one code area per robot, ordered work on one robot, at most 4 at once, one user of each single resource, theme on every robot",
+          "state": "done"
+        },
+        {
+          "text": "Every open card on a robot: the note names each card on no robot as NO ROBOT; mod tests, 9899cbe54",
+          "state": "done"
+        },
+        {
+          "text": "/queue sends the robot rules by default: sub-agent mode on by default and on when the queue is switched on; robots run only unit specs, the lead runs every tier at the end (52aee0aa0, 237/237)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    },
+    {
+      "id": "877afc6e8a90",
+      "text": "Clear and flush at both levels: queue.clear and queue.flush for the whole queue, and bot.clear and bot.flush for one bot's cards, each one call answering only success",
+      "steps": [
+        {
+          "text": "Failing specs (Python and mod, same names) for bot.clear and bot.flush",
+          "state": "done"
+        },
+        {
+          "text": "bot.clear and bot.flush in the domain and tools",
+          "state": "done"
+        },
+        {
+          "text": "Band buttons on each robot's line call them",
+          "state": "done"
+        },
+        {
+          "text": "Unit specs, commit --only, push (c43cf7a67; 205/205, 255/255)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    },
+    {
+      "id": "89d627d57620",
+      "text": "[defect] Queue band: a card's steps squeeze into a column a word or two wide when the card is selected, and sit indented right of its number; they should sit under the number at the band's fullwidth",
+      "steps": [
+        {
+          "text": "Failing mod test: a card's steps sit under the card and its pill, at the band's full width, not indented, selected or not",
+          "state": "done"
+        },
+        {
+          "text": "Fix the band layout: the card's box, its steps and each step line take the full width, with no indent",
+          "state": "done"
+        },
+        {
+          "text": "Mod tests, commit --only, push (52b902e52, 258/258)",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Unselected too: a card's steps and their numbers sit underneath both the card and the \"4/5\" pill, at the band's whole width, not beside them, and push the bots below down",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    },
+    {
+      "id": "890d5a406e26",
+      "text": "Queue instructions: restart, reload, redeploy and retest are never steps of a bot's small cards; they come once, as the bot's final card, after its last card is done",
+      "steps": [
+        {
+          "text": "Failing mod test: the robot rules say restart, reload, redeploy and retest are never steps of a small card, only the bot's final card",
+          "state": "done"
+        },
+        {
+          "text": "Write the rule into the robot rules the note and the hand-out send, and into item.set_steps and bot.new",
+          "state": "done"
+        },
+        {
+          "text": "Mod tests, commit --only, push (1a9d3620c, 260/260)",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    },
+    {
+      "id": "e7cd6eece650",
+      "text": "Queue band in sub-agent mode: a selected card's steps sit underneath the card at full width and push the robot list below it down",
+      "steps": [
+        {
+          "text": "Read the sub-agent band layout in queue-view.tsx",
+          "state": "done"
+        },
+        {
+          "text": "Move the steps under the card at full width, pushing the robots below down",
+          "state": "done"
+        },
+        {
+          "text": "Update the mod tests and run them",
+          "state": "done"
+        },
+        {
+          "text": "Commit and push",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    },
+    {
+      "id": "fdd2d16cf268",
+      "text": "Edit in place in the queue band: pressing edit on a card, a step or a robot's topic opens a text box right there; Enter or Tab saves the edit, with no trip through the chat bar",
+      "steps": [
+        {
+          "text": "Read how edit works now for cards, steps and topics and what the mod UI engine offers: Input with onSubmit (Enter) and onInput; Tab moves the focus ring (ui.focus); Escape only reaches a ui.key hook on the terminal",
+          "state": "done"
+        },
+        {
+          "text": "Write mod tests in register.test.tsx: edit opens a text box in place; Enter, or Tab off the box, saves via item.edit, item-step.edit, bot.set_theme; Escape and its cancel button leave the text unchanged; + on a card opens a box for a new task (the add-step path that doubled a task); see them fail",
+          "state": "done"
+        },
+        {
+          "text": "Draw the in-place text box in queue-view.tsx and wire Enter, Tab and Escape in register.tsx to the domain operations; remove the chat-bar draft edit and the + waiting on the prompt box",
+          "state": "done"
+        },
+        {
+          "text": "Run the mod tests and the prompt queue unit spec until green",
+          "state": "done"
+        },
+        {
+          "text": "Commit only my files and push",
+          "state": "done"
+        },
+        {
+          "text": "[interruption] Fix the defects seen live: editing a done card replaced its title with the whole chat-bar draft and set every step back to not started; adding a task added it twice; adding a task to a done card reset its finished steps",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    },
+    {
+      "id": "c39d0e3391a5",
+      "text": "[defect] Flush took every card off the queue, open ones too; flush must take off only finished cards, for the whole queue and for one bot, and never an open card",
+      "steps": [
+        {
+          "text": "Python specs: queue.flush and bot.flush take off done cards only (open cards and themes stay, taken cards archived); queue.clear and bot.clear take off every card, archived; see them fail",
+          "state": "done"
+        },
+        {
+          "text": "Mod tests with the same names: band flush takes off only done cards, no clear button on the band or robot line; see them fail",
+          "state": "done"
+        },
+        {
+          "text": "Fix prompt_queue.py and the mod (prompt-queue.ts, queue-view.tsx, clients): flush done-only, clear buttons removed",
+          "state": "done"
+        },
+        {
+          "text": "Update docstrings, tools-model.md, module-context.md and instruction texts on clear and flush",
+          "state": "done"
+        },
+        {
+          "text": "Run the queue unit specs and mod tests, plugin validate, commit and push",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    },
+    {
+      "id": "b80d68659073",
+      "text": "Queue band: the in-place edit box takes the card's full width, and a card's text wraps onto more lines instead of being cut off",
+      "steps": [
+        {
+          "text": "Read the band's edit box, card text, buttons and Escape handling, and the mod engine facts on Input and Escape",
+          "state": "done"
+        },
+        {
+          "text": "Mod tests first: edit box takes the card's full width, card text wraps, every band button one look and size, Escape cancels and restores the text (and a blur cancels), no hover buttons on a card being edited; see them fail",
+          "state": "done"
+        },
+        {
+          "text": "Fix queue-view.tsx, icon-button-view.tsx and prompt-queue.ts to pass them",
+          "state": "done"
+        },
+        {
+          "text": "Run mod tests and plugin validate, commit and push, report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    },
+    {
+      "id": "acce3f6a95fc",
+      "text": "[defect] A done card reopened by itself: Gears's card [890d5a406e26] came back open with its last finished step set to in progress while the person edited other cards in the band",
+      "steps": [
+        {
+          "text": "Find every path that can reopen a card or set its step state: the mod's edit and add-task saves, the plan mirror, and the server's item and item-step changes",
+          "state": "done"
+        },
+        {
+          "text": "Write the tests first: editing or adding a task on one card leaves every other card's done state and steps as they were, in the Python spec and the mod tests; see the one that reproduces it fail",
+          "state": "done"
+        },
+        {
+          "text": "Fix the cause",
+          "state": "done"
+        },
+        {
+          "text": "Run the touched unit specs and mod tests, commit and push, report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    },
+    {
+      "id": "e5d640aea846",
+      "text": "Queue instructions in a markdown file: the robot rules and the queue's other instructions live in an .md file beside the mod, read at run time, written with markdown headings and lists where they help",
+      "steps": [
+        {
+          "text": "List the instruction texts prompt-queue.ts sends (robot rules, note, hand-out, prompt.submit texts) and find how a mod reads its own file at run time",
+          "state": "done"
+        },
+        {
+          "text": "Mod test first: the sent texts are read from the instructions markdown file beside the mod; see it fail",
+          "state": "done"
+        },
+        {
+          "text": "Write queue-instructions.md with headings and lists, read it at run time, remove the strings from code, and name the file where the mod is published",
+          "state": "done"
+        },
+        {
+          "text": "Mod tests on the sent text pass, plugin validate, commit and push, report",
+          "state": "done"
+        }
+      ],
+      "is_done": true,
+      "robot": "Gears"
+    }
+  ]
+}

@@ -16025,3 +16025,29 @@ Traceback (most recent call last):
   File "C:\dev\abd-context-driven-delivery\tools\prompt_queue\prompt_queue.py", line 338, in _step
     raise StepNotPlanned(self._prompt, number, len(self._steps))
 tools.prompt_queue.prompt_queue.StepNotPlanned: item 'e5d640aea846' has 4 steps, so it has no step 0
+2026-12-09T01:25:43Z increment.add_story EditWaitsInChangeLog: markdown has not written an earlier change of .context/story-map.md, which waits in the change log, so change 2 (add_story on increments/built) waits behind it; the edit waits in the change log and is not on the map yet: graph.synch reads the file again and writes it
+Traceback (most recent call last):
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 943, in _answer_between_restarts
+    return server.answer(call.request.tool, call)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\mcp\mcp_server.py", line 563, in answer
+    return published.answer(call)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 1069, in answer
+    return tool.callable(**self.parameter_schema.coerced(self._tool_arguments(call)), **tool._from_the_call(call))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\agent_tools\agent_tools.py", line 898, in on_subject
+    return self._operation(found, **arguments, **({SERVED_CALL: call} if self._takes_call else {}))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 218, in logged
+    return node.persist(node.change(edit.__name__, said), lambda: edit(node, **handed))
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 119, in persist
+    answer = self._made_in_own_format(logged, made, replaying)
+             ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 158, in _made_in_own_format
+    return self._waiting(logged, f"{format} has not written an earlier change of {self.change_file}, which waits in the change log, so change {logged.position} ({logged.operation} on {logged.node_path}) waits behind it", replaying)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "C:\dev\abd-context-driven-delivery\harness\graph\persistent_node.py", line 181, in _waiting
+    raise EditWaitsInChangeLog(said)
+harness.graph.write_failures.EditWaitsInChangeLog: markdown has not written an earlier change of .context/story-map.md, which waits in the change log, so change 2 (add_story on increments/built) waits behind it; the edit waits in the change log and is not on the map yet: graph.synch reads the file again and writes it
