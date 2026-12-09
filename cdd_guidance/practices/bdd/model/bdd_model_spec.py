@@ -46,22 +46,37 @@ with description("a bdd spec on a graph"):
 
 
 
-with description("a bdd sketch with realization fences"):
-    with it("should attach call graphs to observations"):
-        sketch = """
-a cart
-  that has items
+# A BDD realization document, as the markdown format reads and writes it: its title, then its describe tree in headings.
+_REALIZATION = """# BDD Realization — checkout
+
+## behavior driven development:
+
+### a cart
+
+#### that has items
+
 ```
 cart.checkout()
   -> payment.charge()
 it should complete payment
 ```
 """
-        descriptions = BddModel().parse(sketch).descriptions
+
+
+with description("a bdd realization document with realization fences"):
+    with it("should name the spec as its title writes it"):
+        expect(BddModel().parse(_REALIZATION).name).to(equal("checkout"))
+
+    with it("should attach call graphs to observations"):
+        descriptions = BddModel().parse(_REALIZATION).descriptions
         observation = descriptions[0].contexts[0].observations[0]
         expect(observation.name).to(equal("should complete payment"))
         expect(observation.call_graph[0].text).to(equal("cart.checkout()"))
         expect(observation.call_graph[1].text).to(equal("payment.charge()"))
+
+    with it("should write the spec's title as a read of the render names it"):
+        spec = BddModel().parse(_REALIZATION)
+        expect(BddModel().parse(spec.render(spec)).name).to(equal("checkout"))
 
     with it("should keep an observation that sits straight under its description, through a render and back"):
         spec = BddModel()

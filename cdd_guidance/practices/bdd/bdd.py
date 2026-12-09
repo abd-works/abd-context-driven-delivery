@@ -69,7 +69,7 @@ class Bdd(PracticeGuidance):
     default_workspace_folder = "src"
     format_adapters = {
         "sketch": SketchBddModel,
-        # The describe tree as indented lines: the canonical model spells it itself.
+        # A BDD realization document: its title, then its describe tree in headings, as the realization fidelity writes it.
         "markdown": BddModel,
         "python": PythonBddModel,
         "typescript": TypeScriptBddModel,
