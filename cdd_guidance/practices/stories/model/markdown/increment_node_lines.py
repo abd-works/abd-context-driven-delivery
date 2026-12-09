@@ -7,7 +7,9 @@ from typing import TYPE_CHECKING
 
 from harness.graph.node_lines import NodeLines
 
-from cdd_guidance.practices.stories.model.markdown.map_reading import described, start_taken_out
+from harness.graph.heading_node_lines import start_taken_out
+
+from cdd_guidance.practices.stories.model.markdown.map_reading import described
 from cdd_guidance.practices.stories.model.markdown.thin_slice import _INCREMENT_H3, _STORIES_LABEL, NumberedIncrements
 
 if TYPE_CHECKING:

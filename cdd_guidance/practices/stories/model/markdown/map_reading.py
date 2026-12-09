@@ -333,14 +333,6 @@ def described(description: str) -> List[str]:
     return ["", *description.splitlines(), ""] if description.strip() else []
 
 
-def start_taken_out(lines: List[str], start: int, end: int) -> int:
-    """The first line to take out with the lines start to end of a story map or thin slice: start, or, when they end
-    the file, the first of the blank lines above them, so the file ends as it did."""
-    while end == len(lines) and start > 1 and not lines[start - 2].strip():
-        start -= 1
-    return start
-
-
 class OutlineMapReading(MapReading):
     """A story map written as an outline: `(E)` epics and `(S)` stories, nested by their `#` marks, each story's
     evidence labels below it, and an epic's estimate as a `*` line. The lines under a heading are the description of

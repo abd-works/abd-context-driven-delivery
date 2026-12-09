@@ -1,0 +1,148 @@
+"""HeadingNodeLines. The lines a node headed in a markdown file is written on: its heading and the lines under it up to
+the next heading, which a move takes with every node headed under it, raising or lowering each heading by as many
+levels as it moves, and a removal takes out with them; no other line of the file."""
+
+from __future__ import annotations
+
+import re
+from typing import TYPE_CHECKING
+
+from harness.graph.node_lines import NodeLines
+
+if TYPE_CHECKING:
+    from harness.graph.graph import Node
+
+# A markdown heading: its marks, then its words.
+_HEADING = re.compile(r"^(?P<marks>#{1,6})\s+\S")
+# The levels a heading of marks stands at; an outline written as indented lines stands below them all.
+MARKED_LEVELS = 6
+
+
+class HeadingNodeLines(NodeLines):
+    """*HeadingNodeLines* are the lines a markdown file writes one headed node on: its heading, and the lines under it
+    up to the next heading (``heads_next``) or the end of what the file's headed nodes hold (``ends_outline``). A
+    format whose headings are written otherwise, such as a story map's outline of `(E)` and `(S)` lines, says how it
+    tells a heading and its level."""
+
+    def heads_next(self, line: str) -> bool:
+        """Whether line opens the next headed node, which ends a node's lines."""
+        return bool(_HEADING.match(line))
+
+    def level_of(self, line: str) -> int:
+        """How high the heading line stands: its count of heading marks."""
+        found = _HEADING.match(line)
+        return len(found.group("marks")) if found else MARKED_LEVELS + 1
+
+    def ends_outline(self, line: str) -> bool:
+        """Whether line ends what the file's headed nodes hold, such as the document's own sections after a story map."""
+        return False
+
+    @property
+    def _span(self) -> tuple[int, int]:
+        if self._place is not None:
+            return super()._span
+        lines = self._stripped
+        start = self._node.source.start_line
+        end = start
+        while end < len(lines) and not self.heads_next(lines[end]):
+            end += 1
+        return start, end
+
+    def taken_out_with_under(self) -> None:
+        """Take out its heading, the lines under it and every epic or story under it (``_span_with_under``); the last
+        node of the file takes the blank lines above it with it, so the file ends as it did."""
+        start, end = self._span_with_under
+        self._replace(start_taken_out(self._stripped, start, end), end, [])
+
+    def moved_before(self, other: Node) -> bool:
+        """Move its heading, the lines under it and every epic or story under it to just before other's heading, each
+        heading among them raised or lowered by as many levels as other's heading stands above or below its own; whether
+        it moved, which it does not when other is under it, when either is written as indented lines with no heading
+        marks, or when its heading and description end the file or meet the next heading without a blank line, which a
+        move puts before another node."""
+        lines = self._stripped
+        start, end = self._span_with_under
+        target = other.source.start_line
+        heads = [self.level_of(lines[start - 1]), self.level_of(lines[target - 1])]
+        if start <= target <= end or max(heads) > MARKED_LEVELS:
+            return False
+        own = start + len(without_blank_end(lines[start:end]))
+        if own == start < end and (start == 1 or not lines[start - 2].strip()) and lines[target - 2].strip():
+            # Its heading alone between blank lines, moved into a list of headings on the lines after each other: the
+            # blank lines below it are taken out first, the one above it left to part what stood around it.
+            self._replace(start + 1, end, [])
+            lines, end, target = self._stripped, start, other.source.start_line
+        if (start > 1 and lines[start - 2].strip()) or (lines[end - 1].strip() and own == start):
+            # Listed on the line after the node above it, or a heading alone on the line before the next: the blank
+            # lines around it part a list from the nodes beside it, so they stay where they are and only its own lines
+            # move.
+            end = own
+        elif lines[end - 1].strip():
+            return False
+        ending = self._texts.new_line(self._path)
+        block = [f"{self._shifted(line, heads[1] - heads[0])}{ending}" for line in lines[start - 1:end]]
+        self._move_block(start, end, target, block)
+        return True
+
+    def moved_under(self, parent: Node) -> bool:
+        """Move its heading, the lines under it and every epic or story under it to be the last lines of parent and the
+        nodes under parent, each heading one level below parent's; whether it moved, which it does not under a node of
+        its own, when either is written as indented lines with no heading marks, or when its lines or parent's end the
+        file without a blank line."""
+        lines = self._stripped
+        start, end = self._span_with_under
+        holder = type(self)(parent, self._texts)
+        held_start, held_end = holder._span_with_under
+        heads = [self.level_of(lines[start - 1]), self.level_of(lines[held_start - 1])]
+        ends_file = end == len(lines) and start > 1 and not lines[start - 2].strip()
+        if start <= held_start <= end or max(heads) > MARKED_LEVELS or (lines[end - 1].strip() and not ends_file) or lines[held_end - 1].strip():
+            return False
+        ending = self._texts.new_line(self._path)
+        block = [f"{self._shifted(line, heads[1] + 1 - heads[0])}{ending}" for line in lines[start - 1:end]]
+        if lines[end - 1].strip():
+            # Its lines end the file with no blank line after them: they move with the blank line above them, put in
+            # before the blank line that ends parent's lines, so the file ends as it did, on the lines above them.
+            self._move_block(start - 1, end, held_end, [ending, *block])
+            return True
+        self._move_block(start, end, held_end + 1, block)
+        return True
+
+    @property
+    def level(self) -> int:
+        """How high its heading stands."""
+        return self.level_of(self._stripped[self._node.source.start_line - 1])
+
+    @property
+    def _span_with_under(self) -> tuple[int, int]:
+        """Its first and last lines with every epic or story under it: up to the next heading as high as its own, or
+        the first of the document's own sections."""
+        lines = self._stripped
+        start = self._node.source.start_line
+        level = self.level_of(lines[start - 1])
+        end = start
+        while end < len(lines) and not self.ends_outline(lines[end]) and not (self.heads_next(lines[end]) and self.level_of(lines[end]) <= level):
+            end += 1
+        return start, end
+
+    def _shifted(self, line: str, levels: int) -> str:
+        """line with its epic or story heading marks raised or lowered by levels; any other line as it is."""
+        marks = re.match(r"^#{1,6}(?= )", line)
+        if marks is None or not levels or not self.heads_next(line):
+            return line
+        return "#" * max(1, len(marks.group(0)) + levels) + line[len(marks.group(0)):]
+
+
+def without_blank_end(lines: list[str]) -> list[str]:
+    """lines without the blank lines they end with."""
+    end = len(lines)
+    while end and not lines[end - 1].strip():
+        end -= 1
+    return lines[:end]
+
+
+def start_taken_out(lines: list[str], start: int, end: int) -> int:
+    """The first line to take out with the lines start to end of a markdown file: start, or, when they end the file,
+    the first of the blank lines above them, so the file ends as it did."""
+    while end == len(lines) and start > 1 and not lines[start - 2].strip():
+        start -= 1
+    return start
