@@ -368,3 +368,48 @@ Card 07f62a08d709. A task step that names a CDD tool, written `<what the step do
 *Given* Write the scenarios (a) has step 4 Notes: generate stories-poems in markdown
 *When* the person opens card [a]'s tasks
 *Then* step 4 shows its text only
+
+## Under (E) Share Queue Among Robots (Gizmo, hand-off)
+
+### (S) Cdd Server --> Stop Queue Handed Off
+
+Card 74d64f49ecf1. When a chat writes a handoff with session.write_handoff, its prompt queue is saved beside the handoff (`handoff-{timestamp}.prompt-queue.json`), and once saved the handing chat's queue is stopped: a copy of the whole queue file goes into the chat's queue archive, every card comes off, and the queue is switched off, so only the chat that opens the session and takes up the handoff works the cards. A chat whose queue holds no card saves nothing, and its queue is left as it was.
+
+#### Scenario: A chat hands its queue off with its handoff
+
+*Given* the chat's queue holds Run the heavy tier on Spark and Write the scenarios, and is switched on
+*When* the chat writes a handoff with session.write_handoff
+*Then* the queue is saved beside the handoff
+*And* the chat's queue archive keeps a copy of the whole queue
+*And* the chat's queue holds no card and is switched off
+
+#### Scenario: A chat with no cards writes a handoff
+
+*Given* the chat's queue holds no card and is switched on
+*When* the chat writes a handoff with session.write_handoff
+*Then* no queue is saved beside the handoff
+*And* the chat's queue stays switched on
+
+### (S) Agent --> Send No Note From Stopped Queue
+
+Card 74d64f49ecf1. The queue mod notes the queue beside each message the person sends ("Message sent in the chat", with its goal list) only from the queue as the cdd server answers it at that message: a queue switched off, a queue holding no card, or a queue the server could not answer for gets no note, so a chat that handed its queue off is not sent the old goals with every message.
+
+#### Scenario: The queue was switched off on the server
+
+*Given* the mod last read the queue as switched on with Write the scenarios (a)
+*And* the chat handed the queue off, so the server has it switched off and empty
+*When* the person sends a message
+*Then* no note is added to the message
+
+#### Scenario: The queue holds no card
+
+*Given* the queue is switched on and holds no card
+*When* the person sends a message
+*Then* no note is added to the message
+
+#### Scenario: The server could not answer for the queue
+
+*Given* the mod last read the queue as switched on with Write the scenarios (a)
+*And* queue.show_whole fails
+*When* the person sends a message
+*Then* no note is added to the message
