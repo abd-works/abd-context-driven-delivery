@@ -485,15 +485,16 @@ class GraphBuild:
         after it (*SettledHeap*), so the edits after it are never held by a collection walking the graph."""
         if (task.apart or answers_a_chat()) and not self._reads_a_few_files(task, state):
             self._run_apart(task, state)
-            self._heap_settled()
+            self.heap_settled()
             return
         self._run_in_process(task, state)
         if task.step is BuildStep.READ:
-            self._heap_settled()
+            self.heap_settled()
 
-    def _heap_settled(self) -> None:
-        """Settle the heap when the graph holds enough nodes that a collection walking them would hold an edit; a
-        smaller graph, such as a spec's, is not worth the collection a settle makes."""
+    def heap_settled(self) -> None:
+        """Settle the heap when the graph holds enough nodes that a collection walking them would hold an edit, as after
+        a build or once a saved graph is held; a smaller graph, such as a spec's, is not worth the collection a settle
+        makes."""
         held = sum(len(practice.reading.in_graph.nodes()) for practice in self.graph.practices.opened.values())
         if held >= NODES_WORTH_SETTLING:
             SETTLED_HEAP.settle()

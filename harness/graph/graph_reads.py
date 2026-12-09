@@ -152,7 +152,8 @@ class GraphReads:
         practice on the source root it was read from, with the violations it was saved with: a session opened again
         shows what was loaded in it before. Its rules run again on the next load or refresh, which a call makes and
         which builds where that call says; opening a session runs no build. A folder with nothing saved opens holding
-        no node until a load reads it."""
+        no node until a load reads it. The saved graph held, the heap is settled (``GraphBuild.heap_settled``), as after
+        a build, so an edit after a restart is never held by a collection walking it."""
         self.open(folder)
         graph = self._graph
         with self.changing:
@@ -162,6 +163,7 @@ class GraphReads:
                 return
             graph.overlays = list(saved.overlays)
             graph.practices.reopen(saved)
+            graph.build.heap_settled()
             if saved.holds(graph.practices.roots_by_key, graph.overlays):
                 graph.scope = LoadScope(folder)
                 graph.manifest = saved.manifest
