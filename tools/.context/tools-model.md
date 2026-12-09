@@ -305,7 +305,7 @@ One piece of work on a chat's queue, drawn as a card. Its tools change it on its
 + robot: str
 + waits_on_chat: str
 + is_waiting: bool
-	// neither done, nor asking a decision ([decision required]), nor waiting on another chat
+	// neither done, nor asking a decision ([decision required]), nor waiting at a [review summary] step for the person's tick (ItemSteps.is_at_review_summary), nor waiting on another chat; so the queue's pointer, the hand-out and the check on a stopped robot pass a card at its summary over
 + waiting_decisions: list[WaitingDecision]
 	// while open: each [human review] step not ticked, with its question; with none, and not waiting at a human step, itself when it asks a decision, as step 0; a [review summary] step is never one
 + run_outcome: str
@@ -333,6 +333,7 @@ One piece of work on a chat's queue, drawn as a card. Its tools change it on its
 + assign(bot: str): dict
 	-> Queue.change
 + wait_on_person(): dict
+	// puts the [decision required] mark on its text, unless it waits at a [review summary] step: it waits on the person's tick already and asks nothing, so it gets no mark
 	-> Queue.change
 + wait_on_chat(on_chat: str): dict
 	-> Queue.change
@@ -417,6 +418,8 @@ The steps planned for one item, numbered from 1, and their pointer, the first st
 + decision_steps_not_done: list[tuple[int, str]]
 	// each [human review] step not ticked: its number and its question, the text after the mark; a [review summary] step asks nothing and is left out
 + is_at_human_step: bool
++ is_at_review_summary: bool
+	// the pointer stands on a [review summary] step: the work waits on the person's tick, but asks nothing
 + are_all_done: bool
 	// there are steps and every one is done
 ----
