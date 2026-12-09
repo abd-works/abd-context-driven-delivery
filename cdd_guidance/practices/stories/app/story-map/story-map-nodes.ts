@@ -482,8 +482,8 @@ export class StepOnPage extends StoryNodeOnPage {
     return this.step.text
   }
 
-  editText(text: string): Answer {
-    return this.map.edited(this.id, changed(this.id, step => ({ ...step, text, name: text })), () => this.map.answerTo(this.tools().editText(text)))
+  rename(text: string): Answer {
+    return this.map.edited(this.id, changed(this.id, step => ({ ...step, text, name: text })), () => this.map.answerTo(this.tools().rename(text)))
   }
 
   // The keywords this step's line may open with: Given, When or Then for a step of its scenario, And or But for one

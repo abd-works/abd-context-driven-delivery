@@ -280,7 +280,7 @@ def _story_renamed() -> _EditedFromView:
 @functools.cache
 def _step_edited() -> _EditedFromView:
     step = _project().first_step()
-    return _project().edited_from_the_story_editor("step.edit_text", file=step["file"], read_path=step["read_path"], text=f"{step['text']} edited")
+    return _project().edited_from_the_story_editor("step.rename", file=step["file"], read_path=step["read_path"], name=f"{step['text']} edited")
 
 
 @functools.cache

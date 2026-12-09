@@ -150,6 +150,6 @@ class Scenario(StoryNode):
 class Step(StoryNode):
     @mcp
     @agent_tool
-    def edit_text(self, text: str) -> StoryMap:
-        # -> self.story_map.opened.save
+    def rename(self, name: str) -> StoryMap:
+        # -> self.story_map.opened.save_step_said
         ...

@@ -123,7 +123,7 @@ test.describe('Keep Node Edit In Change Log', () => {
     })
     await step(page, 'When the Person edits the step to the shopper searches for the title Dune from the Story editor', async () => {
       await (await fieldHolding(page, '.step-text-input', 'the shopper searches for Dune')).fill('the shopper searches for the title Dune')
-      saved = await savedWithin(page, /\/step\/.+\/edit-text$/)
+      saved = await savedWithin(page, /\/step\/.+\/rename$/)
       logged = changeLogText()
     })
     await step(page, 'Then the Story editor shows the edited step within one second of the Enter', async () => {

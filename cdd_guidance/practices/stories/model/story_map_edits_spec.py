@@ -2060,7 +2060,7 @@ with description("a story map edited through its tools") as self:
                 shown = self.project.call("story-map.show", file=SNAPSHOT_SCENARIO_FILE)
                 step = _part_named(shown, "An install that fails says what failed and how to fix it")["steps"][1]
                 with patch.object(SessionGraph, "read_again", autospec=True, side_effect=SessionGraph.read_again) as self.read_again:
-                    self.editing = _failure(lambda: setattr(self, "edited", self.project.call("step.edit_text", **_subject(step), text="the Person clicks the app status row")))
+                    self.editing = _failure(lambda: setattr(self, "edited", self.project.call("step.rename", **_subject(step), name="the Person clicks the app status row")))
 
             with it("should save the step"):
                 _again(self.editing)

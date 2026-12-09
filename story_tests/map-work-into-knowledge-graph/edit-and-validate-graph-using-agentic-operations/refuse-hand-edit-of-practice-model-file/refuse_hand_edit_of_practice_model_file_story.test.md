@@ -16,7 +16,7 @@
 | model file | fidelity | node tools named |
 | --- | --- | --- |
 | ++story map++ | story map | epic.new_story, story.rename, story.move_before, story.remove |
-| ++refuse hand edit scenarios++ | scenarios | story.new_scenario, scenario.new_step, step.new_continuation, step.edit_text, scenario.rename, scenario.remove |
+| ++refuse hand edit scenarios++ | scenarios | story.new_scenario, scenario.new_step, step.new_continuation, step.rename, scenario.rename, scenario.remove |
 
 The story map is `.context/story-map.md`. The refuse hand edit scenarios file is `story_tests/map-work-into-knowledge-graph/edit-and-validate-graph-using-agentic-operations/refuse-hand-edit-of-practice-model-file/refuse_hand_edit_of_practice_model_file_story.test.md`.
 
@@ -62,7 +62,7 @@ The story map is `.context/story-map.md`. The refuse hand edit scenarios file is
 *Given* the Stories scenarios fidelity declares each `*_story.test.md` under story_tests as its output  
 *When* the Agent edits ++refuse hand edit scenarios++ with its Edit tool  
 *Then* the Agent receives a ++refusal++ naming the file as the Stories practice's model  
-  *And* the ++refusal++ lists story.new_scenario, scenario.new_step, step.new_continuation, step.edit_text, scenario.rename and scenario.remove  
+  *And* the ++refusal++ lists story.new_scenario, scenario.new_step, step.new_continuation, step.rename, scenario.rename and scenario.remove  
   *And* ++refuse hand edit scenarios++ holds the same lines it held before the edit
 
 #### Scenario: A story test's code stays open to hand edits

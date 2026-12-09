@@ -2077,7 +2077,7 @@ function ScenarioPanel({ scenario, edit }: { scenario: ScenarioOnPage; edit: Edi
 // ---------------------------------------------------------------------------
 function StepEditor({ step, edit }: { step: StepOnPage; edit: Edit }) {
   const [text, setText] = useState(step.text);
-  const save = () => { if (text !== step.text) edit(() => step.editText(text)); };
+  const save = () => { if (text !== step.text) edit(() => step.rename(text)); };
   return (
     <span className="step-editor">
       <select

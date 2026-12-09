@@ -968,10 +968,11 @@ class Step(CodeHeld):
     @mcp
     @agent_tool
     @persisted
-    def edit_text(self, text: str) -> "StoryMap":
-        """Change what this step says, save its story map, and return it."""
-        self.text = text
-        self.name = text.strip()[:_STEP_NAME_LENGTH] or self.name
+    def rename(self, name: str) -> "StoryMap":
+        """Change what this step says, save its story map, and return it: a step's name is its words, so its line is
+        written again through its scenario's render (``OpenedStoryMap.save_step_said``), its keyword and indent kept."""
+        self.text = name
+        self.name = name.strip()[:_STEP_NAME_LENGTH] or self.name
         return self.story_map.opened.save_step_said(self)
 
     @mcp

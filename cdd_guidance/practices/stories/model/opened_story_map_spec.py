@@ -1,6 +1,7 @@
-"""A story map opened in a session, a story's rename, description and actor saved by rendering the one story through
-the markdown adapter on its own lines, in the story map and at the heading its scenarios file names it under, every
-other line left as it was; an actor change no story map's own lines can take is refused, every file left as it was."""
+"""A story map opened in a session, a story's rename, description and actor, and a step's words, saved by rendering the
+one node through the markdown adapter on its own lines, in the story map and at the heading its scenarios file names
+it under, every other line left as it was; an actor change no story map's own lines can take is refused, every file
+left as it was."""
 
 import json
 import shutil
@@ -80,7 +81,7 @@ class _Project:
         shutil.rmtree(self.root, ignore_errors=True)
 
 
-with description("a story map opened in a session, a story's edit saved on its own lines"):
+with description("a story map opened in a session, an edit of one of its nodes saved on the node's own lines"):
     with context("of a story renamed"):
         with before.all:
             self.project = _Project()
@@ -116,6 +117,17 @@ with description("a story map opened in a session, a story's edit saved on its o
 
         with it("should write only the story's heading, pointing from the new actor"):
             expect(self.project.text(_MAP_FILE)).to(equal(_STORY_MAP.replace("(S) Customer --> Gift Order", "(S) Friend --> Gift Order")))
+
+    with context("of a step whose words are changed"):
+        with before.all:
+            self.project = _Project()
+            self.project.story(_SCENARIOS_FILE, "Gift Order").scenarios[0].steps[1].rename("the Customer marks the order as a present")
+
+        with after.all:
+            self.project.removed()
+
+        with it("should write only the step's line, its keyword kept"):
+            expect(self.project.text(_SCENARIOS_FILE)).to(equal(_SCENARIOS.replace("*When* the Customer marks the order as a gift", "*When* the Customer marks the order as a present")))
 
     with context("of a story no story map lists, given an actor through its scenarios file"):
         with before.all:

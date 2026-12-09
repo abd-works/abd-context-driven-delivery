@@ -3,7 +3,7 @@ send them (issue #161): each writes its own lines, and neither is lost or moved 
 keeps its description on the story map, and the lines under its heading in its scenarios file are its notes, so a
 story's description edited through its scenarios file is written on the story map.
 
-Found live on card da1c3d65a9b5: two step.edit_text calls on two Ands of one Then left one step with its old text,
+Found live on card da1c3d65a9b5: two step.edit_text calls (the tool is step.rename now) on two Ands of one Then left one step with its old text,
 indented, and put its new text under "Kept from this file"; story.edit_description, sent beside a
 scenario.edit_description on one of its scenarios, answered without writing the story's description."""
 
@@ -109,7 +109,7 @@ class OrdersProject:
 
 
 def _said(read_path: str, text: str) -> tuple[str, dict]:
-    return "step.edit_text", {"file": SCENARIOS_FILE, "read_path": read_path, "text": text}
+    return "step.rename", {"file": SCENARIOS_FILE, "read_path": read_path, "name": text}
 
 
 with description("Two node edits that reach one scenarios file at once") as self:
