@@ -3389,6 +3389,20 @@ test("a robot's long topic shows whole on its line", async ($, on) => {
   expect(line.includes(long)).toBe(true)
 })
 
+// Card e3240a6417a5: seen live, a long theme was cut off at the band's edge.
+test("a robot's long topic wraps onto more lines rather than being cut off", async ($, on) => {
+  const seeded = themedQueue(on, [])
+  const held = seeded.stored.queue!.value as Record<string, unknown>
+  const long = 'Writes the story map, its scenarios, its acceptance tests and every drawing of them'
+  seeded.stored.queue = { value: { ...held, themes: { Sparky: long } }, version: 2 }
+
+  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  const topic = await ui.find({ type: 'Text', text: long })
+  await ui.unmount()
+
+  expect(topic?.props.wrap).toBe('wrap')
+})
+
 test("a press on a themed robot opens its cards, and a second press closes them", async ($, on) => {
   const seeded = themedQueue(on, [])
   const opened: unknown[] = []

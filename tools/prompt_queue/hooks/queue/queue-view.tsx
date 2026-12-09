@@ -479,7 +479,7 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
   const rowBlanks = ' '.repeat(ROBOT_COLUMNS)
 
   return (
-    <Box key={`agent-robot-${number}`} flexDirection="row" alignItems="center" gap={1}>
+    <Box key={`agent-robot-${number}`} flexDirection="row" alignItems="center" gap={1} width="100%">
       <Box key={`robot-box-${number}`} flexShrink={0}>
         {picture}
       </Box>
@@ -489,7 +489,10 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
       <Text color={LOOK.muted}>-</Text>
       {isEditingTopic
         ? EditBoxView($, e, state.editing!)
-        : <Button key={`agent-theme-${number}`} plain dimColor label={topic || 'add a topic'} onPress={() => editTopic($, name, theme)} />}
+        : <Box key={`agent-theme-box-${number}`} position="relative" flexGrow={1} flexShrink={1} minWidth={0}>
+            <Text wrap="wrap" dimColor>{topic || 'add a topic'}</Text>
+            {PressAreaView($, e, `agent-theme-${number}`, CARD_PRESS_AREA, () => editTopic($, name, theme))}
+          </Box>}
       <Text color={LOOK.muted}>-</Text>
       <Button key={`agent-progress-${number}`} plain color={LOOK.muted} label={progress} onPress={() => toggleAgentQueue($, place)} />
       <Box position="absolute" top={0} left={0}>
