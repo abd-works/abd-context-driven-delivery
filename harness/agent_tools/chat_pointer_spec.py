@@ -113,6 +113,20 @@ with description("a chat pointer"):
                 with it("should find the transcript"):
                     expect(ChatPointer.from_claude_session(self.later).working_folder).to(equal(self.checkout.resolve()))
 
+    with context("pointing at every line of a transcript that grows between calls"):
+        with before.each:
+            self.growing = self.config / "growing.jsonl"
+            self.growing.write_bytes(b'{"a": 1}\n{"a": 2}\n')
+            ChatPointer(CHAT_ID, self.growing, None).lines
+
+        with it("should count the lines written since it last counted"):
+            self.growing.write_bytes(self.growing.read_bytes() + b'{"a": 3}\n{"a": 4}')
+            expect(ChatPointer(CHAT_ID, self.growing, None).lines).to(equal("1-4"))
+
+        with it("should count again from the start a transcript that got shorter"):
+            self.growing.write_bytes(b'{"a": 1}\n')
+            expect(ChatPointer(CHAT_ID, self.growing, None).lines).to(equal("1"))
+
     with context("taken from a tool call that names no chat"):
         with it("should be none"):
             chat, _ = ChatPointer.taken_from({"path": "cart.py"})

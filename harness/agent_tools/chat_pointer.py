@@ -205,9 +205,36 @@ class ChatPointer:
         for it."""
         if not self.transcript.is_file():
             return "1"
-        body = self.transcript.read_bytes()
-        count = body.count(b"\n") + (1 if body and not body.endswith(b"\n") else 0)
+        count = _LINE_COUNTS.counted(self.transcript)
         return f"1-{count}" if count > 1 else "1"
+
+
+class _LineCounts:
+    """Each transcript's lines as last counted, with the size it had then, so a count reads only the bytes written
+    since: a chat's transcript grows to tens of megabytes, and every logged call names its lines. A transcript that is
+    shorter than when it was counted is counted again from its start."""
+
+    def __init__(self) -> None:
+        self._counted: dict[Path, tuple[int, int, bool]] = {}
+
+    def counted(self, transcript: Path) -> int:
+        """The lines transcript holds now, a last line with no newline counted."""
+        size, newlines, ends_open = self._counted.get(transcript, (0, 0, False))
+        now = transcript.stat().st_size
+        if now < size:
+            size, newlines, ends_open = 0, 0, False
+        if now > size:
+            with transcript.open("rb") as body:
+                body.seek(size)
+                added = body.read()
+            newlines += added.count(b"\n")
+            ends_open = not added.endswith(b"\n")
+            size += len(added)
+        self._counted[transcript] = (size, newlines, ends_open)
+        return newlines + (1 if ends_open else 0)
+
+
+_LINE_COUNTS = _LineCounts()
 
 
 class _SentArguments:
