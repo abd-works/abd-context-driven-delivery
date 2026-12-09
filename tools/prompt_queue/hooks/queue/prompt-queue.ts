@@ -45,6 +45,10 @@ const sentCards = atom({ plugin: 'prompt-queue', key: 'sentCards' } as const, {}
 const askedToAssign = atom({ plugin: 'prompt-queue', key: 'askedToAssign' } as const, '')
 /** Each robot's sub-agent id, from this chat's Agent call that started it, so its next card is sent to that sub-agent. */
 const robotAgents = atom({ plugin: 'prompt-queue', key: 'robotAgents' } as const, {} as Record<string, string>)
+/** The robots the person stopped, their sub-agent's turn interrupted or this chat's TaskStop naming it: no longer meant
+ * to work, so neither the restart check nor the stop check reports them, and their cards stay theirs. Starting or
+ * messaging the robot again makes it meant to work once more. */
+const stoppedRobots = atom({ plugin: 'prompt-queue', key: 'stoppedRobots' } as const, [] as string[])
 /** The robots started by an Agent call that has not answered yet, by that call's id, with what the robot held before:
  * a call that answers with an error started no robot, so what it took is given back. */
 const robotLaunches = atom({ plugin: 'prompt-queue', key: 'robotLaunches' } as const, {} as Record<string, RobotLaunch>)
@@ -643,10 +647,34 @@ export async function startAgentTurn($: EngineInterface, agentId: string): Promi
 
 /** A robot's sub-agent ended its turn: nothing it started runs any more, so the queue checks on its card a minute later,
  * and every ten minutes after while the card stays not done, rather than trust a report that work is still running. */
-export async function finishAgentTurn($: EngineInterface, agentId: string): Promise<void> {
+export async function finishAgentTurn($: EngineInterface, agentId: string, isAborted = false): Promise<void> {
   await update($, workingAgents, working => working.filter(id => id !== agentId))
+  if (isAborted) {
+    await noteRobotStopped($, agentId)
+  }
   await scheduleRobotCheck($, agentId, ROBOT_FIRST_CHECK_MS)
   await recordRobotRun($, agentId).catch(thrown => showCallFailure($, thrown))
+}
+
+/** The robot whose sub-agent was stopped on purpose, its turn interrupted, is no longer meant to work. */
+async function noteRobotStopped($: EngineInterface, agentId: string): Promise<void> {
+  const robot = Object.entries(await read($, robotAgents)).find(([, agent]) => agent === agentId)?.[0]
+  if (robot !== undefined) {
+    await update($, stoppedRobots, stopped => [...stopped.filter(name => name !== robot), robot])
+  }
+}
+
+/** This chat's TaskStop call: a robot whose sub-agent, or name, it gives was stopped on purpose. */
+export async function followRobotStop($: EngineInterface, call: Record<string, unknown>): Promise<void> {
+  const task = typeof call.task_id === 'string' ? call.task_id : ''
+  const agents = await read($, robotAgents)
+  const named = Object.keys(agents).find(robot => isSameRobot(robot, task))
+  await noteRobotStopped($, named !== undefined ? agents[named]! : task)
+}
+
+/** A robot started or messaged again is meant to work once more. */
+async function noteRobotWorking($: EngineInterface, robot: string): Promise<void> {
+  await update($, stoppedRobots, stopped => stopped.filter(name => name !== robot))
 }
 
 /** The run a robot's sub-agent just ended a turn of, kept on the cdd server: its robot, the card it was handed, the
@@ -711,7 +739,7 @@ async function stoppedRobotOf($: EngineInterface, agentId: string): Promise<{ ro
     return undefined
   }
   const robot = Object.entries(await read($, robotAgents)).find(([, id]) => id === agentId)?.[0]
-  if (robot === undefined) {
+  if (robot === undefined || (await read($, stoppedRobots)).includes(robot)) {
     return undefined
   }
   await refreshQueue($)
@@ -730,10 +758,16 @@ export async function reportUnreachableRobots($: EngineInterface): Promise<void>
     return
   }
   const listed = await $.agent.list()
+  const stopped = await read($, stoppedRobots)
   const gone: GoneRobot[] = []
   for (const [robot, agentId] of Object.entries(agents)) {
     const agent = listed.find(info => info.id === agentId)
     if (agent !== undefined && !UNREACHABLE_STATUSES.includes(agent.status)) {
+      continue
+    }
+    // A robot the person stopped is not meant to work: its cards stay its own, and only its ended sub-agent is forgotten.
+    if (stopped.includes(robot)) {
+      await forgetRobotAgent($, robot)
       continue
     }
     const cards = (await heldQueue($)).prompts.filter(prompt => isSameRobot(prompt.robot, robot) && !prompt.is_done)
@@ -1410,6 +1444,9 @@ function handOutOf(words: QueueInstructions, handed: Required<HandOutCard>[], ag
 
 // How a sub-agent's prompt names the card it was started for, as the hand-out asks: Card [id].
 const CARD_OF_PROMPT = /\bcard \[([^\]\s]+)\]/i
+// A prompt started for a card's robot, as the hand-out asks, starts with Card [id]:. A helper's prompt that only
+// mentions a card, such as the handoff writer's, is no robot's.
+const CARD_STARTING_PROMPT = /^\s*card \[([^\]\s]+)\]:/i
 // The name a description starts with, before its colon, such as Robot 20 in "Robot 20: fix the review items".
 const NAMED_DESCRIPTION = /^\s*([^:\n]{1,40}):\s*/
 
@@ -1428,6 +1465,7 @@ export async function startRobotAgent($: EngineInterface, spawn: AgentSpawnInput
     const launch = { robot, agentBefore: (await read($, robotAgents))[robot], cardBefore: (await read($, sentCards))[robot] }
     await update($, robotLaunches, launches => ({ ...launches, [spawn.tool_use_id]: launch }))
     await update($, robotAgents, agents => ({ ...agents, [robot]: agentId }))
+    await noteRobotWorking($, robot)
     await noteCardHanded($, robot, spawn.prompt)
   }
   return started
@@ -1485,6 +1523,7 @@ export async function followRobotMessage($: EngineInterface, call: Record<string
   if (known === undefined) {
     await update($, robotAgents, agents => ({ ...agents, [robot]: to }))
   }
+  await noteRobotWorking($, robot)
   await noteCardHanded($, robot, call.message)
 }
 
@@ -1517,7 +1556,7 @@ async function noteCardHanded($: EngineInterface, robot: string, words: string):
  * name its description starts with. */
 async function robotOfSpawn($: EngineInterface, spawn: AgentSpawnInput): Promise<string | undefined> {
   const goals = (await heldQueue($)).prompts
-  const card = CARD_OF_PROMPT.exec(spawn.prompt)?.[1]
+  const card = CARD_STARTING_PROMPT.exec(spawn.prompt)?.[1]
   const cardRobot = goals.find(goal => goal.id === card)?.robot
   if (cardRobot) {
     return cardRobot

@@ -23,6 +23,7 @@ import {
   startTurn,
   followQueueAnswer,
   followRobotMessage,
+  followRobotStop,
   isEditing,
   leaveEdit,
   cancelEdit,
@@ -97,6 +98,8 @@ export const register: Register = on => {
       await followTakenPrompt($, e as unknown as Record<string, unknown>)
     } else if (e.agentId === undefined && e.tool === 'SendMessage') {
       await followRobotMessage($, e as unknown as Record<string, unknown>)
+    } else if (e.agentId === undefined && e.tool === 'TaskStop' && !isRefused(ran)) {
+      await followRobotStop($, e as unknown as Record<string, unknown>)
     } else if (e.agentId === undefined && WRAP_UP_TOOL.test(e.tool)) {
       await finishPlan($)
       await noteDecisionAsked($, e as unknown as Record<string, unknown>)
@@ -125,7 +128,7 @@ export const register: Register = on => {
       await finishTurn($, e.reason === 'answer')
     } else {
       // A robot that stops with its card not done is checked on, since nothing tells this chat it stopped short.
-      await finishAgentTurn($, e.agentId)
+      await finishAgentTurn($, e.agentId, e.reason === 'aborted')
     }
 
     return result
