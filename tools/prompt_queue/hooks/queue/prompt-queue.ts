@@ -221,12 +221,15 @@ async function showCallFailure($: EngineInterface, thrown: unknown): Promise<voi
   await showFailure($, `The queue did not change: ${reasonOf(thrown)}`, `Calling ${tool} on the cdd server, tried as ${SERVERS.join(' then ')}`)
 }
 
-/** Read the queue again, as the agent or a starting session may have queued prompts the mod has not drawn yet. */
-export async function refreshQueue($: EngineInterface): Promise<void> {
+/** Read the queue again, as the agent or a starting session may have queued prompts the mod has not drawn yet. Answers
+ * whether the cdd server answered for it: when it did not, the queue held is the last one read, which may be stale. */
+export async function refreshQueue($: EngineInterface): Promise<boolean> {
   try {
     await drawQueue($)
+    return true
   } catch (thrown) {
     await showCallFailure($, thrown)
+    return false
   }
 }
 
@@ -1086,9 +1089,10 @@ export async function queueSentPrompt($: EngineInterface, text: string): Promise
   if (text.trim() === '' || text.trim() === words.of('Ask for the next prompt') || SYSTEM_NOTICE.test(text)) {
     return undefined
   }
-  // The queue as the server holds it now: the chat's start may have read it before the cdd server connected.
-  await refreshQueue($)
-  if (!(await isQueueOn($)) || (await isOnlyTalk($, text))) {
+  // The queue as the server holds it now: the chat's start may have read it before the cdd server connected, and a
+  // chat that handed its queue off has it switched off and empty there. A queue the server could not answer for is
+  // noted not at all, never from the stale queue held.
+  if (!(await refreshQueue($)) || !(await isQueueOn($)) || (await heldQueue($)).prompts.length === 0 || (await isOnlyTalk($, text))) {
     return undefined
   }
   const edited = await editedCardOf($)

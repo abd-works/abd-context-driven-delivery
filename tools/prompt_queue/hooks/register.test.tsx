@@ -2209,6 +2209,36 @@ test('a message the cdd server could not read is given the note, so the agent st
   expect(carried.join()).toContain('on no card')
 })
 
+// Card 74d64f49ecf1: a chat that handed its queue off is not sent the old goals with every message.
+test('a message carries no note once the queue was switched off on the server, though the mod last read it on', async ($, on) => {
+  const { carried } = await messageSentMidWork($, on, 'cut the text with an ellipsis', seeded => {
+    const held = seeded.stored.queue!.value
+    seeded.switchOff()
+    seeded.stored.queue = { value: held, version: seeded.stored.queue!.version + 1 }
+  })
+
+  expect(carried.join()).not.toContain('on no card')
+})
+
+test('a message carries no note while the queue holds no card', async ($, on) => {
+  seedQueue(on, false, '', [], true)
+  const carried: string[] = []
+  on('prompt.submit', (_, e) => {
+    carried.push(...(e.context ?? []))
+    return { text: e.text }
+  })
+
+  await $.prompt.submit({ text: 'Fix the Files app', wait: false, origin: { kind: 'composer' } })
+
+  expect(carried.join()).not.toContain('on no card')
+})
+
+test('a message carries no note from the queue the mod last read when the cdd server cannot answer for it now', async ($, on) => {
+  const { carried } = await messageSentMidWork($, on, 'cut the text with an ellipsis', seeded => seeded.refuse('queue.show_whole'))
+
+  expect(carried.join()).not.toContain('on no card')
+})
+
 const GROUPED = [
   { description: 'Write the story map', prompts: ['Write the scenarios', 'Validate them'], name: 'Sparky' },
   { description: 'Run the tests', prompts: ['Run the unit tier'], name: 'Bolt' },
