@@ -300,6 +300,11 @@ class ItemSteps:
         """Whether the pointer stands on a human step, so the work waits on the person."""
         return self.pointer + 1 in self.human_steps
 
+    @property
+    def are_all_done(self) -> bool:
+        """Whether there are steps and every one of them is done."""
+        return bool(self._steps) and all(step["state"] == "done" for step in self._steps)
+
     def done(self, number: int) -> None:
         """Mark step number done; a human step not done yet is the person's, and is refused."""
         self._refuse_human_step(number)
@@ -628,9 +633,12 @@ class Item:
         self._change_steps(lambda planned: planned.plan(steps))
 
     def _review_step(self, number: int) -> None:
-        """The person ticked human step number done: the item waits on them no longer, unless the next step is theirs too."""
+        """The person ticked human step number done: the item waits on them no longer, unless the next step is theirs too;
+        when that was its last step, the person has confirmed the last of its work, and the item is done."""
         self.steps.review_done(number)
         self._stop_waiting()
+        if self.steps.are_all_done:
+            self._mark_done()
         self._wait_at_human_step()
 
     def _wait_at_human_step(self) -> None:
@@ -786,7 +794,7 @@ class ItemStep:
     @mcp
     @agent_tool
     def review_done(self) -> dict:
-        """The person's tick from the queue band, never the agent's: mark this human step, one whose text starts with [human review], done once the person has looked or decided, and work the step after it; with step 0, the step the pointer stands on. Its item waits on the person no longer, unless the next step is theirs too. Answers only that it worked."""
+        """The person's tick from the queue band, never the agent's: mark this human step, one whose text starts with [human review], done once the person has looked or decided, and work the step after it; when it was the item's last step, the item is done, so a flush takes it off; with step 0, the step the pointer stands on. Its item waits on the person no longer, unless the next step is theirs too. Answers only that it worked."""
         return self._queue.change(self._item, lambda found: found._review_step(self._number))
 
     def _changing(self, change: Callable[[ItemSteps], None]) -> dict:

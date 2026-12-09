@@ -538,6 +538,16 @@ with describe(Queue):
                 with it("stops the card waiting on the person"):
                     expect([self.queue.prompts[0].text, self.queue.prompts[0].is_waiting]).to(equal(["Write the scenarios", True]))
 
+    with context("that the person ticks a card's last step, a human step"):
+        with before.each:
+            self.queue.new_item("Check the band", steps=["Run the specs", "[human review] Look at the band"])
+            self.last_card = self.queue.prompts[-1].id
+            self.queue.item(self.last_card).step(1).done()
+            self.queue.item(self.last_card).step().review_done()
+
+        with it("marks the card done, so a flush takes it off"):
+            expect([self.queue.prompts[-1].is_done, self.queue.prompts[-1].text]).to(equal([True, "Check the band"]))
+
     with it("marks a card waiting on the person when it is queued with a human step first"):
         self.queue.new_item("Check the band", steps=["[human review] Look at the band"])
         expect(self.queue.prompts[-1].text).to(equal("[decision required] Check the band"))
