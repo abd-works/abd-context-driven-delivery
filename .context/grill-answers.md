@@ -56,3 +56,15 @@ A second pass took out information handed to operations that the domain already 
 
 corrections.log and the git trailers were two records of the same thing; git is kept. A correction's fix is its own commit with Cdd-Correction (the person's words, passed in since nothing else holds them) and Cdd-Corrects (the corrected commit). corrections.log goes, and the learning-from-corrections rule keeps only its fix-at-the-source half. Track Changes becomes a separate increment, Track Changes In Git, when the thin slice is planned (the person, 2026-12-09).
 
+### Increment 3: the Content Viewer is a refactor onto graph edges, the Pane and the panel
+
+The Content Viewer works; the refactor replaces its three callout paths (SessionFile.callouts for markdown links, .steps for story test steps, .reaches via LinesReached for invokes and dependsOn) with one NodeCallout per graph edge of any kind in or across practices, filtered by Graph.filter. Its page state (files-state.ts reads, linked, moreFiles, collapsedFiles, openAnchor, graph.selected) moves to the Pane, Graph.show_rules and the Session's selection, so it follows the guidance panel and the other windows like every pane (the person, 2026-12-09).
+
+### Increment 3: SessionFile is renamed FileGeneratedFromGraph
+
+SessionFile (space/session/files/session_file.py) becomes FileGeneratedFromGraph: the file as the session's knowledge graph gives it, with its nodes' folds, edges and violations. Renamed with every caller, its tool and its generated SessionFileData in one pass, with no alias (the person, 2026-12-09).
+
+### Increment 3: comments are their own module, typed by what they attach to
+
+space/session/comments/ takes FileComments out of space/session/files as Comments (tools comments.*). The abstract Comment (text, state, sending to a chat) has three subtypes: LinesComment (today's FileComment, for files no practice reads), a new NodeComment on a graph node or edge found by its SelectionPath, and SubjectComment (violations, tickets). Any pane draws them through NodeCommentsView; whether CanvasComment shares the node lookup is open (the person, 2026-12-09).
+

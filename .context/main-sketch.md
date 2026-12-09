@@ -96,6 +96,65 @@ nodes of practice                         // the nodes on the path that are of o
 // composed into each explorer's view, not a base it extends; whether that moves the other panes is decided on the Pane, in Python
 ```
 
+#### session/comments/
+
+```
+// ? new module, taken out of space/session/files/file_comments.py (the person, 2026-12-09): comments a person writes for an AI chat, on anything any pane shows — not the Content Viewer's
+// in space/, since comments are kept in the session's work folder (file-comments.json, ? renamed comments.json); harness imports nothing from space
+// dep -> harness/chat (sending), harness/graph (finding a node by its path), space/session/files (FileText, for a LinesComment's lines)
+// stories: Comment On A Node, Keep A Node Comment When Its Lines Move, Comment On Lines Of A Plain File, Send Comments To Chat
+```
+
+##### Comments
+
+```
+// renamed from FileComments, holding every kind of comment; its tools renamed file-comments.* -> comments.*, every caller with them, no alias
+// existing: show, edit, remove, send, send_open, fix, clear_processed
+add lines path start_line end_line text    // existing add: a LinesComment
+? add on node path text                     // a NodeComment on the node or edge the SelectionPath ends at
+add about subject about text                // existing add_about: a SubjectComment
+on file path                                // existing on: the comments of a file — its LinesComments, and the NodeComments on its nodes
+? on node path                              // the comments on a node, for any pane's node view
+```
+
+##### Comment
+
+```
+// existing abstract base, unchanged: text, state (not sent -> sent -> processed), sending (chat and message), prompt, reworded, sent_in
+// subtypes by what the comment attaches to
+```
+
+##### LinesComment
+
+```
+// renamed from FileComment: on lines of a file, its path, line range and selected text
+// for a file no practice reads, such as a plain document; found again by its text, else FileCommentNoLongerOnItsLinesError, as today
+```
+
+##### NodeComment
+
+```
+// ? new: on a node or an edge of the knowledge graph, any practice
+path                                        // the SelectionPath to it (practice -> node -> edge -> node), never its lines, so it stays on its node when lines move
+node                                        // the node the path ends at, as the graph holds it now; refused when the path names nothing (? NodeCommentNamesNothing)
+prompt                                      // the comment, then the node's practice, kind, name, file and lines now
+// a comment made in the Content Viewer on lines of a file a practice reads is a NodeComment on the node written there, not a LinesComment
+// ? CanvasComment (cdd_guidance/actions/render/canvas_comment.py) finds a canvas row's node by its path the same way: share the lookup, or answer a canvas comment as a NodeComment
+```
+
+##### SubjectComment
+
+```
+// existing: on a violation in a report or a ticket on the board, with CommentSubject's words — unchanged
+```
+
+##### NodeCommentsView
+
+```
+// add, edit, delete and send the comments on a node or an edge; composed into any pane's node view: Knowledge Graph, File Explorer, Content Viewer, Story Explorer, Class Explorer
+// given the Comments client; the node is the one the view draws, its path from the view's own node
+```
+
 #### repo/
 
 ```
@@ -210,20 +269,42 @@ trailers                                  // the lines git reads back with git l
 #### session/files/
 
 ```
-// Python: FileComments — comments on a file's lines
+// Python: FileGeneratedFromGraph — a file as the session's knowledge graph gives it; comments moved out to session/comments/
 ```
 
-##### FileComments
+##### FileGeneratedFromGraph
 
 ```
-// existing Python; ? gains a comment on a node or an edge, found by the node, not by its lines
+// existing: what the Content Viewer shows of one file — text, folds, violations, changes
+// renamed from SessionFile (space/session/files/session_file.py), with every caller, its tool and its generated SessionFileData, in one pass (the person, 2026-12-09): the file as the session's knowledge graph gives it, with its nodes' folds, edges and violations
+// Content Viewer refactor (the person, 2026-12-09): it works; the refactor puts its navigation on the graph's edges and its state on the Pane, Graph and Session
+// today three hand-written callout paths, each for a few edge kinds:
+//   callouts (FileCallout)  — markdown `links` edges of the File node, a heading found by its anchor (352 edges)
+//   steps (StepCallout)     — a story test step's `invokes` and `observes`
+//   reaches (LinesReached)  — code's `invokes` and `dependsOn`, under the calling line
+// and the browser hard-codes their kinds: section | call | class | example | missing (source-callouts.ts)
+// every other edge, in or across practices, opens nothing: scenarios (story -> its scenarios file, which Open Story Scenarios Across Files is missing),
+//   realizes, demonstrates, alignsWith, names, shownOn/shows/showsSteps (UX), hasType, baseClass, association …
+? callouts                                // one NodeCallout for each edge from a node written on this file's lines to a node of any practice, any kind; replaces callouts, steps and reaches
+   -> Graph.filter                         // the relationships and node types left out open nothing: the graph's own filter, not a FileViewFilter of the page's
+   -> Graph.show_rules                     // replaces the page's reads.rules: violations shown or not, the same in every pane
+// ? reads.crossFile: on the Graph beside show_rules, or a rules choice of the RulesCollection
 ```
 
-##### NodeCommentsView
+##### NodeCallout
 
 ```
-// add, edit, delete a comment on a node or an edge, send the comments to chat as a draft; composed into any explorer's node view
+// ? new value, replacing FileCallout, StepCallout and ReachedOn — one graph edge, shown in place under the line it is named on
+line                                      // the line the edge is named on (edge.named_on), else the node's first line
+edge                                      // the edge's kind, such as links, invokes, realizes, shownOn — a label, never a branch in the browser
+node                                      // the node it reaches, with its practice, file and lines
+text                                      // the node's lines, as its file holds them now
+missing                                   // what the edge names that is not there (MISSING_LINKS), else nothing
+path                                      // the SelectionPath to the node: this file's node -> edge -> node, so following it is a selection like any other
+// removes: FileCallout, StepCallout, FileStep, LinesReached.within for the viewer, FileGeneratedFromGraph.steps and .reaches, FileViewFilter
 ```
+
+
 
 ### harness/
 
@@ -453,13 +534,29 @@ fields operations                          // existing overrides by name
 ##### ContentViewerView
 
 ```
-// given the FileManager's client: shows the file the Session's selection names; hands each node's part to that node's content view, else the plain source view
+// given its Pane's client and the FileManager's: shows the files of the Pane's open nodes, the selected node's first, at the node's lines
+// existing views kept: SourceView (Monaco, folds, change bars), the rendered page (file-view.tsx, markdown-page.ts), callouts drawn in place (source-callouts.ts, rendered-callouts.ts)
+// follows the guidance panel: the stages, practices and formats selected (GuidanceSelection) and the graph's filter and show rules, all read from the domain
+// follows the other windows: Pane.follow on Session.after — the deepest node of a shown practice on the Session's selection; a pane of every practice takes the node itself
+// as parent: a node a person selects in a file, or a callout followed, goes to Pane.select, which puts it on the Session for the other panes
+// removes from the page's store (files-state.ts): reads, linked, moreFiles, collapsedFiles, openAnchor, graph.selected — each a Pane or Graph field
+// removes: LinkedFile (a followed callout is a selection: its node's file opens beside as an open node), OpenFiles' collapsed list (Pane.open_nodes),
+//   FilesLink's file, line and anchor (a link to the viewer names a node, which becomes the Pane's first selection), WindowSync.selected from the files page
 ```
 
-##### NodeContentViews
+##### NodeCalloutView
 
 ```
-// the practices' content views by node kind
+// one drawing for every NodeCallout: its edge kind and the node's name as its label, the node's lines opened in place, missing said in place
+// ? the opened node drawn by its {Object}ViewGenerated, as the Knowledge Graph draws it, or as its lines, as today
+// replaces the callout kinds section | call | class | example | missing hard-coded in source-callouts.ts and linked-file.ts (followsALink)
+```
+
+##### Pane (content viewer)
+
+```
+// the Pane's fields the viewer reads (harness/panes): open_nodes (the files open, each a node's), selected, filters_to_parent, sync, follow, select, trees
+? collapsed                               // the open files a person collapsed to their names, now OpenFiles in the page
 ```
 
 ### tools/
@@ -552,7 +649,7 @@ fields operations                          // existing overrides by name
 ##### StoryContentView
 
 ```
-// a story's part of the story map or of its scenarios file
+// ? dropped unless asked: the refactor keeps the viewer's own drawing of a file (the person, 2026-12-09, "the Content Viewer works, just look at the code")
 ```
 
 #### clean_engineering/client/class_explorer/
@@ -876,7 +973,7 @@ then the branch has one new commit
 ```
 given the accepted pass is committed
 when the person opens .context/main-sketch.md in the content viewer
-    realization: SessionFile.changes -> WorkingTree.committed_text           // existing: no uncommitted lines
+    realization: FileGeneratedFromGraph.changes -> WorkingTree.committed_text           // existing: no uncommitted lines
 then no line is marked changed
 ```
 
@@ -929,4 +1026,127 @@ then the branch has the generate pass as one commit
     and the correction as the next, with Cdd-Correction: "don't add that story, split the one above instead" and Cdd-Corrects: A
     and either can be reverted on its own
     and no corrections.log is written
+```
+
+### Read Files In Content Viewer
+
+// Content Viewer refactor: navigation on the graph's edges, state on the Pane, the Graph and the Session (the person, 2026-12-09)
+
+##### Person --> Open Any Edge In Place
+
+```
+given the story map line of the story Add Book To Cart
+    and the story has scenarios in add_book_to_cart_story.test.md (scenarios), realizes Cart.add (realizes) and is shown on the Cart screen (shownOn)
+```
+
+###### every edge of the node on a line opens in place
+
+```
+when the person opens .context/story-map.md in the Content Viewer
+    realization: ContentViewerView -> fileManagerClient.file(path) -> FileGeneratedFromGraph.callouts
+                   -> for each node written on the file's lines, each edge from it -> NodeCallout(line, edge, node, text, path)
+then the story's line carries callouts for its scenarios, Cart.add and the Cart screen
+    and each opens the node's lines in place under the line
+```
+
+###### a relationship left out by the graph's filter opens nothing
+
+```
+given the graph's filter leaves out the realizes relationship
+when the Content Viewer reads the story map again
+    realization: Session.after -> FileGeneratedFromGraph.callouts -> Graph.filter leaves out realizes
+then the story's line carries callouts for its scenarios and the Cart screen
+    and none for Cart.add
+```
+
+##### Person --> Follow A Callout Across Practices
+
+###### following a callout selects its node for every pane
+
+```
+given the Content Viewer is the parent
+    and the story's line carries a callout for Cart.add
+when the person follows it
+    realization: paneClient.select(callout.path)              // stories -> Add Book To Cart -> realizes -> Cart.add
+                   -> Pane.select -> the pane is the parent: Session.select(path)
+                   -> Pane.open_nodes += Cart.add            // cart.py opens beside the story map
+then cart.py opens beside the story map at Cart.add
+    and the Class Explorer, synced, selects Cart.add
+```
+
+##### Content Viewer --> Follow The Parent And The Guidance Panel
+
+###### a node selected in another pane opens its file at its lines
+
+```
+given the Knowledge Graph is the parent and the Content Viewer is synced
+when the person selects Cart.add in the Knowledge Graph
+    realization: Session.after -> paneClient.follow() -> Pane.follow()    // a pane of every practice takes the node itself
+                   -> Pane.selected = Cart.add, Pane.open_nodes = [Cart.add]
+                 ContentViewerView -> paneClient.trees() -> the open nodes' files
+then cart.py opens with Cart.add unfolded and scrolled into view
+```
+
+###### show rules off in the panel hides violations in the viewer
+
+```
+given cart.py breaks keep-operations-small-focused on Cart.add
+when the person turns show rules off
+    realization: graphClient.toggleShowRules() -> Graph.show_rules = false
+                 Session.after -> FileGeneratedFromGraph.violations -> none while Graph.show_rules is off
+then the Content Viewer draws no rule chip on Cart.add
+    and neither does any other pane
+```
+
+### Comment On Nodes
+
+// comments are their own module, on anything a pane shows (the person, 2026-12-09)
+
+##### Person --> Comment On A Node
+
+###### a comment on a story is kept on the story
+
+```
+given the Story Explorer shows the story Add Book To Cart
+when the person comments "split this by payment" on it
+    realization: NodeCommentsView -> commentsClient.addOnNode(path, text)
+                   -> Comments.add_on_node(SelectionPath(stories -> Sell Books -> Add Book To Cart), "split this by payment")
+then the story carries the comment, not sent
+    and the Content Viewer shows it on the story's line of the story map
+    and the Knowledge Graph shows it on the story's node
+```
+
+##### Person --> Keep A Node Comment When Its Lines Move
+
+###### a node comment stays on its node when lines above it are added
+
+```
+given the story Add Book To Cart carries a comment
+    and a story was added above it, moving it down 3 lines
+when the Content Viewer shows the story map
+    realization: Comments.on_file(".context/story-map.md") -> NodeComment.node -> its lines now
+then the comment sits on the story's new line
+```
+
+##### Person --> Comment On Lines Of A Plain File
+
+###### a file no practice reads takes a comment on its lines
+
+```
+given README.md, which no practice reads
+when the person comments on lines 4 to 6
+    realization: commentsClient.addLines("README.md", 4, 6, text) -> Comments.add_lines -> LinesComment
+then the comment sits on lines 4 to 6
+```
+
+##### Person --> Send Comments To Chat
+
+###### a node comment tells the chat what the node is
+
+```
+given the story Add Book To Cart carries the comment "split this by payment"
+when the person sends it to the chat
+    realization: commentsClient.send(anchor, chat) -> Comments.send -> NodeComment.prompt -> Chat
+then the chat reads the comment, then the story's practice, kind, name, file and lines
+    and the comment is sent
 ```
