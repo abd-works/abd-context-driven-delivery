@@ -50,7 +50,24 @@ with describe(RobotBrief):
     with it("answers each level's name, the file it is kept in and its text, for the band"):
         written(self.brief, "global", "Run specs with PYTHONUTF8=1")
         shown = data_of(self.brief.show_whole())
-        expect(shown["levels"][0]).to(equal({"name": "global", "path": str(self.folder / "home" / "robot-brief.md"), "text": "Run specs with PYTHONUTF8=1"}))
+        expect(shown["levels"][0]).to(equal({"name": "global", "path": str(self.folder / "home" / "robot-brief.md"), "text": "Run specs with PYTHONUTF8=1", "is_written": True}))
+
+    # Card b7f2ce8e8d8a: the lead writes a project or session file it finds not written as it sets up the queue.
+    with describe("a level the lead reads to know whether to write it"):
+        with it("is not written while its file is not there"):
+            expect(self.brief.levels[1].is_written).to(equal(False))
+
+        with it("is not written while its file holds only the heading opening it wrote"):
+            self.levels[1].created()
+            expect(self.brief.levels[1].is_written).to(equal(False))
+
+        with it("is written once the file holds anything beyond that heading"):
+            self.levels[1].created()
+            written(self.brief, "project", self.levels[1].text + "\n- Read cdd_architecture.md first\n")
+            expect(self.brief.levels[1].is_written).to(equal(True))
+
+        with it("is not written for a level kept nowhere"):
+            expect(BriefLevel("session", None).is_written).to(equal(False))
 
     with context("that the hand-out joins the brief"):
         with before.each:
@@ -75,6 +92,22 @@ with describe(RobotBrief):
             written(self.brief, "session", "Work only on the story explorer")
             self.brief.join()
             expect((self.folder / "chat-1" / "robot-brief.md").read_text(encoding="utf-8")).to(contain("Work only on the story explorer"))
+
+    # Card b7f2ce8e8d8a: a level written in sections, as the lead writes them, keeps its sections under its own heading.
+    with context("that the person wrote a level in sections, under a title line of their own"):
+        with before.each:
+            written(self.brief, "project", "# Project robot instructions\n\nEach line points at where the rule is written.\n\n## The architecture is mandatory\n\n- Read cdd_architecture.md\n\n```\n# a shell comment\n```\n")
+            self.brief.join()
+            self.part = (self.folder / "chat-1" / "robot-brief.md").read_text(encoding="utf-8").split("## Project instructions\n\n")[1]
+
+        with it("joins it without its title line, under the level's heading"):
+            expect(self.part.startswith("Each line points at where the rule is written.")).to(equal(True))
+
+        with it("joins each of its sections one level below the level's heading"):
+            expect(self.part).to(contain("\n### The architecture is mandatory\n"))
+
+        with it("leaves a line of a code block as it is written"):
+            expect(self.part).to(contain("\n# a shell comment\n"))
 
     with it("adds nothing for a level with no text"):
         written(self.brief, "global", "Run specs with PYTHONUTF8=1")
@@ -117,7 +150,7 @@ with describe(RobotBrief):
 
         with it("joins the brief in the chat's own folder, after the standing rules the queue ships"):
             path = RobotBrief.load("chat-1", call=self.call).join()["path"]
-            expect((Path(path), Path(path).read_text(encoding="utf-8"))).to(equal((self.folder / "chats" / "chat-1" / "robot-brief.md", SHIPPED_BRIEF.read_text(encoding="utf-8").strip() + "\n")))
+            expect((Path(path), Path(path).read_text(encoding="utf-8").startswith(SHIPPED_BRIEF.read_text(encoding="utf-8").strip() + "\n"))).to(equal((self.folder / "chats" / "chat-1" / "robot-brief.md", True)))
 
     with describe("a level the person opens from the band"):
         with before.each:

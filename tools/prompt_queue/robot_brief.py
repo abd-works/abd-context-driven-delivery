@@ -40,6 +40,18 @@ LEVEL_HOLDS = {
 }
 
 
+def _sections_below(lines: list[str]) -> list[str]:
+    """lines with each markdown heading one level deeper, so a level's own sections sit under the level's heading in
+    the joined brief; a line inside a fenced code block is left as written."""
+    fenced = False
+    moved = []
+    for line in lines:
+        if line.lstrip().startswith("```"):
+            fenced = not fenced
+        moved.append(f"#{line}" if not fenced and line.startswith("#") else line)
+    return moved
+
+
 class BriefLevelKeptNowhere(LookupError):
     """A level the person asked to open that is kept in no file, such as the session level of a chat in no session,
     or that the robots' instructions do not have."""
@@ -88,13 +100,30 @@ class BriefLevel:
         return f"# {self.name.capitalize()} robot instructions\n\n{LEVEL_HOLDS.get(self.name, '')}\n"
 
     @property
+    @data_field
+    def is_written(self) -> bool:
+        """Whether its file holds anything beyond the heading opening it wrote; the lead writes a project or session
+        level that is not, as it sets up the queue."""
+        return self.part != ""
+
+    @property
     def part(self) -> str:
-        """What the person wrote, under its heading, as the joined brief holds it; empty while it holds nothing but
-        the template opening it wrote."""
-        text = self.text.strip()
-        opening = self.template.strip()
-        written = text[len(opening):].strip() if text.startswith(opening) else text
-        return f"## {self.name.capitalize()} instructions\n\n{written}" if written else ""
+        """What the person wrote, under the level's heading, as the joined brief holds it: without the file's title
+        line, or the line saying what the level holds while it reads as opening it wrote it, and with each of its
+        sections one level below that heading; empty while nothing else is written."""
+        written = self._written_lines()
+        return f"## {self.name.capitalize()} instructions\n\n" + "\n".join(_sections_below(written)) if written else ""
+
+    def _written_lines(self) -> list[str]:
+        """The lines of its file after its title line and the template's line saying what the level holds."""
+        lines = self.text.strip().splitlines()
+        if lines and lines[0].startswith("# "):
+            lines = lines[1:]
+        text = "\n".join(lines).strip()
+        holds = LEVEL_HOLDS.get(self.name, "")
+        if holds and text.startswith(holds):
+            text = text[len(holds):].strip()
+        return text.splitlines() if text else []
 
     def created(self) -> Path:
         """Its file, written with the level's template first when it is not there yet; refused for a level kept nowhere."""

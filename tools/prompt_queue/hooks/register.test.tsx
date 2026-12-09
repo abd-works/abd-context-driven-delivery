@@ -3286,7 +3286,7 @@ test("in sub-agent mode the note tells the lead to write what robots must follow
   await $.prompt.submit({ text: 'also run the heavy tier', wait: false, origin: { kind: 'composer' } })
 
   const note = carried.join()
-  expect(['write what robots must follow into the robot instructions', 'robot-brief.show_whole', 'global for', 'project for', 'session for']
+  expect(['When the person changes the plan, write each new rule robots must follow into the level it holds for', 'robot-brief.show_whole', '- global:', '- project:', '- session:']
     .map(words => note.includes(words))).toEqual([true, true, true, true, true])
 })
 
@@ -3305,6 +3305,25 @@ test("in sub-agent mode the note tells the lead to give each robot step its CDD 
   const note = carried.join()
   expect(['its practice, stage, fidelity, action and format', 'robot-cdd-tools.md', 'already names a CDD tool', 'pattern overlays']
     .map(words => note.includes(words))).toEqual([true, true, true, true])
+})
+
+// Card b7f2ce8e8d8a: the lead knows what each level holds, by pointer, and writes a project or session level not written
+// yet as it sets up the queue.
+test("in sub-agent mode the note says what each robot instructions level holds, and to write a project or session level not written yet", async ($, on) => {
+  const seeded = groupedQueue(on)
+  seeded.stored.askedAbout = { value: 'a', version: 1 }
+  const carried: string[] = []
+  on('prompt.submit', (_, e) => {
+    carried.push(...(e.context ?? []))
+    return { text: e.text }
+  })
+
+  await $.prompt.submit({ text: 'also run the heavy tier', wait: false, origin: { kind: 'composer' } })
+
+  const note = carried.join()
+  expect(['a pointer to where the rule is written', 'cdd_architecture.md', 'only the gotchas written nowhere else', "the run's goal, its scope, each robot's code area",
+    'is_written', 'robot-brief.open', '.cdd/global-robot-brief.md, .cdd/robot-brief.md and .sessions/main/robot-brief.md']
+    .map(words => note.includes(words))).toEqual([true, true, true, true, true, true, true])
 })
 
 // Asked 2026-12-08: restart, reload and retest steps sat on every small card; they come once, as the bot's final card.
@@ -4050,6 +4069,13 @@ test('the hand-out tells each robot to read the brief the queue joined, at its w
 
 // Card 7b4f12cda76f: every robot reads the person's instructions at every level with its brief, and says so in the
 // hand-out's own words, so a robot never takes the brief for the standing rules alone.
+// Card b7f2ce8e8d8a: the person reviews what every robot will follow before the first robot starts.
+test("the hand-out asks the lead to link each level's file for the person to review before the first robot starts", async ($, on) => {
+  const { asked } = await handOut($, on, ROBOT_CARDS)
+
+  expect(asked[0]).toContain("Before you start this chat's first robot, give the person a link to the global, project and session files")
+})
+
 test("the hand-out says the brief holds the person's global, project and session instructions beside the standing rules", async ($, on) => {
   const { asked } = await handOut($, on, ROBOT_CARDS)
 
