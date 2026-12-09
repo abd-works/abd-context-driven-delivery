@@ -316,6 +316,13 @@ with description("a spec rendered to code"):
                 equal(["", '        with it("should count one item"):', "            pass  # BDD: SIGNATURE"])
             )
 
+        with it("should write an it read on one line under its new name, its body on the line below, once it is renamed"):
+            inline = PythonBddModel().block_read(['    with it("should hold no items"): expect(cart.items).to(equal([]))'])
+            inline.name = "should be empty"
+            expect(inline.read_in.block_rendered(inline)).to(
+                equal(['    with it("should be empty"):', "        expect(cart.items).to(equal([]))"])
+            )
+
         with it("should read an it standing alone with its body"):
             observation = PythonBddModel().block_read(self.lines[11:13])
             expect(observation.read_in.block_rendered(observation)).to(equal(self.lines[11:13]))
