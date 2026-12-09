@@ -87,6 +87,9 @@ class ToolRequest:
     tool: str = ""
     mcp_host: AnsweringMcpHost | None = None
     answers_a_chat: bool = False
+    from_a_view: bool = False
+    """Whether a view sent the call, such as the Story editor through the board server, rather than a chat's agent: an
+    edit it makes is a person's edit on a view, still answered for the chat the view serves."""
 
     def sent_by(self, chat: ChatPointer | None) -> ToolRequest:
         """This request as chat sent it; the chat it names already when chat is none."""

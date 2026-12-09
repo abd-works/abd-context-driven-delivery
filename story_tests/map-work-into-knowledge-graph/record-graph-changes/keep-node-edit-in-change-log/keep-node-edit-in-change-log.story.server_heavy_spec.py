@@ -160,7 +160,7 @@ class _SizedProject:
         before = log.last_position
         with log.taking_turns:
             started = time.perf_counter()
-            answered = self._host.answer_for_chat(ToolCall(arguments, self.root, ToolRequest(tool=tool, mcp_host=self._host)), None)
+            answered = self._host.answer_for_chat(ToolCall(arguments, self.root, ToolRequest(tool=tool, mcp_host=self._host, answers_a_chat=True, from_a_view=True)), None)
             took = time.perf_counter() - started
             behind = {format: log.behind(drawing) for format, drawing in _STORY_MAP_DRAWINGS.items()}
         WRITES_AFTER_ANSWER.of(log).write_waiting()

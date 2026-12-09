@@ -191,7 +191,7 @@ class NodeBatch:
         try:
             if host is None:
                 raise NoServerToAnswer()
-            request = ToolRequest(self._call.request.chat, tool, host, self._call.request.answers_a_chat)
+            request = ToolRequest(self._call.request.chat, tool, host, self._call.request.answers_a_chat, self._call.request.from_a_view)
             answer = host.checkout_toolsets.answer(tool, ToolCall(arguments, self._call.project, request))
         except Exception as failure:  # noqa: BLE001 - every failure of an edit stops the batch and is answered by name
             return EditAnswered(tool, self._graph.changes.last_position, failure=f"{type(failure).__name__}: {failure}")

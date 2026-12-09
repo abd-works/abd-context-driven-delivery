@@ -113,9 +113,11 @@ class PersistentNode(ModelNode):
     which changes the node in the graph and writes its own lines in the format its file is in (``lines_format``), and
     then written in each other format active for the node (``write_in``). The log records each format that passed it. A
     format is written a change only after every change before it, so a format that failed one waits, as do the changes
-    after it, until ``graph.synch`` writes them. A file changed by hand is told to the chat as a *HandEdit*, any other
-    failed write as a *FailedWrite*, through the graph's *WriteFailuresTold*; a format that cannot yet write one node's
-    lines fails that way too, never in silence."""
+    after it, until ``graph.synch`` writes them. A file changed by hand is read into the graph again, taking the hand
+    edit, and the edit made on top of it (``_after_hand_edit``); a hand edit that conflicts with the edit, the node
+    renamed or removed by hand, is told to the chat as a *HandEdit*, any other failed write as a *FailedWrite*, through
+    the graph's *WriteFailuresTold*; a format that cannot yet write one node's lines fails that way too, never in
+    silence."""
 
     # Each class of persistent node, by the name a change records it with, so a change in the log replays on the class
     # it was made on.
@@ -487,7 +489,7 @@ class PersistentNode(ModelNode):
     def change(self, operation: str, arguments: dict[str, str]) -> NodeChange:
         """The change operation makes on this node with arguments, made by whoever the call answering it serves."""
         call = CALLS_BEING_ANSWERED.current
-        source = ChangeSource.CHAT if call is None or call.request.answers_a_chat else ChangeSource.UI
+        source = ChangeSource.UI if call is not None and (call.request.from_a_view or not call.request.answers_a_chat) else ChangeSource.CHAT
         kind = type(self)
         return NodeChange(f"{kind.__module__}.{kind.__qualname__}", self.change_path, self.change_file, operation, arguments, source, node_name=self.name, practice=self._practice_key)
 
@@ -554,7 +556,7 @@ class PersistentNode(ModelNode):
             self._passed_in(needing, change.position)
             return
         try:
-            written = self.lines_written_in(format, change)
+            written = self._lines_written_taking_hand_edit(format, change)
         except FileChangedOutside as refused:
             self._told_hand_edit(HandEdit.of(change, refused, format), log)
             return
@@ -566,18 +568,34 @@ class PersistentNode(ModelNode):
             return
         self._passed_in(needing, change.position)
 
+    def _lines_written_taking_hand_edit(self, format: str, change: NodeChange) -> bool:
+        """Write change in format (``lines_written_in``); when its file was changed by hand, read it into the graph
+        again, taking the hand edit, and write change on the node the graph then holds, refused again only when the
+        hand edit conflicts with it (``_after_hand_edit``)."""
+        try:
+            return self.lines_written_in(format, change)
+        except FileChangedOutside as refused:
+            taken = self._after_hand_edit(refused, change)
+            if taken is None:
+                raise
+            return taken.lines_written_in(format, change)
+
     def _passed_in(self, written: list[FidelityFormat], position: int) -> None:
         for each in written:
             self.persisted_on.changes.passed(each, position)
 
     def replay(self, change: NodeChange) -> Any:
         """Make change again on this node from the log, without appending it again."""
+        return self.persist(change, self._made_by(change), replaying=True)
+
+    def _made_by(self, change: NodeChange) -> Callable[[], Any]:
+        """Making change's edit on this node, as the log keeps it, without persisting it."""
         edit = inspect.unwrap(getattr(type(self), change.operation))
         hints = typing.get_type_hints(edit)
         arguments = {name: self._argument(hints.get(name, str), value) for name, value in change.arguments.items()}
-        return self.persist(change, lambda: edit(self, **arguments), replaying=True)
+        return lambda: edit(self, **arguments)
 
-    def _made_in_own_format(self, logged: NodeChange, made: Callable[[], Answer], replaying: bool) -> Answer:
+    def _made_in_own_format(self, logged: NodeChange, made: Callable[[], Answer], replaying: bool, hand_edit_read: bool = False) -> Answer:
         log, format = self.persisted_on.changes, self.lines_format
         # Its own file holds every change made, so each fidelity of the node passes it, whether format is on for it.
         own = self.fidelity_formats_of(format)
@@ -586,6 +604,9 @@ class PersistentNode(ModelNode):
         try:
             answer = made()
         except FileChangedOutside as refused:
+            taken = None if hand_edit_read else self._after_hand_edit(refused, logged)
+            if taken is not None:
+                return taken._made_in_own_format(logged, taken._made_by(logged), replaying, hand_edit_read=True)
             edit = HandEdit.of(logged, refused, format)
             self._told_hand_edit(edit, log)
             return self._waiting(logged, edit.said, replaying)
@@ -599,6 +620,22 @@ class PersistentNode(ModelNode):
             raise
         self._passed_in(own, logged.position)
         return answer
+
+    def _after_hand_edit(self, refused: FileChangedOutside, change: NodeChange) -> PersistentNode | None:
+        """The node change is made on once the file a write refused, changed by hand, is read into the graph again,
+        taking the hand edit, as ``graph.synch`` would: the edit is then made on top of it. None when the hand edit
+        conflicts with the edit, the graph holding no node at its path or one no longer named as the change found it,
+        or when no call is being answered to find the node for, so the hand edit is told and the edit waits."""
+        call = CALLS_BEING_ANSWERED.current
+        if call is None:
+            return None
+        graph = self.persisted_on
+        graph.reads.refresh([str(refused.path)], apart=False, checks=False)
+        try:
+            node = graph.node_changed_by(change, call)
+        except LookupError:
+            return None
+        return node if change.node_name in ("", node.name) else None
 
     def _waiting(self, change: NodeChange, said: str, replaying: bool) -> Any:
         """The answer to an edit its own format could not take, which waits in the log: the node as the graph holds it

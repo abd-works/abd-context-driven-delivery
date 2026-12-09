@@ -43,7 +43,7 @@ from harness.mcp.mcp_annotations import Idempotent, LongCall, Mcp, WaitsForNews 
 from harness.mcp.claude_plugins import ClaudePlugins
 from harness.mcp.front_door import CALLER_PORT_HEADER, CHAT_SESSION_HEADER, LANE_CALL_PATH, MCP_PATH, PING_PATH, STOP_WHEN_IDLE_PATH
 from harness.mcp.lane_front_door import LaneFrontDoor
-from harness.mcp.mcp_address import BUILTIN_LIST_TOOLS, CHAT_HEADER, CHAT_PROCESS_HEADER, LONG_CALL_SECONDS, PROJECT_HEADER, LaneReply
+from harness.mcp.mcp_address import BUILTIN_LIST_TOOLS, CHAT_HEADER, CHAT_PROCESS_HEADER, LONG_CALL_SECONDS, PROJECT_HEADER, VIEW_HEADER, LaneReply
 from harness.mcp.mcp_daemon import McpDaemon, ServedCheckout
 from harness.mcp.server_lanes import LaneRestarted, ServerLane, ServerLanes
 from harness.mcp.server_hooks import CddServerHooks
@@ -746,8 +746,9 @@ class ChatRequest:
         return named or (self.chat.id if self.chat is not None else "")
 
     def tool_request(self, tool: str, host: McpHost) -> ToolRequest:
-        """The request a call to tool answers: this request's chat, answered by host for that chat."""
-        return ToolRequest(self.chat, tool, host, answers_a_chat=True)
+        """The request a call to tool answers: this request's chat, answered by host for that chat, and sent from a view
+        when the request says so (``X-CDD-View``)."""
+        return ToolRequest(self.chat, tool, host, answers_a_chat=True, from_a_view=self._headers.get(VIEW_HEADER) == "true")
 
     @property
     def _names_a_project(self) -> bool:

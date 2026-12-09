@@ -8,7 +8,7 @@ from expects import be_none, equal, expect, raise_error
 from mamba import before, context, description, it
 
 from harness.mcp.front_door import CHAT_SESSION_HEADER
-from harness.mcp.mcp_address import PROJECT_HEADER
+from harness.mcp.mcp_address import PROJECT_HEADER, VIEW_HEADER
 from harness.mcp.mcp_server import BUILTIN_PING_TOOL, ChatProjects, ChatRequest, ProjectIsClaudeSettings, ProjectNotNamed
 
 _SETTINGS = Path(tempfile.gettempdir()) / "claude-settings"
@@ -28,6 +28,16 @@ with description("a chat's request to the cdd server") as self:
 
         with it("should come from no chat it can name"):
             expect(self.request.chat).to(be_none)
+
+        with it("should make calls a chat's agent sent, not a view's"):
+            expect(self.request.tool_request("story.rename", None).from_a_view).to(equal(False))
+
+    with context("that a view sends, such as the Story editor through the board server"):
+        with before.each:
+            self.request = ChatRequest({PROJECT_HEADER: str(Path(tempfile.mkdtemp(prefix="chat-request-"))), VIEW_HEADER: "true"}, None, _SETTINGS, ChatProjects())
+
+        with it("should make calls a view sent, so an edit it makes is a person's on the view"):
+            expect(self.request.tool_request("story.rename", None).from_a_view).to(equal(True))
 
     with context("that names no project"):
         with before.each:

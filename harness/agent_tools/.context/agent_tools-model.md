@@ -313,14 +313,15 @@ How the process's calls open their sessions: the one *SessionOpener* space/sessi
 
 ## ToolRequest
 
-The request a call answers: the chat that sent it and, for a call the cdd server answers, the tool it names, the MCP host answering it, and whether that host answers it for a chat.
+The request a call answers: the chat that sent it and, for a call the cdd server answers, the tool it names, the MCP host answering it, whether that host answers it for a chat, and whether a view sent it rather than a chat's agent.
 
-+ ToolRequest(chat: ChatPointer | None = None, tool: str = '', mcp_host: AnsweringMcpHost | None = None, answers_a_chat: bool = False)
++ ToolRequest(chat: ChatPointer | None = None, tool: str = '', mcp_host: AnsweringMcpHost | None = None, answers_a_chat: bool = False, from_a_view: bool = False)
 ------
 + << association >> chat: ChatPointer | None
 + tool: str
 + << association >> mcp_host: AnsweringMcpHost | None
 + answers_a_chat: bool
++ from_a_view: bool
 ----
 + sent_by(chat: ChatPointer | None): ToolRequest
 

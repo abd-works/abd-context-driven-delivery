@@ -9,7 +9,7 @@ from expects import be_empty, contain, equal, expect, raise_error
 from mamba import before, context, description, included_context, it, shared_context
 
 from harness.agent_tools.tool_call import CALLS_BEING_ANSWERED, ToolCall, ToolRequest
-from harness.graph.change_log import ChangeLog, FidelityFormat
+from harness.graph.change_log import ChangeLog, ChangeSource, FidelityFormat
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.persistent_node import persisted
 from harness.graph.write_failures import EditWaitsInChangeLog, FailedWrite, HandEdit, WriteFailuresTold
@@ -68,13 +68,27 @@ MARKDOWN = FidelityFormat("cart", "model", "markdown")
 DRAWIO = FidelityFormat("cart", "model", "drawio")
 
 
+class _Reads:
+    """The graph's reading of files: each file read again into it, and what reading one changes."""
+
+    def __init__(self) -> None:
+        self.refreshed: list[list[str]] = []
+        self.on_refresh = lambda: None
+
+    def refresh(self, paths: list[str], apart: bool, checks: bool = True) -> None:
+        self.refreshed.append(paths)
+        self.on_refresh()
+
+
 class _GraphKept:
-    """The part of a graph a persistent node persists on: its change log, its active formats, and who is told."""
+    """The part of a graph a persistent node persists on: its change log, its active formats, who is told, and its
+    reading of files."""
 
     def __init__(self) -> None:
         self.changes = ChangeLog(None)
         self.active_formats = ["markdown", "drawio"]
         self.failures_told = _Told()
+        self.reads = _Reads()
         # The node the graph holds now, which a write made after an edit's answer finds its change's node by.
         self.held: object | None = None
 
@@ -99,10 +113,10 @@ def _again(failure: Exception | None) -> None:
         raise failure
 
 
-def _renamed_in_a_call(node, name: str, seen, chat: bool = False):
+def _renamed_in_a_call(node, name: str, seen, chat: bool = False, from_a_view: bool = False):
     """Rename node in a call a view made, or a chat, holding the log's turn until the call answers, as the cdd server's
     call does, and answer what seen sees when it answers."""
-    call = ToolCall(request=ToolRequest(answers_a_chat=chat))
+    call = ToolCall(request=ToolRequest(answers_a_chat=chat, from_a_view=from_a_view))
     turns, answering = node.persisted_on.changes.taking_turns, CALLS_BEING_ANSWERED.answering(call)
     turns.acquire()
     answering.__enter__()
@@ -241,6 +255,13 @@ with shared_context("a persistent node of a practice"):
         with it("should tell the other format failed, the change waiting in the log"):
             expect([(each.format, self.graph.changes.behind(DRAWIO)) for each in self.graph.failures_told.told]).to(equal([("drawio", 1)]))
 
+    with context("that is renamed from a view the cdd server answers for a chat, as the Story editor's board server sends it"):
+        with before.each:
+            _renamed_in_a_call(self.node, "Basket", lambda: None, chat=True, from_a_view=True)
+
+        with it("should keep the change as a view's"):
+            expect([change.source for change in self.graph.changes.after(0)]).to(equal([ChangeSource.UI]))
+
     with context("that is renamed from a chat, with another format active for it"):
         with before.each:
             self.outcome["draws"] = True
@@ -277,6 +298,48 @@ with shared_context("a persistent node of a practice"):
             self.outcome["written"] = True
             _failure(lambda: self.node.rename("Trolley"))
             expect(self.node.name).to(equal(self.first_name))
+
+    with context("that is renamed from a chat in a file changed by hand"):
+        with before.each:
+            self.outcome["written"] = FileChangedOutside
+            self.graph.reads.on_refresh = lambda: self.outcome.__setitem__("written", True)
+            self.renaming = _failure(lambda: _renamed_in_a_call(self.node, "Basket", lambda: None, chat=True))
+
+        with it("should read the file changed by hand into the graph again"):
+            expect(self.graph.reads.refreshed).to(equal([["cart.md"]]))
+
+        with it("should make the rename on the node the graph holds then, taking the hand edit"):
+            expect(self.graph.held.name).to(equal("Basket"))
+
+        with it("should answer the chat without refusing"):
+            expect(self.renaming).to(equal(None))
+
+        with it("should tell no hand edit"):
+            expect(self.graph.failures_told.told).to(equal([]))
+
+        with it("should keep its own format written up to the change"):
+            expect(self.graph.changes.behind(MARKDOWN)).to(equal(0))
+
+    with context("that is renamed from a chat in a file whose hand edit renamed the node"):
+        with before.each:
+            self.outcome["written"] = FileChangedOutside
+            self.graph.reads.on_refresh = lambda: setattr(self.graph.held, "name", "Renamed By Hand")
+            self.renaming = _failure(lambda: _renamed_in_a_call(self.node, "Basket", lambda: None, chat=True))
+
+        with it("should refuse the rename for the chat, saying it waits in the log"):
+            expect(lambda: _again(self.renaming)).to(raise_error(EditWaitsInChangeLog, contain("waits in the change log")))
+
+        with it("should tell the hand edit"):
+            expect([type(each).__name__ for each in self.graph.failures_told.told]).to(equal(["HandEdit"]))
+
+    with context("that is renamed from a chat in a file whose hand edit removed the node"):
+        with before.each:
+            self.outcome["written"] = FileChangedOutside
+            self.graph.reads.on_refresh = lambda: setattr(self.graph, "held", None)
+            self.renaming = _failure(lambda: _renamed_in_a_call(self.node, "Basket", lambda: None, chat=True))
+
+        with it("should refuse the rename for the chat, saying it waits in the log"):
+            expect(lambda: _again(self.renaming)).to(raise_error(EditWaitsInChangeLog, contain("waits in the change log")))
 
     with context("that is renamed with a name its edit refuses"):
         with before.each:

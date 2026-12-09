@@ -28,7 +28,8 @@ class FileChangedOutside(Exception):
 
 class FileTexts:
     """*FileTexts* keeps the text of each file a node of the graph is written in, read the first time it is asked for,
-    with the file's modification time and size when it was read or last written. A file changed since is read again
+    with the file's modification time and size when it was read or last written. A file whose time or size changed is
+    compared by its text, so one written again with the same text has not changed. A file changed since is read again
     only once the graph has read it again (as_read); until then it is a hand edit, refused when asked for, and a write
     refuses a file that changed since its text was kept (*FileChangedOutside*), so a hand edit is never written over
     in silence."""
@@ -55,6 +56,9 @@ class FileTexts:
         if resolved in self._lines and self._stamps[resolved] == stamp:
             return list(self._lines[resolved])
         lines = _read(resolved) if stamp is not None else []
+        if stamp is not None and lines == self._lines.get(resolved):
+            self._stamps[resolved] = stamp
+            return list(lines)
         if stamp is not None and not self._as_read(resolved):
             raise FileChangedOutside(resolved, list(self._lines.get(resolved, [])), lines)
         self._lines[resolved], self._stamps[resolved] = lines, stamp
@@ -134,7 +138,12 @@ class FileTexts:
         (*FileChangedOutside*)."""
         stamp = _stamp(resolved)
         if resolved in self._stamps and self._stamps[resolved] != stamp:
-            raise FileChangedOutside(resolved, list(self._lines[resolved]), _read(resolved) if stamp is not None else [])
+            now = _read(resolved) if stamp is not None else []
+            if stamp is None or now != self._lines[resolved]:
+                raise FileChangedOutside(resolved, list(self._lines[resolved]), now)
+            # Written again with the text kept, as a format writing the same text does: not a hand edit.
+            self._stamps[resolved] = stamp
+            return
         if resolved not in self._stamps and stamp is not None and not self._as_read(resolved):
             raise FileChangedOutside(resolved, [], _read(resolved))
 

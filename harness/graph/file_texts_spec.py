@@ -149,6 +149,21 @@ with description("the text a graph keeps of a file its nodes are written in"):
             _refused(lambda: self.texts.write(self.file, ["# Map\n"]))
             expect(self.file.read_text(encoding="utf-8")).to(equal("# Map\n\n## Changed\n"))
 
+    with context("that another hand writes again with the text it holds"):
+        with before.each:
+            read_again = [True]
+            self.texts = FileTexts(lambda path: read_again[0])
+            self.texts.of(self.file)
+            read_again[0] = False
+            _touch_later(self.file, "# Map\r\n\r\n## One\r\n")
+
+        with it("should answer the text it kept as the file's"):
+            expect(self.texts.of(self.file)).to(equal(["# Map\r\n", "\r\n", "## One\r\n"]))
+
+        with it("should write lines edited from that text"):
+            self.texts.write(self.file, ["# Map\n"])
+            expect(self.file.read_text(encoding="utf-8")).to(equal("# Map\n"))
+
     with context("that another hand changes and the graph then reads again"):
         with before.each:
             self.texts = FileTexts(lambda path: True)
