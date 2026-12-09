@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import json
 import os
 import tempfile
 import time
@@ -25,6 +26,7 @@ PRACTICE_CATALOGUE.create_all()
 # Scenarios: keep_queue_across_handoff_story.test.md
 # Requested 2026-12-08 (card 19bf0f3318de): every handoff saves the chat's queue without being asked, and a session
 # that starts with an unfinished saved queue loads it back exactly, the same bots, themes, cards, steps and states.
+# Since card 74d64f49ecf1 the handing chat's own queue is emptied and switched off once saved beside the handoff.
 
 # Seed: a handoff whose Approach for Next Agent lists the steps a finished queue leaves to the next chat.
 HANDOFF = "# Handoff\n\n## Approach for Next Agent\n\n1. Read the handoff\n2. Run the unit tier\n"
@@ -64,16 +66,18 @@ with story("Keep Queue Across Handoff"):
         with when("the chat writes a handoff for session alpha"):
             # Agent -> session.write_handoff -> Handoffs.write -> Queue.keep_with_handoff(handoff)
             self.handoff = Path(Sessions(self.project).current().write_handoff(HANDOFF, call=_call(self.project, self.chat)))
-        with then("the queue is saved whole beside the handoff, in a file named after it"):
-            expect(self.handoff.with_name(self.handoff.stem + HANDOFF_QUEUE_SUFFIX).is_file()).to(equal(True))
-        with and_("the chat's own queue still holds RUN_THE_HEAVY_TIER"):
-            expect([item.text for item in self.queue.prompts]).to(equal([RUN_THE_HEAVY_TIER]))
+        with then("the queue is saved whole beside the handoff, in a file named after it, holding RUN_THE_HEAVY_TIER"):
+            saved = json.loads(self.handoff.with_name(self.handoff.stem + HANDOFF_QUEUE_SUFFIX).read_text(encoding="utf-8"))
+            expect([card["text"] for card in saved["prompts"]]).to(equal([RUN_THE_HEAVY_TIER]))
+        with and_("the chat's own queue holds no card and is switched off, so only the chat that takes the handoff up works RUN_THE_HEAVY_TIER"):
+            expect([self.queue.prompts, self.queue.is_on]).to(equal([[], False]))
 
     with scenario("A chat that starts the session loads the unfinished queue exactly"):
         with given("a handoff of session alpha kept a queue holding RUN_THE_HEAVY_TIER given to SPARK, whose theme is RUNS_THE_TIERS, with its step RUN_IT done"):
             self.project = _project()
             stamp = time.time_ns()
-            self.left = _queue_with_spark(f"writer-{stamp}")
+            # The handing chat's queue is emptied once saved (card 74d64f49ecf1), so its cards are read before the handoff.
+            self.left = [item.record for item in _queue_with_spark(f"writer-{stamp}").prompts]
             Sessions(self.project).current().write_handoff(HANDOFF, call=_call(self.project, f"writer-{stamp}"))
         with and_("the next chat's prompt queue holds WRITE_THE_SCENARIOS"):
             self.next_chat = f"next-{stamp}"
@@ -83,7 +87,7 @@ with story("Keep Queue Across Handoff"):
             self.told = Sessions(self.project).switch("alpha", call=_call(self.project, self.next_chat), create=True)
         with then("its queue holds exactly RUN_THE_HEAVY_TIER, given to SPARK, whose theme is RUNS_THE_TIERS, with its step RUN_IT done"):
             loaded = Queue.of_chat(self.next_chat)
-            expect([[item.record for item in loaded.prompts], loaded.themes]).to(equal([[item.record for item in self.left.prompts], {SPARK: RUNS_THE_TIERS}]))
+            expect([[item.record for item in loaded.prompts], loaded.themes]).to(equal([self.left, {SPARK: RUNS_THE_TIERS}]))
         with and_("the switch tells it the handoff's queue is loaded"):
             expect(self.told).to(contain("Handoff queue loaded"))
 
