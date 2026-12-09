@@ -9,7 +9,6 @@ its stereotypes, its members, and the invariants it lists. Each format writes th
 from __future__ import annotations
 
 import re
-from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness.agent_tools import agent_tool, agent_toolset
@@ -212,25 +211,25 @@ class DomainClass(DomainNode, OoadClass):
         return self.put_after(CardSection(card).lines(), "/".join(each for each in (parent.path if parent is not None else "", Name(name).kebab) if each))
 
     def renamed_on_own_lines(self, lines: "NodeLines", name: str) -> None:
-        """Write name as the building block's name on lines, its own lines in one of its files: its card, read and
-        rendered again with the new name as the DDD document writes a card, or its declaration in code, rendered again
-        by the code format's adapter (``_span_rendered``), every line the rename does not change as it was. The class
-        code declares it as, found by its `isA` link, is called name too, as a read of the renamed code calls it; and
-        on a card, each card whose members are typed by the block names it name too (``_references_renamed_on_cards``)."""
-        card = self.span_read(lines.text, None) if lines.text else None
-        if card is not None:
-            before = self.span_render(card)
-            card.name = name
-            written = lines.rendered_over(before, self.span_render(card))
-        else:
-            written = self._span_rendered(self.lines_format, self._own_place, "rename", {"name": name})
-        if not written:
+        """Write name as the building block's name on lines, its own lines in one of its files: the block rendered
+        again with the new name by the adapter of the format that writes that file, its card in a DDD document or its
+        declaration in code (``_span_rendered``), every line the rename does not change as it was. The class code
+        declares it as, found by its `isA` link, is called name too, as a read of the renamed code calls it; and on a
+        card, each card whose members are typed by the block names it name too (``_references_renamed_on_cards``)."""
+        format = self._format_of(lines)
+        if not self._span_rendered(format, lines.place, "rename", {"name": name}):
             raise OwnLinesNotWritten(self, "rename")
         declared = self._declared_class
         if declared is not None:
             NodeNames(declared.practice.reading.in_graph).call(declared, name)
-        if card is not None:
+        if format == "markdown":
             self._references_renamed_on_cards(name)
+
+    def _format_of(self, lines: "NodeLines") -> str:
+        """The format that writes lines' file: the format of the block's place there, or its own file's."""
+        node = self._graph_node
+        file = lines.place.file if lines.place is not None else node.source.file
+        return next((format for format, at in node.places.items() if at.file == file), self.lines_format)
 
     def _references_renamed_on_cards(self, name: str) -> None:
         """Have each block whose card types a member by this block, a property's type or an operation's return type, as
@@ -293,16 +292,26 @@ class DomainClass(DomainNode, OoadClass):
                 _retyped(member, arguments["old"], arguments["name"])
                 member.forget_rules()
             return
-        if node.source.file == self.change_file and self.lines_format == "markdown":
+        if self._named_by_its_card:
             self.read_again_from_span(moved)
-        elif not (operation in ("remove_member", "rename_member") and not self._has_card):
+        elif not (operation in self._members_edits and not self._has_card):
             super().span_taken(moved, operation, arguments)
-        if declared is None or operation not in OoadClass.rendered_edits:
+        if declared is None or operation not in self._declared_edits:
             return
         declared_class = OoadClass.from_graph_node(declared, declared.practice)
         declared_class.span_taken(MovedInGraph(declared.practice.reading.in_graph, declared.source.file), operation, arguments)
         if self._read_from_code:
             node.practice.reading.block_retyped(node, kind_named_by(declared.get_fact("stereotypes") or []))
+
+    # The edits to a member a card holds; a block with no card holds its members on the class code declares it as.
+    _members_edits = ("remove_member", "rename_member")
+    # The edits the class code declares a block as takes too, as Clean Engineering's class takes them.
+    _declared_edits = OoadClass.rendered_edits
+
+    @property
+    def _named_by_its_card(self) -> bool:
+        """Whether its tools named the block by the card it is read from, so the graph reads it again from that card."""
+        return self._graph_node.source.file == self.change_file and self.lines_format == "markdown"
 
     def _refused(self, operation: str) -> None:
         """Refuse operation when the block cannot take it (*OwnLinesNotWritten*): a new member on a block code declares,
@@ -325,8 +334,9 @@ class DomainClass(DomainNode, OoadClass):
 
     @property
     def _read_from_code(self) -> bool:
-        """Whether the block was read from the code that declares it, not from a card."""
-        return Format.from_extension(Path(self._graph_node.source.file).suffix).is_code
+        """Whether the block was read from the code that declares it, not from a card: its own file's format, the first
+        of its places, is code, as ``_has_card`` reads a card from its places."""
+        return Format(next(iter(self._graph_node.places), "graph")).is_code
 
     @staticmethod
     def from_stereotypes(name: str, stereotypes: list[str]) -> "DomainClass":
