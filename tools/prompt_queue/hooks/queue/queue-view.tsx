@@ -237,11 +237,11 @@ function CardsView($: EngineInterface, e: AbovePromptEvent, state: QueueState, p
  * so they take no room from the step's text. */
 function PointerOverlayView($: EngineInterface, e: AbovePromptEvent, arrows: ReturnType<typeof PointerArrowsView> | null) {
   const { Box } = $.ui.resolve(e)
-  if (!arrows) return null
 
+  // Drawn on every line, with or without the arrows, so every line takes the same gap and the texts line up.
   return (
     <Box position="relative" width={0} height={0} flexShrink={0} alignSelf="center">
-      <Box position="absolute" top={0} bottom={0} left={0} flexDirection="row" alignItems="center">{arrows}</Box>
+      {arrows && <Box position="absolute" top={0} bottom={0} left={0} flexDirection="row" alignItems="center">{arrows}</Box>}
     </Box>
   )
 }
@@ -341,6 +341,15 @@ function isAddingStepTo(editing: InPlaceEdit | null, prompt: QueuedPrompt): bool
 /** The one text box the band opens in place of what it edits, as wide as what it edits, holding the text typed so far,
  * and its cancel button: Enter saves, Tab off it saves, Escape, the focus leaving the band or the cancel button closes
  * it with nothing changed. */
+/** The lines the edit box is drawn with: one for a short text, more for a long one, so the whole text shows as it is
+ * edited; Enter still saves a box of several lines. */
+function editRowsOf(text: string): number {
+  return Math.min(EDIT_MOST_ROWS, Math.max(1, Math.ceil([...text].length / EDIT_LINE_COLUMNS)))
+}
+
+const EDIT_LINE_COLUMNS = 60
+const EDIT_MOST_ROWS = 6
+
 function EditBoxView($: EngineInterface, e: AbovePromptEvent, edit: InPlaceEdit) {
   const elements = $.ui.resolve(e)
   const { Box, Button, Input } = elements
@@ -349,6 +358,7 @@ function EditBoxView($: EngineInterface, e: AbovePromptEvent, edit: InPlaceEdit)
     <Box key="queue-edit" width="100%" flexGrow={1} flexShrink={1} minWidth={0} flexDirection="row" alignItems="center" gap={1}>
       <Box key="queue-edit-field" width="100%" flexGrow={1} flexShrink={1} minWidth={0}>
         <Input key={EDIT_BOX} value={edit.text} placeholder={edit.target === 'new-step' ? 'Type the task' : ''} submitLabel="save" autoFocus
+          rows={editRowsOf(edit.text)}
           onInput={text => typeEdit($, text)} onSubmit={text => saveEdit($, text)} />
       </Box>
       {TipView(elements, 'queue-edit-cancel', 'Cancel', 'closes the box, changing nothing (Escape)', <Button key="queue-edit-cancel" label="✕" onPress={() => cancelEdit($)} />)}
@@ -364,7 +374,6 @@ function CardButtonsView($: EngineInterface, e: AbovePromptEvent, prompt: Queued
   return [
     TipView(elements, `select-${prompt.id}`, isSelected ? 'Unselect' : 'Select', 'to send to another chat, done or not', <Button key={`select-${prompt.id}`} label={isSelected ? '☑' : '☐'} onPress={() => toggleSelected($, prompt.id)} />),
     TipView(elements, `send-now-${prompt.id}`, 'Send now', 'sends it to the chat at once', <Button key={`send-now-${prompt.id}`} label="↵" onPress={() => sendNow($, prompt)} />),
-    TipView(elements, `edit-${prompt.id}`, 'Edit', 'opens a box in its place: Enter or Tab saves, Escape cancels', <Button key={`edit-${prompt.id}`} label="✎" onPress={() => editPrompt($, prompt)} />),
     TipView(elements, `up-${prompt.id}`, 'Move up', '', <Button key={`up-${prompt.id}`} label="↑" onPress={() => movePrompt($, index, index - 1)} />),
     TipView(elements, `down-${prompt.id}`, 'Move down', '', <Button key={`down-${prompt.id}`} label="↓" onPress={() => movePrompt($, index, index + 1)} />),
     TipView(elements, `remove-${prompt.id}`, 'Remove', 'takes it off the queue', <Button key={`remove-${prompt.id}`} label="✕" onPress={() => removePrompt($, prompt.id)} />),
@@ -407,7 +416,7 @@ function AgentQueueView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
 }
 
 /** One robot on its own line, read as name - topic - progress: the robot, which opens its queue under its line and
- * closes it again, its name, its topic cut short so the line stays one line, how many of its items are done, such as
+ * closes it again, its name, its topic in full, which a press opens a box to edit, how many of its items are done, such as
  * 3/5, and where it stands, done, working or not started, read from its cards (robotStateOf). The topic shows whether the robot's cards are open or closed, so a person can always tell the robots apart. */
 function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueState, task: SubAgentTask, place: number) {
   const elements = $.ui.resolve(e)
@@ -424,9 +433,9 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
   const theme = themeOf(state.themes, name)
   const topic = topicOf(theme)
   const isEditingTopic = state.editing?.target === 'topic' && state.editing.robot === name
-  // The see-through Button lies over the whole line, robot, name, topic and count, so a press anywhere on it opens the
-  // queue; while the topic's text box is open it lies over the robot and its name alone, clear of the box.
-  const rowBlanks = ' '.repeat(ROBOT_COLUMNS + 1 + [...name].length + (isEditingTopic ? 0 : (topic ? 3 + [...topic].length : 0) + 3 + progress.length))
+  // The see-through Button lies over the robot and its name, so a press there opens the queue; the topic is a button of
+  // its own, and a press on it opens a box to edit it.
+  const rowBlanks = ' '.repeat(ROBOT_COLUMNS + 1 + [...name].length)
 
   return (
     <Box key={`agent-robot-${number}`} flexDirection="row" alignItems="center" gap={1}>
@@ -434,17 +443,16 @@ function AgentRobotView($: EngineInterface, e: AbovePromptEvent, state: QueueSta
         {picture}
       </Box>
       <Text bold color={isOpen ? LOOK.accent : LOOK.muted}>{name}</Text>
-      {(topic || isEditingTopic) && <Text color={LOOK.muted}>-</Text>}
+      <Text color={LOOK.muted}>-</Text>
       {isEditingTopic
         ? EditBoxView($, e, state.editing!)
-        : topic && <Text key={`agent-theme-${number}`} color={LOOK.muted}>{topic}</Text>}
+        : <Button key={`agent-theme-${number}`} plain dimColor label={topic || 'add a topic'} onPress={() => editTopic($, name, theme)} />}
       <Text color={LOOK.muted}>-</Text>
       <Text key={`agent-progress-${number}`} color={LOOK.muted}>{progress}</Text>
       <Box position="absolute" top={0} left={0}>
         <Button key={`collapse-agent-${number}`} plain label={rowBlanks} onPress={() => toggleAgentQueue($, place)} />
       </Box>
       {IconButtonView(elements, { key: `flush-agent-${number}`, svg: FLUSH_SVG, glyph: '⇣', tip: `Flush ${name}: take its finished cards off, keeping a copy of each in the queue archive; its open cards stay` }, () => flushRobot($, name))}
-      {!isEditingTopic && IconButtonView(elements, { key: `edit-topic-${number}`, svg: PENCIL_SVG, glyph: '✎', tip: `Edit topic: opens a box for ${name}'s theme; Enter or Tab saves, Escape cancels` }, () => editTopic($, name, theme))}
     </Box>
   )
 }
@@ -456,14 +464,10 @@ function themeOf(themes: Record<string, string>, name: string): string {
   return Object.entries(themes).find(([robot]) => robot.trim().toLowerCase() === named)?.[1] ?? ''
 }
 
-/** A robot's theme cut to TOPIC_COLUMNS, ending in an ellipsis when it was longer, so its line stays one line. */
+/** A robot's theme as the band shows it, whole, without its outer spaces. */
 function topicOf(theme: string): string {
-  const characters = [...theme.trim()]
-  return characters.length <= TOPIC_COLUMNS ? characters.join('') : `${characters.slice(0, TOPIC_COLUMNS - 1).join('').trimEnd()}…`
+  return theme.trim()
 }
-
-/** The most columns a robot's topic takes on its line. */
-const TOPIC_COLUMNS = 32
 
 /** Where a robot stands, read from its own cards: done once every card is done; working while the queue saw its
  * sub-agent launched or one of its open cards has a step done or under way, since a robot launched before the queue
@@ -543,17 +547,26 @@ function StepView($: EngineInterface, e: AbovePromptEvent, state: QueueState, pr
       {PointerOverlayView($, e, pointer)}
       {isEditing
         ? EditBoxView($, e, state.editing!)
-        : <Box flexGrow={1} flexShrink={1} minWidth={0}>
-            <Text key={`step-${prompt.id}-${number}`} wrap="wrap" dimColor={step.state === 'done'}
-              color={isPersons ? LOOK.human : step.state === 'in_progress' ? LOOK.accent : undefined}>
-              {`${isPersons ? HUMAN_STEP_MARK : STEP_MARK[step.state]} ${step.text}`}
-            </Text>
+        : <Box position="relative" flexGrow={1} flexShrink={1} minWidth={0}>
+            {PressAreaView($, e, `step-text-${prompt.id}-${number}`, CARD_PRESS_AREA, () => editStep($, prompt, index))}
+            <Box flexDirection="row" gap={1}>
+              <Box flexShrink={0}>
+                <Text dimColor={step.state === 'done'} color={isPersons ? LOOK.human : step.state === 'in_progress' ? LOOK.accent : undefined}>
+                  {isPersons ? HUMAN_STEP_MARK : STEP_MARK[step.state]}
+                </Text>
+              </Box>
+              <Box flexGrow={1} flexShrink={1} minWidth={0}>
+                <Text key={`step-${prompt.id}-${number}`} wrap="wrap" dimColor={step.state === 'done'}
+                  color={isPersons ? LOOK.human : step.state === 'in_progress' ? LOOK.accent : undefined}>
+                  {step.text}
+                </Text>
+              </Box>
+            </Box>
           </Box>}
       {!isEditing && isPersons && TipView(elements, `review-step-${prompt.id}-${number}`, 'Reviewed', 'ticks your review done, so the agent goes on',
         <Button key={`review-step-${prompt.id}-${number}`} label="✓" onPress={() => reviewStepDone($, prompt, index)} />)}
       {!isEditing && <Box flexDirection="row" gap={1} display="none" hover={{ display: 'flex' }} backgroundColor={LOOK.popover} borderStyle="round" borderColor={LOOK.popover} paddingX="xs">
         {TipView(elements, `send-now-step-${prompt.id}-${number}`, 'Send now', 'sends this task to the chat at once', <Button key={`send-now-step-${prompt.id}-${number}`} label="↵" onPress={() => sendStepNow($, prompt, index)} />)}
-        {TipView(elements, `edit-step-${prompt.id}-${number}`, 'Edit', 'opens a box in its place: Enter or Tab saves, Escape cancels', <Button key={`edit-step-${prompt.id}-${number}`} label="✎" onPress={() => editStep($, prompt, index)} />)}
         {TipView(elements, `up-step-${prompt.id}-${number}`, 'Move up', '', <Button key={`up-step-${prompt.id}-${number}`} label="↑" onPress={() => moveStep($, prompt, index, index - 1)} />)}
         {TipView(elements, `down-step-${prompt.id}-${number}`, 'Move down', '', <Button key={`down-step-${prompt.id}-${number}`} label="↓" onPress={() => moveStep($, prompt, index, index + 1)} />)}
         {TipView(elements, `remove-step-${prompt.id}-${number}`, 'Remove', 'takes this task off', <Button key={`remove-step-${prompt.id}-${number}`} label="✕" onPress={() => removeStep($, prompt, index)} />)}

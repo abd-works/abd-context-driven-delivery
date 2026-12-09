@@ -686,7 +686,7 @@ for (const surface of ['desktop', 'terminal'] as const) {
   test(`✎ on a card opens a text box in its place holding the card's text, on ${surface}`, async ($, on) => {
     seedQueue(on, true)
 
-    const ui = await boxOpenedBy($, 'edit-b', surface)
+    const ui = await boxOpenedBy($, 'card-text-b', surface)
     const box = await ui.find({ type: 'Input', key: EDIT_BOX })
     const row = await ui.find({ type: 'Box', key: 'card-row-b' })
     await ui.unmount()
@@ -703,7 +703,7 @@ test("✎ on a card puts nothing in the prompt box", async ($, on) => {
     return { isFilled: true }
   })
 
-  const ui = await boxOpenedBy($, 'edit-b')
+  const ui = await boxOpenedBy($, 'card-text-b')
   await ui.unmount()
 
   expect(filled).toEqual([])
@@ -719,7 +719,7 @@ test("Enter in a card's text box saves the text through item.edit and sends noth
     return { text: e.text }
   })
 
-  const ui = await boxOpenedBy($, 'edit-a')
+  const ui = await boxOpenedBy($, 'card-text-a')
   await ui.input({ key: EDIT_BOX, text: 'Write the scenarios again' })
   await ui.unmount()
 
@@ -730,7 +730,7 @@ test("Enter in a card's text box saves the text through item.edit and sends noth
 test("Enter in a card's text box closes the box", async ($, on) => {
   const seeded = seedQueue(on, true)
 
-  const ui = await boxOpenedBy($, 'edit-a')
+  const ui = await boxOpenedBy($, 'card-text-a')
   await ui.input({ key: EDIT_BOX, text: 'Write the scenarios again' })
   await ui.unmount()
 
@@ -740,7 +740,7 @@ test("Enter in a card's text box closes the box", async ($, on) => {
 test("Enter twice on one card's text box saves the text once", async ($, on) => {
   const seeded = seedQueue(on, true)
 
-  const ui = await boxOpenedBy($, 'edit-a')
+  const ui = await boxOpenedBy($, 'card-text-a')
   await ui.input({ key: EDIT_BOX, text: 'Write the scenarios again' })
   await ui.input({ key: EDIT_BOX, text: 'Write the scenarios again' }).catch(() => undefined)
   await ui.unmount()
@@ -751,7 +751,7 @@ test("Enter twice on one card's text box saves the text once", async ($, on) => 
 test("the cancel button beside a card's text box closes it and leaves the card's text unchanged", async ($, on) => {
   const seeded = seedQueue(on, true)
 
-  const ui = await boxOpenedBy($, 'edit-a')
+  const ui = await boxOpenedBy($, 'card-text-a')
   await ui.input({ key: EDIT_BOX, text: 'Something else', kind: 'change' })
   await ui.press({ key: 'queue-edit-cancel' })
   await ui.unmount()
@@ -764,7 +764,7 @@ test("the cancel button beside a card's text box closes it and leaves the card's
 test("the in-place edit box takes the card's full width", async ($, on) => {
   seedQueue(on, true)
 
-  const ui = await boxOpenedBy($, 'edit-b')
+  const ui = await boxOpenedBy($, 'card-text-b')
   const widths = [(await ui.find({ type: 'Box', key: 'queue-edit' }))?.props.width, (await ui.find({ type: 'Box', key: 'queue-edit-field' }))?.props.width]
   await ui.unmount()
 
@@ -787,7 +787,7 @@ test("the band losing the focus while a card's text box is open closes it and pu
 
   // Nothing beneath the plugins moves a ring in a test: the engine's own answer, that the ring moved.
   on('ui.focus', () => ({}))
-  const ui = await boxOpenedBy($, 'edit-a')
+  const ui = await boxOpenedBy($, 'card-text-a')
   await ui.input({ key: EDIT_BOX, text: 'Something else', kind: 'change' })
   await $.ui.focus({ component: 'AbovePrompt', requestId: BAND.requestId, origin: { kind: 'person' } })
   await ui.unmount()
@@ -799,7 +799,7 @@ test("the band losing the focus while a card's text box is open closes it and pu
 test('a card being edited shows none of its hover buttons', async ($, on) => {
   seedQueue(on, true)
 
-  const ui = await boxOpenedBy($, 'edit-b')
+  const ui = await boxOpenedBy($, 'card-text-b')
   const shown = await Promise.all(['select-b', 'send-now-b', 'edit-b', 'up-b', 'down-b', 'remove-b'].map(key => ui.find({ type: 'Button', key })))
   await ui.unmount()
 
@@ -812,22 +812,38 @@ test("a step being edited shows none of its hover buttons", async ($, on) => {
   const opening = await $.ui.mount({ ...BAND, surface: 'desktop' })
   await opening.press({ key: 'steps-a' })
   await opening.unmount()
-  const ui = await boxOpenedBy($, 'edit-step-a-1')
+  const ui = await boxOpenedBy($, 'step-text-a-1')
   const shown = await Promise.all(['send-now-step-a-1', 'up-step-a-1', 'down-step-a-1', 'remove-step-a-1'].map(key => ui.find({ type: 'Button', key })))
   await ui.unmount()
 
   expect(shown).toEqual([undefined, undefined, undefined, undefined])
 })
 
-test("every band button has one look and size: the robot line's topic pencil is an icon button, as its flush is", async ($, on) => {
-  groupedQueue(on)
+test("no card, task or topic has an edit button: a press on its text opens the box", async ($, on) => {
+  seedQueue(on, true, '', [{ id: 'a', text: 'Write the scenarios', steps: [{ text: 'Read the epic', state: 'pending' }] }])
 
+  const pressed = await $.ui.mount({ ...BAND, surface: 'desktop' })
+  await pressed.press({ key: 'steps-a' })
+  await pressed.unmount()
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const [pencil, flush] = await Promise.all(['edit-topic-1', 'flush-agent-1'].map(key => ui.find({ type: 'Button', key })))
-  const pencilImage = await ui.find({ type: 'Box', key: 'edit-topic-1-box' })
+  const pencils = await Promise.all(['edit-a', 'edit-step-a-1', 'edit-topic-1'].map(key => ui.find({ type: 'Button', key })))
+  const presses = await Promise.all(['card-text-a', 'step-text-a-1'].map(key => ui.find({ type: 'Button', key })))
   await ui.unmount()
 
-  expect([pencil?.props.plain, pencil?.props.label, pencilImage !== undefined]).toEqual([flush?.props.plain, flush?.props.label, true])
+  expect([pencils, presses.map(press => press !== undefined)]).toEqual([[undefined, undefined, undefined], [true, true]])
+})
+
+test("a long text opens an edit box of several lines, a short one a box of one", async ($, on) => {
+  seedQueue(on, true, '', [{ id: 'a', text: 'Short' }, { id: 'b', text: 'A card whose text runs on well past one line of the box, so the box is drawn with more lines to hold it' }])
+
+  const short = await boxOpenedBy($, 'card-text-a')
+  const shortBox = await short.find({ type: 'Input', key: EDIT_BOX })
+  await short.unmount()
+  const long = await boxOpenedBy($, 'card-text-b')
+  const longBox = await long.find({ type: 'Input', key: EDIT_BOX })
+  await long.unmount()
+
+  expect([shortBox?.props.rows, longBox?.props.rows]).toEqual([1, 2])
 })
 
 // Reported 2026-12-08: a done card edited from the band came back open, every done step pending again.
@@ -835,7 +851,7 @@ test("saving a done card's text leaves it done, its steps as they were", async (
   const steps: Step[] = [{ text: 'Read the epic', state: 'done' }, { text: 'Write them', state: 'done' }]
   const seeded = seedQueue(on, true, '', [{ id: 'a', text: 'Write the scenarios', is_done: true, steps }])
 
-  const ui = await boxOpenedBy($, 'edit-a')
+  const ui = await boxOpenedBy($, 'card-text-a')
   await ui.input({ key: EDIT_BOX, text: 'Write the scenarios again' })
   await ui.unmount()
 
@@ -1054,7 +1070,7 @@ test("a human step stands out under its card, marked as the person's", async ($,
   const step = JSON.stringify(await ui.find({ type: 'Box', key: 'step-row-a-2' }))
   await ui.unmount()
 
-  expect([step.includes('◆ [human review] Look at the story map'), step.includes('#E5B81A')]).toEqual([true, true])
+  expect([step.includes('◆') && step.includes('[human review] Look at the story map'), step.includes('#E5B81A')]).toEqual([true, true])
 })
 
 test("▼ on a card's step pointer at a human step ticks it done as the person's review", async ($, on) => {
@@ -1302,7 +1318,7 @@ async function finishedCardThenOtherCardChanged($: TestEngine, on: TestOn, chang
 
 for (const [said, call] of [['a new task list', { items: PLANNED }], ['a side task', { items: SIDE_TASK, scope: 'new_task' }], ['a move along the task list', { advance: true }]] as const) {
   test(`editing one card leaves every other card's done state and steps as they were, when the chat then sets ${said}`, async ($, on) => {
-    const seeded = await finishedCardThenOtherCardChanged($, on, ui => ui.input({ key: EDIT_BOX, text: 'Run the unit tier again' }).then(() => undefined), 'edit-b')
+    const seeded = await finishedCardThenOtherCardChanged($, on, ui => ui.input({ key: EDIT_BOX, text: 'Run the unit tier again' }).then(() => undefined), 'card-text-b')
 
     await $.tool.call({ tool: PLAN_TOOL, ...call })
 
@@ -1357,8 +1373,8 @@ test("a card with steps shows how many are done, and opens them under it", async
   expect(progress).toBeDefined()
   expect((await ui.find({ type: 'Box', key: 'steps-a-box' }))?.text).toContain('1/2')
   expect((await ui.find({ type: 'Box', key: 'steps-b-box' }))?.text).toContain('+')
-  expect((await ui.find({ type: 'Box', key: 'step-row-a-1' }))?.text.includes('✓ Read the epic')).toBe(true)
-  expect((await ui.find({ type: 'Box', key: 'step-row-a-2' }))?.text.includes('▸ Write the stories')).toBe(true)
+  expect((await ui.find({ type: 'Box', key: 'step-row-a-1' }))?.text.replace(/\s+/g, '').includes('✓Readtheepic')).toBe(true)
+  expect((await ui.find({ type: 'Box', key: 'step-row-a-2' }))?.text.replace(/\s+/g, '').includes('▸Writethestories')).toBe(true)
   await ui.unmount()
 })
 
@@ -1475,7 +1491,7 @@ test("✎ on a step opens a text box in its place holding the step's text", asyn
   const seeded = seedQueue(on, true, '', STEPPED.map(prompt => ({ ...prompt })))
   seeded.stored.openSteps = { value: ['a'], version: 1 }
 
-  const ui = await boxOpenedBy($, 'edit-step-a-2')
+  const ui = await boxOpenedBy($, 'step-text-a-2')
   const row = await ui.find({ type: 'Box', key: 'step-row-a-2' })
   const box = await ui.find({ type: 'Input', key: EDIT_BOX })
   await ui.unmount()
@@ -1487,7 +1503,7 @@ test("Enter in a step's text box saves the text through item-step.edit, every st
   const seeded = seedQueue(on, true, '', STEPPED.map(prompt => ({ ...prompt })))
   seeded.stored.openSteps = { value: ['a'], version: 1 }
 
-  const ui = await boxOpenedBy($, 'edit-step-a-2')
+  const ui = await boxOpenedBy($, 'step-text-a-2')
   await ui.input({ key: EDIT_BOX, text: 'Write them all' })
   await ui.unmount()
 
@@ -1499,7 +1515,7 @@ test("the cancel button beside a step's text box leaves the step's text unchange
   const seeded = seedQueue(on, true, '', STEPPED.map(prompt => ({ ...prompt })))
   seeded.stored.openSteps = { value: ['a'], version: 1 }
 
-  const ui = await boxOpenedBy($, 'edit-step-a-2')
+  const ui = await boxOpenedBy($, 'step-text-a-2')
   await ui.input({ key: EDIT_BOX, text: 'Something else', kind: 'change' })
   await ui.press({ key: 'queue-edit-cancel' })
   await ui.unmount()
@@ -2814,7 +2830,7 @@ test("a robot's card has the same buttons as a card in the single queue, shown o
   const column = JSON.stringify(await ui.find({ type: 'Box', key: 'agent-column-1' }))
   await ui.unmount()
 
-  expect(['"send-now-a"', '"edit-a"', '"up-a"', '"down-a"', '"remove-a"'].every(key => column.includes(key))).toBe(true)
+  expect(['"send-now-a"', '"card-text-a"', '"up-a"', '"down-a"', '"remove-a"'].every(key => column.includes(key))).toBe(true)
 })
 
 test("an open robot's queue sits under its own line at the band's full width, pushing the robots below it down", async ($, on) => {
@@ -3048,10 +3064,10 @@ function themedQueue(on: TestOn, open: number[]) {
   return seeded
 }
 
-test("✎ on a robot's topic opens a text box on its line holding its whole theme", async ($, on) => {
+test("a press on a robot's topic opens a text box on its line holding its whole theme", async ($, on) => {
   themedQueue(on, [])
 
-  const ui = await boxOpenedBy($, 'edit-topic-1')
+  const ui = await boxOpenedBy($, 'agent-theme-1')
   const box = await ui.find({ type: 'Input', key: EDIT_BOX })
   const line = await ui.find({ type: 'Box', key: 'agent-robot-1' })
   await ui.unmount()
@@ -3062,7 +3078,7 @@ test("✎ on a robot's topic opens a text box on its line holding its whole them
 test("Enter in a robot's topic box saves the theme through bot.set_theme", async ($, on) => {
   const seeded = themedQueue(on, [])
 
-  const ui = await boxOpenedBy($, 'edit-topic-1')
+  const ui = await boxOpenedBy($, 'agent-theme-1')
   await ui.input({ key: EDIT_BOX, text: 'Writes the scenarios' })
   await ui.unmount()
 
@@ -3072,7 +3088,7 @@ test("Enter in a robot's topic box saves the theme through bot.set_theme", async
 test("the cancel button beside a robot's topic box leaves its theme unchanged", async ($, on) => {
   const seeded = themedQueue(on, [])
 
-  const ui = await boxOpenedBy($, 'edit-topic-1')
+  const ui = await boxOpenedBy($, 'agent-theme-1')
   await ui.input({ key: EDIT_BOX, text: 'Something else', kind: 'change' })
   await ui.press({ key: 'queue-edit-cancel' })
   await ui.unmount()
@@ -3080,13 +3096,13 @@ test("the cancel button beside a robot's topic box leaves its theme unchanged", 
   expect(seeded.calls.some(call => call.tool === 'bot.set_theme')).toBe(false)
 })
 
-test("a robot whose cards are closed shows its theme beside its name, cut to its topic", async ($, on) => {
+test("a robot whose cards are closed shows its whole theme beside its name", async ($, on) => {
   themedQueue(on, [])
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
   const robot = await ui.find({ type: 'Box', key: 'agent-robot-1' })
 
-  expect(robot?.text).toContain(SPARKY_THEME.slice(0, 20))
+  expect(robot?.text).toContain(SPARKY_THEME)
   await ui.unmount()
 })
 
@@ -3100,28 +3116,17 @@ test("a robot whose cards are open still shows its topic, as name - topic - prog
   await ui.unmount()
 })
 
-test("a robot's long topic is cut short with an ellipsis, so the line stays one line", async ($, on) => {
+test("a robot's long topic shows whole on its line", async ($, on) => {
   const seeded = themedQueue(on, [])
   const held = seeded.stored.queue!.value as Record<string, unknown>
-  seeded.stored.queue = { value: { ...held, themes: { Sparky: 'Writes the story map, its scenarios, its acceptance tests and every drawing of them' } }, version: 2 }
+  const long = 'Writes the story map, its scenarios, its acceptance tests and every drawing of them'
+  seeded.stored.queue = { value: { ...held, themes: { Sparky: long } }, version: 2 }
 
   const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const line = String((await ui.find({ type: 'Box', key: 'agent-robot-1' }))?.text)
-  const topic = line.split('-')[1] ?? ''
-
-  expect([topic.length <= 32, topic.endsWith('…')]).toEqual([true, true])
+  const line = JSON.stringify(await ui.find({ type: 'Box', key: 'agent-robot-1' }))
   await ui.unmount()
-})
 
-test("a closed robot's press reaches across its theme too, so a press on the theme opens its cards", async ($, on) => {
-  themedQueue(on, [])
-
-  const ui = await $.ui.mount({ ...BAND, surface: 'desktop' })
-  const press = await ui.find({ type: 'Button', key: 'collapse-agent-1' })
-  const count = await ui.find({ type: 'Text', key: 'agent-progress-1' })
-
-  expect(String(press?.props.label).length).toBeGreaterThan(`Sparky ${count?.text ?? ''} ${SPARKY_THEME}`.length + 1)
-  await ui.unmount()
+  expect(line.includes(long)).toBe(true)
 })
 
 test("a press on a themed robot opens its cards, and a second press closes them", async ($, on) => {
