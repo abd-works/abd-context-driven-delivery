@@ -20,6 +20,7 @@ from harness.annotations.annotation import hosted_only
 from harness.graph.change_log import ChangeSource, NodeChange
 from harness.graph.file_texts import FileChangedOutside
 from harness.graph.model_node import ModelNode
+from harness.graph.drawn_cells import DrawnCells
 from harness.graph.node_lines import NodeLines
 from harness.graph.node_names import NodeNames
 from harness.graph.write_failures import EditWaitsInChangeLog, FailedWrite, HandEdit
@@ -30,7 +31,7 @@ from harness.mcp.mcp_annotations import mcp
 if TYPE_CHECKING:
     from harness.graph.change_log import ChangeLog
     from harness.graph.graph import Graph, Node
-    from harness.guidance.guidance import PracticeGuidance
+    from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
 
 Answer = TypeVar("Answer")
 
@@ -69,6 +70,10 @@ def _said(value: Any) -> str:
     if isinstance(value, PersistentNode):
         return value.change_path
     return value if isinstance(value, str) else json.dumps(value)
+
+
+# The formats that draw a node as a cell, each with the cells that rename it in place.
+DRAWN_FORMATS = {"drawio": DrawnCells}
 
 
 class PersistentNodeNotFound(LookupError):
@@ -152,9 +157,18 @@ class PersistentNode(ModelNode):
 
     @property
     def formats_active(self) -> list[str]:
-        """The formats active for the node: those chosen in the session for its practice's fidelities."""
-        practice = self._graph_node.practice
-        return list(dict.fromkeys(format for fidelity in practice.fidelities for format in fidelity.session_output.chosen_formats))
+        """The formats active for the node: those chosen in the session for the fidelities its file is written at."""
+        return list(dict.fromkeys(format for fidelity in self.fidelities_writing for format in fidelity.session_output.chosen_formats))
+
+    @property
+    def fidelities_writing(self) -> list[FidelityGuidance]:
+        """The fidelities whose formats write the node: its practice's."""
+        return list(self._graph_node.practice.fidelities)
+
+    @property
+    def written_file(self) -> Path:
+        """Its file, the file its own lines are written in, as a path on disk."""
+        return Path(self._graph_node.practice.reading.in_graph.source_root) / self.change_file
 
     def part_at(self, path: str) -> PersistentNode:
         """The node at path on this node's model, which a change names a node handed to an edit by."""
@@ -237,8 +251,27 @@ class PersistentNode(ModelNode):
 
     def lines_written_in(self, format: str, change: NodeChange) -> bool:
         """Write change in this node's own lines in format, a format other than its own file's; whether it could. A
-        format's node class says how that format writes the node's lines; a node no format's class writes cannot."""
-        return False
+        drawing draws the node as a cell, which a rename renames (*DrawnCells*); every other edit, and every other
+        format, is written only once a format's node class says how."""
+        drawing = self._drawing_in(format)
+        if drawing is None or change.operation != "rename":
+            return False
+        cells = DRAWN_FORMATS[format](self.persisted_on.file_texts, drawing)
+        return cells.renamed(self.cell_id_at(change.node_path), self.cell_id_at(self._graph_node.path), self.name)
+
+    def cell_id_at(self, path: str) -> str:
+        """The id a render of a drawing gives the cell of the node at path: the path itself, as the story map's render
+        spells it; a practice whose render spells it otherwise says how."""
+        return path
+
+    def _drawing_in(self, format: str) -> Path | None:
+        """The drawing in format the session keeps beside this node's file, as a render of the file saves it there
+        (``saved_beside``) for a fidelity format is chosen for; none when format is no drawing or none is there."""
+        if format not in DRAWN_FORMATS:
+            return None
+        chosen = (fidelity.session_output for fidelity in self.fidelities_writing if format in fidelity.session_output.chosen_formats)
+        placed = (output.written.saved_beside(self.written_file, format) for output in chosen)
+        return next((drawing for drawing in placed if drawing is not None and drawing.is_file()), None)
 
     def change(self, operation: str, arguments: dict[str, str]) -> NodeChange:
         """The change operation makes on this node with arguments, made by whoever the call answering it serves."""

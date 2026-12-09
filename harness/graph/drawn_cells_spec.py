@@ -1,0 +1,61 @@
+import tempfile
+from pathlib import Path
+
+from expects import equal, expect
+from mamba import before, context, description, it
+
+from harness.graph.drawn_cells import DrawnCells
+from harness.graph.file_texts import FileTexts
+
+DRAWING = (
+    '<mxfile><diagram><mxGraphModel><root><mxCell id="0" /><mxCell id="1" parent="0" />'
+    '<UserObject label="Fill Cart" id="sell-books/fill-cart"><mxCell vertex="1" parent="1" /></UserObject>'
+    '<mxCell id="sell-books/fill-cart/add-book/actor" value="Shopper" vertex="1" parent="1" />'
+    '<mxCell id="sell-books/fill-cart/add-book" value="Add Book" vertex="1" parent="1" />'
+    '<mxCell id="sell-books/fill-cart/add-booking" value="Add Booking" vertex="1" parent="1" />'
+    '<mxCell id="link" edge="1" source="sell-books/fill-cart/add-book" target="sell-books/fill-cart" parent="1" />'
+    "</root></mxGraphModel></diagram></mxfile>\n"
+)
+
+
+def renamed(old_id: str, new_id: str, label: str) -> tuple[bool, str]:
+    """Whether the drawing's cell old_id was renamed, and the drawing as it is after."""
+    path = Path(tempfile.mkdtemp()) / "story-map.drawio"
+    path.write_text(DRAWING, encoding="utf-8")
+    written = DrawnCells(FileTexts(), path).renamed(old_id, new_id, label)
+    return written, path.read_text(encoding="utf-8")
+
+
+with description("the cells a node is drawn as in a draw.io file"):
+    with context("that draws the node's cell"):
+        with before.all:
+            self.written, self.drawing = renamed("sell-books/fill-cart/add-book", "sell-books/fill-cart/add-title", "Add Title")
+
+        with it("should say it wrote the drawing"):
+            expect(self.written).to(equal(True))
+
+        with it("should label the cell with the new name"):
+            expect('id="sell-books/fill-cart/add-title" value="Add Title"' in self.drawing).to(equal(True))
+
+        with it("should give each cell under it an id under the new one"):
+            expect('id="sell-books/fill-cart/add-title/actor"' in self.drawing).to(equal(True))
+
+        with it("should point every link that named the cell at its new id"):
+            expect('source="sell-books/fill-cart/add-title"' in self.drawing).to(equal(True))
+
+        with it("should leave a cell whose id only starts with the same words as it was"):
+            expect('id="sell-books/fill-cart/add-booking" value="Add Booking"' in self.drawing).to(equal(True))
+
+    with context("that draws the node in a cell wrapped to carry a link"):
+        with it("should write the new name as the wrapper's label"):
+            _written, drawing = renamed("sell-books/fill-cart", "sell-books/stock-cart", "Stock Cart")
+            expect('<UserObject label="Stock Cart" id="sell-books/stock-cart">' in drawing).to(equal(True))
+
+    with context("that draws no cell for the node"):
+        with it("should say it did not write the drawing"):
+            expect(renamed("sell-books/gone", "sell-books/still-gone", "Still Gone")).to(equal((False, DRAWING)))
+
+    with context("with a name that XML must escape"):
+        with it("should write the name escaped"):
+            _written, drawing = renamed("sell-books/fill-cart/add-book", "sell-books/fill-cart/add-a-b", 'Add "A" & <B>')
+            expect('value="Add &quot;A&quot; &amp; &lt;B&gt;"' in drawing).to(equal(True))

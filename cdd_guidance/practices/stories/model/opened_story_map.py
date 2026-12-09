@@ -124,6 +124,11 @@ class OpenedStoryMap:
         return self._session.paths.from_project(self._path)
 
     @property
+    def path(self) -> Path:
+        """The file, as a path on disk."""
+        return self._path
+
+    @property
     def fidelity(self) -> FidelityGuidance:
         """The fidelity of the session's Stories practice that declares the file: the story map for story-map.md,
         scenarios for a scenario file, acceptance tests for a story test. A session that moved the practice's root

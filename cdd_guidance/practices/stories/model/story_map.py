@@ -47,7 +47,7 @@ if TYPE_CHECKING:
     from harness.graph.graph import Node, Source
 
     from .story_file import StoryBlock
-    from harness.guidance.guidance import PracticeGuidance
+    from harness.guidance.guidance import FidelityGuidance, PracticeGuidance
 
     from space.session.practices.practice_session_output import FidelitySessionOutput
 
@@ -280,9 +280,13 @@ class StoryNode(PersistentNode, ABC):
         return self.story_map.opened.own_format.name
 
     @property
-    def formats_active(self) -> list[str]:
-        """The formats chosen in the session for the fidelity that declares its story map's file."""
-        return self.story_map.opened.fidelity.session_output.chosen_formats
+    def fidelities_writing(self) -> list[FidelityGuidance]:
+        """The fidelity that declares its story map's file, whose chosen formats write it."""
+        return [self.story_map.opened.fidelity]
+
+    @property
+    def written_file(self) -> Path:
+        return self.story_map.opened.path
 
     def part_at(self, path: str) -> "StoryNode":
         return self.story_map.part_with(path)

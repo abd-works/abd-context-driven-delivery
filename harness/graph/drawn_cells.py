@@ -1,0 +1,53 @@
+"""DrawnCells: the cells a node is drawn as in a draw.io file, renamed in place in the text FileTexts keeps of it."""
+
+from __future__ import annotations
+
+import re
+from pathlib import Path
+from xml.sax.saxutils import escape
+
+from harness.graph.file_texts import FileTexts
+
+# The attributes of a cell that name a cell by its id: its own, the cell it sits in, and the ends of a link.
+_NAMING_ATTRIBUTES = ("id", "parent", "source", "target")
+# A cell's label: a plain cell writes it as its value, a cell wrapped to carry a link as its wrapper's label.
+_LABEL_OF = {"mxCell": "value", "UserObject": "label"}
+_ESCAPED = {'"': "&quot;"}
+
+
+class DrawnCells:
+    """The cells of the draw.io file at path, in the text *FileTexts* keeps of it. A render gives each node's cell an id
+    spelled from the node's place in its model, and each cell drawn inside it, such as a story's actor, an id under
+    that one, so renaming a node renames its cell's id, every id under it, and every parent, source and target that
+    names one of them; the next render then finds the cell's place and links where it left them. The text is changed in
+    place, every other character as it was."""
+
+    def __init__(self, texts: FileTexts, path: Path) -> None:
+        self._texts = texts
+        self._path = path
+
+    def renamed(self, old_id: str, new_id: str, label: str) -> bool:
+        """Label the cell whose id is old_id label and give it, and every cell under it, ids under new_id; whether the
+        file draws a cell with old_id, and so was written."""
+        text = "".join(self._texts.of(self._path))
+        cell = re.search(rf'<(mxCell|UserObject)\b[^>]*\bid="{re.escape(escape(old_id, _ESCAPED))}"[^>]*>', text)
+        if cell is None:
+            return False
+        labelled = _labelled(cell.group(0), _LABEL_OF[cell.group(1)], escape(label, _ESCAPED))
+        text = text[: cell.start()] + labelled + text[cell.end():]
+        self._texts.write(self._path, _ids_moved(text, escape(old_id, _ESCAPED), escape(new_id, _ESCAPED)).splitlines(keepends=True))
+        return True
+
+
+def _labelled(tag: str, attribute: str, label: str) -> str:
+    """tag with its label attribute written as label, added when the tag writes none."""
+    written = re.compile(rf'\b{attribute}="[^"]*"')
+    if written.search(tag):
+        return written.sub(lambda _found: f'{attribute}="{label}"', tag, count=1)
+    return re.sub(r"^<(\w+)", lambda found: f'<{found.group(1)} {attribute}="{label}"', tag, count=1)
+
+
+def _ids_moved(text: str, old_id: str, new_id: str) -> str:
+    """text with every attribute naming old_id, or an id under it, naming new_id or the same id under new_id."""
+    naming = re.compile(rf'\b({"|".join(_NAMING_ATTRIBUTES)})="{re.escape(old_id)}(/[^"]*)?"')
+    return naming.sub(lambda found: f'{found.group(1)}="{new_id}{found.group(2) or ""}"', text)

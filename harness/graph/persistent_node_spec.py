@@ -88,6 +88,8 @@ def _edited_node(base: type, made) -> object:
         "change_file": property(lambda self: "cart.md"),
         "change_path": property(lambda self: "cart"),
         "formats_active": property(lambda self: ["markdown"]),
+        # No fidelity's session keeps a drawing beside cart.md, so drawio has no cell of it to write.
+        "fidelities_writing": property(lambda self: []),
         "rename": persisted(rename),
     })
     node = made(kind)
