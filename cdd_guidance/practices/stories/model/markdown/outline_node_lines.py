@@ -68,6 +68,11 @@ class OutlineNodeLines(NodeLines):
         if start <= target <= end or max(heads) > _MARKED_LEVELS:
             return False
         own = start + len(_without_blank_end(lines[start:end]))
+        if own == start < end and (start == 1 or not lines[start - 2].strip()) and lines[target - 2].strip():
+            # Its heading alone between blank lines, moved into a list of headings on the lines after each other: the
+            # blank lines below it are taken out first, the one above it left to part what stood around it.
+            self._replace(start + 1, end, [])
+            lines, end, target = self._stripped, start, other.source.start_line
         if (start > 1 and lines[start - 2].strip()) or (lines[end - 1].strip() and own == start):
             # Listed on the line after the node above it, or a heading alone on the line before the next: the blank
             # lines around it part a list from the nodes beside it, so they stay where they are and only its own lines

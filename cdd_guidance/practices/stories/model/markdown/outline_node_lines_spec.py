@@ -184,3 +184,15 @@ with description("a story an outline story map lists on the line after another's
         with it("should list the new story's heading on the line after its own, the blank line before the next epic kept below them"):
             expect(self.path.read_text(encoding="utf-8")).to(equal(_LISTED_STORIES.replace(
                 "## (S) Shop Clerk --> Add Book\n", "## (S) Shop Clerk --> Add Book\n## (S) Customer --> Compare Books\n")))
+
+    with context("with a story between blank lines after the list, moved into the list"):
+        with before.each:
+            self.path.write_text(_LISTED_STORIES.replace("## (S) Shop Clerk --> Add Book\n\n", "## (S) Shop Clerk --> Add Book\n\n## (S) Customer --> Rate Book\n\n"), encoding="utf-8")
+            self.graph = Graph()
+            self.graph.load_files(str(self.root), ["stories"], [_MAP_FILE])
+            self.nodes = {node.name: node for node in self.graph.practices.named("stories").reading.in_graph.nodes()}
+            OutlineNodeLines(self.nodes["Rate Book"], self.graph.file_texts).moved_before(self.nodes["View Book"])
+
+        with it("should list its heading on the line before the story it was moved before, one blank line left before the next epic"):
+            expect(self.path.read_text(encoding="utf-8")).to(equal(_LISTED_STORIES.replace(
+                "## (S) Customer --> View Book\n", "## (S) Customer --> Rate Book\n## (S) Customer --> View Book\n")))
