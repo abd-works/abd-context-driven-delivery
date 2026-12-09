@@ -1,7 +1,7 @@
 """A cdd server that restarts holds its knowledge graph from the JSON file it saved (``Graph.load_json``) and reads
-again only the files whose content changed since, instead of the whole working copy: each example reads a copy of the
-example working copy for real, through a worker process as for a chat's call, saves it, then opens a new graph on the
-same folder, as a restarted server does."""
+again only the files whose content changed since, instead of the whole working copy, running no rule on them, which a
+validate runs: each example reads a copy of the example working copy for real, through a worker process as for a chat's
+call, saves it, then opens a new graph on the same folder, as a restarted server does."""
 
 import json
 import shutil
@@ -15,6 +15,7 @@ from harness.agent_tools.tool_call import ToolCall, ToolRequest
 from harness.graph.graph import Graph
 from harness.graph.graph_build import BuildStep
 from harness.graph.spec_support import graph_state, state_differences
+from harness.graph.unsaved_graphs import UNSAVED_GRAPHS
 import cdd_guidance.practices  # noqa: F401 - registers the practices with the practice catalogue
 import cdd_guidance.patterns  # noqa: F401 - registers the patterns with the graph's overlays
 
@@ -113,11 +114,20 @@ with description("a cdd server restarted on a folder whose knowledge graph it sa
         with it("should read again only that file"):
             expect(self.restarted.steps).to(equal([(BuildStep.REFRESH, [_CHANGED])]))
 
-        with it("should hold what a whole read of the working copy as it is now holds"):
-            expect(state_differences(graph_state(self.restarted.graph), graph_state(self.fresh))).to(equal({}))
-
         with it("should save the graph again, so the next restart reads nothing"):
             expect(_RestartedServer(self.folder).steps).to(equal([]))
+
+        with context("once a validate reads that file again with the rules"):
+            with before.all:
+                self.restarted.graph.refresh([str(self.folder / _CHANGED)])
+
+            with after.all:
+                # The refresh put off its save, made before the next server reads the file; made now, it is not written
+                # over what the next example writes there.
+                UNSAVED_GRAPHS.save_all()
+
+            with it("should hold what a whole read of the working copy as it is now holds"):
+                expect(state_differences(graph_state(self.restarted.graph), graph_state(self.fresh))).to(equal({}))
 
     with context("whose saved file will not parse"):
         with before.all:

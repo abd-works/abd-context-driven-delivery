@@ -60,14 +60,17 @@ class JoinedRefresh:
 
 class RefreshedFiles:
     """The files a graph's last refresh read, each as it was when read (its content hash, a folder as a folder, a file
-    gone as gone), and the graph's count of changes once it held what that refresh read (``GraphBuild.revision``). A
-    refresh of the same files, still as they were, with nothing changed in the graph since, would read them into the
-    graph as it already holds them: the after-edit check reads its file before choosing its fidelities, and each
-    fidelity's validate then asks for the same refresh, which on a large graph costs minutes (Ripple-3)."""
+    gone as gone), the graph's count of changes once it held what that refresh read (``GraphBuild.revision``), and
+    whether it ran the rules on them. A refresh of the same files, still as they were, with nothing changed in the graph
+    since, would read them into the graph as it already holds them: the after-edit check reads its file before choosing
+    its fidelities, and each fidelity's validate then asks for the same refresh, which on a large graph costs minutes
+    (Ripple-3). A refresh that runs the rules is never held by one that ran none, as a restart or a view reads the
+    files it found changed, or a validate after it would find no violation on them."""
 
     def __init__(self) -> None:
         self._states: dict[Path, str | None] = {}
         self._revision: int | None = None
+        self._checked = False
 
     @staticmethod
     def states_of(files: list[Path]) -> dict[Path, str | None]:
@@ -75,15 +78,17 @@ class RefreshedFiles:
         none."""
         return {path: content_hash(path) if long_path(path).is_file() else ("folder" if long_path(path).is_dir() else None) for path in files}
 
-    def keep(self, states: dict[Path, str | None], revision: int) -> None:
-        """The graph now holds the files states names, read as states says, and has counted revision changes."""
+    def keep(self, states: dict[Path, str | None], revision: int, checked: bool = True) -> None:
+        """The graph now holds the files states names, read as states says, with the rules run on them when checked,
+        and has counted revision changes."""
         self._states = dict(states)
         self._revision = revision
+        self._checked = checked
 
-    def hold(self, files: list[Path], revision: int) -> bool:
+    def hold(self, files: list[Path], revision: int, checks: bool = True) -> bool:
         """Whether the graph holds files as they are now: the last refresh read exactly them, they are as it read them,
-        and the graph has not changed since."""
-        if revision != self._revision or not files or set(files) != set(self._states):
+        the graph has not changed since, and it ran the rules on them when checks asks for them."""
+        if revision != self._revision or not files or set(files) != set(self._states) or (checks and not self._checked):
             return False
         return self.states_of(files) == self._states
 
@@ -653,7 +658,7 @@ class GraphReads:
             return self._rebuild_stale(scope, task)
         if scope.named and graph.practices.chosen:
             refreshing = scope.also_naming(self._read_with(scope.named))
-            if self._refreshed.hold(refreshing.named or [], graph.build.revision):
+            if self._refreshed.hold(refreshing.named or [], graph.build.revision, task.checks):
                 if task.checked is not None:
                     task.checked.write(graph)
                 return GraphLoaded(f"The {len(scope.named)} files are held as they are now, so nothing was refreshed.")
@@ -663,7 +668,7 @@ class GraphReads:
             graph.manifest = manifest if manifest is not None else self._read_again(graph.scope.named or [])
             self._build_or_mark_stale(task)
             self.changed_unsaved()
-            self._refreshed.keep(states, graph.build.revision)
+            self._refreshed.keep(states, graph.build.revision, task.checks)
             return GraphLoaded(f"Refreshed {len(scope.named)} files.")
         if task.checked is not None:
             task.checked.write(graph)

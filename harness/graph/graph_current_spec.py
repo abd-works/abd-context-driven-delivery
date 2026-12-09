@@ -103,6 +103,15 @@ def _read_whole(folder: Path, practices: tuple[str, ...] = ("clean_engineering",
     return graph, build
 
 
+def _held_as_saved(folder: Path, practices: tuple[str, ...]) -> tuple[Graph, _RecordingBuild]:
+    """A graph of practices read whole from folder and saved with its manifest, then opened again from that file, as a
+    restarted cdd server holds a session's graph: each practice is checked against the files the first time a view of
+    it asks, while a graph read whole in this process reads no file for a view."""
+    graph, _ = _read_whole(folder, practices)
+    graph.save_json()
+    return _opened(folder, practices)
+
+
 def _saved_read_whole(folder: Path) -> None:
     """Read folder whole into a graph and save it with its manifest, as a session's graph is left between chats."""
     graph, _ = _read_whole(folder)
@@ -181,12 +190,24 @@ with description("a graph made current before it is read"):
             state = self.build.runs[0].manifest.file_key.state_of("src/item_3.py")
             expect(state.content_hash).to(equal(content_hash(self.folder / "src" / "item_3.py")))
 
-    with context("read whole with its story map, with code and the story map changed since"):
+    with context("read whole with its story map in this process, with the story map changed since"):
 
         with before.each:
             (self.folder / ".context").mkdir()
             _write(self.folder, ".context/story-map.md", "# Sell Items\n\n## Sell Item\n")
             self.graph, self.build = _read_whole(self.folder, _CODE_AND_STORIES)
+            _write(self.folder, ".context/story-map.md", "# Sell Items\n\n## Sell Items\n")
+            self.graph.load_json(self.folder, None, ["stories"])
+
+        with it("should run no build for a view of the stories practice, since files are read on load or refresh"):
+            expect(self.build.runs).to(equal([]))
+
+    with context("held as saved with its story map, with code and the story map changed since"):
+
+        with before.each:
+            (self.folder / ".context").mkdir()
+            _write(self.folder, ".context/story-map.md", "# Sell Items\n\n## Sell Item\n")
+            self.graph, self.build = _held_as_saved(self.folder, _CODE_AND_STORIES)
             _write(self.folder, "src/item_3.py", "class Item3:\n    def sell(self) -> None:\n        return None\n")
             _write(self.folder, ".context/story-map.md", "# Sell Items\n\n## Sell Items\n")
 
@@ -235,11 +256,10 @@ with description("a graph made current before it is read"):
             with it("should run no build, since the story map is as the graph read it"):
                 expect(self.build.runs).to(equal([]))
 
-    with context("read whole, with a story map added since, which a view of the stories practice read"):
+    with context("held as saved, with a story map added since, which a view of the stories practice read"):
 
         with before.each:
-            self.graph, self.build = _read_whole(self.folder, _CODE_AND_STORIES)
-            (self.folder / ".context").mkdir()
+            self.graph, self.build = _held_as_saved(self.folder, _CODE_AND_STORIES)
             _write(self.folder, ".context/story-map.md", "# Sell Items\n\n## Sell Item\n")
             self.graph.load_json(self.folder, None, ["stories"])
 
@@ -257,12 +277,12 @@ with description("a graph made current before it is read"):
             with it("should run no build, since the story map is read as it is"):
                 expect(self.build.runs).to(equal([]))
 
-        with context("that is removed, and the view makes current again"):
+        with context("that is removed, and the whole graph is made current"):
 
             with before.each:
                 (self.folder / ".context" / "story-map.md").unlink()
                 self.build.runs.clear()
-                self.graph.load_json(self.folder, None, ["stories"])
+                self.graph.current()
 
             with it("should run one refresh naming the story map, so its nodes go"):
                 expect([(run.step, run.named) for run in self.build.runs]).to(equal([(BuildStep.REFRESH, [".context/story-map.md"])]))
@@ -308,6 +328,30 @@ with description("a graph made current before it is read"):
 
         with it("should run one refresh naming that file, since the graph read it as the action wrote it"):
             expect([run.named for run in self.build.runs]).to(equal([["src/item_4.py"]]))
+
+    with context("read whole, then refreshed with a file read running no rule, as a view or a restart reads it"):
+
+        with before.each:
+            self.graph, self.build = _read_whole(self.folder)
+            _write(self.folder, "src/item_4.py", "class Item4:\n    sold = True\n")
+            self.graph.reads.refresh([str(self.folder / "src" / "item_4.py")], apart=False, checks=False)
+            self.build.runs.clear()
+
+        with context("that a validate refreshes again with the rules"):
+
+            with before.each:
+                self.graph.refresh([str(self.folder / "src" / "item_4.py")])
+
+            with it("should read the file again and run the rules on it, which the read before did not"):
+                expect([(run.named, run.checks) for run in self.build.runs]).to(equal([(["src/item_4.py"], True)]))
+
+        with context("that a view refreshes again running no rule"):
+
+            with before.each:
+                self.graph.reads.refresh([str(self.folder / "src" / "item_4.py")], apart=False, checks=False)
+
+            with it("should run no build, since the graph holds the file as it is now"):
+                expect(self.build.runs).to(equal([]))
 
     with context("read whole, then refreshed with a file an action wrote"):
 
